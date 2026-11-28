@@ -588,7 +588,69 @@ test('buildMyanmarGoldenPagoda builds ornate floodlight masts, blue pedestals, m
   assert.ok(meshCount >= 40, `Expected >=40 Myanmar Pagoda meshes, got ${meshCount}`);
   assert.ok(Number.isFinite(bb.min.y) && Number.isFinite(bb.max.y) && bb.max.y > 12, 'Expected full gilded Shwedagon-inspired spire');
   assert.ok(bb.max.z >= 8.3 && bb.min.z <= -8.3, 'Expected full 16.8m forecourt depth');
+
+  // Verify ZERO golden Sein-Taung crests obstruct any cardinal portal opening (|x| < 1.56 or |z| < 1.56 on z/x = ±6.14)
+  const instPos = new THREE.Vector3();
+  const instMat = new THREE.Matrix4();
+  pagoda.traverse((obj) => {
+    if (
+      (obj as THREE.InstancedMesh).isInstancedMesh &&
+      (obj.name === 'seinTaungCrests' || obj.name === 'seinTaungCrestRibs' || obj.name === 'seinTaungCrestSill')
+    ) {
+      const im = obj as THREE.InstancedMesh;
+      for (let i = 0; i < im.count; i++) {
+        im.getMatrixAt(i, instMat);
+        instPos.setFromMatrixPosition(instMat);
+        if (Math.abs(Math.abs(instPos.z) - 6.14) < 0.15) {
+          assert.ok(
+            Math.abs(instPos.x) >= 1.56,
+            `Portal N/S edge must not have obstructing crest (${obj.name}) at x=${instPos.x.toFixed(2)}, z=${instPos.z.toFixed(2)}`,
+          );
+        }
+        if (Math.abs(Math.abs(instPos.x) - 6.14) < 0.15) {
+          assert.ok(
+            Math.abs(instPos.z) >= 1.56,
+            `Portal E/W edge must not have obstructing crest (${obj.name}) at x=${instPos.x.toFixed(2)}, z=${instPos.z.toFixed(2)}`,
+          );
+        }
+      }
+    }
+  });
+
+  // Verify detailed ceramic offering pot exists with saucer + vessel + water + floating lotus parts
+  const potObj = pagoda.getObjectByName('detailedCeramicOfferingPot');
+  assert.ok(potObj, 'Expected detailedCeramicOfferingPot in Myanmar Pagoda');
+  let potSubMeshes = 0;
+  potObj.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh) potSubMeshes++;
+  });
+  assert.ok(potSubMeshes >= 10, `Expected detailed multi-part offering pot (>=10 sub-meshes), got ${potSubMeshes}`);
 });
 
-
+test('createMonumentalSeatedBuddha builds complete draped Sanghati robe and multi-segment sculpted hands', async () => {
+  const { createMonumentalSeatedBuddha } = await import('./lumbiniBuddhaSculpt');
+  const mat = new THREE.MeshStandardMaterial({ color: 0xd9a83c });
+  const mats = {
+    skinMat: mat,
+    robeMat: mat,
+    hairMat: mat,
+    goldMat: mat,
+    bronzeMat: mat,
+    stonePlinthMat: mat,
+    crimsonLacquerMat: mat,
+    flameMat: mat,
+  };
+  const dhyanaBuddha = createMonumentalSeatedBuddha(mats, { pose: 'dhyana', withAlmsBowl: true });
+  let meshCount = 0;
+  let totalVerts = 0;
+  dhyanaBuddha.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh) {
+      meshCount++;
+      totalVerts += (o as THREE.Mesh).geometry.getAttribute('position').count;
+      assertFiniteGeometry((o as THREE.Mesh).geometry, o.name || 'BuddhaMesh', 3);
+    }
+  });
+  assert.ok(meshCount >= 95, `Expected detailed Buddha with articulated phalanges & full robe (>=95 meshes), got ${meshCount}`);
+  assert.ok(totalVerts >= 14000, `Expected high-resolution Buddha sculpt (>=14000 verts), got ${totalVerts}`);
+});
 

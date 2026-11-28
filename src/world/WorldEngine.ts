@@ -331,6 +331,9 @@ export class WorldEngine {
   private beaconEligible = new Uint8Array(0);
   private beaconSelectedIdx = new Int32Array(6);
   private beaconSelectedDistSq = new Float64Array(6);
+  private dryFogColorHex = 0xc9dfef;
+  private dryFogDensity = 0.0022;
+  private dryHazeDensity = 0.0024;
 
   private sunLight!: THREE.DirectionalLight;
   private hemiLight!: THREE.HemisphereLight;
@@ -698,11 +701,45 @@ export class WorldEngine {
     });
   }
 
+  private applyUnderwaterCameraAtmosphere(): void {
+    const camWater = this.getWaterSurfaceAt(this.camera.position.x, this.camera.position.z);
+    const isUnderwater = camWater.inWater && this.camera.position.y < camWater.surfaceY + 0.03;
+    if (isUnderwater) {
+      const underwaterColor = 0x0b3c43;
+      const underwaterBg = 0x093138;
+      const underwaterDensity = 0.068;
+      if (this.scene.background instanceof THREE.Color) {
+        this.scene.background.setHex(underwaterBg);
+      }
+      if (this.scene.fog instanceof THREE.FogExp2) {
+        this.scene.fog.color.setHex(underwaterColor);
+        this.scene.fog.density = underwaterDensity;
+      }
+      REFLECTIVE_WATER_ENV_UNIFORMS.uFogColor.value.setHex(underwaterColor);
+      REFLECTIVE_WATER_ENV_UNIFORMS.uFogDensity.value = underwaterDensity;
+      WORLD_HAZE_UNIFORMS.uHazeColor.value.setHex(underwaterColor);
+      WORLD_HAZE_UNIFORMS.uHazeDensity.value = underwaterDensity;
+    } else {
+      if (this.scene.background instanceof THREE.Color) {
+        this.scene.background.setHex(this.dryFogColorHex);
+      }
+      if (this.scene.fog instanceof THREE.FogExp2) {
+        this.scene.fog.color.setHex(this.dryFogColorHex);
+        this.scene.fog.density = this.dryFogDensity;
+      }
+      REFLECTIVE_WATER_ENV_UNIFORMS.uFogColor.value.setHex(this.dryFogColorHex);
+      REFLECTIVE_WATER_ENV_UNIFORMS.uFogDensity.value = this.dryFogDensity;
+      WORLD_HAZE_UNIFORMS.uHazeColor.value.setHex(this.dryFogColorHex);
+      WORLD_HAZE_UNIFORMS.uHazeDensity.value = this.dryHazeDensity;
+    }
+  }
+
   private renderScene(): void {
     if (this.disposed) return;
     if (this.skyDomeMesh) {
       this.skyDomeMesh.position.copy(this.camera.position);
     }
+    this.applyUnderwaterCameraAtmosphere();
     this.renderer.info.autoReset = false;
     this.renderer.info.reset();
     if (!this.isSoftwareGl && this.composer) {
@@ -4659,14 +4696,16 @@ export class WorldEngine {
       }
     }
 
-    // Enforce solid Bodhi trunk radial clearance so third-person camera never enters trunk or saffron cloth
-    const bodhiDx = camPos.x - -239.0;
-    const bodhiDz = camPos.z - 112.5;
+    // Enforce solid Bodhi trunk radial clearance so third-person camera never enters trunk or sacred thread wraps
+    const bodhiCenterX = LUMBINI_SACRED_POND.centerX - 32.2;
+    const bodhiCenterZ = LUMBINI_SACRED_POND.centerZ + 16.5;
+    const bodhiDx = camPos.x - bodhiCenterX;
+    const bodhiDz = camPos.z - bodhiCenterZ;
     const bodhiR = Math.hypot(bodhiDx, bodhiDz);
     if (bodhiR < 1.38 && camPos.y >= 0.45 && camPos.y <= 5.4) {
       const pushScale = 1.38 / Math.max(0.05, bodhiR);
-      camPos.x = -239.0 + bodhiDx * pushScale;
-      camPos.z = 112.5 + bodhiDz * pushScale;
+      camPos.x = bodhiCenterX + bodhiDx * pushScale;
+      camPos.z = bodhiCenterZ + bodhiDz * pushScale;
     }
 
     const cleared = resolveThirdPersonCameraFloorClearance(
@@ -5001,12 +5040,15 @@ export class WorldEngine {
     this.skyDomeMat.uniforms.horizonColor.value.set(state.skyHorizonColor);
     this.skyDomeMat.uniforms.sunDir.value.set(sunDirX, sunDirY, sunDirZ);
     this.skyDomeMat.uniforms.sunColor.value.set(state.sunColor);
+    this.dryFogColorHex = _targetColor.set(state.fogColor).getHex();
+    this.dryFogDensity = state.fogDensity * 0.85;
+    this.dryHazeDensity = Math.max(0.0009, state.fogDensity * 1.1);
     if (this.scene.background instanceof THREE.Color) {
       this.scene.background.set(state.fogColor);
     }
     if (this.scene.fog instanceof THREE.FogExp2) {
       this.scene.fog.color.set(state.fogColor);
-      this.scene.fog.density = state.fogDensity * 0.85;
+      this.scene.fog.density = this.dryFogDensity;
     }
     REFLECTIVE_WATER_ENV_UNIFORMS.uWaterTime.value = elapsed;
     const targetRain = this.weather === 'rain' ? 1.0 : this.weather === 'mist' ? 0.14 : 0.0;
@@ -5020,11 +5062,11 @@ export class WorldEngine {
     REFLECTIVE_WATER_ENV_UNIFORMS.uSunDir.value.set(sunDirX, sunDirY, sunDirZ);
     REFLECTIVE_WATER_ENV_UNIFORMS.uSunColor.value.set(state.sunColor);
     REFLECTIVE_WATER_ENV_UNIFORMS.uFogColor.value.set(state.fogColor);
-    REFLECTIVE_WATER_ENV_UNIFORMS.uFogDensity.value = state.fogDensity * 0.85;
+    REFLECTIVE_WATER_ENV_UNIFORMS.uFogDensity.value = this.dryFogDensity;
     WORLD_HAZE_UNIFORMS.uHazeColor.value.set(state.fogColor);
     WORLD_HAZE_UNIFORMS.uSunDir.value.set(sunDirX, sunDirY, sunDirZ);
     WORLD_HAZE_UNIFORMS.uSunColor.value.set(state.sunColor);
-    WORLD_HAZE_UNIFORMS.uHazeDensity.value = Math.max(0.0009, state.fogDensity * 1.1);
+    WORLD_HAZE_UNIFORMS.uHazeDensity.value = this.dryHazeDensity;
     WORLD_HAZE_UNIFORMS.uMaxHaze.value =
       this.weather === 'foggy' ? 0.90 : this.weather === 'mist' ? 0.72 : 0.56;
     HIMALAYA_TERRAIN_UNIFORMS.uAlpenglowColor.value.set(

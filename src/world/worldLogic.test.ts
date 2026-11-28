@@ -952,7 +952,7 @@ test('Monumental 88m x 96m Lumbini Maya Devi Temple & Sacred Garden west of Jana
   assert.equal(isWalkablePosition(lx + 10.0, lz + 16.5), false, 'Pushkarini Sacred Pond water must block walking');
   assert.equal(isWalkablePosition(lx - 32.5, lz + 39.0), false, 'Myanmar Golden Pagoda must block walking');
   assert.equal(isWalkablePosition(lx + 35.0, lz - 22.0), false, 'Royal Thai Marble Sanctuary must block walking');
-  assert.equal(isWalkablePosition(lx - 29.0, lz + 16.5), false, 'Sacred Bodhi Tree Chautara must block walking');
+  assert.equal(isWalkablePosition(lx - 32.2, lz + 16.5), false, 'Sacred Bodhi Tree Chautara must block walking');
   assert.equal(isWalkablePosition(lx + 35.0, lz + 24.0), false, 'Eternal Peace Flame must block walking');
 
   // Terrain, arched bridge deck, surface heights & footstep acoustics align cleanly
@@ -1175,7 +1175,7 @@ test('Lumbini spatial ambient audio localizes bird chirps and rustling leaves wi
   const bodhiBirds = LUMBINI_SPATIAL_AUDIO_EMITTERS.find((e) => e.id === 'lumbini-bodhi-birds')!;
   const pushkariniBirds = LUMBINI_SPATIAL_AUDIO_EMITTERS.find((e) => e.id === 'lumbini-pushkarini-birds')!;
 
-  // Looking north (-Z) from central boardwalk: Bodhi tree (-309) is on LEFT, Pushkarini (-269.5) is on RIGHT
+  // Looking north (-Z) from central boardwalk: Bodhi tree (-312.2) is on LEFT, Pushkarini (-269.5) is on RIGHT
   const bodhiFacingNorth = computeSpatialEmitterPanGain(-280, 1.8, 112.5, 0, -1, bodhiBirds);
   const pondFacingNorth = computeSpatialEmitterPanGain(-280, 1.8, 112.5, 0, -1, pushkariniBirds);
   assert.ok(bodhiFacingNorth.pan < -0.9, `Expected Bodhi emitter on left pan, got ${bodhiFacingNorth.pan}`);
@@ -1191,8 +1191,8 @@ test('Lumbini spatial ambient audio localizes bird chirps and rustling leaves wi
   assert.equal(farCutoff.distanceGain, 0);
   assert.equal(farCutoff.weight, 0);
 
-  // Near Sacred Bodhi Chautara -> Bodhi birds and Pipal leaves rank highest
-  const nearBodhi = computeLumbiniSpatialAudioState(-303, 1.8, 112.5, 0, -1, 0.45, 'bodhi-zen', 'clear');
+  // Near Sacred Bodhi Chautara (-312.2, 112.5) -> Bodhi birds and Pipal leaves rank highest
+  const nearBodhi = computeLumbiniSpatialAudioState(-306.8, 1.8, 112.5, 0, -1, 0.45, 'bodhi-zen', 'clear');
   assert.equal(nearBodhi.inZone, true);
   assert.equal(nearBodhi.nearestBirdEmitter?.emitter.id, 'lumbini-bodhi-birds');
   assert.equal(nearBodhi.nearestRustleEmitter?.emitter.id, 'lumbini-bodhi-leaves');
@@ -1204,7 +1204,7 @@ test('Lumbini spatial ambient audio localizes bird chirps and rustling leaves wi
 
   // Dawn chorus boosts bird activity & tightens cadence over moonlight vigil; rain dampens birds while breeze boosts leaf rustle
   const vigil = computeLumbiniSpatialAudioState(-269.5, 1.8, 118.0, 0, -1, 0.35, 'moonlight-vigil', 'clear');
-  const rainy = computeLumbiniSpatialAudioState(-303, 1.8, 112.5, 0, -1, 0.85, 'bodhi-zen', 'rain');
+  const rainy = computeLumbiniSpatialAudioState(-306.8, 1.8, 112.5, 0, -1, 0.85, 'bodhi-zen', 'rain');
   assert.ok(nearPond.birdActivity > vigil.birdActivity);
   assert.ok(nearPond.birdIntervalMaxSec < vigil.birdIntervalMinSec);
   assert.ok(rainy.birdActivity < nearBodhi.birdActivity * 0.45);
@@ -2077,13 +2077,13 @@ test('Graphics quality config, prayer wheel damped spin, and contextual Maya Dev
   assert.equal(pebbleAct?.kind, 'toss-pebble');
 
   const meditateAct = computeContextualWorldAction(
-    -309.0,
+    -306.8,
     113.5,
     null,
     [],
     [],
     [],
-    [{ x: -309.0, z: 112.5, lookX: -270, lookZ: 112.5, label: 'Bodhi Chautara' }],
+    [{ x: -306.8, z: 112.5, lookX: -270, lookZ: 112.5, label: 'Bodhi Chautara' }],
   );
   assert.equal(meditateAct?.kind, 'sit-meditate');
 });
@@ -2701,6 +2701,128 @@ test('Unified Lumbini complex perimeter fence encloses Temple + Sacred Lake + Pe
   assert.ok(emissiveFlameMeshes >= 2, `Expected HDR emissive inner + outer flame meshes in Peace Lantern, got ${emissiveFlameMeshes}`);
 });
 
+test('Surrounding pond shore UVs eliminate corner water lines, banks align flush, and water supports DoubleSide underwater view', async () => {
+  const THREE = await import('three');
+  const { computeSurroundingPondShoreUv, buildSacredGardenSurroundingPond } = await import('./lumbiniShrines');
+  const { createReflectivePondSurface } = await import('./waterShader');
 
+  const bounds = {
+    inMinX: -44.6,
+    inMaxX: 44.6,
+    inMinZ: -44.6,
+    inMaxZ: 52.6,
+    outMinX: -50.0,
+    outMaxX: 50.0,
+    outMinZ: -52.0,
+    outMaxZ: 60.0,
+    chanWidth: 5.4,
+  };
 
+  // On actual inner & outer shorelines, edgeParam === 0
+  assert.equal(computeSurroundingPondShoreUv(44.6, 52.6, bounds)[1], 0);
+  assert.equal(computeSurroundingPondShoreUv(50.0, 52.6, bounds)[1], 0);
+  assert.equal(computeSurroundingPondShoreUv(44.6, 60.0, bounds)[1], 0);
+
+  // Across open water at z = 52.6 (where old N/S vs E/W channel strip seam drew a bright white line), edgeParam > 0.35!
+  const midCornerWater = computeSurroundingPondShoreUv(47.3, 52.6, bounds);
+  assert.equal(midCornerWater[0], 0.5);
+  assert.ok(midCornerWater[1] >= 0.45, `Expected mid-corner open water UV >= 0.45 (no foam line), got ${midCornerWater[1]}`);
+
+  // Reflective pond surface is DoubleSide with !gl_FrontFacing Snell's window underwater shader branch
+  const reflector = createReflectivePondSurface(new THREE.PlaneGeometry(8, 8), { isSoftwareGl: true });
+  const rMat = reflector.material as THREE.ShaderMaterial;
+  assert.equal(rMat.side, THREE.DoubleSide);
+  assert.ok(rMat.fragmentShader.includes('!gl_FrontFacing'), 'Reflector water shader must handle underwater underside view');
+
+  // Verify surrounding pond builder produces raised stone bed slabs (>= -0.78 top), flush bank corners, and 8-quad water mesh
+  const mat = new THREE.MeshStandardMaterial({ color: 0x998877 });
+  const pond = buildSacredGardenSurroundingPond(mat, mat, mat, mat, mat, true);
+  let maxWaterVerts = 0;
+  let bankSECornerMaxX = -Infinity;
+  let bankSECornerMaxZ = -Infinity;
+  pond.traverse((obj) => {
+    if ((obj as THREE.Mesh).isMesh) {
+      const m = obj as THREE.Mesh;
+      if (m.userData.isReflectiveWater) {
+        maxWaterVerts = m.geometry.getAttribute('position').count;
+      } else if (m.geometry instanceof THREE.BoxGeometry) {
+        const bb = new THREE.Box3().setFromObject(m);
+        if (bb.max.y > 0.05 && bb.max.y < 0.12 && bb.max.x > 40 && bb.max.x < 46 && bb.max.z > 50 && bb.max.z < 54) {
+          bankSECornerMaxX = Math.max(bankSECornerMaxX, bb.max.x);
+          bankSECornerMaxZ = Math.max(bankSECornerMaxZ, bb.max.z);
+        }
+      }
+    }
+  });
+  assert.ok(maxWaterVerts >= 600, `Expected dense 8-quad pond water surface, got ${maxWaterVerts} verts`);
+  assert.ok(Math.abs(bankSECornerMaxX - 44.75) < 0.02, `Expected SE inner bank flush at x=44.75, got ${bankSECornerMaxX}`);
+  assert.ok(Math.abs(bankSECornerMaxZ - 52.75) < 0.02, `Expected SE inner bank flush at z=52.75, got ${bankSECornerMaxZ}`);
+});
+
+test('Bodhi Chautara setback, continuous grass/brick walk to Myanmar Pagoda, continuous floor UVs, and multi-strand sacred threads work cleanly', async () => {
+  const THREE = await import('three');
+  const { applyContinuousFloorBoxUvs } = await import('./lumbiniTemple');
+  const { buildSacredBodhiChautara } = await import('./lumbiniShrines');
+
+  // 1. Entry standing clearance on East brick spur (-306.5..-303.0, z=112.5) and rear lawn behind moved tree (-320..-318, z=112.5)
+  assert.equal(isWalkablePosition(-306.2, 112.5), true, 'Standing space in front of shifted Bodhi Chautara must be walkable');
+  assert.equal(getFootstepSurfaceKind(-306.2, 112.5), 'stone');
+  assert.equal(isWalkablePosition(-319.5, 112.5), true, 'Grass behind shifted Bodhi Chautara must remain clear');
+
+  // 2. Previously phantom-blocked route from Bodhi west lawn through (-314.5, 122.5) and SW hedge gap (-302.8, 125.0) to Myanmar Pagoda forecourt (-312.2, 129.3)
+  for (let i = 0; i <= 16; i++) {
+    const t = i / 16;
+    const wx = -314.5 + t * 2.3;
+    const wz = 119.0 + t * 10.3;
+    assert.equal(isWalkablePosition(wx, wz), true, `Bodhi-to-Myanmar lawn corridor at (${wx.toFixed(2)}, ${wz.toFixed(2)}) must be unobstructed`);
+  }
+  assert.equal(isWalkablePosition(-302.83, 125.2), true, 'Opened SW West-Walk corner gap must allow crossing toward Myanmar Pagoda');
+  assert.equal(isWalkablePosition(-304.8, 137.2), true, 'Myanmar Pagoda east stone forecourt stays walkable');
+  assert.ok(Math.abs(getSurfaceHeightAt(-312.2, 129.3) - 0.35) < 0.02, 'Myanmar Pagoda north stone forecourt sits flush at 0.35m');
+  assert.ok(Math.abs(getSurfaceHeightAt(-296.0, 137.2) - 0.35) < 0.02, 'Myanmar Pagoda east brick spur sits flush at 0.35m');
+
+  // 3. Continuous world-aligned floor UVs match seamlessly across adjacent differently sized slabs
+  const slabA = applyContinuousFloorBoxUvs(new THREE.BoxGeometry(10, 0.14, 17.6), -23.5, 16.5, 0.14, 48.0);
+  const slabB = applyContinuousFloorBoxUvs(new THREE.BoxGeometry(88, 0.14, 26.7), 0, 38.65, 0.14, 48.0);
+  const getTopUvAt = (geo: import('three').BufferGeometry, cx: number, cz: number, wx: number, wz: number) => {
+    const pos = geo.getAttribute('position');
+    const norm = geo.getAttribute('normal');
+    const uv = geo.getAttribute('uv');
+    for (let i = 0; i < pos.count; i++) {
+      if (norm.getY(i) > 0.5 && Math.abs(cx + pos.getX(i) - wx) < 0.05 && Math.abs(cz + pos.getZ(i) - wz) < 0.05) {
+        return [uv.getX(i), uv.getY(i)] as const;
+      }
+    }
+    return null;
+  };
+  const uvA = getTopUvAt(slabA, -23.5, 16.5, -18.5, 25.3);
+  const uvB = getTopUvAt(slabB, 0, 38.65, -44.0, 25.3);
+  assert.ok(uvA && uvB, 'Expected top-face UVs on both floor slabs');
+  assert.ok(Math.abs(uvA[1] - uvB[1]) < 1e-6, `Shared z=25.3 boundary V coordinate must align exactly (${uvA[1]} vs ${uvB[1]})`);
+
+  // 4. Bodhi tree uses dense multi-strand sacred cotton cords & realistic canopy foliage instead of a single torus ring
+  const mat = new THREE.MeshStandardMaterial({ color: 0x888888 });
+  const bodhi = buildSacredBodhiChautara(mat, mat, mat, mat, mat, mat);
+  let tubeCount = 0;
+  let threadVerts = 0;
+  let threadMeshCount = 0;
+  let canopyInstances = 0;
+  bodhi.traverse((obj) => {
+    if ((obj as import('three').InstancedMesh).isInstancedMesh) {
+      canopyInstances += (obj as import('three').InstancedMesh).count;
+    } else if ((obj as import('three').Mesh).isMesh) {
+      const m = obj as import('three').Mesh;
+      if (m.userData.isSacredThreadBundle) {
+        threadMeshCount++;
+        threadVerts += m.geometry.getAttribute('position').count;
+      } else if (m.geometry instanceof THREE.TubeGeometry) {
+        tubeCount++;
+      }
+    }
+  });
+  assert.equal(threadMeshCount, 4, 'Expected 4 multi-hued batched sacred thread cord meshes');
+  assert.ok(threadVerts >= 30000, `Expected high-detail multi-strand sacred cords & tassels (>= 30k verts), got ${threadVerts}`);
+  assert.ok(tubeCount >= 10, `Expected hanging aerial roots / garlands (>= 10 tubes), got ${tubeCount}`);
+  assert.ok(canopyInstances >= 2000, `Expected high-detail instanced Pipal canopy sprigs (>= 2000), got ${canopyInstances}`);
+});
 

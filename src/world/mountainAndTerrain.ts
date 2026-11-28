@@ -752,8 +752,20 @@ export function createDioramaTerrain(textures: ProceduralTextureSet): THREE.Mesh
     const underPushkariniBasin = lx >= -3.2 && lx <= 23.2 && lz >= 7.5 && lz <= 25.5;
     const underMayaPit = Math.abs(lx) <= 17.5 && lz >= -33.5 && lz <= -10.5;
     const underMayaRamp = Math.abs(lx) <= 2.35 && lz > -10.5 && lz <= -1.8;
-    const underLumbiniPlaza = lx >= -44.8 && lx <= 44.8 && lz >= -44.8 && lz <= 52.8;
-    const inSurroundingPond = isInLumbiniSurroundingPond(x, z);
+    const underLumbiniPlaza = lx >= -44.2 && lx <= 44.2 && lz >= -44.2 && lz <= 52.2;
+    const inSurroundingPondCore = isInLumbiniSurroundingPond(x, z);
+    const inInnerPondIsland =
+      x > LUMBINI_SACRED_POND.innerMinX + 0.35 &&
+      x < LUMBINI_SACRED_POND.innerMaxX - 0.35 &&
+      z > LUMBINI_SACRED_POND.innerMinZ + 0.35 &&
+      z < LUMBINI_SACRED_POND.innerMaxZ - 0.35;
+    const inSurroundingPond =
+      inSurroundingPondCore ||
+      (!inInnerPondIsland &&
+        x >= LUMBINI_SACRED_POND.outerMinX - 0.55 &&
+        x <= LUMBINI_SACRED_POND.outerMaxX + 0.55 &&
+        z >= LUMBINI_SACRED_POND.outerMinZ - 0.55 &&
+        z <= LUMBINI_SACRED_POND.outerMaxZ + 0.55);
     const onSacredBridge = isOnLumbiniSacredBridge(x, z);
     const onBridgePier = isOnLumbiniBridgeAbutmentPier(x, z);
     const underLumbiniOuterPromenade =

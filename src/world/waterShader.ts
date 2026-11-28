@@ -315,9 +315,24 @@ export function createReflectivePondSurface(
 
         // Match scene exponential squared fog
         float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * camDist * camDist);
-        col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));
-
-        gl_FragColor = vec4(col, 0.96);
+        if (!gl_FrontFacing) {
+          // Underwater underside view: Snell's window looking up toward sky + total internal reflection
+          vec3 Nunder = normalize(vec3(gx, -1.0, gz));
+          float ndvUnder = clamp(dot(Nunder, V), 0.0, 1.0);
+          float snellMask = smoothstep(0.58, 0.80, ndvUnder);
+          float causticUnder = smoothstep(0.46, 0.94, (w1 * w3 + w2 * w4) * 0.25 + 0.52);
+          vec3 tirCol = mix(uDeepColor * 0.72, uShallowColor * 0.96, 0.25 + 0.45 * causticUnder);
+          vec3 skyWindowCol = mix(uSkyColor * 0.92, uSunColor, 0.22 * causticUnder + 0.28 * pow(ndvUnder, 3.0));
+          vec3 underCol = mix(tirCol, skyWindowCol, snellMask);
+          underCol += vec3(0.04, 0.14, 0.13) * causticUnder * 0.65;
+          underCol = mix(underCol, vec3(0.86, 0.96, 0.96), clamp(interactiveFoam * 0.75 + shoreFoam * 0.45, 0.0, 0.72));
+          float underFog = 1.0 - exp(-max(uFogDensity, 0.052) * max(uFogDensity, 0.052) * camDist * camDist);
+          underCol = mix(underCol, uFogColor, clamp(underFog, 0.0, 0.92));
+          gl_FragColor = vec4(underCol, 0.93);
+        } else {
+          col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));
+          gl_FragColor = vec4(col, 0.96);
+        }
 
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -347,6 +362,7 @@ export function createReflectivePondSurface(
   mat.uniforms.uPlayerWaterPos = REFLECTIVE_WATER_ENV_UNIFORMS.uPlayerWaterPos;
   mat.uniforms.uPlayerWaterSpeed = REFLECTIVE_WATER_ENV_UNIFORMS.uPlayerWaterSpeed;
   mat.uniforms.uPlayerPondProximity = REFLECTIVE_WATER_ENV_UNIFORMS.uPlayerPondProximity;
+  mat.side = THREE.DoubleSide;
   mat.transparent = true;
 
   // Guard against recursive reflector-in-reflector renders + distance & software-GL frame pacing
@@ -433,8 +449,9 @@ export function applyRealisticWaterShader(
           : 0x32908c),
   );
 
+  material.side = THREE.DoubleSide;
   material.customProgramCacheKey = () =>
-    `realistic-water-v2-${modeCode}-${maxRadius.toFixed(1)}`;
+    `realistic-water-v3-${modeCode}-${maxRadius.toFixed(1)}`;
 
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uWaterTime = uTime;
@@ -652,6 +669,11 @@ export function applyRealisticWaterShader(
 
            float sunSparkle = pow(clamp(max(0.0, vWaveCrest * 18.0) + max(0.0, abs(gx) + abs(gz)) * 3.2, 0.0, 1.0), 3.2);
            diffuseColor.rgb += vec3(0.08, 0.10, 0.11) * sunSparkle;
+
+           if (!gl_FrontFacing) {
+             float underWindow = smoothstep(0.58, 0.84, ndv);
+             diffuseColor.rgb = mix(diffuseColor.rgb * 0.65, vec3(0.56, 0.80, 0.84), underWindow);
+           }
          }`,
       );
   };

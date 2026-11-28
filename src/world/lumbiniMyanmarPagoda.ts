@@ -450,11 +450,7 @@ export function buildMyanmarGoldenPagoda(
     roughness: 0.58,
     metalness: 0.08,
   });
-  const ceramicYellowMat = new THREE.MeshStandardMaterial({
-    color: 0xd9a83c,
-    roughness: 0.48,
-    metalness: 0.06,
-  });
+  const ceramicYellowMat = createDetailedCeramicGlazeMaterial();
   const lampGlowMat =
     flameGlowMat ??
     new THREE.MeshStandardMaterial({
@@ -792,8 +788,8 @@ export function buildMyanmarGoldenPagoda(
     const cornerMargin = 0.26;
     if (hasPortalGap && len > 3.4) {
       const mid = len * 0.5;
-      buildCrestRun(cornerMargin, mid - 1.42);
-      buildCrestRun(mid + 1.42, len - cornerMargin);
+      buildCrestRun(cornerMargin, mid - 1.60);
+      buildCrestRun(mid + 1.60, len - cornerMargin);
     } else {
       buildCrestRun(cornerMargin, len - cornerMargin);
     }
@@ -803,6 +799,7 @@ export function buildMyanmarGoldenPagoda(
     deepGoldMat,
     crestSillMatrices.length,
   );
+  crestSillInst.name = 'seinTaungCrestSill';
   crestSillMatrices.forEach((m, idx) => crestSillInst.setMatrixAt(idx, m));
   crestSillInst.instanceMatrix.needsUpdate = true;
   crestSillInst.computeBoundingSphere();
@@ -810,6 +807,7 @@ export function buildMyanmarGoldenPagoda(
 
   const crestGeo = createSeinTaungCrestGeometry();
   const crestInst = new THREE.InstancedMesh(crestGeo, brightGoldMat, crestMatrices.length);
+  crestInst.name = 'seinTaungCrests';
   crestInst.castShadow = true;
   crestMatrices.forEach((m, idx) => crestInst.setMatrixAt(idx, m));
   crestInst.instanceMatrix.needsUpdate = true;
@@ -821,6 +819,7 @@ export function buildMyanmarGoldenPagoda(
     deepGoldMat,
     crestRibMatrices.length,
   );
+  crestRibInst.name = 'seinTaungCrestRibs';
   crestRibMatrices.forEach((m, idx) => crestRibInst.setMatrixAt(idx, m));
   crestRibInst.instanceMatrix.needsUpdate = true;
   crestRibInst.computeBoundingSphere();
@@ -975,30 +974,34 @@ export function buildMyanmarGoldenPagoda(
       miniBuddha.position.set(0, 0.76, 5.56);
       portal.add(miniBuddha);
 
-      const portalGlow = new THREE.PointLight(0xffcb78, 1.15, 10, 1.5);
-      portalGlow.position.set(0, 2.38, 5.70);
+      const portalGlow = new THREE.PointLight(0xffcb78, 1.55, 12, 1.45);
+      portalGlow.position.set(0, 2.38, 5.75);
       portal.add(portalGlow);
     }
 
-    // Intricate white wrought-iron gate: lower & upper frames, diamond lattice, arched top bars & 3-petal white rosette!
+    // Intricate white wrought-iron gate: lower & upper frames, diamond lattice, arched top bars & open 3-ring filigree rosette!
     const gateFrameBot = new THREE.Mesh(new THREE.BoxGeometry(1.96, 0.055, 0.045), whiteSteelGateMat);
     gateFrameBot.position.set(0, 0.34, zFront + 0.08);
     const gateFrameMid = new THREE.Mesh(new THREE.BoxGeometry(1.96, 0.045, 0.045), whiteSteelGateMat);
     gateFrameMid.position.set(0, 1.98, zFront + 0.08);
 
-    // Welded 3-circle floral filigree centerpiece rosette matching the real gate photo!
+    // Welded 3-ring open floral filigree centerpiece rosette (keeps center clear to admire the golden Buddha!)
     for (const [rx, ry, rr] of [
       [0, 1.32, 0.16],
       [-0.18, 1.12, 0.14],
       [0.18, 1.12, 0.14],
     ] as Array<[number, number, number]>) {
-      const petalDisc = new THREE.Mesh(
-        new THREE.CylinderGeometry(rr, rr, 0.045, 16),
+      const outerRing = new THREE.Mesh(
+        new THREE.TorusGeometry(rr, 0.018, 8, 24),
         whiteSteelGateMat,
       );
-      petalDisc.rotation.x = Math.PI / 2;
-      petalDisc.position.set(rx, ry, zFront + 0.105);
-      portal.add(petalDisc);
+      outerRing.position.set(rx, ry, zFront + 0.105);
+      const innerRing = new THREE.Mesh(
+        new THREE.TorusGeometry(rr * 0.44, 0.011, 8, 16),
+        whiteSteelGateMat,
+      );
+      innerRing.position.set(rx, ry, zFront + 0.105);
+      portal.add(outerRing, innerRing);
     }
     portal.add(gateFrameBot, gateFrameMid);
 
@@ -1358,19 +1361,6 @@ export function buildMyanmarGoldenPagoda(
     ],
     18,
   );
-  const ceramicJarGeo = new THREE.LatheGeometry(
-    [
-      new THREE.Vector2(0.0, 0.0),
-      new THREE.Vector2(0.11, 0.0),
-      new THREE.Vector2(0.15, 0.09),
-      new THREE.Vector2(0.168, 0.18),
-      new THREE.Vector2(0.125, 0.26),
-      new THREE.Vector2(0.142, 0.30),
-      new THREE.Vector2(0.118, 0.31),
-      new THREE.Vector2(0.0, 0.25),
-    ],
-    18,
-  );
   for (const sx of [-2.25, 2.25]) {
     const ped = new THREE.Group();
     // Placed cleanly in front of the South fence (curb ends at z=7.03, slateBase spans 7.09..8.19 -> zero fence pipe intersection!)
@@ -1426,25 +1416,27 @@ export function buildMyanmarGoldenPagoda(
       ped.add(guardian);
     }
 
-    // Sculpted hammered-bronze Kalash offering pot completely clear of masonry plinth and fence (on slate saucer)
+    // Sculpted hammered-bronze Kalash offering pot completely clear of masonry plinth and fence (on carved slate dish)
     const kalashX = sx < 0 ? -0.78 : 0.78;
-    const kalashSaucer = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.028, 16), darkSlateStoneMat);
-    kalashSaucer.position.set(kalashX, 0.014, 0.04);
+    const kalashSaucer = new THREE.Mesh(createCarvedStoneSaucerGeometry(0.185), darkSlateStoneMat);
+    kalashSaucer.position.set(kalashX, 0, 0.04);
+    kalashSaucer.receiveShadow = true;
     const offeringBowl = new THREE.Mesh(kalashPotGeo, bronzeMat);
-    offeringBowl.position.set(kalashX, 0.028, 0.04);
+    offeringBowl.position.set(kalashX, 0.018, 0.04);
     offeringBowl.castShadow = true;
-    const bowlRing = new THREE.Mesh(new THREE.TorusGeometry(0.152, 0.014, 8, 18), brightGoldMat);
+    const bowlRing = new THREE.Mesh(new THREE.TorusGeometry(0.152, 0.014, 8, 28), brightGoldMat);
     bowlRing.rotation.x = Math.PI / 2;
-    bowlRing.position.set(kalashX, 0.18, 0.04);
+    bowlRing.position.set(kalashX, 0.17, 0.04);
     ped.add(kalashSaucer, offeringBowl, bowlRing);
 
     if (sx < 0) {
-      const jarSaucer = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.19, 0.028, 16), darkSlateStoneMat);
-      jarSaucer.position.set(-1.16, 0.014, 0.04);
-      const yellowPot = new THREE.Mesh(ceramicJarGeo, ceramicYellowMat);
-      yellowPot.position.set(-1.16, 0.028, 0.04);
-      yellowPot.castShadow = true;
-      ped.add(jarSaucer, yellowPot);
+      const detailedPot = buildDetailedCeramicOfferingPot(
+        ceramicYellowMat,
+        darkSlateStoneMat,
+        deepGoldMat,
+      );
+      detailedPot.position.set(-1.16, 0, 0.04);
+      ped.add(detailedPot);
     }
 
     g.add(ped);
@@ -1610,3 +1602,259 @@ export function buildMyanmarGoldenPagoda(
 
   return g;
 }
+
+let sharedCeramicGlazeMat: THREE.MeshPhysicalMaterial | null = null;
+
+function createDetailedCeramicGlazeMaterial(): THREE.MeshPhysicalMaterial {
+  if (sharedCeramicGlazeMat) return sharedCeramicGlazeMat;
+  if (typeof document === 'undefined') {
+    sharedCeramicGlazeMat = new THREE.MeshPhysicalMaterial({
+      color: 0xd8a12e,
+      roughness: 0.24,
+      metalness: 0.04,
+      clearcoat: 0.88,
+      clearcoatRoughness: 0.14,
+    });
+    return sharedCeramicGlazeMat;
+  }
+
+  const size = 512;
+  const colorCanvas = document.createElement('canvas');
+  colorCanvas.width = size;
+  colorCanvas.height = size;
+  const ctx = colorCanvas.getContext('2d')!;
+
+  const roughCanvas = document.createElement('canvas');
+  roughCanvas.width = size;
+  roughCanvas.height = size;
+  const rctx = roughCanvas.getContext('2d')!;
+
+  const bumpCanvas = document.createElement('canvas');
+  bumpCanvas.width = size;
+  bumpCanvas.height = size;
+  const bctx = bumpCanvas.getContext('2d')!;
+
+  // Kiln-fired golden ochre glaze vertical gradient (rich toasted amber rim & foot, luminous honey-ochre belly)
+  const grad = ctx.createLinearGradient(0, 0, 0, size);
+  grad.addColorStop(0.0, '#b57b1b');
+  grad.addColorStop(0.14, '#e6b23d');
+  grad.addColorStop(0.32, '#d59a27');
+  grad.addColorStop(0.56, '#ebb947');
+  grad.addColorStop(0.78, '#c7881f');
+  grad.addColorStop(0.92, '#8b5714');
+  grad.addColorStop(1.0, '#694010');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, size, size);
+
+  rctx.fillStyle = '#383838';
+  rctx.fillRect(0, 0, size, size);
+  bctx.fillStyle = '#808080';
+  bctx.fillRect(0, 0, size, size);
+
+  // Subtle horizontal wheel-thrown pottery turning rings
+  for (let y = 12; y < size - 12; y += 6) {
+    const alpha = 0.035 + ((y * 17) % 7) * 0.008;
+    ctx.fillStyle = y % 12 === 0 ? `rgba(255, 240, 190, ${alpha})` : `rgba(85, 48, 8, ${alpha})`;
+    ctx.fillRect(0, y, size, 2);
+    bctx.fillStyle = y % 12 === 0 ? 'rgba(205, 205, 205, 0.14)' : 'rgba(60, 60, 60, 0.14)';
+    bctx.fillRect(0, y, size, 2);
+  }
+
+  // Painted Burmese-style geometric & lotus-petal shoulder frieze (v ~ 0.56..0.72 -> y ~ 125..195 in Lathe UV)
+  ctx.strokeStyle = 'rgba(112, 62, 10, 0.65)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(0, 128);
+  ctx.lineTo(size, 128);
+  ctx.moveTo(0, 192);
+  ctx.lineTo(size, 192);
+  ctx.stroke();
+
+  bctx.fillStyle = 'rgba(215, 215, 215, 0.45)';
+  const petalCount = 16;
+  for (let i = 0; i < petalCount; i++) {
+    const cx = ((i + 0.5) / petalCount) * size;
+    const pw = size / petalCount;
+    ctx.fillStyle = 'rgba(255, 232, 158, 0.42)';
+    ctx.beginPath();
+    ctx.moveTo(cx - pw * 0.42, 190);
+    ctx.quadraticCurveTo(cx, 132, cx + pw * 0.42, 190);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(104, 58, 8, 0.58)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    bctx.beginPath();
+    bctx.moveTo(cx - pw * 0.36, 188);
+    bctx.quadraticCurveTo(cx, 138, cx + pw * 0.36, 188);
+    bctx.closePath();
+    bctx.fill();
+  }
+
+  // Delicate ceramic glaze craze lines & warm mineral firing speckles
+  let seed = 4219;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+  ctx.strokeStyle = 'rgba(92, 55, 14, 0.16)';
+  ctx.lineWidth = 1;
+  for (let c = 0; c < 64; c++) {
+    let x = rand() * size;
+    let y = 40 + rand() * (size - 90);
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    for (let s = 0; s < 4; s++) {
+      x += (rand() - 0.5) * 38;
+      y += (rand() - 0.35) * 34;
+      ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  for (let d = 0; d < 280; d++) {
+    const sx = rand() * size;
+    const sy = rand() * size;
+    const sr = 0.8 + rand() * 1.9;
+    ctx.fillStyle = rand() > 0.45 ? 'rgba(96, 56, 12, 0.22)' : 'rgba(255, 244, 200, 0.20)';
+    ctx.beginPath();
+    ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+    ctx.fill();
+    rctx.fillStyle = rand() > 0.5 ? 'rgba(90, 90, 90, 0.25)' : 'rgba(42, 42, 42, 0.25)';
+    rctx.fillRect(sx, sy, sr, sr);
+  }
+
+  const colorMap = new THREE.CanvasTexture(colorCanvas);
+  colorMap.colorSpace = THREE.SRGBColorSpace;
+  colorMap.wrapS = THREE.RepeatWrapping;
+  colorMap.wrapT = THREE.ClampToEdgeWrapping;
+
+  const roughMap = new THREE.CanvasTexture(roughCanvas);
+  roughMap.wrapS = THREE.RepeatWrapping;
+  roughMap.wrapT = THREE.ClampToEdgeWrapping;
+
+  const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+  bumpMap.wrapS = THREE.RepeatWrapping;
+  bumpMap.wrapT = THREE.ClampToEdgeWrapping;
+
+  sharedCeramicGlazeMat = new THREE.MeshPhysicalMaterial({
+    color: 0xffffff,
+    map: colorMap,
+    roughnessMap: roughMap,
+    bumpMap,
+    bumpScale: 0.008,
+    roughness: 0.24,
+    metalness: 0.04,
+    clearcoat: 0.90,
+    clearcoatRoughness: 0.12,
+  });
+  return sharedCeramicGlazeMat;
+}
+
+export function createCarvedStoneSaucerGeometry(outerRadius = 0.20): THREE.LatheGeometry {
+  const r = outerRadius;
+  return new THREE.LatheGeometry(
+    [
+      new THREE.Vector2(0.0, 0.0),
+      new THREE.Vector2(r * 0.88, 0.0),
+      new THREE.Vector2(r * 0.94, 0.012),
+      new THREE.Vector2(r, 0.026),
+      new THREE.Vector2(r * 0.96, 0.036),
+      new THREE.Vector2(r * 0.82, 0.032),
+      new THREE.Vector2(r * 0.72, 0.018),
+      new THREE.Vector2(0.0, 0.016),
+    ],
+    40,
+  );
+}
+
+export function buildDetailedCeramicOfferingPot(
+  ceramicMat: THREE.Material,
+  darkSlateMat: THREE.Material,
+  accentGoldMat: THREE.Material,
+): THREE.Group {
+  const potGroup = new THREE.Group();
+  potGroup.name = 'detailedCeramicOfferingPot';
+
+  // 1. Carved dark-slate stepped stone saucer dish (40 segments)
+  const saucer = new THREE.Mesh(createCarvedStoneSaucerGeometry(0.205), darkSlateMat);
+  saucer.receiveShadow = true;
+  saucer.castShadow = true;
+  potGroup.add(saucer);
+
+  // 2. Wheel-thrown 48-segment hollow ceramic vessel with turned foot ring, swollen shoulder & rolled everted lip
+  const vesselProfile = [
+    new THREE.Vector2(0.0, 0.012),
+    new THREE.Vector2(0.088, 0.012),
+    new THREE.Vector2(0.098, 0.004), // foot ring resting inside saucer well
+    new THREE.Vector2(0.106, 0.018),
+    new THREE.Vector2(0.098, 0.034), // turned foot waist
+    new THREE.Vector2(0.140, 0.082),
+    new THREE.Vector2(0.172, 0.145), // full belly swell
+    new THREE.Vector2(0.174, 0.176),
+    new THREE.Vector2(0.158, 0.214), // shoulder curve
+    new THREE.Vector2(0.122, 0.254), // concave neck
+    new THREE.Vector2(0.146, 0.288), // outer rolled mouth lip
+    new THREE.Vector2(0.142, 0.304),
+    new THREE.Vector2(0.126, 0.310), // crest of rim
+    new THREE.Vector2(0.112, 0.302), // inner lip edge
+    new THREE.Vector2(0.105, 0.264), // hollow interior neck wall
+    new THREE.Vector2(0.126, 0.210), // hollow interior chamber
+    new THREE.Vector2(0.0, 0.170),   // recessed interior floor (not pinched cone!)
+  ];
+  const vesselGeo = new THREE.LatheGeometry(vesselProfile, 48);
+  const vessel = new THREE.Mesh(vesselGeo, ceramicMat);
+  vessel.position.y = 0.012;
+  vessel.castShadow = true;
+  vessel.receiveShadow = true;
+  potGroup.add(vessel);
+
+  // 3. Raised ceramic & gilt cordon mouldings circling neck and waist
+  const neckCordon = new THREE.Mesh(new THREE.TorusGeometry(0.125, 0.0075, 10, 40), ceramicMat);
+  neckCordon.rotation.x = Math.PI / 2;
+  neckCordon.position.y = 0.264;
+  const shoulderBead = new THREE.Mesh(new THREE.TorusGeometry(0.156, 0.0055, 8, 40), accentGoldMat);
+  shoulderBead.rotation.x = Math.PI / 2;
+  shoulderBead.position.y = 0.228;
+  const bellyRib = new THREE.Mesh(new THREE.TorusGeometry(0.173, 0.005, 8, 40), ceramicMat);
+  bellyRib.rotation.x = Math.PI / 2;
+  bellyRib.position.y = 0.172;
+  potGroup.add(neckCordon, shoulderBead, bellyRib);
+
+  // 4. Calm dark offering water surface inside the hollow ceramic vessel + miniature floating lotus blossom
+  const innerWaterMat = new THREE.MeshPhysicalMaterial({
+    color: 0x0e383b,
+    roughness: 0.08,
+    metalness: 0.12,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.05,
+  });
+  const waterDisc = new THREE.Mesh(new THREE.CircleGeometry(0.107, 28), innerWaterMat);
+  waterDisc.rotation.x = -Math.PI / 2;
+  waterDisc.position.y = 0.258;
+  potGroup.add(waterDisc);
+
+  const leafMat = new THREE.MeshStandardMaterial({ color: 0x2c6e3b, roughness: 0.45 });
+  const tinyPad = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.044, 0.004, 18), leafMat);
+  tinyPad.position.set(-0.018, 0.262, 0.014);
+  potGroup.add(tinyPad);
+
+  const petalMat = new THREE.MeshStandardMaterial({ color: 0xf7a8c4, roughness: 0.36 });
+  const lotusGroup = new THREE.Group();
+  lotusGroup.position.set(0.016, 0.262, -0.01);
+  for (let p = 0; p < 6; p++) {
+    const a = (p / 6) * Math.PI * 2;
+    const petal = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.028, 6), petalMat);
+    petal.position.set(Math.cos(a) * 0.013, 0.011, Math.sin(a) * 0.013);
+    petal.rotation.z = -Math.cos(a) * 0.48;
+    petal.rotation.x = Math.sin(a) * 0.48;
+    lotusGroup.add(petal);
+  }
+  const lotusCore = new THREE.Mesh(new THREE.SphereGeometry(0.010, 8, 6), accentGoldMat);
+  lotusCore.position.y = 0.014;
+  lotusGroup.add(lotusCore);
+  potGroup.add(lotusGroup);
+
+  return potGroup;
+}
+

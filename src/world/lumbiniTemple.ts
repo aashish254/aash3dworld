@@ -55,6 +55,37 @@ const _e = new THREE.Euler();
  * - Myanmar Golden Pagoda & Royal Thai Marble Pavilion sheltering Great Alms-Bowl Dhyana Buddha
  * - Sacred Bodhi Tree Chautara, Eternal Peace Flame, Excavated Brick Ruins, Red-Brick Paths & Trimmed Hedges
  */
+export function applyContinuousFloorBoxUvs(
+  geo: THREE.BufferGeometry,
+  cx: number,
+  cz: number,
+  h: number,
+  tileMeters: number,
+): THREE.BufferGeometry {
+  const pos = geo.getAttribute('position');
+  const norm = geo.getAttribute('normal');
+  const uv = geo.getAttribute('uv');
+  if (!pos || !norm || !uv) return geo;
+  for (let i = 0; i < pos.count; i++) {
+    const vx = pos.getX(i);
+    const vy = pos.getY(i);
+    const vz = pos.getZ(i);
+    const nx = norm.getX(i);
+    const ny = norm.getY(i);
+    const wx = cx + vx;
+    const wz = cz + vz;
+    if (Math.abs(ny) > 0.5) {
+      uv.setXY(i, wx / tileMeters, wz / tileMeters);
+    } else if (Math.abs(nx) > 0.5) {
+      uv.setXY(i, wz / tileMeters, (vy + h * 0.5) / tileMeters);
+    } else {
+      uv.setXY(i, wx / tileMeters, (vy + h * 0.5) / tileMeters);
+    }
+  }
+  uv.needsUpdate = true;
+  return geo;
+}
+
 export function createLumbiniBuddha(
   textures: ProceduralTextureSet,
   isSoftwareGl = false,
@@ -265,9 +296,13 @@ export function createLumbiniBuddha(
     const sx = x1 - x0;
     const sz = z1 - z0;
     if (sx <= 0.1 || sz <= 0.1) return;
-    const m = new THREE.Mesh(new THREE.BoxGeometry(sx, 0.14, sz), lawnMat);
-    m.position.set((x0 + x1) * 0.5, -0.04, (z0 + z1) * 0.5);
+    const cx = (x0 + x1) * 0.5;
+    const cz = (z0 + z1) * 0.5;
+    const geo = applyContinuousFloorBoxUvs(new THREE.BoxGeometry(sx, 0.14, sz), cx, cz, 0.14, 48.0);
+    const m = new THREE.Mesh(geo, lawnMat);
+    m.position.set(cx, -0.04, cz);
     m.receiveShadow = true;
+    m.userData.nonCollidable = true;
     group.add(m);
   };
   addLawnSlab(-44.0, 44.0, -44.0, -33.6); // North sacred lawn
@@ -282,9 +317,13 @@ export function createLumbiniBuddha(
   const addBrickWalk = (x0: number, x1: number, z0: number, z1: number) => {
     const sx = x1 - x0;
     const sz = z1 - z0;
-    const walk = new THREE.Mesh(new THREE.BoxGeometry(sx, 0.16, sz), terracottaPaverMat);
-    walk.position.set((x0 + x1) * 0.5, 0.02, (z0 + z1) * 0.5);
+    const cx = (x0 + x1) * 0.5;
+    const cz = (z0 + z1) * 0.5;
+    const geo = applyContinuousFloorBoxUvs(new THREE.BoxGeometry(sx, 0.16, sz), cx, cz, 0.16, 8.0);
+    const walk = new THREE.Mesh(geo, terracottaPaverMat);
+    walk.position.set(cx, 0.02, cz);
     walk.receiveShadow = true;
+    walk.userData.nonCollidable = true;
     group.add(walk);
   };
   // Non-overlapping Terracotta Red-Brick Ceremonial Walkways (y = +0.10 top surface -> world +0.35m)
@@ -303,7 +342,7 @@ export function createLumbiniBuddha(
   addBrickWalk(-19.2, 20.4, -36.8, -34.2); // Maya Devi North Circumambulation Walk
   // Monument Shrine Spur Trails connecting every pavilion cleanly to the main network
   addBrickWalk(-23.78, -8.5, 39.4, 43.0); // Myanmar Golden Pagoda spur aligned flush outside forecourt slab
-  addBrickWalk(-25.6, -22.4, 14.8, 18.2); // Sacred Bodhi Chautara spur
+  addBrickWalk(-28.0, -22.4, 14.8, 18.2); // Sacred Bodhi Chautara spur extended to shifted Chautara
   addBrickWalk(27.2, 32.4, 22.4, 25.6); // Eternal Peace Flame spur
   addBrickWalk(27.2, 30.0, -23.8, -20.2); // Royal Thai Sanctuary spur
 
@@ -479,7 +518,7 @@ export function createLumbiniBuddha(
     [-22.83, -9.35, 0.68, 19.52], // West Brick Walk (South of Ashoka spur -19.20 -> +0.50)
     [-22.83, -33.80, 0.68, 17.22], // West Brick Walk (North end -42.50 -> -25.10, clear of pole)
     [-22.83, 10.48, 0.68, 8.46], // West Brick Walk South-Upper (Cross Promenade +6.16 -> Bodhi spur +14.80)
-    [-22.83, 24.50, 0.68, 12.42], // West Brick Walk South-Lower (Bodhi spur +18.20 -> West Walk end +30.80)
+    [-22.83, 22.80, 0.68, 9.00], // West Brick Walk South-Lower (Bodhi spur +18.30 -> +27.30, leaving 3.6m SW crossing open to Myanmar Pagoda)
     [27.63, -33.15, 0.68, 18.52], // East Brick Walk North-Upper (North end -42.50 -> Thai spur -23.80)
     [27.63, -9.85, 0.68, 20.52], // East Brick Walk North-Lower (Thai spur -20.20 -> +0.50, clear of Cross Promenade & pole)
     [27.63, 14.28, 0.68, 16.06], // East Brick Walk South-Upper (Cross Promenade +6.16 -> Peace Flame spur +22.40)
@@ -666,7 +705,7 @@ export function createLumbiniBuddha(
   }
 
   // =========================================================================
-  // 8. SACRED BODHI TREE (-29.0, +16.5) & ETERNAL PEACE FLAME (+35.0, +24.0)
+  // 8. SACRED BODHI TREE (-32.2, +16.5) & ETERNAL PEACE FLAME (+35.0, +24.0)
   // =========================================================================
   const bodhi = buildSacredBodhiChautara(
     brickMat,
@@ -677,7 +716,7 @@ export function createLumbiniBuddha(
     flameGlowMat,
   );
   bodhi.scale.setScalar(1.35);
-  bodhi.position.set(-29.0, 0.03, 16.5);
+  bodhi.position.set(-32.2, 0.03, 16.5);
   group.add(bodhi);
   if (bodhi.userData.diyoLight instanceof THREE.PointLight) {
     beaconLights.push(bodhi.userData.diyoLight);
@@ -1076,7 +1115,7 @@ export function createLumbiniBuddha(
   }));
   group.userData.meditationSpots = [
     {
-      x: LUMBINI_SACRED_POND.centerX - 24.0,
+      x: LUMBINI_SACRED_POND.centerX - 26.8,
       z: LUMBINI_SACRED_POND.centerZ + 16.5,
       lookX: LUMBINI_PUSHKARINI_POND.centerX,
       lookZ: LUMBINI_PUSHKARINI_POND.centerZ,

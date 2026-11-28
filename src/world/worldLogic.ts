@@ -968,9 +968,10 @@ export function getSurfaceHeightAt(x: number, z: number, refY = 0): number {
           (Math.abs(ldx) <= 3.4 && ldz >= -44.4 && ldz <= -42.5) ||
           (ldx >= -27.0 && ldx <= -22.4 && ldz >= -22.8 && ldz <= -19.2) ||
           (Math.abs(ldx) <= 20.4 && ldz >= -36.8 && ldz <= -34.2) ||
-          (ldx >= -27.5 && ldx <= -8.5 && ldz >= 37.2 && ldz <= 40.8) ||
+          (ldx >= -23.85 && ldx <= -8.5 && ldz >= 39.4 && ldz <= 43.0) ||
+          (ldx >= -40.6 && ldx <= -23.8 && ldz >= 32.8 && ldz <= 49.6) ||
           (ldx >= -19.2 && ldx <= -8.5 && ldz >= 28.8 && ldz <= 32.6) ||
-          (ldx >= -25.6 && ldx <= -22.4 && ldz >= 14.8 && ldz <= 18.2) ||
+          (ldx >= -28.0 && ldx <= -22.4 && ldz >= 14.8 && ldz <= 18.2) ||
           (ldx >= 27.2 && ldx <= 32.4 && ldz >= 22.4 && ldz <= 25.6) ||
           (ldx >= 27.2 && ldx <= 30.0 && ldz >= -23.8 && ldz <= -20.2);
         surfaceY = Math.max(surfaceY, onBrickWalk ? 0.35 : 0.28);
@@ -1236,26 +1237,20 @@ export function isWalkablePosition(x: number, z: number, refY = 0): boolean {
       }
       if (Math.abs(ldx - 35.0) <= 5.15 && Math.abs(ldz + 22.0) <= 5.15) return false;
 
-      // 8. Sacred Bodhi Tree Chautara (-29.0, +16.5, scaled 1.35x) & Eternal Peace Flame (+35.0, +24.0, scaled 1.22x)
-      if (Math.hypot(ldx + 29.0, ldz - 16.5) <= 4.35) return false;
+      // 8. Sacred Bodhi Tree Chautara (-32.2, +16.5, scaled 1.35x) & Eternal Peace Flame (+35.0, +24.0, scaled 1.22x)
+      if (Math.hypot(ldx + 32.2, ldz - 16.5) <= 4.35) return false;
       if (Math.hypot(ldx - 35.0, ldz - 24.0) <= 2.75) return false;
 
-      // 9. Excavated Mauryan Brick Ruins, Peace Bell Pavilion, Spinning Prayer Wheels, Lanterns, Shilalekh & Hedges
+      // 9. Excavated Mauryan Brick Ruins (synced 1:1 with lumbiniTemple.ts ruinSpecs), Peace Bell Pavilion, Spinning Prayer Wheels, Lanterns, Shilalekh & Hedges
       for (const [rx, rz, rw, rd] of [
-        [-9.5, -3.5, 3.6, 3.0],
-        [9.5, -3.5, 4.0, 3.2],
-        [16.5, -3.2, 3.2, 2.8],
-        [-28.5, -8.0, 3.6, 3.0],
-        [-35.0, -3.5, 3.8, 3.2],
-        [-32.5, -32.0, 4.2, 3.4],
-        [33.5, -6.5, 3.4, 2.8],
-        [34.5, -0.5, 3.6, 3.0],
-        [-13.0, 13.5, 3.0, 2.8],
-        [-13.0, 20.5, 2.8, 2.6],
-        [-34.5, 26.5, 3.4, 3.0],
+        [-13.5, -5.0, 3.6, 3.0],
+        [13.5, -5.0, 3.6, 3.0],
+        [-32.5, -5.0, 3.6, 3.0],
+        [35.0, -5.0, 3.6, 3.0],
+        [-13.5, 13.5, 3.2, 2.8],
+        [-13.5, 20.5, 3.2, 2.8],
         [35.0, 13.5, 3.2, 2.8],
-        [-14.5, -38.5, 3.4, 2.8],
-        [14.5, -38.5, 3.4, 2.8],
+        [-32.5, -31.5, 3.8, 3.0],
       ] as Array<[number, number, number, number]>) {
         if (Math.abs(ldx - rx) <= rw * 0.5 + 0.35 && Math.abs(ldz - rz) <= rd * 0.5 + 0.35) return false;
       }
@@ -1297,7 +1292,7 @@ export function isWalkablePosition(x: number, z: number, refY = 0): boolean {
         [-22.83, -9.35, 0.68, 19.52],
         [-22.83, -33.80, 0.68, 17.22],
         [-22.83, 10.48, 0.68, 8.46],
-        [-22.83, 24.50, 0.68, 12.42],
+        [-22.83, 22.80, 0.68, 9.00],
         [27.63, -33.15, 0.68, 18.52],
         [27.63, -9.85, 0.68, 20.52],
         [27.63, 14.28, 0.68, 16.06],
@@ -2792,7 +2787,7 @@ export function getFootstepSurfaceKind(x: number, z: number, refY = 0): Footstep
         (ldx >= -23.85 && ldx <= -8.5 && ldz >= 39.4 && ldz <= 43.0) ||
         (ldx >= -40.6 && ldx <= -23.8 && ldz >= 32.8 && ldz <= 49.6) ||
         (ldx >= -19.2 && ldx <= -8.5 && ldz >= 28.8 && ldz <= 32.2) ||
-        (ldx >= -25.6 && ldx <= -22.4 && ldz >= 14.8 && ldz <= 18.2) ||
+        (ldx >= -28.0 && ldx <= -22.4 && ldz >= 14.8 && ldz <= 18.2) ||
         (ldx >= 27.2 && ldx <= 32.4 && ldz >= 22.4 && ldz <= 25.6) ||
         (ldx >= 27.2 && ldx <= 30.0 && ldz >= -23.8 && ldz <= -20.2);
       return onBrickOrRamp ? 'stone' : 'grass';
@@ -3020,12 +3015,12 @@ export interface LumbiniSpatialEmitterSpec {
  * clerestory doves, Torana gateways, Royal Thai grove, Peace Canal shoreline, and trimmed garden hedges.
  */
 export const LUMBINI_SPATIAL_AUDIO_EMITTERS: LumbiniSpatialEmitterSpec[] = [
-  // Sacred Bodhi Tree Canopy & Pipal Foliage (-280 - 29.0, y, 96 + 16.5)
+  // Sacred Bodhi Tree Canopy & Pipal Foliage (-280 - 32.2, y, 96 + 16.5)
   {
     id: 'lumbini-bodhi-birds',
     kind: 'bird-canopy',
     label: 'Sacred Bodhi Canopy Birds',
-    x: -309.0,
+    x: -312.2,
     y: 7.2,
     z: 112.5,
     refDistance: 6.5,
@@ -3037,7 +3032,7 @@ export const LUMBINI_SPATIAL_AUDIO_EMITTERS: LumbiniSpatialEmitterSpec[] = [
     id: 'lumbini-bodhi-leaves',
     kind: 'leaf-rustle',
     label: 'Sacred Bodhi Pipal Leaves',
-    x: -309.0,
+    x: -312.2,
     y: 5.8,
     z: 112.5,
     refDistance: 6.0,

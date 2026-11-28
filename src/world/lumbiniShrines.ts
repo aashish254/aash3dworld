@@ -258,6 +258,8 @@ function buildProceduralLotusInstancedGarden(
   const padMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     map: lotusTex.padMap ?? undefined,
+    emissive: 0x0f2e1f,
+    emissiveIntensity: 0.34,
     roughness: 0.42,
     metalness: 0.04,
     side: THREE.DoubleSide,
@@ -645,12 +647,12 @@ export function buildPushkariniPond(
   const waterW = 22.0;
   const waterD = 13.4;
 
-  // Dark stone deep floor beneath water
+  // Solid dark carved stone basin bed cleanly above carved valley terrain (-0.82 world / -1.17 local)
   const pondFloor = new THREE.Mesh(
-    new THREE.BoxGeometry(waterW + 0.8, 0.14, waterD + 0.8),
-    new THREE.MeshStandardMaterial({ color: 0x16282a, roughness: 0.9 }),
+    new THREE.BoxGeometry(waterW + 2.4, 0.24, waterD + 2.4),
+    new THREE.MeshStandardMaterial({ color: 0x162b2d, roughness: 0.88, metalness: 0.04 }),
   );
-  pondFloor.position.y = -0.92;
+  pondFloor.position.y = -0.68; // top at ly = -0.56 (world -0.21m, 42cm below water)
   pondFloor.receiveShadow = true;
   g.add(pondFloor);
 
@@ -916,75 +918,267 @@ export function buildThaiMarbleSanctuary(
 function createBodhiBarkTextures(): {
   map: THREE.CanvasTexture | null;
   normalMap: THREE.CanvasTexture | null;
+  roughnessMap: THREE.CanvasTexture | null;
 } {
-  if (typeof document === 'undefined') return { map: null, normalMap: null };
-  const w = 256;
-  const h = 256;
+  if (typeof document === 'undefined') return { map: null, normalMap: null, roughnessMap: null };
+  const w = 512;
+  const h = 512;
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
   const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#6c5c4c';
+  // Pale weathered ash-grey-buff Ficus religiosa bark base
+  ctx.fillStyle = '#9b8f7f';
   ctx.fillRect(0, 0, w, h);
 
-  // Organic Ficus religiosa pale-grey-brown lenticel bark with twisted vertical fissures
+  const hc = document.createElement('canvas');
+  hc.width = w;
+  hc.height = h;
+  const hctx = hc.getContext('2d')!;
+  hctx.fillStyle = '#808080';
+  hctx.fillRect(0, 0, w, h);
+
+  const rc = document.createElement('canvas');
+  rc.width = w;
+  rc.height = h;
+  const rctx = rc.getContext('2d')!;
+  rctx.fillStyle = '#e0e0e0';
+  rctx.fillRect(0, 0, w, h);
+
   let seed = 419;
   const rnd = () => {
     seed = (seed * 1664525 + 1013904223) >>> 0;
     return seed / 4294967296;
   };
-  for (let i = 0; i < 620; i++) {
+
+  // Vertical bark plates & twisted organic Ficus flutes
+  for (let i = 0; i < 1100; i++) {
     const x = rnd() * w;
     const y = rnd() * h;
-    const len = 18 + rnd() * 56;
-    const wid = 1.5 + rnd() * 3.5;
-    const dark = rnd() > 0.45;
-    ctx.strokeStyle = dark ? 'rgba(46, 36, 28, 0.42)' : 'rgba(148, 134, 114, 0.34)';
+    const len = 24 + rnd() * 88;
+    const wid = 1.4 + rnd() * 4.2;
+    const tone = rnd();
+    ctx.strokeStyle =
+      tone < 0.38
+        ? 'rgba(66, 56, 46, 0.42)'
+        : tone < 0.72
+          ? 'rgba(132, 122, 108, 0.32)'
+          : 'rgba(196, 186, 170, 0.36)';
     ctx.lineWidth = wid;
     ctx.beginPath();
     ctx.moveTo(x, y);
-    ctx.bezierCurveTo(x + (rnd() - 0.5) * 14, y + len * 0.35, x + (rnd() - 0.5) * 14, y + len * 0.7, x + (rnd() - 0.5) * 8, y + len);
+    const cx1 = x + (rnd() - 0.5) * 18;
+    const cy1 = y + len * 0.35;
+    const cx2 = x + (rnd() - 0.5) * 18;
+    const cy2 = y + len * 0.7;
+    const ex = x + (rnd() - 0.5) * 10;
+    const ey = y + len;
+    ctx.bezierCurveTo(cx1, cy1, cx2, cy2, ex, ey);
     ctx.stroke();
-  }
-  for (let i = 0; i < 160; i++) {
-    ctx.fillStyle = rnd() > 0.5 ? 'rgba(84, 96, 56, 0.25)' : 'rgba(176, 162, 140, 0.22)';
-    ctx.beginPath();
-    ctx.ellipse(rnd() * w, rnd() * h, 3 + rnd() * 9, 2 + rnd() * 5, rnd() * Math.PI, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  const map = new THREE.CanvasTexture(c);
-  map.wrapS = THREE.RepeatWrapping;
-  map.wrapT = THREE.RepeatWrapping;
-  map.repeat.set(2, 4);
-  map.colorSpace = THREE.SRGBColorSpace;
 
+    const hv = tone < 0.38 ? 64 : tone < 0.72 ? 132 : 196;
+    hctx.strokeStyle = `rgb(${hv},${hv},${hv})`;
+    hctx.lineWidth = wid;
+    hctx.beginPath();
+    hctx.moveTo(x, y);
+    hctx.bezierCurveTo(cx1, cy1, cx2, cy2, ex, ey);
+    hctx.stroke();
+  }
+
+  // Signature Ficus horizontal lenticel bands & warm pale bark ridges
+  for (let i = 0; i < 420; i++) {
+    const x = rnd() * w;
+    const y = rnd() * h;
+    const len = 6 + rnd() * 20;
+    const light = rnd() > 0.4;
+    ctx.strokeStyle = light ? 'rgba(206, 196, 178, 0.38)' : 'rgba(72, 62, 52, 0.34)';
+    ctx.lineWidth = 1.2 + rnd() * 1.8;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + len, y + (rnd() - 0.5) * 2.5);
+    ctx.stroke();
+
+    hctx.strokeStyle = light ? 'rgb(208,208,208)' : 'rgb(74,74,74)';
+    hctx.lineWidth = 1.4;
+    hctx.beginPath();
+    hctx.moveTo(x, y);
+    hctx.lineTo(x + len, y);
+    hctx.stroke();
+  }
+
+  // Lichen medallions & subtle emerald moss speckles in shaded pockets
+  for (let i = 0; i < 240; i++) {
+    const x = rnd() * w;
+    const y = rnd() * h;
+    const rx = 3 + rnd() * 11;
+    const ry = 2 + rnd() * 6;
+    const rot = rnd() * Math.PI;
+    const m = rnd();
+    ctx.fillStyle =
+      m > 0.62
+        ? 'rgba(92, 116, 62, 0.28)'
+        : m > 0.25
+          ? 'rgba(182, 176, 158, 0.26)'
+          : 'rgba(118, 126, 98, 0.22)';
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2);
+    ctx.fill();
+    if (m > 0.62) {
+      rctx.fillStyle = 'rgba(242,242,242,0.5)';
+      rctx.beginPath();
+      rctx.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2);
+      rctx.fill();
+    }
+  }
+
+  const img = hctx.getImageData(0, 0, w, h).data;
   const nc = document.createElement('canvas');
   nc.width = w;
   nc.height = h;
   const nctx = nc.getContext('2d')!;
-  nctx.fillStyle = 'rgb(128,128,255)';
-  nctx.fillRect(0, 0, w, h);
-  for (let i = 0; i < 380; i++) {
-    const x = rnd() * w;
-    const y = rnd() * h;
-    nctx.strokeStyle = rnd() > 0.5 ? 'rgb(96,128,240)' : 'rgb(160,128,240)';
-    nctx.lineWidth = 2 + rnd() * 3;
-    nctx.beginPath();
-    nctx.moveTo(x, y);
-    nctx.lineTo(x + (rnd() - 0.5) * 10, y + 18 + rnd() * 36);
-    nctx.stroke();
+  const nImg = nctx.createImageData(w, h);
+  const dst = nImg.data;
+  const sampleH = (px: number, py: number) => img[(((py + h) % h) * w + ((px + w) % w)) * 4] / 255;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const dx = (sampleH(x + 1, y) - sampleH(x - 1, y)) * 2.4;
+      const dy = (sampleH(x, y + 1) - sampleH(x, y - 1)) * 2.4;
+      const inv = 1 / Math.hypot(-dx, -dy, 1);
+      const idx = (y * w + x) * 4;
+      dst[idx] = Math.round((-dx * inv * 0.5 + 0.5) * 255);
+      dst[idx + 1] = Math.round((-dy * inv * 0.5 + 0.5) * 255);
+      dst[idx + 2] = Math.round((inv * 0.5 + 0.5) * 255);
+      dst[idx + 3] = 255;
+    }
   }
+  nctx.putImageData(nImg, 0, 0);
+
+  const map = new THREE.CanvasTexture(c);
+  map.wrapS = THREE.RepeatWrapping;
+  map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(3, 5);
+  map.colorSpace = THREE.SRGBColorSpace;
+
   const normalMap = new THREE.CanvasTexture(nc);
   normalMap.wrapS = THREE.RepeatWrapping;
   normalMap.wrapT = THREE.RepeatWrapping;
-  normalMap.repeat.set(2, 4);
+  normalMap.repeat.set(3, 5);
+
+  const roughnessMap = new THREE.CanvasTexture(rc);
+  roughnessMap.wrapS = THREE.RepeatWrapping;
+  roughnessMap.wrapT = THREE.RepeatWrapping;
+  roughnessMap.repeat.set(3, 5);
+
+  return { map, normalMap, roughnessMap };
+}
+
+function createSacredThreadWrapTextures(): {
+  map: THREE.CanvasTexture | null;
+  normalMap: THREE.CanvasTexture | null;
+} {
+  if (typeof document === 'undefined') return { map: null, normalMap: null };
+  const w = 512;
+  const h = 256;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#cf5a10';
+  ctx.fillRect(0, 0, w, h);
+
+  const hc = document.createElement('canvas');
+  hc.width = w;
+  hc.height = h;
+  const hctx = hc.getContext('2d')!;
+  hctx.fillStyle = '#484848';
+  hctx.fillRect(0, 0, w, h);
+
+  let seed = 881;
+  const rnd = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const threadColors = ['#ef6f16', '#f4951d', '#f5bc38', '#d44214', '#e86112', '#f7ac28'];
+
+  // Hundreds of layered horizontal + slightly crossing hand-wound cotton yarn strands
+  for (let i = 0; i < 220; i++) {
+    const y0 = (i / 220) * h + (rnd() - 0.5) * 4;
+    const tilt = (rnd() - 0.5) * 14;
+    const thick = 1.6 + rnd() * 2.4;
+    const col = threadColors[Math.floor(rnd() * threadColors.length)];
+    // Deep shadow crease beneath each cord
+    ctx.strokeStyle = 'rgba(58, 18, 4, 0.46)';
+    ctx.lineWidth = thick + 1.4;
+    ctx.beginPath();
+    ctx.moveTo(0, y0 + 1.1);
+    ctx.bezierCurveTo(w * 0.33, y0 + tilt * 0.5 + 1.1, w * 0.66, y0 - tilt * 0.4 + 1.1, w, y0 + tilt + 1.1);
+    ctx.stroke();
+
+    ctx.strokeStyle = col;
+    ctx.lineWidth = thick;
+    ctx.beginPath();
+    ctx.moveTo(0, y0);
+    ctx.bezierCurveTo(w * 0.33, y0 + tilt * 0.5, w * 0.66, y0 - tilt * 0.4, w, y0 + tilt);
+    ctx.stroke();
+
+    // Subtle twisted fiber highlight ridge
+    ctx.strokeStyle = 'rgba(255, 224, 160, 0.25)';
+    ctx.lineWidth = 0.7;
+    ctx.beginPath();
+    ctx.moveTo(0, y0 - thick * 0.25);
+    ctx.lineTo(w, y0 + tilt - thick * 0.25);
+    ctx.stroke();
+
+    const hv = Math.round(145 + rnd() * 95);
+    hctx.strokeStyle = `rgb(${hv},${hv},${hv})`;
+    hctx.lineWidth = thick;
+    hctx.beginPath();
+    hctx.moveTo(0, y0);
+    hctx.bezierCurveTo(w * 0.33, y0 + tilt * 0.5, w * 0.66, y0 - tilt * 0.4, w, y0 + tilt);
+    hctx.stroke();
+  }
+
+  const img = hctx.getImageData(0, 0, w, h).data;
+  const nc = document.createElement('canvas');
+  nc.width = w;
+  nc.height = h;
+  const nctx = nc.getContext('2d')!;
+  const nImg = nctx.createImageData(w, h);
+  const dst = nImg.data;
+  const sampleH = (px: number, py: number) => img[(((py + h) % h) * w + ((px + w) % w)) * 4] / 255;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const dx = (sampleH(x + 1, y) - sampleH(x - 1, y)) * 2.2;
+      const dy = (sampleH(x, y + 1) - sampleH(x, y - 1)) * 2.6;
+      const inv = 1 / Math.hypot(-dx, -dy, 1);
+      const idx = (y * w + x) * 4;
+      dst[idx] = Math.round((-dx * inv * 0.5 + 0.5) * 255);
+      dst[idx + 1] = Math.round((-dy * inv * 0.5 + 0.5) * 255);
+      dst[idx + 2] = Math.round((inv * 0.5 + 0.5) * 255);
+      dst[idx + 3] = 255;
+    }
+  }
+  nctx.putImageData(nImg, 0, 0);
+
+  const map = new THREE.CanvasTexture(c);
+  map.wrapS = THREE.RepeatWrapping;
+  map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(3, 1);
+  map.colorSpace = THREE.SRGBColorSpace;
+
+  const normalMap = new THREE.CanvasTexture(nc);
+  normalMap.wrapS = THREE.RepeatWrapping;
+  normalMap.wrapT = THREE.RepeatWrapping;
+  normalMap.repeat.set(3, 1);
+
   return { map, normalMap };
 }
 
 /**
  * Builds the Sacred Bodhi (Pipal) Tree Chautara platform beside Pushkarini Pond:
- * stepped octagonal brick & white stucco platform, tapered gnarled buttress roots & Ficus bark,
- * fine heart-shaped botanical Pipal leaf canopy, saffron scarf, and perimeter prayer flags.
+ * stepped octagonal brick & white stucco platform, gnarled fluted Ficus trunk & bifurcated buttress roots,
+ * hundreds of multi-turn wound saffron/yellow/vermilion sacred prayer strings with side tie knots & tassels,
+ * wide-spreading multi-tier botanical Pipal leaf canopy with hanging brass votive bells, and perimeter prayer flags.
  */
 export function buildSacredBodhiChautara(
   brickMat: THREE.Material,
@@ -1000,9 +1194,10 @@ export function buildSacredBodhiChautara(
   const barkMat = new THREE.MeshStandardMaterial({
     map: barkTex.map ?? undefined,
     normalMap: barkTex.normalMap ?? undefined,
-    normalScale: new THREE.Vector2(1.1, 1.1),
-    color: 0x857462,
-    roughness: 0.91,
+    normalScale: new THREE.Vector2(1.35, 1.35),
+    roughnessMap: barkTex.roughnessMap ?? undefined,
+    color: 0xe6ddd0,
+    roughness: 0.88,
     metalness: 0.02,
   });
 
@@ -1015,24 +1210,42 @@ export function buildSacredBodhiChautara(
   tier2.castShadow = true;
   tier2.receiveShadow = true;
   const soil = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.92, 1.98, 0.14, 16),
-    new THREE.MeshStandardMaterial({ color: 0x453526, roughness: 0.95 }),
+    new THREE.CylinderGeometry(1.92, 1.98, 0.14, 20),
+    new THREE.MeshStandardMaterial({ color: 0x3f2f21, roughness: 0.96 }),
   );
   soil.position.y = 0.72;
+  soil.receiveShadow = true;
   bodhi.add(tier1, tier2, soil);
 
-  // Solid inner gnarled Ficus heartwood core + outer tapered trunk + 6 muscular bark ribs (zero see-through center!)
+  // Mossy river stones & raised earth pockets nestled cleanly around root collar
+  const mossStoneMat = new THREE.MeshStandardMaterial({
+    color: 0x627054,
+    roughness: 0.88,
+    metalness: 0.04,
+  });
+  for (let ms = 0; ms < 10; ms++) {
+    const a = (ms / 10) * Math.PI * 2 + 0.35;
+    const rad = 1.05 + (ms % 3) * 0.34;
+    const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(0.11 + (ms % 2) * 0.045, 1), mossStoneMat);
+    stone.scale.set(1.25, 0.62, 1.0);
+    stone.position.set(Math.cos(a) * rad, 0.78, Math.sin(a) * rad);
+    stone.rotation.y = a + ms * 0.5;
+    stone.receiveShadow = true;
+    bodhi.add(stone);
+  }
+
+  // Solid inner gnarled Ficus heartwood core + undulating primary trunk + 8 sinuous fluted bark ribs
   const corePts = [
     new THREE.Vector2(0.0, 0.66),
-    new THREE.Vector2(0.62, 0.66),
-    new THREE.Vector2(0.50, 1.25),
-    new THREE.Vector2(0.45, 1.95),
-    new THREE.Vector2(0.41, 2.75),
-    new THREE.Vector2(0.35, 3.65),
-    new THREE.Vector2(0.24, 4.35),
-    new THREE.Vector2(0.0, 4.38),
+    new THREE.Vector2(0.64, 0.66),
+    new THREE.Vector2(0.51, 1.25),
+    new THREE.Vector2(0.46, 1.95),
+    new THREE.Vector2(0.42, 2.75),
+    new THREE.Vector2(0.36, 3.65),
+    new THREE.Vector2(0.25, 4.35),
+    new THREE.Vector2(0.0, 4.40),
   ];
-  const trunkCore = new THREE.Mesh(new THREE.LatheGeometry(corePts, 18), barkMat);
+  const trunkCore = new THREE.Mesh(new THREE.LatheGeometry(corePts, 20), barkMat);
   trunkCore.position.set(0.03, 0, 0.02);
   trunkCore.castShadow = true;
   trunkCore.receiveShadow = true;
@@ -1040,28 +1253,63 @@ export function buildSacredBodhiChautara(
 
   const trunkCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(0, 0.68, 0),
-    new THREE.Vector3(0.08, 1.85, 0.05),
-    new THREE.Vector3(-0.06, 3.15, -0.03),
-    new THREE.Vector3(0.03, 4.38, 0.02),
+    new THREE.Vector3(0.06, 1.85, 0.04),
+    new THREE.Vector3(-0.04, 3.15, -0.02),
+    new THREE.Vector3(0.03, 4.40, 0.02),
   ]);
+  const trunkRadiusAt = (t: number) => THREE.MathUtils.lerp(0.56, 0.28, Math.pow(t, 0.75));
   const trunk = new THREE.Mesh(
-    createTaperedLimbGeometry(trunkCurve, (t) => THREE.MathUtils.lerp(0.56, 0.28, Math.pow(t, 0.75)), 20, 16),
+    createTaperedLimbGeometry(trunkCurve, trunkRadiusAt, 22, 18),
     barkMat,
   );
   trunk.castShadow = true;
+  trunk.receiveShadow = true;
   bodhi.add(trunk);
 
-  // Sculpted braided aerial roots & muscular fluted bark ribs hugging the solid trunk core
+  // Helper querying exact trunk centerline at height y so flutes, aerial roots & sacred strings conform tightly
+  const sampleTrunkCenterAtY = (targetY: number): { center: THREE.Vector3; radius: number } => {
+    const t = THREE.MathUtils.clamp((targetY - 0.68) / (4.40 - 0.68), 0, 1);
+    return {
+      center: trunkCurve.getPointAt(t),
+      radius: trunkRadiusAt(t),
+    };
+  };
+
+  // 8 muscular vertical fluted Ficus bark ridges spiraling gently down the trunk
+  for (let fr = 0; fr < 8; fr++) {
+    const baseAng = (fr / 8) * Math.PI * 2 + 0.14;
+    const pts: THREE.Vector3[] = [];
+    for (let k = 0; k <= 5; k++) {
+      const f = k / 5;
+      const py = THREE.MathUtils.lerp(3.55, 0.72, f);
+      const { center, radius } = sampleTrunkCenterAtY(py);
+      const ang = baseAng + Math.sin(f * 3.1 + fr) * 0.22;
+      const offsetR = radius * (0.88 + f * 0.28);
+      pts.push(new THREE.Vector3(center.x + Math.cos(ang) * offsetR, py, center.z + Math.sin(ang) * offsetR));
+    }
+    const fCurve = new THREE.CatmullRomCurve3(pts);
+    const fMesh = new THREE.Mesh(
+      createTaperedLimbGeometry(fCurve, (t) => THREE.MathUtils.lerp(0.055, 0.135, t), 14, 8),
+      barkMat,
+    );
+    fMesh.castShadow = true;
+    fMesh.receiveShadow = true;
+    bodhi.add(fMesh);
+  }
+
+  // 10 sculpted braided hanging aerial roots & fig tendrils hugging the trunk and upper boughs
   const aerialMeshes: THREE.Mesh[] = [];
-  for (let ar = 0; ar < 5; ar++) {
-    const a0 = (ar / 5) * Math.PI * 2 + 0.25;
+  for (let ar = 0; ar < 10; ar++) {
+    const a0 = (ar / 10) * Math.PI * 2 + 0.25;
+    const startY = 3.25 + (ar % 3) * 0.42;
+    const outerReach = ar % 2 === 0 ? 0.56 : 0.78;
     const ac = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(Math.cos(a0) * 0.24, 3.65, Math.sin(a0) * 0.24),
-      new THREE.Vector3(Math.cos(a0 + 0.36) * 0.40, 2.25, Math.sin(a0 + 0.36) * 0.40),
-      new THREE.Vector3(Math.cos(a0 + 0.72) * 0.56, 0.73, Math.sin(a0 + 0.72) * 0.56),
+      new THREE.Vector3(Math.cos(a0) * 0.30, startY, Math.sin(a0) * 0.30),
+      new THREE.Vector3(Math.cos(a0 + 0.24) * (outerReach * 0.75), startY * 0.62, Math.sin(a0 + 0.24) * (outerReach * 0.75)),
+      new THREE.Vector3(Math.cos(a0 + 0.48) * outerReach, 0.73, Math.sin(a0 + 0.48) * outerReach),
     ]);
     const am = new THREE.Mesh(
-      createTaperedLimbGeometry(ac, (t) => THREE.MathUtils.lerp(0.08, 0.14, t), 14, 9),
+      createTaperedLimbGeometry(ac, (t) => THREE.MathUtils.lerp(0.042, 0.088, t), 14, 8),
       barkMat,
     );
     am.castShadow = true;
@@ -1069,149 +1317,240 @@ export function buildSacredBodhiChautara(
     aerialMeshes.push(am);
   }
 
-  // Intricate pleated ceremonial saffron & gold-bordered sacred cloth sash tied tightly around the trunk
-  const saffronMat = new THREE.MeshStandardMaterial({ color: 0xe37817, roughness: 0.68, metalness: 0.04 });
-  const saffronGoldTrimMat = new THREE.MeshStandardMaterial({ color: 0xdfb13d, roughness: 0.36, metalness: 0.55 });
-  const clothBandGeo = new THREE.LatheGeometry(
+  // =========================================================================
+  // MULTI-TURN WOUND SACRED COTTON THREADS (RAKSHA SUTRA / MAULI) AROUND TRUNK
+  // =========================================================================
+  const threadTex = createSacredThreadWrapTextures();
+  const threadWrapBaseMat = new THREE.MeshStandardMaterial({
+    map: threadTex.map ?? undefined,
+    normalMap: threadTex.normalMap ?? undefined,
+    normalScale: new THREE.Vector2(1.4, 1.4),
+    color: 0xffffff,
+    roughness: 0.86,
+    metalness: 0.0,
+  });
+  const threadStrandMats = [
+    new THREE.MeshStandardMaterial({ color: 0xef6c12, roughness: 0.84, metalness: 0.0 }),
+    new THREE.MeshStandardMaterial({ color: 0xf4981c, roughness: 0.82, metalness: 0.0 }),
+    new THREE.MeshStandardMaterial({ color: 0xf7c334, roughness: 0.80, metalness: 0.02 }),
+    new THREE.MeshStandardMaterial({ color: 0xd03814, roughness: 0.85, metalness: 0.0 }),
+  ];
+
+  // Tightly conforming inner multi-strand woven fiber collar centered along the real trunk axis
+  const bandMinY = 1.62;
+  const bandMaxY = 2.08;
+  const { center: bandMidCenter, radius: bandMidR } = sampleTrunkCenterAtY((bandMinY + bandMaxY) * 0.5);
+  const innerWrapGeo = new THREE.LatheGeometry(
     [
-      new THREE.Vector2(0.46, 0.0),
-      new THREE.Vector2(0.535, 0.04),
-      new THREE.Vector2(0.555, 0.09),
-      new THREE.Vector2(0.525, 0.14),
-      new THREE.Vector2(0.550, 0.19),
-      new THREE.Vector2(0.515, 0.24),
-      new THREE.Vector2(0.455, 0.27),
+      new THREE.Vector2(bandMidR * 0.96, 0.0),
+      new THREE.Vector2(bandMidR + 0.024, 0.05),
+      new THREE.Vector2(bandMidR + 0.036, 0.14),
+      new THREE.Vector2(bandMidR + 0.042, 0.23),
+      new THREE.Vector2(bandMidR + 0.038, 0.32),
+      new THREE.Vector2(bandMidR + 0.022, 0.41),
+      new THREE.Vector2(bandMidR * 0.95, 0.46),
     ],
-    28,
+    32,
   );
-  const clothBand = new THREE.Mesh(clothBandGeo, saffronMat);
-  clothBand.position.set(0.055, 1.72, 0.038);
-  clothBand.castShadow = true;
-  bodhi.add(clothBand);
-  for (const [ry, tiltX, tiltZ] of [
-    [1.75, 0.05, -0.04],
-    [1.96, -0.05, 0.04],
-  ]) {
-    const goldEdge = new THREE.Mesh(new THREE.TorusGeometry(0.532, 0.016, 8, 28), saffronGoldTrimMat);
-    goldEdge.rotation.set(Math.PI / 2 + tiltX, 0, tiltZ);
-    goldEdge.position.set(0.055, ry, 0.038);
-    bodhi.add(goldEdge);
+  const innerWrap = new THREE.Mesh(innerWrapGeo, threadWrapBaseMat);
+  innerWrap.position.set(bandMidCenter.x, bandMinY, bandMidCenter.z);
+  innerWrap.castShadow = true;
+  bodhi.add(innerWrap);
+
+  // 28 individual overlapping 3D cotton cords spiraling & crisscrossing around the bark
+  const strandPartsByMat: THREE.BufferGeometry[][] = threadStrandMats.map(() => []);
+  const cordCount = 28;
+  for (let si = 0; si < cordCount; si++) {
+    const frac = si / (cordCount - 1);
+    const yBase = THREE.MathUtils.lerp(1.50, 2.22, frac);
+    const tiltAmp = ((si % 5) - 2) * 0.022;
+    const phase = si * 1.17;
+    const layerRadialLift = 0.026 + (si % 4) * 0.0085 + (frac > 0.22 && frac < 0.78 ? 0.018 : 0.0);
+    const pts: THREE.Vector3[] = [];
+    const segs = 28;
+    for (let k = 0; k <= segs; k++) {
+      const a = (k / segs) * Math.PI * 2;
+      const py = yBase + Math.sin(a * 1.0 + phase) * tiltAmp + Math.cos(a * 2.0 + phase * 0.5) * 0.008;
+      const { center, radius } = sampleTrunkCenterAtY(py);
+      // Match the slight fluted rib contour cleanly so cords hug tightly with zero floating
+      const fluteWave = 0.014 * Math.cos(a * 8 + 0.25);
+      const r = radius + layerRadialLift + fluteWave;
+      pts.push(new THREE.Vector3(center.x + Math.cos(a) * r, py, center.z + Math.sin(a) * r));
+    }
+    const cCurve = new THREE.CatmullRomCurve3(pts, true);
+    const cordRadius = 0.0075 + (si % 3) * 0.0024;
+    const tube = new THREE.TubeGeometry(cCurve, 44, cordRadius, 6, true);
+    const nonIdx = tube.index ? tube.toNonIndexed() : tube;
+    strandPartsByMat[si % threadStrandMats.length].push(nonIdx);
+    if (nonIdx !== tube) tube.dispose();
   }
-  const knotMesh = new THREE.Mesh(new THREE.SphereGeometry(0.095, 12, 10), saffronMat);
-  knotMesh.scale.set(1.2, 0.9, 1.0);
-  knotMesh.position.set(0.24, 1.84, 0.52);
-  bodhi.add(knotMesh);
-  for (const [offX, lenY, twist] of [
-    [-0.06, 0.68, -0.14],
-    [0.08, 0.54, 0.18],
-  ]) {
-    const tailCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0.22 + offX * 0.3, 1.80, 0.52),
-      new THREE.Vector3(0.26 + offX, 1.48, 0.58),
-      new THREE.Vector3(0.29 + offX * 1.4, 1.80 - lenY, 0.62 + twist * 0.15),
-    ]);
-    const tail = new THREE.Mesh(
-      createTaperedLimbGeometry(tailCurve, (t) => THREE.MathUtils.lerp(0.055, 0.082, t), 10, 8),
-      saffronMat,
-    );
-    tail.scale.set(1.0, 1.0, 0.42);
-    tail.castShadow = true;
-    bodhi.add(tail);
+
+  // 3 cinched hand-tied side knots + bundled hanging frayed thread tassels along the bark
+  const knotAngles = [0.65, 2.75, -1.35];
+  for (let ki = 0; ki < knotAngles.length; ki++) {
+    const ka = knotAngles[ki];
+    const ky = 1.78 + (ki % 2) * 0.14;
+    const { center, radius } = sampleTrunkCenterAtY(ky);
+    const kr = radius + 0.062;
+    const kx = center.x + Math.cos(ka) * kr;
+    const kz = center.z + Math.sin(ka) * kr;
+    // Cinched horizontal binding loop around the bundle
+    const loopPts = [
+      new THREE.Vector3(kx + Math.sin(ka) * 0.025, ky + 0.055, kz - Math.cos(ka) * 0.025),
+      new THREE.Vector3(kx + Math.cos(ka) * 0.032, ky + 0.015, kz + Math.sin(ka) * 0.032),
+      new THREE.Vector3(kx - Math.sin(ka) * 0.022, ky - 0.052, kz + Math.cos(ka) * 0.022),
+      new THREE.Vector3(kx - Math.cos(ka) * 0.018, ky, kz - Math.sin(ka) * 0.018),
+    ];
+    const loopGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(loopPts, true), 16, 0.014, 6, true);
+    strandPartsByMat[ki % threadStrandMats.length].push(loopGeo.index ? loopGeo.toNonIndexed() : loopGeo);
+
+    // 4 delicate multi-hued hanging thread ends draping naturally down the trunk
+    for (let ti = 0; ti < 4; ti++) {
+      const tAng = ka + (ti - 1.5) * 0.045;
+      const dropLen = 0.34 + (ti % 3) * 0.18;
+      const tCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(kx, ky - 0.02, kz),
+        new THREE.Vector3(
+          center.x + Math.cos(tAng) * (kr + 0.022),
+          ky - dropLen * 0.42,
+          center.z + Math.sin(tAng) * (kr + 0.022),
+        ),
+        new THREE.Vector3(
+          center.x + Math.cos(tAng + 0.06 * (ti % 2 === 0 ? 1 : -1)) * (kr + 0.055),
+          ky - dropLen,
+          center.z + Math.sin(tAng + 0.06 * (ti % 2 === 0 ? 1 : -1)) * (kr + 0.055),
+        ),
+      ]);
+      const tTube = new THREE.TubeGeometry(tCurve, 10, 0.0085, 5, false);
+      strandPartsByMat[(ki + ti) % threadStrandMats.length].push(tTube.index ? tTube.toNonIndexed() : tTube);
+    }
+  }
+
+  for (let mi = 0; mi < threadStrandMats.length; mi++) {
+    const parts = strandPartsByMat[mi];
+    if (parts.length === 0) continue;
+    const mergedStrands = mergeGeometries(parts, false);
+    parts.forEach((p) => p.dispose());
+    if (mergedStrands) {
+      const m = new THREE.Mesh(mergedStrands, threadStrandMats[mi]);
+      m.castShadow = true;
+      m.userData.isSacredThreadBundle = true;
+      bodhi.add(m);
+    }
   }
 
   const diyo = createDetailedBrassSukundaDiyo(goldMat, bronzeMat, flameMat, 0.75, true);
-  diyo.position.set(1.05, 0.74, 1.78);
+  diyo.position.set(1.18, 0.74, 1.65);
   bodhi.add(diyo);
 
-  // Tapered sprawling buttress roots gripping the soil bed
-  for (let r = 0; r < 8; r++) {
-    const a = (r / 8) * Math.PI * 2 + 0.18;
+  // 12 tapered sprawling & bifurcated buttress roots gripping the soil bed
+  for (let r = 0; r < 12; r++) {
+    const a = (r / 12) * Math.PI * 2 + 0.14;
+    const startH = r % 2 === 0 ? 1.62 : 1.24;
+    const reach = r % 2 === 0 ? 1.62 : 1.38;
     const rc = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(Math.cos(a) * 0.26, 1.78, Math.sin(a) * 0.26),
-      new THREE.Vector3(Math.cos(a + 0.08) * 0.74, 1.04, Math.sin(a + 0.08) * 0.74),
-      new THREE.Vector3(Math.cos(a) * 1.52, 0.73, Math.sin(a) * 1.52),
+      new THREE.Vector3(Math.cos(a) * 0.28, startH, Math.sin(a) * 0.28),
+      new THREE.Vector3(Math.cos(a + 0.08) * (reach * 0.48), 0.98, Math.sin(a + 0.08) * (reach * 0.48)),
+      new THREE.Vector3(Math.cos(a - 0.04) * reach, 0.73, Math.sin(a - 0.04) * reach),
     ]);
     const rm = new THREE.Mesh(
-      createTaperedLimbGeometry(rc, (t) => THREE.MathUtils.lerp(0.19, 0.048, t), 12, 8),
+      createTaperedLimbGeometry(rc, (t) => THREE.MathUtils.lerp(0.16, 0.042, t), 12, 8),
       barkMat,
     );
     rm.castShadow = true;
+    rm.receiveShadow = true;
     bodhi.add(rm);
+
+    if (r % 2 === 0) {
+      const midPt = rc.getPoint(0.55);
+      const forkAng = a + (r % 4 === 0 ? 0.38 : -0.38);
+      const fc = new THREE.CatmullRomCurve3([
+        midPt,
+        new THREE.Vector3(midPt.x + Math.cos(forkAng) * 0.48, 0.80, midPt.z + Math.sin(forkAng) * 0.48),
+        new THREE.Vector3(midPt.x + Math.cos(forkAng) * 0.85, 0.73, midPt.z + Math.sin(forkAng) * 0.85),
+      ]);
+      const fm = new THREE.Mesh(
+        createTaperedLimbGeometry(fc, (t) => THREE.MathUtils.lerp(0.085, 0.025, t), 8, 6),
+        barkMat,
+      );
+      fm.castShadow = true;
+      bodhi.add(fm);
+    }
   }
 
-  // Primary, central apical, secondary & tertiary branches forming a connected Ficus canopy (zero floating sky leaves!)
+  // Primary, central apical, secondary & tertiary branches forming a broad sacred Ficus canopy dome
   const branchEndpoints: THREE.Vector3[] = [];
   const flagAnchors: THREE.Vector3[] = [];
+  const bellMounts: THREE.Vector3[] = [];
 
-  // Central upright apical leader & upper crown boughs so crown top leaves grow cleanly from real branches
   const apicalCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(0.03, 4.18, 0.02),
-    new THREE.Vector3(-0.04, 5.10, 0.05),
-    new THREE.Vector3(0.05, 5.98, -0.02),
+    new THREE.Vector3(-0.04, 5.20, 0.05),
+    new THREE.Vector3(0.05, 6.25, -0.02),
   ]);
   const apicalMesh = new THREE.Mesh(
-    createTaperedLimbGeometry(apicalCurve, (t) => THREE.MathUtils.lerp(0.24, 0.075, t), 12, 9),
+    createTaperedLimbGeometry(apicalCurve, (t) => THREE.MathUtils.lerp(0.24, 0.070, t), 12, 9),
     barkMat,
   );
   apicalMesh.castShadow = true;
   bodhi.add(apicalMesh);
-  for (let up = 0; up < 4; up++) {
-    const ua = (up / 4) * Math.PI * 2 + 0.55;
-    const uOrigin = apicalCurve.getPoint(0.45 + (up % 2) * 0.25);
+  for (let up = 0; up < 5; up++) {
+    const ua = (up / 5) * Math.PI * 2 + 0.55;
+    const uOrigin = apicalCurve.getPoint(0.42 + (up % 2) * 0.25);
     const uc = new THREE.CatmullRomCurve3([
       uOrigin,
-      new THREE.Vector3(uOrigin.x + Math.cos(ua) * 0.78, uOrigin.y + 0.45, uOrigin.z + Math.sin(ua) * 0.78),
-      new THREE.Vector3(uOrigin.x + Math.cos(ua) * 1.45, uOrigin.y + 0.72, uOrigin.z + Math.sin(ua) * 1.45),
+      new THREE.Vector3(uOrigin.x + Math.cos(ua) * 0.92, uOrigin.y + 0.48, uOrigin.z + Math.sin(ua) * 0.92),
+      new THREE.Vector3(uOrigin.x + Math.cos(ua) * 1.72, uOrigin.y + 0.76, uOrigin.z + Math.sin(ua) * 1.72),
     ]);
     const um = new THREE.Mesh(
-      createTaperedLimbGeometry(uc, (t) => THREE.MathUtils.lerp(0.11, 0.028, t), 10, 7),
+      createTaperedLimbGeometry(uc, (t) => THREE.MathUtils.lerp(0.11, 0.026, t), 10, 7),
       barkMat,
     );
     um.castShadow = true;
     bodhi.add(um);
-    branchEndpoints.push(uc.getPoint(0.45), uc.getPoint(0.75), uc.getPoint(1.0));
+    branchEndpoints.push(uc.getPoint(0.42), uc.getPoint(0.72), uc.getPoint(1.0));
   }
 
-  for (let b = 0; b < 6; b++) {
-    const a = (b / 6) * Math.PI * 2 + 0.32;
-    const reach = 2.65 + (b % 2) * 0.55;
-    const topY = 5.45 + (b % 3) * 0.46;
+  for (let b = 0; b < 7; b++) {
+    const a = (b / 7) * Math.PI * 2 + 0.28;
+    const reach = 3.05 + (b % 2) * 0.52;
+    const topY = 5.38 + (b % 3) * 0.44;
     const bc = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0.03, 3.65 + (b % 2) * 0.25, 0.02),
-      new THREE.Vector3(Math.cos(a) * reach * 0.52, 4.62, Math.sin(a) * reach * 0.52),
+      new THREE.Vector3(0.03, 3.60 + (b % 2) * 0.22, 0.02),
+      new THREE.Vector3(Math.cos(a) * reach * 0.52, 4.55, Math.sin(a) * reach * 0.52),
       new THREE.Vector3(Math.cos(a) * reach, topY, Math.sin(a) * reach),
     ]);
     const bm = new THREE.Mesh(
-      createTaperedLimbGeometry(bc, (t) => THREE.MathUtils.lerp(0.22, 0.055, t), 14, 9),
+      createTaperedLimbGeometry(bc, (t) => THREE.MathUtils.lerp(0.22, 0.052, t), 14, 9),
       barkMat,
     );
     bm.castShadow = true;
     bodhi.add(bm);
 
-    const midPt = bc.getPoint(0.55);
+    const midPt = bc.getPoint(0.54);
     const tipPt = bc.getPoint(1.0);
-    branchEndpoints.push(bc.getPoint(0.48), midPt, bc.getPoint(0.78), tipPt);
-    flagAnchors.push(bc.getPoint(0.62));
+    branchEndpoints.push(bc.getPoint(0.45), midPt, bc.getPoint(0.78), tipPt);
+    if (b < 6) flagAnchors.push(bc.getPoint(0.60));
+    if (b % 2 === 0) bellMounts.push(bc.getPoint(0.74));
 
-    // Forking secondary & tertiary twigs bridging canopy gaps seamlessly
     for (const side of [-1, 1]) {
-      const sa = a + side * 0.44;
-      const twigReach = reach * 0.58;
+      const sa = a + side * 0.42;
+      const twigReach = reach * 0.60;
       const sc = new THREE.CatmullRomCurve3([
         midPt,
         new THREE.Vector3(
           midPt.x + Math.cos(sa) * twigReach * 0.55,
-          midPt.y + 0.54,
+          midPt.y + 0.50,
           midPt.z + Math.sin(sa) * twigReach * 0.55,
         ),
         new THREE.Vector3(
           midPt.x + Math.cos(sa) * twigReach,
-          midPt.y + 0.92 + (b % 2) * 0.24,
+          midPt.y + 0.88 + (b % 2) * 0.24,
           midPt.z + Math.sin(sa) * twigReach,
         ),
       ]);
       const tm = new THREE.Mesh(
-        createTaperedLimbGeometry(sc, (t) => THREE.MathUtils.lerp(0.11, 0.028, t), 10, 7),
+        createTaperedLimbGeometry(sc, (t) => THREE.MathUtils.lerp(0.105, 0.026, t), 10, 7),
         barkMat,
       );
       tm.castShadow = true;
@@ -1220,29 +1559,42 @@ export function buildSacredBodhiChautara(
       const secTip = sc.getPoint(1.0);
       branchEndpoints.push(secMid, sc.getPoint(0.78), secTip);
 
-      // Tertiary fine fork upward toward canopy rim
       const ta = sa + side * 0.34;
       const tc = new THREE.CatmullRomCurve3([
         secMid,
         new THREE.Vector3(
-          secMid.x + Math.cos(ta) * 0.55,
+          secMid.x + Math.cos(ta) * 0.58,
           secMid.y + 0.36,
-          secMid.z + Math.sin(ta) * 0.55,
+          secMid.z + Math.sin(ta) * 0.58,
         ),
         new THREE.Vector3(
-          secMid.x + Math.cos(ta) * 0.96,
+          secMid.x + Math.cos(ta) * 1.05,
           secMid.y + 0.58,
-          secMid.z + Math.sin(ta) * 0.96,
+          secMid.z + Math.sin(ta) * 1.05,
         ),
       ]);
       const ttm = new THREE.Mesh(
-        createTaperedLimbGeometry(tc, (t) => THREE.MathUtils.lerp(0.055, 0.018, t), 8, 6),
+        createTaperedLimbGeometry(tc, (t) => THREE.MathUtils.lerp(0.052, 0.016, t), 8, 6),
         barkMat,
       );
       ttm.castShadow = true;
       bodhi.add(ttm);
       branchEndpoints.push(tc.getPoint(0.55), tc.getPoint(1.0));
     }
+  }
+
+  // Hanging miniature brass offering bells & crimson cords suspended gently beneath outer boughs
+  const bellCapGeo = new THREE.ConeGeometry(0.068, 0.11, 10, 1, true);
+  const bellCordGeo = new THREE.CylinderGeometry(0.006, 0.006, 0.34, 5);
+  const bellClapperGeo = new THREE.SphereGeometry(0.018, 6, 6);
+  for (const bmPt of bellMounts) {
+    const cord = new THREE.Mesh(bellCordGeo, threadStrandMats[3]);
+    cord.position.set(bmPt.x, bmPt.y - 0.17, bmPt.z);
+    const bellBody = new THREE.Mesh(bellCapGeo, goldMat);
+    bellBody.position.set(bmPt.x, bmPt.y - 0.36, bmPt.z);
+    const clapper = new THREE.Mesh(bellClapperGeo, bronzeMat);
+    clapper.position.set(bmPt.x, bmPt.y - 0.42, bmPt.z);
+    bodhi.add(cord, bellBody, clapper);
   }
 
   let pipalClusterMap: THREE.CanvasTexture | null = null;
@@ -1253,7 +1605,6 @@ export function buildSacredBodhiChautara(
     const ctx = c.getContext('2d');
     if (ctx) {
       ctx.clearRect(0, 0, 512, 512);
-      // Draw a dense fine twig spray of 14 crisp heart-shaped Pipal leaves with midribs & lateral veins
       const leaves: Array<[number, number, number, number, string]> = [
         [256, 176, 0.0, 0.72, '#d5ecc0'],
         [184, 212, -0.64, 0.66, '#b7da96'],
@@ -1270,7 +1621,6 @@ export function buildSacredBodhiChautara(
         [384, 178, 0.82, 0.54, '#c7e3aa'],
         [256, 86, 0.06, 0.52, '#e8f7d6'],
       ];
-      // Delicate woody twig stems connecting the sprig
       ctx.strokeStyle = '#5c4e38';
       ctx.lineWidth = 4;
       ctx.beginPath();
@@ -1289,7 +1639,6 @@ export function buildSacredBodhiChautara(
         ctx.scale(sc, sc);
         ctx.fillStyle = fill;
         ctx.beginPath();
-        // Heart-shaped base + signature long Pipal acuminate drip tip
         ctx.moveTo(0, -68);
         ctx.bezierCurveTo(10, -40, 44, -22, 42, 12);
         ctx.bezierCurveTo(40, 40, 16, 48, 0, 34);
@@ -1341,7 +1690,7 @@ export function buildSacredBodhiChautara(
     map: pipalClusterMap ?? undefined,
     alphaTest: pipalClusterMap ? 0.36 : 0,
     side: THREE.DoubleSide,
-    roughness: 0.64,
+    roughness: 0.62,
     metalness: 0.02,
   });
   sprigMat.customProgramCacheKey = () => 'bodhi-pipal-foliage-v1';
@@ -1369,8 +1718,8 @@ export function buildSacredBodhiChautara(
       );
   };
 
-  const leafPalette = [0x4c8339, 0x5c9443, 0x3b6c2c, 0x6ba24a, 0x7cb052];
-  const leafCount = 1320;
+  const leafPalette = [0x4c8339, 0x5c9443, 0x3b6c2c, 0x6ba24a, 0x7cb052, 0x89ba55];
+  const leafCount = 2200;
   const leafInst = new THREE.InstancedMesh(sprigGeo, sprigMat, leafCount);
   leafInst.castShadow = true;
   leafInst.receiveShadow = true;
@@ -1378,16 +1727,15 @@ export function buildSacredBodhiChautara(
   for (let i = 0; i < leafCount; i++) {
     const center = branchEndpoints[i % branchEndpoints.length];
     const ga = i * 2.39996323;
-    // Keep every sprig closely clustered onto physical branches/twigs (zero leaves floating detached in the sky)
-    const rad = Math.sqrt(((i * 19) % 100) / 100) * 0.52;
-    const hVar = (((i * 37) % 100) / 100) * 0.64 - 0.24;
+    const rad = Math.sqrt(((i * 19) % 100) / 100) * 0.58;
+    const hVar = (((i * 37) % 100) / 100) * 0.68 - 0.24;
     _v3.set(
       center.x + Math.cos(ga) * rad,
-      Math.max(4.05, center.y + hVar),
+      Math.max(4.02, center.y + hVar),
       center.z + Math.sin(ga) * rad,
     );
     _q.setFromEuler(_e.set(((i * 7) % 10) * 0.12 - 0.55, ga, ((i * 11) % 10) * 0.10 - 0.45));
-    _s.setScalar(0.76 + ((i * 13) % 10) * 0.044);
+    _s.setScalar(0.76 + ((i * 13) % 10) * 0.048);
     _m4.compose(_v3, _q, _s);
     leafInst.setMatrixAt(i, _m4);
     _colorTmp.setHex(leafPalette[i % leafPalette.length]);
@@ -1468,12 +1816,12 @@ export function buildSacredBodhiChautara(
   bodhi.add(fallingLeaves);
   bodhi.userData.animatedLeaves = fallingLeaves;
 
-  // 6 carved stone & bronze perimeter bollards anchoring radial & ring waving 5-color Buddhist Lungta canopies
+  // 6 carved stone & bronze perimeter bollards rotated +PI/6 so East entrance corridor opens symmetrically between posts
   const canopyRadius = 3.08;
   const canopyPosts: THREE.Vector3[] = [];
   const bodhiBollardCoords: Array<[number, number]> = [];
   for (let p = 0; p < 6; p++) {
-    const angle = (p / 6) * Math.PI * 2 + 0.32;
+    const angle = (p / 6) * Math.PI * 2 + Math.PI / 6;
     const bx = Math.cos(angle) * canopyRadius;
     const bz = Math.sin(angle) * canopyRadius;
     bodhiBollardCoords.push([bx, bz]);
@@ -1510,7 +1858,7 @@ export function buildSacredBodhiChautara(
   }
 
   const diyoLight = new THREE.PointLight(0xffb454, 1.85, 14, 1.5);
-  diyoLight.position.set(1.05, 1.5, 1.78);
+  diyoLight.position.set(1.18, 1.5, 1.65);
   diyoLight.userData = {
     flickerPhase: 1.7,
     flickerAmp: 0.14,
@@ -1843,7 +2191,43 @@ export function buildPeaceLantern(
   return buildDetailedPeaceLantern(stoneMat, bronzeMat, glowMat);
 }
 
-function appendWaterChannelStrip(
+export interface SurroundingPondShoreBounds {
+  inMinX: number;
+  inMaxX: number;
+  inMinZ: number;
+  inMaxZ: number;
+  outMinX: number;
+  outMaxX: number;
+  outMinZ: number;
+  outMaxZ: number;
+  chanWidth?: number;
+}
+
+/**
+ * Computes seamless water shader shore-distance UVs [0.5, edgeParam] for any vertex (vx, vz)
+ * across the rectangular surrounding pond annulus, eliminating straight-strip corner lines.
+ */
+export function computeSurroundingPondShoreUv(
+  vx: number,
+  vz: number,
+  bounds: SurroundingPondShoreBounds,
+): [number, number] {
+  const dOut = Math.min(
+    vx - bounds.outMinX,
+    bounds.outMaxX - vx,
+    vz - bounds.outMinZ,
+    bounds.outMaxZ - vz,
+  );
+  const dxIn = Math.max(0, bounds.inMinX - vx, vx - bounds.inMaxX);
+  const dzIn = Math.max(0, bounds.inMinZ - vz, vz - bounds.inMaxZ);
+  const dIn = Math.hypot(dxIn, dzIn);
+  const trueShoreDist = Math.max(0, Math.min(dOut, dIn));
+  const chanWidth = Math.max(1.0, bounds.chanWidth ?? 5.4);
+  const edgeParam = THREE.MathUtils.clamp(trueShoreDist / chanWidth, 0, 0.5);
+  return [0.5, edgeParam];
+}
+
+function appendWaterChannelQuad(
   positions: number[],
   uvs: number[],
   indices: number[],
@@ -1853,27 +2237,22 @@ function appendWaterChannelStrip(
   z1: number,
   segX: number,
   segZ: number,
+  bounds: SurroundingPondShoreBounds,
 ): void {
   // Reflector lies in local XY facing +Z; rotating X by -PI/2 maps (x, y, 0) -> (x, 0, -y)
   const baseVert = positions.length / 3;
   const y0 = -z1;
   const y1 = -z0;
-  const isNSChannel = Math.abs(x1 - x0) >= Math.abs(z1 - z0);
-  const chanWidth = Math.max(1.0, isNSChannel ? Math.abs(z1 - z0) : Math.abs(x1 - x0));
   for (let iz = 0; iz <= segZ; iz++) {
     const v = iz / segZ;
     const vy = THREE.MathUtils.lerp(y0, y1, v);
+    const vz = -vy;
     for (let ix = 0; ix <= segX; ix++) {
       const u = ix / segX;
       const vx = THREE.MathUtils.lerp(x0, x1, u);
       positions.push(vx, vy, 0);
-      if (isNSChannel) {
-        const endDist = Math.min(Math.abs(vx - x0), Math.abs(x1 - vx));
-        const uvU = THREE.MathUtils.clamp(endDist / chanWidth, 0, 0.5);
-        uvs.push(uvU, v);
-      } else {
-        uvs.push(u, 0.5);
-      }
+      const [uvU, uvV] = computeSurroundingPondShoreUv(vx, vz, bounds);
+      uvs.push(uvU, uvV);
     }
   }
   const stride = segX + 1;
@@ -1886,6 +2265,36 @@ function appendWaterChannelStrip(
       indices.push(a, b, d, a, d, c);
     }
   }
+}
+
+function applyWorldScaledBoxUvs(
+  geo: THREE.BoxGeometry,
+  sx: number,
+  sy: number,
+  sz: number,
+  tileH = 2.2,
+  tileV = 1.2,
+): void {
+  const uvAttr = geo.getAttribute('uv');
+  const normAttr = geo.getAttribute('normal');
+  if (!uvAttr || !normAttr) return;
+  for (let i = 0; i < uvAttr.count; i++) {
+    const nx = Math.abs(normAttr.getX(i));
+    const ny = Math.abs(normAttr.getY(i));
+    const u = uvAttr.getX(i);
+    const v = uvAttr.getY(i);
+    if (ny > 0.5) {
+      // Top / bottom horizontal cap: isotropic meters in X & Z
+      uvAttr.setXY(i, (u * sx) / tileH, (v * sz) / tileH);
+    } else if (nx > 0.5) {
+      // East / West vertical face
+      uvAttr.setXY(i, (u * sz) / tileH, (v * sy) / tileV);
+    } else {
+      // North / South vertical face
+      uvAttr.setXY(i, (u * sx) / tileH, (v * sy) / tileV);
+    }
+  }
+  uvAttr.needsUpdate = true;
 }
 
 /**
@@ -1904,7 +2313,7 @@ export function buildSacredGardenSurroundingPond(
 ): THREE.Group {
   const g = new THREE.Group();
 
-  // Local extents relative to (-210, 0.25, 96)
+  // Local extents relative to (-280, 0.25, 96)
   const inMinX = LUMBINI_SACRED_POND.innerMinX - LUMBINI_SACRED_POND.centerX; // -44.6
   const inMaxX = LUMBINI_SACRED_POND.innerMaxX - LUMBINI_SACRED_POND.centerX; // +44.6
   const inMinZ = LUMBINI_SACRED_POND.innerMinZ - LUMBINI_SACRED_POND.centerZ; // -44.6
@@ -1915,65 +2324,70 @@ export function buildSacredGardenSurroundingPond(
   const outMinZ = LUMBINI_SACRED_POND.outerMinZ - LUMBINI_SACRED_POND.centerZ; // -52.0
   const outMaxZ = LUMBINI_SACRED_POND.outerMaxZ - LUMBINI_SACRED_POND.centerZ; // +60.0
 
-  // 1. Dark underwater stone pond bed (ly = -1.03 -> world -0.78m)
-  const bedMat = new THREE.MeshStandardMaterial({ color: 0x132426, roughness: 0.92, metalness: 0.02 });
+  // 1. Solid underwater carved stone pond bed (top at ly = -0.78 -> world -0.53m, above -0.90 carved terrain)
+  const bedMat = new THREE.MeshStandardMaterial({
+    color: 0x15292b,
+    roughness: 0.90,
+    metalness: 0.03,
+  });
   const addBedSlab = (x0: number, x1: number, z0: number, z1: number) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 0.14, z1 - z0), bedMat);
-    m.position.set((x0 + x1) * 0.5, -1.03, (z0 + z1) * 0.5);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 0.24, z1 - z0), bedMat);
+    m.position.set((x0 + x1) * 0.5, -0.90, (z0 + z1) * 0.5);
     m.receiveShadow = true;
-    m.userData.nonCollidable = true;
     g.add(m);
   };
-  addBedSlab(outMinX - 0.4, outMaxX + 0.4, outMinZ - 0.4, inMinZ + 0.4);
-  addBedSlab(outMinX - 0.4, outMaxX + 0.4, inMaxZ - 0.4, outMaxZ + 0.4);
-  addBedSlab(outMinX - 0.4, inMinX + 0.4, inMinZ, inMaxZ);
-  addBedSlab(inMaxX - 0.4, outMaxX + 0.4, inMinZ, inMaxZ);
+  addBedSlab(outMinX - 0.65, outMaxX + 0.65, outMinZ - 0.65, inMinZ + 0.65);
+  addBedSlab(outMinX - 0.65, outMaxX + 0.65, inMaxZ - 0.65, outMaxZ + 0.65);
+  addBedSlab(outMinX - 0.65, inMinX + 0.65, inMinZ + 0.65, inMaxZ - 0.65);
+  addBedSlab(inMaxX - 0.65, outMaxX + 0.65, inMinZ + 0.65, inMaxZ - 0.65);
 
-  // 2. Stepped terracotta & Chunar sandstone ghat retaining ledges (inner island skirt + outer pond walls)
+  // 2. Stepped terracotta & Chunar sandstone ghat retaining ledges (flush corners + isotropic brick UVs)
   const addBankWall = (x0: number, x1: number, z0: number, z1: number, topY: number, botY: number, mat: THREE.Material) => {
     const sx = x1 - x0;
     const sz = z1 - z0;
     if (sx <= 0.05 || sz <= 0.05) return;
     const h = topY - botY;
-    const m = new THREE.Mesh(new THREE.BoxGeometry(sx, h, sz), mat);
+    const geo = new THREE.BoxGeometry(sx, h, sz);
+    applyWorldScaledBoxUvs(geo, sx, h, sz, 2.2, 1.2);
+    const m = new THREE.Mesh(geo, mat);
     m.position.set((x0 + x1) * 0.5, botY + h * 0.5, (z0 + z1) * 0.5);
     m.castShadow = true;
     m.receiveShadow = true;
     g.add(m);
   };
 
-  // Inner island ghat skirt (split cleanly around cardinal gates/bridges & corners)
-  // South & North inner banks (skip bridge mouth |ldx| <= 3.4)
+  // Inner island ghat skirt: S & N banks extend smoothly to ±44.75 (inMaxX+0.15) so W & E banks join 100% flush with zero corner overhang!
   for (const [z0, z1] of [[inMaxZ - 0.65, inMaxZ + 0.15], [inMinZ - 0.15, inMinZ + 0.65]] as Array<[number, number]>) {
-    addBankWall(inMinX, -3.4, z0, z1, 0.08, -1.02, brickMat);
-    addBankWall(3.4, inMaxX, z0, z1, 0.08, -1.02, brickMat);
-    addBankWall(inMinX, -3.4, z0 - 0.28, z1 + 0.28, -0.28, -1.02, brickMat);
-    addBankWall(3.4, inMaxX, z0 - 0.28, z1 + 0.28, -0.28, -1.02, brickMat);
+    addBankWall(inMinX - 0.15, -3.4, z0, z1, 0.08, -1.12, brickMat);
+    addBankWall(3.4, inMaxX + 0.15, z0, z1, 0.08, -1.12, brickMat);
+    const sStepZ0 = z0 > 0 ? inMaxZ - 0.93 : inMinZ - 0.43;
+    const sStepZ1 = z0 > 0 ? inMaxZ + 0.43 : inMinZ + 0.93;
+    addBankWall(inMinX - 0.43, -3.4, sStepZ0, sStepZ1, -0.28, -1.12, brickMat);
+    addBankWall(3.4, inMaxX + 0.43, sStepZ0, sStepZ1, -0.28, -1.12, brickMat);
   }
-  // West & East inner banks (trimmed clear of N/S bank corners; skip bridge mouth ldz in [1.2, 6.8])
   for (const [x0, x1] of [[inMinX - 0.15, inMinX + 0.65], [inMaxX - 0.65, inMaxX + 0.15]] as Array<[number, number]>) {
-    addBankWall(x0, x1, inMinZ + 0.654, 1.2, 0.08, -1.02, brickMat);
-    addBankWall(x0, x1, 6.8, inMaxZ - 0.654, 0.08, -1.02, brickMat);
-    addBankWall(x0 - 0.28, x1 + 0.28, inMinZ + 0.934, 1.2, -0.28, -1.02, brickMat);
-    addBankWall(x0 - 0.28, x1 + 0.28, 6.8, inMaxZ - 0.934, -0.28, -1.02, brickMat);
+    addBankWall(x0, x1, inMinZ + 0.65, 1.2, 0.08, -1.12, brickMat);
+    addBankWall(x0, x1, 6.8, inMaxZ - 0.65, 0.08, -1.12, brickMat);
+    addBankWall(x0 - 0.28, x1 + 0.28, inMinZ + 0.93, 1.2, -0.28, -1.12, brickMat);
+    addBankWall(x0 - 0.28, x1 + 0.28, 6.8, inMaxZ - 0.93, -0.28, -1.12, brickMat);
   }
 
-  // Outer pond retaining wall + stepped submerged ghat ledge + Chunar sandstone coping
-  for (const [z0, z1] of [[outMaxZ - 0.1, outMaxZ + 0.55], [outMinZ - 0.55, outMinZ + 0.1]] as Array<[number, number]>) {
-    addBankWall(outMinX - 0.55, -3.4, z0, z1, 0.09, -1.02, chunarMat);
-    addBankWall(3.4, outMaxX + 0.55, z0, z1, 0.09, -1.02, chunarMat);
-    const stepZ0 = z0 > 0 ? z0 - 0.6 : z1;
-    const stepZ1 = z0 > 0 ? z0 : z1 + 0.6;
-    addBankWall(outMinX, -3.4, stepZ0, stepZ1, -0.28, -1.02, brickMat);
-    addBankWall(3.4, outMaxX, stepZ0, stepZ1, -0.28, -1.02, brickMat);
+  // Outer pond retaining wall + stepped submerged ghat ledge + flush Chunar sandstone coping
+  for (const [z0, z1] of [[outMaxZ - 0.10, outMaxZ + 0.55], [outMinZ - 0.55, outMinZ + 0.10]] as Array<[number, number]>) {
+    addBankWall(outMinX - 0.55, -3.4, z0, z1, 0.09, -1.12, chunarMat);
+    addBankWall(3.4, outMaxX + 0.55, z0, z1, 0.09, -1.12, chunarMat);
+    const stepZ0 = z0 > 0 ? outMaxZ - 0.70 : outMinZ + 0.10;
+    const stepZ1 = z0 > 0 ? outMaxZ - 0.10 : outMinZ + 0.70;
+    addBankWall(outMinX + 0.10, -3.4, stepZ0, stepZ1, -0.28, -1.12, brickMat);
+    addBankWall(3.4, outMaxX - 0.10, stepZ0, stepZ1, -0.28, -1.12, brickMat);
   }
-  for (const [x0, x1] of [[outMinX - 0.55, outMinX + 0.1], [outMaxX - 0.1, outMaxX + 0.55]] as Array<[number, number]>) {
-    addBankWall(x0, x1, outMinZ + 0.104, 1.2, 0.09, -1.02, chunarMat);
-    addBankWall(x0, x1, 6.8, outMaxZ - 0.104, 0.09, -1.02, chunarMat);
-    const stepX0 = x0 < 0 ? x1 : x0 - 0.6;
-    const stepX1 = x0 < 0 ? x1 + 0.6 : x0;
-    addBankWall(stepX0, stepX1, outMinZ + 0.604, 1.2, -0.28, -1.02, brickMat);
-    addBankWall(stepX0, stepX1, 6.8, outMaxZ - 0.604, -0.28, -1.02, brickMat);
+  for (const [x0, x1] of [[outMinX - 0.55, outMinX + 0.10], [outMaxX - 0.10, outMaxX + 0.55]] as Array<[number, number]>) {
+    addBankWall(x0, x1, outMinZ + 0.10, 1.2, 0.09, -1.12, chunarMat);
+    addBankWall(x0, x1, 6.8, outMaxZ - 0.10, 0.09, -1.12, chunarMat);
+    const stepX0 = x0 < 0 ? outMinX + 0.10 : outMaxX - 0.70;
+    const stepX1 = x0 < 0 ? outMinX + 0.70 : outMaxX - 0.10;
+    addBankWall(stepX0, stepX1, outMinZ + 0.70, 1.2, -0.28, -1.12, brickMat);
+    addBankWall(stepX0, stepX1, 6.8, outMaxZ - 0.70, -0.28, -1.12, brickMat);
   }
 
   // 3. Clean Cardinal Axial Pilgrim Gate Avenues (top at ly = +0.10 -> world +0.35m)
@@ -2012,14 +2426,32 @@ export function buildSacredGardenSurroundingPond(
   addCurbRun(50.55, fenceE, 1.16, 1.4);
   addCurbRun(50.55, fenceE, 6.6, 6.84);
 
-  // 4. Single Combined Real-Time Planar Reflector Water Surface across all 4 surrounding pond channels
+  // 4. Single Combined Real-Time Planar Reflector Water Surface partitioned cleanly into 8 non-overlapping quads
+  const shoreBounds: SurroundingPondShoreBounds = {
+    inMinX,
+    inMaxX,
+    inMinZ,
+    inMaxZ,
+    outMinX,
+    outMaxX,
+    outMinZ,
+    outMaxZ,
+    chanWidth: 5.4,
+  };
   const waterPositions: number[] = [];
   const waterUvs: number[] = [];
   const waterIndices: number[] = [];
-  appendWaterChannelStrip(waterPositions, waterUvs, waterIndices, outMinX, outMaxX, outMinZ, inMinZ, 32, 4);
-  appendWaterChannelStrip(waterPositions, waterUvs, waterIndices, outMinX, outMaxX, inMaxZ, outMaxZ, 32, 4);
-  appendWaterChannelStrip(waterPositions, waterUvs, waterIndices, outMinX, inMinX, inMinZ, inMaxZ, 4, 32);
-  appendWaterChannelStrip(waterPositions, waterUvs, waterIndices, inMaxX, outMaxX, inMinZ, inMaxZ, 4, 32);
+  // Top row (North corners + North channel)
+  appendWaterChannelQuad(waterPositions, waterUvs, waterIndices, outMinX, inMinX, outMinZ, inMinZ, 8, 8, shoreBounds);
+  appendWaterChannelQuad(waterPositions, waterUvs, waterIndices, inMinX, inMaxX, outMinZ, inMinZ, 28, 8, shoreBounds);
+  appendWaterChannelQuad(waterPositions, waterUvs, waterIndices, inMaxX, outMaxX, outMinZ, inMinZ, 8, 8, shoreBounds);
+  // Middle row (West & East channels)
+  appendWaterChannelQuad(waterPositions, waterUvs, waterIndices, outMinX, inMinX, inMinZ, inMaxZ, 8, 28, shoreBounds);
+  appendWaterChannelQuad(waterPositions, waterUvs, waterIndices, inMaxX, outMaxX, inMinZ, inMaxZ, 8, 28, shoreBounds);
+  // Bottom row (South corners + South channel)
+  appendWaterChannelQuad(waterPositions, waterUvs, waterIndices, outMinX, inMinX, inMaxZ, outMaxZ, 8, 8, shoreBounds);
+  appendWaterChannelQuad(waterPositions, waterUvs, waterIndices, inMinX, inMaxX, inMaxZ, outMaxZ, 28, 8, shoreBounds);
+  appendWaterChannelQuad(waterPositions, waterUvs, waterIndices, inMaxX, outMaxX, inMaxZ, outMaxZ, 8, 8, shoreBounds);
 
   const waterGeo = new THREE.BufferGeometry();
   waterGeo.setAttribute('position', new THREE.Float32BufferAttribute(waterPositions, 3));

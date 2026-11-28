@@ -655,7 +655,9 @@ function buildPrabhavaliHalo(
 }
 
 /**
- * Builds sculpted finger + hand assembly for Earth-touching / Dhyana / Blessing mudras.
+ * Builds an anatomical, multi-part sculpted Buddha hand with a wrist socket cuff,
+ * trapezoidal palm, thenar/hypothenar mounds, articulated multi-segment curved fingers,
+ * and an opposable thumb matching the requested mudra pose.
  */
 function buildSculptedHand(
   mat: THREE.Material,
@@ -663,49 +665,245 @@ function buildSculptedHand(
   mirrorX = 1,
 ): THREE.Group {
   const hand = new THREE.Group();
-  const palm = new THREE.Mesh(new THREE.SphereGeometry(0.115, 14, 12), mat);
-  palm.scale.set(1.05, 0.42, 1.25);
-  palm.castShadow = true;
-  hand.add(palm);
 
-  const fingerOffsets = [-0.075, -0.025, 0.025, 0.075];
-  const fingerLens = [0.11, 0.132, 0.125, 0.098];
-
-  for (let i = 0; i < 4; i++) {
-    const f = new THREE.Mesh(new THREE.CapsuleGeometry(0.019, fingerLens[i], 5, 8), mat);
-    if (pose === 'earth-touch') {
-      f.rotation.x = 0.25;
-      f.position.set(fingerOffsets[i] * mirrorX, -0.08 - fingerLens[i] * 0.45, 0.105);
-    } else if (pose === 'abhaya-up') {
-      f.position.set(fingerOffsets[i] * mirrorX, 0.09 + fingerLens[i] * 0.45, 0.01);
-    } else if (pose === 'hem-hold') {
-      f.rotation.x = 0.85;
-      f.position.set(fingerOffsets[i] * mirrorX, -0.05, 0.09);
-    } else {
-      f.rotation.x = Math.PI / 2 - 0.12;
-      f.position.set(fingerOffsets[i] * mirrorX, 0.01, 0.11 + fingerLens[i] * 0.42);
-    }
-    hand.add(f);
-  }
-
-  const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.021, 0.085, 5, 8), mat);
-  if (pose === 'earth-touch') {
-    thumb.rotation.z = mirrorX * 0.45;
-    thumb.position.set(mirrorX * -0.095, -0.03, 0.06);
-  } else if (pose === 'abhaya-up') {
-    thumb.rotation.z = mirrorX * -0.52;
-    thumb.position.set(mirrorX * -0.105, 0.055, 0.025);
-  } else {
-    thumb.rotation.z = mirrorX * 0.8;
-    thumb.position.set(mirrorX * 0.085, 0.032, 0.055);
-  }
-  hand.add(thumb);
-
+  // Seamless wrist bridge overlapping into the tapered forearm end (zero wrist air gap!)
+  const wrist = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.114, 0.11, 14), mat);
+  wrist.castShadow = true;
   if (pose === 'abhaya-up') {
-    palm.rotation.x = Math.PI / 2;
+    wrist.position.set(0, -0.055, 0);
+  } else {
+    wrist.rotation.x = Math.PI / 2;
+    wrist.position.set(0, 0.005, -0.055);
+  }
+  hand.add(wrist);
+
+  // Sculpted trapezoidal beveled palm plate (tapers cleanly from wrist to knuckle line)
+  const palmShape = new THREE.Shape();
+  palmShape.moveTo(-0.072, 0.0);
+  palmShape.lineTo(-0.102, 0.145);
+  palmShape.quadraticCurveTo(0.0, 0.172, 0.102, 0.145);
+  palmShape.lineTo(0.072, 0.0);
+  palmShape.quadraticCurveTo(0.0, -0.015, -0.072, 0.0);
+
+  const palmGeo = new THREE.ExtrudeGeometry(palmShape, {
+    depth: 0.036,
+    bevelEnabled: true,
+    bevelThickness: 0.018,
+    bevelSize: 0.014,
+    bevelSegments: 2,
+    curveSegments: 10,
+  });
+  palmGeo.translate(0, 0, -0.018);
+
+  const palmBody = new THREE.Group();
+  const palmMesh = new THREE.Mesh(palmGeo, mat);
+  palmMesh.castShadow = true;
+  palmBody.add(palmMesh);
+
+  // Thenar (thumb-base) and hypothenar fleshy mounds for lifelike palm contour
+  const thenar = new THREE.Mesh(new THREE.SphereGeometry(0.056, 12, 10), mat);
+  thenar.scale.set(0.85, 1.35, 0.56);
+  thenar.position.set(mirrorX * -0.052, 0.068, 0.018);
+  const hypothenar = new THREE.Mesh(new THREE.SphereGeometry(0.048, 12, 10), mat);
+  hypothenar.scale.set(0.75, 1.4, 0.52);
+  hypothenar.position.set(mirrorX * 0.062, 0.072, 0.014);
+  palmBody.add(thenar, hypothenar);
+
+  if (pose !== 'abhaya-up') {
+    palmBody.rotation.x = Math.PI / 2;
+    palmBody.position.set(0, 0.008, -0.01);
+  }
+  hand.add(palmBody);
+
+  // Articulated 3-segment curved fingers (index -> pinky with natural knuckle taper)
+  const fingerSpecs: Array<{ x: number; yOff: number; prox: number; mid: number; dist: number; r: number }> = [
+    { x: -0.074, yOff: 0.152, prox: 0.062, mid: 0.044, dist: 0.030, r: 0.0185 }, // Index
+    { x: -0.025, yOff: 0.160, prox: 0.072, mid: 0.048, dist: 0.032, r: 0.0195 }, // Middle
+    { x: 0.025, yOff: 0.155, prox: 0.066, mid: 0.044, dist: 0.030, r: 0.0182 }, // Ring
+    { x: 0.074, yOff: 0.142, prox: 0.048, mid: 0.034, dist: 0.024, r: 0.0160 }, // Little
+  ];
+
+  const curlPerPose =
+    pose === 'hem-hold'
+      ? [0.68, 0.85, 0.72]
+      : pose === 'palm-up'
+        ? [-0.14, -0.18, -0.14]
+        : pose === 'earth-touch'
+          ? [0.12, 0.14, 0.10]
+          : [0.10, 0.14, 0.10];
+
+  for (let i = 0; i < fingerSpecs.length; i++) {
+    const spec = fingerSpecs[i];
+    const fingerRoot = new THREE.Group();
+    if (pose === 'abhaya-up') {
+      fingerRoot.position.set(spec.x * mirrorX, spec.yOff, 0.0);
+    } else {
+      fingerRoot.rotation.x = Math.PI / 2;
+      fingerRoot.position.set(spec.x * mirrorX, 0.006, spec.yOff - 0.01);
+    }
+
+    const splayZ = (i - 1.5) * -0.04 * mirrorX;
+    fingerRoot.rotation.z = splayZ;
+
+    // Knuckle dome
+    const knuckle = new THREE.Mesh(new THREE.SphereGeometry(spec.r * 1.04, 10, 8), mat);
+    fingerRoot.add(knuckle);
+
+    // Proximal phalanx
+    const p1 = new THREE.Mesh(new THREE.CylinderGeometry(spec.r * 0.90, spec.r, spec.prox, 10), mat);
+    p1.position.y = spec.prox * 0.5;
+    p1.castShadow = true;
+    const j1 = new THREE.Group();
+    j1.rotation.x = curlPerPose[0];
+    j1.add(p1);
+
+    // Middle phalanx
+    const j2 = new THREE.Group();
+    j2.position.y = spec.prox;
+    j2.rotation.x = curlPerPose[1];
+    const p2Joint = new THREE.Mesh(new THREE.SphereGeometry(spec.r * 0.90, 8, 8), mat);
+    const p2 = new THREE.Mesh(new THREE.CylinderGeometry(spec.r * 0.78, spec.r * 0.88, spec.mid, 10), mat);
+    p2.position.y = spec.mid * 0.5;
+    p2.castShadow = true;
+    j2.add(p2Joint, p2);
+
+    // Distal phalanx + rounded fingertip pad
+    const j3 = new THREE.Group();
+    j3.position.y = spec.mid;
+    j3.rotation.x = curlPerPose[2];
+    const p3Joint = new THREE.Mesh(new THREE.SphereGeometry(spec.r * 0.78, 8, 8), mat);
+    const p3 = new THREE.Mesh(new THREE.CylinderGeometry(spec.r * 0.62, spec.r * 0.76, spec.dist, 10), mat);
+    p3.position.y = spec.dist * 0.5;
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(spec.r * 0.64, 10, 8), mat);
+    tip.scale.set(1.0, 1.25, 0.88);
+    tip.position.y = spec.dist;
+    j3.add(p3Joint, p3, tip);
+
+    j2.add(j3);
+    j1.add(j2);
+    fingerRoot.add(j1);
+    hand.add(fingerRoot);
+  }
+
+  // Articulated 2-segment opposable thumb
+  const thumbRoot = new THREE.Group();
+  if (pose === 'abhaya-up') {
+    thumbRoot.position.set(mirrorX * -0.095, 0.068, 0.015);
+    thumbRoot.rotation.set(0.18, mirrorX * -0.22, mirrorX * 0.48);
+  } else if (pose === 'earth-touch') {
+    thumbRoot.position.set(mirrorX * -0.092, 0.012, 0.048);
+    thumbRoot.rotation.set(Math.PI / 2 + 0.12, 0.0, mirrorX * 0.28);
+  } else if (pose === 'hem-hold') {
+    thumbRoot.position.set(mirrorX * -0.092, 0.022, 0.048);
+    thumbRoot.rotation.set(Math.PI / 2 + 0.45, 0.0, mirrorX * -0.45);
+  } else {
+    // Dhyana palm-up: thumb rises & arches cleanly inward to touch opposite thumb
+    thumbRoot.position.set(mirrorX * -0.094, 0.026, 0.056);
+    thumbRoot.rotation.set(Math.PI / 2 - 0.56, mirrorX * 0.25, mirrorX * -0.42);
+  }
+
+  const thumbBase = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.024, 0.056, 10), mat);
+  thumbBase.position.y = 0.028;
+  thumbBase.castShadow = true;
+  const thumbDist = new THREE.Group();
+  thumbDist.position.y = 0.056;
+  thumbDist.rotation.x = pose === 'palm-up' ? -0.34 : 0.28;
+  const thumbKnuckle = new THREE.Mesh(new THREE.SphereGeometry(0.019, 8, 8), mat);
+  const thumbEnd = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.018, 0.044, 10), mat);
+  thumbEnd.position.y = 0.022;
+  const thumbTip = new THREE.Mesh(new THREE.SphereGeometry(0.0145, 8, 8), mat);
+  thumbTip.position.y = 0.044;
+  thumbDist.add(thumbKnuckle, thumbEnd, thumbTip);
+  thumbRoot.add(thumbBase, thumbDist);
+  hand.add(thumbRoot);
+
+  if (pose === 'earth-touch') {
+    // Rotate downward over knee edge (palm facing inward/back toward shin)
+    hand.rotation.x = Math.PI * 0.48;
+  } else if (pose === 'hem-hold') {
+    hand.rotation.x = 0.42;
   }
 
   return hand;
+}
+
+/**
+ * Generates a continuous, anatomically draped monastic Sanghati robe torso shell
+ * hugging the seated Buddha chest, left shoulder, back, and waist with sculpted
+ * catenary drapery pleats radiating from left shoulder toward right hip.
+ */
+function createDrapedSanghatiChestGeo(
+  torsoProfile: THREE.Vector2[],
+  scaleX: number,
+  scaleZ: number,
+): THREE.BufferGeometry {
+  const segU = 56;
+  const segV = 28;
+  const pos: number[] = [];
+  const uv: number[] = [];
+  const idx: number[] = [];
+
+  const sampleProfileRadius = (yVal: number): number => {
+    for (let k = 0; k < torsoProfile.length - 1; k++) {
+      const a = torsoProfile[k];
+      const b = torsoProfile[k + 1];
+      if (yVal >= a.y && yVal <= b.y) {
+        const t = (yVal - a.y) / Math.max(0.0001, b.y - a.y);
+        return THREE.MathUtils.lerp(a.x, b.x, t);
+      }
+    }
+    return torsoProfile[torsoProfile.length - 1].x;
+  };
+
+  for (let iu = 0; iu <= segU; iu++) {
+    const u = iu / segU;
+    // theta = 0 is +Z front, +PI/2 is +X right side, -PI/2 is -X left side
+    const theta = (u - 0.5) * Math.PI * 2;
+    const sinT = Math.sin(theta);
+    const cosT = Math.cos(theta);
+
+    // Classic Uttarasanga / Sanghati diagonal neckline: high over left shoulder (-X), curving smoothly under right arm (+X)
+    const yNeck = 1.66 - 0.42 * sinT - 0.05 * Math.sin(theta * 2.0);
+    const yBot = 0.47;
+
+    for (let iv = 0; iv <= segV; iv++) {
+      const v = iv / segV;
+      const y = THREE.MathUtils.lerp(yBot, yNeck, v);
+      const baseR = sampleProfileRadius(y);
+
+      // Taper thickness softly at top neckline & bottom lap waist so zero sharp lip protrudes
+      const edgeTaper = Math.sin(Math.min(1, v * 8.0) * Math.PI * 0.5) * (0.45 + 0.55 * Math.sin(Math.min(1, (1 - v) * 6.0) * Math.PI * 0.5));
+      // Multi-harmonic catenary cloth folds radiating diagonally from left shoulder (-X) to right waist (+X)
+      const diagPhase = (y - 0.52) * 18.5 + sinT * 4.8 + cosT * 1.4;
+      const pleatWave =
+        (Math.sin(diagPhase) * 0.015 + Math.sin(diagPhase * 1.85 + 0.9) * 0.007) *
+        (0.35 + 0.65 * Math.max(0, cosT + 0.35));
+      const clothThick = 0.024 * edgeTaper + Math.max(-0.004, pleatWave) * (1 - v * 0.25);
+
+      const rx = baseR * scaleX + clothThick;
+      const rz = baseR * scaleZ + clothThick;
+      pos.push(rx * sinT, y, rz * cosT);
+      uv.push(u, v);
+    }
+  }
+
+  const stride = segV + 1;
+  for (let iu = 0; iu < segU; iu++) {
+    for (let iv = 0; iv < segV; iv++) {
+      const a = iu * stride + iv;
+      const b = (iu + 1) * stride + iv;
+      const c = (iu + 1) * stride + iv + 1;
+      const d = iu * stride + iv + 1;
+      idx.push(a, b, c, a, c, d);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  return geo;
 }
 
 /**
@@ -897,7 +1095,7 @@ export function createMonumentalSeatedBuddha(
   drapeMesh.castShadow = true;
   buddha.add(drapeMesh);
 
-  // Sculpted Anatomical Torso & Robe-draped Shoulders (clean silhouette without protruding spheres)
+  // Sculpted Anatomical Torso Under-Body (bare right shoulder & upper chest contour)
   const torsoPts = [
     new THREE.Vector2(0.0, 0.42),
     new THREE.Vector2(0.84, 0.52),
@@ -908,50 +1106,96 @@ export function createMonumentalSeatedBuddha(
     new THREE.Vector2(0.24, 2.22),
     new THREE.Vector2(0.19, 2.40),
   ];
-  const torso = new THREE.Mesh(new THREE.LatheGeometry(torsoPts, 36), mats.robeMat);
-  torso.scale.set(1.14, 1.0, 0.70);
+  const torsoScaleX = 1.14;
+  const torsoScaleZ = 0.70;
+  const torso = new THREE.Mesh(new THREE.LatheGeometry(torsoPts, 36), mats.skinMat);
+  torso.scale.set(torsoScaleX, 1.0, torsoScaleZ);
   torso.castShadow = true;
   torso.receiveShadow = true;
   buddha.add(torso);
 
-  // Smooth sculpted bare right shoulder & upper chest contour flush with the torso
-  const rightChest = new THREE.Mesh(new THREE.SphereGeometry(0.33, 18, 14), mats.skinMat);
-  rightChest.scale.set(1.06, 0.90, 0.56);
-  rightChest.position.set(0.30, 1.71, 0.11);
+  // Smooth anatomical upper chest & collarbone transition on right side
+  const rightChest = new THREE.Mesh(new THREE.SphereGeometry(0.32, 18, 14), mats.skinMat);
+  rightChest.scale.set(1.06, 0.88, 0.54);
+  rightChest.position.set(0.31, 1.72, 0.12);
   rightChest.castShadow = true;
-  const rightCollar = new THREE.Mesh(new THREE.CapsuleGeometry(0.135, 0.34, 8, 12), mats.skinMat);
+  const rightCollar = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.34, 8, 12), mats.skinMat);
   rightCollar.rotation.z = -1.28;
   rightCollar.position.set(0.41, 1.91, 0.04);
   buddha.add(rightChest, rightCollar);
 
-  // Diagonal rolled monastic Sanghati robe edge & 5 tailored chest drapery folds hugging the torso
-  for (let f = 0; f < 5; f++) {
-    const off = f * 0.11;
-    const foldCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-0.66 + off * 0.22, 2.02 - off * 0.24, 0.12),
-      new THREE.Vector3(-0.14, 1.72 - off * 0.42, 0.51),
-      new THREE.Vector3(0.42, 1.44 - off * 0.38, 0.44),
-      new THREE.Vector3(0.70, 1.18 - off * 0.24, 0.06),
-    ]);
-    const foldRadius = f === 0 ? 0.044 : 0.028;
-    const fold = new THREE.Mesh(new THREE.TubeGeometry(foldCurve, 22, foldRadius, 10, false), mats.robeMat);
-    fold.castShadow = true;
-    buddha.add(fold);
+  // Complete Sculpted Monastic Sanghati Robe Shell hugging chest, left shoulder, ribs, back & waist
+  const robeShellGeo = createDrapedSanghatiChestGeo(torsoPts, torsoScaleX, torsoScaleZ);
+  const robeShell = new THREE.Mesh(robeShellGeo, mats.robeMat);
+  robeShell.castShadow = true;
+  robeShell.receiveShadow = true;
+  buddha.add(robeShell);
+
+  // Continuous rolled diagonal Sanghati neckline collar wrapping smoothly from left shoulder under right arm and around back
+  const sampleProfileRadius = (yVal: number): number => {
+    for (let k = 0; k < torsoPts.length - 1; k++) {
+      const a = torsoPts[k];
+      const b = torsoPts[k + 1];
+      if (yVal >= a.y && yVal <= b.y) {
+        const t = (yVal - a.y) / Math.max(0.0001, b.y - a.y);
+        return THREE.MathUtils.lerp(a.x, b.x, t);
+      }
+    }
+    return torsoPts[torsoPts.length - 1].x;
+  };
+  const collarLoopPts: THREE.Vector3[] = [];
+  for (let s = 0; s < 32; s++) {
+    const theta = (s / 32) * Math.PI * 2;
+    const sinT = Math.sin(theta);
+    const cosT = Math.cos(theta);
+    const yNeck = 1.66 - 0.42 * sinT - 0.05 * Math.sin(theta * 2.0);
+    const baseR = sampleProfileRadius(yNeck);
+    collarLoopPts.push(
+      new THREE.Vector3(
+        (baseR * torsoScaleX + 0.024) * sinT,
+        yNeck,
+        (baseR * torsoScaleZ + 0.024) * cosT,
+      ),
+    );
+  }
+  const collarCurve = new THREE.CatmullRomCurve3(collarLoopPts, true);
+  const collarTrim = new THREE.Mesh(new THREE.TubeGeometry(collarCurve, 64, 0.046, 12, true), mats.robeMat);
+  collarTrim.castShadow = true;
+  buddha.add(collarTrim);
+
+  // Layered folded Sanghati shoulder shawl / ansabaddha sash descending smoothly down left chest into lap
+  const shawlPts: THREE.Vector3[] = [
+    new THREE.Vector3(-0.38, 2.08, -0.22),
+    new THREE.Vector3(-0.48, 2.08, 0.04),
+    new THREE.Vector3(-0.45, 1.86, 0.42),
+    new THREE.Vector3(-0.37, 1.46, 0.54),
+    new THREE.Vector3(-0.32, 1.02, 0.50),
+    new THREE.Vector3(-0.30, 0.60, 0.49),
+  ];
+  for (const [xOff, rad, zOff] of [
+    [0, 0.078, 0.0],
+    [-0.07, 0.046, -0.015],
+    [0.07, 0.044, -0.012],
+  ] as Array<[number, number, number]>) {
+    const shifted = shawlPts.map((pt) => new THREE.Vector3(pt.x + xOff, pt.y, pt.z + zOff));
+    const pleatMesh = new THREE.Mesh(
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(shifted), 24, rad, 10, false),
+      mats.robeMat,
+    );
+    pleatMesh.scale.set(1.12, 1.0, 0.44);
+    pleatMesh.castShadow = true;
+    buddha.add(pleatMesh);
   }
 
-  // Pleated folded shoulder shawl descending neatly over left shoulder
-  const shawlCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-0.44, 2.12, -0.22),
-    new THREE.Vector3(-0.54, 2.04, 0.14),
-    new THREE.Vector3(-0.42, 1.62, 0.44),
-    new THREE.Vector3(-0.34, 1.18, 0.46),
-  ]);
-  const shawl = new THREE.Mesh(new THREE.TubeGeometry(shawlCurve, 18, 0.072, 10, false), mats.robeMat);
-  shawl.scale.set(1.15, 1, 0.42);
-  shawl.castShadow = true;
-  buddha.add(shawl);
+  // Monastic waist sash (Kayabandhana) joining chest drapery cleanly into Padmasana lap
+  const waistBand = new THREE.Mesh(new THREE.TorusGeometry(0.84, 0.052, 10, 36), mats.robeMat);
+  waistBand.rotation.x = Math.PI / 2;
+  waistBand.scale.set(torsoScaleX, torsoScaleZ, 1.0);
+  waistBand.position.y = 0.51;
+  waistBand.castShadow = true;
+  buddha.add(waistBand);
 
-  // Arms & Mudras — recessed cleanly inside shoulder wall with smooth anatomical taper to wrist
+  // Arms & Mudras — recessed cleanly inside shoulder wall with smooth anatomical taper & tailored sleeve cuffs
   const seatedArmRad = (t: number) => THREE.MathUtils.lerp(0.195, 0.128, Math.pow(t, 0.85));
   const leftArmCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(-0.62, 1.92, 0.01),
@@ -962,9 +1206,13 @@ export function createMonumentalSeatedBuddha(
   ]);
   const leftArm = new THREE.Mesh(createTaperedLimbGeometry(leftArmCurve, seatedArmRad, 28, 16), mats.robeMat);
   leftArm.castShadow = true;
+  const leftCuff = new THREE.Mesh(new THREE.TorusGeometry(0.126, 0.022, 8, 18), mats.robeMat);
+  leftCuff.position.set(-0.25, 0.63, 0.55);
+  leftCuff.rotation.set(0.16, 1.06, 0);
   const leftHand = buildSculptedHand(mats.skinMat, 'palm-up', -1);
-  leftHand.position.set(-0.08, 0.58, 0.58);
-  buddha.add(leftArm, leftHand);
+  leftHand.position.set(-0.21, 0.618, 0.564);
+  leftHand.rotation.set(0.08, 1.18, 0.05);
+  buddha.add(leftArm, leftCuff, leftHand);
 
   if (pose === 'bhumisparsha') {
     // Right Arm: Graceful Earth-Touching pose draping over right knee
@@ -981,23 +1229,27 @@ export function createMonumentalSeatedBuddha(
     );
     rightArm.castShadow = true;
     const rightHand = buildSculptedHand(mats.skinMat, 'earth-touch', 1);
-    rightHand.position.set(0.84, 0.38, 0.48);
-    rightHand.rotation.y = -0.18;
+    rightHand.position.set(0.84, 0.44, 0.46);
+    rightHand.rotation.set(0.22, -0.22, -0.06);
     buddha.add(rightArm, rightHand);
   } else {
-    // Symmetric Dhyana Mudra right arm & cupped palm
+    // Symmetric Dhyana Mudra right arm & cupped palm resting gently atop left palm
     const rightArmCurve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(0.62, 1.92, 0.01),
       new THREE.Vector3(0.84, 1.88, 0.02),
       new THREE.Vector3(0.92, 1.34, 0.12),
       new THREE.Vector3(0.70, 0.86, 0.42),
-      new THREE.Vector3(0.22, 0.65, 0.56),
+      new THREE.Vector3(0.22, 0.655, 0.56),
     ]);
     const rightArm = new THREE.Mesh(createTaperedLimbGeometry(rightArmCurve, seatedArmRad, 28, 16), mats.robeMat);
     rightArm.castShadow = true;
+    const rightCuff = new THREE.Mesh(new THREE.TorusGeometry(0.126, 0.022, 8, 18), mats.robeMat);
+    rightCuff.position.set(0.25, 0.665, 0.55);
+    rightCuff.rotation.set(0.16, -1.06, 0);
     const rightHand = buildSculptedHand(mats.skinMat, 'palm-up', 1);
-    rightHand.position.set(0.06, 0.65, 0.56);
-    buddha.add(rightArm, rightHand);
+    rightHand.position.set(0.21, 0.655, 0.564);
+    rightHand.rotation.set(0.06, -1.18, -0.05);
+    buddha.add(rightArm, rightCuff, rightHand);
   }
 
   // Dark lacquered begging / alms bowl resting gently in Dhyana cupped palms (matching Great Buddha throne)
@@ -1018,11 +1270,11 @@ export function createMonumentalSeatedBuddha(
       new THREE.Vector2(0.0, 0.08),
     ];
     const bowl = new THREE.Mesh(new THREE.LatheGeometry(bowlPts, 24), bowlMat);
-    bowl.position.set(0, 0.63, 0.58);
+    bowl.position.set(0, 0.675, 0.58);
     bowl.castShadow = true;
     const bowlRim = new THREE.Mesh(new THREE.TorusGeometry(0.265, 0.016, 8, 24), mats.goldMat);
     bowlRim.rotation.x = Math.PI / 2;
-    bowlRim.position.set(0, 0.92, 0.58);
+    bowlRim.position.set(0, 0.965, 0.58);
     buddha.add(bowl, bowlRim);
   }
 
