@@ -303,7 +303,6 @@ export function createLumbiniBuddha(
   addBrickWalk(-19.2, 20.4, -36.8, -34.2); // Maya Devi North Circumambulation Walk
   // Monument Shrine Spur Trails connecting every pavilion cleanly to the main network
   addBrickWalk(-23.78, -8.5, 39.4, 43.0); // Myanmar Golden Pagoda spur aligned flush outside forecourt slab
-  addBrickWalk(-19.2, -8.5, 30.8, 32.4); // Full-width Peace Bell Pavilion ceremonial court pad
   addBrickWalk(-25.6, -22.4, 14.8, 18.2); // Sacred Bodhi Chautara spur
   addBrickWalk(27.2, 32.4, 22.4, 25.6); // Eternal Peace Flame spur
   addBrickWalk(27.2, 30.0, -23.8, -20.2); // Royal Thai Sanctuary spur
@@ -426,11 +425,10 @@ export function createLumbiniBuddha(
 
   // Carved speckled Himalayan granite, dark basalt & bronze Kalash trail bollards with draped chain swags
   const bollardCoords: Array<[number, number]> = [
-    [-6.4, 48.5], [6.4, 48.5],
-    [-6.4, 45.5], [6.4, 45.5],
-    [-6.4, 42.5], [6.4, 42.5],
-    [-6.4, 35.5], [6.4, 35.5],
-    [-6.4, 32.5], [6.4, 32.5],
+    [-7.52, 48.8], [7.52, 48.8],
+    [-7.52, 46.0], [7.52, 46.0],
+    [-7.52, 35.5], [7.52, 35.5],
+    [-7.52, 32.5], [7.52, 32.5],
     [-4.1, 63.0], [4.1, 63.0],
     [-4.1, 72.2], [4.1, 72.2],
   ];
@@ -439,10 +437,10 @@ export function createLumbiniBuddha(
     bronzeMat: warmBronzeMat,
     giltMat: giltGoldMat,
     chainLinks: [
-      [0, 2], [2, 4],
-      [1, 3], [3, 5],
-      [6, 8],
-      [7, 9],
+      [0, 2],
+      [1, 3],
+      [4, 6],
+      [5, 7],
     ],
   });
   group.add(bollards);
@@ -475,21 +473,24 @@ export function createLumbiniBuddha(
   // (Red-roofed South Bridge Milepost Steles removed for a clean unobstructed temple approach.)
 
   // Trimmed Multi-Tiered Boxwood Hedges bordering red-brick garden paths (InstancedMesh)
+  // Every hedge curb (+0.09m each end) aligns flush with its red-brick edge and clears all shrine spurs & gates
   const hedgeCoords: Array<[number, number, number, number]> = [
     // [cx, cz, sx, sz]
-    [-22.8, -9.2, 0.68, 17.5],
-    [-22.8, -30.6, 0.68, 12.2],
-    [-22.8, 16.6, 0.68, 19.6],
-    [27.6, -16.8, 0.68, 39.2],
-    [27.6, 16.6, 0.68, 19.6],
-    [-33.4, 6.3, 19.8, 0.68],
-    [35.6, 6.3, 15.6, 0.68],
-    [-8.9, 35.4, 0.68, 7.0],
-    [-8.9, 47.2, 0.68, 7.8],
-    [8.9, 41.2, 0.68, 19.8],
-    [-17.2, 32.85, 4.4, 0.68],
-    [-9.9, 32.85, 2.0, 0.68],
-    [16.4, 31.2, 13.8, 0.68],
+    [-22.83, -9.35, 0.68, 19.52], // West Brick Walk (South of Ashoka spur -19.20 -> +0.50)
+    [-22.83, -33.80, 0.68, 17.22], // West Brick Walk (North end -42.50 -> -25.10, clear of pole)
+    [-22.83, 10.48, 0.68, 8.46], // West Brick Walk South-Upper (Cross Promenade +6.16 -> Bodhi spur +14.80)
+    [-22.83, 24.50, 0.68, 12.42], // West Brick Walk South-Lower (Bodhi spur +18.20 -> West Walk end +30.80)
+    [27.63, -33.15, 0.68, 18.52], // East Brick Walk North-Upper (North end -42.50 -> Thai spur -23.80)
+    [27.63, -9.85, 0.68, 20.52], // East Brick Walk North-Lower (Thai spur -20.20 -> +0.50, clear of Cross Promenade & pole)
+    [27.63, 14.28, 0.68, 16.06], // East Brick Walk South-Upper (Cross Promenade +6.16 -> Peace Flame spur +22.40)
+    [27.63, 28.20, 0.68, 5.02], // East Brick Walk South-Lower (Peace Flame spur +25.60 -> East Walk end +30.80)
+    [-33.25, 6.59, 19.81, 0.68], // Cross Promenade West-South (-43.25 -> -23.26)
+    [35.65, 6.59, 15.01, 0.68], // Cross Promenade East-South (+28.06 -> +43.25)
+    [-9.09, 35.53, 0.72, 7.56], // South Forecourt West-North (+31.66 -> Myanmar spur +39.40)
+    [-9.09, 47.50, 0.72, 8.82], // South Forecourt West-South (Myanmar spur +43.00 -> South brick end +52.00)
+    [9.09, 41.83, 0.72, 20.16], // South Forecourt East (+31.66 -> South brick end +52.00)
+    [-15.52, 31.23, 13.58, 0.68], // South Pushkarini Promenade West (-22.40 red tile edge -> -8.64)
+    [17.92, 31.23, 18.38, 0.68], // South Pushkarini Promenade East (+8.64 -> +27.20 red tile edge)
   ];
   const realisticHedges = buildRealisticLumbiniHedges(
     hedgeCoords,
@@ -726,90 +727,91 @@ export function createLumbiniBuddha(
     group.add(ruin);
   });
 
-  // Detailed 4-Pillar Newari Timber & Terracotta-Tile Sacred Peace Bell Shrine (-13.0, +30.5)
-  const bellPav = new THREE.Group();
-  bellPav.scale.setScalar(1.15);
-  bellPav.position.set(-13.0, 0.10, 30.5);
+  // Detailed 4-Pillar Newari Timber & Terracotta-Tile Sacred Peace Bell Shrines in left (-16.5, +47.4) & right (+21.5, +46.5) lawns
+  const addPeaceBellPavilion = (bx: number, bz: number, rotY: number) => {
+    const bellPav = new THREE.Group();
+    bellPav.scale.setScalar(1.15);
+    bellPav.position.set(bx, 0.03, bz);
+    bellPav.rotation.y = rotY;
 
-  const bellPlinth1 = new THREE.Mesh(new THREE.BoxGeometry(2.50, 0.18, 2.50), brickMat);
-  bellPlinth1.position.y = 0.09;
-  bellPlinth1.castShadow = true;
-  bellPlinth1.receiveShadow = true;
-  const bellPlinth2 = new THREE.Mesh(new THREE.BoxGeometry(2.08, 0.18, 2.08), chunarStoneMat);
-  bellPlinth2.position.y = 0.27;
-  bellPlinth2.castShadow = true;
-  bellPlinth2.receiveShadow = true;
-  const bellStep = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.16, 0.36), chunarStoneMat);
-  bellStep.position.set(0, 0.08, 1.32);
-  bellPav.add(bellPlinth1, bellPlinth2, bellStep);
+    const bellPlinth1 = new THREE.Mesh(new THREE.BoxGeometry(2.50, 0.18, 2.50), brickMat);
+    bellPlinth1.position.y = 0.09;
+    bellPlinth1.castShadow = true;
+    bellPlinth1.receiveShadow = true;
+    const bellPlinth2 = new THREE.Mesh(new THREE.BoxGeometry(2.08, 0.18, 2.08), chunarStoneMat);
+    bellPlinth2.position.y = 0.27;
+    bellPlinth2.castShadow = true;
+    bellPlinth2.receiveShadow = true;
+    const bellStep = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.16, 0.36), chunarStoneMat);
+    bellStep.position.set(0, 0.08, 1.32);
+    bellPav.add(bellPlinth1, bellPlinth2, bellStep);
 
-  // 4 Carved timber pillars with stone column shoes, collar moldings & angled Newari Tundal struts
-  const colOff = 0.74;
-  for (const sx of [-1, 1]) {
-    for (const sz of [-1, 1]) {
-      const cx = sx * colOff;
-      const cz = sz * colOff;
-      const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.14, 0.28), chunarStoneMat);
-      shoe.position.set(cx, 0.43, cz);
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.105, 2.15, 12), timberMat);
-      post.position.set(cx, 1.56, cz);
-      post.castShadow = true;
-      const midBand = new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.020, 6, 12), warmBronzeMat);
-      midBand.rotation.x = Math.PI / 2;
-      midBand.position.set(cx, 1.48, cz);
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.16, 0.26), timberMat);
-      cap.position.set(cx, 2.68, cz);
-      const strut = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.56, 0.09), timberMat);
-      strut.position.set(cx + sx * 0.18, 2.52, cz + sz * 0.18);
-      strut.rotation.z = -sx * 0.58;
-      strut.rotation.x = sz * 0.58;
-      bellPav.add(shoe, post, midBand, cap, strut);
+    // 4 Carved timber pillars with stone column shoes, collar moldings & stepped beam capitals (no protruding corner sticks)
+    const colOff = 0.74;
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        const cx = sx * colOff;
+        const cz = sz * colOff;
+        const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.14, 0.28), chunarStoneMat);
+        shoe.position.set(cx, 0.43, cz);
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.105, 2.15, 12), timberMat);
+        post.position.set(cx, 1.56, cz);
+        post.castShadow = true;
+        const midBand = new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.020, 6, 12), warmBronzeMat);
+        midBand.rotation.x = Math.PI / 2;
+        midBand.position.set(cx, 1.48, cz);
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.16, 0.26), timberMat);
+        cap.position.set(cx, 2.68, cz);
+        bellPav.add(shoe, post, midBand, cap);
+      }
     }
-  }
 
-  // Carved tie beams, perimeter architrave & central suspension yoke + brass chain
-  for (const sz of [-colOff, colOff]) {
-    const beamX = new THREE.Mesh(new THREE.BoxGeometry(1.90, 0.16, 0.18), timberMat);
-    beamX.position.set(0, 2.78, sz);
-    bellPav.add(beamX);
-  }
-  for (const sx of [-colOff, colOff]) {
-    const beamZ = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, 1.72), timberMat);
-    beamZ.position.set(sx, 2.78, 0);
-    bellPav.add(beamZ);
-  }
-  const bellCrossBeam = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.18, 0.22), timberMat);
-  bellCrossBeam.position.set(0, 2.80, 0);
-  const suspensionRing = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.020, 8, 16), giltGoldMat);
-  suspensionRing.position.set(0, 2.66, 0);
-  bellPav.add(bellCrossBeam, suspensionRing);
-
-  // Double-tiered Newari terracotta hip roof with golden trim & bronze wind-chimes
-  const bellEavesTrim = new THREE.Mesh(new THREE.BoxGeometry(2.38, 0.08, 2.38), warmBronzeMat);
-  bellEavesTrim.position.set(0, 2.89, 0);
-  const bellRoof1 = new THREE.Mesh(createRectangularHipRoofGeometry(2.68, 0.52, 2.68, 0.56), terracottaCapMat);
-  bellRoof1.position.set(0, 3.16, 0);
-  bellRoof1.castShadow = true;
-  const bellRoof2 = new THREE.Mesh(createRectangularHipRoofGeometry(1.64, 0.42, 1.64, 0.48), terracottaCapMat);
-  bellRoof2.position.set(0, 3.58, 0);
-  bellRoof2.castShadow = true;
-  const bellGajur = createDetailedGajurSpire(giltGoldMat, warmBronzeMat, 0.44);
-  bellGajur.position.set(0, 3.80, 0);
-  for (const sx of [-1, 1]) {
-    for (const sz of [-1, 1]) {
-      const chime = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.10, 6), giltGoldMat);
-      chime.position.set(sx * 1.18, 2.79, sz * 1.18);
-      bellPav.add(chime);
+    // Carved tie beams, perimeter architrave & central suspension yoke + brass chain
+    for (const sz of [-colOff, colOff]) {
+      const beamX = new THREE.Mesh(new THREE.BoxGeometry(1.90, 0.16, 0.18), timberMat);
+      beamX.position.set(0, 2.78, sz);
+      bellPav.add(beamX);
     }
-  }
+    for (const sx of [-colOff, colOff]) {
+      const beamZ = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, 1.72), timberMat);
+      beamZ.position.set(sx, 2.78, 0);
+      bellPav.add(beamZ);
+    }
+    const bellCrossBeam = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.18, 0.22), timberMat);
+    bellCrossBeam.position.set(0, 2.80, 0);
+    const suspensionRing = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.020, 8, 16), giltGoldMat);
+    suspensionRing.position.set(0, 2.66, 0);
+    bellPav.add(bellCrossBeam, suspensionRing);
 
-  const mainBell = createDetailedTempleBell(warmBronzeMat, giltGoldMat, 1.05);
-  mainBell.position.set(0, 2.58, 0);
-  templeBells.push(mainBell);
-  bellPav.add(bellEavesTrim, bellRoof1, bellRoof2, bellGajur, mainBell);
-  group.add(bellPav);
+    // Double-tiered Newari terracotta hip roof with golden trim & bronze wind-chimes
+    const bellEavesTrim = new THREE.Mesh(new THREE.BoxGeometry(2.38, 0.08, 2.38), warmBronzeMat);
+    bellEavesTrim.position.set(0, 2.89, 0);
+    const bellRoof1 = new THREE.Mesh(createRectangularHipRoofGeometry(2.68, 0.52, 2.68, 0.56), terracottaCapMat);
+    bellRoof1.position.set(0, 3.16, 0);
+    bellRoof1.castShadow = true;
+    const bellRoof2 = new THREE.Mesh(createRectangularHipRoofGeometry(1.64, 0.42, 1.64, 0.48), terracottaCapMat);
+    bellRoof2.position.set(0, 3.58, 0);
+    bellRoof2.castShadow = true;
+    const bellGajur = createDetailedGajurSpire(giltGoldMat, warmBronzeMat, 0.44);
+    bellGajur.position.set(0, 3.80, 0);
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        const chime = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.10, 6), giltGoldMat);
+        chime.position.set(sx * 1.18, 2.79, sz * 1.18);
+        bellPav.add(chime);
+      }
+    }
 
-  // 4 Interactive Mani Prayer-Wheel Shrines: Baby Buddha Forecourt (x=±7.4, z=+39.0) & Maya Devi South Forecourt (x=±6.8, z=+1.8)
+    const mainBell = createDetailedTempleBell(warmBronzeMat, giltGoldMat, 1.05);
+    mainBell.position.set(0, 2.58, 0);
+    templeBells.push(mainBell);
+    bellPav.add(bellEavesTrim, bellRoof1, bellRoof2, bellGajur, mainBell);
+    group.add(bellPav);
+  };
+  addPeaceBellPavilion(-16.5, 47.4, Math.PI);
+  addPeaceBellPavilion(21.5, 46.5, Math.PI);
+
+  // 4 Interactive Mani Prayer-Wheel Shrines tucked cleanly inside the green garden borders
   const prayerWheelMat = new THREE.MeshStandardMaterial({
     map: jTex.prayerWheelMap,
     normalMap: jTex.prayerWheelNormal,
@@ -839,10 +841,10 @@ export function createLumbiniBuddha(
 
   const prayerWheelSpinners: THREE.Object3D[] = [];
   const prayerWheelRackConfigs: Array<{ x: number; z: number; spanZ: number; wheelOffsets: number[] }> = [
-    { x: -7.4, z: 39.0, spanZ: 3.15, wheelOffsets: [-0.82, 0, 0.82] },
-    { x: 7.4, z: 39.0, spanZ: 3.15, wheelOffsets: [-0.82, 0, 0.82] },
-    { x: -6.8, z: 1.8, spanZ: 2.35, wheelOffsets: [-0.62, 0, 0.62] },
-    { x: 6.8, z: 1.8, spanZ: 2.35, wheelOffsets: [-0.62, 0, 0.62] },
+    { x: -11.00, z: 35.8, spanZ: 3.15, wheelOffsets: [-0.82, 0, 0.82] },
+    { x: 11.00, z: 39.0, spanZ: 3.15, wheelOffsets: [-0.82, 0, 0.82] },
+    { x: -7.15, z: 0.65, spanZ: 2.35, wheelOffsets: [-0.62, 0, 0.62] },
+    { x: 7.15, z: 0.65, spanZ: 2.35, wheelOffsets: [-0.62, 0, 0.62] },
   ];
 
   for (const cfg of prayerWheelRackConfigs) {
@@ -940,8 +942,8 @@ export function createLumbiniBuddha(
     metalness: 0.14,
   });
   const sanctuaryGarlandSpecs: Array<[THREE.Vector3, THREE.Vector3, number, boolean]> = [
-    [new THREE.Vector3(-9.6, 3.35, 48.5), new THREE.Vector3(-9.6, 3.35, 33.0), 12, true],
-    [new THREE.Vector3(9.6, 3.35, 48.5), new THREE.Vector3(9.6, 3.35, 33.0), 12, true],
+    [new THREE.Vector3(-9.85, 3.68, 48.5), new THREE.Vector3(-9.85, 3.68, 33.0), 12, true],
+    [new THREE.Vector3(9.85, 3.68, 48.5), new THREE.Vector3(9.85, 3.68, 33.0), 12, true],
     [new THREE.Vector3(-42.5, 3.45, 1.4), new THREE.Vector3(-22.8, 3.45, 1.4), 14, true],
     [new THREE.Vector3(27.2, 3.45, 1.4), new THREE.Vector3(42.5, 3.45, 1.4), 11, true],
     [new THREE.Vector3(-30.5, 3.3, -24.5), new THREE.Vector3(-23.5, 3.3, -24.5), 7, true],

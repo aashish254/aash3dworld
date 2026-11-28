@@ -1247,8 +1247,8 @@ export class WorldEngine {
               flameGroup: lamp.flameGroup,
               haloMesh: lamp.haloMesh,
               worldPos,
-              isLit: false,
-              litAtElapsed: -1,
+              isLit: true,
+              litAtElapsed: 0,
             });
             const hitSphere = new THREE.Mesh(lampHitGeo, lampHitMat);
             hitSphere.position.copy(worldPos);

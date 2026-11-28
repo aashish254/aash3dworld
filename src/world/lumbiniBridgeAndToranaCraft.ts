@@ -3,7 +3,8 @@ import {
   getLumbiniGardenCraftMaterials,
   makeWorldUvBoxGeo,
 } from './lumbiniGardenCraft';
-import { createCarvedLotusPetalGeometry, createTaperedLimbGeometry } from './mayaDeviSculptureGeo';
+import { createDetailedKneelingDeer } from './deerSculptureCraft';
+import { createCarvedLotusPetalGeometry } from './mayaDeviSculptureGeo';
 import { LUMBINI_SACRED_POND } from './worldLogic';
 
 /**
@@ -162,94 +163,7 @@ function createCamberedArchitraveGeo(
   return geo;
 }
 
-/**
- * Builds an anatomically sculpted kneeling deer (Mrigadava) facing inward (-side * X).
- */
-function createSculptedKneelingDeer(
-  side: number,
-  stoneMat: THREE.Material,
-  bronzeMat: THREE.Material,
-  brassMat: THREE.Material,
-): THREE.Group {
-  const deer = new THREE.Group();
-  // Stepped carved lotus plinth
-  const plinth = new THREE.Mesh(makeWorldUvBoxGeo(0.56, 0.09, 0.34, 1.4, 1.4), stoneMat);
-  plinth.position.y = 0.045;
-  plinth.castShadow = true;
-  const trim = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.035, 0.28), bronzeMat);
-  trim.position.y = 0.105;
-  deer.add(plinth, trim);
 
-  // Sculpted torso silhouette (chest + arched back + tucked rump)
-  const torsoCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(side * 0.16, 0.21, 0),
-    new THREE.Vector3(side * 0.04, 0.24, 0),
-    new THREE.Vector3(-side * 0.12, 0.25, 0),
-  ]);
-  const torso = new THREE.Mesh(
-    createTaperedLimbGeometry(torsoCurve, (t) => 0.072 + Math.sin(t * Math.PI) * 0.022, 10, 12),
-    brassMat,
-  );
-  torso.castShadow = true;
-
-  // Folded hind haunch & tucked foreleg resting cleanly on plinth
-  const hindLeg = new THREE.Mesh(new THREE.CapsuleGeometry(0.038, 0.12, 5, 8), brassMat);
-  hindLeg.rotation.z = Math.PI * 0.44;
-  hindLeg.position.set(side * 0.10, 0.15, 0.055);
-  const hindLegBack = hindLeg.clone();
-  hindLegBack.position.z = -0.055;
-
-  const foreLeg = new THREE.Mesh(new THREE.CapsuleGeometry(0.024, 0.13, 5, 8), brassMat);
-  foreLeg.rotation.z = side * 1.35;
-  foreLeg.position.set(-side * 0.14, 0.145, 0.045);
-  const foreLegBack = foreLeg.clone();
-  foreLegBack.position.z = -0.045;
-
-  // Graceful arched neck & sculpted head/snout gazing toward Dharmachakra
-  const neckCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-side * 0.11, 0.25, 0),
-    new THREE.Vector3(-side * 0.15, 0.35, 0),
-    new THREE.Vector3(-side * 0.17, 0.44, 0),
-  ]);
-  const neck = new THREE.Mesh(
-    createTaperedLimbGeometry(neckCurve, (t) => 0.052 - t * 0.018, 8, 10),
-    brassMat,
-  );
-  neck.castShadow = true;
-
-  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 8), brassMat);
-  skull.scale.set(1.25, 0.92, 0.85);
-  skull.position.set(-side * 0.19, 0.46, 0);
-
-  const snout = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.085, 8), brassMat);
-  snout.rotation.z = side * Math.PI * 0.55;
-  snout.position.set(-side * 0.245, 0.448, 0);
-
-  // Swept ears & curved bronze antlers
-  for (const ez of [-0.032, 0.032]) {
-    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.065, 6), brassMat);
-    ear.position.set(-side * 0.165, 0.50, ez * 1.1);
-    ear.rotation.z = side * 0.45;
-    ear.rotation.x = ez > 0 ? 0.35 : -0.35;
-
-    const antlerCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-side * 0.175, 0.495, ez * 0.7),
-      new THREE.Vector3(-side * 0.13, 0.565, ez * 1.1),
-      new THREE.Vector3(-side * 0.155, 0.625, ez * 1.25),
-    ]);
-    const antler = new THREE.Mesh(
-      createTaperedLimbGeometry(antlerCurve, (t) => 0.009 * (1 - t * 0.55), 8, 6),
-      bronzeMat,
-    );
-    const tine = new THREE.Mesh(new THREE.ConeGeometry(0.007, 0.05, 5), bronzeMat);
-    tine.position.set(-side * 0.17, 0.575, ez * 1.12);
-    tine.rotation.z = side * 0.35;
-    deer.add(ear, antler, tine);
-  }
-
-  deer.add(torso, hindLeg, hindLegBack, foreLeg, foreLegBack, neck, skull, snout);
-  return deer;
-}
 
 /**
  * Builds an authentic, museum-grade carved Chunar sandstone & weathered bronze
@@ -596,10 +510,10 @@ export function buildMuseumToranaGate(
     g.add(bud);
   }
 
-  // Sculpted Kneeling Deer Pair (Mrigadava)
+  // Sculpted Kneeling Deer Pair (Mrigadava) seated flush on top architrave cornice (y = 6.31)
   for (const side of [-1, 1]) {
-    const deer = createSculptedKneelingDeer(side, weatheredMat, bronzeMat, antiqueBrassMat);
-    deer.position.set(side * 1.15, crownBaseY - 0.02, 0);
+    const deer = createDetailedKneelingDeer(side, weatheredMat, bronzeMat, antiqueBrassMat);
+    deer.position.set(side * 1.18, 6.31, 0);
     g.add(deer);
   }
 

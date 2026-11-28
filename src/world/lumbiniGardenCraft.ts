@@ -2253,20 +2253,20 @@ export function buildRealisticLumbiniHedges(
     pushNonIndexedPart(soilParts, new THREE.BoxGeometry(Math.max(0.2, sx - 0.04), 0.03, Math.max(0.2, sz - 0.04)), 0.168, 0, 0, 0, hx, hz);
 
     // Compact dark inner shrub branch-shadow core hidden completely inside the dense 3D shrub canopy
-    _craftV3.set(hx, 0.25, hz);
-    _craftS.set(Math.max(0.22, sx * 0.44), 0.24, Math.max(0.22, sz * 0.44));
+    _craftV3.set(hx, 0.24, hz);
+    _craftS.set(Math.max(0.24, sx * 0.56), 0.26, Math.max(0.24, sz * 0.56));
     _craftM4.compose(_craftV3, _craftQ, _craftS);
     coreInst.setMatrixAt(idx, _craftM4);
 
-    // Populate dense, lush multi-tiered botanical leaf sprigs across full shrub volume so zero box core ever shows
+    // Populate dense, lush multi-tiered botanical leaf sprigs across full planter width & end-to-end so zero empty soil border shows
     const alongX = sx >= sz;
     const majorLen = alongX ? sx : sz;
     const minorSpan = alongX ? sz : sx;
-    const step = 0.24;
-    const count = Math.max(3, Math.round(majorLen / step));
+    const step = 0.19;
+    const count = Math.max(4, Math.round(majorLen / step));
     for (let k = 0; k <= count; k++) {
       const t = count === 0 ? 0.5 : k / count;
-      const offset = (t - 0.5) * Math.max(0.1, majorLen - 0.16);
+      const offset = (t - 0.5) * Math.max(0.06, majorLen - 0.04);
       const n0 = hash2d(idx * 37 + k, 3, 19);
       const n1 = hash2d(idx * 37 + k, 7, 41);
       const n2 = hash2d(idx * 37 + k, 11, 73);
@@ -2275,38 +2275,38 @@ export function buildRealisticLumbiniHedges(
 
       // Upper and lower central bushy crown sprigs
       sprigTransforms.push({
-        x: cx + (n0 - 0.5) * 0.12,
-        y: 0.27 + n1 * 0.09,
-        z: cz + (n1 - 0.5) * 0.12,
-        rx: (n0 - 0.5) * 0.34,
+        x: cx + (n0 - 0.5) * 0.10,
+        y: 0.28 + n1 * 0.09,
+        z: cz + (n1 - 0.5) * 0.10,
+        rx: (n0 - 0.5) * 0.30,
         ry: n2 * Math.PI * 2,
-        rz: (n1 - 0.5) * 0.34,
-        s: 0.96 + n0 * 0.28,
+        rz: (n1 - 0.5) * 0.30,
+        s: 1.02 + n0 * 0.28,
         tone: n2,
       });
       sprigTransforms.push({
-        x: cx + (n1 - 0.5) * 0.12,
-        y: 0.17 + n0 * 0.06,
-        z: cz + (n2 - 0.5) * 0.12,
-        rx: (n2 - 0.5) * 0.28,
+        x: cx + (n1 - 0.5) * 0.10,
+        y: 0.15 + n0 * 0.06,
+        z: cz + (n2 - 0.5) * 0.10,
+        rx: (n2 - 0.5) * 0.26,
         ry: n0 * Math.PI * 2,
-        rz: (n0 - 0.5) * 0.28,
-        s: 0.88 + n1 * 0.22,
-        tone: n1 * 0.8,
+        rz: (n0 - 0.5) * 0.26,
+        s: 0.96 + n1 * 0.24,
+        tone: n1 * 0.85,
       });
 
-      // Dense flank skirt sprigs along both sides so shrub reads as rich organic greenery down to the brick curb
+      // Dense flank skirt sprigs along both sides right out to the brick planter lip
       for (const side of [-1, 1]) {
-        const perp = side * Math.max(0.14, minorSpan * 0.25);
+        const perp = side * Math.max(0.15, minorSpan * 0.30);
         const sn = hash2d(idx * 53 + k * 2 + (side > 0 ? 1 : 0), 17, 97);
         sprigTransforms.push({
-          x: cx + (alongX ? 0 : perp) + (sn - 0.5) * 0.09,
-          y: 0.16 + sn * 0.08,
-          z: cz + (alongX ? perp : 0) + (n0 - 0.5) * 0.09,
-          rx: alongX ? side * (0.28 + sn * 0.22) : (sn - 0.5) * 0.24,
+          x: cx + (alongX ? 0 : perp) + (sn - 0.5) * 0.07,
+          y: 0.14 + sn * 0.08,
+          z: cz + (alongX ? perp : 0) + (n0 - 0.5) * 0.07,
+          rx: alongX ? side * (0.24 + sn * 0.20) : (sn - 0.5) * 0.22,
           ry: sn * Math.PI * 2,
-          rz: alongX ? (sn - 0.5) * 0.24 : -side * (0.28 + sn * 0.22),
-          s: 0.84 + sn * 0.26,
+          rz: alongX ? (sn - 0.5) * 0.22 : -side * (0.24 + sn * 0.20),
+          s: 0.92 + sn * 0.26,
           tone: sn,
         });
       }

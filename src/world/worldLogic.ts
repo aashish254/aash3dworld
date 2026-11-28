@@ -1224,9 +1224,10 @@ export function isWalkablePosition(x: number, z: number, refY = 0): boolean {
       ) {
         return false;
       }
-      if (Math.abs(Math.abs(ldx + 32.2) - 2.25) <= 0.72 && Math.abs(ldz - 48.46) <= 0.72) return false;
+      if (Math.abs(Math.abs(ldx + 32.2) - 2.25) <= 0.72 && Math.abs(ldz - 48.84) <= 0.72) return false;
       if (Math.abs(Math.abs(ldx + 32.2) - 7.48) <= 0.48 && Math.abs(ldz - 47.92) <= 0.48) return false;
-      if (Math.abs(ldx + 29.82) <= 0.42 && Math.abs(ldz - 48.92) <= 0.36) return false;
+      if (Math.abs(ldx + 28.35) <= 0.42 && Math.abs(ldz - 48.88) <= 0.36) return false;
+      if (Math.abs(ldx + 27.65) <= 0.36 && Math.abs(ldz - 48.82) <= 0.36) return false;
       if (
         Math.abs(ldx + 39.82) <= 0.36 &&
         (Math.abs(ldz - 45.4) <= 0.36 || Math.abs(ldz - 43.3) <= 0.36 || Math.abs(ldz - 41.2) <= 0.36)
@@ -1258,13 +1259,15 @@ export function isWalkablePosition(x: number, z: number, refY = 0): boolean {
       ] as Array<[number, number, number, number]>) {
         if (Math.abs(ldx - rx) <= rw * 0.5 + 0.35 && Math.abs(ldz - rz) <= rd * 0.5 + 0.35) return false;
       }
-      if (Math.abs(ldx + 13.0) <= 1.45 && Math.abs(ldz - 30.5) <= 1.45) return false;
-      if (Math.abs(Math.abs(ldx) - 7.4) <= 0.78 && Math.abs(ldz - 39.0) <= 1.85) return false;
-      if (Math.abs(Math.abs(ldx) - 6.8) <= 0.72 && Math.abs(ldz - 1.8) <= 1.35) return false;
+      if (Math.abs(ldx + 16.5) <= 1.45 && Math.abs(ldz - 47.4) <= 1.45) return false;
+      if (Math.abs(ldx - 21.5) <= 1.45 && Math.abs(ldz - 46.5) <= 1.45) return false;
+      if (Math.abs(ldx + 11.00) <= 0.78 && Math.abs(ldz - 35.8) <= 1.85) return false;
+      if (Math.abs(ldx - 11.00) <= 0.78 && Math.abs(ldz - 39.0) <= 1.85) return false;
+      if (Math.abs(Math.abs(ldx) - 7.15) <= 0.72 && Math.abs(ldz - 0.65) <= 1.35) return false;
       if (Math.abs(ldx - 14.0) <= 2.05 && Math.abs(ldz - 46.5) <= 0.95) return false;
       for (const [plx, plz] of [
-        [-7.4, 48.5], [7.4, 48.5],
-        [-7.4, 33.0], [7.4, 33.0],
+        [-9.85, 48.5], [9.85, 48.5],
+        [-9.85, 33.0], [9.85, 33.0],
         [-4.2, -1.2], [4.2, -1.2],
         [-18.0, 0.8], [22.8, 0.8],
         [-20.8, -36.5], [25.7, -36.5],
@@ -1291,18 +1294,21 @@ export function isWalkablePosition(x: number, z: number, refY = 0): boolean {
       // (South Bridge entry steles removed)
 
       for (const [hx, hz, hsx, hsz] of [
-        [-22.8, -9.2, 0.68, 17.5],
-        [-22.8, -30.6, 0.68, 12.2],
-        [-22.8, 16.6, 0.68, 19.6],
-        [27.6, -16.8, 0.68, 39.2],
-        [27.6, 16.6, 0.68, 19.6],
-        [-33.4, 6.3, 19.8, 0.68],
-        [35.6, 6.3, 15.6, 0.68],
-        [-8.9, 35.1, 0.68, 7.6],
-        [-8.9, 47.2, 0.68, 7.8],
-        [8.9, 41.2, 0.68, 19.8],
-        [-16.4, 31.2, 13.8, 0.68],
-        [16.4, 31.2, 13.8, 0.68],
+        [-22.83, -9.35, 0.68, 19.52],
+        [-22.83, -33.80, 0.68, 17.22],
+        [-22.83, 10.48, 0.68, 8.46],
+        [-22.83, 24.50, 0.68, 12.42],
+        [27.63, -33.15, 0.68, 18.52],
+        [27.63, -9.85, 0.68, 20.52],
+        [27.63, 14.28, 0.68, 16.06],
+        [27.63, 28.20, 0.68, 5.02],
+        [-33.25, 6.59, 19.81, 0.68],
+        [35.65, 6.59, 15.01, 0.68],
+        [-9.09, 35.53, 0.72, 7.56],
+        [-9.09, 47.50, 0.72, 8.82],
+        [9.09, 41.83, 0.72, 20.16],
+        [-15.52, 31.23, 13.58, 0.68],
+        [17.92, 31.23, 18.38, 0.68],
       ] as Array<[number, number, number, number]>) {
         if (Math.abs(ldx - hx) <= hsx * 0.5 + 0.25 && Math.abs(ldz - hz) <= hsz * 0.5 + 0.25) return false;
       }

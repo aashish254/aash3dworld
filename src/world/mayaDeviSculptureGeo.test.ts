@@ -365,11 +365,13 @@ test('createMonumentalBabyBuddhaMonument builds realistic Golden Baby Buddha, ba
     | undefined;
   assert.ok(Array.isArray(lamps) && lamps.length === 8, 'Expected 8 interactive butter lamps around lotus basin');
   for (const lamp of lamps!) {
-    assert.equal(lamp.flameGroup.visible, false, 'Unlit butter lamp flame starts hidden');
-    assert.equal(lamp.flameGroup.scale.y, 0, 'Unlit butter lamp flame starts at scale 0');
+    assert.equal(lamp.flameGroup.visible, true, 'Butter lamp flame should be burning and visible');
+    assert.ok(lamp.flameGroup.scale.y >= 0.8, 'Butter lamp flame starts at full burning scale');
+    const haloMat = lamp.haloMesh.material as THREE.MeshBasicMaterial;
+    assert.ok(haloMat.opacity > 0.2, 'Butter lamp halo emits warm additive glow');
   }
   const ritualLight = monument.userData.ritualLampLight as THREE.PointLight | undefined;
-  assert.ok(ritualLight instanceof THREE.PointLight && ritualLight.intensity === 0, 'Ritual lamp PointLight starts at 0');
+  assert.ok(ritualLight instanceof THREE.PointLight && ritualLight.intensity > 0, 'Ritual lamp PointLight starts illuminated');
   for (let b = 0; b < 4; b++) {
     assert.ok(monument.getObjectByName(`DhupaIncenseBrazier_${b}`), `Expected bronze incense brazier #${b}`);
   }
@@ -585,6 +587,7 @@ test('buildMyanmarGoldenPagoda builds ornate floodlight masts, blue pedestals, m
   const bb = new THREE.Box3().setFromObject(pagoda);
   assert.ok(meshCount >= 40, `Expected >=40 Myanmar Pagoda meshes, got ${meshCount}`);
   assert.ok(Number.isFinite(bb.min.y) && Number.isFinite(bb.max.y) && bb.max.y > 12, 'Expected full gilded Shwedagon-inspired spire');
+  assert.ok(bb.max.z >= 8.3 && bb.min.z <= -8.3, 'Expected full 16.8m forecourt depth');
 });
 
 

@@ -121,33 +121,98 @@ function createChamferedTierGeometry(
 }
 
 /**
- * Sculpted Burmese Sein-Taung (tiered lotus-leaf flame crenellation crest) with flanking
- * side-bud curls used along the continuous golden gallery parapet behind the picket fence.
+ * Extrudes a horizontal chamfered terrace tier with 4 cardinal portal alcove notches
+ * (used on Tiers 1 & 2 so the 4 Pyatthat shrine sanctuaries are truly open inside).
  */
-function createSeinTaungCrestGeometry(): THREE.ExtrudeGeometry {
+function createChamferedTierWithPortalNotchesGeometry(
+  halfExtent: number,
+  chamfer: number,
+  height: number,
+  bevelSize = 0.035,
+  notchHalfW = 1.24,
+  notchBackDist = 4.92,
+): THREE.ExtrudeGeometry {
+  if (halfExtent <= notchBackDist + 0.14) {
+    return createChamferedTierGeometry(halfExtent, chamfer, height, bevelSize);
+  }
+  const h = halfExtent - bevelSize;
+  const c = Math.min(chamfer, h * 0.45);
+  const nw = notchHalfW + bevelSize;
+  const nb = notchBackDist - bevelSize;
+
   const s = new THREE.Shape();
-  s.moveTo(-0.14, 0);
-  s.lineTo(0.14, 0);
-  s.lineTo(0.16, 0.12);
-  // Lower flanking curl buds
-  s.quadraticCurveTo(0.22, 0.20, 0.13, 0.27);
-  s.quadraticCurveTo(0.18, 0.36, 0.09, 0.44);
-  s.quadraticCurveTo(0.12, 0.54, 0.045, 0.62);
-  s.lineTo(0.0, 0.76);
-  s.lineTo(-0.045, 0.62);
-  s.quadraticCurveTo(-0.12, 0.54, -0.09, 0.44);
-  s.quadraticCurveTo(-0.18, 0.36, -0.13, 0.27);
-  s.quadraticCurveTo(-0.22, 0.20, -0.16, 0.12);
+  // South edge (+Z after rotateX(-PI/2))
+  s.moveTo(-h + c, -h);
+  s.lineTo(-nw, -h);
+  s.lineTo(-nw, -nb);
+  s.lineTo(nw, -nb);
+  s.lineTo(nw, -h);
+  s.lineTo(h - c, -h);
+  // SE chamfer + East edge (+X)
+  s.lineTo(h, -h + c);
+  s.lineTo(h, -nw);
+  s.lineTo(nb, -nw);
+  s.lineTo(nb, nw);
+  s.lineTo(h, nw);
+  s.lineTo(h, h - c);
+  // NE chamfer + North edge (-Z)
+  s.lineTo(h - c, h);
+  s.lineTo(nw, h);
+  s.lineTo(nw, nb);
+  s.lineTo(-nw, nb);
+  s.lineTo(-nw, h);
+  s.lineTo(-h + c, h);
+  // NW chamfer + West edge (-X)
+  s.lineTo(-h, h - c);
+  s.lineTo(-h, nw);
+  s.lineTo(-nb, nw);
+  s.lineTo(-nb, -nw);
+  s.lineTo(-h, -nw);
+  s.lineTo(-h, -h + c);
   s.closePath();
 
   const geo = new THREE.ExtrudeGeometry(s, {
-    depth: 0.065,
+    depth: Math.max(0.04, height - bevelSize * 2),
     bevelEnabled: true,
-    bevelThickness: 0.018,
-    bevelSize: 0.016,
+    bevelThickness: bevelSize,
+    bevelSize,
+    bevelSegments: 2,
+    curveSegments: 1,
+  });
+  geo.rotateX(-Math.PI / 2);
+  geo.translate(0, bevelSize, 0);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
+ * Sculpted Burmese Sein-Taung (tiered lotus-leaf flame crenellation crest) with flanking
+ * side-bud curls sized cleanly so adjacent parapet crests never overlap or Z-fight.
+ */
+function createSeinTaungCrestGeometry(): THREE.ExtrudeGeometry {
+  const s = new THREE.Shape();
+  s.moveTo(-0.105, 0);
+  s.lineTo(0.105, 0);
+  s.lineTo(0.115, 0.12);
+  // Lower flanking curl buds (max x = ±0.132 + 0.011 bevel = ±0.143 -> 0.286m wide)
+  s.quadraticCurveTo(0.138, 0.20, 0.095, 0.27);
+  s.quadraticCurveTo(0.125, 0.36, 0.070, 0.44);
+  s.quadraticCurveTo(0.088, 0.54, 0.038, 0.62);
+  s.lineTo(0.0, 0.76);
+  s.lineTo(-0.038, 0.62);
+  s.quadraticCurveTo(-0.088, 0.54, -0.070, 0.44);
+  s.quadraticCurveTo(-0.125, 0.36, -0.095, 0.27);
+  s.quadraticCurveTo(-0.138, 0.20, -0.115, 0.12);
+  s.closePath();
+
+  const geo = new THREE.ExtrudeGeometry(s, {
+    depth: 0.054,
+    bevelEnabled: true,
+    bevelThickness: 0.012,
+    bevelSize: 0.011,
     bevelSegments: 2,
   });
-  geo.translate(0, 0, -0.0325);
+  geo.translate(0, 0, -0.027);
   geo.computeVertexNormals();
   return geo;
 }
@@ -390,11 +455,6 @@ export function buildMyanmarGoldenPagoda(
     roughness: 0.48,
     metalness: 0.06,
   });
-  const mossTuftMat = new THREE.MeshStandardMaterial({
-    color: 0x2f6b24,
-    roughness: 0.88,
-    metalness: 0.02,
-  });
   const lampGlowMat =
     flameGlowMat ??
     new THREE.MeshStandardMaterial({
@@ -532,8 +592,8 @@ export function buildMyanmarGoldenPagoda(
       const mz = az + dz * midT;
 
       // White masonry plinth base + lower white wall backing behind steel bars
-      const curb = new THREE.Mesh(new THREE.BoxGeometry(subLen, 0.20, 0.22), whiteStuccoMat);
-      curb.position.set(mx, 0.17, mz);
+      const curb = new THREE.Mesh(new THREE.BoxGeometry(subLen, 0.21, 0.22), whiteStuccoMat);
+      curb.position.set(mx, 0.165, mz);
       curb.rotation.y = rotY;
       curb.castShadow = true;
       curb.receiveShadow = true;
@@ -646,7 +706,9 @@ export function buildMyanmarGoldenPagoda(
   for (let i = 0; i < whiteTierSpecs.length; i++) {
     const spec = whiteTierSpecs[i];
     const slab = new THREE.Mesh(
-      createChamferedTierGeometry(spec.half, spec.chamfer, spec.h, 0.04),
+      i < 2
+        ? createChamferedTierWithPortalNotchesGeometry(spec.half, spec.chamfer, spec.h, 0.04, 1.24, 4.92)
+        : createChamferedTierGeometry(spec.half, spec.chamfer, spec.h, 0.04),
       whiteStuccoMat,
     );
     slab.position.y = spec.y;
@@ -656,7 +718,9 @@ export function buildMyanmarGoldenPagoda(
 
     // Crisp overhanging white cornice ledge casting deep horizontal shadow lines
     const ledge = new THREE.Mesh(
-      createChamferedTierGeometry(spec.half + 0.095, spec.chamfer + 0.02, 0.105, 0.02),
+      i < 2
+        ? createChamferedTierWithPortalNotchesGeometry(spec.half + 0.095, spec.chamfer + 0.02, 0.105, 0.02, 1.24, 4.92)
+        : createChamferedTierGeometry(spec.half + 0.095, spec.chamfer + 0.02, 0.105, 0.02),
       whiteStuccoMat,
     );
     ledge.position.y = spec.y + spec.h - 0.10;
@@ -673,9 +737,10 @@ export function buildMyanmarGoldenPagoda(
   baseGoldSkirt.position.y = 2.74;
   g.add(baseGoldSkirt);
 
-  // Continuous golden Sein-Taung leaf-flame cresting along Tier-1 gallery parapet (tight 0.27m spacing + central ribs!)
+  // Continuous golden Sein-Taung leaf-flame cresting along Tier-1 gallery parapet (zero horizontal overlap!)
   const crestMatrices: THREE.Matrix4[] = [];
   const crestRibMatrices: THREE.Matrix4[] = [];
+  const crestSillMatrices: THREE.Matrix4[] = [];
   const parapetHalf = 6.14;
   const parapetChamfer = 1.60;
   const pC = parapetHalf - parapetChamfer;
@@ -694,26 +759,55 @@ export function buildMyanmarGoldenPagoda(
     const dz = bz - az;
     const len = Math.hypot(dx, dz);
     const rotY = Math.atan2(-dz, dx);
-    const nx = -dz / len;
-    const nz = dx / len;
-    const count = Math.max(5, Math.floor(len / 0.27));
-    for (let i = 0; i <= count; i++) {
-      const t = i / count;
-      const px = ax + dx * t;
-      const pz = az + dz * t;
-      if ((Math.abs(px) < 1.38 && Math.abs(pz) > 5.8) || (Math.abs(pz) < 1.38 && Math.abs(px) > 5.8)) {
-        continue;
-      }
-      _v3.set(px, 0.98, pz);
-      _q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rotY);
-      _s.set(1.0, 1.0, 1.0);
-      crestMatrices.push(new THREE.Matrix4().compose(_v3, _q, _s));
+    const isEastWest = Math.abs(ax - bx) < 0.01 && Math.abs(ax) > 5.8;
+    const isNorthSouth = Math.abs(az - bz) < 0.01 && Math.abs(az) > 5.8;
+    const hasPortalGap = isEastWest || isNorthSouth;
 
-      _v3.set(px + nx * 0.04, 1.30, pz + nz * 0.04);
-      _s.set(0.035, 0.44, 0.04);
-      crestRibMatrices.push(new THREE.Matrix4().compose(_v3, _q, _s));
+    const buildCrestRun = (s0: number, s1: number) => {
+      const span = s1 - s0;
+      if (span < 0.34) return;
+      const midS = (s0 + s1) * 0.5;
+      _v3.set(ax + (dx / len) * midS, 1.02, az + (dz / len) * midS);
+      _q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rotY);
+      _s.set(span, 0.08, 0.092);
+      crestSillMatrices.push(new THREE.Matrix4().compose(_v3, _q, _s));
+
+      // >= 0.32m spacing ensures every 0.286m crest stays cleanly separated (zero Z-fighting!)
+      const count = Math.max(1, Math.floor(span / 0.325));
+      for (let i = 0; i < count; i++) {
+        const sPos = s0 + ((i + 0.5) / count) * span;
+        const px = ax + (dx / len) * sPos;
+        const pz = az + (dz / len) * sPos;
+        _v3.set(px, 1.055, pz);
+        _q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rotY);
+        _s.set(1.0, 1.0, 1.0);
+        crestMatrices.push(new THREE.Matrix4().compose(_v3, _q, _s));
+
+        _v3.set(px, 1.375, pz);
+        _s.set(0.028, 0.44, 0.096);
+        crestRibMatrices.push(new THREE.Matrix4().compose(_v3, _q, _s));
+      }
+    };
+
+    const cornerMargin = 0.26;
+    if (hasPortalGap && len > 3.4) {
+      const mid = len * 0.5;
+      buildCrestRun(cornerMargin, mid - 1.42);
+      buildCrestRun(mid + 1.42, len - cornerMargin);
+    } else {
+      buildCrestRun(cornerMargin, len - cornerMargin);
     }
   }
+  const crestSillInst = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(1, 1, 1),
+    deepGoldMat,
+    crestSillMatrices.length,
+  );
+  crestSillMatrices.forEach((m, idx) => crestSillInst.setMatrixAt(idx, m));
+  crestSillInst.instanceMatrix.needsUpdate = true;
+  crestSillInst.computeBoundingSphere();
+  g.add(crestSillInst);
+
   const crestGeo = createSeinTaungCrestGeometry();
   const crestInst = new THREE.InstancedMesh(crestGeo, brightGoldMat, crestMatrices.length);
   crestInst.castShadow = true;
@@ -848,34 +942,41 @@ export function buildMyanmarGoldenPagoda(
     archCenterJewel.position.set(0, 3.30, zFront + 0.27);
     portal.add(archMedallion, archCenterJewel);
 
-    // Crisp white moulded inner trefoil arch liner + subtle hairline crimson shadow trim (NO boxy red rectangle!)
+    // Crisp white moulded inner trefoil arch liner + subtle hairline crimson shadow trim (non-coplanar Z)
     const whiteLiner = new THREE.Mesh(innerTrefoilGeo, whiteStuccoMat);
-    whiteLiner.position.set(0, 0.28, zFront + 0.04);
+    whiteLiner.position.set(0, 0.28, zFront + 0.048);
     const crimsonArchTrim = new THREE.Mesh(innerTrefoilGeo, crimsonMat);
     crimsonArchTrim.scale.set(1.04, 1.02, 0.92);
-    crimsonArchTrim.position.set(0, 0.28, zFront + 0.01);
+    crimsonArchTrim.position.set(0, 0.28, zFront + 0.018);
     portal.add(whiteLiner, crimsonArchTrim);
 
-    // Deep recessed white sanctuary alcove behind the white iron gate
-    const innerAlcove = new THREE.Mesh(new THREE.BoxGeometry(2.26, 2.72, 0.22), whiteStuccoMat);
-    innerAlcove.position.set(0, 1.62, zFront - 1.12);
-    const alcoveFloor = new THREE.Mesh(new THREE.BoxGeometry(2.26, 0.22, 1.06), whiteStuccoMat);
-    alcoveFloor.position.set(0, 0.29, zFront - 0.56);
+    // Deep recessed white sanctuary alcove behind the white iron gate (open bay inside Tier 1 & 2!)
+    const innerAlcove = new THREE.Mesh(new THREE.BoxGeometry(2.34, 2.72, 0.22), whiteStuccoMat);
+    innerAlcove.position.set(0, 1.62, 4.92);
+    const alcoveFloor = new THREE.Mesh(new THREE.BoxGeometry(2.34, 0.22, 1.24), whiteStuccoMat);
+    alcoveFloor.position.set(0, 0.29, 5.52);
     portal.add(innerAlcove, alcoveFloor);
 
-    // Warm sanctuary shrine glow & miniature golden Buddha visible cleanly BEHIND the white lattice gate
+    // Warm sanctuary shrine glow & miniature golden Buddha seated cleanly on an altar inside the open alcove
     if (sideIdx === 0 && heroMats) {
+      const altarPlinth = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.34, 1.08), whiteStuccoMat);
+      altarPlinth.position.set(0, 0.57, 5.56);
+      altarPlinth.receiveShadow = true;
+      const altarGoldTrim = new THREE.Mesh(new THREE.BoxGeometry(1.28, 0.045, 1.12), deepGoldMat);
+      altarGoldTrim.position.set(0, 0.74, 5.56);
+      portal.add(altarPlinth, altarGoldTrim);
+
       const miniBuddha = createMonumentalSeatedBuddha(heroMats, {
-        scale: 0.25,
+        scale: 0.18,
         pose: 'bhumisparsha',
         withNagaCanopy: false,
         withOfferingLamps: false,
       });
-      miniBuddha.position.set(0, 0.42, zFront - 0.58);
+      miniBuddha.position.set(0, 0.76, 5.56);
       portal.add(miniBuddha);
 
-      const portalGlow = new THREE.PointLight(0xffcb78, 1.5, 10, 1.5);
-      portalGlow.position.set(0, 2.05, zFront - 0.14);
+      const portalGlow = new THREE.PointLight(0xffcb78, 1.15, 10, 1.5);
+      portalGlow.position.set(0, 2.38, 5.70);
       portal.add(portalGlow);
     }
 
@@ -896,15 +997,16 @@ export function buildMyanmarGoldenPagoda(
         whiteSteelGateMat,
       );
       petalDisc.rotation.x = Math.PI / 2;
-      petalDisc.position.set(rx, ry, zFront + 0.09);
+      petalDisc.position.set(rx, ry, zFront + 0.105);
       portal.add(petalDisc);
     }
     portal.add(gateFrameBot, gateFrameMid);
 
-    // Vertical gate stiles + diagonal diamond lattice bars + upper arch vertical bars
+    // Vertical gate stiles + non-coplanar diagonal diamond lattice bars + upper arch vertical bars
     for (let b = -4; b <= 4; b++) {
       for (const tilt of [-0.60, 0.60]) {
-        const localPos = new THREE.Vector3(b * 0.19, 1.16, zFront + 0.08);
+        const zLayer = tilt > 0 ? 0.089 : 0.071;
+        const localPos = new THREE.Vector3(b * 0.19, 1.16, zFront + zLayer);
         localPos.applyAxisAngle(new THREE.Vector3(0, 1, 0), portalAngle);
         _e.set(0, portalAngle, tilt);
         _q.setFromEuler(_e);
@@ -982,10 +1084,10 @@ export function buildMyanmarGoldenPagoda(
       }
     }
 
-    // Dense ornate Ban-Ya flame crests lining bottom 3 golden terraces along all 4 cardinal faces
+    // Dense ornate Ban-Ya flame crests lining bottom 3 golden terraces along all 4 cardinal faces (non-overlapping)
     if (t <= 2) {
-      const spanMax = half - chamfer - 0.24;
-      const numCrests = Math.max(4, Math.floor((spanMax * 2) / 0.56));
+      const spanMax = half - chamfer - 0.26;
+      const numCrests = Math.max(4, Math.floor((spanMax * 2) / 0.58));
       const fScale = 0.56 - t * 0.06;
       for (const sign of [-1, 1]) {
         for (let k = 0; k <= numCrests; k++) {
@@ -1269,27 +1371,10 @@ export function buildMyanmarGoldenPagoda(
     ],
     18,
   );
-  const planterPotGeo = new THREE.LatheGeometry(
-    [
-      new THREE.Vector2(0.0, 0.0),
-      new THREE.Vector2(0.12, 0.0),
-      new THREE.Vector2(0.15, 0.08),
-      new THREE.Vector2(0.18, 0.18),
-      new THREE.Vector2(0.195, 0.21),
-      new THREE.Vector2(0.165, 0.21),
-      new THREE.Vector2(0.0, 0.18),
-    ],
-    18,
-  );
-  const terracottaPotMat = new THREE.MeshStandardMaterial({
-    color: 0xb65d3f,
-    roughness: 0.78,
-    metalness: 0.04,
-  });
-
   for (const sx of [-2.25, 2.25]) {
     const ped = new THREE.Group();
-    ped.position.set(sx, 0.07, 7.26);
+    // Placed cleanly in front of the South fence (curb ends at z=7.03, slateBase spans 7.09..8.19 -> zero fence pipe intersection!)
+    ped.position.set(sx, 0.07, 7.64);
 
     const slateBase = new THREE.Mesh(new THREE.BoxGeometry(1.10, 0.10, 1.10), darkSlateStoneMat);
     slateBase.position.y = 0.05;
@@ -1299,33 +1384,34 @@ export function buildMyanmarGoldenPagoda(
     b1.castShadow = true;
     const bMid = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.08, 0.88), azurePaleTrimMat);
     bMid.position.y = 0.36;
-    const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.32, 0.76), azurePedestalMat);
-    b2.position.y = 0.56;
+    const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.30, 0.76), azurePedestalMat);
+    b2.position.y = 0.55;
     b2.castShadow = true;
-    const b2InnerTrim = new THREE.Mesh(new THREE.BoxGeometry(0.80, 0.04, 0.80), brightGoldMat);
-    b2InnerTrim.position.y = 0.73;
-    const cap1 = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.06, 0.88), whiteStuccoMat);
-    cap1.position.y = 0.78;
-    const cap2 = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.045, 0.78), whiteStuccoMat);
-    cap2.position.y = 0.83;
+    // Strictly proud of corner pilasters (±0.395) and strictly seated between y=0.70 and y=0.746 (zero Z-fighting!)
+    const b2InnerTrim = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.046, 0.84), brightGoldMat);
+    b2InnerTrim.position.y = 0.723;
+    const cap1 = new THREE.Mesh(new THREE.BoxGeometry(0.90, 0.064, 0.90), whiteStuccoMat);
+    cap1.position.y = 0.778;
+    const cap2 = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.048, 0.78), whiteStuccoMat);
+    cap2.position.y = 0.834;
     const lotusCushion = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.29, 0.09, 16), brightGoldMat);
-    lotusCushion.position.set(0, 0.89, -0.04);
+    lotusCushion.position.set(0, 0.903, -0.04);
     ped.add(slateBase, b1, bMid, b2, b2InnerTrim, cap1, cap2, lotusCushion);
 
     // Corner white pilasters & recessed pale-azure side relief plaques on the pedestal torso
-    for (const px of [-0.36, 0.36]) {
-      for (const pz of [-0.36, 0.36]) {
-        const pil = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.32, 0.08), whiteStuccoMat);
-        pil.position.set(px, 0.56, pz);
+    for (const px of [-0.355, 0.355]) {
+      for (const pz of [-0.355, 0.355]) {
+        const pil = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.30, 0.08), whiteStuccoMat);
+        pil.position.set(px, 0.55, pz);
         ped.add(pil);
       }
     }
-    for (const fz of [-0.385, 0.385]) {
-      const plaque = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.18, 0.025), azurePaleTrimMat);
-      plaque.position.set(0, 0.56, fz);
-      const med = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.032, 12), brightGoldMat);
+    for (const fz of [-0.390, 0.390]) {
+      const plaque = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.18, 0.028), azurePaleTrimMat);
+      plaque.position.set(0, 0.55, fz);
+      const med = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.024, 16), brightGoldMat);
       med.rotation.x = Math.PI / 2;
-      med.position.set(0, 0.56, fz);
+      med.position.set(0, 0.55, fz + Math.sign(fz) * 0.02);
       ped.add(plaque, med);
     }
 
@@ -1336,54 +1422,29 @@ export function buildMyanmarGoldenPagoda(
         withNagaCanopy: false,
         withOfferingLamps: false,
       });
-      guardian.position.set(0, 0.92, -0.04);
+      guardian.position.set(0, 0.945, -0.04);
       ped.add(guardian);
     }
 
-    // Sculpted hammered-bronze Kalash offering pot completely clear of masonry plinth (on slate saucer)
+    // Sculpted hammered-bronze Kalash offering pot completely clear of masonry plinth and fence (on slate saucer)
     const kalashX = sx < 0 ? -0.78 : 0.78;
     const kalashSaucer = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.028, 16), darkSlateStoneMat);
-    kalashSaucer.position.set(kalashX, 0.014, 0.22);
+    kalashSaucer.position.set(kalashX, 0.014, 0.04);
     const offeringBowl = new THREE.Mesh(kalashPotGeo, bronzeMat);
-    offeringBowl.position.set(kalashX, 0.028, 0.22);
+    offeringBowl.position.set(kalashX, 0.028, 0.04);
     offeringBowl.castShadow = true;
     const bowlRing = new THREE.Mesh(new THREE.TorusGeometry(0.152, 0.014, 8, 18), brightGoldMat);
     bowlRing.rotation.x = Math.PI / 2;
-    bowlRing.position.set(kalashX, 0.18, 0.22);
+    bowlRing.position.set(kalashX, 0.18, 0.04);
     ped.add(kalashSaucer, offeringBowl, bowlRing);
 
     if (sx < 0) {
       const jarSaucer = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.19, 0.028, 16), darkSlateStoneMat);
-      jarSaucer.position.set(-1.16, 0.014, 0.24);
+      jarSaucer.position.set(-1.16, 0.014, 0.04);
       const yellowPot = new THREE.Mesh(ceramicJarGeo, ceramicYellowMat);
-      yellowPot.position.set(-1.16, 0.028, 0.24);
+      yellowPot.position.set(-1.16, 0.028, 0.04);
       yellowPot.castShadow = true;
       ped.add(jarSaucer, yellowPot);
-    } else {
-      // Sculpted fluted terracotta lotus planter holding lush arched leaves (replaces block green dodecahedron)
-      const pX = 0.78;
-      const pZ = -0.22;
-      const pSaucer = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.21, 0.028, 16), darkSlateStoneMat);
-      pSaucer.position.set(pX, 0.014, pZ);
-      const planter = new THREE.Mesh(planterPotGeo, terracottaPotMat);
-      planter.position.set(pX, 0.028, pZ);
-      planter.castShadow = true;
-      const pRim = new THREE.Mesh(new THREE.TorusGeometry(0.185, 0.016, 8, 18), brightGoldMat);
-      pRim.rotation.x = Math.PI / 2;
-      pRim.position.set(pX, 0.22, pZ);
-      ped.add(pSaucer, planter, pRim);
-      for (let lf = 0; lf < 7; lf++) {
-        const ang = (lf / 7) * Math.PI * 2;
-        const frond = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.28, 5), mossTuftMat);
-        frond.position.set(pX + Math.sin(ang) * 0.09, 0.28, pZ + Math.cos(ang) * 0.09);
-        frond.rotation.y = ang;
-        frond.rotation.x = 0.55;
-        ped.add(frond);
-      }
-      const centerBud = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), crimsonMat);
-      centerBud.scale.set(0.85, 1.35, 0.85);
-      centerBud.position.set(pX, 0.31, pZ);
-      ped.add(centerBud);
     }
 
     g.add(ped);
@@ -1495,9 +1556,9 @@ export function buildMyanmarGoldenPagoda(
     g.add(mast);
   }
 
-  // Ornate Crimson Notice Stand beside East South Pedestal + Tall Curved Gooseneck Streetlight behind it
+  // Ornate Crimson Notice Stand beside East South Pedestal + Tall Curved Gooseneck Streetlight (both clear of fence & pedestals)
   const redPost = new THREE.Group();
-  redPost.position.set(2.38, 0.07, 7.72);
+  redPost.position.set(3.85, 0.07, 7.68);
   const rpFoot = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.10, 0.26), darkSlateStoneMat);
   rpFoot.position.y = 0.05;
   const rpPole = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.042, 2.38, 10), crimsonMat);
@@ -1513,7 +1574,7 @@ export function buildMyanmarGoldenPagoda(
   g.add(redPost);
 
   const streetMast = new THREE.Group();
-  streetMast.position.set(2.58, 0.07, 6.82);
+  streetMast.position.set(4.55, 0.07, 7.62);
   const sFoot = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.24, 12), darkSlateStoneMat);
   sFoot.position.y = 0.12;
   const sPole = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.058, 7.15, 10), ironMat);

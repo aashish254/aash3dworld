@@ -2650,36 +2650,83 @@ export function createMonumentalBabyBuddhaMonument(
   const lampWickGeo = new THREE.ConeGeometry(0.0055, 0.024, 8);
   const lampWickMat = new THREE.MeshStandardMaterial({
     color: 0x3b2a1c,
-    roughness: 0.90,
+    roughness: 0.85,
     metalness: 0.02,
-    emissive: 0x2e1204,
-    emissiveIntensity: 0.32,
+    emissive: 0xff5a12,
+    emissiveIntensity: 0.85,
   });
   const lampGheeMat = new THREE.MeshPhysicalMaterial({
-    color: 0xf4a828,
-    roughness: 0.16,
+    color: 0xf7b030,
+    roughness: 0.14,
     metalness: 0.04,
-    clearcoat: 0.92,
-    clearcoatRoughness: 0.12,
-    emissive: 0x5c2d00,
-    emissiveIntensity: 0.24,
+    clearcoat: 0.94,
+    clearcoatRoughness: 0.10,
+    emissive: 0xff8814,
+    emissiveIntensity: 0.68,
   });
-  const outerFlameGeo = new THREE.SphereGeometry(0.024, 12, 10);
-  outerFlameGeo.scale(0.85, 1.95, 0.85);
-  outerFlameGeo.translate(0, 0.036, 0);
-  const innerFlameGeo = new THREE.SphereGeometry(0.013, 10, 8);
-  innerFlameGeo.scale(0.8, 1.75, 0.8);
-  innerFlameGeo.translate(0, 0.028, 0);
-  const haloSphereGeo = new THREE.SphereGeometry(0.092, 12, 10);
-  haloSphereGeo.translate(0, 0.036, 0);
+
+  const makeTeardropFlameGeo = (maxR: number, height: number, yOffset = 0): THREE.BufferGeometry => {
+    const pts = [
+      new THREE.Vector2(0.0, 0.0),
+      new THREE.Vector2(maxR * 0.62, height * 0.08),
+      new THREE.Vector2(maxR * 0.98, height * 0.24),
+      new THREE.Vector2(maxR * 0.92, height * 0.42),
+      new THREE.Vector2(maxR * 0.66, height * 0.62),
+      new THREE.Vector2(maxR * 0.36, height * 0.80),
+      new THREE.Vector2(maxR * 0.12, height * 0.93),
+      new THREE.Vector2(0.0, height),
+    ];
+    const g = new THREE.LatheGeometry(pts, 16);
+    if (yOffset !== 0) g.translate(0, yOffset, 0);
+    return g;
+  };
+
+  const outerFlameGeo = makeTeardropFlameGeo(0.026, 0.088, 0.002);
+  const innerFlameGeo = makeTeardropFlameGeo(0.015, 0.056, 0.004);
+  const wickEmberGeo = new THREE.SphereGeometry(0.0055, 8, 6);
+  wickEmberGeo.translate(0, 0.006, 0);
+
+  // Soft Gaussian radial glow texture on crossed planes (eliminates hard sphere rim artifact)
+  const glowTexSize = 64;
+  const glowData = new Uint8Array(glowTexSize * glowTexSize * 4);
+  for (let gy = 0; gy < glowTexSize; gy++) {
+    const ny = (gy + 0.5) / glowTexSize * 2 - 1;
+    for (let gx = 0; gx < glowTexSize; gx++) {
+      const nx = (gx + 0.5) / glowTexSize * 2 - 1;
+      const r2 = nx * nx + ny * ny;
+      const falloff = r2 >= 1 ? 0 : Math.pow(1 - r2, 2.2) * Math.exp(-r2 * 3.2);
+      const aVal = Math.round(THREE.MathUtils.clamp(falloff * 255, 0, 255));
+      const pIdx = (gy * glowTexSize + gx) * 4;
+      glowData[pIdx] = 255;
+      glowData[pIdx + 1] = 190;
+      glowData[pIdx + 2] = 75;
+      glowData[pIdx + 3] = aVal;
+    }
+  }
+  const glowTex = new THREE.DataTexture(glowData, glowTexSize, glowTexSize, THREE.RGBAFormat);
+  glowTex.needsUpdate = true;
+
+  const glowQuadParts: THREE.BufferGeometry[] = [];
+  for (let qa = 0; qa < 3; qa++) {
+    const qp = new THREE.PlaneGeometry(0.24, 0.24).toNonIndexed();
+    qp.rotateY((qa / 3) * Math.PI);
+    qp.translate(0, 0.042, 0);
+    glowQuadParts.push(qp);
+  }
+  const haloSphereGeo = mergeGeometries(glowQuadParts, false)!;
+  glowQuadParts.forEach((p) => p.dispose());
 
   const outerFlameMat = new THREE.MeshBasicMaterial({
-    color: 0xff941a,
+    color: 0xff8c14,
     transparent: true,
-    opacity: 0.92,
+    opacity: 0.62,
+    depthWrite: false,
   });
   const innerFlameMat = new THREE.MeshBasicMaterial({
-    color: 0xfff6cf,
+    color: 0xfffce6,
+  });
+  const wickEmberMat = new THREE.MeshBasicMaterial({
+    color: 0xffcc48,
   });
 
   const butterLamps: Array<{
@@ -2711,22 +2758,25 @@ export function createMonumentalBabyBuddhaMonument(
     const flameGroup = new THREE.Group();
     flameGroup.name = `BabyBuddhaButterLampFlame_${i}`;
     flameGroup.position.set(rx, 0.674, rz);
-    flameGroup.scale.setScalar(0);
-    flameGroup.visible = false;
+    flameGroup.scale.setScalar(1.0);
+    flameGroup.visible = true;
     flameGroup.userData.nonCollidable = true;
     flameGroup.userData.noMerge = true;
 
+    const emberBead = new THREE.Mesh(wickEmberGeo, wickEmberMat);
     const outerFl = new THREE.Mesh(outerFlameGeo, outerFlameMat);
     const innerFl = new THREE.Mesh(innerFlameGeo, innerFlameMat);
     const haloMat = new THREE.MeshBasicMaterial({
-      color: 0xffb338,
+      map: glowTex,
+      color: 0xffb840,
       transparent: true,
-      opacity: 0.0,
+      opacity: 0.48,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
+      side: THREE.DoubleSide,
     });
     const haloMesh = new THREE.Mesh(haloSphereGeo, haloMat);
-    flameGroup.add(outerFl, innerFl, haloMesh);
+    flameGroup.add(emberBead, outerFl, innerFl, haloMesh);
 
     root.add(p, lampBody, ghee, wick, flameGroup);
     butterLamps.push({
@@ -2738,9 +2788,18 @@ export function createMonumentalBabyBuddhaMonument(
   }
   root.userData.butterLamps = butterLamps;
 
-  const ritualLampLight = new THREE.PointLight(0xffac42, 0, 12.5, 1.35);
-  ritualLampLight.position.set(0, 1.35, 2.95);
+  const ritualLampLight = new THREE.PointLight(0xffac42, 2.4, 12.5, 1.35);
+  ritualLampLight.position.set(0, 1.15, 2.95);
   root.add(ritualLampLight);
+  for (const [lx, lz] of [
+    [2.95, 0],
+    [0, -2.95],
+    [-2.95, 0],
+  ] as Array<[number, number]>) {
+    const ringLight = new THREE.PointLight(0xffa438, 1.45, 7.5, 1.45);
+    ringLight.position.set(lx, 1.05, lz);
+    root.add(ringLight);
+  }
   root.userData.ritualLampLight = ritualLampLight;
 
   // 4 Sculpted Cast-Bronze Dhupa Incense Braziers seated around the golden lotus pedestal (r = 1.06m)

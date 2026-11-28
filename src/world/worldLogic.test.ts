@@ -1766,6 +1766,13 @@ test('Myanmar Golden Pagoda (Lokamani Cula) builds at monumental real-life scale
   assert.equal(getFootstepSurfaceKind(-312.2, 145.0), 'stone');
   assert.equal(getFootstepSurfaceKind(-296.0, 137.2), 'stone');
 
+  // Verify aligned hedges never overshoot red-brick edge (-22.4) toward Myanmar Pagoda and never block spurs/Cross Promenade
+  assert.equal(isWalkablePosition(-280 - 23.0, 96 + 31.23), true, 'Grass west of red-brick corner (-22.4) must remain clear of overhanging hedge');
+  assert.equal(isWalkablePosition(-280 - 22.83, 96 + 16.5), true, 'Bodhi Chautara brick spur must not be blocked by hedge');
+  assert.equal(isWalkablePosition(-280 + 27.63, 96 + 24.0), true, 'Eternal Peace Flame brick spur must not be blocked by hedge');
+  assert.equal(isWalkablePosition(-280 + 27.63, 96 - 22.0), true, 'Royal Thai Sanctuary brick spur must not be blocked by hedge');
+  assert.equal(isWalkablePosition(-280 + 27.63, 96 + 3.5), true, 'Cross Promenade East must not be blocked by hedge');
+
   void createLumbiniBuddha;
   void createProceduralTextures;
 });
