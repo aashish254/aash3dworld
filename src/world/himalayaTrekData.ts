@@ -61,11 +61,11 @@ export interface TrekTelescopeTarget {
 }
 
 export const SAGARMATHA_PEAK_CENTER = {
-  x: 32,
-  z: -355,
+  x: 24,
+  z: -618,
   summitY: 216.0,
-  rx: 138,
-  rz: 192,
+  rx: 335,
+  rz: 290,
 } as const;
 
 export const TREK_ZONES: TrekZoneMeta[] = [
@@ -74,55 +74,55 @@ export const TREK_ZONES: TrekZoneMeta[] = [
     name: 'Zone 1 · Valley Trailhead & Mani Gate',
     elevationRange: '0m – 20m',
     minS: 0,
-    maxS: 115,
+    maxS: 120,
     description: 'Sherpa timber archway, trail map kiosk, carved Mani prayer walls, and Chautara resting tree.',
   },
   {
     id: 2,
     name: 'Zone 2 · Ulleri Stairs & Glacial Waterfall',
     elevationRange: '20m – 60m',
-    minS: 115,
-    maxS: 320,
+    minS: 120,
+    maxS: 335,
     description: 'Steep granite staircases winding beneath Himalayan pines, scarlet Lali Gurans, and a cascading glacial waterfall.',
   },
   {
     id: 3,
     name: 'Zone 3 · Twin Hillary Suspension Bridges',
     elevationRange: '60m – 95m',
-    minS: 320,
-    maxS: 515,
+    minS: 335,
+    maxS: 530,
     description: 'High-altitude wire-cable suspension spans draped in fluttering Lungta prayer flags over deep alpine gorges.',
   },
   {
     id: 4,
     name: 'Zone 4 · Cliffside Iron Chains & Monal Crag',
     elevationRange: '95m – 130m',
-    minS: 515,
-    maxS: 680,
+    minS: 530,
+    maxS: 700,
     description: 'Narrow carved rock ledges rigged with bolted iron chains, red trail blazes, and iridescent Himalayan Monal pheasants.',
   },
   {
     id: 5,
     name: 'Zone 5 · Sherpa Teahouse (Sagarmatha View Lodge)',
     elevationRange: '130m – 155m',
-    minS: 680,
-    maxS: 805,
+    minS: 700,
+    maxS: 825,
     description: 'Dry-stone Sherpa lodge with a cantilevered viewing deck, steaming Yak butter tea, and a brass scenic telescope.',
   },
   {
     id: 6,
     name: 'Zone 6 · High Camp, Seracs & Crevasse Ladder',
     elevationRange: '155m – 215m',
-    minS: 805,
-    maxS: 1085,
+    minS: 825,
+    maxS: 1110,
     description: 'Translucent blue-ice seracs, expedition dome tents at High Camp, fixed ropes, and an aluminum ladder spanning a glowing crevasse.',
   },
   {
     id: 7,
     name: 'Zone 7 · Himalayan Summit Spire',
     elevationRange: '216m',
-    minS: 1085,
-    maxS: 1200,
+    minS: 1110,
+    maxS: 1260,
     description: 'Snow-crowned pinnacle with a stone Chorten, dense streaming Lungta prayer flags, golden Trishul, and brass elevation plaque.',
   },
 ];
@@ -135,63 +135,65 @@ export const TREK_CHECKPOINTS: Record<
     id: 'trailhead',
     label: 'Trailhead Gate',
     altitudeM: 0,
-    x: 6,
+    x: 8,
     y: 0.25,
-    z: -144,
+    z: -328,
     yaw: Math.PI,
   },
   teahouse: {
     id: 'teahouse',
     label: 'Sherpa Teahouse',
     altitudeM: 142,
-    x: 48,
+    x: 128,
     y: 142.0,
-    z: -274,
-    yaw: 0.15,
+    z: -552,
+    yaw: 0.25,
   },
   summit: {
     id: 'summit',
     label: 'Summit Spire',
     altitudeM: 216,
-    x: 32,
+    x: 24,
     y: 216.0,
-    z: -355,
+    z: -618,
     yaw: 0.0,
   },
 };
 
 export const TREK_PLATEAUS = {
-  trailhead: { x: 6, y: 0.25, z: -144, radius: 7.2 },
-  waterfallOverlook: { x: 84, y: 46.5, z: -278, radius: 4.5 },
-  teahouse: { x: 48, y: 142.0, z: -275, radius: 9.2 },
-  teahouseDeck: { minX: 40.5, maxX: 55.5, minZ: -271.5, maxZ: -264.5, y: 142.0 },
-  highCamp: { x: 36, y: 176.0, z: -384, radius: 8.6 },
-  summit: { x: 32, y: 216.0, z: -355, radius: 6.4 },
+  trailhead: { x: 8, y: 0.25, z: -328, radius: 7.4 },
+  waterfallOverlook: { x: 122, y: 46.5, z: -502, radius: 4.6 },
+  teahouse: { x: 128, y: 142.0, z: -552, radius: 9.2 },
+  teahouseDeck: { minX: 120.5, maxX: 135.5, minZ: -548.5, maxZ: -541.5, y: 142.0 },
+  highCamp: { x: 96, y: 176.0, z: -592, radius: 8.6 },
+  summit: { x: 24, y: 216.0, z: -618, radius: 4.5 },
 } as const;
 
 export const TREK_KEY_SPOTS = {
-  trailMapBoard: { x: 2.2, y: 0.25, z: -145.5 },
-  maniWallStart: { x: 8.5, y: 2.2, z: -158.0 },
-  chautaraTree: { x: 18.5, y: 8.5, z: -183.5 },
-  waterfallCenter: { x: 92.0, y: 50.0, z: -276.0 },
-  waterfallBridge: { x: 84.0, y: 46.5, z: -278.0 },
-  monalPerch: { x: -79.5, y: 111.4, z: -307.5 },
-  teahouseKettle: { x: 45.2, y: 142.0, z: -268.2 },
-  teahouseTelescope: { x: 51.6, y: 142.0, z: -265.8 },
-  highCampTent: { x: 38.5, y: 176.0, z: -386.5 },
-  crevasseCenter: { x: -22.0, y: 196.75, z: -360.0 },
-  summitChorten: { x: 32.0, y: 216.0, z: -356.8 },
-  summitPlaque: { x: 32.0, y: 216.0, z: -352.6 },
+  trailMapBoard: { x: 4.2, y: 0.25, z: -329.5 },
+  maniWallStart: { x: 14.5, y: 2.6, z: -346.0 },
+  chautaraTree: { x: 28.5, y: 7.6, z: -370.0 },
+  waterfallCenter: { x: 132.0, y: 50.0, z: -498.0 },
+  waterfallBridge: { x: 122.0, y: 46.5, z: -502.0 },
+  monalPerch: { x: -116.5, y: 111.4, z: -576.0 },
+  teahouseLodge: { x: 129.0, y: 142.0, z: -557.0 },
+  teahouseDeckCenter: { x: 128.0, y: 142.0, z: -545.0 },
+  teahouseKettle: { x: 125.2, y: 142.0, z: -545.2 },
+  teahouseTelescope: { x: 131.6, y: 142.0, z: -542.8 },
+  highCampTent: { x: 98.5, y: 176.0, z: -594.5 },
+  crevasseCenter: { x: 61.0, y: 196.75, z: -607.0 },
+  summitChorten: { x: 24.0, y: 216.0, z: -619.6 },
+  summitPlaque: { x: 24.0, y: 216.0, z: -615.8 },
 } as const;
 
 export const TREK_BRIDGE_SPANS: TrekBridgeSpan[] = [
   {
     id: 'bridge-1',
     label: 'Khumbu East Suspension Bridge',
-    startS: 344,
-    endS: 394,
-    start: [104, 62.0, -364],
-    end: [76, 65.0, -406],
+    startS: 368,
+    endS: 422,
+    start: [176, 62.0, -618],
+    end: [164, 65.0, -672],
     width: 1.9,
     sag: 0.72,
     surface: 'wood',
@@ -199,10 +201,10 @@ export const TREK_BRIDGE_SPANS: TrekBridgeSpan[] = [
   {
     id: 'bridge-2',
     label: 'Gorge West Suspension Bridge',
-    startS: 486,
-    endS: 530,
-    start: [-32, 85.0, -412],
-    end: [-64, 88.5, -382],
+    startS: 590,
+    endS: 642,
+    start: [-95, 85.0, -704],
+    end: [-132, 88.5, -666],
     width: 1.9,
     sag: 0.65,
     surface: 'wood',
@@ -210,10 +212,10 @@ export const TREK_BRIDGE_SPANS: TrekBridgeSpan[] = [
   {
     id: 'boulder-bridge',
     label: 'Scramble Timber Bridge',
-    startS: 595,
-    endS: 608,
-    start: [-64, 115.4, -292],
-    end: [-54, 118.4, -282],
+    startS: 808,
+    endS: 826,
+    start: [-86, 115.6, -552],
+    end: [-72, 118.4, -540],
     width: 1.55,
     sag: 0.14,
     surface: 'wood',
@@ -221,10 +223,10 @@ export const TREK_BRIDGE_SPANS: TrekBridgeSpan[] = [
   {
     id: 'crevasse-ladder',
     label: 'Khumbu Crevasse Ladder',
-    startS: 924,
-    endS: 938,
-    start: [-24, 196.0, -367],
-    end: [-20, 197.5, -353],
+    startS: 1098,
+    endS: 1114,
+    start: [68, 196.0, -605],
+    end: [54, 197.5, -609],
     width: 1.35,
     sag: 0.04,
     surface: 'wood',
@@ -239,8 +241,8 @@ export const TREK_TELESCOPE_TARGETS: TrekTelescopeTarget[] = [
     x: -50,
     y: 16,
     z: -98,
-    distanceM: 196,
-    bearingLabel: 'WSW · 241°',
+    distanceM: 389,
+    bearingLabel: 'SSW · 194°',
   },
   {
     id: 'pashupatinath',
@@ -249,8 +251,8 @@ export const TREK_TELESCOPE_TARGETS: TrekTelescopeTarget[] = [
     x: -28,
     y: 8,
     z: 300,
-    distanceM: 571,
-    bearingLabel: 'SSW · 194°',
+    distanceM: 779,
+    bearingLabel: 'S · 185°',
   },
   {
     id: 'janaki-mandir',
@@ -259,8 +261,8 @@ export const TREK_TELESCOPE_TARGETS: TrekTelescopeTarget[] = [
     x: -92,
     y: 10,
     z: 108,
-    distanceM: 400,
-    bearingLabel: 'SW · 204°',
+    distanceM: 599,
+    bearingLabel: 'SSW · 193°',
   },
   {
     id: 'lumbini-buddha',
@@ -269,8 +271,8 @@ export const TREK_TELESCOPE_TARGETS: TrekTelescopeTarget[] = [
     x: -280,
     y: 7,
     z: 96,
-    distanceM: 492,
-    bearingLabel: 'SW · 223°',
+    distanceM: 657,
+    bearingLabel: 'SSW · 209°',
   },
   {
     id: 'boudhanath-stupa',
@@ -279,65 +281,65 @@ export const TREK_TELESCOPE_TARGETS: TrekTelescopeTarget[] = [
     x: -308,
     y: 14,
     z: 302,
-    distanceM: 672,
-    bearingLabel: 'SW · 212°',
+    distanceM: 854,
+    bearingLabel: 'SSW · 204°',
   },
 ];
 
-// 34 carefully graded 3D waypoints producing ~1,120m continuous climb from Valley Floor (0.25m) to Summit Spire (216m)
+// 34 carefully graded 3D waypoints climbing the wide-base Everest pyramid slopes & South-East ridge (~1,220m total)
 export const HIMALAYA_TREK_WAYPOINTS: TrekWaypointSpec[] = [
   // Zone 1: Valley Trailhead & Mani Gate (0m -> 20m)
-  { x: 6, y: 0.25, z: -144, width: 3.0, zone: 1, surface: 'stone' },
-  { x: 9, y: 2.6, z: -158, width: 2.9, zone: 1, surface: 'stone' },
-  { x: 19, y: 7.4, z: -179, width: 2.8, zone: 1, surface: 'stone' },
-  { x: 38, y: 13.6, z: -195, width: 2.75, zone: 1, surface: 'stone' },
-  { x: 63, y: 20.0, z: -214, width: 2.7, zone: 1, surface: 'stone' },
+  { x: 8, y: 0.25, z: -328, width: 3.0, zone: 1, surface: 'stone' },
+  { x: 14, y: 2.6, z: -346, width: 2.9, zone: 1, surface: 'stone' },
+  { x: 28, y: 7.6, z: -370, width: 2.8, zone: 1, surface: 'stone' },
+  { x: 54, y: 13.8, z: -396, width: 2.75, zone: 1, surface: 'stone' },
+  { x: 82, y: 20.0, z: -422, width: 2.7, zone: 1, surface: 'stone' },
 
   // Zone 2: Ulleri Granite Stairs & Glacial Waterfall (20m -> 60m)
-  { x: 85, y: 28.0, z: -234, width: 2.55, zone: 2, surface: 'stone' },
-  { x: 98, y: 37.5, z: -257, width: 2.5, zone: 2, surface: 'stone' },
-  { x: 84, y: 46.5, z: -278, width: 2.45, zone: 2, surface: 'wood' }, // Waterfall footbridge hairpin
-  { x: 105, y: 53.5, z: -304, width: 2.45, zone: 2, surface: 'stone' },
-  { x: 117, y: 60.0, z: -334, width: 2.35, zone: 2, surface: 'stone' },
+  { x: 112, y: 28.0, z: -450, width: 2.55, zone: 2, surface: 'stone' },
+  { x: 136, y: 37.5, z: -478, width: 2.5, zone: 2, surface: 'stone' },
+  { x: 122, y: 46.5, z: -502, width: 2.45, zone: 2, surface: 'wood' }, // Waterfall footbridge hairpin
+  { x: 152, y: 53.5, z: -534, width: 2.45, zone: 2, surface: 'stone' },
+  { x: 174, y: 60.0, z: -576, width: 2.35, zone: 2, surface: 'stone' },
 
   // Zone 3: Twin Hillary Suspension Bridges (60m -> 95m)
-  { x: 104, y: 62.0, z: -364, width: 2.15, zone: 3, surface: 'stone' },
-  { x: 90, y: 62.9, z: -385, width: 1.9, zone: 3, surface: 'wood', isBridge: true },
-  { x: 76, y: 65.0, z: -406, width: 2.15, zone: 3, surface: 'stone' },
-  { x: 52, y: 71.2, z: -424, width: 2.1, zone: 3, surface: 'stone' },
-  { x: 20, y: 77.2, z: -432, width: 2.05, zone: 3, surface: 'stone' },
-  { x: -14, y: 82.0, z: -425, width: 2.0, zone: 3, surface: 'stone' },
-  { x: -32, y: 85.0, z: -412, width: 2.0, zone: 3, surface: 'stone' },
-  { x: -48, y: 86.2, z: -397, width: 1.9, zone: 3, surface: 'wood', isBridge: true },
-  { x: -64, y: 88.5, z: -382, width: 2.0, zone: 3, surface: 'stone' },
-  { x: -77, y: 95.0, z: -362, width: 1.85, zone: 3, surface: 'stone' },
+  { x: 176, y: 62.0, z: -618, width: 2.15, zone: 3, surface: 'stone' },
+  { x: 170, y: 62.9, z: -645, width: 1.9, zone: 3, surface: 'wood', isBridge: true },
+  { x: 164, y: 65.0, z: -672, width: 2.15, zone: 3, surface: 'stone' },
+  { x: 118, y: 71.2, z: -704, width: 2.1, zone: 3, surface: 'stone' },
+  { x: 48, y: 77.2, z: -722, width: 2.05, zone: 3, surface: 'stone' },
+  { x: -30, y: 82.0, z: -720, width: 2.0, zone: 3, surface: 'stone' },
+  { x: -95, y: 85.0, z: -704, width: 2.0, zone: 3, surface: 'stone' },
+  { x: -114, y: 86.2, z: -685, width: 1.9, zone: 3, surface: 'wood', isBridge: true },
+  { x: -132, y: 88.5, z: -666, width: 2.0, zone: 3, surface: 'stone' },
+  { x: -148, y: 95.0, z: -630, width: 1.85, zone: 3, surface: 'stone' },
 
-  // Zone 4: Cliffside Iron Chains, Blazes & Boulder Scramble (95m -> 130m)
-  { x: -82, y: 102.5, z: -336, width: 1.62, zone: 4, surface: 'stone' },
-  { x: -75, y: 110.5, z: -308, width: 1.56, zone: 4, surface: 'stone' },
-  { x: -59, y: 117.2, z: -287, width: 1.62, zone: 4, surface: 'wood', isBridge: true },
-  { x: -34, y: 124.8, z: -271, width: 1.68, zone: 4, surface: 'stone' },
-  { x: -6, y: 130.0, z: -265, width: 1.8, zone: 4, surface: 'stone' },
+  // Zone 4: Cliffside Iron Chains, Blazes & Western Cwm Traverse (95m -> 130m)
+  { x: -142, y: 102.5, z: -600, width: 1.62, zone: 4, surface: 'stone' },
+  { x: -116, y: 110.5, z: -576, width: 1.56, zone: 4, surface: 'stone' },
+  { x: -79, y: 117.0, z: -546, width: 1.62, zone: 4, surface: 'wood', isBridge: true },
+  { x: -30, y: 124.2, z: -522, width: 1.68, zone: 4, surface: 'stone' },
+  { x: 34, y: 130.0, z: -518, width: 1.8, zone: 4, surface: 'stone' },
 
-  // Zone 5: Sherpa Teahouse — Sagarmatha View Lodge (130m -> 155m)
-  { x: 22, y: 136.8, z: -267, width: 2.1, zone: 5, surface: 'stone' },
-  { x: 48, y: 142.0, z: -275, width: 2.6, zone: 5, surface: 'stone' },
-  { x: 68, y: 148.8, z: -297, width: 2.05, zone: 5, surface: 'stone' },
-  { x: 74, y: 155.0, z: -326, width: 1.95, zone: 5, surface: 'stone' },
+  // Zone 5: Sherpa Teahouse — South-East Col Balcony (130m -> 155m)
+  { x: 86, y: 136.5, z: -532, width: 2.1, zone: 5, surface: 'stone' },
+  { x: 128, y: 142.0, z: -552, width: 2.6, zone: 5, surface: 'stone' },
+  { x: 126, y: 149.2, z: -572, width: 2.05, zone: 5, surface: 'stone' },
+  { x: 116, y: 156.0, z: -584, width: 1.95, zone: 5, surface: 'stone' },
 
-  // Zone 6: Alpine Snowfields, High Camp, Crevasse Ladder & Summit Arête (155m -> 215m)
-  { x: 63, y: 165.5, z: -358, width: 1.82, zone: 6, surface: 'snow' },
-  { x: 36, y: 176.0, z: -384, width: 2.25, zone: 6, surface: 'snow' },
-  { x: 2, y: 185.5, z: -390, width: 1.65, zone: 6, surface: 'snow' },
-  { x: -24, y: 196.0, z: -367, width: 1.55, zone: 6, surface: 'snow' },
-  { x: -22, y: 196.75, z: -360, width: 1.4, zone: 6, surface: 'wood', isBridge: true },
-  { x: -20, y: 197.5, z: -353, width: 1.55, zone: 6, surface: 'snow' },
-  { x: -12, y: 204.5, z: -334, width: 1.48, zone: 6, surface: 'snow' },
-  { x: 18, y: 209.5, z: -329, width: 1.44, zone: 6, surface: 'snow' },
-  { x: 44, y: 213.4, z: -343, width: 1.42, zone: 6, surface: 'snow' },
+  // Zone 6: High Camp, Crevasse Ladder & Knife-Edge South-East Ridge (155m -> 215m)
+  { x: 106, y: 165.8, z: -589, width: 1.82, zone: 6, surface: 'snow' },
+  { x: 96, y: 176.0, z: -592, width: 2.25, zone: 6, surface: 'snow' },
+  { x: 82, y: 186.2, z: -599, width: 1.65, zone: 6, surface: 'snow' },
+  { x: 68, y: 196.0, z: -605, width: 1.55, zone: 6, surface: 'snow' },
+  { x: 61, y: 196.75, z: -607, width: 1.4, zone: 6, surface: 'wood', isBridge: true },
+  { x: 54, y: 197.5, z: -609, width: 1.55, zone: 6, surface: 'snow' },
+  { x: 45, y: 204.2, z: -611, width: 1.48, zone: 6, surface: 'snow' },
+  { x: 38, y: 209.6, z: -614, width: 1.44, zone: 6, surface: 'snow' },
+  { x: 32, y: 213.6, z: -616, width: 1.42, zone: 6, surface: 'snow' },
 
-  // Zone 7: Summit Spire (216m)
-  { x: 32, y: 216.0, z: -355, width: 2.8, zone: 7, surface: 'snow' },
+  // Zone 7: Mount Everest Summit Apex (216m)
+  { x: 24, y: 216.0, z: -618, width: 2.6, zone: 7, surface: 'snow' },
 ];
 
 function catmullRom1D(p0: number, p1: number, p2: number, p3: number, t: number): number {
@@ -585,14 +587,14 @@ export function findNearestTrekSample(
   };
 }
 
-export function isInsideTrekMountainFootprint(x: number, z: number, refY?: number): boolean {
-  if (typeof refY === 'number' && refY >= 2.2) return true;
-  if (Math.hypot(x - TREK_PLATEAUS.trailhead.x, z - TREK_PLATEAUS.trailhead.z) <= 13.5) {
+export function isInsideTrekMountainFootprint(x: number, z: number, _refY?: number): boolean {
+  if (z > -312) return false;
+  if (Math.hypot(x - TREK_PLATEAUS.trailhead.x, z - TREK_PLATEAUS.trailhead.z) <= 15.0) {
     return true;
   }
-  const nx = (x - SAGARMATHA_PEAK_CENTER.x) / (SAGARMATHA_PEAK_CENTER.rx + 18);
-  const nz = (z - SAGARMATHA_PEAK_CENTER.z) / (SAGARMATHA_PEAK_CENTER.rz + 18);
-  return nx * nx + nz * nz <= 1.0 && z <= -132;
+  const nx = (x - SAGARMATHA_PEAK_CENTER.x) / (SAGARMATHA_PEAK_CENTER.rx + 28);
+  const nz = (z - SAGARMATHA_PEAK_CENTER.z) / (SAGARMATHA_PEAK_CENTER.rz + 28);
+  return nx * nx + nz * nz <= 1.0 && z <= -312;
 }
 
 function distToSegmentXZ(
@@ -685,7 +687,7 @@ export function isTrekPositionWalkable(x: number, z: number, refY?: number): boo
     yCheck >= 204 &&
     Math.hypot(x - TREK_PLATEAUS.summit.x, z - TREK_PLATEAUS.summit.z) <= TREK_PLATEAUS.summit.radius - 0.5
   ) {
-    // Exclude Summit Chorten stone core at (32, -356.8)
+    // Exclude Summit Chorten stone core
     if (Math.hypot(x - TREK_KEY_SPOTS.summitChorten.x, z - TREK_KEY_SPOTS.summitChorten.z) < 1.35) {
       return false;
     }
@@ -711,7 +713,9 @@ export function isTrekPositionWalkable(x: number, z: number, refY?: number): boo
     }
     if (Math.hypot(x - TREK_PLATEAUS.teahouse.x, z - TREK_PLATEAUS.teahouse.z) <= TREK_PLATEAUS.teahouse.radius - 0.5) {
       // Keep out of Teahouse stone building walls centered behind terrace
-      if (x >= 44.2 && x <= 53.8 && z >= -283.5 && z <= -276.8) {
+      const lx = TREK_KEY_SPOTS.teahouseLodge.x;
+      const lz = TREK_KEY_SPOTS.teahouseLodge.z;
+      if (Math.abs(x - lx) <= 4.8 && z >= lz - 3.5 && z <= lz + 3.2) {
         return false;
       }
       return true;
@@ -744,7 +748,8 @@ export function getTrekFootstepSurface(x: number, y: number, z: number): TrekSur
   }
   const { sample, distXZ } = findNearestTrekSample(x, z, y);
   if (distXZ <= sample.width + 2.5 || y >= 4.0) {
-    if (y >= 139.5 && y <= 144.5 && z >= -272.5 && z <= -264 && Math.abs(x - 48) <= 9) {
+    const td = TREK_PLATEAUS.teahouseDeck;
+    if (y >= 139.5 && y <= 144.5 && z >= td.minZ - 1 && z <= td.maxZ + 0.5 && Math.abs(x - TREK_PLATEAUS.teahouse.x) <= 9) {
       return 'wood';
     }
     return sample.surface;
@@ -752,9 +757,31 @@ export function getTrekFootstepSurface(x: number, y: number, z: number): TrekSur
   return null;
 }
 
+function sharpAreteProfile(angle: number, count: number, phase: number): number {
+  const wave = Math.abs(Math.sin(angle * count * 0.5 + phase));
+  return Math.pow(Math.max(0, 1 - wave), 1.65);
+}
+
+function ridgedPeakNoise(x: number, z: number): number {
+  const n1 = 1 - Math.abs(Math.sin(x * 0.026 + Math.cos(z * 0.022) * 1.45));
+  const n2 = 1 - Math.abs(Math.sin(x * 0.058 - z * 0.049 + 0.85));
+  const n3 = 1 - Math.abs(Math.cos(x * 0.125 + z * 0.11 - 0.6));
+  const n4 = 1 - Math.abs(Math.sin(x * 0.24 - z * 0.21));
+  return Math.pow(n1, 1.45) * 0.48 + Math.pow(n2, 1.35) * 0.28 + n3 * 0.16 + n4 * 0.08;
+}
+
+function wrapAngleDiff(a: number, b: number): number {
+  let d = a - b;
+  while (d > Math.PI) d -= Math.PI * 2;
+  while (d < -Math.PI) d += Math.PI * 2;
+  return Math.abs(d);
+}
+
 /**
- * Analytical mountain heightfield for the visual sculpted Sagarmatha Trek Peak mesh.
- * Carves clean trail terraces on the spline and dramatic canyons beneath suspension bridges & crevasse ladder.
+ * Analytical mountain heightfield for the visual sculpted Mount Everest (Sagarmatha Trek Peak).
+ * Models the iconic asymmetric 3-faced pyramidal summit silhouette (West Ridge, South-West Pillar,
+ * South-East Hillary Step Ridge, Western Cwm glacier shelf, Nuptse-style fluted foreground ice wall,
+ * and sharp dark foreground rock spur), while carving tight trail ledges and deep bridge gorges.
  */
 export function computeSagarmathaPeakVisualHeight(x: number, z: number): number {
   const cx = SAGARMATHA_PEAK_CENTER.x;
@@ -763,76 +790,134 @@ export function computeSagarmathaPeakVisualHeight(x: number, z: number): number 
   const dz = (z - cz) / SAGARMATHA_PEAK_CENTER.rz;
   const radial = Math.hypot(dx, dz);
 
-  // Smooth transition down to 0 at valley floor edge so it joins diorama terrain without seams
-  const env = 1 - smoothstep(0.68, 1.04, radial);
+  // Smooth transition to 0 at valley floor edge so it joins diorama terrain without seams
+  const env = 1 - smoothstep(0.84, 1.05, radial);
   if (env <= 0.0005) return 0;
 
-  // Multi-arête sculpted Himalayan pyramid shape (sharp north-west, east, and south-west ridges)
   const angle = Math.atan2(dz, dx);
-  const areteBoost =
-    0.16 * Math.pow(Math.max(0, Math.cos(angle * 3.0 + 0.45)), 2.2) +
-    0.10 * Math.pow(Math.max(0, Math.sin(angle * 5.0 - 0.8)), 2.0);
-  const pyramid = Math.pow(Math.max(0, 1 - radial * (0.94 - areteBoost)), 1.22);
+  // 4 crisp Everest arêtes: South-East Ridge (0.14), South-West Central Pillar (1.62), West Ridge (2.96), North Ridge (-1.45)
+  const dSE = wrapAngleDiff(angle, 0.14);
+  const dSW = wrapAngleDiff(angle, 1.62);
+  const dW = wrapAngleDiff(angle, 2.96);
+  const dN = wrapAngleDiff(angle, -1.45);
+  const areteCrest = Math.max(
+    Math.exp(-dSE * dSE * 5.6),
+    Math.exp(-dSW * dSW * 7.2),
+    Math.exp(-dW * dW * 5.2),
+    Math.exp(-dN * dN * 4.4),
+  );
+  const subRib = 0.04 * sharpAreteProfile(angle + radial * 0.16, 11, 0.4);
 
-  const ridgeNoise =
-    Math.sin(x * 0.045 + Math.cos(z * 0.038) * 1.4) * 5.2 +
-    Math.cos(x * 0.092 - z * 0.084) * 3.1 +
-    Math.sin(x * 0.21 + z * 0.17) * 1.4;
+  // Straight-sided 3-faced Everest pyramid tapering cleanly to a sharp pointed apex (zero dome/barrel curve)
+  const pyrR = clamp(radial / (0.76 + 0.28 * areteCrest + subRib), 0, 1.25);
+  const pyramidCone = Math.pow(Math.max(0, 1 - pyrR), 0.96);
 
-  let h = env * (pyramid * 214.5 + ridgeNoise * smoothstep(0.08, 0.45, pyramid));
+  const rNoise = ridgedPeakNoise(x, z);
+  const couloirCut =
+    Math.pow(Math.abs(Math.sin(angle * 7.0 + rNoise * 0.85)), 1.45) * smoothstep(0.10, 0.72, radial);
+  const strataLedge =
+    Math.sin(pyramidCone * 26.0 + dx * 2.4 + rNoise * 1.4) * 2.5 * smoothstep(0.22, 0.88, pyramidCone);
 
-  // Sub-peak shoulders framing the summit spire
-  const eastShoulder = Math.max(0, 1 - Math.hypot((x - 106) / 64, (z + 322) / 58)) * 96;
-  const westShoulder = Math.max(0, 1 - Math.hypot((x + 68) / 68, (z + 345) / 62)) * 132;
-  const northFlank = Math.max(0, 1 - Math.hypot((x - 18) / 86, (z + 428) / 66)) * 144;
-  h = Math.max(h, env * Math.max(eastShoulder, westShoulder, northFlank) + ridgeNoise * 0.5 * env);
+  let h =
+    env *
+    (pyramidCone * 218.0 +
+      rNoise * 11.5 * smoothstep(0.08, 0.56, pyramidCone) -
+      couloirCut * 15.5 * smoothstep(0.14, 0.68, pyramidCone) +
+      strataLedge);
+
+  // Helper for sharp faceted secondary ridges / horns
+  const addRidge = (
+    hx: number,
+    hz: number,
+    rx: number,
+    rz: number,
+    peakH: number,
+    rotPhase: number,
+    sharpness = 1.22,
+  ) => {
+    const hdx = (x - hx) / rx;
+    const hdz = (z - hz) / rz;
+    const hr = Math.hypot(hdx, hdz);
+    if (hr >= 1.04) return 0;
+    const hAng = Math.atan2(hdz, hdx);
+    const hArete = 0.22 * sharpAreteProfile(hAng, 4, rotPhase);
+    const hCore = Math.pow(Math.max(0, 1 - hr / (0.84 + hArete)), sharpness);
+    return hCore * peakH + rNoise * 6.5 * smoothstep(0.12, 0.65, hCore);
+  };
+
+  // Western Cwm snowy glacier saddle (left-mid shelf) + Lhotse East flank
+  const westernCwm = addRidge(cx - 126, cz + 78, 132, 74, 96, 0.35, 1.25);
+  const lhotseShoulder = addRidge(cx + 158, cz - 28, 118, 86, 132, 1.15, 1.18);
+
+  // Iconic Nuptse-style fluted snow-and-ice foreground ridge across lower-left
+  const nDx = (x - (cx - 128)) / 172;
+  const nDz = (z - (cz + 148)) / 60;
+  const nR = Math.hypot(nDx, nDz);
+  let nuptseFlutedWall = 0;
+  if (nR < 1.02) {
+    const nBase = Math.pow(Math.max(0, 1 - nR), 1.08) * 102;
+    const iceFlutes =
+      Math.pow(Math.abs(Math.cos((x - cx) * 0.16 + nDz * 1.8)), 1.35) *
+      9.6 *
+      smoothstep(0.25, 0.85, 1 - nR);
+    nuptseFlutedWall = nBase - iceFlutes + rNoise * 5.2 * (1 - nR);
+  }
+
+  // Dramatic dark rocky foreground spur on the right (frames Everest just like Nuptse East / Kala Patthar)
+  const eastForePeak = addRidge(cx + 172, cz + 132, 102, 66, 98, 0.85, 1.06);
+
+  h = Math.max(h, env * Math.max(westernCwm, lhotseShoulder, nuptseFlutedWall, eastForePeak));
 
   // Carve dramatic alpine gorges under Bridge 1, Bridge 2, and Zone 6 Crevasse
-  const b1 = distToSegmentXZ(x, z, 104, -364, 76, -406);
-  if (b1.dist < 18) {
-    const notch = (1 - smoothstep(3, 18, b1.dist)) * Math.sin(b1.t * Math.PI);
-    h = Math.min(h, 45.0 + b1.dist * 0.65) - notch * 4.0;
+  const b1Span = TREK_BRIDGE_SPANS[0];
+  const b1 = distToSegmentXZ(x, z, b1Span.start[0], b1Span.start[2], b1Span.end[0], b1Span.end[2]);
+  if (b1.dist < 19) {
+    const notch = (1 - smoothstep(3, 19, b1.dist)) * Math.sin(b1.t * Math.PI);
+    h = Math.min(h, 43.0 + b1.dist * 0.65) - notch * 5.5;
   }
-  const b2 = distToSegmentXZ(x, z, -32, -412, -64, -382);
-  if (b2.dist < 18) {
-    const notch = (1 - smoothstep(3, 18, b2.dist)) * Math.sin(b2.t * Math.PI);
-    h = Math.min(h, 66.0 + b2.dist * 0.7) - notch * 4.5;
+  const b2Span = TREK_BRIDGE_SPANS[1];
+  const b2 = distToSegmentXZ(x, z, b2Span.start[0], b2Span.start[2], b2Span.end[0], b2Span.end[2]);
+  if (b2.dist < 19) {
+    const notch = (1 - smoothstep(3, 19, b2.dist)) * Math.sin(b2.t * Math.PI);
+    h = Math.min(h, 64.0 + b2.dist * 0.7) - notch * 6.0;
   }
-  const crev = distToSegmentXZ(x, z, -24, -367, -20, -353);
-  if (crev.dist < 9.5) {
-    const slot = (1 - smoothstep(1.4, 9.0, crev.dist)) * Math.sin(crev.t * Math.PI);
-    h -= slot * 11.5;
+  const crevSpan = TREK_BRIDGE_SPANS[3];
+  const crev = distToSegmentXZ(x, z, crevSpan.start[0], crevSpan.start[2], crevSpan.end[0], crevSpan.end[2]);
+  if (crev.dist < 10.5) {
+    const slot = (1 - smoothstep(1.4, 9.5, crev.dist)) * Math.sin(crev.t * Math.PI);
+    h -= slot * 13.0;
   }
 
-  // Sculpt crisp cut-and-fill ledges beneath non-bridge trail segments and plateaus
+  // Tightly carved trail ledges beneath non-bridge segments so paths sit flush without puffing out the pyramid
   const { sample, distXZ } = findNearestTrekSample(x, z, h);
-  if (!sample.isBridge && distXZ < 10.5) {
-    const trailT = 1 - smoothstep(sample.width * 0.55, 10.5, distXZ);
-    const targetTrailBase = sample.y - 0.16;
+  const carveOuter = sample.width * 0.56 + 2.4;
+  if (!sample.isBridge && distXZ < carveOuter) {
+    const trailT = 1 - smoothstep(sample.width * 0.54, carveOuter, distXZ);
+    const targetTrailBase = sample.y - 0.14;
     h = h + (targetTrailBase - h) * trailT;
   }
 
-  // Flatten Teahouse Terrace, High Camp Saddle, and Summit Spire cap
+  // Flatten Teahouse Terrace, High Camp Saddle, and razor-compact Summit Apex pad
   const dTea = Math.hypot(x - TREK_PLATEAUS.teahouse.x, z - TREK_PLATEAUS.teahouse.z);
-  if (dTea < 14) {
-    const t = 1 - smoothstep(8.2, 14, dTea);
+  if (dTea < 12.5) {
+    const t = 1 - smoothstep(8.0, 12.5, dTea);
     h = h + (TREK_PLATEAUS.teahouse.y - 0.14 - h) * t;
   }
   const dHigh = Math.hypot(x - TREK_PLATEAUS.highCamp.x, z - TREK_PLATEAUS.highCamp.z);
-  if (dHigh < 13.5) {
-    const t = 1 - smoothstep(7.8, 13.5, dHigh);
+  if (dHigh < 11.5) {
+    const t = 1 - smoothstep(7.2, 11.5, dHigh);
     h = h + (TREK_PLATEAUS.highCamp.y - 0.12 - h) * t;
   }
   const dSum = Math.hypot(x - TREK_PLATEAUS.summit.x, z - TREK_PLATEAUS.summit.z);
-  if (dSum < 11.5) {
-    const t = 1 - smoothstep(5.4, 11.5, dSum);
+  if (dSum < 4.4) {
+    const t = 1 - smoothstep(2.6, 4.4, dSum);
     h = h + (TREK_PLATEAUS.summit.y - 0.12 - h) * t;
   }
 
   // Keep Valley Trailhead apron flat at y=0..0.25
   const dHead = Math.hypot(x - TREK_PLATEAUS.trailhead.x, z - TREK_PLATEAUS.trailhead.z);
-  if (dHead < 15) {
-    const t = 1 - smoothstep(7.0, 15.0, dHead);
+  if (dHead < 16) {
+    const t = 1 - smoothstep(7.2, 16.0, dHead);
     h = h * (1 - t);
   }
 

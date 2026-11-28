@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { ProceduralTextureSet } from './proceduralTextures';
 import { applyHimalayanTerrainShader } from './himalayaAmphitheater';
+import { createMountainBotanicalFoliageGroup, MountainFoliagePlacement } from './mountainAndTerrain';
 import { createWavingPrayerFlagGarland, createWavingPoleBanner } from './prayerFlags';
 import { getCachedMaterial, getCachedTexture } from './meshOptimization';
 import { WeatherKind } from './worldLogic';
@@ -176,7 +177,12 @@ export function createSagarmathaTrekPeak(
   // ---------------------------------------------------------------------------
   // 1. Sculpted Visual Mountain Mesh (216m tall) with Tri-Planar Slope & Snow Shader
   // ---------------------------------------------------------------------------
-  const mountainGeo = new THREE.PlaneGeometry(312, 412, isSoftwareGl ? 105 : 156, isSoftwareGl ? 130 : 196);
+  const mountainGeo = new THREE.PlaneGeometry(
+    760,
+    660,
+    isSoftwareGl ? 156 : 240,
+    isSoftwareGl ? 140 : 220,
+  );
   mountainGeo.rotateX(-Math.PI / 2);
   if (mountainGeo.attributes.uv) {
     mountainGeo.setAttribute('uv1', mountainGeo.attributes.uv.clone());
@@ -290,8 +296,9 @@ export function createSagarmathaTrekPeak(
   addPlateauCollider(TREK_PLATEAUS.highCamp.x, TREK_PLATEAUS.highCamp.y, TREK_PLATEAUS.highCamp.z, TREK_PLATEAUS.highCamp.radius);
   addPlateauCollider(TREK_PLATEAUS.summit.x, TREK_PLATEAUS.summit.y, TREK_PLATEAUS.summit.z, TREK_PLATEAUS.summit.radius);
 
+  const deckCenter = TREK_KEY_SPOTS.teahouseDeckCenter;
   const deckCollider = new THREE.Mesh(new THREE.BoxGeometry(15.2, 0.4, 7.2), invisibleColliderMat);
-  deckCollider.position.set(48, 141.8, -268);
+  deckCollider.position.set(deckCenter.x, deckCenter.y - 0.2, deckCenter.z);
   deckCollider.userData.forceCollidable = true;
   group.add(deckCollider);
 
@@ -355,9 +362,9 @@ export function createSagarmathaTrekPeak(
     }),
   );
 
-  const stoneSteps: Array<{ x: number; y: number; z: number; yaw: number; w: number; h: number }> = [];
+  const stoneSteps: Array<{ x: number; y: number; z: number; yaw: number; w: number; h: number; zone: number }> = [];
   const snowSteps: Array<{ x: number; y: number; z: number; yaw: number; w: number }> = [];
-  for (let i = 0; i < TREK_SAMPLES.length; i += 2) {
+  for (let i = 0; i < TREK_SAMPLES.length; i += 1) {
     const s = TREK_SAMPLES[i];
     if (s.isBridge) continue;
     const yaw = Math.atan2(s.tx, s.tz);
@@ -370,24 +377,26 @@ export function createSagarmathaTrekPeak(
         z: s.z,
         yaw,
         w: s.width,
-        h: s.zone === 2 ? 0.95 : 0.78,
+        h: s.zone <= 2 ? 0.85 : 0.48,
+        zone: s.zone,
       });
     }
   }
 
   if (stoneSteps.length > 0) {
-    const stepGeo = new THREE.BoxGeometry(1, 1, 1.55);
+    const stepGeo = new THREE.BoxGeometry(1, 1, 2.35);
     const stepInst = new THREE.InstancedMesh(stepGeo, stoneStepMat, stoneSteps.length);
     stepInst.receiveShadow = true;
     stepInst.userData.nonCollidable = true;
     stoneSteps.forEach((st, idx) => {
-      _v3.set(st.x, st.y - st.h * 0.5 + 0.02, st.z);
+      _v3.set(st.x, st.y - st.h * 0.5 - 0.02, st.z);
       _q.setFromEuler(_e.set(0, st.yaw, 0));
-      _s.set(st.w * 0.92, st.h, 1.0);
+      _s.set(st.w * 0.9, st.h, 1.0);
       _m4.compose(_v3, _q, _s);
       stepInst.setMatrixAt(idx, _m4);
-      const shade = 0.76 + (idx % 5) * 0.05;
-      _c.setRGB(shade, shade * 0.98, shade * 0.96);
+      const base = st.zone >= 4 ? 0.68 : 0.78;
+      const shade = base + (idx % 5) * 0.04;
+      _c.setRGB(shade, shade * 0.99, shade * 1.01);
       stepInst.setColorAt(idx, _c);
     });
     stepInst.instanceMatrix.needsUpdate = true;
@@ -397,14 +406,14 @@ export function createSagarmathaTrekPeak(
   }
 
   if (snowSteps.length > 0) {
-    const sGeo = new THREE.BoxGeometry(1, 0.55, 1.55);
+    const sGeo = new THREE.BoxGeometry(1, 0.42, 2.35);
     const sInst = new THREE.InstancedMesh(sGeo, snowStepMat, snowSteps.length);
     sInst.receiveShadow = true;
     sInst.userData.nonCollidable = true;
     snowSteps.forEach((st, idx) => {
-      _v3.set(st.x, st.y - 0.255, st.z);
+      _v3.set(st.x, st.y - 0.22, st.z);
       _q.setFromEuler(_e.set(0, st.yaw, 0));
-      _s.set(st.w * 0.92, 1.0, 1.0);
+      _s.set(st.w * 0.88, 1.0, 1.0);
       _m4.compose(_v3, _q, _s);
       sInst.setMatrixAt(idx, _m4);
     });
@@ -460,16 +469,25 @@ export function createSagarmathaTrekPeak(
   lintel.castShadow = true;
   archGroup.add(lintel);
 
-  const archRoof = new THREE.Mesh(
-    new THREE.ConeGeometry(3.8, 1.15, 4),
-    getCachedMaterial(null, 'trek-arch-slate-mat', () =>
-      new THREE.MeshStandardMaterial({ color: 0x3f4752, roughness: 0.8 }),
-    ),
+  const shingleMat = getCachedMaterial(null, 'trek-arch-slate-mat', () =>
+    new THREE.MeshStandardMaterial({ color: 0x5c3a28, roughness: 0.78 }),
   );
-  archRoof.rotation.y = Math.PI / 4;
-  archRoof.scale.set(1.2, 0.75, 0.42);
-  archRoof.position.set(0, 4.95, 0);
-  archGroup.add(archRoof);
+  const archBeam = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.18, 1.35), timberMat);
+  archBeam.position.set(0, 4.62, 0);
+  archRoofGroupAdd: {
+    const eaveF = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.14, 0.88), shingleMat);
+    eaveF.position.set(0, 4.86, 0.36);
+    eaveF.rotation.x = 0.36;
+    const eaveB = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.14, 0.88), shingleMat);
+    eaveB.position.set(0, 4.86, -0.36);
+    eaveB.rotation.x = -0.36;
+    const ridgeCap = new THREE.Mesh(new THREE.BoxGeometry(6.5, 0.18, 0.28), timberMat);
+    ridgeCap.position.set(0, 5.06, 0);
+    const finial = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.45, 8), brassMat);
+    finial.position.set(0, 5.36, 0);
+    archGroup.add(archBeam, eaveF, eaveB, ridgeCap, finial);
+    break archRoofGroupAdd;
+  }
 
   const archSignTex = getCachedTexture('trek-arch-sign-tex', () =>
     paintSignboardTexture('SAGARMATHA TREK', 'Gateway to the Nepal Himalayas · 216m Peak', '#182436', '#fbbf24'),
@@ -563,29 +581,14 @@ export function createSagarmathaTrekPeak(
   }
   z1Group.add(maniGroup);
 
-  // Chautara Stone Resting Platform + Spreading Pipal Tree + Bamboo Doko Baskets
+  // Chautara Stone Resting Platform + Botanical Pipal Tree + Woven Doko Porter Baskets
   const chautaraSpot = TREK_KEY_SPOTS.chautaraTree;
   const chautara = new THREE.Group();
   chautara.position.set(chautaraSpot.x, chautaraSpot.y, chautaraSpot.z);
-  const cTier1 = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.8, 0.65, 12), masonryMat);
-  cTier1.position.y = 0.32;
-  const cTier2 = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.9, 0.55, 12), masonryMat);
+  const cTier1 = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.9, 1.2, 12), masonryMat);
+  cTier1.position.y = 0.05;
+  const cTier2 = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.9, 0.65, 12), masonryMat);
   cTier2.position.y = 0.9;
-  const cTrunk = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.48, 3.8, 10), timberMat);
-  cTrunk.position.y = 2.8;
-  const canopyMat = getCachedMaterial(null, 'trek-pipal-leaf-mat', () =>
-    new THREE.MeshStandardMaterial({ color: 0x2e6b37, roughness: 0.82 }),
-  );
-  for (const [cx, cy, cz, cr] of [
-    [0, 5.2, 0, 2.3],
-    [-1.4, 4.7, 0.8, 1.6],
-    [1.3, 4.6, -0.7, 1.7],
-  ]) {
-    const leaf = new THREE.Mesh(new THREE.DodecahedronGeometry(cr, 1), canopyMat);
-    leaf.position.set(cx, cy, cz);
-    leaf.userData.nonCollidable = true;
-    chautara.add(leaf);
-  }
   // Woven Doko porter baskets resting on Chautara ledge
   for (const [bx, bz] of [
     [-1.65, 1.15],
@@ -596,98 +599,49 @@ export function createSagarmathaTrekPeak(
     doko.userData.nonCollidable = true;
     chautara.add(doko);
   }
-  chautara.add(cTier1, cTier2, cTrunk);
+  chautara.add(cTier1, cTier2);
   z1Group.add(chautara);
   group.add(z1Group);
 
   // ---------------------------------------------------------------------------
-  // 4. ZONE 2 (20–60m): Pines, Scarlet Lali Gurans Rhododendrons, Waterfall & Pool
+  // 4. ZONE 2 (20–60m): Botanical Himalayan Pines, Scarlet Lali Gurans, Waterfall & Pool
   // ---------------------------------------------------------------------------
   const z2Group = new THREE.Group();
-  const pineTrunkGeo = new THREE.CylinderGeometry(0.14, 0.24, 3.2, 7);
-  const pineConeGeo = new THREE.ConeGeometry(1.45, 3.8, 7);
-  const rhodoBloomGeo = new THREE.DodecahedronGeometry(0.75, 1);
-
-  const pineLeafMat = getCachedMaterial(null, 'trek-pine-leaf-mat', () =>
-    new THREE.MeshStandardMaterial({ color: 0x1e4a31, roughness: 0.86 }),
-  );
-  const rhodoMat = getCachedMaterial(null, 'trek-rhodo-mat', () =>
-    new THREE.MeshStandardMaterial({ color: 0xc82337, roughness: 0.72 }),
-  );
-
-  const treeCoords: Array<{ x: number; y: number; z: number; s: number; isRhodo: boolean }> = [];
-  for (let i = 14; i < 190; i += 5) {
+  const mountainFoliageSpots: MountainFoliagePlacement[] = [
+    {
+      x: chautaraSpot.x,
+      y: chautaraSpot.y + 1.15,
+      z: chautaraSpot.z,
+      scale: 1.38,
+      rotY: 0.45,
+      kind: 'pipal',
+    },
+  ];
+  for (let i = 10; i < 195; i += 4) {
     const s = TREK_SAMPLES[i];
-    if (!s || s.y > 68) break;
+    if (!s || s.y > 70) break;
     const side = i % 2 === 0 ? 1 : -1;
-    const offset = s.width * 0.8 + 2.8 + (i % 3) * 1.4;
+    const offset = s.width * 0.72 + 3.0 + (i % 3) * 1.65;
     const tx = s.x + s.nx * offset * side;
     const tz = s.z + s.nz * offset * side;
-    const ty = computeSagarmathaPeakVisualHeight(tx, tz);
-    treeCoords.push({
+    const yC = computeSagarmathaPeakVisualHeight(tx, tz);
+    const yPx = computeSagarmathaPeakVisualHeight(tx + 0.85, tz);
+    const yMx = computeSagarmathaPeakVisualHeight(tx - 0.85, tz);
+    const yPz = computeSagarmathaPeakVisualHeight(tx, tz + 0.85);
+    const yMz = computeSagarmathaPeakVisualHeight(tx, tz - 0.85);
+    const minY = Math.min(yC, yPx, yMx, yPz, yMz);
+    const maxY = Math.max(yC, yPx, yMx, yPz, yMz);
+    if (maxY - minY > 1.35) continue; // Keep off near-vertical cliffs
+    mountainFoliageSpots.push({
       x: tx,
-      y: ty,
+      y: minY,
       z: tz,
-      s: 0.8 + (i % 4) * 0.22,
-      isRhodo: i % 10 === 4,
+      scale: 0.86 + (i % 5) * 0.14,
+      rotY: ((i * 1.93) % (Math.PI * 2)),
+      kind: i % 9 === 1 || i % 9 === 5 ? 'rhodo' : 'deodar',
     });
   }
-
-  const pineList = treeCoords.filter((t) => !t.isRhodo);
-  const rhodoList = treeCoords.filter((t) => t.isRhodo);
-  if (pineList.length > 0) {
-    const pTrunkInst = new THREE.InstancedMesh(pineTrunkGeo, timberMat, pineList.length);
-    const pCrownInst = new THREE.InstancedMesh(pineConeGeo, pineLeafMat, pineList.length * 2);
-    pTrunkInst.userData.nonCollidable = true;
-    pCrownInst.userData.nonCollidable = true;
-    pineList.forEach((p, idx) => {
-      _v3.set(p.x, p.y + 1.5 * p.s, p.z);
-      _q.identity();
-      _s.setScalar(p.s);
-      _m4.compose(_v3, _q, _s);
-      pTrunkInst.setMatrixAt(idx, _m4);
-
-      _v3.set(p.x, p.y + 3.6 * p.s, p.z);
-      _s.set(p.s * 1.05, p.s * 1.1, p.s * 1.05);
-      _m4.compose(_v3, _q, _s);
-      pCrownInst.setMatrixAt(idx * 2, _m4);
-
-      _v3.set(p.x, p.y + 5.2 * p.s, p.z);
-      _s.set(p.s * 0.78, p.s * 0.9, p.s * 0.78);
-      _m4.compose(_v3, _q, _s);
-      pCrownInst.setMatrixAt(idx * 2 + 1, _m4);
-    });
-    pTrunkInst.instanceMatrix.needsUpdate = true;
-    pCrownInst.instanceMatrix.needsUpdate = true;
-    pTrunkInst.computeBoundingSphere();
-    pCrownInst.computeBoundingSphere();
-    z2Group.add(pTrunkInst, pCrownInst);
-  }
-  if (rhodoList.length > 0) {
-    const rTrunkInst = new THREE.InstancedMesh(pineTrunkGeo, timberMat, rhodoList.length);
-    const rBloomInst = new THREE.InstancedMesh(rhodoBloomGeo, rhodoMat, rhodoList.length * 3);
-    rTrunkInst.userData.nonCollidable = true;
-    rBloomInst.userData.nonCollidable = true;
-    rhodoList.forEach((p, idx) => {
-      _v3.set(p.x, p.y + 1.0 * p.s, p.z);
-      _q.identity();
-      _s.set(p.s * 0.85, p.s * 0.72, p.s * 0.85);
-      _m4.compose(_v3, _q, _s);
-      rTrunkInst.setMatrixAt(idx, _m4);
-
-      for (let b = 0; b < 3; b++) {
-        _v3.set(p.x + Math.cos(b * 2.1) * 0.65 * p.s, p.y + (2.0 + b * 0.35) * p.s, p.z + Math.sin(b * 2.1) * 0.65 * p.s);
-        _s.setScalar(p.s * (0.95 - b * 0.1));
-        _m4.compose(_v3, _q, _s);
-        rBloomInst.setMatrixAt(idx * 3 + b, _m4);
-      }
-    });
-    rTrunkInst.instanceMatrix.needsUpdate = true;
-    rBloomInst.instanceMatrix.needsUpdate = true;
-    rTrunkInst.computeBoundingSphere();
-    rBloomInst.computeBoundingSphere();
-    z2Group.add(rTrunkInst, rBloomInst);
-  }
+  z2Group.add(createMountainBotanicalFoliageGroup(textures, mountainFoliageSpots));
 
   // Animated Cascading Glacial Waterfall + Plunge Pool + Mist Spray
   const wf = TREK_KEY_SPOTS.waterfallCenter;
@@ -946,8 +900,9 @@ export function createSagarmathaTrekPeak(
   // ---------------------------------------------------------------------------
   const z5Group = new THREE.Group();
   const thPos = TREK_PLATEAUS.teahouse;
+  const lodgePos = TREK_KEY_SPOTS.teahouseLodge;
   const lodge = new THREE.Group();
-  lodge.position.set(49.0, thPos.y, -280.0);
+  lodge.position.set(lodgePos.x, thPos.y, lodgePos.z);
 
   const lodgeWalls = new THREE.Mesh(new THREE.BoxGeometry(9.2, 4.1, 6.2), masonryMat);
   lodgeWalls.position.y = 2.05;
@@ -1002,14 +957,14 @@ export function createSagarmathaTrekPeak(
   lodge.add(firewoodStack);
 
   const teahouseLight = new THREE.PointLight(0xffad42, 2.6, 22, 1.5);
-  teahouseLight.position.set(48, thPos.y + 3.0, -273);
+  teahouseLight.position.set(deckCenter.x, thPos.y + 3.0, deckCenter.z - 5.0);
   teahouseLight.userData = { warmFlicker: true, intensityScale: 1.0 };
   beaconLights.push(teahouseLight);
   z5Group.add(lodge, teahouseLight);
 
   // Cantilevered Wooden Viewing Terrace & Copper Kettle + Butter Tea Table + Steam
   const deckGroup = new THREE.Group();
-  deckGroup.position.set(48, thPos.y, -268);
+  deckGroup.position.set(deckCenter.x, thPos.y, deckCenter.z);
   const deckFloor = new THREE.Mesh(new THREE.BoxGeometry(15.0, 0.28, 7.0), timberMat);
   deckFloor.position.y = -0.14;
   deckFloor.receiveShadow = true;
@@ -1017,8 +972,8 @@ export function createSagarmathaTrekPeak(
 
   // Support stilts bracing cliff below deck
   for (const sx of [-6.4, 0, 6.4]) {
-    const stilt = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 7.2, 8), timberMat);
-    stilt.position.set(sx, -3.6, 3.1);
+    const stilt = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 8.8, 8), timberMat);
+    stilt.position.set(sx, -4.4, 3.1);
     deckGroup.add(stilt);
   }
   // Wooden railing along south terrace edge
@@ -1034,7 +989,7 @@ export function createSagarmathaTrekPeak(
   // Tea table with copper kettle & butter tea mugs
   const kt = TREK_KEY_SPOTS.teahouseKettle;
   const teaTable = new THREE.Group();
-  teaTable.position.set(kt.x - 48, 0, kt.z + 268);
+  teaTable.position.set(kt.x - deckCenter.x, 0, kt.z - deckCenter.z);
   const tTop = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.1, 1.1), timberMat);
   tTop.position.y = 0.78;
   const tBase = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.75, 0.75), timberMat);
@@ -1069,7 +1024,7 @@ export function createSagarmathaTrekPeak(
   // Brass Scenic Telescope on Tripod looking south over valley
   const telSpot = TREK_KEY_SPOTS.teahouseTelescope;
   const telescopeGroup = new THREE.Group();
-  telescopeGroup.position.set(telSpot.x - 48, 0, telSpot.z + 268);
+  telescopeGroup.position.set(telSpot.x - deckCenter.x, 0, telSpot.z - deckCenter.z);
   for (let l = 0; l < 3; l++) {
     const ang = (l / 3) * Math.PI * 2;
     const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.025, 1.35, 6), darkMetalMat);
@@ -1103,11 +1058,11 @@ export function createSagarmathaTrekPeak(
     }),
   );
   const seracCoords: Array<[number, number, number, number, number]> = [
-    [16, 168, -365, 3.8, 8.2],
-    [58, 171, -366, 3.2, 6.8],
-    [4, 184, -372, 4.2, 9.4],
-    [-12, 194, -370, 3.5, 7.6],
-    [10, 206, -342, 3.4, 6.6],
+    [112, 168, -598, 4.0, 8.8],
+    [84, 172, -586, 3.5, 7.4],
+    [76, 185, -608, 4.2, 9.6],
+    [52, 195, -602, 3.6, 8.2],
+    [38, 206, -622, 3.4, 7.0],
   ];
   for (const [sx, sy, sz, sr, sh] of seracCoords) {
     const serac = new THREE.Mesh(new THREE.ConeGeometry(sr, sh, 5), iceMat);

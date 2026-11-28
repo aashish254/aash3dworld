@@ -31,8 +31,9 @@ test('Sagarmatha Trek spline spans ~1,100m continuously across all 7 zones to 21
 
   const first = TREK_SAMPLES[0];
   const last = TREK_SAMPLES[TREK_SAMPLES.length - 1];
-  assert.equal(first.x, 6);
-  assert.equal(first.z, -144);
+  assert.equal(first.x, 8);
+  assert.equal(first.z, -328);
+  assert.ok(first.z <= -320, `Trailhead must sit well north of Pumdikot (-148), got ${first.z}`);
   assert.ok(Math.abs(first.y - 0.25) < 0.05);
   assert.equal(last.x, SAGARMATHA_PEAK_CENTER.x);
   assert.equal(last.z, SAGARMATHA_PEAK_CENTER.z);
@@ -78,7 +79,7 @@ test('Every waypoint, bridge span, and trek plateau is walkable with continuous 
   assert.equal(isWalkablePosition(TREK_CHECKPOINTS.summit.x, TREK_CHECKPOINTS.summit.z, 216), true);
 
   // Off-cliff lateral points outside narrow cliff ledge in Zone 4 must reject walkability
-  assert.equal(isTrekPositionWalkable(-96, -308, 110.5), false);
+  assert.equal(isTrekPositionWalkable(-138, -576, 110.5), false);
 });
 
 test('Visual peak heightfield reaches ~216m and sits flush beneath non-bridge trail segments', () => {
@@ -103,7 +104,7 @@ test('Telescope targets include all 5 major valley landmarks and high-altitude a
     assert.equal(ids.has(id), true, `Missing telescope target ${id}`);
   }
 
-  const summitAmb = computeHimalayaTrekAmbience(32, 216, -355);
+  const summitAmb = computeHimalayaTrekAmbience(TREK_CHECKPOINTS.summit.x, 216, TREK_CHECKPOINTS.summit.z);
   assert.equal(summitAmb.onMountain, true);
   assert.ok(summitAmb.windStrength > 0.9);
   assert.equal(summitAmb.zone?.id, 7);

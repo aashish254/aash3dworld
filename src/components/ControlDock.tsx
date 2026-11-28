@@ -95,7 +95,7 @@ export const ControlDock: React.FC<ControlDockProps> = ({
   return (
     <div
       className="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center pointer-events-none"
-      style={{ maxWidth: 'min(960px, 95vw)' }}
+      style={{ maxWidth: 'min(1080px, 96vw)' }}
     >
       {/* Collapse / Expand Tab */}
       <button
@@ -120,7 +120,7 @@ export const ControlDock: React.FC<ControlDockProps> = ({
 
       {!collapsed && (
         <div
-          className="pointer-events-auto w-full rounded-xl border border-slate-300/15 px-3 py-2.5 shadow-2xl flex flex-wrap items-center justify-center gap-x-4 gap-y-2"
+          className="pointer-events-auto w-full rounded-xl border border-slate-300/15 px-3 py-2 shadow-2xl flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5"
           style={{ backgroundColor: 'rgba(13, 20, 34, 0.92)' }}
         >
           {/* Time of Day Segmented Control */}

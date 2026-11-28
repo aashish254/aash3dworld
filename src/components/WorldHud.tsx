@@ -346,7 +346,7 @@ export const WorldHud: React.FC<WorldHudProps> = ({
       {/* Center-Bottom Contextual Interaction Prompt */}
       <div
         className={`flex flex-col items-center gap-2 transition-all ${
-          dockCollapsed ? 'mb-16' : showLumbiniPresets ? 'mb-56' : 'mb-44'
+          dockCollapsed ? 'mb-14' : showLumbiniPresets ? 'mb-64' : 'mb-52'
         }`}
       >
         {placementMode && (

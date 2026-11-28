@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { LANDMARKS } from '../data/portfolioData';
 import { createRectangularHipRoofGeometry } from './janakiMandirCraft';
-import { buildPeaceLantern } from './lumbiniShrines';
 import { ProceduralTextureSet } from './proceduralTextures';
 import {
   BRIDGE_BOUNDS,
@@ -11,7 +10,6 @@ import {
   LUMBINI_PEACE_CANAL,
   LUMBINI_SACRED_POND,
   OUTER_TEMPLE_ARTIFACT_SPOTS,
-  ROAD_LANTERN_COORDS,
   ROAD_PATHS,
   SPAWN_POSITION,
   TreeSpecies,
@@ -39,6 +37,7 @@ import {
 import { applyRealisticWaterShader } from './waterShader';
 import { getCachedMaterial, getCachedTexture, mergeStaticMeshesByMaterial } from './meshOptimization';
 import { createHimalayanAmphitheater } from './himalayaAmphitheater';
+import { SAGARMATHA_PEAK_CENTER, isInsideTrekMountainFootprint } from './himalayaTrekData';
 
 export const WORLD_HAZE_UNIFORMS = {
   uHazeColor: { value: new THREE.Color('#c9dfef') },
@@ -542,13 +541,13 @@ export function createMountainClouds(): MountainCloudController {
     isLow: boolean;
   }> = [];
 
-  // 360-degree gorge & mid-mountain cloud rings weaving around the valley
+  // 360-degree gorge & mid-mountain cloud rings weaving between Sagarmatha Peak & Great Himalaya wall
   for (let i = 0; i < 18; i++) {
     const isLow = i >= 10;
     const angle = (i / (isLow ? 8 : 10)) * Math.PI * 2 + (isLow ? 0.35 : 0.12);
-    const radius = isLow ? 510 + (i % 3) * 65 : 740 + (i % 4) * 75;
-    const baseY = isLow ? 34 + (i % 3) * 14 : 98 + (i % 4) * 24;
-    const scale = isLow ? 1.35 + (i % 2) * 0.35 : 1.75 + (i % 3) * 0.45;
+    const radius = isLow ? 740 + (i % 3) * 85 : 1040 + (i % 4) * 95;
+    const baseY = isLow ? 44 + (i % 3) * 16 : 112 + (i % 4) * 28;
+    const scale = isLow ? 1.55 + (i % 2) * 0.4 : 2.15 + (i % 3) * 0.55;
     const mat = isLow ? mistMat : cloudMat;
 
     const cluster = new THREE.Group();
@@ -585,12 +584,12 @@ export function createMountainClouds(): MountainCloudController {
     span: number;
   }> = [];
   const summitPlumeAnchors: Array<[number, number, number, number]> = [
-    [32, 217, -355, 0.9], // Flagship Sagarmatha Trek Peak summit
-    [40, 215, -358, 0.85],
-    [16, 362, -1085, 2.2], // Great Himalaya Sagarmatha spire
-    [-415, 294, -990, 1.9], // Machapuchare spire
-    [-210, 312, -1040, 2.0], // Ama Dablam spire
-    [290, 326, -1050, 2.0], // Lhotse massif
+    [SAGARMATHA_PEAK_CENTER.x, 218, SAGARMATHA_PEAK_CENTER.z, 0.95], // Flagship Sagarmatha Trek Peak summit
+    [SAGARMATHA_PEAK_CENTER.x - 8, 226, SAGARMATHA_PEAK_CENTER.z - 11, 0.9], // NW summit pinnacle horn
+    [-45, 480, -1545, 2.7], // Great Himalaya Sagarmatha spire
+    [-790, 420, -1240, 2.4], // Machapuchare twin spire
+    [-345, 442, -1440, 2.5], // Ama Dablam spire
+    [315, 456, -1505, 2.5], // Lhotse massif
   ];
   summitPlumeAnchors.forEach(([ax, ay, az, sc], idx) => {
     const plume = new THREE.Mesh(spindriftGeo, spindriftMat);
@@ -691,12 +690,12 @@ export function sampleTerrainMeshHeight(
  * across exposed river shingle/silt to sun-baked Tamil Nadu laterite loam (East).
  */
 export function createDioramaTerrain(textures: ProceduralTextureSet): THREE.Mesh {
-  textures.meadowMap.repeat.set(162, 162);
-  textures.meadowNormal.repeat.set(162, 162);
-  textures.meadowRough.repeat.set(162, 162);
+  textures.meadowMap.repeat.set(248, 248);
+  textures.meadowNormal.repeat.set(248, 248);
+  textures.meadowRough.repeat.set(248, 248);
 
-  const size = 1220;
-  const segs = 512;
+  const size = 1880;
+  const segs = 560;
   const geo = new THREE.PlaneGeometry(size, size, segs, segs);
   geo.rotateX(-Math.PI / 2);
   if (geo.attributes.uv) {
@@ -784,7 +783,7 @@ export function createDioramaTerrain(textures: ProceduralTextureSet): THREE.Mesh
           (x >= LUMBINI_PEACE_CANAL.minX - 1.4 && x <= LUMBINI_PEACE_CANAL.minX + 0.2)));
 
     const roadDist =
-      x > -470 && x < 240 && z > -118 && z < 405 ? minDistanceToRoadsFast(x, z, roadGrid) : 99;
+      x > -470 && x < 240 && z > -340 && z < 405 ? minDistanceToRoadsFast(x, z, roadGrid) : 99;
     roadDistCache[i] = roadDist;
 
     const underPashupatiAryaghat =
@@ -920,8 +919,8 @@ export function createDioramaTerrain(textures: ProceduralTextureSet): THREE.Mesh
     const riverCenterX = getRiverCenterX(z);
     const distRiver = Math.abs(x - riverCenterX);
     const eastBankBlend = THREE.MathUtils.smoothstep(x - riverCenterX, 4.5, 22.0);
-    const outerFoothillBlend = THREE.MathUtils.smoothstep(Math.hypot(x, z), 505, 585);
-    const northSlopeBlend = THREE.MathUtils.smoothstep(-z, 118, 195);
+    const outerFoothillBlend = THREE.MathUtils.smoothstep(Math.hypot(x, z), 515, 625);
+    const northSlopeBlend = THREE.MathUtils.smoothstep(-z, 310, 420);
     const distLake = Math.hypot(x - GLACIAL_LAKE.x, z - GLACIAL_LAKE.z);
 
     // Compute per-vertex surface mix: [grass, pebble, rock]
@@ -1313,6 +1312,9 @@ export function createInstancedGrassField(terrainMesh?: THREE.Mesh): AnimatedGra
       if (Math.hypot(px - pl.x, pz - pl.z) < pl.r) {
         return { excluded: true, roadD: 99, distRiver };
       }
+    }
+    if (isInsideTrekMountainFootprint(px, pz)) {
+      return { excluded: true, roadD: 99, distRiver };
     }
     const roadD = minDistanceToRoadsFast(px, pz, roadGrid);
     if (roadD < roadClearDist) return { excluded: true, roadD, distRiver };
@@ -2126,107 +2128,18 @@ export function createCurbedRoads(
   lanternGroup.userData.snapCategory = 'lantern-root';
   group.add(lanternGroup);
 
-  const lanternCoords = ROAD_LANTERN_COORDS;
   const lanternStoneMat = getCachedMaterial(textures, 'road-lantern-stone', () =>
     new THREE.MeshStandardMaterial({
-    map: textures.cobbleMap,
-    normalMap: textures.cobbleNormal,
-    normalScale: new THREE.Vector2(0.7, 0.7),
-    roughnessMap: textures.cobbleRough,
-    aoMap: textures.cobbleAo,
-    aoMapIntensity: 0.86,
-    color: 0x94938c,
-    roughness: 1.0,
-  }),
-  );
-  const lanternBronzeMat = getCachedMaterial(textures, 'road-lantern-bronze', () =>
-    new THREE.MeshStandardMaterial({
-      color: 0x8c6427,
-      roughness: 0.34,
-      metalness: 0.84,
+      map: textures.cobbleMap,
+      normalMap: textures.cobbleNormal,
+      normalScale: new THREE.Vector2(0.7, 0.7),
+      roughnessMap: textures.cobbleRough,
+      aoMap: textures.cobbleAo,
+      aoMapIntensity: 0.86,
+      color: 0x94938c,
+      roughness: 1.0,
     }),
   );
-  const lanternGlowMat = getCachedMaterial(textures, 'road-lantern-glow', () =>
-    new THREE.MeshStandardMaterial({
-      color: 0xffdf9e,
-      emissive: 0xe69832,
-      emissiveIntensity: 2.2,
-      roughness: 0.25,
-    }),
-  );
-
-  const lanternShaftGeo = new THREE.LatheGeometry(
-    [
-      new THREE.Vector2(0.0, 0.0),
-      new THREE.Vector2(0.22, 0.0),
-      new THREE.Vector2(0.23, 0.08),
-      new THREE.Vector2(0.16, 0.16),
-      new THREE.Vector2(0.18, 0.34),
-      new THREE.Vector2(0.12, 0.56),
-      new THREE.Vector2(0.15, 0.86),
-      new THREE.Vector2(0.11, 1.18),
-      new THREE.Vector2(0.17, 1.34),
-      new THREE.Vector2(0.22, 1.44),
-      new THREE.Vector2(0.0, 1.44),
-    ],
-    18,
-  );
-  const lanternFinialGeo = new THREE.LatheGeometry(
-    [
-      new THREE.Vector2(0.0, 0.0),
-      new THREE.Vector2(0.1, 0.0),
-      new THREE.Vector2(0.11, 0.04),
-      new THREE.Vector2(0.05, 0.08),
-      new THREE.Vector2(0.08, 0.15),
-      new THREE.Vector2(0.04, 0.22),
-      new THREE.Vector2(0.02, 0.28),
-      new THREE.Vector2(0.0, 0.34),
-    ],
-    14,
-  );
-  const lanternEaveGeo = new THREE.LatheGeometry(
-    [
-      new THREE.Vector2(0.0, 0.34),
-      new THREE.Vector2(0.16, 0.24),
-      new THREE.Vector2(0.32, 0.12),
-      new THREE.Vector2(0.46, 0.03),
-      new THREE.Vector2(0.42, 0.0),
-      new THREE.Vector2(0.0, 0.0),
-    ],
-    8,
-  );
-
-  lanternCoords.forEach(([lx, lz]) => {
-    const ly = isOnLumbiniBridgeAbutmentPier(lx, lz)
-      ? 0.34
-      : sampleTerrainMeshHeight(terrainMesh, lx, lz);
-    const post = new THREE.Group();
-    post.position.set(lx, ly, lz);
-    post.userData.snapCategory = 'lantern';
-    post.userData.groundEmbed = 0.44;
-    post.userData.lockXZ = true;
-
-    const footing = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.46, 0.76), lanternStoneMat);
-    footing.position.y = -0.22;
-    footing.receiveShadow = true;
-    const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.14, 0.74), lanternStoneMat);
-    plinth.position.y = 0.08;
-    plinth.castShadow = true;
-    plinth.receiveShadow = true;
-    const detailedLantern = buildPeaceLantern(lanternStoneMat, lanternBronzeMat, lanternGlowMat);
-    detailedLantern.position.y = 0.15;
-    post.add(footing, plinth, detailedLantern);
-
-    const ptLight = new THREE.PointLight(0xffb54d, 1.85, 19, 1.6);
-    ptLight.position.set(0, 2.02, 0);
-    ptLight.userData.intensityScale = 1.28;
-    ptLight.userData.flickerAmp = 0.08;
-    ptLight.userData.flickerPhase = lx * 0.37 + lz * 0.51;
-    ptLight.userData.warmFlicker = true;
-    post.add(ptLight);
-    lanternLights.push(ptLight);
-    lanternGroup.add(post);
-  });
 
   // Carved Stone Directional Mileposts along Southern Perimeter Boulevard & Pashupati West Avenue
   const milepostSpecs: Array<{ x: number; z: number; rotY: number; lines: string[] }> = [
@@ -2923,6 +2836,143 @@ export function createInstancedFoliage(
   };
 }
 
+export interface MountainFoliagePlacement {
+  x: number;
+  y: number;
+  z: number;
+  scale: number;
+  rotY: number;
+  kind: 'deodar' | 'rhodo' | 'pipal';
+}
+
+/**
+ * Builds crisp, organic multi-card botanical Himalayan pines, blooming Lali Gurans rhododendrons,
+ * and Pipal trees anchored flush into mountain slopes (zero primitive cone/sphere lollipops).
+ */
+export function createMountainBotanicalFoliageGroup(
+  textures: ProceduralTextureSet,
+  placements: MountainFoliagePlacement[],
+): THREE.Group {
+  const group = new THREE.Group();
+  const rootAnchor = -0.82;
+
+  const barkMat = getCachedMaterial(textures, 'trek-botanical-bark-mat', () =>
+    new THREE.MeshStandardMaterial({
+      map: textures.barkMap,
+      normalMap: textures.barkNormal,
+      normalScale: new THREE.Vector2(1.0, 1.0),
+      color: 0xffffff,
+      roughness: 0.92,
+    }),
+  );
+
+  const coniferTrunkGeo = makeBranchSkeletonGeo([
+    { pts: [[0, rootAnchor, 0], [0.01, 0.1, 0], [0.03, 2.1, -0.02], [-0.02, 4.3, 0.02], [0, 5.5, 0]], rStart: 0.25, rEnd: 0.04 },
+    { pts: [[0, 1.85, 0], [-0.85, 1.72, 0.25]], rStart: 0.065, rEnd: 0.02 },
+    { pts: [[0, 2.15, 0], [0.82, 2.02, -0.25]], rStart: 0.065, rEnd: 0.02 },
+    { pts: [[0, 2.65, 0], [0.18, 2.52, 0.72]], rStart: 0.055, rEnd: 0.02 },
+    { pts: [[0, 3.15, 0], [-0.22, 3.02, -0.68]], rStart: 0.05, rEnd: 0.02 },
+  ]);
+  const wideTrunkGeo = makeBranchSkeletonGeo([
+    { pts: [[0, rootAnchor, 0], [0.02, 0.1, 0.01], [0.06, 1.05, 0.03], [-0.04, 2.05, -0.02]], rStart: 0.26, rEnd: 0.13 },
+    { pts: [[-0.02, 1.75, 0], [-0.62, 2.38, 0.38], [-1.24, 2.75, 0.65]], rStart: 0.12, rEnd: 0.045 },
+    { pts: [[0.02, 1.82, -0.02], [0.68, 2.45, -0.35], [1.28, 2.84, -0.62]], rStart: 0.12, rEnd: 0.045 },
+    { pts: [[-0.03, 1.9, 0.02], [-0.42, 2.52, -0.68], [-0.76, 2.95, -1.16]], rStart: 0.11, rEnd: 0.04 },
+    { pts: [[0.01, 1.95, 0.04], [0.46, 2.58, 0.66], [0.82, 3.05, 1.1]], rStart: 0.11, rEnd: 0.04 },
+  ]);
+
+  const deodarCrownGeo = makeBotanicalCanopySprayGeo([
+    { x: -0.75, y: 1.95, z: 0.55, w: 1.85, h: 1.25, rx: -1.15, ry: 0.5, rz: 0.12, arch: 0.24 },
+    { x: 0.78, y: 1.98, z: -0.52, w: 1.85, h: 1.25, rx: 1.15, ry: 0.6, rz: -0.12, arch: 0.24 },
+    { x: -0.52, y: 2.02, z: -0.78, w: 1.8, h: 1.25, rx: 1.18, ry: 2.1, rz: 0.08, arch: 0.24 },
+    { x: 0.55, y: 2.05, z: 0.75, w: 1.8, h: 1.25, rx: -1.18, ry: -0.8, rz: -0.08, arch: 0.24 },
+    { x: -0.55, y: 2.95, z: 0.42, w: 1.5, h: 1.1, rx: -1.1, ry: 0.9, rz: 0.1, arch: 0.22 },
+    { x: 0.58, y: 3.0, z: -0.42, w: 1.5, h: 1.1, rx: 1.1, ry: 0.3, rz: -0.1, arch: 0.22 },
+    { x: 0.0, y: 3.85, z: 0.0, w: 1.45, h: 1.15, rx: -1.05, ry: 1.5, rz: 0.05, arch: 0.2 },
+    { x: 0.0, y: 4.75, z: 0.0, w: 1.05, h: 1.1, rx: 0.3, ry: 0.4, rz: 0.0, arch: 0.18 },
+    { x: 0.0, y: 5.35, z: 0.0, w: 0.72, h: 0.9, rx: 0.1, ry: 1.2, rz: 0.0, arch: 0.14 },
+  ]);
+  const wideCrownGeo = makeBotanicalCanopySprayGeo([
+    { x: 0, y: 3.35, z: 0, w: 2.35, h: 2.05, rx: 0.22, ry: 0.15, rz: 0.05, arch: 0.45 },
+    { x: -1.15, y: 2.75, z: 0.58, w: 1.95, h: 1.75, rx: 0.35, ry: 0.7, rz: 0.14, arch: 0.38 },
+    { x: 1.22, y: 2.85, z: -0.52, w: 1.95, h: 1.75, rx: 0.32, ry: -0.6, rz: -0.12, arch: 0.38 },
+    { x: -0.72, y: 2.95, z: -1.08, w: 1.85, h: 1.7, rx: -0.3, ry: 0.4, rz: 0.1, arch: 0.35 },
+    { x: 0.78, y: 3.02, z: 1.02, w: 1.85, h: 1.7, rx: 0.32, ry: -0.35, rz: -0.08, arch: 0.35 },
+    { x: -0.45, y: 3.55, z: 0.32, w: 1.65, h: 1.5, rx: 0.18, ry: 1.1, rz: 0.04, arch: 0.3 },
+    { x: 0.48, y: 3.62, z: -0.28, w: 1.65, h: 1.5, rx: -0.2, ry: 2.1, rz: -0.04, arch: 0.3 },
+  ]);
+
+  const specs = {
+    deodar: {
+      trunkGeo: coniferTrunkGeo,
+      canopyGeo: deodarCrownGeo,
+      tex: textures.pineNeedlesMap,
+      palette: [0x4c6e4b, 0x426141, 0x577a54, 0x3b573b],
+    },
+    rhodo: {
+      trunkGeo: wideTrunkGeo,
+      canopyGeo: wideCrownGeo,
+      tex: textures.gulmoharBloomMap,
+      palette: [0xba2544, 0xcf3255, 0xa31b38, 0xd64566],
+    },
+    pipal: {
+      trunkGeo: wideTrunkGeo,
+      canopyGeo: wideCrownGeo,
+      tex: textures.broadleafFoliageMap,
+      palette: [0x58873d, 0x669647, 0x4b7733, 0x72a150],
+    },
+  } as const;
+
+  const mat4 = new THREE.Matrix4();
+  const pos = new THREE.Vector3();
+  const quat = new THREE.Quaternion();
+  const sc = new THREE.Vector3();
+  const eul = new THREE.Euler();
+  const col = new THREE.Color();
+
+  (['deodar', 'rhodo', 'pipal'] as const).forEach((kind) => {
+    const items = placements.filter((p) => p.kind === kind);
+    if (items.length === 0) return;
+    const cfg = specs[kind];
+    const canopyMat = getCachedMaterial(textures, `trek-botanical-${kind}-mat`, () =>
+      new THREE.MeshStandardMaterial({
+        map: cfg.tex,
+        alphaTest: 0.34,
+        color: 0xffffff,
+        roughness: 0.78,
+        metalness: 0.01,
+        side: THREE.DoubleSide,
+      }),
+    );
+    const mTrunks = new THREE.InstancedMesh(cfg.trunkGeo, barkMat, items.length);
+    const mCanopy = new THREE.InstancedMesh(cfg.canopyGeo, canopyMat, items.length);
+    mTrunks.userData.nonCollidable = true;
+    mCanopy.userData.nonCollidable = true;
+
+    items.forEach((p, idx) => {
+      pos.set(p.x, p.y - 0.18, p.z);
+      quat.setFromEuler(eul.set(0, p.rotY, 0));
+      sc.setScalar(p.scale);
+      mat4.compose(pos, quat, sc);
+      mTrunks.setMatrixAt(idx, mat4);
+      mCanopy.setMatrixAt(idx, mat4);
+      col.setHex(cfg.palette[idx % cfg.palette.length]);
+      mCanopy.setColorAt(idx, col);
+    });
+
+    [mTrunks, mCanopy].forEach((m) => {
+      m.castShadow = true;
+      m.receiveShadow = true;
+      m.instanceMatrix.needsUpdate = true;
+      if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      m.computeBoundingSphere();
+      group.add(m);
+    });
+  });
+
+  return group;
+}
+
 
 /**
  * Fewa / Tilicho Turquoise Glacial Lake, Cliff Waterfall, Tal Barahi Island Mini-Pagoda
@@ -3185,12 +3235,6 @@ export function createLumbiniPeaceParkland(
     emissive: 0x5c3e08,
     emissiveIntensity: 0.22,
   });
-  const lanternGlowMat = new THREE.MeshStandardMaterial({
-    color: 0xffdf9e,
-    emissive: 0xffaa38,
-    emissiveIntensity: 1.35,
-    roughness: 0.24,
-  });
 
   // 1. Reflective Peace Canal Water Plane
   const canalGeo = new THREE.PlaneGeometry(canalWidthX + 0.4, canalSpanZ + 0.4, 20, 64);
@@ -3408,36 +3452,13 @@ export function createLumbiniPeaceParkland(
     canalPier.receiveShadow = true;
     bridgeGroup.add(canalPier);
   }
-  // Flush bridge stone abutments (top 0.34m < 0.35m walk) & 4 Maitri Peace Lanterns on offset piers clear of handrails
+  // Flush bridge stone abutments (top 0.34m < 0.35m walk)
   for (const bxEnd of [bMin + 0.45, bMax - 0.45]) {
     const abutment = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.32, 5.5), chunarStoneMat);
     abutment.position.set(bxEnd, -0.32, bZ);
     abutment.castShadow = true;
     abutment.receiveShadow = true;
     bridgeGroup.add(abutment);
-
-    for (const side of [-1, 1]) {
-      const lanternZ = bZ + side * 3.18; // 0.76m outside handrail at bZ ± 2.42
-      const pierBase = new THREE.Mesh(new THREE.BoxGeometry(1.16, 1.24, 1.16), chunarStoneMat);
-      pierBase.position.set(bxEnd, -0.26, lanternZ);
-      pierBase.castShadow = true;
-      pierBase.receiveShadow = true;
-      const pierCap = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.12, 1.24), chunarStoneMat);
-      pierCap.position.set(bxEnd, 0.33, lanternZ);
-      bridgeGroup.add(pierBase, pierCap);
-
-      const lantern = buildPeaceLantern(chunarStoneMat, bronzeMat, lanternGlowMat);
-      lantern.position.set(bxEnd, 0.39, lanternZ);
-      bridgeGroup.add(lantern);
-      const pLight = new THREE.PointLight(0xffb85c, 1.35, 19, 1.65);
-      pLight.position.set(0, 1.65, 0);
-      pLight.userData.intensityScale = 1.05;
-      pLight.userData.flickerAmp = 0.08;
-      pLight.userData.flickerPhase = bxEnd * 0.2 + side;
-      pLight.userData.warmFlicker = true;
-      lantern.add(pLight);
-      beaconLights.push(pLight);
-    }
   }
   group.add(bridgeGroup);
   mergeStaticMeshesByMaterial(group, { preserveCustomShaderMaterials: true });

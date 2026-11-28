@@ -214,13 +214,8 @@ test('Janaki Mandir front staircase, Simha Dwar gateway arch, and inner Prangan 
   assert.equal(isWalkablePosition(jx + 5.5, jz - 29.0), false, 'North-East Tulsi shrine blocks pass-through');
   assert.equal(isWalkablePosition(jx - 42.5, jz - 16.5), false, 'NW raised garden lawn bed blocks pass-through');
 
-  // Symmetric road lanterns flank both sides of South and East Chowk gates
-  const hasCoord = (cx: number, cz: number) =>
-    ROAD_LANTERN_COORDS.some(([lx, lz]) => Math.hypot(lx - cx, lz - cz) < 0.05);
-  assert.equal(hasCoord(-88.2, 154.5), true, 'South Gate East road lantern present');
-  assert.equal(hasCoord(-95.8, 154.5), true, 'South Gate West road lantern present');
-  assert.equal(hasCoord(-48.5, 132.2), true, 'East Gate South road lantern present');
-  assert.equal(hasCoord(-48.5, 124.8), true, 'East Gate North road lantern present');
+  // Roadside Peace Lanterns are removed
+  assert.equal(ROAD_LANTERN_COORDS.length, 0);
 });
 
 test('suspension bridge connects Kathmandu west bank to VIT Vellore east bank', () => {
@@ -453,9 +448,9 @@ test('world obstacles prevent walking through trees, boulders, lanterns, kiosks,
   assert.equal(isWalkablePosition(-1.5, -1.2), false, 'Spawn name monument blocks pass-through');
   assert.equal(isWalkablePosition(5.15, 3.2), false, 'Spawn valley kiosk blocks pass-through');
 
-  // Road lanterns & sample trees/boulders block pass-through
-  const [lx, lz] = ROAD_LANTERN_COORDS[0];
-  assert.equal(isWalkablePosition(lx, lz), false, 'Road stone lantern post blocks pass-through');
+  // Former road lantern coordinates are unobstructed while trees/boulders still block pass-through
+  assert.equal(ROAD_LANTERN_COORDS.length, 0);
+  assert.equal(isWalkablePosition(-8, 0), true, 'Former road lantern coordinate is clear and walkable');
   const firstTree = getWorldTreeSpots()[0];
   assert.equal(isWalkablePosition(firstTree.x, firstTree.z), false, 'World tree trunk blocks pass-through');
   const firstRock = getWorldBoulderSpots()[0];
@@ -877,13 +872,10 @@ test('Janaki exterior urns parent foliage rigidly and roadside lanterns use deep
   roads.group.traverse((o) => {
     if (o.userData?.snapCategory === 'lantern') {
       roadLanternCount++;
-      assert.equal(o.userData.lockXZ, true);
-      assert.ok((o.userData.groundEmbed ?? 0) >= 0.44);
-      const bb = new THREE.Box3().setFromObject(o);
-      assert.ok(bb.min.y - o.position.y <= -0.44, 'Roadside lantern footing should extend >= 0.44m below pivot');
     }
   });
-  assert.ok(roadLanternCount >= 18);
+  assert.equal(roadLanternCount, 0);
+  assert.equal(roads.lanternLights.length, 0);
 
   const janaki = createJanakiMandir(mockTextures);
   let exteriorUrnCount = 0;
@@ -1148,7 +1140,7 @@ test('Expanded Lumbini Western Peace Canal, Maitri Peace Bridge, Parkland Loop, 
   );
 
   const parkland = createLumbiniPeaceParkland(mockTextures);
-  assert.equal(parkland.beaconLights.length, 4, 'Expected exactly the 4 Maitri Peace Bridge beacon lights (zero Stupa light)');
+  assert.equal(parkland.beaconLights.length, 0, 'Expected zero Maitri Peace Bridge Peace Lantern lights after lamp removal');
   let stupaFlags = 0;
   parkland.group.traverse((o) => {
     if (typeof o.userData?.prayerFlagMode === 'string') {
@@ -2671,11 +2663,11 @@ test('Unified Lumbini complex perimeter fence encloses Temple + Sacred Lake + Pe
     assert.ok(sampleTerrainMeshHeight(terrainMesh, ax, az) <= 0.16, `${label} terrain must stay depressed below brick pavers`);
   }
 
-  // 2. Unified perimeter fence & all 18 Peace Garden stone lanterns present in built Lumbini group
+  // 2. Unified perimeter fence present & Peace Garden stone lanterns removed cleanly
   const built = createLumbiniBuddha(mockTextures, true);
   assert.ok(
-    built.beaconLights.length >= 26,
-    `Expected all 18 Peace Garden lanterns + shrine lights in beaconLights (>= 26), got ${built.beaconLights.length}`,
+    built.beaconLights.length >= 8,
+    `Expected shrine & monument lights in beaconLights (>= 8), got ${built.beaconLights.length}`,
   );
   let hasFence = false;
   built.group.traverse((o) => {
@@ -2683,13 +2675,9 @@ test('Unified Lumbini complex perimeter fence encloses Temple + Sacred Lake + Pe
   });
   assert.equal(hasFence, true, 'Expected unified lumbini-complex-perimeter-fence in Lumbini complex');
 
-  // 3. Every roadside Peace Lantern carries a pooled warm PointLight (zero unlit lanterns!)
+  // 3. Roadside Peace Lanterns removed cleanly (zero lantern lights)
   const roads = createCurbedRoads(mockTextures, terrainMesh);
-  assert.equal(
-    roads.lanternLights.length,
-    ROAD_LANTERN_COORDS.length,
-    `Expected every roadside lantern (${ROAD_LANTERN_COORDS.length}) to have an active PointLight, got ${roads.lanternLights.length}`,
-  );
+  assert.equal(roads.lanternLights.length, 0, 'Expected zero roadside Peace Lantern lights');
 
   // 4. Peace Lantern flame core uses bright HDR emissive MeshStandardMaterial (not flat white MeshBasicMaterial)
   const stdMat = new THREE.MeshStandardMaterial({ color: 0xffffff });

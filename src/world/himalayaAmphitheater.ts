@@ -27,7 +27,7 @@ export function applyHimalayanTerrainShader(
 ): void {
   const isAmphitheater = Boolean(opts.isAmphitheater);
   mat.customProgramCacheKey = () =>
-    isAmphitheater ? 'himalaya-triplanar-amphitheater-v1' : 'himalaya-triplanar-peak-v1';
+    isAmphitheater ? 'himalaya-triplanar-amphitheater-v7' : 'himalaya-triplanar-peak-v7';
 
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uHazeColor = WORLD_HAZE_UNIFORMS.uHazeColor;
@@ -139,13 +139,13 @@ export function applyHimalayanTerrainShader(
 
            float h = wp.y;
            float slopeY = clamp(wN.y, 0.0, 1.0);
-           // 42 deg slope threshold: cos(42 deg) = 0.7431
-           float isCliff = 1.0 - smoothstep(0.60, 0.76, slopeY);
+           // Steep cliff threshold: cos(44 deg) = 0.719
+           float isCliff = 1.0 - smoothstep(0.56, 0.75, slopeY);
            float macroNoise = himFbm2(wp.xz * 0.022);
            float microNoise = himFbm2(wp.xz * 0.19 + vec2(11.3, 4.7));
 
            // Tri-planar textures
-           float rockScale = uIsAmphitheater > 0.5 ? 0.014 : 0.048;
+           float rockScale = uIsAmphitheater > 0.5 ? 0.011 : 0.044;
            vec3 grassAlb = sampleTriplanar(uGrassMap, wp, wPow, 0.085).rgb;
            vec3 pebAlb = sampleTriplanar(uPebbleMap, wp, wPow, 0.075).rgb;
            vec3 rockAlb = sampleTriplanar(uRockMap, wp, wPow, rockScale).rgb;
@@ -154,73 +154,101 @@ export function applyHimalayanTerrainShader(
            float rockA = sampleTriplanar(uRockAo, wp, wPow, rockScale).r;
 
            // 1. Valley Meadow (0-25m)
-           float valleyW = 1.0 - smoothstep(18.0, 32.0, h);
-           vec3 meadowCol = grassAlb * mix(vec3(0.76, 0.88, 0.62), vec3(0.92, 0.96, 0.72), macroNoise);
+           float valleyW = 1.0 - smoothstep(16.0, 30.0, h);
+           vec3 meadowCol = grassAlb * mix(vec3(0.72, 0.86, 0.58), vec3(0.88, 0.94, 0.68), macroNoise);
 
-           // 2. Sub-Alpine Forest Zone (25-85m): pine humus, rhododendron moss & Nepali Khet/Bari terraces
-           float forestW = smoothstep(18.0, 32.0, h) * (1.0 - smoothstep(74.0, 94.0, h));
+           // 2. Sub-Alpine Forest Zone (25-82m): deep pine humus, dark rhododendron foliage & terraced foothills
+           float forestW = smoothstep(16.0, 30.0, h) * (1.0 - smoothstep(66.0, 88.0, h));
            float terraceStep = smoothstep(0.35, 0.65, fract(h * 0.42 + macroNoise * 0.35));
-           vec3 forestCol = mix(grassAlb * vec3(0.34, 0.44, 0.28), pebAlb * vec3(0.45, 0.39, 0.30), 0.38 + terraceStep * 0.22);
-           // Stepped agricultural Khet terraces glow warm chartreuse-olive in amphitheater foothills
-           if (uIsAmphitheater > 0.5 && h < 72.0) {
+           vec3 forestCol = mix(grassAlb * vec3(0.28, 0.39, 0.24), pebAlb * vec3(0.38, 0.35, 0.30), 0.36 + terraceStep * 0.20);
+           if (uIsAmphitheater > 0.5 && h < 70.0) {
              float terraceBand = smoothstep(0.74, 0.96, sin(h * 2.15 + macroNoise * 3.0) * 0.5 + 0.5);
-             forestCol = mix(forestCol, grassAlb * vec3(0.58, 0.66, 0.34), terraceBand * 0.48 * (1.0 - isCliff));
+             forestCol = mix(forestCol, grassAlb * vec3(0.50, 0.60, 0.32), terraceBand * 0.44 * (1.0 - isCliff));
            }
 
-           // 3. Stratified Himalayan Granite Cliffs (dark gneiss + warm ochre Yellow Band strata + vertical fractures)
-           float strataWave = sin(h * 0.46 + wp.x * 0.025 + macroNoise * 3.8) * 0.5 + 0.5;
-           float fracture = smoothstep(0.62, 0.92, sin(wp.x * 0.52 + wp.z * 0.48 + microNoise * 4.2) * 0.5 + 0.5);
-           vec3 darkGranite = rockAlb * vec3(0.30, 0.32, 0.36);
-           vec3 ochreBand = rockAlb * vec3(0.64, 0.50, 0.36);
-           vec3 cliffCol = mix(darkGranite, ochreBand, smoothstep(0.35, 0.78, strataWave) * 0.55);
-           cliffCol *= mix(0.68, 1.06, 1.0 - fracture * 0.42);
-           cliffCol *= mix(0.75, 1.10, rockA);
+           // 3. Dark Slate-Charcoal Everest Granite & Pale Limestone Yellow-Band Strata
+           float strataWarp = himFbm2(wp.xz * 0.009) * 3.8 + wp.z * 0.012;
+           float strataWave = sin(h * 0.34 + wp.x * 0.024 + strataWarp) * 0.5 + 0.5;
+           float fracture = smoothstep(0.54, 0.90, sin(wp.x * 0.44 + wp.z * 0.41 + microNoise * 4.4) * 0.5 + 0.5);
+           vec3 darkGranite = rockAlb * vec3(0.085, 0.11, 0.16);
+           vec3 ochreBand = rockAlb * vec3(0.36, 0.38, 0.42);
+           vec3 cliffCol = mix(darkGranite, ochreBand, smoothstep(0.45, 0.85, strataWave) * 0.38);
+           cliffCol *= mix(0.58, 1.12, 1.0 - fracture * 0.46);
+           cliffCol *= mix(0.72, 1.12, rockA);
 
-           // Alpine talus rock transition (75m-98m)
-           float alpineRockW = smoothstep(74.0, 96.0, h);
-           vec3 baseGround = meadowCol * valleyW + forestCol * forestW + cliffCol * 0.85 * alpineRockW;
+           // Alpine talus rock transition (68m-92m)
+           float alpineRockW = smoothstep(64.0, 88.0, h);
+           vec3 baseGround = meadowCol * valleyW + forestCol * forestW + cliffCol * 0.88 * alpineRockW;
            float groundNorm = max(valleyW + forestW + alpineRockW, 0.001);
            baseGround /= groundNorm;
 
            // Blend steep walls cleanly onto stratified granite
-           vec3 rockBlended = mix(baseGround, cliffCol, clamp(isCliff + alpineRockW * 0.45, 0.0, 1.0));
+           vec3 rockBlended = mix(baseGround, cliffCol, clamp(isCliff + alpineRockW * 0.68, 0.0, 1.0));
 
-           // 4. Alpine & Snow Zone (> 85m on slopes <= 42 deg; zero snow on sheer vertical walls!)
-           float altSnowThresh = uIsAmphitheater > 0.5 ? 88.0 : 85.0;
-           float altSnow = smoothstep(altSnowThresh - 6.0, altSnowThresh + 18.0, h + (macroNoise - 0.5) * 14.0);
-           float slopeRetention = smoothstep(0.71, 0.84, slopeY); // Strictly zero above 42 deg!
-           float couloirSnow = smoothstep(0.45, 0.85, macroNoise) * smoothstep(0.54, 0.72, slopeY) * 0.38;
-           float frostLift = uSnowFrost * smoothstep(0.55, 0.82, slopeY) * smoothstep(14.0, 48.0, h) * 0.65;
-           float snowMask = clamp(max(altSnow * slopeRetention, max(vHimSnowAttr * slopeRetention, couloirSnow * altSnow)) + frostLift, 0.0, 1.0);
-           snowMask *= smoothstep(0.64, 0.75, slopeY);
+           // 4. Alpine & Snow Zone: Dark-granite Everest faces with broken snow couloirs, fractured strata ledges, & Western Cwm glacier
+           float ridgeRib = smoothstep(0.46, 0.80, himFbm2(wp.xz * 0.052 + vec2(0.0, h * 0.014)));
+           float snowMask = 0.0;
+           if (uIsAmphitheater > 0.5) {
+             float altSnow = smoothstep(88.0, 152.0, h + (macroNoise - 0.5) * 28.0);
+             float slopeRetention = smoothstep(0.50, 0.74, slopeY);
+             float couloirSnow = ridgeRib * smoothstep(0.36, 0.64, slopeY) * smoothstep(95.0, 165.0, h) * 0.86;
+             snowMask = clamp(max(altSnow * slopeRetention, couloirSnow), 0.0, 1.0);
+           } else {
+             // Everest flagship: fractured charcoal-granite SW face broken by vertical couloir gullies, diagonal ribs, & fine snow ledges
+             float rockBreak = himFbm2(wp.xz * 0.042 + vec2(h * 0.018, -h * 0.012));
+             float fineWarp = himFbm2(wp.xz * 0.095) * 4.5;
+             float tiltH = h + (wp.x - 24.0) * 0.14 + fineWarp;
+             float strataSnow = smoothstep(0.56, 0.88, sin(tiltH * 0.74) * 0.5 + 0.5)
+               * smoothstep(0.32, 0.66, rockBreak)
+               * smoothstep(0.34, 0.64, slopeY)
+               * smoothstep(104.0, 148.0, h);
+             // Diagonal gullies radiating down the SW & W flanks
+             float diagCouloir = smoothstep(0.52, 0.82, himFbm2(vec2((wp.x - 24.0) * 0.055 + h * 0.016, (wp.z + 618.0) * 0.055)))
+               * smoothstep(0.42, 0.70, slopeY)
+               * smoothstep(94.0, 146.0, h);
+             // Bold dark central SW granite pillar rising toward the apex
+             float swPillar = exp(-pow((wp.x - 26.0) / 34.0, 2.0)) * smoothstep(-620.0, -520.0, wp.z) * smoothstep(108.0, 145.0, h) * (1.0 - smoothstep(196.0, 214.0, h));
+             // Thick glacier snow strictly in lower-left Western Cwm / Nuptse fluted wall
+             float cwmGlacier = smoothstep(4.0, -64.0, wp.x) * smoothstep(68.0, 90.0, h) * (1.0 - smoothstep(118.0, 144.0, h)) * smoothstep(0.46, 0.74, slopeY);
+             // Dark foreground rock spur on right stays starkly dark granite
+             float rightDarkSpur = smoothstep(95.0, 145.0, wp.x) * smoothstep(-570.0, -505.0, wp.z) * (1.0 - smoothstep(102.0, 130.0, h));
+             float gentleSnow = smoothstep(142.0, 204.0, h) * smoothstep(0.82, 0.93, slopeY);
+             float summitCrown = smoothstep(198.0, 215.0, h) * smoothstep(0.48, 0.74, slopeY);
+             snowMask = clamp(max(max(gentleSnow, summitCrown), max(max(max(ridgeRib * 0.88, diagCouloir * 0.92), strataSnow * 0.78), cwmGlacier)), 0.0, 1.0);
+             snowMask *= (1.0 - swPillar * 0.56);
+             snowMask *= (1.0 - rightDarkSpur * 0.84);
+             snowMask *= smoothstep(0.28, 0.48, slopeY);
+           }
+           float frostLift = uSnowFrost * smoothstep(0.40, 0.72, slopeY) * smoothstep(14.0, 48.0, h) * 0.68;
+           snowMask = clamp(snowMask + frostLift, 0.0, 1.0);
 
-           // Wind-sculpted snowfield + subtle blue-ice glacial subsurface tint in crevices
+           // Crisp white Himalayan snowfields + blue-ice glacial subsurface tint in shaded flutes
            float sastrugi = sin(wp.x * 0.34 - wp.z * 0.28 + microNoise * 2.6) * 0.5 + 0.5;
-           float blueIceMask = smoothstep(0.18, 0.78, 1.0 - rockA) * smoothstep(105.0, 165.0, h) * 0.58;
-           vec3 crispSnow = mix(vec3(0.84, 0.90, 0.97), vec3(0.96, 0.98, 1.00), sastrugi * 0.65 + 0.35);
-           vec3 glacialIce = vec3(0.54, 0.76, 0.94);
-           vec3 snowCol = mix(crispSnow, glacialIce, blueIceMask * 0.48);
+           float blueIceMask = smoothstep(0.16, 0.78, 1.0 - rockA) * smoothstep(96.0, 165.0, h) * 0.58;
+           vec3 crispSnow = mix(vec3(0.86, 0.92, 0.99), vec3(0.98, 0.99, 1.00), sastrugi * 0.62 + 0.38);
+           vec3 glacialIce = vec3(0.56, 0.78, 0.96);
+           vec3 snowCol = mix(crispSnow, glacialIce, blueIceMask * 0.46);
 
-           // Sunlit Himalayan Alpenglow (Dawn / Dusk warm rose-amber glow on high sunlit ridges)
+           // Sunlit-snow-only Dawn/Dusk Alpenglow (never turns mid-altitude granite cliffs reddish!)
            vec3 sunD = normalize(uSunDir);
-           float sunFacing = clamp(dot(wN, sunD) * 0.82 + 0.18, 0.0, 1.0);
-           float highPeakMask = smoothstep(72.0, 155.0, h);
-           himAlpenglowAdd = uAlpenglowColor * (uAlpenglowStrength * sunFacing * highPeakMask * (0.45 + 0.65 * snowMask));
+           float sunFacing = clamp(dot(wN, sunD) * 0.85 + 0.15, 0.0, 1.0);
+           float highPeakMask = smoothstep(92.0, 172.0, h);
+           himAlpenglowAdd = uAlpenglowColor * (uAlpenglowStrength * pow(sunFacing, 1.8) * highPeakMask * snowMask * 0.44);
 
            // Specular snow sparkle & moonlight silver glint
            vec3 viewD = normalize(cameraPosition - wp);
            vec3 halfV = normalize(sunD + viewD);
            float specGlint = pow(max(dot(wN, halfV), 0.0), 42.0) * snowMask;
            float microSparkle = step(0.88, himNoise2(wp.xz * 2.4 + vec2(uWindTime * 0.05))) * snowMask;
-           himSnowGlint = uSunColor * (specGlint * 0.24 + microSparkle * 0.11) + vec3(0.76, 0.86, 1.0) * (uMoonGlint * specGlint * 0.36);
+           himSnowGlint = uSunColor * (specGlint * 0.24 + microSparkle * 0.12) + vec3(0.78, 0.88, 1.0) * (uMoonGlint * specGlint * 0.38);
 
            vec3 finalAlb = mix(rockBlended, snowCol, snowMask);
-           diffuseColor.rgb = finalAlb * mix(0.88, 1.08, vColor.g);
+           diffuseColor.rgb = finalAlb * mix(0.88, 1.06, vColor.g);
 
-           himBlendRough = mix(mix(0.88, clamp(rockR * 1.08, 0.55, 0.98), isCliff), mix(0.38, 0.24, blueIceMask), snowMask);
+           himBlendRough = mix(mix(0.90, clamp(rockR * 1.08, 0.58, 0.98), isCliff), mix(0.36, 0.22, blueIceMask), snowMask);
            vec3 snowNorm = normalize(vec3((sastrugi - 0.5) * 0.16, (microNoise - 0.5) * 0.14, 1.0));
            himBlendMapN = normalize(mix(rockN, snowNorm, snowMask * 0.82));
-           himBlendAo = mix(mix(0.88, rockA, isCliff), 0.96, snowMask * 0.7);
+           himBlendAo = mix(mix(0.86, rockA, isCliff), 0.96, snowMask * 0.72);
          }`,
       )
       .replace(
@@ -258,12 +286,12 @@ export function applyHimalayanTerrainShader(
           float fragH = max(vHimWorldPos.y, -2.0);
           float avgH = mix(camH, fragH, 0.45);
           float heightAtten = exp(-max(0.0, avgH + 1.5) * uHeightFalloff);
-          float distStart = uIsAmphitheater > 0.5 ? 240.0 : 32.0;
-          float densityScale = uIsAmphitheater > 0.5 ? 0.55 : 0.88;
-          float opticalDepth = max(0.0, fragDist - distStart) * uHazeDensity * densityScale * (0.28 + 0.72 * heightAtten);
-          float hazeFactor = clamp(1.0 - exp(-opticalDepth), 0.0, uMaxHaze * 0.86);
+          float distStart = uIsAmphitheater > 0.5 ? 540.0 : 120.0;
+          float densityScale = uIsAmphitheater > 0.5 ? 0.28 : 0.48;
+          float opticalDepth = max(0.0, fragDist - distStart) * uHazeDensity * densityScale * (0.25 + 0.75 * heightAtten);
+          float hazeFactor = clamp(1.0 - exp(-opticalDepth), 0.0, uMaxHaze * 0.54);
           float sunScatter = pow(max(dot(rayDir, normalize(uSunDir)), 0.0), 5.0);
-          vec3 aerialTint = mix(uHazeColor, mix(uHazeColor, uSunColor, 0.42), sunScatter * 0.65);
+          vec3 aerialTint = mix(uHazeColor, mix(uHazeColor, uSunColor, 0.35), sunScatter * 0.55);
           gl_FragColor.rgb = mix(gl_FragColor.rgb, aerialTint, hazeFactor);
         }`,
       );
@@ -279,11 +307,15 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
   return t * t * (3 - 2 * t);
 }
 
+function sharpRidge(angle: number, count: number, phase: number): number {
+  return Math.pow(Math.max(0, 1 - Math.abs(Math.sin(angle * count * 0.5 + phase))), 1.65);
+}
+
 function ridgedHarmonic(x: number, z: number): number {
-  const n1 = 1 - Math.abs(Math.sin(x * 0.0085 + Math.cos(z * 0.0072) * 1.45));
-  const n2 = 1 - Math.abs(Math.sin(x * 0.019 - z * 0.015 + 0.8));
-  const n3 = 1 - Math.abs(Math.cos(x * 0.044 + z * 0.038 - 0.6));
-  const n4 = Math.sin(x * 0.088 - z * 0.074) * 0.5 + 0.5;
+  const n1 = 1 - Math.abs(Math.sin(x * 0.0068 + Math.cos(z * 0.0058) * 1.45));
+  const n2 = 1 - Math.abs(Math.sin(x * 0.016 - z * 0.013 + 0.8));
+  const n3 = 1 - Math.abs(Math.cos(x * 0.036 + z * 0.032 - 0.6));
+  const n4 = 1 - Math.abs(Math.sin(x * 0.072 - z * 0.064));
   return Math.pow(n1, 1.45) * 0.48 + Math.pow(n2, 1.35) * 0.28 + n3 * 0.16 + n4 * 0.08;
 }
 
@@ -300,26 +332,26 @@ interface IconicPeakSpec {
 }
 
 const GREAT_HIMALAYA_PEAKS: IconicPeakSpec[] = [
-  // Machapuchare ("Fishtail" Twin Spire in WNW)
-  { x: -560, z: -890, rx: 165, rz: 145, height: 325, ridgeCount: 4, phase: 0.3, twinSplit: true },
+  // Machapuchare ("Fishtail" Twin Spire in WNW - broader massif shoulders so it reads like natural Himalayan ridges)
+  { x: -860, z: -1280, rx: 325, rz: 245, height: 348, ridgeCount: 5, phase: 0.3, twinSplit: true },
   // Annapurna South & Fang flanking West-NW
-  { x: -840, z: -690, rx: 195, rz: 165, height: 292, ridgeCount: 5, phase: 1.1 },
-  // Ama Dablam (Iconic fluted ridges & hanging glacier North-Northwest)
-  { x: -245, z: -1020, rx: 168, rz: 152, height: 332, ridgeCount: 5, phase: 0.7, flutedGlacier: true },
-  // Nuptse / Sagarmatha / Lhotse Great Wall behind the northern climbable peak
-  { x: -30, z: -1095, rx: 215, rz: 175, height: 378, ridgeCount: 4, phase: 0.2 },
-  { x: 210, z: -1075, rx: 205, rz: 170, height: 356, ridgeCount: 5, phase: 1.9, flutedGlacier: true },
-  // Makalu / Kanchenjunga East-NE spires
-  { x: 540, z: -925, rx: 190, rz: 165, height: 318, ridgeCount: 4, phase: 2.4 },
-  { x: 855, z: -635, rx: 195, rz: 175, height: 286, ridgeCount: 5, phase: 0.9 },
-  // Eastern & Western flanking snow massifs completing the 360 amphitheater
-  { x: 1035, z: -180, rx: 185, rz: 195, height: 258, ridgeCount: 4, phase: 1.5 },
-  { x: 965, z: 420, rx: 190, rz: 195, height: 244, ridgeCount: 5, phase: 2.1 },
-  { x: 560, z: 915, rx: 205, rz: 185, height: 238, ridgeCount: 4, phase: 0.5 },
-  { x: -55, z: 1065, rx: 225, rz: 180, height: 252, ridgeCount: 5, phase: 1.8 },
-  { x: -640, z: 865, rx: 195, rz: 185, height: 242, ridgeCount: 4, phase: 2.7 },
-  { x: -1010, z: 360, rx: 195, rz: 195, height: 256, ridgeCount: 5, phase: 0.4 },
-  { x: -1045, z: -220, rx: 190, rz: 190, height: 274, ridgeCount: 4, phase: 1.4 },
+  { x: -1245, z: -965, rx: 335, rz: 255, height: 342, ridgeCount: 5, phase: 1.1 },
+  // Ama Dablam (NNW serrated ridge flanking far left of Everest)
+  { x: -460, z: -1490, rx: 320, rz: 245, height: 356, ridgeCount: 5, phase: 0.7, flutedGlacier: true },
+  // Distant Great Himalaya Wall behind Everest (kept subtle behind flagship summit)
+  { x: -30, z: -1620, rx: 360, rz: 270, height: 362, ridgeCount: 5, phase: 0.2 },
+  { x: 420, z: -1510, rx: 345, rz: 260, height: 358, ridgeCount: 5, phase: 1.9, flutedGlacier: true },
+  // Makalu / Kanchenjunga East-NE massifs
+  { x: 840, z: -1280, rx: 325, rz: 250, height: 346, ridgeCount: 5, phase: 2.4 },
+  { x: 1235, z: -895, rx: 315, rz: 255, height: 338, ridgeCount: 5, phase: 0.9 },
+  // Eastern, Southern & Western flanking snow massifs completing the 360 amphitheater
+  { x: 1475, z: -255, rx: 290, rz: 280, height: 325, ridgeCount: 4, phase: 1.5 },
+  { x: 1365, z: 590, rx: 295, rz: 280, height: 318, ridgeCount: 5, phase: 2.1 },
+  { x: 790, z: 1290, rx: 315, rz: 270, height: 316, ridgeCount: 4, phase: 0.5 },
+  { x: -80, z: 1505, rx: 335, rz: 260, height: 328, ridgeCount: 5, phase: 1.8 },
+  { x: -900, z: 1225, rx: 305, rz: 270, height: 318, ridgeCount: 4, phase: 2.7 },
+  { x: -1435, z: 505, rx: 300, rz: 280, height: 326, ridgeCount: 5, phase: 0.4 },
+  { x: -1485, z: -310, rx: 295, rz: 275, height: 338, ridgeCount: 4, phase: 1.4 },
 ];
 
 function evalIconicPeak(x: number, z: number, p: IconicPeakSpec): number {
@@ -329,39 +361,39 @@ function evalIconicPeak(x: number, z: number, p: IconicPeakSpec): number {
   if (r >= 1.15) return 0;
 
   const angle = Math.atan2(dz, dx);
-  const arete = 0.22 * Math.pow(Math.max(0, Math.cos(angle * p.ridgeCount + p.phase)), 2.0);
-  const crossArete = 0.11 * Math.pow(Math.max(0, Math.sin(angle * (p.ridgeCount + 2) - p.phase * 0.7)), 1.8);
-  const core = Math.max(0, 1 - r * (0.94 - arete - crossArete));
-  let h = Math.pow(core, 1.24) * p.height;
+  const majorArete = 0.28 * sharpRidge(angle, p.ridgeCount, p.phase);
+  const crossArete = 0.14 * sharpRidge(angle, p.ridgeCount + 2, -p.phase * 0.7);
+  const effR = clamp01(r / (0.88 + majorArete + crossArete));
+  let h = Math.pow(Math.max(0, 1 - effR), 1.48) * p.height;
 
   // Machapuchare Fishtail twin-spire notch
-  if (p.twinSplit && r < 0.45) {
-    const notch = Math.exp(-Math.pow((x - p.x) / 22, 2)) * (1 - smoothstep(0.1, 0.45, r));
-    const twinL = Math.exp(-Math.pow((x - (p.x - 24)) / 26, 2)) * 28;
-    const twinR = Math.exp(-Math.pow((x - (p.x + 24)) / 26, 2)) * 24;
-    h = h - notch * 38 + (twinL + twinR) * (1 - smoothstep(0.12, 0.5, r));
+  if (p.twinSplit && r < 0.48) {
+    const notch = Math.exp(-Math.pow((x - p.x) / 34, 2)) * (1 - smoothstep(0.1, 0.48, r));
+    const twinL = Math.exp(-Math.pow((x - (p.x - 38)) / 36, 2)) * 46;
+    const twinR = Math.exp(-Math.pow((x - (p.x + 38)) / 36, 2)) * 42;
+    h = h - notch * 58 + (twinL + twinR) * (1 - smoothstep(0.12, 0.52, r));
   }
 
   // Ama Dablam fluted snow ridges & cirque ribs
-  if (p.flutedGlacier && r < 0.78) {
-    const flutes = Math.abs(Math.sin(angle * 16 + r * 5.0)) * 14 * (1 - smoothstep(0.15, 0.78, r));
+  if (p.flutedGlacier && r < 0.80) {
+    const flutes = Math.abs(Math.sin(angle * 16 + r * 5.0)) * 20 * (1 - smoothstep(0.15, 0.80, r));
     h += flutes;
   }
 
   // Wind-carved snow couloirs & glacial cirques
-  const couloir = Math.sin(angle * 7.0 + r * 6.5) * 9.5 * smoothstep(0.18, 0.75, core);
-  return Math.max(0, h + couloir);
+  const couloir = Math.pow(Math.abs(Math.sin(angle * 7.0 + r * 5.5)), 1.35) * 18.0 * smoothstep(0.18, 0.75, 1 - effR);
+  return Math.max(0, h - couloir * 0.65);
 }
 
 /**
  * Builds the 360-degree Three-Tier Nepali Himalayan Mountain Amphitheater surrounding the valley
- * at 630m–1260m radius (completely clear of all temples, Pumdikot, Glacial Lake, and the climbable peak).
+ * at 820m–1780m radius (vast open horizon separating temples from the Mahabharat foothills and Great Himalaya wall).
  */
 export function createHimalayanAmphitheater(textures: ProceduralTextureSet): THREE.Mesh {
-  const segR = 92;
-  const segA = 384;
-  const rInner = 565;
-  const rOuter = 1275;
+  const segR = 104;
+  const segA = 400;
+  const rInner = 920;
+  const rOuter = 1860;
 
   const vertCount = (segR + 1) * (segA + 1);
   const positions = new Float32Array(vertCount * 3);
@@ -374,7 +406,7 @@ export function createHimalayanAmphitheater(textures: ProceduralTextureSet): THR
   for (let ir = 0; ir <= segR; ir++) {
     const vr = ir / segR;
     // Non-linear radial distribution puts higher resolution on Tier 2/3 jagged spires
-    const r = rInner + Math.pow(vr, 1.08) * (rOuter - rInner);
+    const r = rInner + Math.pow(vr, 1.06) * (rOuter - rInner);
 
     for (let ia = 0; ia <= segA; ia++) {
       const va = ia / segA;
@@ -383,38 +415,38 @@ export function createHimalayanAmphitheater(textures: ProceduralTextureSet): THR
       const z = Math.sin(theta) * r;
 
       const idx = ir * (segA + 1) + ia;
-      uvs[idx * 2] = va * 24;
-      uvs[idx * 2 + 1] = vr * 8;
+      uvs[idx * 2] = va * 28;
+      uvs[idx * 2 + 1] = vr * 10;
 
       const ridge = ridgedHarmonic(x, z);
 
-      // Tier 1 (585m – 780m): Mahabharat terraced green foothills & deep river gorges
-      const tier1Env = smoothstep(570, 635, r) * (1 - smoothstep(735, 835, r) * 0.35);
+      // Tier 1 (925m – 1170m): Mahabharat terraced green foothills & deep river gorges
+      const tier1Env = smoothstep(925, 1010, r) * (1 - smoothstep(1135, 1270, r) * 0.35);
       const riverGorgeCut =
-        Math.exp(-Math.pow((x - 16) / 48, 2)) * (z < -500 ? 0.55 : z > 500 ? 0.42 : 0);
+        Math.exp(-Math.pow((x - 16) / 68, 2)) * (z < -850 ? 0.55 : z > 850 ? 0.42 : 0);
       const tier1H =
-        tier1Env * (24 + ridge * 46 + Math.sin(theta * 14) * 9) * (1 - riverGorgeCut);
+        tier1Env * (28 + ridge * 56 + Math.sin(theta * 14) * 11) * (1 - riverGorgeCut);
 
-      // Tier 2 (760m – 980m): Jagged dark-granite rocky massifs & scree saddles
-      const tier2Env = smoothstep(730, 815, r) * (1 - smoothstep(945, 1060, r) * 0.25);
-      const mass2Fold = Math.pow(1 - Math.abs(Math.sin(theta * 11 + ridge * 2.2)), 1.45);
-      const tier2H = tier2Env * (62 + mass2Fold * 88 + ridge * 44);
+      // Tier 2 (1080m – 1470m): Jagged dark-granite rocky massifs & scree saddles
+      const tier2Env = smoothstep(1080, 1200, r) * (1 - smoothstep(1380, 1540, r) * 0.25);
+      const mass2Fold = Math.pow(1 - Math.abs(Math.sin(theta * 13 + ridge * 2.4)), 1.55);
+      const tier2H = tier2Env * (76 + mass2Fold * 118 + ridge * 58);
 
-      // Tier 3 (940m – 1265m): Towering Great Himalaya Snow Peaks
-      const tier3Env = smoothstep(915, 1020, r) * (1 - smoothstep(1225, 1278, r));
+      // Tier 3 (1310m – 1860m): Towering Great Himalaya Snow Peaks
+      const tier3Env = smoothstep(1310, 1450, r) * (1 - smoothstep(1795, 1860, r));
       let iconicSum = 0;
       for (let pIdx = 0; pIdx < GREAT_HIMALAYA_PEAKS.length; pIdx++) {
         iconicSum = Math.max(iconicSum, evalIconicPeak(x, z, GREAT_HIMALAYA_PEAKS[pIdx]));
       }
-      const northBoost = z < -450 ? 1.0 : 0.76;
+      const northBoost = z < -550 ? 1.0 : 0.78;
       const chainSpine =
-        tier3Env * northBoost * (108 + Math.pow(1 - Math.abs(Math.sin(theta * 9 + 0.5)), 1.6) * 115 + ridge * 58);
+        tier3Env * northBoost * (138 + Math.pow(1 - Math.abs(Math.sin(theta * 11 + 0.5)), 1.75) * 165 + ridge * 78);
 
-      const outerFade = 1 - smoothstep(1235, 1276, r);
-      const skirtDrop = r < 595 ? -4.5 * (1 - smoothstep(565, 595, r)) : -2.5;
+      const outerFade = 1 - smoothstep(1800, 1860, r);
+      const skirtDrop = r < 960 ? -5.0 * (1 - smoothstep(920, 960, r)) : -2.5;
       const finalY =
         skirtDrop +
-        outerFade * Math.max(tier1H, tier2H, chainSpine, iconicSum * smoothstep(820, 960, r));
+        outerFade * Math.max(tier1H, tier2H, chainSpine, iconicSum * smoothstep(1180, 1360, r));
 
       positions[idx * 3] = x;
       positions[idx * 3 + 1] = finalY;
@@ -429,7 +461,7 @@ export function createHimalayanAmphitheater(textures: ProceduralTextureSet): THR
       terrainMix[idx * 3 + 2] = rockW / wSum;
 
       // Color modulation hint (neutralized so shader drives altitude + slope realism)
-      const snowAttr = smoothstep(84, 138, finalY);
+      const snowAttr = smoothstep(72, 128, finalY);
       snowMask[idx] = snowAttr;
       colors[idx * 3] = 0.94;
       colors[idx * 3 + 1] = 0.96;

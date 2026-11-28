@@ -19,7 +19,6 @@ import {
   buildEternalPeaceFlame,
   buildExcavatedBrickRuin,
   buildMyanmarGoldenPagoda,
-  buildPeaceLantern,
   buildPushkariniPond,
   buildSacredBodhiChautara,
   buildSacredGardenSurroundingPond,
@@ -933,37 +932,6 @@ export function createLumbiniBuddha(
     [10.0, 7.6, 10.0, 15.0, 'Pushkarini Pond'],
     [-6.8, 53.6, -8.5, 55.0, 'Sacred Pond'],
   ];
-
-  // Peace Garden Stone Lanterns neatly placed along lawn edges & axial gate curbs (every lantern actively lit!)
-  for (const [lx, lz] of [
-    [-7.4, 48.5], [7.4, 48.5],
-    [-7.4, 33.0], [7.4, 33.0],
-    [-4.2, -1.2], [4.2, -1.2],
-    [-18.0, 0.8], [22.8, 0.8],
-    [-20.8, -36.5], [25.7, -36.5],
-    [22.2, 26.25], [-2.2, 26.25],
-    [-8.95, 17.0], [-8.95, 7.2],
-    [-4.6, 72.4], [4.6, 72.4],
-    [-4.6, -64.4], [4.6, -64.4],
-  ] as Array<[number, number]>) {
-    if (Math.abs(lz) > 60) {
-      const pad = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.18, 1.15), chunarStoneMat);
-      pad.position.set(lx, 0.01, lz);
-      pad.receiveShadow = true;
-      group.add(pad);
-    }
-    const lantern = buildPeaceLantern(chunarStoneMat, warmBronzeMat, flameGlowMat);
-    lantern.position.set(lx, 0.10, lz);
-    const lLight = new THREE.PointLight(0xffb54d, 1.85, 19, 1.6);
-    lLight.position.set(0, 1.92, 0);
-    lLight.userData.intensityScale = 1.28;
-    lLight.userData.flickerAmp = 0.08;
-    lLight.userData.flickerPhase = lx * 0.37 + lz * 0.51;
-    lLight.userData.warmFlicker = true;
-    lantern.add(lLight);
-    beaconLights.push(lLight);
-    group.add(lantern);
-  }
 
   // Waving 5-color Buddhist Lungta garlands anchored to heritage poles cleanly seated on promenade curbs
   const garlandPoleMat = new THREE.MeshStandardMaterial({

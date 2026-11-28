@@ -253,7 +253,7 @@ export const LANDMARKS: LandmarkData[] = [
     era: 'High-Altitude Expedition',
     category: 'heritage',
     zoneName: 'Sagarmatha Trek Trailhead',
-    position: { x: 6, z: -144 },
+    position: { x: 8, z: -328 },
     approachOffset: { x: 0, z: 5.5 },
     interactRadius: 12,
     accentColor: '#38bdf8',

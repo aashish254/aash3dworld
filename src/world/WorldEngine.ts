@@ -88,7 +88,10 @@ import {
 } from './mountainAndTerrain';
 import { HIMALAYA_TERRAIN_UNIFORMS } from './himalayaAmphitheater';
 import {
+  SAGARMATHA_PEAK_CENTER,
   TREK_CHECKPOINTS,
+  TREK_KEY_SPOTS,
+  TREK_PLATEAUS,
   TREK_TELESCOPE_TARGETS,
   TrekCheckpointId,
   computeHimalayaTrekAmbience,
@@ -937,7 +940,7 @@ export class WorldEngine {
     for (let i = 0; i < starCount; i++) {
       const theta = ((i * 2.399963) % (Math.PI * 2));
       const phi = Math.acos(0.12 + ((i * 0.618034) % 1) * 0.88);
-      const r = 1950;
+      const r = 2650;
       starPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
       starPos[i * 3 + 1] = r * Math.cos(phi);
       starPos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
@@ -982,7 +985,7 @@ export class WorldEngine {
       const spreadZ = Math.cos(i * 13.71) * 0.12;
       const lon = -Math.PI * 0.5 + u * 1.15 + spread;
       const lat = 0.22 + (u + 1) * 0.34 + spreadZ;
-      const r = 1880;
+      const r = 2550;
       mwPos[i * 3] = r * Math.cos(lat) * Math.cos(lon);
       mwPos[i * 3 + 1] = Math.max(45, r * Math.sin(lat));
       mwPos[i * 3 + 2] = r * Math.cos(lat) * Math.sin(lon);
@@ -4167,7 +4170,8 @@ export class WorldEngine {
     const target =
       TREK_TELESCOPE_TARGETS[this.telescopeTargetIndex % TREK_TELESCOPE_TARGETS.length];
     this.character.root.visible = false;
-    this.currentCamPos.set(51.6, 143.58, -264.95);
+    const tel = TREK_KEY_SPOTS.teahouseTelescope;
+    this.currentCamPos.set(tel.x, tel.y + 1.58, tel.z + 0.85);
     this.currentLookAt.set(target.x, target.y, target.z);
     this.camera.position.copy(this.currentCamPos);
     this.camera.lookAt(this.currentLookAt);
@@ -4463,18 +4467,21 @@ export class WorldEngine {
   ): void {
     if (lm.id === 'himalayan-trek') {
       if (this.playerPos.y > 160) {
-        lookOut.set(32, 219.5, -355);
+        const sum = TREK_PLATEAUS.summit;
+        lookOut.set(sum.x, sum.y + 3.5, sum.z);
         camOut.set(
           lookOut.x + Math.sin(this.cameraYaw + 0.35) * 18,
           lookOut.y + 6.5,
           lookOut.z + Math.cos(this.cameraYaw + 0.35) * 18,
         );
       } else {
-        lookOut.set(16, 48, -235);
+        const pk = SAGARMATHA_PEAK_CENTER;
+        const th = TREK_PLATEAUS.trailhead;
+        lookOut.set(pk.x, 78, pk.z + 90);
         camOut.set(
-          16 + Math.sin(this.cameraYaw + 0.25) * 95,
-          62,
-          -95 + Math.cos(this.cameraYaw + 0.25) * 95,
+          pk.x + Math.sin(this.cameraYaw + 0.25) * 115,
+          64,
+          th.z + 85 + Math.cos(this.cameraYaw + 0.25) * 85,
         );
       }
       return;
@@ -5017,9 +5024,9 @@ export class WorldEngine {
     WORLD_HAZE_UNIFORMS.uHazeColor.value.set(state.fogColor);
     WORLD_HAZE_UNIFORMS.uSunDir.value.set(sunDirX, sunDirY, sunDirZ);
     WORLD_HAZE_UNIFORMS.uSunColor.value.set(state.sunColor);
-    WORLD_HAZE_UNIFORMS.uHazeDensity.value = Math.max(0.0022, state.fogDensity * 1.15);
+    WORLD_HAZE_UNIFORMS.uHazeDensity.value = Math.max(0.0009, state.fogDensity * 1.1);
     WORLD_HAZE_UNIFORMS.uMaxHaze.value =
-      this.weather === 'foggy' ? 0.94 : this.weather === 'mist' ? 0.88 : 0.78;
+      this.weather === 'foggy' ? 0.90 : this.weather === 'mist' ? 0.72 : 0.56;
     HIMALAYA_TERRAIN_UNIFORMS.uAlpenglowColor.value.set(
       state.phaseLabel === 'Dawn' ? '#ff8768' : '#ff6f48',
     );
@@ -6431,26 +6438,28 @@ export class WorldEngine {
     }
 
     if (this.gameState === 'playing') {
+      const cpTh = TREK_CHECKPOINTS.trailhead;
       if (
         !this.unlockedTrekCheckpoints.has('trailhead') &&
-        this.playerPos.z <= -138 &&
-        Math.hypot(this.playerPos.x - 6, this.playerPos.z + 144) < 12
+        Math.hypot(this.playerPos.x - cpTh.x, this.playerPos.z - cpTh.z) < 12
       ) {
         this.unlockedTrekCheckpoints.add('trailhead');
         this.callbacks.onTrekCheckpointUnlocked?.('trailhead');
       }
+      const cpTea = TREK_CHECKPOINTS.teahouse;
       if (
         !this.unlockedTrekCheckpoints.has('teahouse') &&
         this.playerPos.y >= 136 &&
-        Math.hypot(this.playerPos.x - 48, this.playerPos.z + 275) < 15
+        Math.hypot(this.playerPos.x - cpTea.x, this.playerPos.z - cpTea.z) < 15
       ) {
         this.unlockedTrekCheckpoints.add('teahouse');
         this.callbacks.onTrekCheckpointUnlocked?.('teahouse');
       }
+      const cpSum = TREK_CHECKPOINTS.summit;
       if (
         !this.unlockedTrekCheckpoints.has('summit') &&
         this.playerPos.y >= 210 &&
-        Math.hypot(this.playerPos.x - 32, this.playerPos.z + 355) < 11
+        Math.hypot(this.playerPos.x - cpSum.x, this.playerPos.z - cpSum.z) < 11
       ) {
         this.unlockedTrekCheckpoints.add('summit');
         this.callbacks.onTrekCheckpointUnlocked?.('summit');
@@ -6460,12 +6469,13 @@ export class WorldEngine {
     if (this.telescopeActive) {
       const target =
         TREK_TELESCOPE_TARGETS[this.telescopeTargetIndex % TREK_TELESCOPE_TARGETS.length];
+      const tel = TREK_KEY_SPOTS.teahouseTelescope;
       this.character.root.visible = false;
       if (this.camera.fov !== 16) {
         this.camera.fov = 16;
         this.camera.updateProjectionMatrix();
       }
-      _camTargetPos.set(51.6, 143.58, -264.95);
+      _camTargetPos.set(tel.x, tel.y + 1.58, tel.z + 0.85);
       _camLookTarget.set(target.x, target.y, target.z);
       this.currentCamPos.copy(_camTargetPos);
       this.currentLookAt.copy(_camLookTarget);
@@ -6553,7 +6563,9 @@ export class WorldEngine {
     );
     const nearest = findNearestLandmark(this.playerPos.x, this.playerPos.z);
     const zoneName =
-      trekAmb.onMountain && trekAmb.zone && (this.playerPos.y >= 3.0 || this.playerPos.z <= -140)
+      trekAmb.onMountain &&
+      trekAmb.zone &&
+      (this.playerPos.y >= 3.0 || isInsideTrekMountainFootprint(this.playerPos.x, this.playerPos.z))
         ? trekAmb.zone.name
         : nearest
           ? nearest.landmark.zoneName

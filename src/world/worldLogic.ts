@@ -255,65 +255,11 @@ export const ROAD_PATHS: Array<Array<[number, number]>> = [
   [[-212.0, 301.0], [-228.0, 336.0], [-244.0, 368.0], [-276.0, 376.0], [-302.0, 375.0], [-308.0, 371.0], [-308.0, 366.0]],
   // Pumdikot Mahadev South Crimson Gate Approach Spur (-50, -28)
   [[-48, -24], [-49.5, -25.0], [-50, -28]],
-  // North Himalayan Trailhead Approach Spur connecting Spawn Vista directly to Sagarmatha Trek Gate (6, -144)
-  [[0, 6], [4, -40], [6, -92], [6, -142]],
+  // North Himalayan Trailhead Approach Spur connecting Spawn Vista directly to Sagarmatha Trek Gate (8, -328)
+  [[0, 6], [4, -55], [6, -135], [8, -235], [8, -326]],
 ];
 
-export const ROAD_LANTERN_COORDS: Array<[number, number]> = [
-  [-8, 0],
-  [-28, -14],
-  [-64, -15],
-  [-95, -5],
-  [-112, -38],
-  [-54.5, -22.5],
-  [-44.5, -21.5],
-  [16, -21],
-  [56, -24],
-  [94, -44],
-  [110, -52],
-  [126, -70],
-  [116, -95],
-  [84, -62],
-  [-18, 28],
-  [-46, 86],
-  [-48.5, 132.2],
-  [-48.5, 124.8],
-  [-88.2, 154.5],
-  [-95.8, 154.5],
-  [-155.0, 173.5],
-  [-196.0, 174.0],
-  [-245.0, 174.2],
-  [-320.0, 174.2],
-  // Expanded Lumbini Outer Scenic Boulevard & East Corridor lanterns (all seated cleanly on dry verge outside fence)
-  [-374.5, 136.0],
-  [-374.5, 64.0],
-  [-373.8, 96.2],
-  [-373.8, 103.8],
-  [-315.0, 25.5],
-  [-245.0, 25.5],
-  [-186.0, 24.5],
-  [-209.5, 96.0],
-  [-209.5, 104.0],
-  // Pashupatinath Western & North Avenue Approach Lanterns
-  [-96.5, 196.0],
-  [-87.5, 224.0],
-  [-96.5, 252.0],
-  [-87.5, 276.0],
-  [-96.5, 294.0],
-  [-24.0, 220.0],
-  [-32.0, 188.0],
-  // Boudhanath Approach Avenues
-  [-132.0, 291.5],
-  [-172.0, 293.5],
-  [-212.0, 296.5],
-  [-240.0, 306.5],
-  [-303.5, 208.0],
-  [-276.0, 371.0],
-  // North Himalayan Trailhead Spur lanterns
-  [1.2, -52.0],
-  [9.8, -102.0],
-  [1.8, -138.0],
-];
+export const ROAD_LANTERN_COORDS: Array<[number, number]> = [];
 
 export const PRAYER_FLAG_POLES: Array<[number, number]> = [
   [-96.0, 284.0],
@@ -495,7 +441,7 @@ export function getWorldTreeSpots(): TreeSpot[] {
     const nearRoad = minDistToRoadSamples(x, z, roadSamples) < 4.6;
     const nearArtifact = OUTER_TEMPLE_ARTIFACT_SPOTS.some((a) => Math.hypot(x - a.x, z - a.z) < 3.0);
     const inSagarmathaPeak =
-      (x >= -112 && x <= 186 && z <= -135) ||
+      isInsideTrekMountainFootprint(x, z) ||
       Math.hypot(x - TREK_PLATEAUS.trailhead.x, z - TREK_PLATEAUS.trailhead.z) < 16;
 
     if (
@@ -592,9 +538,7 @@ export function getWorldBoulderSpots(): BoulderSpot[] {
     const nearLake = Math.hypot(rx - GLACIAL_LAKE.x, rz - GLACIAL_LAKE.z) < GLACIAL_LAKE.basinRadius + 2.5;
     const nearPeaceParkland = rx >= -376 && rx <= -210 && rz >= 24 && rz <= 176;
     const nearRoad = minDistToRoadSamples(rx, rz, roadSamples) < 4.5;
-    const inSagarmathaPeak =
-      (rx >= -112 && rx <= 186 && rz <= -135) ||
-      Math.hypot(rx - TREK_PLATEAUS.trailhead.x, rz - TREK_PLATEAUS.trailhead.z) < 15;
+    const inSagarmathaPeak = isInsideTrekMountainFootprint(rx, rz);
     if (nearLandmark || nearSpawn || nearRiver || nearLake || nearPeaceParkland || nearRoad || inSagarmathaPeak) continue;
     rockSpots.push({ x: rx, z: rz, idx: i });
   }
@@ -721,14 +665,18 @@ export function groundHeightAt(x: number, z: number): number {
 
   // Foothill rim around outer valley basin pushed generously outward to preserve open western Lumbini plains
   const radial = Math.hypot(x, z);
-  if (radial > 515 && z > -135) {
-    const outerT = Math.min(1, (radial - 515) / 95);
-    const northFade = smoothstep(-135, -60, z);
+  if (radial > 525 && z > -320) {
+    const outerT = Math.min(1, (radial - 525) / 110);
+    const northFade = smoothstep(-320, -210, z);
     h += outerT * outerT * 6.5 * northFade;
   }
-  if (z < -158) {
+  if (radial > 805) {
+    const outerSkirt = smoothstep(805, 860, radial);
+    h = lerp(h, -3.5, outerSkirt);
+  }
+  if (z < -342) {
     const trailFade = smoothstep(8.5, 18.0, Math.hypot(x - TREK_PLATEAUS.trailhead.x, z - TREK_PLATEAUS.trailhead.z));
-    const underMountain = smoothstep(-158, -218, z) * trailFade;
+    const underMountain = smoothstep(-342, -415, z) * trailFade;
     h = lerp(h, -3.2, underMountain);
   }
 
@@ -953,7 +901,7 @@ export function getSurfaceHeightAt(x: number, z: number, refY = 0): number {
 
   let surfaceY = base;
 
-  if (refY >= 2.2 || (z <= -139 && isInsideTrekMountainFootprint(x, z, refY))) {
+  if (isInsideTrekMountainFootprint(x, z, refY)) {
     const trekY = getTrekSurfaceHeightAt(x, z, refY);
     if (trekY !== null) {
       return trekY;
@@ -1093,7 +1041,7 @@ export function getSurfaceHeightAt(x: number, z: number, refY = 0): number {
  * solid palace masonry walls, or outside the open-world boundary.
  */
 export function isWalkablePosition(x: number, z: number, refY = 0): boolean {
-  if (refY >= 2.2 || (z <= -140 && isInsideTrekMountainFootprint(x, z, refY))) {
+  if (isInsideTrekMountainFootprint(x, z, refY)) {
     return isTrekPositionWalkable(x, z, refY);
   }
   if (Math.hypot(x, z) > WORLD_RADIUS - 3.0) return false;
@@ -1155,11 +1103,6 @@ export function isWalkablePosition(x: number, z: number, refY = 0): boolean {
     const art = OUTER_TEMPLE_ARTIFACT_SPOTS[i];
     const hitR = art.kind === 'prayer-flags' ? 0.95 : 0.92;
     if (Math.hypot(x - art.x, z - art.z) <= hitR * art.scale) return false;
-  }
-
-  // Roadside stone lanterns (padded for body radius)
-  for (const [lx, lz] of ROAD_LANTERN_COORDS) {
-    if (Math.hypot(x - lx, z - lz) <= 0.72) return false;
   }
 
   // Open-world trees & boulders (padded for full trunk/boulder silhouette)
@@ -1835,8 +1778,8 @@ export function computeTimeLightingState(
   let skyTopColor = lerpHexColor(a.skyTop, b.skyTop, t);
   let skyHorizonColor = lerpHexColor(a.skyHorizon, b.skyHorizon, t);
   let sunIntensity = lerp(a.sunInt, b.sunInt, t);
-  let fogDensity = 0.0014;
-  let cameraFar = 2200;
+  let fogDensity = 0.00056;
+  let cameraFar = 3400;
   let bloomStrength = lerp(a.bloomStrength, b.bloomStrength, t);
   let bloomRadius = lerp(a.bloomRadius, b.bloomRadius, t);
   let bloomThreshold = lerp(a.bloomThreshold, b.bloomThreshold, t);
@@ -1844,34 +1787,34 @@ export function computeTimeLightingState(
   const envIntensity = lerp(a.envInt, b.envInt, t);
 
   if (weather === 'mist') {
-    skyHorizonColor = lerpHexColor(skyHorizonColor, '#c4cdd6', 0.55);
-    skyTopColor = lerpHexColor(skyTopColor, '#8293a6', 0.45);
-    sunIntensity *= 0.68;
-    fogDensity = 0.0056;
-    cameraFar = 1650;
+    skyHorizonColor = lerpHexColor(skyHorizonColor, '#c4cdd6', 0.45);
+    skyTopColor = lerpHexColor(skyTopColor, '#8293a6', 0.35);
+    sunIntensity *= 0.72;
+    fogDensity = 0.0018;
+    cameraFar = 2600;
     bloomStrength *= 1.1;
     bloomRadius += 0.08;
   } else if (weather === 'foggy') {
     skyHorizonColor = lerpHexColor(skyHorizonColor, '#aeb6bf', 0.72);
     skyTopColor = lerpHexColor(skyTopColor, '#7a8490', 0.65);
     sunIntensity *= 0.54;
-    fogDensity = 0.0092;
-    cameraFar = 780;
+    fogDensity = 0.0038;
+    cameraFar = 1600;
     bloomStrength *= 1.15;
     bloomRadius += 0.14;
   } else if (weather === 'rain') {
     skyHorizonColor = lerpHexColor(skyHorizonColor, '#64707d', 0.62);
     skyTopColor = lerpHexColor(skyTopColor, '#333e4c', 0.6);
     sunIntensity *= 0.52;
-    fogDensity = 0.0054;
-    cameraFar = 1500;
+    fogDensity = 0.0022;
+    cameraFar = 2400;
     bloomStrength *= 1.05;
   } else if (weather === 'snow') {
     skyHorizonColor = lerpHexColor(skyHorizonColor, '#c7d1dc', 0.45);
     skyTopColor = lerpHexColor(skyTopColor, '#7b8ca2', 0.35);
-    sunIntensity *= 0.74;
-    fogDensity = 0.0046;
-    cameraFar = 1550;
+    sunIntensity *= 0.78;
+    fogDensity = 0.0015;
+    cameraFar = 2600;
     bloomThreshold = Math.min(1.6, bloomThreshold + 0.1);
   }
 
@@ -2800,7 +2743,7 @@ function pointToSegmentDist(
  * Classifies ground surface at (x, z) for footstep dust vs grass-displacement effects and audio.
  */
 export function getFootstepSurfaceKind(x: number, z: number, refY = 0): FootstepSurfaceKind {
-  if (refY >= 2.0 || (z <= -140 && isInsideTrekMountainFootprint(x, z, refY))) {
+  if (isInsideTrekMountainFootprint(x, z, refY)) {
     const trekSurf = getTrekFootstepSurface(x, refY, z);
     if (trekSurf) return trekSurf;
   }
