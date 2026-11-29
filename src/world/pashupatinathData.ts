@@ -27,7 +27,7 @@ export const PASHUPATI_COMPLEX = {
 
   // Western Approach Plaza (aligned straight south on x=-92 from Janaki South Gate) & Paschim Dwar
   westGateCenterZ: 300.0,
-  westGateOpenHalfZ: 2.6,
+  westGateOpenHalfZ: 1.85,
   northGateCenterX: -28.0,
   southGateCenterX: -28.0,
   nsGateOpenHalfX: 2.3,
@@ -383,11 +383,11 @@ export function isPashupatinathWalkable(x: number, z: number): boolean {
   }
   // Guardian Lions & Deepstambhas outside West Gate
   for (const [gx, gz, rad] of [
-    [c.minX - 3.2, c.westGateCenterZ - 4.0, 0.95],
-    [c.minX - 3.2, c.westGateCenterZ + 4.0, 0.95],
-    [c.minX - 4.5, c.westGateCenterZ - 5.4, 0.85],
-    [c.minX - 4.5, c.westGateCenterZ + 5.4, 0.85],
-    [c.minX - 5.5, c.westGateCenterZ - 8.0, 1.35],
+    [c.minX - 2.42, c.westGateCenterZ - 3.16, 0.85],
+    [c.minX - 2.42, c.westGateCenterZ + 3.16, 0.85],
+    [c.minX - 4.5, c.westGateCenterZ - 7.0, 0.85],
+    [c.minX - 4.5, c.westGateCenterZ + 7.0, 0.85],
+    [c.minX - 5.8, c.westGateCenterZ - 9.2, 1.35],
   ] as Array<[number, number, number]>) {
     if (Math.hypot(x - gx, z - gz) <= rad) return false;
   }

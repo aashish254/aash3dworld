@@ -281,3 +281,46 @@ test('createPashupatinathComplex builds full 108m x 124m+ geometry, 26m pagoda, 
     }
   }
 });
+
+test('Paschim Dwar western entrance gatehouse builds full 14m+ multi-tier silhouette and enforces doorway & lion collisions', () => {
+  const textures = {} as unknown as ProceduralTextureSet;
+  const built = createPashupatinathComplex(textures);
+  built.group.updateMatrixWorld(true);
+
+  const westGate = built.group.getObjectByName('PaschimDwarGatehouse');
+  assert.ok(westGate, 'PaschimDwarGatehouse group must exist inside complex');
+
+  const gateBox = new THREE.Box3().setFromObject(westGate);
+  const gateSize = new THREE.Vector3();
+  gateBox.getSize(gateSize);
+
+  assert.ok(gateSize.z >= 12.0, `Expected Paschim Dwar roof/facade width >= 12m, got ${gateSize.z.toFixed(2)}m`);
+  assert.ok(gateSize.y >= 13.8, `Expected Paschim Dwar height (to central Gajur spire) >= 13.8m, got ${gateSize.y.toFixed(2)}m`);
+
+  const c = PASHUPATI_COMPLEX;
+  // Walkable central portal opening
+  for (const zOff of [-1.5, 0, 1.5]) {
+    assert.equal(isPashupatinathWalkable(c.minX, c.westGateCenterZ + zOff), true, `Portal zOff=${zOff} walkable`);
+  }
+  // Solid side wings and Guardian Simha Lion pedestals
+  assert.equal(isPashupatinathWalkable(c.minX, c.westGateCenterZ - 3.8), false, 'Left gate wing solid');
+  assert.equal(isPashupatinathWalkable(c.minX, c.westGateCenterZ + 3.8), false, 'Right gate wing solid');
+  // Guardian Simha Lion pedestals
+  assert.equal(isPashupatinathWalkable(c.minX - 2.42, c.westGateCenterZ - 3.16), false, 'Left Simha Lion pedestal solid');
+  assert.equal(isPashupatinathWalkable(c.minX - 2.42, c.westGateCenterZ + 3.16), false, 'Right Simha Lion pedestal solid');
+
+  // Flanking Stone Deepstambha Oil-Lamp Pillars
+  const stambhas: THREE.Object3D[] = [];
+  westGate.traverse((obj) => {
+    if (obj.name === 'StoneDeepstambha') stambhas.push(obj);
+  });
+  assert.equal(stambhas.length, 2, 'Expected 2 flanking West Plaza StoneDeepstambha pillars');
+  for (const st of stambhas) {
+    const sb = new THREE.Box3().setFromObject(st);
+    const sz = new THREE.Vector3();
+    sb.getSize(sz);
+    assert.ok(sz.y >= 4.4, `Expected StoneDeepstambha height >= 4.4m, got ${sz.y.toFixed(2)}m`);
+    assert.ok(sz.x >= 1.1 && sz.x <= 1.5, `Expected StoneDeepstambha width 1.1..1.5m, got ${sz.x.toFixed(2)}m`);
+  }
+});
+
