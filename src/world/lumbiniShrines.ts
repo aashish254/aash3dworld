@@ -441,36 +441,99 @@ function buildProceduralLotusInstancedGarden(
 }
 
 /**
- * Builds the historic Ashoka Pillar of Lumbini (249 BCE) faithfully matching real-life appearance:
- * tapered Chunar sandstone monolithic shaft, authentic weathered broken top with rounded protective cap
- * (no lion capital), bronze/iron clamp bands, Brahmi inscription face, brass protective fence & plaque.
+ * Builds an iconic, museum-grade Mauryan Ashoka Pillar (Stambha, 249 BCE) for Lumbini:
+ * - Stepped terracotta & Chunar sandstone fenced enclosure with brass Kalash corner urns & inner offering bowls
+ * - Multi-tier sculpted sandstone pedestal with corner pilasters & 4 cardinal Brahmi Edict tablets
+ * - 16-petal Padma-Pitha lotus-seat base, carved octagonal dado & garland festoon collar
+ * - 16-fluted entasis Chunar sandstone shaft (no rocket silhouette or black iron bands)
+ * - Wide outward-flaring 20-petal Mauryan Bell-Lotus Capital & broad Dharmachakra Abacus Drum
+ * - 4 sculpted directional Mauryan Lions supporting a crowning 24-spoke Golden Dharmachakra wheel
  */
 export function buildAuthenticAshokaPillar(
   stoneMat: THREE.Material,
   brickMat: THREE.Material,
-  ironMat: THREE.Material,
+  _ironMat: THREE.Material,
   brassMat: THREE.Material,
   edictMap: THREE.Texture,
   edictNormal: THREE.Texture,
 ): THREE.Group {
   const g = new THREE.Group();
 
-  // Stepped brick & Chunar sandstone fenced enclosure (3.9m x 3.9m)
-  const brickBase = new THREE.Mesh(new THREE.BoxGeometry(3.92, 0.28, 3.92), brickMat);
-  brickBase.position.y = 0.14;
+  const appendPart = (
+    bucket: THREE.BufferGeometry[],
+    geo: THREE.BufferGeometry,
+    px = 0,
+    py = 0,
+    pz = 0,
+    rx = 0,
+    ry = 0,
+    rz = 0,
+    sx = 1,
+    sy = 1,
+    sz = 1,
+  ) => {
+    _v3.set(px, py, pz);
+    _e.set(rx, ry, rz, 'YXZ');
+    _q.setFromEuler(_e);
+    _s.set(sx, sy, sz);
+    _m4.compose(_v3, _q, _s);
+    const cloned = geo.index ? geo.toNonIndexed() : geo.clone();
+    cloned.applyMatrix4(_m4);
+    if (!cloned.getAttribute('normal')) cloned.computeVertexNormals();
+    if (!cloned.getAttribute('uv')) {
+      const count = cloned.getAttribute('position').count;
+      cloned.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(count * 2), 2));
+    }
+    bucket.push(cloned);
+  };
+
+  // -------------------------------------------------------------------------
+  // 1. Stepped brick & Chunar sandstone fenced enclosure (3.92m x 3.92m)
+  // -------------------------------------------------------------------------
+  const brickBase = new THREE.Mesh(new THREE.BoxGeometry(3.92, 0.24, 3.92), brickMat);
+  brickBase.position.y = 0.12;
   brickBase.castShadow = true;
   brickBase.receiveShadow = true;
 
-  const stoneDeck = new THREE.Mesh(new THREE.BoxGeometry(3.32, 0.18, 3.32), stoneMat);
-  stoneDeck.position.y = 0.37;
+  const brickTrim = new THREE.Mesh(new THREE.BoxGeometry(3.64, 0.08, 3.64), stoneMat);
+  brickTrim.position.y = 0.28;
+  brickTrim.castShadow = true;
+  brickTrim.receiveShadow = true;
+
+  const stoneDeck = new THREE.Mesh(new THREE.BoxGeometry(3.34, 0.16, 3.34), stoneMat);
+  stoneDeck.position.y = 0.40;
   stoneDeck.castShadow = true;
   stoneDeck.receiveShadow = true;
-  const innerCurb = new THREE.Mesh(new THREE.BoxGeometry(2.04, 0.10, 2.04), brickMat);
-  innerCurb.position.y = 0.49;
-  innerCurb.receiveShadow = true;
-  g.add(brickBase, stoneDeck, innerCurb);
 
-  // Turned brass Kalash urn finials & octagonal chamfered fence corner posts
+  const innerCurb = new THREE.Mesh(new THREE.BoxGeometry(2.28, 0.10, 2.28), brickMat);
+  innerCurb.position.y = 0.52;
+  innerCurb.receiveShadow = true;
+  g.add(brickBase, brickTrim, stoneDeck, innerCurb);
+
+  // 4 small brass offering lotus bowls at inner curb corners
+  const bowlGeo = new THREE.LatheGeometry(
+    [
+      new THREE.Vector2(0.0, 0.0),
+      new THREE.Vector2(0.055, 0.0),
+      new THREE.Vector2(0.038, 0.032),
+      new THREE.Vector2(0.085, 0.072),
+      new THREE.Vector2(0.092, 0.095),
+      new THREE.Vector2(0.075, 0.095),
+      new THREE.Vector2(0.060, 0.068),
+      new THREE.Vector2(0.0, 0.062),
+    ],
+    14,
+  );
+  for (const bx of [-0.94, 0.94]) {
+    for (const bz of [-0.94, 0.94]) {
+      const bowl = new THREE.Mesh(bowlGeo, brassMat);
+      bowl.position.set(bx, 0.57, bz);
+      bowl.castShadow = true;
+      g.add(bowl);
+    }
+  }
+
+  // Turned brass Kalash urn finials & carved fence corner posts
   const fenceUrnGeo = new THREE.LatheGeometry(
     [
       new THREE.Vector2(0.0, 0.0),
@@ -526,104 +589,533 @@ export function buildAuthenticAshokaPillar(
   pickets.computeBoundingSphere();
   g.add(pickets);
 
-  // Pillar stepped Mauryan plinth with carved chamfer & Brahmi Edict engraving
-  const pedLower = new THREE.Mesh(new THREE.BoxGeometry(1.74, 0.22, 1.74), stoneMat);
-  pedLower.position.y = 0.58;
+  // 4 Dharmachakra rail medallions centered along each railing span
+  const railWheelRingGeo = new THREE.TorusGeometry(0.11, 0.016, 8, 18);
+  for (const [mx, mz, ry] of [
+    [0, 1.70, 0],
+    [0, -1.70, 0],
+    [1.70, 0, Math.PI / 2],
+    [-1.70, 0, Math.PI / 2],
+  ] as Array<[number, number, number]>) {
+    const rw = new THREE.Mesh(railWheelRingGeo, brassMat);
+    rw.position.set(mx, 0.85, mz);
+    rw.rotation.y = ry;
+    g.add(rw);
+  }
+
+  // -------------------------------------------------------------------------
+  // 2. Sculpted Mauryan Pedestal with Corner Pilasters & 4 Brahmi Edicts
+  // -------------------------------------------------------------------------
+  const pedLower = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.20, 1.88), stoneMat);
+  pedLower.position.y = 0.66;
   pedLower.castShadow = true;
-  const pedSquare = new THREE.Mesh(new THREE.BoxGeometry(1.50, 0.32, 1.50), stoneMat);
-  pedSquare.position.y = 0.82;
+  pedLower.receiveShadow = true;
+
+  const pedWaist = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.08, 1.66), brickMat);
+  pedWaist.position.y = 0.80;
+  pedWaist.receiveShadow = true;
+
+  const pedSquare = new THREE.Mesh(new THREE.BoxGeometry(1.50, 0.44, 1.50), stoneMat);
+  pedSquare.position.y = 1.06;
   pedSquare.castShadow = true;
-  const pedTop = new THREE.Mesh(new THREE.BoxGeometry(1.26, 0.10, 1.26), stoneMat);
-  pedTop.position.y = 1.00;
-  const shaftCollarGeo = new THREE.LatheGeometry(
-    [
-      new THREE.Vector2(0.0, 0.0),
-      new THREE.Vector2(0.58, 0.0),
-      new THREE.Vector2(0.56, 0.06),
-      new THREE.Vector2(0.51, 0.12),
-      new THREE.Vector2(0.47, 0.18),
-      new THREE.Vector2(0.0, 0.18),
-    ],
-    28,
-  );
-  const shaftCollar = new THREE.Mesh(shaftCollarGeo, stoneMat);
-  shaftCollar.position.y = 1.05;
+  pedSquare.receiveShadow = true;
+
+  const pilasterGeo = new THREE.BoxGeometry(0.16, 0.46, 0.16);
+  for (const px of [-0.72, 0.72]) {
+    for (const pz of [-0.72, 0.72]) {
+      const pil = new THREE.Mesh(pilasterGeo, stoneMat);
+      pil.position.set(px, 1.06, pz);
+      pil.castShadow = true;
+      g.add(pil);
+    }
+  }
+
+  const pedCornice = new THREE.Mesh(new THREE.BoxGeometry(1.64, 0.09, 1.64), stoneMat);
+  pedCornice.position.y = 1.325;
+  pedCornice.castShadow = true;
+
+  const pedOctBase = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.78, 0.14, 8), stoneMat);
+  pedOctBase.position.y = 1.44;
+  pedOctBase.rotation.y = Math.PI / 8;
+  pedOctBase.castShadow = true;
+  g.add(pedLower, pedWaist, pedSquare, pedCornice, pedOctBase);
 
   const edictMat = new THREE.MeshStandardMaterial({
     map: edictMap,
     normalMap: edictNormal,
-    normalScale: new THREE.Vector2(1.0, 1.0),
-    roughness: 0.72,
+    normalScale: new THREE.Vector2(1.05, 1.05),
+    roughness: 0.74,
   });
-  const edictEastFrame = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.28, 0.78), brassMat);
-  edictEastFrame.position.set(0.755, 0.82, 0);
-  const edictEast = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.22, 0.70), edictMat);
-  edictEast.position.set(0.76, 0.82, 0);
-  const edictSouthFrame = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.28, 0.04), brassMat);
-  edictSouthFrame.position.set(0, 0.82, 0.755);
-  const edictSouth = new THREE.Mesh(new THREE.BoxGeometry(0.70, 0.22, 0.055), edictMat);
-  edictSouth.position.set(0, 0.82, 0.76);
-  g.add(pedLower, pedSquare, pedTop, shaftCollar, edictEastFrame, edictEast, edictSouthFrame, edictSouth);
 
-  // Monolithic tapered Chunar sandstone shaft (6.05m above Mauryan collar)
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.47, 6.05, 32), stoneMat);
-  shaft.position.y = 4.22;
+  // 4 cardinal Brahmi Edict tablets recessed inside brass frames on pedestal faces
+  const frameZ = new THREE.BoxGeometry(0.84, 0.30, 0.04);
+  const plaqueZ = new THREE.BoxGeometry(0.74, 0.23, 0.055);
+  for (const dir of [-1, 1]) {
+    const fz = new THREE.Mesh(frameZ, brassMat);
+    fz.position.set(0, 1.06, dir * 0.755);
+    const pz = new THREE.Mesh(plaqueZ, edictMat);
+    pz.position.set(0, 1.06, dir * 0.762);
+    const fx = new THREE.Mesh(frameZ, brassMat);
+    fx.rotation.y = Math.PI / 2;
+    fx.position.set(dir * 0.755, 1.06, 0);
+    const px = new THREE.Mesh(plaqueZ, edictMat);
+    px.rotation.y = Math.PI / 2;
+    px.position.set(dir * 0.762, 1.06, 0);
+    g.add(fz, pz, fx, px);
+  }
+
+  // -------------------------------------------------------------------------
+  // 3. 16-Petal Padma-Pitha (Lotus Seat Base) & Carved Octagonal Dado
+  // -------------------------------------------------------------------------
+  const lotusBaseCoreGeo = new THREE.LatheGeometry(
+    [
+      new THREE.Vector2(0.0, 0.0),
+      new THREE.Vector2(0.66, 0.0),
+      new THREE.Vector2(0.62, 0.07),
+      new THREE.Vector2(0.55, 0.14),
+      new THREE.Vector2(0.60, 0.21),
+      new THREE.Vector2(0.49, 0.30),
+      new THREE.Vector2(0.0, 0.30),
+    ],
+    28,
+  );
+  const lotusBaseCore = new THREE.Mesh(lotusBaseCoreGeo, stoneMat);
+  lotusBaseCore.position.y = 1.51;
+  lotusBaseCore.castShadow = true;
+  g.add(lotusBaseCore);
+
+  const stoneOrnamentParts: THREE.BufferGeometry[] = [];
+  const brassOrnamentParts: THREE.BufferGeometry[] = [];
+
+  // 16 sculpted upward lotus petals wrapping the Padma-Pitha seat (solid 3D closed geometry)
+  const seatPetalUnit = new THREE.SphereGeometry(0.082, 10, 8);
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    appendPart(
+      stoneOrnamentParts,
+      seatPetalUnit,
+      Math.cos(a) * 0.57,
+      1.64,
+      Math.sin(a) * 0.57,
+      0.24,
+      Math.PI / 2 - a,
+      0,
+      1.05,
+      1.75,
+      0.46,
+    );
+  }
+  seatPetalUnit.dispose();
+
+  const padmaFillet = new THREE.Mesh(new THREE.TorusGeometry(0.495, 0.022, 8, 28), brassMat);
+  padmaFillet.rotation.x = Math.PI / 2;
+  padmaFillet.position.y = 1.81;
+  g.add(padmaFillet);
+
+  // Lower Octagonal Carved Dado (y = 1.80 .. 2.74)
+  const octDado = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.49, 0.94, 8), stoneMat);
+  octDado.position.y = 2.27;
+  octDado.rotation.y = Math.PI / 8;
+  octDado.castShadow = true;
+  octDado.receiveShadow = true;
+  g.add(octDado);
+
+  // Recessed carved sandstone inscription panels on South/East & golden lotus rosettes on North/West
+  const dadoEdictGeo = new THREE.BoxGeometry(0.30, 0.62, 0.03);
+  const dadoEdictFrameGeo = new THREE.BoxGeometry(0.34, 0.66, 0.02);
+  for (const [dx, dz, rotY] of [
+    [0, 0.448, 0],
+    [0.448, 0, Math.PI / 2],
+  ] as Array<[number, number, number]>) {
+    const df = new THREE.Mesh(dadoEdictFrameGeo, brassMat);
+    df.position.set(dx, 2.27, dz);
+    df.rotation.y = rotY;
+    const dp = new THREE.Mesh(dadoEdictGeo, edictMat);
+    dp.position.set(dx * 1.01, 2.27, dz * 1.01);
+    dp.rotation.y = rotY;
+    g.add(df, dp);
+  }
+  const dadoRosetteGeo = new THREE.CylinderGeometry(0.11, 0.13, 0.03, 12);
+  for (const [dx, dz, rx, rz] of [
+    [0, -0.452, Math.PI / 2, 0],
+    [-0.452, 0, 0, Math.PI / 2],
+  ] as Array<[number, number, number, number]>) {
+    appendPart(brassOrnamentParts, dadoRosetteGeo, dx, 2.27, dz, rx, 0, rz);
+  }
+  dadoRosetteGeo.dispose();
+
+  // Carved Stone Garland & Pearl-Festoon Collar (y = 2.74 .. 2.98) — replaces old black bands
+  const dadoNeckTorus = new THREE.Mesh(new THREE.TorusGeometry(0.475, 0.038, 10, 28), stoneMat);
+  dadoNeckTorus.rotation.x = Math.PI / 2;
+  dadoNeckTorus.position.y = 2.76;
+  const dadoCap = new THREE.Mesh(new THREE.CylinderGeometry(0.448, 0.488, 0.14, 24), stoneMat);
+  dadoCap.position.y = 2.91;
+  dadoCap.castShadow = true;
+  g.add(dadoNeckTorus, dadoCap);
+
+  const festoonBeadGeo = new THREE.SphereGeometry(0.024, 8, 8);
+  const festoonDropGeo = new THREE.ConeGeometry(0.020, 0.065, 8);
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    const bx = Math.cos(a) * 0.495;
+    const bz = Math.sin(a) * 0.495;
+    appendPart(brassOrnamentParts, festoonBeadGeo, bx, 2.83, bz);
+    appendPart(brassOrnamentParts, festoonDropGeo, bx * 0.99, 2.71, bz * 0.99, Math.PI, 0, 0);
+  }
+  festoonBeadGeo.dispose();
+  festoonDropGeo.dispose();
+
+  // -------------------------------------------------------------------------
+  // 4. 16-Fluted Entasis Chunar Sandstone Mid-Shaft (y = 2.98 .. 5.22)
+  // -------------------------------------------------------------------------
+  const shaftStartY = 2.98;
+  const shaftEndY = 5.22;
+  const shaftHSegs = 22;
+  const shaftRSegs = 64;
+  const sPos: number[] = [];
+  const sUv: number[] = [];
+  const sIdx: number[] = [];
+  for (let iy = 0; iy <= shaftHSegs; iy++) {
+    const f = iy / shaftHSegs;
+    const py = THREE.MathUtils.lerp(shaftStartY, shaftEndY, f);
+    const baseR = THREE.MathUtils.lerp(0.442, 0.402, f) + 0.014 * Math.sin(f * Math.PI);
+    const endFade =
+      THREE.MathUtils.smoothstep(f, 0.0, 0.08) * (1 - THREE.MathUtils.smoothstep(f, 0.92, 1.0));
+    for (let ir = 0; ir <= shaftRSegs; ir++) {
+      const u = ir / shaftRSegs;
+      const a = u * Math.PI * 2;
+      // 16 classical concave flutes between crisp sandstone arris ridges
+      const fluteWave = Math.abs(Math.sin(a * 8));
+      const r = baseR - (1 - fluteWave) * 0.020 * endFade;
+      sPos.push(Math.cos(a) * r, py, Math.sin(a) * r);
+      sUv.push(u * 2.0, f * 2.5);
+    }
+  }
+  const sStride = shaftRSegs + 1;
+  for (let iy = 0; iy < shaftHSegs; iy++) {
+    for (let ir = 0; ir < shaftRSegs; ir++) {
+      const a = iy * sStride + ir;
+      const b = a + 1;
+      const c = (iy + 1) * sStride + ir + 1;
+      const d = (iy + 1) * sStride + ir;
+      sIdx.push(a, d, b, b, d, c);
+    }
+  }
+  const shaftGeo = new THREE.BufferGeometry();
+  shaftGeo.setAttribute('position', new THREE.Float32BufferAttribute(sPos, 3));
+  shaftGeo.setAttribute('uv', new THREE.Float32BufferAttribute(sUv, 2));
+  shaftGeo.setIndex(sIdx);
+  shaftGeo.computeVertexNormals();
+  const shaft = new THREE.Mesh(shaftGeo, stoneMat);
   shaft.castShadow = true;
   shaft.receiveShadow = true;
   g.add(shaft);
 
-  // Subtle horizontal Mauryan masonry stress hairline grooves & Brahmi inscription panel
-  const shaftEdict = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.456, 0.464, 0.76, 28, 1, true, -0.58, 1.16),
-    edictMat,
-  );
-  shaftEdict.position.y = 2.32;
-  g.add(shaftEdict);
+  // Subtle carved stone mid-column band with 8 small lotus rosettes (warm stone/gold, zero black bands)
+  const midCollar = new THREE.Mesh(new THREE.TorusGeometry(0.442, 0.025, 10, 32), stoneMat);
+  midCollar.rotation.x = Math.PI / 2;
+  midCollar.position.y = 4.10;
+  g.add(midCollar);
+  const midBossGeo = new THREE.SphereGeometry(0.024, 8, 8);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    appendPart(brassOrnamentParts, midBossGeo, Math.cos(a) * 0.462, 4.10, Math.sin(a) * 0.462);
+  }
+  midBossGeo.dispose();
 
-  // Historic conservation bronze/iron structural clamp bands with bolted side lugs & forged rivets
-  for (const cy of [3.35, 5.20, 6.75]) {
-    const rad = THREE.MathUtils.lerp(0.47, 0.35, (cy - 1.19) / 6.05) + 0.015;
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad, 0.09, 28, 1, true), ironMat);
-    band.position.y = cy;
-    g.add(band);
-    for (const lx of [-1, 1]) {
-      const flange = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.11, 0.06), ironMat);
-      flange.position.set(lx * (rad + 0.015), cy, 0);
-      const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.09, 6), brassMat);
-      bolt.rotation.x = Math.PI / 2;
-      bolt.position.set(lx * (rad + 0.022), cy, 0);
-      g.add(flange, bolt);
+  // -------------------------------------------------------------------------
+  // 5. Wide Outward-Flaring 20-Petal Mauryan Bell-Lotus Capital (y = 5.22 .. 5.96)
+  // -------------------------------------------------------------------------
+  const capNeckRing = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.034, 10, 32), stoneMat);
+  capNeckRing.rotation.x = Math.PI / 2;
+  capNeckRing.position.y = 5.24;
+  const capCableRing = new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.024, 10, 32), brassMat);
+  capCableRing.rotation.x = Math.PI / 2;
+  capCableRing.position.y = 5.31;
+  g.add(capNeckRing, capCableRing);
+
+  const bellCoreGeo = new THREE.LatheGeometry(
+    [
+      new THREE.Vector2(0.0, 0.0),
+      new THREE.Vector2(0.41, 0.0),
+      new THREE.Vector2(0.44, 0.10),
+      new THREE.Vector2(0.52, 0.24),
+      new THREE.Vector2(0.65, 0.40),
+      new THREE.Vector2(0.76, 0.54),
+      new THREE.Vector2(0.77, 0.60),
+      new THREE.Vector2(0.73, 0.64),
+      new THREE.Vector2(0.0, 0.64),
+    ],
+    32,
+  );
+  const bellCore = new THREE.Mesh(bellCoreGeo, stoneMat);
+  bellCore.position.y = 5.32;
+  bellCore.castShadow = true;
+  bellCore.receiveShadow = true;
+  g.add(bellCore);
+
+  // 20 3D overhanging sculpted stone petals + gilded sepal tips along the flaring bell
+  const bellPetalGeo = new THREE.CylinderGeometry(0.064, 0.030, 0.54, 7);
+  const sepalTipGeo = new THREE.SphereGeometry(0.026, 7, 7);
+  for (let i = 0; i < 20; i++) {
+    const a = (i / 20) * Math.PI * 2;
+    const midR = 0.58;
+    appendPart(
+      stoneOrnamentParts,
+      bellPetalGeo,
+      Math.cos(a) * midR,
+      5.61,
+      Math.sin(a) * midR,
+      0.54,
+      Math.PI / 2 - a,
+      0,
+      1.0,
+      1.0,
+      0.55,
+    );
+    const sa = a + Math.PI / 20;
+    appendPart(
+      brassOrnamentParts,
+      sepalTipGeo,
+      Math.cos(sa) * 0.76,
+      5.84,
+      Math.sin(sa) * 0.76,
+      0,
+      0,
+      0,
+      0.9,
+      1.3,
+      0.9,
+    );
+  }
+  bellPetalGeo.dispose();
+  sepalTipGeo.dispose();
+
+  // -------------------------------------------------------------------------
+  // 6. Broad Sculpted Abacus Drum (y = 5.96 .. 6.48, r = 0.86) with 4 Dharmachakras
+  // -------------------------------------------------------------------------
+  const abacusLowerTrim = new THREE.Mesh(new THREE.CylinderGeometry(0.77, 0.72, 0.08, 32), stoneMat);
+  abacusLowerTrim.position.y = 6.00;
+  const abacusDrum = new THREE.Mesh(new THREE.CylinderGeometry(0.79, 0.79, 0.34, 32), stoneMat);
+  abacusDrum.position.y = 6.21;
+  abacusDrum.castShadow = true;
+  abacusDrum.receiveShadow = true;
+  const abacusUpperCornice = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.80, 0.09, 32), stoneMat);
+  abacusUpperCornice.position.y = 6.425;
+  abacusUpperCornice.castShadow = true;
+  const abacusGoldTrim = new THREE.Mesh(new THREE.TorusGeometry(0.835, 0.018, 8, 32), brassMat);
+  abacusGoldTrim.rotation.x = Math.PI / 2;
+  abacusGoldTrim.position.y = 6.40;
+  g.add(abacusLowerTrim, abacusDrum, abacusUpperCornice, abacusGoldTrim);
+
+  // 4 carved 12-spoke Dharmachakra wheels on N/S/E/W faces of the Abacus + 4 diagonal lotus bosses
+  const buildWheelParts = (
+    targetBucket: THREE.BufferGeometry[],
+    cx: number,
+    cy: number,
+    cz: number,
+    rotY: number,
+    radius: number,
+    tubeR: number,
+    spokeCount: number,
+  ) => {
+    const outerRim = new THREE.TorusGeometry(radius, tubeR, 10, 32);
+    appendPart(targetBucket, outerRim, cx, cy, cz, 0, rotY, 0);
+    outerRim.dispose();
+
+    const innerRim = new THREE.TorusGeometry(radius * 0.25, tubeR * 0.85, 8, 18);
+    appendPart(targetBucket, innerRim, cx, cy, cz, 0, rotY, 0);
+    innerRim.dispose();
+
+    const hub = new THREE.SphereGeometry(tubeR * 1.9, 10, 10);
+    appendPart(targetBucket, hub, cx, cy, cz);
+    hub.dispose();
+
+    const spokeLen = radius - radius * 0.14;
+    const spokeGeo = new THREE.CylinderGeometry(tubeR * 0.42, tubeR * 0.56, spokeLen, 6);
+    const finGeo = new THREE.SphereGeometry(tubeR * 1.15, 6, 6);
+    const cosY = Math.cos(rotY);
+    const sinY = Math.sin(rotY);
+    for (let s = 0; s < spokeCount; s++) {
+      const sa = (s / spokeCount) * Math.PI * 2;
+      const localX = Math.cos(sa) * (radius * 0.52);
+      const localY = Math.sin(sa) * (radius * 0.52);
+      const wx = cx + localX * cosY;
+      const wz = cz - localX * sinY;
+      // Rotate spoke axis around local Z in wheel plane, then rotY
+      _v3.set(wx, cy + localY, wz);
+      _e.set(0, rotY, sa - Math.PI / 2, 'YXZ');
+      _q.setFromEuler(_e);
+      _s.set(1, 1, 1);
+      _m4.compose(_v3, _q, _s);
+      const sc = spokeGeo.toNonIndexed();
+      sc.applyMatrix4(_m4);
+      targetBucket.push(sc);
+
+      const fx = cx + Math.cos(sa) * (radius + tubeR * 1.05) * cosY;
+      const fz = cz - Math.cos(sa) * (radius + tubeR * 1.05) * sinY;
+      appendPart(targetBucket, finGeo, fx, cy + Math.sin(sa) * (radius + tubeR * 1.05), fz);
     }
-    for (let rv = 0; rv < 8; rv++) {
-      const ra = (rv / 8) * Math.PI * 2 + 0.39;
-      const rivet = new THREE.Mesh(new THREE.SphereGeometry(0.016, 6, 6), brassMat);
-      rivet.position.set(Math.cos(ra) * (rad + 0.008), cy, Math.sin(ra) * (rad + 0.008));
-      g.add(rivet);
-    }
+    spokeGeo.dispose();
+    finGeo.dispose();
+  };
+
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2;
+    buildWheelParts(
+      brassOrnamentParts,
+      Math.sin(a) * 0.805,
+      6.21,
+      Math.cos(a) * 0.805,
+      a,
+      0.145,
+      0.014,
+      12,
+    );
+    const da = a + Math.PI / 4;
+    const bossGeo = new THREE.CylinderGeometry(0.11, 0.13, 0.04, 12);
+    appendPart(
+      brassOrnamentParts,
+      bossGeo,
+      Math.sin(da) * 0.795,
+      6.21,
+      Math.cos(da) * 0.795,
+      Math.PI / 2,
+      da,
+      0,
+    );
+    bossGeo.dispose();
   }
 
-  // Authentic weathered Mauryan Chunar sandstone stepped/fractured crown with flush bronze weather band (not a black iron mushroom cap)
-  const neckRing = new THREE.Mesh(new THREE.TorusGeometry(0.355, 0.026, 10, 28), stoneMat);
-  neckRing.rotation.x = Math.PI / 2;
-  neckRing.position.y = 7.23;
-  const bellCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.37, 0.18, 28), stoneMat);
-  bellCollar.position.y = 7.34;
-  bellCollar.castShadow = true;
-  const bronzeSealBand = new THREE.Mesh(new THREE.CylinderGeometry(0.315, 0.32, 0.045, 28), brassMat);
-  bronzeSealBand.position.y = 7.45;
-  const fracturedCrown1 = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.31, 0.16, 18), stoneMat);
-  fracturedCrown1.position.y = 7.54;
-  fracturedCrown1.castShadow = true;
-  const fracturedCrown2 = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.25, 0.14, 14), stoneMat);
-  fracturedCrown2.position.set(0.02, 7.68, -0.01);
-  fracturedCrown2.rotation.z = 0.08;
-  fracturedCrown2.castShadow = true;
-  const weatheredTip = new THREE.Mesh(new THREE.DodecahedronGeometry(0.16, 1), stoneMat);
-  weatheredTip.scale.set(1.05, 0.52, 0.95);
-  weatheredTip.position.set(0.02, 7.75, -0.01);
-  g.add(neckRing, bellCollar, bronzeSealBand, fracturedCrown1, fracturedCrown2, weatheredTip);
+  // -------------------------------------------------------------------------
+  // 7. Four Sculpted Mauryan Lions + Grand 24-Spoke Dharmachakra Crown (y = 6.47 .. 8.15)
+  // -------------------------------------------------------------------------
+  const lionCorePillar = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.26, 0.36, 0.62, 16),
+    stoneMat,
+  );
+  lionCorePillar.position.y = 6.78;
+  lionCorePillar.castShadow = true;
+  g.add(lionCorePillar);
 
-  g.userData.cameraOccluderMeshes = [brickBase, stoneDeck, pedSquare, shaft];
+  const lionHaunchGeo = new THREE.SphereGeometry(0.17, 10, 10);
+  const lionChestGeo = new THREE.SphereGeometry(0.18, 12, 10);
+  const lionManeGeo = new THREE.TorusGeometry(0.16, 0.055, 8, 14);
+  const lionHeadGeo = new THREE.SphereGeometry(0.135, 12, 10);
+  const lionMuzzleGeo = new THREE.BoxGeometry(0.12, 0.095, 0.13);
+  const lionEarGeo = new THREE.SphereGeometry(0.038, 7, 7);
+  const lionLegGeo = new THREE.CylinderGeometry(0.052, 0.046, 0.44, 8);
+  const lionPawGeo = new THREE.SphereGeometry(0.056, 8, 8);
+  const lionCollarGeo = new THREE.TorusGeometry(0.135, 0.018, 8, 16);
+
+  for (let li = 0; li < 4; li++) {
+    const la = (li / 4) * Math.PI * 2;
+    const sinA = Math.sin(la);
+    const cosA = Math.cos(la);
+    const rightX = cosA;
+    const rightZ = -sinA;
+
+    // Haunches & regal chest facing outward along (sinA, cosA)
+    appendPart(stoneOrnamentParts, lionHaunchGeo, sinA * 0.24, 6.66, cosA * 0.24, 0, la, 0, 1.0, 1.15, 1.05);
+    appendPart(stoneOrnamentParts, lionChestGeo, sinA * 0.36, 6.86, cosA * 0.36, 0, la, 0, 1.0, 1.18, 1.02);
+    // Layered royal mane ruff + head + muzzle + ears
+    appendPart(stoneOrnamentParts, lionManeGeo, sinA * 0.38, 7.04, cosA * 0.38, 0.28, la, 0);
+    appendPart(stoneOrnamentParts, lionHeadGeo, sinA * 0.44, 7.12, cosA * 0.44, 0, la, 0, 0.96, 1.02, 1.08);
+    appendPart(stoneOrnamentParts, lionMuzzleGeo, sinA * 0.56, 7.08, cosA * 0.56, 0, la, 0);
+    appendPart(
+      stoneOrnamentParts,
+      lionEarGeo,
+      sinA * 0.42 + rightX * 0.11,
+      7.23,
+      cosA * 0.42 + rightZ * 0.11,
+    );
+    appendPart(
+      stoneOrnamentParts,
+      lionEarGeo,
+      sinA * 0.42 - rightX * 0.11,
+      7.23,
+      cosA * 0.42 - rightZ * 0.11,
+    );
+    // Twin vertical forelegs & paws seated cleanly on the Abacus top (y = 6.47)
+    for (const side of [-1, 1]) {
+      appendPart(
+        stoneOrnamentParts,
+        lionLegGeo,
+        sinA * 0.43 + rightX * side * 0.095,
+        6.70,
+        cosA * 0.43 + rightZ * side * 0.095,
+      );
+      appendPart(
+        stoneOrnamentParts,
+        lionPawGeo,
+        sinA * 0.48 + rightX * side * 0.095,
+        6.50,
+        cosA * 0.48 + rightZ * side * 0.095,
+        0,
+        la,
+        0,
+        1.0,
+        0.72,
+        1.35,
+      );
+    }
+    // Delicate antique-gold royal neck collar
+    appendPart(brassOrnamentParts, lionCollarGeo, sinA * 0.39, 6.97, cosA * 0.39, Math.PI / 2 - 0.22, la, 0);
+  }
+  lionHaunchGeo.dispose();
+  lionChestGeo.dispose();
+  lionManeGeo.dispose();
+  lionHeadGeo.dispose();
+  lionMuzzleGeo.dispose();
+  lionEarGeo.dispose();
+  lionLegGeo.dispose();
+  lionPawGeo.dispose();
+  lionCollarGeo.dispose();
+
+  // Grand 24-Spoke Golden Dharmachakra Wheel seated on a turned lotus hub atop the 4 lions
+  const chakraBaseHub = new THREE.Mesh(
+    new THREE.LatheGeometry(
+      [
+        new THREE.Vector2(0.0, 0.0),
+        new THREE.Vector2(0.32, 0.0),
+        new THREE.Vector2(0.26, 0.08),
+        new THREE.Vector2(0.30, 0.14),
+        new THREE.Vector2(0.18, 0.22),
+        new THREE.Vector2(0.22, 0.28),
+        new THREE.Vector2(0.12, 0.34),
+        new THREE.Vector2(0.0, 0.34),
+      ],
+      24,
+    ),
+    brassMat,
+  );
+  chakraBaseHub.position.y = 7.05;
+  chakraBaseHub.castShadow = true;
+  g.add(chakraBaseHub);
+
+  // Two intersecting upright 24-spoke Dharmachakra planes (N-S & E-W) or primary wide face + orthogonal support wheel?
+  // A primary bold 24-spoke Dharmachakra facing South/North (+Z/-Z) with a crisp sculptural center jewel hub
+  buildWheelParts(brassOrnamentParts, 0, 7.72, 0, 0, 0.46, 0.032, 24);
+
+  const mergedStoneOrnaments = mergeGeometries(stoneOrnamentParts, false);
+  stoneOrnamentParts.forEach((p) => p.dispose());
+  if (mergedStoneOrnaments) {
+    const som = new THREE.Mesh(mergedStoneOrnaments, stoneMat);
+    som.castShadow = true;
+    som.receiveShadow = true;
+    g.add(som);
+  }
+
+  const mergedBrassOrnaments = mergeGeometries(brassOrnamentParts, false);
+  brassOrnamentParts.forEach((p) => p.dispose());
+  if (mergedBrassOrnaments) {
+    const bom = new THREE.Mesh(mergedBrassOrnaments, brassMat);
+    bom.castShadow = true;
+    bom.receiveShadow = true;
+    g.add(bom);
+  }
+
+  g.userData.cameraOccluderMeshes = [brickBase, stoneDeck, pedSquare, octDado, shaft, abacusDrum];
 
   return g;
 }
@@ -1217,32 +1709,15 @@ export function buildSacredBodhiChautara(
   soil.receiveShadow = true;
   bodhi.add(tier1, tier2, soil);
 
-  // Mossy river stones & raised earth pockets nestled cleanly around root collar
-  const mossStoneMat = new THREE.MeshStandardMaterial({
-    color: 0x627054,
-    roughness: 0.88,
-    metalness: 0.04,
-  });
-  for (let ms = 0; ms < 10; ms++) {
-    const a = (ms / 10) * Math.PI * 2 + 0.35;
-    const rad = 1.05 + (ms % 3) * 0.34;
-    const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(0.11 + (ms % 2) * 0.045, 1), mossStoneMat);
-    stone.scale.set(1.25, 0.62, 1.0);
-    stone.position.set(Math.cos(a) * rad, 0.78, Math.sin(a) * rad);
-    stone.rotation.y = a + ms * 0.5;
-    stone.receiveShadow = true;
-    bodhi.add(stone);
-  }
-
-  // Solid inner gnarled Ficus heartwood core + undulating primary trunk + 8 sinuous fluted bark ribs
+  // Solid inner gnarled Ficus heartwood core + custom organically fluted trunk + 3 slender clinging aerial roots
   const corePts = [
     new THREE.Vector2(0.0, 0.66),
-    new THREE.Vector2(0.64, 0.66),
-    new THREE.Vector2(0.51, 1.25),
-    new THREE.Vector2(0.46, 1.95),
-    new THREE.Vector2(0.42, 2.75),
-    new THREE.Vector2(0.36, 3.65),
-    new THREE.Vector2(0.25, 4.35),
+    new THREE.Vector2(0.50, 0.66),
+    new THREE.Vector2(0.42, 1.25),
+    new THREE.Vector2(0.38, 1.95),
+    new THREE.Vector2(0.35, 2.75),
+    new THREE.Vector2(0.30, 3.65),
+    new THREE.Vector2(0.22, 4.35),
     new THREE.Vector2(0.0, 4.40),
   ];
   const trunkCore = new THREE.Mesh(new THREE.LatheGeometry(corePts, 20), barkMat);
@@ -1257,78 +1732,125 @@ export function buildSacredBodhiChautara(
     new THREE.Vector3(-0.04, 3.15, -0.02),
     new THREE.Vector3(0.03, 4.40, 0.02),
   ]);
-  const trunkRadiusAt = (t: number) => THREE.MathUtils.lerp(0.56, 0.28, Math.pow(t, 0.75));
-  const trunk = new THREE.Mesh(
-    createTaperedLimbGeometry(trunkCurve, trunkRadiusAt, 22, 18),
-    barkMat,
-  );
-  trunk.castShadow = true;
-  trunk.receiveShadow = true;
-  bodhi.add(trunk);
+  const trunkRadiusAt = (t: number) => THREE.MathUtils.lerp(0.54, 0.28, Math.pow(t, 0.75));
 
-  // Helper querying exact trunk centerline at height y so flutes, aerial roots & sacred strings conform tightly
-  const sampleTrunkCenterAtY = (targetY: number): { center: THREE.Vector3; radius: number } => {
+  // Helper querying exact trunk centerline & base radius at height y
+  const sampleTrunkCenterAtY = (targetY: number): { center: THREE.Vector3; radius: number; t: number } => {
     const t = THREE.MathUtils.clamp((targetY - 0.68) / (4.40 - 0.68), 0, 1);
     return {
       center: trunkCurve.getPointAt(t),
       radius: trunkRadiusAt(t),
+      t,
     };
   };
 
-  // 8 muscular vertical fluted Ficus bark ridges spiraling gently down the trunk
-  for (let fr = 0; fr < 8; fr++) {
-    const baseAng = (fr / 8) * Math.PI * 2 + 0.14;
-    const pts: THREE.Vector3[] = [];
-    for (let k = 0; k <= 5; k++) {
-      const f = k / 5;
-      const py = THREE.MathUtils.lerp(3.55, 0.72, f);
-      const { center, radius } = sampleTrunkCenterAtY(py);
-      const ang = baseAng + Math.sin(f * 3.1 + fr) * 0.22;
-      const offsetR = radius * (0.88 + f * 0.28);
-      pts.push(new THREE.Vector3(center.x + Math.cos(ang) * offsetR, py, center.z + Math.sin(ang) * offsetR));
-    }
-    const fCurve = new THREE.CatmullRomCurve3(pts);
-    const fMesh = new THREE.Mesh(
-      createTaperedLimbGeometry(fCurve, (t) => THREE.MathUtils.lerp(0.055, 0.135, t), 14, 8),
-      barkMat,
-    );
-    fMesh.castShadow = true;
-    fMesh.receiveShadow = true;
-    bodhi.add(fMesh);
-  }
+  // Smooth, integrated organic bark fluting (no detached pole cage!)
+  const sampleFlutedTrunkRadiusAt = (targetY: number, angle: number): number => {
+    const { radius, t } = sampleTrunkCenterAtY(targetY);
+    const flare = Math.pow(1 - t, 1.45);
+    const fluteAmp = 0.012 + 0.042 * flare;
+    const fluteWave =
+      Math.cos(angle * 5 + t * 1.15 + 0.35) * 0.68 +
+      Math.sin(angle * 3 - t * 0.85 + 0.9) * 0.32;
+    return radius + fluteAmp * fluteWave;
+  };
 
-  // 10 sculpted braided hanging aerial roots & fig tendrils hugging the trunk and upper boughs
+  // Sculpted continuous fluted Ficus religiosa trunk mesh
+  const trunkHSegs = 28;
+  const trunkRSegs = 40;
+  const tPos: number[] = [];
+  const tUv: number[] = [];
+  const tIdx: number[] = [];
+  for (let iy = 0; iy <= trunkHSegs; iy++) {
+    const f = iy / trunkHSegs;
+    const py = THREE.MathUtils.lerp(0.68, 4.40, f);
+    const { center } = sampleTrunkCenterAtY(py);
+    for (let ir = 0; ir <= trunkRSegs; ir++) {
+      const u = ir / trunkRSegs;
+      const a = u * Math.PI * 2;
+      const r = sampleFlutedTrunkRadiusAt(py, a);
+      tPos.push(center.x + Math.cos(a) * r, py, center.z + Math.sin(a) * r);
+      tUv.push(u, f);
+    }
+  }
+  const tStride = trunkRSegs + 1;
+  for (let iy = 0; iy < trunkHSegs; iy++) {
+    for (let ir = 0; ir < trunkRSegs; ir++) {
+      const a = iy * tStride + ir;
+      const b = a + 1;
+      const c = (iy + 1) * tStride + ir + 1;
+      const d = (iy + 1) * tStride + ir;
+      tIdx.push(a, d, b, b, d, c);
+    }
+  }
+  const trunkGeo = new THREE.BufferGeometry();
+  trunkGeo.setAttribute('position', new THREE.Float32BufferAttribute(tPos, 3));
+  trunkGeo.setAttribute('uv', new THREE.Float32BufferAttribute(tUv, 2));
+  trunkGeo.setIndex(tIdx);
+  trunkGeo.computeVertexNormals();
+  const trunk = new THREE.Mesh(trunkGeo, barkMat);
+  trunk.castShadow = true;
+  trunk.receiveShadow = true;
+  bodhi.add(trunk);
+
+  // Just 3 slender, asymmetrical clinging aerial root tendrils hugging the trunk bark cleanly
+  const aerialSpecs: Array<{ startAngle: number; twist: number; startY: number; rootR: number }> = [
+    { startAngle: 0.42, twist: 0.24, startY: 3.55, rootR: 0.028 },
+    { startAngle: 2.52, twist: -0.20, startY: 3.78, rootR: 0.025 },
+    { startAngle: 4.55, twist: 0.18, startY: 3.38, rootR: 0.026 },
+  ];
+  const sampleAerialRootAngleAtY = (spec: { startAngle: number; twist: number; startY: number }, py: number) => {
+    const f = THREE.MathUtils.clamp((spec.startY - py) / (spec.startY - 0.72), 0, 1);
+    return spec.startAngle + spec.twist * f;
+  };
   const aerialMeshes: THREE.Mesh[] = [];
-  for (let ar = 0; ar < 10; ar++) {
-    const a0 = (ar / 10) * Math.PI * 2 + 0.25;
-    const startY = 3.25 + (ar % 3) * 0.42;
-    const outerReach = ar % 2 === 0 ? 0.56 : 0.78;
-    const ac = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(Math.cos(a0) * 0.30, startY, Math.sin(a0) * 0.30),
-      new THREE.Vector3(Math.cos(a0 + 0.24) * (outerReach * 0.75), startY * 0.62, Math.sin(a0 + 0.24) * (outerReach * 0.75)),
-      new THREE.Vector3(Math.cos(a0 + 0.48) * outerReach, 0.73, Math.sin(a0 + 0.48) * outerReach),
-    ]);
+  for (const spec of aerialSpecs) {
+    const pts: THREE.Vector3[] = [];
+    for (let k = 0; k <= 7; k++) {
+      const f = k / 7;
+      const py = THREE.MathUtils.lerp(spec.startY, 0.72, f);
+      const { center } = sampleTrunkCenterAtY(py);
+      const a = sampleAerialRootAngleAtY(spec, py);
+      const barkR = sampleFlutedTrunkRadiusAt(py, a);
+      const lowFlare = f > 0.78 ? Math.pow((f - 0.78) / 0.22, 1.5) * 0.24 : 0;
+      const r = barkR + spec.rootR * 0.45 + lowFlare;
+      pts.push(new THREE.Vector3(center.x + Math.cos(a) * r, py, center.z + Math.sin(a) * r));
+    }
+    const ac = new THREE.CatmullRomCurve3(pts);
     const am = new THREE.Mesh(
-      createTaperedLimbGeometry(ac, (t) => THREE.MathUtils.lerp(0.042, 0.088, t), 14, 8),
+      createTaperedLimbGeometry(ac, (t) => THREE.MathUtils.lerp(spec.rootR * 0.65, spec.rootR * 1.25, t), 16, 7),
       barkMat,
     );
     am.castShadow = true;
+    am.receiveShadow = true;
     bodhi.add(am);
     aerialMeshes.push(am);
   }
 
+  // Exact exterior bark + clinging-root envelope at (y, angle) so every sacred string wraps strictly OUTSIDE
+  const sampleOuterTrunkEnvelopeAt = (targetY: number, angle: number): number => {
+    let r = sampleFlutedTrunkRadiusAt(targetY, angle);
+    for (const spec of aerialSpecs) {
+      if (targetY > spec.startY) continue;
+      const ra = sampleAerialRootAngleAtY(spec, targetY);
+      const dAng = Math.abs(Math.atan2(Math.sin(angle - ra), Math.cos(angle - ra)));
+      const angularSpan = 0.22;
+      if (dAng < angularSpan) {
+        const tent = Math.cos((dAng / angularSpan) * (Math.PI * 0.5));
+        const f = THREE.MathUtils.clamp((spec.startY - targetY) / (spec.startY - 0.72), 0, 1);
+        const rootProfileR = THREE.MathUtils.lerp(spec.rootR * 0.65, spec.rootR * 1.25, f);
+        r = Math.max(r, r + tent * (spec.rootR * 0.52 + rootProfileR));
+      }
+    }
+    return r;
+  };
+
   // =========================================================================
-  // MULTI-TURN WOUND SACRED COTTON THREADS (RAKSHA SUTRA / MAULI) AROUND TRUNK
+  // MULTI-TURN WOUND SACRED COTTON THREADS (RAKSHA SUTRA / MAULI) — STRICTLY EXTERIOR
   // =========================================================================
   const threadTex = createSacredThreadWrapTextures();
-  const threadWrapBaseMat = new THREE.MeshStandardMaterial({
-    map: threadTex.map ?? undefined,
-    normalMap: threadTex.normalMap ?? undefined,
-    normalScale: new THREE.Vector2(1.4, 1.4),
-    color: 0xffffff,
-    roughness: 0.86,
-    metalness: 0.0,
-  });
+  if (threadTex.map) threadTex.map.dispose();
+  if (threadTex.normalMap) threadTex.normalMap.dispose();
   const threadStrandMats = [
     new THREE.MeshStandardMaterial({ color: 0xef6c12, roughness: 0.84, metalness: 0.0 }),
     new THREE.MeshStandardMaterial({ color: 0xf4981c, roughness: 0.82, metalness: 0.0 }),
@@ -1336,92 +1858,71 @@ export function buildSacredBodhiChautara(
     new THREE.MeshStandardMaterial({ color: 0xd03814, roughness: 0.85, metalness: 0.0 }),
   ];
 
-  // Tightly conforming inner multi-strand woven fiber collar centered along the real trunk axis
-  const bandMinY = 1.62;
-  const bandMaxY = 2.08;
-  const { center: bandMidCenter, radius: bandMidR } = sampleTrunkCenterAtY((bandMinY + bandMaxY) * 0.5);
-  const innerWrapGeo = new THREE.LatheGeometry(
-    [
-      new THREE.Vector2(bandMidR * 0.96, 0.0),
-      new THREE.Vector2(bandMidR + 0.024, 0.05),
-      new THREE.Vector2(bandMidR + 0.036, 0.14),
-      new THREE.Vector2(bandMidR + 0.042, 0.23),
-      new THREE.Vector2(bandMidR + 0.038, 0.32),
-      new THREE.Vector2(bandMidR + 0.022, 0.41),
-      new THREE.Vector2(bandMidR * 0.95, 0.46),
-    ],
-    32,
-  );
-  const innerWrap = new THREE.Mesh(innerWrapGeo, threadWrapBaseMat);
-  innerWrap.position.set(bandMidCenter.x, bandMinY, bandMidCenter.z);
-  innerWrap.castShadow = true;
-  bodhi.add(innerWrap);
-
-  // 28 individual overlapping 3D cotton cords spiraling & crisscrossing around the bark
+  // 58 individual overlapping 3D cotton cords wound cleanly around the OUTSIDE of the trunk & clinging roots
   const strandPartsByMat: THREE.BufferGeometry[][] = threadStrandMats.map(() => []);
-  const cordCount = 28;
+  const cordCount = 58;
   for (let si = 0; si < cordCount; si++) {
-    const frac = si / (cordCount - 1);
-    const yBase = THREE.MathUtils.lerp(1.50, 2.22, frac);
-    const tiltAmp = ((si % 5) - 2) * 0.022;
-    const phase = si * 1.17;
-    const layerRadialLift = 0.026 + (si % 4) * 0.0085 + (frac > 0.22 && frac < 0.78 ? 0.018 : 0.0);
+    const layer = si % 3;
+    const frac = Math.floor(si / 3) / Math.ceil(cordCount / 3);
+    const yBase = THREE.MathUtils.lerp(1.56, 2.24, frac) + (layer - 1) * 0.011;
+    const tiltAmp = ((si % 5) - 2) * 0.018 + (layer === 2 ? 0.014 : 0);
+    const phase = si * 1.23;
+    const cordRadius = 0.0072 + (si % 3) * 0.0018;
+    const layerRadialLift = 0.008 + layer * 0.011 + (frac > 0.2 && frac < 0.8 ? 0.008 : 0.0);
     const pts: THREE.Vector3[] = [];
-    const segs = 28;
+    const segs = 36;
     for (let k = 0; k <= segs; k++) {
       const a = (k / segs) * Math.PI * 2;
-      const py = yBase + Math.sin(a * 1.0 + phase) * tiltAmp + Math.cos(a * 2.0 + phase * 0.5) * 0.008;
-      const { center, radius } = sampleTrunkCenterAtY(py);
-      // Match the slight fluted rib contour cleanly so cords hug tightly with zero floating
-      const fluteWave = 0.014 * Math.cos(a * 8 + 0.25);
-      const r = radius + layerRadialLift + fluteWave;
+      const py = yBase + Math.sin(a * 1.0 + phase) * tiltAmp + Math.cos(a * 2.0 + phase * 0.5) * 0.006;
+      const { center } = sampleTrunkCenterAtY(py);
+      const outerR = sampleOuterTrunkEnvelopeAt(py, a);
+      const r = outerR + cordRadius + layerRadialLift;
       pts.push(new THREE.Vector3(center.x + Math.cos(a) * r, py, center.z + Math.sin(a) * r));
     }
     const cCurve = new THREE.CatmullRomCurve3(pts, true);
-    const cordRadius = 0.0075 + (si % 3) * 0.0024;
-    const tube = new THREE.TubeGeometry(cCurve, 44, cordRadius, 6, true);
+    const tube = new THREE.TubeGeometry(cCurve, 48, cordRadius, 6, true);
     const nonIdx = tube.index ? tube.toNonIndexed() : tube;
     strandPartsByMat[si % threadStrandMats.length].push(nonIdx);
     if (nonIdx !== tube) tube.dispose();
   }
 
-  // 3 cinched hand-tied side knots + bundled hanging frayed thread tassels along the bark
-  const knotAngles = [0.65, 2.75, -1.35];
+  // 3 cinched hand-tied exterior side knots + bundled hanging frayed thread tassels draping cleanly outside the trunk
+  const knotAngles = [0.78, 2.85, -1.35];
   for (let ki = 0; ki < knotAngles.length; ki++) {
     const ka = knotAngles[ki];
-    const ky = 1.78 + (ki % 2) * 0.14;
-    const { center, radius } = sampleTrunkCenterAtY(ky);
-    const kr = radius + 0.062;
+    const ky = 1.84 + (ki % 2) * 0.12;
+    const { center } = sampleTrunkCenterAtY(ky);
+    const kr = sampleOuterTrunkEnvelopeAt(ky, ka) + 0.048;
     const kx = center.x + Math.cos(ka) * kr;
     const kz = center.z + Math.sin(ka) * kr;
-    // Cinched horizontal binding loop around the bundle
     const loopPts = [
-      new THREE.Vector3(kx + Math.sin(ka) * 0.025, ky + 0.055, kz - Math.cos(ka) * 0.025),
-      new THREE.Vector3(kx + Math.cos(ka) * 0.032, ky + 0.015, kz + Math.sin(ka) * 0.032),
-      new THREE.Vector3(kx - Math.sin(ka) * 0.022, ky - 0.052, kz + Math.cos(ka) * 0.022),
-      new THREE.Vector3(kx - Math.cos(ka) * 0.018, ky, kz - Math.sin(ka) * 0.018),
+      new THREE.Vector3(kx + Math.sin(ka) * 0.024, ky + 0.052, kz - Math.cos(ka) * 0.024),
+      new THREE.Vector3(kx + Math.cos(ka) * 0.032, ky + 0.014, kz + Math.sin(ka) * 0.032),
+      new THREE.Vector3(kx - Math.sin(ka) * 0.022, ky - 0.050, kz + Math.cos(ka) * 0.022),
+      new THREE.Vector3(kx - Math.cos(ka) * 0.014, ky, kz - Math.sin(ka) * 0.014),
     ];
-    const loopGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(loopPts, true), 16, 0.014, 6, true);
+    const loopGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(loopPts, true), 16, 0.013, 6, true);
     strandPartsByMat[ki % threadStrandMats.length].push(loopGeo.index ? loopGeo.toNonIndexed() : loopGeo);
 
-    // 4 delicate multi-hued hanging thread ends draping naturally down the trunk
     for (let ti = 0; ti < 4; ti++) {
       const tAng = ka + (ti - 1.5) * 0.045;
-      const dropLen = 0.34 + (ti % 3) * 0.18;
+      const dropLen = 0.30 + (ti % 3) * 0.14;
+      const midY = ky - dropLen * 0.45;
+      const endY = ky - dropLen;
+      const midR = Math.max(kr + 0.016, sampleOuterTrunkEnvelopeAt(midY, tAng) + 0.032);
+      const endR = Math.max(midR + 0.022, sampleOuterTrunkEnvelopeAt(endY, tAng) + 0.042);
+      const midC = sampleTrunkCenterAtY(midY).center;
+      const endC = sampleTrunkCenterAtY(endY).center;
       const tCurve = new THREE.CatmullRomCurve3([
         new THREE.Vector3(kx, ky - 0.02, kz),
+        new THREE.Vector3(midC.x + Math.cos(tAng) * midR, midY, midC.z + Math.sin(tAng) * midR),
         new THREE.Vector3(
-          center.x + Math.cos(tAng) * (kr + 0.022),
-          ky - dropLen * 0.42,
-          center.z + Math.sin(tAng) * (kr + 0.022),
-        ),
-        new THREE.Vector3(
-          center.x + Math.cos(tAng + 0.06 * (ti % 2 === 0 ? 1 : -1)) * (kr + 0.055),
-          ky - dropLen,
-          center.z + Math.sin(tAng + 0.06 * (ti % 2 === 0 ? 1 : -1)) * (kr + 0.055),
+          endC.x + Math.cos(tAng + 0.05 * (ti % 2 === 0 ? 1 : -1)) * endR,
+          endY,
+          endC.z + Math.sin(tAng + 0.05 * (ti % 2 === 0 ? 1 : -1)) * endR,
         ),
       ]);
-      const tTube = new THREE.TubeGeometry(tCurve, 10, 0.0085, 5, false);
+      const tTube = new THREE.TubeGeometry(tCurve, 10, 0.0082, 5, false);
       strandPartsByMat[(ki + ti) % threadStrandMats.length].push(tTube.index ? tTube.toNonIndexed() : tTube);
     }
   }
@@ -1443,34 +1944,34 @@ export function buildSacredBodhiChautara(
   diyo.position.set(1.18, 0.74, 1.65);
   bodhi.add(diyo);
 
-  // 12 tapered sprawling & bifurcated buttress roots gripping the soil bed
-  for (let r = 0; r < 12; r++) {
-    const a = (r / 12) * Math.PI * 2 + 0.14;
-    const startH = r % 2 === 0 ? 1.62 : 1.24;
-    const reach = r % 2 === 0 ? 1.62 : 1.38;
+  // 7 asymmetrical base buttress roots flaring cleanly BELOW the wrapped strings into the soil bed
+  for (let r = 0; r < 7; r++) {
+    const a = (r / 7) * Math.PI * 2 + 0.22 + (r % 2 === 0 ? 0.08 : -0.06);
+    const startH = 1.18 + (r % 3) * 0.08;
+    const reach = 1.32 + (r % 3) * 0.14;
     const rc = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(Math.cos(a) * 0.28, startH, Math.sin(a) * 0.28),
-      new THREE.Vector3(Math.cos(a + 0.08) * (reach * 0.48), 0.98, Math.sin(a + 0.08) * (reach * 0.48)),
+      new THREE.Vector3(Math.cos(a) * 0.30, startH, Math.sin(a) * 0.30),
+      new THREE.Vector3(Math.cos(a + 0.07) * (reach * 0.52), 0.92, Math.sin(a + 0.07) * (reach * 0.52)),
       new THREE.Vector3(Math.cos(a - 0.04) * reach, 0.73, Math.sin(a - 0.04) * reach),
     ]);
     const rm = new THREE.Mesh(
-      createTaperedLimbGeometry(rc, (t) => THREE.MathUtils.lerp(0.16, 0.042, t), 12, 8),
+      createTaperedLimbGeometry(rc, (t) => THREE.MathUtils.lerp(0.145, 0.040, t), 12, 8),
       barkMat,
     );
     rm.castShadow = true;
     rm.receiveShadow = true;
     bodhi.add(rm);
 
-    if (r % 2 === 0) {
-      const midPt = rc.getPoint(0.55);
-      const forkAng = a + (r % 4 === 0 ? 0.38 : -0.38);
+    if (r % 2 === 0 && r < 6) {
+      const midPt = rc.getPoint(0.54);
+      const forkAng = a + (r % 4 === 0 ? 0.36 : -0.34);
       const fc = new THREE.CatmullRomCurve3([
         midPt,
-        new THREE.Vector3(midPt.x + Math.cos(forkAng) * 0.48, 0.80, midPt.z + Math.sin(forkAng) * 0.48),
-        new THREE.Vector3(midPt.x + Math.cos(forkAng) * 0.85, 0.73, midPt.z + Math.sin(forkAng) * 0.85),
+        new THREE.Vector3(midPt.x + Math.cos(forkAng) * 0.44, 0.79, midPt.z + Math.sin(forkAng) * 0.44),
+        new THREE.Vector3(midPt.x + Math.cos(forkAng) * 0.78, 0.73, midPt.z + Math.sin(forkAng) * 0.78),
       ]);
       const fm = new THREE.Mesh(
-        createTaperedLimbGeometry(fc, (t) => THREE.MathUtils.lerp(0.085, 0.025, t), 8, 6),
+        createTaperedLimbGeometry(fc, (t) => THREE.MathUtils.lerp(0.078, 0.024, t), 8, 6),
         barkMat,
       );
       fm.castShadow = true;
@@ -2374,20 +2875,20 @@ export function buildSacredGardenSurroundingPond(
 
   // Outer pond retaining wall + stepped submerged ghat ledge + flush Chunar sandstone coping
   for (const [z0, z1] of [[outMaxZ - 0.10, outMaxZ + 0.55], [outMinZ - 0.55, outMinZ + 0.10]] as Array<[number, number]>) {
-    addBankWall(outMinX - 0.55, -3.4, z0, z1, 0.09, -1.12, chunarMat);
-    addBankWall(3.4, outMaxX + 0.55, z0, z1, 0.09, -1.12, chunarMat);
+    addBankWall(outMinX - 0.55, -3.4, z0, z1, 0.10, -1.32, chunarMat);
+    addBankWall(3.4, outMaxX + 0.55, z0, z1, 0.10, -1.32, chunarMat);
     const stepZ0 = z0 > 0 ? outMaxZ - 0.70 : outMinZ + 0.10;
     const stepZ1 = z0 > 0 ? outMaxZ - 0.10 : outMinZ + 0.70;
-    addBankWall(outMinX + 0.10, -3.4, stepZ0, stepZ1, -0.28, -1.12, brickMat);
-    addBankWall(3.4, outMaxX - 0.10, stepZ0, stepZ1, -0.28, -1.12, brickMat);
+    addBankWall(outMinX + 0.10, -3.4, stepZ0, stepZ1, -0.28, -1.20, brickMat);
+    addBankWall(3.4, outMaxX - 0.10, stepZ0, stepZ1, -0.28, -1.20, brickMat);
   }
   for (const [x0, x1] of [[outMinX - 0.55, outMinX + 0.10], [outMaxX - 0.10, outMaxX + 0.55]] as Array<[number, number]>) {
-    addBankWall(x0, x1, outMinZ + 0.10, 1.2, 0.09, -1.12, chunarMat);
-    addBankWall(x0, x1, 6.8, outMaxZ - 0.10, 0.09, -1.12, chunarMat);
+    addBankWall(x0, x1, outMinZ + 0.10, 1.2, 0.10, -1.32, chunarMat);
+    addBankWall(x0, x1, 6.8, outMaxZ - 0.10, 0.10, -1.32, chunarMat);
     const stepX0 = x0 < 0 ? outMinX + 0.10 : outMaxX - 0.70;
     const stepX1 = x0 < 0 ? outMinX + 0.70 : outMaxX - 0.10;
-    addBankWall(stepX0, stepX1, outMinZ + 0.70, 1.2, -0.28, -1.12, brickMat);
-    addBankWall(stepX0, stepX1, 6.8, outMaxZ - 0.70, -0.28, -1.12, brickMat);
+    addBankWall(stepX0, stepX1, outMinZ + 0.70, 1.2, -0.28, -1.20, brickMat);
+    addBankWall(stepX0, stepX1, 6.8, outMaxZ - 0.70, -0.28, -1.20, brickMat);
   }
 
   // 3. Clean Cardinal Axial Pilgrim Gate Avenues (top at ly = +0.10 -> world +0.35m)

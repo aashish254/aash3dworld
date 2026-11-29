@@ -1064,7 +1064,7 @@ export class WorldEngine {
     this.glacialLakeController = createGlacialLakeAndWaterfall(this.textures);
     this.scene.add(this.glacialLakeController.group);
 
-    const peaceParkland = createLumbiniPeaceParkland(this.textures);
+    const peaceParkland = createLumbiniPeaceParkland(this.textures, this.isSoftwareGl);
     this.peaceParklandController = peaceParkland;
     this.scene.add(peaceParkland.group);
     this.beaconLights.push(...peaceParkland.beaconLights);
@@ -1523,13 +1523,44 @@ export class WorldEngine {
     );
     const emberMat = getCachedMaterial(
       this.textures,
-      'outer-ember',
+      'outer-ember-tip',
       () =>
         new THREE.MeshStandardMaterial({
-          color: 0x6b2210,
+          color: 0x7a1d08,
           emissive: 0xff5a1f,
-          emissiveIntensity: 2.05,
+          emissiveIntensity: 1.85,
           roughness: 0.65,
+        }),
+    );
+    const censerAshMat = getCachedMaterial(
+      this.textures,
+      'outer-censer-ash',
+      () =>
+        new THREE.MeshStandardMaterial({
+          color: 0x4c4843,
+          roughness: 0.98,
+          metalness: 0.02,
+        }),
+    );
+    const censerCharMat = getCachedMaterial(
+      this.textures,
+      'outer-censer-char',
+      () =>
+        new THREE.MeshStandardMaterial({
+          color: 0x35322f,
+          roughness: 0.96,
+        }),
+    );
+    const darkBasaltMat = getCachedMaterial(
+      this.textures,
+      'outer-censer-basalt',
+      () =>
+        new THREE.MeshStandardMaterial({
+          map: this.textures.rockMap,
+          normalMap: this.textures.rockNormal,
+          color: 0x2e343c,
+          roughness: 0.88,
+          metalness: 0.08,
         }),
     );
     const flagColors = [0x2563eb, 0xf8fafc, 0xdc2626, 0x16a34a, 0xeab308];
@@ -1553,29 +1584,78 @@ export class WorldEngine {
       Math.max(4, this.textures.meadowMap?.anisotropy || 4),
     );
     let offeringBowlIdx = 0;
+    let incenseCenserIdx = 0;
 
-    // Makrana Marble Pedestal + Cast-Bronze Newari Tripod Dhupauro Censer geometries (smooth 24-seg pedestals!)
-    const censerFootingGeo = new THREE.CylinderGeometry(0.44, 0.52, 0.82, 24);
-    const censerBase1Geo = new THREE.CylinderGeometry(0.38, 0.43, 0.12, 24);
-    const censerBase2Geo = new THREE.CylinderGeometry(0.29, 0.34, 0.14, 24);
-    const censerTealRingGeo = new THREE.CylinderGeometry(0.26, 0.28, 0.06, 24);
-    const censerLegGeo = new THREE.CylinderGeometry(0.026, 0.02, 0.36, 10);
+    // Ornate Makrana Marble Pedestal + Cast-Bronze Newari Tripod Dhupauro Censer geometries
+    const censerFootingGeo = new THREE.CylinderGeometry(0.45, 0.53, 0.82, 24);
+    const censerPlinthGeo = new THREE.LatheGeometry(
+      [
+        new THREE.Vector2(0.0, 0.0),
+        new THREE.Vector2(0.42, 0.0),
+        new THREE.Vector2(0.42, 0.07),
+        new THREE.Vector2(0.38, 0.11),
+        new THREE.Vector2(0.35, 0.12),
+        new THREE.Vector2(0.35, 0.18),
+        new THREE.Vector2(0.29, 0.23),
+        new THREE.Vector2(0.28, 0.28),
+        new THREE.Vector2(0.0, 0.28),
+      ],
+      24,
+    );
+    const censerCollarGeo = new THREE.CylinderGeometry(0.275, 0.295, 0.065, 24);
+    const censerCapDiscGeo = new THREE.CylinderGeometry(0.245, 0.27, 0.04, 24);
+    const censerPedBeadGeo = new THREE.SphereGeometry(0.014, 8, 6);
+    const censerLegCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.21, 0.34, 0),
+      new THREE.Vector3(0.245, 0.42, 0),
+      new THREE.Vector3(0.185, 0.54, 0),
+      new THREE.Vector3(0.195, 0.64, 0),
+    ]);
+    const censerCabrioleLegGeo = new THREE.TubeGeometry(censerLegCurve, 14, 0.024, 8, false);
+    const censerPawFootGeo = new THREE.SphereGeometry(0.032, 10, 8);
+    const censerFootPadGeo = new THREE.CylinderGeometry(0.044, 0.048, 0.022, 12);
+    const censerStretcherGeo = new THREE.TorusGeometry(0.185, 0.012, 8, 24);
+    censerStretcherGeo.rotateX(Math.PI / 2);
+
     const censerBowlPts = [
       new THREE.Vector2(0.0, 0.0),
-      new THREE.Vector2(0.16, 0.02),
-      new THREE.Vector2(0.27, 0.12),
-      new THREE.Vector2(0.31, 0.22),
-      new THREE.Vector2(0.34, 0.26),
-      new THREE.Vector2(0.29, 0.27),
-      new THREE.Vector2(0.23, 0.22),
-      new THREE.Vector2(0.0, 0.14),
+      new THREE.Vector2(0.13, 0.01),
+      new THREE.Vector2(0.225, 0.065),
+      new THREE.Vector2(0.295, 0.145),
+      new THREE.Vector2(0.315, 0.215),
+      new THREE.Vector2(0.275, 0.265),
+      new THREE.Vector2(0.335, 0.285),
+      new THREE.Vector2(0.345, 0.305),
+      new THREE.Vector2(0.295, 0.308),
+      new THREE.Vector2(0.245, 0.255),
+      new THREE.Vector2(0.215, 0.195),
+      new THREE.Vector2(0.0, 0.185),
     ];
-    const censerBowlGeo = new THREE.LatheGeometry(censerBowlPts, 24);
-    const censerRimRingGeo = new THREE.TorusGeometry(0.305, 0.012, 8, 24);
+    const censerBowlGeo = new THREE.LatheGeometry(censerBowlPts, 28);
+    const censerBellyBandGeo = new THREE.TorusGeometry(0.313, 0.013, 8, 28);
+    censerBellyBandGeo.rotateX(Math.PI / 2);
+    const censerRimRingGeo = new THREE.TorusGeometry(0.322, 0.012, 8, 28);
     censerRimRingGeo.rotateX(Math.PI / 2);
-    const emberBedGeo = new THREE.SphereGeometry(0.19, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.5);
-    const stickGeo = new THREE.CylinderGeometry(0.007, 0.007, 0.28, 6);
-    const stickTipGeo = new THREE.SphereGeometry(0.012, 6, 6);
+    const censerLotusRibGeo = new THREE.CapsuleGeometry(0.014, 0.11, 4, 8);
+    const censerHandleLugGeo = new THREE.SphereGeometry(0.028, 10, 8);
+    const censerDropRingGeo = new THREE.TorusGeometry(0.045, 0.010, 8, 16);
+    censerDropRingGeo.rotateY(Math.PI / 2);
+
+    // Recessed matte ash mound (low flat sand-ash bed inside bowl — NOT a glowing sphere!)
+    const censerAshBedGeo = new THREE.LatheGeometry(
+      [
+        new THREE.Vector2(0.0, 0.0),
+        new THREE.Vector2(0.228, 0.0),
+        new THREE.Vector2(0.228, 0.030),
+        new THREE.Vector2(0.140, 0.042),
+        new THREE.Vector2(0.055, 0.048),
+        new THREE.Vector2(0.0, 0.050),
+      ],
+      20,
+    );
+    const stickGeo = new THREE.CylinderGeometry(0.0055, 0.006, 0.31, 6);
+    const stickCharGeo = new THREE.CylinderGeometry(0.0058, 0.0058, 0.016, 6);
+    const stickTipGeo = new THREE.SphereGeometry(0.0075, 8, 6);
 
     const bambooPoleMat = new THREE.MeshStandardMaterial({ color: 0x9b7142, roughness: 0.72, metalness: 0.08 });
     const flagPoleGeo = new THREE.CylinderGeometry(0.036, 0.054, 3.15, 12);
@@ -1652,48 +1732,207 @@ export class WorldEngine {
         this.animatedNodeAnchors.push({ isGlobal: false, x: spot.x, z: spot.z });
       } else if (spot.kind === 'incense-stand') {
         const footing = new THREE.Mesh(censerFootingGeo, weatheredStoneMat);
-        footing.position.y = -0.39;
+        footing.position.y = -0.40;
         footing.receiveShadow = true;
-        const b1 = new THREE.Mesh(censerBase1Geo, whiteMarbleMat);
-        b1.position.y = 0.06;
-        b1.castShadow = true;
-        b1.receiveShadow = true;
-        const b2 = new THREE.Mesh(censerBase2Geo, whiteMarbleMat);
-        b2.position.y = 0.19;
-        b2.castShadow = true;
-        const ring = new THREE.Mesh(censerTealRingGeo, tealMarbleMat);
-        ring.position.y = 0.29;
-        artifact.add(footing, b1, b2, ring);
+        const plinth = new THREE.Mesh(censerPlinthGeo, whiteMarbleMat);
+        plinth.position.y = 0.0;
+        plinth.castShadow = true;
+        plinth.receiveShadow = true;
+        const darkCollar = new THREE.Mesh(censerCollarGeo, darkBasaltMat);
+        darkCollar.position.y = 0.295;
+        const topDisc = new THREE.Mesh(censerCapDiscGeo, tealMarbleMat);
+        topDisc.position.y = 0.338;
+        artifact.add(footing, plinth, darkCollar, topDisc);
+
+        for (let b = 0; b < 12; b++) {
+          const ba = (b / 12) * Math.PI * 2;
+          const bead = new THREE.Mesh(censerPedBeadGeo, brightBrassMat);
+          bead.position.set(Math.cos(ba) * 0.285, 0.295, Math.sin(ba) * 0.285);
+          artifact.add(bead);
+        }
+
+        // 3 Sculpted Cabriole Bronze Tripod Legs with Lion-Paw Feet + Stretcher Ring
+        const stretcher = new THREE.Mesh(censerStretcherGeo, agedBronzeMat);
+        stretcher.position.y = 0.455;
+        artifact.add(stretcher);
 
         for (let legIdx = 0; legIdx < 3; legIdx++) {
           const ang = (legIdx / 3) * Math.PI * 2;
-          const leg = new THREE.Mesh(censerLegGeo, agedBronzeMat);
-          leg.position.set(Math.cos(ang) * 0.17, 0.48, Math.sin(ang) * 0.17);
-          leg.rotation.z = Math.cos(ang) * 0.16;
-          leg.rotation.x = -Math.sin(ang) * 0.16;
-          leg.castShadow = true;
-          artifact.add(leg);
+          const legPivot = new THREE.Group();
+          legPivot.rotation.y = ang;
+          const legMesh = new THREE.Mesh(censerCabrioleLegGeo, agedBronzeMat);
+          legMesh.castShadow = true;
+          const pawFoot = new THREE.Mesh(censerPawFootGeo, brightBrassMat);
+          pawFoot.position.set(0.21, 0.358, 0);
+          const pad = new THREE.Mesh(censerFootPadGeo, agedBronzeMat);
+          pad.position.set(0.21, 0.345, 0);
+          legPivot.add(legMesh, pawFoot, pad);
+          artifact.add(legPivot);
         }
 
+        // Gadrooned Ribbed Bronze Cauldron Belly with Lotus Ribs, Handles & Drop Rings
         const bowl = new THREE.Mesh(censerBowlGeo, agedBronzeMat);
-        bowl.position.y = 0.62;
+        bowl.position.y = 0.57;
         bowl.castShadow = true;
+        bowl.receiveShadow = true;
+        const bellyBand = new THREE.Mesh(censerBellyBandGeo, brightBrassMat);
+        bellyBand.position.y = 0.785;
         const rimRing = new THREE.Mesh(censerRimRingGeo, brightBrassMat);
-        rimRing.position.y = 0.85;
-        const ember = new THREE.Mesh(emberBedGeo, emberMat);
-        ember.position.y = 0.84;
-        artifact.add(bowl, rimRing, ember);
+        rimRing.position.y = 0.875;
+        artifact.add(bowl, bellyBand, rimRing);
 
-        for (let s = 0; s < 5; s++) {
-          const ang = (s / 5) * Math.PI * 2 + 0.4;
-          const stick = new THREE.Mesh(stickGeo, timberMat);
-          stick.position.set(Math.cos(ang) * 0.055, 0.99, Math.sin(ang) * 0.055);
-          stick.rotation.z = -Math.cos(ang) * 0.18;
-          stick.rotation.x = Math.sin(ang) * 0.18;
-          const tip = new THREE.Mesh(stickTipGeo, emberMat);
-          tip.position.set(Math.cos(ang) * 0.078, 1.125, Math.sin(ang) * 0.078);
-          artifact.add(stick, tip);
+        for (let r = 0; r < 12; r++) {
+          const ra = (r / 12) * Math.PI * 2;
+          const ribPivot = new THREE.Group();
+          ribPivot.rotation.y = ra;
+          const rib = new THREE.Mesh(censerLotusRibGeo, brightBrassMat);
+          rib.position.set(0.268, 0.69, 0);
+          rib.rotation.z = -0.52;
+          ribPivot.add(rib);
+          artifact.add(ribPivot);
         }
+
+        for (const hSide of [-1, 1]) {
+          const lug = new THREE.Mesh(censerHandleLugGeo, brightBrassMat);
+          lug.position.set(hSide * 0.312, 0.79, 0);
+          const dropRing = new THREE.Mesh(censerDropRingGeo, brightBrassMat);
+          dropRing.position.set(hSide * 0.342, 0.742, 0);
+          dropRing.rotation.z = hSide * 0.14;
+          artifact.add(lug, dropRing);
+        }
+
+        // Recessed Matte Grey Charcoal Ash Bed (NO glowing orange dome!)
+        const ashBed = new THREE.Mesh(censerAshBedGeo, censerAshMat);
+        ashBed.position.y = 0.755;
+        ashBed.receiveShadow = true;
+        artifact.add(ashBed);
+
+        // 7 Sandalwood Incense Sticks with Charred Collar + Top-Tip-Only Glowing Embers
+        const stickSpecs: Array<[number, number, number, number]> = [
+          [0.0, 0.0, 0.03, 0.01],
+          [0.055, 0.025, 0.15, 0.05],
+          [-0.050, 0.032, -0.14, 0.06],
+          [0.028, -0.052, 0.08, -0.15],
+          [-0.035, -0.045, -0.10, -0.13],
+          [0.068, -0.015, 0.19, -0.04],
+          [-0.018, 0.064, -0.05, 0.18],
+        ];
+        const tipAnchors: Array<[number, number, number]> = [];
+        for (const [sx, sz, tiltZ, tiltX] of stickSpecs) {
+          const stickPivot = new THREE.Group();
+          stickPivot.position.set(sx, 0.795, sz);
+          stickPivot.rotation.set(tiltX, 0, -tiltZ);
+          const shaft = new THREE.Mesh(stickGeo, timberMat);
+          shaft.position.y = 0.155;
+          const charBand = new THREE.Mesh(stickCharGeo, censerCharMat);
+          charBand.position.y = 0.314;
+          const emberTip = new THREE.Mesh(stickTipGeo, emberMat);
+          emberTip.position.y = 0.326;
+          stickPivot.add(shaft, charBand, emberTip);
+          artifact.add(stickPivot);
+
+          // Approximate local tip position for smoke emitter anchors
+          const tipLocal = new THREE.Vector3(0, 0.332, 0)
+            .applyEuler(stickPivot.rotation)
+            .add(stickPivot.position);
+          tipAnchors.push([tipLocal.x, tipLocal.y, tipLocal.z]);
+        }
+
+        // Animated Rising Wispy Incense Smoke Plumes directly above burning stick tips
+        const smokeCount = 56;
+        const sPos = new Float32Array(smokeCount * 3);
+        const sAttr = new Float32Array(smokeCount * 4); // phase, speed, riseH, swirlR
+        const seedBase = incenseCenserIdx * 1.73;
+        incenseCenserIdx++;
+        for (let pIdx = 0; pIdx < smokeCount; pIdx++) {
+          const anchor = tipAnchors[pIdx % tipAnchors.length];
+          sPos[pIdx * 3] = anchor[0];
+          sPos[pIdx * 3 + 1] = anchor[1];
+          sPos[pIdx * 3 + 2] = anchor[2];
+          sAttr[pIdx * 4] = ((pIdx * 0.618034 + seedBase) % 1);
+          sAttr[pIdx * 4 + 1] = 0.26 + ((pIdx * 17) % 10) * 0.012;
+          sAttr[pIdx * 4 + 2] = 1.05 + ((pIdx * 13) % 7) * 0.11;
+          sAttr[pIdx * 4 + 3] = 0.06 + ((pIdx * 19) % 8) * 0.012;
+        }
+        const smokeGeo = new THREE.BufferGeometry();
+        smokeGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
+        smokeGeo.setAttribute('aSmoke', new THREE.BufferAttribute(sAttr, 4));
+        const smokeUniforms = {
+          uTime: { value: 0 },
+          uSkyColor: { value: new THREE.Color('#eef2f6') },
+        };
+        const smokeMat = new THREE.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          blending: THREE.NormalBlending,
+          uniforms: smokeUniforms,
+          vertexShader: /* glsl */ `
+            attribute vec4 aSmoke;
+            uniform float uTime;
+            varying float vAlpha;
+            varying float vAge;
+            varying float vRot;
+            void main() {
+              float t = fract(uTime * aSmoke.y + aSmoke.x);
+              vAge = t;
+              vRot = aSmoke.x * 6.2831 + t * 2.4;
+              float sway = 0.015 + pow(t, 1.15) * aSmoke.w;
+              float phase = uTime * 1.45 + aSmoke.x * 6.2831 + t * 7.2;
+              vec3 p = position;
+              p.x += sin(phase) * sway + pow(t, 1.35) * 0.14;
+              p.z += cos(phase * 0.88 + 0.6) * sway + pow(t, 1.35) * 0.06;
+              p.y += pow(t, 0.86) * aSmoke.z;
+              vec4 mv = modelViewMatrix * vec4(p, 1.0);
+              float dist = max(1.0, -mv.z);
+              float fadeIn = smoothstep(0.0, 0.10, t);
+              float fadeOut = pow(1.0 - smoothstep(0.22, 1.0, t), 1.35);
+              float farFade = 1.0 - smoothstep(28.0, 62.0, dist);
+              vAlpha = fadeIn * fadeOut * farFade * 0.42;
+              gl_PointSize = clamp(mix(22.0, 88.0, pow(t, 0.72)) / dist, 2.0, 34.0);
+              gl_Position = projectionMatrix * mv;
+            }
+          `,
+          fragmentShader: /* glsl */ `
+            uniform vec3 uSkyColor;
+            varying float vAlpha;
+            varying float vAge;
+            varying float vRot;
+            void main() {
+              if (vAlpha <= 0.004) discard;
+              vec2 uv = gl_PointCoord - vec2(0.5);
+              float c = cos(vRot);
+              float s = sin(vRot);
+              vec2 r = vec2(uv.x * c - uv.y * s, uv.x * s + uv.y * c);
+              vec2 q = vec2(r.x * 1.5, r.y * 0.78);
+              q += 0.11 * vec2(sin(q.y * 9.0 + vAge * 6.0), cos(q.x * 8.0 - vAge * 5.0));
+              float d = length(q) * 2.0;
+              if (d > 0.94) discard;
+              float radial = pow(smoothstep(0.92, 0.06, d), 1.45);
+              float wisp = 0.62 + 0.38 * sin(q.x * 11.0 + q.y * 7.5 + vAge * 5.2);
+              vec3 smokeCol = mix(vec3(0.84, 0.86, 0.90), uSkyColor, 0.35);
+              float a = clamp(radial * wisp * vAlpha, 0.0, 0.38);
+              if (a < 0.004) discard;
+              gl_FragColor = vec4(smokeCol, a);
+            }
+          `,
+        });
+        const smokePoints = new THREE.Points(smokeGeo, smokeMat);
+        smokePoints.frustumCulled = false;
+        smokePoints.renderOrder = 4;
+        smokePoints.userData.nonCollidable = true;
+        smokePoints.userData.noMerge = true;
+        artifact.add(smokePoints);
+
+        artifact.userData.noSpin = true;
+        artifact.userData.onEnvironmentUpdate = (env: {
+          elapsed: number;
+          skyColorHex: string;
+        }) => {
+          smokeUniforms.uTime.value = env.elapsed;
+          smokeUniforms.uSkyColor.value.set(env.skyColorHex);
+        };
+        this.animatedLandmarkNodes.push(artifact);
+        this.animatedNodeAnchors.push({ isGlobal: false, x: spot.x, z: spot.z });
       } else if (spot.kind === 'prayer-flags') {
         const a2WorldX = spot.x + Math.cos(spot.rotY) * 1.4 * spot.scale;
         const a2WorldZ = spot.z - Math.sin(spot.rotY) * 1.4 * spot.scale;

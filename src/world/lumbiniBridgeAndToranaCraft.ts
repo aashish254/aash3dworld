@@ -603,6 +603,19 @@ function buildCurvedStripGeo(
  * - Continuous, zero-Z-fighting multi-band inlaid deck (terracotta brick + basalt runners + Chunar walks + central Dharma compass)
  * - Lathe-turned classical stone balusters, swept molded coping handrail & carved newel piers with weathered stone/bronze finials (NO neon yellow cones!)
  */
+export interface MuseumCausewayBridgeOptions {
+  baseDeckY?: number;
+  archLift?: number;
+  vaultBotY?: number;
+  vaultTopY?: number;
+  pierBotY?: number;
+  pierCapY?: number;
+  pierSpanFrac?: number;
+  postCount?: number;
+  balusterCount?: number;
+  includeApproachPillars?: boolean;
+}
+
 export function buildMuseumCausewayBridge(
   axis: 'z' | 'x',
   cx: number,
@@ -615,6 +628,7 @@ export function buildMuseumCausewayBridge(
     chunarMat: THREE.Material;
     bronzeMat: THREE.Material;
   },
+  options: MuseumCausewayBridgeOptions = {},
 ): THREE.Group {
   const { terracottaMat, brickMat, chunarMat, bronzeMat } = mats;
   const craftMats = getLumbiniGardenCraftMaterials();
@@ -624,14 +638,16 @@ export function buildMuseumCausewayBridge(
   const bg = new THREE.Group();
   bg.position.set(cx, 0, cz);
 
-  const baseDeckY = LUMBINI_SACRED_POND.bridgeBaseY - 0.25; // +0.10 local (+0.35 world)
-  const archLift = LUMBINI_SACRED_POND.bridgeArchLift; // +0.26
+  const baseDeckY = options.baseDeckY ?? LUMBINI_SACRED_POND.bridgeBaseY - 0.25; // +0.10 local (+0.35 world)
+  const archLift = options.archLift ?? LUMBINI_SACRED_POND.bridgeArchLift; // +0.26
   const deckYFn = (t: number) => baseDeckY + Math.sin(t * Math.PI) * archLift;
 
-  // Vault arch curve rising gracefully from abutment springline (-0.56) to crown (+0.03)
+  const vaultBotY = options.vaultBotY ?? -0.56;
+  const vaultTopY = options.vaultTopY ?? 0.03;
+  // Vault arch curve rising gracefully from abutment springline to arch crown
   const archVaultYFn = (t: number) => {
     const s = Math.sin(t * Math.PI);
-    return -0.56 + Math.pow(s, 0.78) * 0.59;
+    return vaultBotY + Math.pow(s, 0.78) * (vaultTopY - vaultBotY);
   };
 
   const halfW = width * 0.5;
@@ -768,7 +784,7 @@ export function buildMuseumCausewayBridge(
   }
 
   // 4. Radial Carved Stone Arch Voussoirs & Projecting Central Keystone on Both Pond Elevations
-  const voussoirCount = 19;
+  const voussoirCount = spanLen > 12 ? 27 : 19;
   const vArcSpan = spanLen * 0.72;
   for (let i = 0; i < voussoirCount; i++) {
     const t = (i + 0.5) / voussoirCount;
@@ -808,7 +824,11 @@ export function buildMuseumCausewayBridge(
   }
 
   // 5. Recessed Carved Spandrel Medallions & Stepped Pointed Cutwater Piers
-  for (const uPier of [-spanLen * 0.30, spanLen * 0.30]) {
+  const pierBotY = options.pierBotY ?? -1.02;
+  const pierCapY = options.pierCapY ?? -0.04;
+  const pierSpanFrac = options.pierSpanFrac ?? 0.30;
+  const pierDepth = Math.max(0.65, pierCapY - pierBotY + 0.06);
+  for (const uPier of [-spanLen * pierSpanFrac, spanLen * pierSpanFrac]) {
     // Pointed hexagonal cutwater masonry pier supporting arch springlines
     const cutShape = new THREE.Shape();
     const cw = halfW + 0.26;
@@ -823,7 +843,7 @@ export function buildMuseumCausewayBridge(
     cutShape.closePath();
 
     const cutGeo = new THREE.ExtrudeGeometry(cutShape, {
-      depth: 0.92,
+      depth: pierDepth,
       bevelEnabled: true,
       bevelThickness: 0.02,
       bevelSize: 0.02,
@@ -832,7 +852,7 @@ export function buildMuseumCausewayBridge(
     cutGeo.rotateX(-Math.PI / 2);
     if (axis === 'z') cutGeo.rotateY(Math.PI / 2);
     const cutPier = new THREE.Mesh(cutGeo, brickMat);
-    cutPier.position.set(axis === 'x' ? uPier : 0, -1.02, axis === 'z' ? uPier : 0);
+    cutPier.position.set(axis === 'x' ? uPier : 0, pierBotY, axis === 'z' ? uPier : 0);
     cutPier.castShadow = true;
     cutPier.receiveShadow = true;
 
@@ -840,7 +860,7 @@ export function buildMuseumCausewayBridge(
       makeWorldUvBoxGeo(axis === 'z' ? width + 0.54 : 0.78, 0.12, axis === 'z' ? 0.78 : width + 0.54, 2.2, 1.0),
       chunarMat,
     );
-    cutCap.position.set(axis === 'x' ? uPier : 0, -0.04, axis === 'z' ? uPier : 0);
+    cutCap.position.set(axis === 'x' ? uPier : 0, pierCapY, axis === 'z' ? uPier : 0);
     cutCap.castShadow = true;
     bg.add(cutPier, cutCap);
 
@@ -896,7 +916,14 @@ export function buildMuseumCausewayBridge(
     14,
   );
 
-  const postCount = 5;
+  const postCount = options.postCount ?? 5;
+  const balusterCount = options.balusterCount ?? 16;
+  const postTList = Array.from({ length: postCount }, (_, p) => {
+    const t = p / (postCount - 1);
+    const u = (t - 0.5) * (spanLen - 0.64);
+    return 0.5 + u / spanLen;
+  });
+
   for (const side of [-1, 1]) {
     // Continuous molded arched coping handrail sweeping smoothly over the balusters
     const railCap = new THREE.Mesh(
@@ -931,7 +958,7 @@ export function buildMuseumCausewayBridge(
     railLip.castShadow = true;
     bg.add(railCap, railLip);
 
-    // 5 Carved Newel Piers with basalt collar, recessed stone relief & stone/bronze lotus finials
+    // Carved Newel Piers with basalt collar, recessed stone relief & stone/bronze lotus finials
     for (let p = 0; p < postCount; p++) {
       const t = p / (postCount - 1);
       const u = (t - 0.5) * (spanLen - 0.64);
@@ -1017,21 +1044,43 @@ export function buildMuseumCausewayBridge(
         );
         wingCap.position.set(axis === 'x' ? wingU : wingV, baseDeckY + 0.60, axis === 'z' ? wingU : wingV);
         bg.add(wingBlock, wingCap);
+
+        if (options.includeApproachPillars) {
+          const pilU = u + endSign * 0.72;
+          const pilV = side * (halfW + 0.36);
+          const pilX = axis === 'x' ? pilU : pilV;
+          const pilZ = axis === 'z' ? pilU : pilV;
+          const pilPlinth = new THREE.Mesh(makeWorldUvBoxGeo(0.76, 0.24, 0.76, 1.4, 0.8), basaltMat);
+          pilPlinth.position.set(pilX, baseDeckY + 0.06, pilZ);
+          const pilShaft = new THREE.Mesh(makeWorldUvBoxGeo(0.60, 1.62, 0.60, 1.8, 1.4), chunarMat);
+          pilShaft.position.set(pilX, baseDeckY + 0.99, pilZ);
+          pilShaft.castShadow = true;
+          const pilBand = new THREE.Mesh(makeWorldUvBoxGeo(0.66, 0.11, 0.66, 1.4, 0.6), basaltMat);
+          pilBand.position.set(pilX, baseDeckY + 1.46, pilZ);
+          const pilBoss = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.66, 14), bronzeMat);
+          if (axis === 'z') pilBoss.rotation.z = Math.PI / 2;
+          else pilBoss.rotation.x = Math.PI / 2;
+          pilBoss.position.set(pilX, baseDeckY + 1.18, pilZ);
+          const pilCap = new THREE.Mesh(makeWorldUvBoxGeo(0.74, 0.14, 0.74, 1.4, 0.6), chunarMat);
+          pilCap.position.set(pilX, baseDeckY + 1.84, pilZ);
+          const pilRoof = new THREE.Mesh(new THREE.ConeGeometry(0.56, 0.36, 4), terracottaMat);
+          pilRoof.rotation.y = Math.PI / 4;
+          pilRoof.position.set(pilX, baseDeckY + 2.09, pilZ);
+          pilRoof.castShadow = true;
+          const pilFinial = new THREE.Mesh(stoneFinialGeo, weatheredMat);
+          pilFinial.scale.setScalar(0.88);
+          pilFinial.position.set(pilX, baseDeckY + 2.25, pilZ);
+          bg.add(pilPlinth, pilShaft, pilBand, pilBoss, pilCap, pilRoof, pilFinial);
+        }
       }
     }
 
-    // 16 Classical Turned Stone Vase Balusters per Side
-    for (let b = 0; b < 16; b++) {
-      const u = ((b + 0.5) / 16 - 0.5) * (spanLen - 0.72);
+    // Classical Turned Stone Vase Balusters per Side
+    for (let b = 0; b < balusterCount; b++) {
+      const u = ((b + 0.5) / balusterCount - 0.5) * (spanLen - 0.72);
       const tGlobal = 0.5 + u / spanLen;
       // Skip spots occupied by newel piers
-      if (
-        Math.abs(tGlobal - 0.04) < 0.045 ||
-        Math.abs(tGlobal - 0.27) < 0.036 ||
-        Math.abs(tGlobal - 0.50) < 0.036 ||
-        Math.abs(tGlobal - 0.73) < 0.036 ||
-        Math.abs(tGlobal - 0.96) < 0.045
-      ) {
+      if (postTList.some((pt, idx) => Math.abs(tGlobal - pt) < (idx === 0 || idx === postCount - 1 ? 0.042 : 0.032))) {
         continue;
       }
       const py = deckYFn(tGlobal);

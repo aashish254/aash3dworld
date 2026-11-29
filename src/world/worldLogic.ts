@@ -717,17 +717,17 @@ export function groundHeightAt(x: number, z: number): number {
       h = lerp(h, 0.25, pBlend);
     }
 
-    // Carve Lumbini Central Reflection Peace Canal running North-South inside the expanded West Lawn
+    // Carve Lumbini Central Reflection Peace Canal strictly inside the stone coping walls
     if (
-      x >= LUMBINI_PEACE_CANAL.minX - 2.2 &&
-      x <= LUMBINI_PEACE_CANAL.maxX + 2.2 &&
-      z >= LUMBINI_PEACE_CANAL.minZ - 2.2 &&
-      z <= LUMBINI_PEACE_CANAL.maxZ + 2.2
+      x >= LUMBINI_PEACE_CANAL.minX + 0.2 &&
+      x <= LUMBINI_PEACE_CANAL.maxX - 0.2 &&
+      z >= LUMBINI_PEACE_CANAL.minZ + 0.2 &&
+      z <= LUMBINI_PEACE_CANAL.maxZ - 0.2
     ) {
-      const cx = Math.max(0, Math.abs(x - LUMBINI_PEACE_CANAL.centerX) - 5.2);
-      const cz = Math.max(0, Math.abs(z - 100.0) - 55.2);
+      const cx = Math.max(0, Math.abs(x - LUMBINI_PEACE_CANAL.centerX) - 3.8);
+      const cz = Math.max(0, Math.abs(z - 100.0) - 53.8);
       const canalEdge = Math.hypot(cx, cz);
-      const canalCarve = 1 - smoothstep(0, 1.8, canalEdge);
+      const canalCarve = 1 - smoothstep(0, 1.0, canalEdge);
       h = lerp(h, -1.15, canalCarve);
     }
 
@@ -740,7 +740,7 @@ export function groundHeightAt(x: number, z: number): number {
       h = lerp(h, -0.82, pondCarve);
     }
 
-    // Carve surrounding Sacred Garden Reflecting Pond moat around the 88m x 96m garden island
+    // Carve surrounding Sacred Garden Reflecting Pond moat strictly inside channel walls
     if (isInLumbiniSurroundingPond(x, z)) {
       const p = LUMBINI_SACRED_POND;
       const distFromInner = Math.max(
@@ -750,13 +750,13 @@ export function groundHeightAt(x: number, z: number): number {
         z - p.innerMaxZ,
       );
       const distFromOuter = Math.min(
-        x - p.outerMinX,
-        p.outerMaxX - x,
-        z - p.outerMinZ,
-        p.outerMaxZ - z,
+        x - (p.outerMinX + 1.1),
+        (p.outerMaxX - 1.1) - x,
+        z - (p.outerMinZ + 1.1),
+        (p.outerMaxZ - 1.1) - z,
       );
       const bankDist = Math.max(0, Math.min(distFromInner, distFromOuter));
-      const carve = smoothstep(0, 0.9, bankDist);
+      const carve = smoothstep(0, 0.75, bankDist);
       h = lerp(0.25, -0.90, carve);
     } else if (isOnLumbiniBridgeAbutmentPier(x, z)) {
       h = 0.34;

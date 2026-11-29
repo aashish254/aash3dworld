@@ -2826,3 +2826,74 @@ test('Bodhi Chautara setback, continuous grass/brick walk to Myanmar Pagoda, con
   assert.ok(canopyInstances >= 2000, `Expected high-detail instanced Pipal canopy sprigs (>= 2000), got ${canopyInstances}`);
 });
 
+test('Peace Canal reflective water parity, flush lawn-to-coping ground level, and detailed Maitri Peace Bridge walkability', async () => {
+  const THREE = await import('three');
+  const {
+    createDioramaTerrain,
+    createLumbiniPeaceParkland,
+    sampleTerrainMeshHeight,
+  } = await import('./mountainAndTerrain');
+  const { StaticPhysicsWorld } = await import('./physicsBvh');
+
+  const tex = new THREE.Texture();
+  const mockTextures = new Proxy(
+    {
+      meadowMap: tex,
+      meadowNormal: tex,
+      meadowRough: tex,
+      createSignTexture: () => tex,
+      janaki: new Proxy({}, { get: () => tex }),
+    },
+    { get: (target, prop) => (prop in target ? (target as Record<string | symbol, unknown>)[prop] : tex) },
+  ) as unknown as import('./proceduralTextures').ProceduralTextureSet;
+
+  const terrainMesh = createDioramaTerrain(mockTextures);
+  const parkland = createLumbiniPeaceParkland(mockTextures, true);
+
+  // 1. Peace Canal water uses createReflectivePondSurface (same reflective water shader as Surrounding Pond)
+  let reflectiveWaterCount = 0;
+  let flushLawnCollarCount = 0;
+  parkland.group.traverse((obj) => {
+    if (obj.userData?.isReflectiveWater) reflectiveWaterCount++;
+    if (obj instanceof THREE.Mesh && obj.geometry.getAttribute('aTerrainMix') && obj.userData?.nonCollidable) {
+      flushLawnCollarCount++;
+    }
+  });
+  assert.equal(reflectiveWaterCount, 1, 'Expected Peace Canal to use createReflectivePondSurface reflective water');
+  assert.ok(flushLawnCollarCount >= 10, `Expected flush turf seal collars around canal & outer pond coping, got ${flushLawnCollarCount}`);
+
+  // 2. Terrain height directly outside Surrounding Pond (-288, 159.5) and Peace Canal (-357.5, 76) stays level near 0.25m (not trenched)
+  assert.ok(
+    sampleTerrainMeshHeight(terrainMesh, -288, 160.0) >= 0.22,
+    'Exterior lawn outside Surrounding Pond south wall must remain level near 0.25m',
+  );
+  assert.ok(
+    sampleTerrainMeshHeight(terrainMesh, -357.5, 76.0) >= 0.22,
+    'Exterior lawn west of Peace Canal wall must remain level near 0.25m',
+  );
+
+  // 3. StaticPhysicsWorld BVH allows walking cleanly across Maitri Peace Bridge from East approach (-338, 100) to West approach (-358, 100)
+  const root = new THREE.Group();
+  root.add(terrainMesh, parkland.group);
+  root.updateMatrixWorld(true);
+  const bvh = new StaticPhysicsWorld();
+  bvh.buildFromScene(root);
+
+  let px = -338.0;
+  let pz = 100.0;
+  let py = getSurfaceHeightAt(px, pz);
+  for (let step = 0; step < 60; step++) {
+    const dx = -358.0 - px;
+    if (Math.abs(dx) <= 0.35) break;
+    const stepX = px + Math.sign(dx) * Math.min(0.42, Math.abs(dx));
+    const clamped = clampToWalkable(px, pz, stepX, 100.0);
+    const resolved = bvh.resolveHorizontalCollision(px, pz, clamped.x, clamped.z, py, 1.75, 0.4, 0.26);
+    px = resolved.x;
+    pz = resolved.z;
+    const bvhY = bvh.sampleFloorHeight(px, pz, py + 0.34);
+    py = Math.max(getSurfaceHeightAt(px, pz), bvhY ?? 0);
+  }
+  assert.ok(Math.abs(px - -358.0) <= 0.5, `Expected unobstructed Maitri Peace Bridge crossing to x=-358, stopped at x=${px.toFixed(2)}`);
+});
+
+

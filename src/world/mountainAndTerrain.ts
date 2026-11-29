@@ -34,7 +34,8 @@ import {
   isInPumdikotHardSurface,
   isInPumdikotPrecinct,
 } from './pumdikotData';
-import { applyRealisticWaterShader } from './waterShader';
+import { applyRealisticWaterShader, createReflectivePondSurface } from './waterShader';
+import { buildMuseumCausewayBridge } from './lumbiniBridgeAndToranaCraft';
 import { getCachedMaterial, getCachedTexture, mergeStaticMeshesByMaterial } from './meshOptimization';
 import { createHimalayanAmphitheater } from './himalayaAmphitheater';
 import { SAGARMATHA_PEAK_CENTER, isInsideTrekMountainFootprint } from './himalayaTrekData';
@@ -753,46 +754,41 @@ export function createDioramaTerrain(textures: ProceduralTextureSet): THREE.Mesh
     const underMayaPit = Math.abs(lx) <= 17.5 && lz >= -33.5 && lz <= -10.5;
     const underMayaRamp = Math.abs(lx) <= 2.35 && lz > -10.5 && lz <= -1.8;
     const underLumbiniPlaza = lx >= -44.2 && lx <= 44.2 && lz >= -44.2 && lz <= 52.2;
-    const inSurroundingPondCore = isInLumbiniSurroundingPond(x, z);
     const inInnerPondIsland =
-      x > LUMBINI_SACRED_POND.innerMinX + 0.35 &&
-      x < LUMBINI_SACRED_POND.innerMaxX - 0.35 &&
-      z > LUMBINI_SACRED_POND.innerMinZ + 0.35 &&
-      z < LUMBINI_SACRED_POND.innerMaxZ - 0.35;
+      x > LUMBINI_SACRED_POND.innerMinX - 0.35 &&
+      x < LUMBINI_SACRED_POND.innerMaxX + 0.35 &&
+      z > LUMBINI_SACRED_POND.innerMinZ - 0.35 &&
+      z < LUMBINI_SACRED_POND.innerMaxZ + 0.35;
     const inSurroundingPond =
-      inSurroundingPondCore ||
-      (!inInnerPondIsland &&
-        x >= LUMBINI_SACRED_POND.outerMinX - 0.55 &&
-        x <= LUMBINI_SACRED_POND.outerMaxX + 0.55 &&
-        z >= LUMBINI_SACRED_POND.outerMinZ - 0.55 &&
-        z <= LUMBINI_SACRED_POND.outerMaxZ + 0.55);
-    const onSacredBridge = isOnLumbiniSacredBridge(x, z);
+      !inInnerPondIsland &&
+      x >= LUMBINI_SACRED_POND.outerMinX + 1.15 &&
+      x <= LUMBINI_SACRED_POND.outerMaxX - 1.15 &&
+      z >= LUMBINI_SACRED_POND.outerMinZ + 1.15 &&
+      z <= LUMBINI_SACRED_POND.outerMaxZ - 1.15;
+    const onSacredBridge =
+      isOnLumbiniSacredBridge(x, z) &&
+      x >= LUMBINI_SACRED_POND.outerMinX + 0.85 &&
+      x <= LUMBINI_SACRED_POND.outerMaxX - 0.85 &&
+      z >= LUMBINI_SACRED_POND.outerMinZ + 0.85 &&
+      z <= LUMBINI_SACRED_POND.outerMaxZ - 0.85;
     const onBridgePier = isOnLumbiniBridgeAbutmentPier(x, z);
     const underLumbiniOuterPromenade =
       !inSurroundingPond &&
       !onSacredBridge &&
       !onBridgePier &&
-      ((Math.abs(lx) <= 4.2 && lz >= 59.8 && lz <= LUMBINI_FENCE_BOUNDS.localMaxZ + 2.2) ||
-        (Math.abs(lx) <= 4.2 && lz >= LUMBINI_FENCE_BOUNDS.localMinZ - 2.2 && lz <= -51.8) ||
-        (Math.abs(lz - 4.0) <= 3.2 && lx >= 49.8 && lx <= LUMBINI_FENCE_BOUNDS.localMaxX + 2.2) ||
-        (x >= LUMBINI_SACRED_POND.outerMinX - 1.2 &&
-          x <= LUMBINI_SACRED_POND.outerMaxX + 1.2 &&
-          z >= LUMBINI_SACRED_POND.outerMinZ - 1.2 &&
-          z <= LUMBINI_SACRED_POND.outerMaxZ + 1.2));
-    // Carve Peace Canal continuously underneath Maitri Peace Bridge so water flows visibly below the arch
+      ((Math.abs(lx) <= 4.0 && lz >= 60.2 && lz <= LUMBINI_FENCE_BOUNDS.localMaxZ + 2.2) ||
+        (Math.abs(lx) <= 4.0 && lz >= LUMBINI_FENCE_BOUNDS.localMinZ - 2.2 && lz <= -52.2) ||
+        (Math.abs(lz - 4.0) <= 3.0 && lx >= 50.2 && lx <= LUMBINI_FENCE_BOUNDS.localMaxX + 2.2));
+    // Carve Peace Canal strictly inside stone coping walls underneath Maitri Peace Bridge
     const underPeaceCanal =
-      x >= LUMBINI_PEACE_CANAL.minX - 1.2 &&
-      x <= LUMBINI_PEACE_CANAL.maxX + 1.2 &&
-      z >= LUMBINI_PEACE_CANAL.minZ - 1.2 &&
-      z <= LUMBINI_PEACE_CANAL.maxZ + 1.2;
+      x >= LUMBINI_PEACE_CANAL.minX + 1.0 &&
+      x <= LUMBINI_PEACE_CANAL.maxX - 1.0 &&
+      z >= LUMBINI_PEACE_CANAL.minZ + 1.0 &&
+      z <= LUMBINI_PEACE_CANAL.maxZ - 1.0;
     const underWestPeaceWalk =
-      (x >= LUMBINI_FENCE_BOUNDS.minX - 2.2 &&
-        x <= LUMBINI_SACRED_POND.outerMinX + 0.5 &&
-        Math.abs(z - LUMBINI_PEACE_CANAL.bridgeCenterZ) <= 3.3) ||
-      (z >= LUMBINI_PEACE_CANAL.minZ - 1.0 &&
-        z <= LUMBINI_PEACE_CANAL.maxZ + 1.0 &&
-        ((x >= LUMBINI_PEACE_CANAL.maxX - 0.2 && x <= LUMBINI_PEACE_CANAL.maxX + 1.4) ||
-          (x >= LUMBINI_PEACE_CANAL.minX - 1.4 && x <= LUMBINI_PEACE_CANAL.minX + 0.2)));
+      x >= LUMBINI_FENCE_BOUNDS.minX - 2.2 &&
+      x <= LUMBINI_SACRED_POND.outerMinX - 0.4 &&
+      Math.abs(z - LUMBINI_PEACE_CANAL.bridgeCenterZ) <= 3.1;
 
     const roadDist =
       x > -470 && x < 240 && z > -340 && z < 405 ? minDistanceToRoadsFast(x, z, roadGrid) : 99;
@@ -974,6 +970,17 @@ export function createDioramaTerrain(textures: ProceduralTextureSet): THREE.Mesh
           ? THREE.MathUtils.smoothstep(-z + GLACIAL_LAKE.z, 8, 22) * 0.85
           : 0;
       wRock = Math.min(1, slopeRock * 0.92 + foothillRock * (0.45 + 0.55 * slopeRock) + cliffRock);
+
+      // Keep manicured Lumbini Sacred Garden outer lawns 100% pure turf right up to pool coping walls
+      if (
+        x >= LUMBINI_FENCE_BOUNDS.minX - 1.5 &&
+        x <= LUMBINI_FENCE_BOUNDS.maxX + 1.5 &&
+        z >= LUMBINI_FENCE_BOUNDS.minZ - 1.5 &&
+        z <= LUMBINI_FENCE_BOUNDS.maxZ + 1.5
+      ) {
+        wPebble = 0;
+        wRock = 0;
+      }
     }
 
     const totalPR = wPebble + wRock;
@@ -3206,6 +3213,7 @@ export interface LumbiniPeaceParklandResult extends AnimatedWaterController {
  */
 export function createLumbiniPeaceParkland(
   textures: ProceduralTextureSet,
+  isSoftwareGl = false,
 ): LumbiniPeaceParklandResult {
   const group = new THREE.Group();
   const beaconLights: THREE.PointLight[] = [];
@@ -3240,83 +3248,165 @@ export function createLumbiniPeaceParkland(
     roughness: 0.36,
     metalness: 0.84,
   });
-  const goldMat = new THREE.MeshStandardMaterial({
-    color: 0xf0bd45,
-    roughness: 0.22,
-    metalness: 0.9,
-    emissive: 0x5c3e08,
-    emissiveIntensity: 0.22,
-  });
 
-  // 1. Reflective Peace Canal Water Plane
-  const canalGeo = new THREE.PlaneGeometry(canalWidthX + 0.4, canalSpanZ + 0.4, 20, 64);
-  canalGeo.rotateX(-Math.PI / 2);
+  // 1. Real-Time Reflective Peace Canal Water Surface matching Surrounding Sacred Pond & Pushkarini Pond
+  const canalGeoW = canalWidthX + 0.4;
+  const canalGeoH = canalSpanZ + 0.4;
+  const canalGeo = new THREE.PlaneGeometry(canalGeoW, canalGeoH, 20, 64);
+  const canalPos = canalGeo.getAttribute('position');
+  const canalUv = canalGeo.getAttribute('uv');
+  if (canalPos && canalUv) {
+    const halfW = canalGeoW * 0.5;
+    const halfH = canalGeoH * 0.5;
+    for (let i = 0; i < canalPos.count; i++) {
+      const vx = canalPos.getX(i);
+      const vy = canalPos.getY(i);
+      const dEdge = Math.max(0, Math.min(halfW - Math.abs(vx), halfH - Math.abs(vy)));
+      const edgeParam = THREE.MathUtils.clamp(dEdge / 5.4, 0, 0.5);
+      canalUv.setXY(i, 0.5, edgeParam);
+    }
+    canalUv.needsUpdate = true;
+  }
   const uTime = { value: 0 };
-  const canalWaterMat = new THREE.MeshStandardMaterial({
-    color: 0x205a5c,
-    normalMap: textures.waterNormal,
-    normalScale: new THREE.Vector2(0.32, 0.32),
-    roughness: 0.06,
-    metalness: 0.5,
-    transparent: true,
-    opacity: 0.9,
+  const canalWater = createReflectivePondSurface(canalGeo, {
+    isSoftwareGl,
+    textureSize: isSoftwareGl ? 128 : 512,
+    deepTint: 0x08272b,
+    shallowTint: 0x1c5c5a,
+    reflectivity: 0.78,
+    rippleStrength: 0.018,
+    anchorWorldPos: new THREE.Vector3(
+      LUMBINI_PEACE_CANAL.centerX,
+      LUMBINI_PEACE_CANAL.waterLevel,
+      canalMidZ,
+    ),
   });
-  applyRealisticWaterShader(canalWaterMat, uTime, {
-    mode: 'river',
-    maxRadius: canalWidthX * 0.52,
-    flowSpeed: 0.48,
-    deepTint: 0x0f3b40,
-    shallowTint: 0x266260,
-  });
-  const canalWater = new THREE.Mesh(canalGeo, canalWaterMat);
+  canalWater.rotation.x = -Math.PI / 2;
   canalWater.position.set(LUMBINI_PEACE_CANAL.centerX, LUMBINI_PEACE_CANAL.waterLevel, canalMidZ);
-  canalWater.receiveShadow = true;
   canalWater.userData.nonCollidable = true;
+  canalWater.userData.noMerge = true;
   group.add(canalWater);
 
-  // Dark pebble bed floor beneath the canal so water has clean depth
+  // Dark carved stone canal bed below water level
   const canalBed = new THREE.Mesh(
-    new THREE.BoxGeometry(canalWidthX + 1.2, 0.25, canalSpanZ + 1.2),
-    new THREE.MeshStandardMaterial({ color: 0x2e3533, roughness: 0.95 }),
+    new THREE.BoxGeometry(canalWidthX + 1.2, 0.28, canalSpanZ + 1.2),
+    new THREE.MeshStandardMaterial({ color: 0x15292b, roughness: 0.92 }),
   );
   canalBed.position.set(LUMBINI_PEACE_CANAL.centerX, -1.18, canalMidZ);
   canalBed.receiveShadow = true;
   group.add(canalBed);
 
-  // 2. Stepped Canal Coping Walls & Twin Brick Promenades (split cleanly at the Maitri Bridge opening)
+  // 2. Deep-Footed Canal Coping Walls (flush curb at +0.35m world, water-side ghat steps only)
   const stepWallMat = brickPaverMat;
   const bZ = LUMBINI_PEACE_CANAL.bridgeCenterZ;
-  const canalWallMinZ = LUMBINI_PEACE_CANAL.minZ - 0.6;
-  const canalWallMaxZ = LUMBINI_PEACE_CANAL.maxZ + 0.6;
-  const bridgeOpeningHalfZ = 2.78;
+  const canalWallMinZ = LUMBINI_PEACE_CANAL.minZ - 0.65;
+  const canalWallMaxZ = LUMBINI_PEACE_CANAL.maxZ + 0.65;
+  const bridgeOpeningHalfZ = 2.75;
   const bankRuns: Array<[number, number]> = [
     [canalWallMinZ, bZ - bridgeOpeningHalfZ],
     [bZ + bridgeOpeningHalfZ, canalWallMaxZ],
   ];
   for (const side of [-1, 1]) {
-    const bankX = LUMBINI_PEACE_CANAL.centerX + side * (canalWidthX * 0.5 + 0.25);
+    const wallCenterX = LUMBINI_PEACE_CANAL.centerX + side * (canalWidthX * 0.5 + 0.35);
+    const waterStepX = LUMBINI_PEACE_CANAL.centerX + side * (canalWidthX * 0.5 - 0.12);
     for (const [rz0, rz1] of bankRuns) {
       const rLen = rz1 - rz0;
       const rMid = (rz0 + rz1) * 0.5;
-      const lowerStep = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.85, rLen), stepWallMat);
-      lowerStep.position.set(bankX - side * 0.15, -0.62, rMid);
+      // Submerged brick ghat step strictly on the interior water side (never poking onto the lawn!)
+      const lowerStep = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.92, rLen), stepWallMat);
+      lowerStep.position.set(waterStepX, -0.71, rMid);
       lowerStep.receiveShadow = true;
 
-      const copingWall = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.72, rLen), chunarStoneMat);
-      copingWall.position.set(bankX + side * 0.15, 0.04, rMid);
+      // Deep-seated Chunar sandstone coping wall (top +0.35m world, bottom -1.29m below bed)
+      const copingWall = new THREE.Mesh(new THREE.BoxGeometry(0.76, 1.64, rLen), chunarStoneMat);
+      copingWall.position.set(wallCenterX, -0.47, rMid);
       copingWall.castShadow = true;
       copingWall.receiveShadow = true;
 
       group.add(lowerStep, copingWall);
     }
   }
-  for (const endZ of [LUMBINI_PEACE_CANAL.minZ - 0.25, LUMBINI_PEACE_CANAL.maxZ + 0.25]) {
-    const endWall = new THREE.Mesh(new THREE.BoxGeometry(canalWidthX + 1.5, 1.35, 0.9), chunarStoneMat);
-    endWall.position.set(LUMBINI_PEACE_CANAL.centerX, -0.22, endZ);
+  for (const endZ of [LUMBINI_PEACE_CANAL.minZ - 0.35, LUMBINI_PEACE_CANAL.maxZ + 0.35]) {
+    const endWall = new THREE.Mesh(new THREE.BoxGeometry(canalWidthX + 1.5, 1.64, 0.86), chunarStoneMat);
+    endWall.position.set(LUMBINI_PEACE_CANAL.centerX, -0.47, endZ);
     endWall.castShadow = true;
     endWall.receiveShadow = true;
     group.add(endWall);
   }
+
+  // 2b. Seamless World-Space Turf Seal Collars framing Peace Canal & Surrounding Pond outer coping
+  // Eliminates the ~3m terrain grid triangle dip/shadow gap so lush level green lawn meets every coping wall flush.
+  const lawnCollarMat = new THREE.MeshStandardMaterial({
+    map: textures.meadowMap,
+    normalMap: textures.meadowNormal,
+    normalScale: new THREE.Vector2(0.95, 0.95),
+    roughnessMap: textures.meadowRough,
+    aoMap: textures.meadowAo ?? textures.meadowRough,
+    aoMapIntensity: 0.76,
+    vertexColors: true,
+    roughness: 0.96,
+    metalness: 0.02,
+  });
+  applyTerrainMultiLayerShader(lawnCollarMat, textures, { isHimalayas: false });
+
+  const addFlushLawnCollar = (x0: number, x1: number, z0: number, z1: number) => {
+    if (x1 - x0 <= 0.1 || z1 - z0 <= 0.1) return;
+    const sx = x1 - x0;
+    const sz = z1 - z0;
+    const geo = new THREE.BoxGeometry(sx, 0.06, sz, 4, 1, 4);
+    const posAttr = geo.getAttribute('position');
+    const colArr = new Float32Array(posAttr.count * 3);
+    const mixArr = new Float32Array(posAttr.count * 3);
+    const snowArr = new Float32Array(posAttr.count);
+    // Exact Lumbini park grass vertex color from createDioramaTerrain (0.84, 0.92, 0.75 lerped 0.34 -> #6c944d)
+    for (let i = 0; i < posAttr.count; i++) {
+      colArr[i * 3] = 0.698;
+      colArr[i * 3 + 1] = 0.804;
+      colArr[i * 3 + 2] = 0.598;
+      mixArr[i * 3] = 1.0;
+      mixArr[i * 3 + 1] = 0.0;
+      mixArr[i * 3 + 2] = 0.0;
+      snowArr[i] = 0.0;
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(colArr, 3));
+    geo.setAttribute('aTerrainMix', new THREE.BufferAttribute(mixArr, 3));
+    geo.setAttribute('aSnowMask', new THREE.BufferAttribute(snowArr, 1));
+    const mesh = new THREE.Mesh(geo, lawnCollarMat);
+    mesh.position.set((x0 + x1) * 0.5, 0.222, (z0 + z1) * 0.5); // top surface at y = +0.252m world
+    mesh.receiveShadow = true;
+    mesh.userData.nonCollidable = true;
+    mesh.userData.noMerge = true;
+    group.add(mesh);
+  };
+
+  // Peace Canal flush lawn collars (West, East, North, South — cleanly clipped around Maitri axial walkway)
+  const cWallOutMinX = LUMBINI_PEACE_CANAL.minX - 0.72; // -354.72
+  const cWallOutMaxX = LUMBINI_PEACE_CANAL.maxX + 0.72; // -341.28
+  const cWallOutMinZ = LUMBINI_PEACE_CANAL.minZ - 0.76; // 43.24
+  const cWallOutMaxZ = LUMBINI_PEACE_CANAL.maxZ + 0.76; // 156.76
+  addFlushLawnCollar(cWallOutMinX - 4.0, cWallOutMinX + 0.08, cWallOutMinZ, bZ - 2.75);
+  addFlushLawnCollar(cWallOutMinX - 4.0, cWallOutMinX + 0.08, bZ + 2.75, cWallOutMaxZ);
+  addFlushLawnCollar(cWallOutMaxX - 0.08, cWallOutMaxX + 4.0, cWallOutMinZ, bZ - 2.75);
+  addFlushLawnCollar(cWallOutMaxX - 0.08, cWallOutMaxX + 4.0, bZ + 2.75, cWallOutMaxZ);
+  addFlushLawnCollar(cWallOutMinX - 4.0, cWallOutMaxX + 4.0, cWallOutMinZ - 4.0, cWallOutMinZ + 0.08);
+  addFlushLawnCollar(cWallOutMinX - 4.0, cWallOutMaxX + 4.0, cWallOutMaxZ - 0.08, cWallOutMaxZ + 4.0);
+
+  // Surrounding Sacred Pond flush outer lawn collars (clipped cleanly around N/S/E/W axial brick avenues)
+  const spOutMinX = LUMBINI_SACRED_POND.outerMinX - 0.54; // -330.54
+  const spOutMaxX = LUMBINI_SACRED_POND.outerMaxX + 0.54; // -229.46
+  const spOutMinZ = LUMBINI_SACRED_POND.outerMinZ - 0.54; // 43.46
+  const spOutMaxZ = LUMBINI_SACRED_POND.outerMaxZ + 0.54; // 156.54
+  const spMidX = LUMBINI_SACRED_POND.centerX; // -280.0
+  // South & North outer lawns (split at ±3.6m axial avenues)
+  addFlushLawnCollar(spOutMinX - 4.0, spMidX - 3.6, spOutMaxZ - 0.08, spOutMaxZ + 4.0);
+  addFlushLawnCollar(spMidX + 3.6, spOutMaxX + 4.0, spOutMaxZ - 0.08, spOutMaxZ + 4.0);
+  addFlushLawnCollar(spOutMinX - 4.0, spMidX - 3.6, spOutMinZ - 4.0, spOutMinZ + 0.08);
+  addFlushLawnCollar(spMidX + 3.6, spOutMaxX + 4.0, spOutMinZ - 4.0, spOutMinZ + 0.08);
+  // West & East outer lawns (split at z = 100 ± 2.8m axial avenues)
+  addFlushLawnCollar(spOutMinX - 4.0, spOutMinX + 0.08, spOutMinZ, bZ - 2.8);
+  addFlushLawnCollar(spOutMinX - 4.0, spOutMinX + 0.08, bZ + 2.8, spOutMaxZ);
+  addFlushLawnCollar(spOutMaxX - 0.08, spOutMaxX + 4.0, spOutMinZ, bZ - 2.8);
+  addFlushLawnCollar(spOutMaxX - 0.08, spOutMaxX + 4.0, bZ + 2.8, spOutMaxZ);
 
   // Axial brick approach walk linking West Sacred Bridge across Maitri Peace Bridge cleanly to West Perimeter Gate
   for (const [segX, segW] of [
@@ -3335,144 +3425,44 @@ export function createLumbiniPeaceParkland(
     }
   }
 
-  // 3. Arched Maitri Peace Bridge (spanning x = -280.2 .. -263.8 at z = 100.0)
-  const bridgeGroup = new THREE.Group();
+  // 3. Heritage Stone & Terracotta Arched Maitri Peace Bridge (matching Sacred Pond causeway bridges)
   const bMin = LUMBINI_PEACE_CANAL.bridgeMinX;
   const bMax = LUMBINI_PEACE_CANAL.bridgeMaxX;
   const bLen = bMax - bMin;
-  const segCount = 20;
-  const segLen = bLen / segCount;
-
-  const maitriBalusterPts = [
-    new THREE.Vector2(0.0, 0.0),
-    new THREE.Vector2(0.088, 0.0),
-    new THREE.Vector2(0.072, 0.09),
-    new THREE.Vector2(0.045, 0.20),
-    new THREE.Vector2(0.074, 0.36),
-    new THREE.Vector2(0.044, 0.56),
-    new THREE.Vector2(0.078, 0.70),
-    new THREE.Vector2(0.090, 0.78),
-  ];
-  const maitriBalusterGeo = new THREE.LatheGeometry(maitriBalusterPts, 12);
-  const maitriFinialGeo = new THREE.LatheGeometry(
-    [
-      new THREE.Vector2(0.0, 0.0),
-      new THREE.Vector2(0.082, 0.0),
-      new THREE.Vector2(0.094, 0.045),
-      new THREE.Vector2(0.052, 0.085),
-      new THREE.Vector2(0.075, 0.135),
-      new THREE.Vector2(0.025, 0.195),
-      new THREE.Vector2(0.0, 0.235),
-    ],
-    14,
+  const maitriBridge = buildMuseumCausewayBridge(
+    'x',
+    LUMBINI_PEACE_CANAL.centerX,
+    bZ,
+    bLen,
+    5.5,
+    {
+      terracottaMat: brickPaverMat,
+      brickMat: brickPaverMat,
+      chunarMat: chunarStoneMat,
+      bronzeMat,
+    },
+    {
+      baseDeckY: 0.36,
+      archLift: 0.62,
+      vaultBotY: -0.36,
+      vaultTopY: 0.44,
+      pierBotY: -1.16,
+      pierCapY: -0.18,
+      pierSpanFrac: 4.0 / bLen,
+      postCount: 7,
+      balusterCount: 24,
+      includeApproachPillars: true,
+    },
   );
-
-  for (let i = 0; i < segCount; i++) {
-    const t = (i + 0.5) / segCount;
-    const x = THREE.MathUtils.lerp(bMin, bMax, t);
-    const y = 0.36 + Math.sin(t * Math.PI) * 0.62;
-    const slope = ((Math.cos(t * Math.PI) * Math.PI) / bLen) * 0.62;
-    const pitch = Math.atan(slope);
-
-    const slab = new THREE.Mesh(new THREE.BoxGeometry(segLen + 0.12, 0.26, 4.95), brickPaverMat);
-    slab.position.set(x, y - 0.13, bZ);
-    slab.rotation.z = pitch;
-    slab.castShadow = true;
-    slab.receiveShadow = true;
-    bridgeGroup.add(slab);
-
-    const archFascia = new THREE.Mesh(new THREE.BoxGeometry(segLen + 0.14, 0.38, 5.42), chunarStoneMat);
-    archFascia.position.set(x, y - 0.28, bZ);
-    archFascia.rotation.z = pitch;
-    archFascia.castShadow = true;
-    const lowerArchTrim = new THREE.Mesh(new THREE.BoxGeometry(segLen + 0.14, 0.08, 5.48), chunarStoneMat);
-    lowerArchTrim.position.set(x, y - 0.45, bZ);
-    lowerArchTrim.rotation.z = pitch;
-    bridgeGroup.add(archFascia, lowerArchTrim);
-
-    // Carved Chunar sandstone spandrel arch voussoir ribs, balustrade base curb & turned balusters
-    for (const side of [-1, 1]) {
-      const bzSide = bZ + side * 2.42;
-      const baseCurb = new THREE.Mesh(new THREE.BoxGeometry(segLen + 0.10, 0.10, 0.28), chunarStoneMat);
-      baseCurb.position.set(x, y + 0.045, bzSide);
-      baseCurb.rotation.z = pitch;
-      baseCurb.receiveShadow = true;
-      bridgeGroup.add(baseCurb);
-
-      const archUnderY = y - 0.50 - (1 - Math.sin(t * Math.PI)) * 0.44;
-      const isKeystone = i === Math.floor(segCount / 2) - 1 || i === Math.floor(segCount / 2);
-      const voussoir = new THREE.Mesh(
-        new THREE.BoxGeometry(segLen * 0.90, isKeystone ? 0.30 : 0.24, isKeystone ? 0.46 : 0.38),
-        isKeystone ? brickPaverMat : chunarStoneMat,
-      );
-      voussoir.position.set(x, archUnderY, bzSide);
-      voussoir.rotation.z = pitch * 1.4;
-      voussoir.castShadow = true;
-      bridgeGroup.add(voussoir);
-
-      if (i % 5 === 0 || i === segCount - 1) {
-        const isEnd = i === 0 || i === segCount - 1;
-        const postH = isEnd ? 1.00 : 0.90;
-        const postPlinth = new THREE.Mesh(
-          new THREE.BoxGeometry(isEnd ? 0.42 : 0.30, 0.12, isEnd ? 0.42 : 0.30),
-          chunarStoneMat,
-        );
-        postPlinth.position.set(x, y + 0.06, bzSide);
-        const post = new THREE.Mesh(
-          new THREE.BoxGeometry(isEnd ? 0.34 : 0.24, postH, isEnd ? 0.34 : 0.24),
-          chunarStoneMat,
-        );
-        post.position.set(x, y + postH * 0.5, bzSide);
-        post.castShadow = true;
-        const cap = new THREE.Mesh(
-          new THREE.BoxGeometry(isEnd ? 0.42 : 0.30, 0.08, isEnd ? 0.42 : 0.30),
-          chunarStoneMat,
-        );
-        cap.position.set(x, y + postH + 0.02, bzSide);
-        const finial = new THREE.Mesh(maitriFinialGeo, goldMat);
-        finial.scale.setScalar(isEnd ? 1.05 : 0.78);
-        finial.position.set(x, y + postH + 0.06, bzSide);
-        bridgeGroup.add(postPlinth, post, cap, finial);
-        if (isEnd) {
-          const plaque = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.26, 0.38), bronzeMat);
-          plaque.position.set(x, y + 0.54, bzSide);
-          bridgeGroup.add(plaque);
-        }
-      } else {
-        const baluster = new THREE.Mesh(maitriBalusterGeo, chunarStoneMat);
-        baluster.position.set(x, y + 0.07, bzSide);
-        baluster.castShadow = true;
-        bridgeGroup.add(baluster);
-      }
-      if (i < segCount - 1) {
-        const tMid = (i + 1) / segCount;
-        const xMid = THREE.MathUtils.lerp(bMin, bMax, tMid);
-        const yMid = 0.36 + Math.sin(tMid * Math.PI) * 0.62;
-        const pitchMid = Math.atan(((Math.cos(tMid * Math.PI) * Math.PI) / bLen) * 0.62);
-        const rail = new THREE.Mesh(new THREE.BoxGeometry(segLen + 0.08, 0.12, 0.24), chunarStoneMat);
-        rail.position.set(xMid, yMid + 0.85, bzSide);
-        rail.rotation.z = pitchMid;
-        rail.castShadow = true;
-        bridgeGroup.add(rail);
-      }
-    }
-  }
-  // Twin submerged canal bridge footings supporting arch spans cleanly beneath water level (-0.26m)
-  for (const pierX of [LUMBINI_PEACE_CANAL.centerX - 4.0, LUMBINI_PEACE_CANAL.centerX + 4.0]) {
-    const canalPier = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.72, 5.2), brickPaverMat);
-    canalPier.position.set(pierX, -0.78, bZ);
-    canalPier.receiveShadow = true;
-    bridgeGroup.add(canalPier);
-  }
-  // Flush bridge stone abutments (top 0.34m < 0.35m walk)
+  // Flush bridge stone abutments (top 0.34m < 0.36m deck)
   for (const bxEnd of [bMin + 0.45, bMax - 0.45]) {
-    const abutment = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.32, 5.5), chunarStoneMat);
-    abutment.position.set(bxEnd, -0.32, bZ);
+    const abutment = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.50, 5.5), chunarStoneMat);
+    abutment.position.set(bxEnd, -0.41, bZ);
     abutment.castShadow = true;
     abutment.receiveShadow = true;
-    bridgeGroup.add(abutment);
+    group.add(abutment);
   }
-  group.add(bridgeGroup);
+  group.add(maitriBridge);
   mergeStaticMeshesByMaterial(group, { preserveCustomShaderMaterials: true });
 
   return {
