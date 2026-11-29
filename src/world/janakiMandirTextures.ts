@@ -2263,77 +2263,91 @@ export function createJanakiMandirTextures(maxAnisotropy: number): JanakiMandirT
   const fernPalmMap = reg(fpC, true, 1, 1, true);
   const fernPalmNormal = reg(heightToNormalCanvas(fpHC, 2.2), false, 1, 1, true);
 
-  // 12. Fine Burnished & Chiseled Antique Nepali Temple Bronze PBR Maps (512x512, smooth luster, no craters)
+  // 12. Fine Burnished & Chiseled Antique Nepali Temple Bronze PBR Maps (512x512, 100% seamless wrap for LatheGeometry)
   const [brC, brCtx] = makeCanvas(512, 512);
   const [brHC, brHCtx] = makeCanvas(512, 512);
   const [brRC, brRCtx] = makeCanvas(512, 512);
 
-  const brGrad = brCtx.createLinearGradient(0, 0, 512, 512);
-  brGrad.addColorStop(0, '#b3882c');
-  brGrad.addColorStop(0.5, '#cf9f3c');
-  brGrad.addColorStop(1, '#9f7523');
+  // Uniform base tone (periodic vertical-only subtle sheen, 0 horizontal seam at u=0 / u=1)
+  const brGrad = brCtx.createLinearGradient(0, 0, 0, 512);
+  brGrad.addColorStop(0, '#b98d32');
+  brGrad.addColorStop(0.5, '#c79938');
+  brGrad.addColorStop(1, '#b98d32');
   brCtx.fillStyle = brGrad;
   brCtx.fillRect(0, 0, 512, 512);
   brHCtx.fillStyle = '#848484';
   brHCtx.fillRect(0, 0, 512, 512);
-  brRCtx.fillStyle = '#505050'; // ~0.31 satin-burnished gilded temple bronze
+  brRCtx.fillStyle = '#4e4e4e'; // ~0.30 satin-burnished gilded temple bronze
   brRCtx.fillRect(0, 0, 512, 512);
 
-  // Soft broad hand-burnished patina variation (no circular crater dimples)
+  // Seamless wrapped hand-burnished patina variation across all 9 tile offsets
   for (let i = 0; i < 42; i++) {
     const h = (i * 197 + 43) & 1023;
     const x = (i * 137 + (h % 59)) % 512;
     const y = (i * 223 + (h % 67)) % 512;
     const r = 28 + (h % 46);
-    const rg = brCtx.createRadialGradient(x, y, 2, x, y, r);
-    rg.addColorStop(0, i % 2 === 0 ? 'rgba(238, 202, 118, 0.07)' : 'rgba(92, 62, 18, 0.08)');
-    rg.addColorStop(1, 'rgba(180, 136, 44, 0.0)');
-    brCtx.fillStyle = rg;
-    brCtx.beginPath();
-    brCtx.arc(x, y, r, 0, Math.PI * 2);
-    brCtx.fill();
+    for (const ox of [-512, 0, 512]) {
+      for (const oy of [-512, 0, 512]) {
+        const px = x + ox;
+        const py = y + oy;
+        if (px + r < 0 || px - r > 512 || py + r < 0 || py - r > 512) continue;
+        const rg = brCtx.createRadialGradient(px, py, 2, px, py, r);
+        rg.addColorStop(0, i % 2 === 0 ? 'rgba(238, 202, 118, 0.065)' : 'rgba(92, 62, 18, 0.07)');
+        rg.addColorStop(1, 'rgba(180, 136, 44, 0.0)');
+        brCtx.fillStyle = rg;
+        brCtx.beginPath();
+        brCtx.arc(px, py, r, 0, Math.PI * 2);
+        brCtx.fill();
 
-    const rRg = brRCtx.createRadialGradient(x, y, 2, x, y, r);
-    rRg.addColorStop(0, i % 2 === 0 ? 'rgba(66, 66, 66, 0.25)' : 'rgba(104, 104, 104, 0.22)');
-    rRg.addColorStop(1, 'rgba(80, 80, 80, 0.0)');
-    brRCtx.fillStyle = rRg;
-    brRCtx.beginPath();
-    brRCtx.arc(x, y, r, 0, Math.PI * 2);
-    brRCtx.fill();
+        const rRg = brRCtx.createRadialGradient(px, py, 2, px, py, r);
+        rRg.addColorStop(0, i % 2 === 0 ? 'rgba(66, 66, 66, 0.22)' : 'rgba(102, 102, 102, 0.20)');
+        rRg.addColorStop(1, 'rgba(80, 80, 80, 0.0)');
+        brRCtx.fillStyle = rRg;
+        brRCtx.beginPath();
+        brRCtx.arc(px, py, r, 0, Math.PI * 2);
+        brRCtx.fill();
+      }
+    }
   }
 
-  // Fine artisan brushed metal grain & micro-chiseled relief strokes
+  // Fine artisan brushed metal grain wrapped horizontally so u=0 and u=1 match seamlessly
   for (let i = 0; i < 950; i++) {
     const h = (i * 131 + 17) & 4095;
     const x = (h * 29) % 512;
     const y = (i * 73 + (h % 19)) % 512;
     const len = 10 + (h % 36);
-    brCtx.strokeStyle = i % 3 === 0 ? 'rgba(248, 220, 146, 0.08)' : 'rgba(96, 64, 18, 0.07)';
-    brCtx.lineWidth = 1;
-    brCtx.beginPath();
-    brCtx.moveTo(x, y);
-    brCtx.lineTo(x + len, y);
-    brCtx.stroke();
-
+    const colStroke = i % 3 === 0 ? 'rgba(248, 220, 146, 0.075)' : 'rgba(96, 64, 18, 0.065)';
     const hv = 122 + (h % 20);
-    brHCtx.strokeStyle = `rgb(${hv},${hv},${hv})`;
-    brHCtx.lineWidth = 1;
-    brHCtx.beginPath();
-    brHCtx.moveTo(x, y);
-    brHCtx.lineTo(x + len, y);
-    brHCtx.stroke();
+    const hStroke = `rgb(${hv},${hv},${hv})`;
+    for (const ox of [0, -512]) {
+      const sx = x + ox;
+      if (sx + len < 0 || sx > 512) continue;
+      brCtx.strokeStyle = colStroke;
+      brCtx.lineWidth = 1;
+      brCtx.beginPath();
+      brCtx.moveTo(sx, y);
+      brCtx.lineTo(sx + len, y);
+      brCtx.stroke();
+
+      brHCtx.strokeStyle = hStroke;
+      brHCtx.lineWidth = 1;
+      brHCtx.beginPath();
+      brHCtx.moveTo(sx, y);
+      brHCtx.lineTo(sx + len, y);
+      brHCtx.stroke();
+    }
   }
 
-  // Subtle finely engraved Newari lotus-beading hairlines (delicate relief, not heavy black stripes)
+  // Subtle finely engraved Newari lotus-beading hairlines (full width 0..512, zero horizontal seam)
   for (let y = 32; y < 512; y += 64) {
-    brCtx.strokeStyle = 'rgba(108, 72, 22, 0.14)';
+    brCtx.strokeStyle = 'rgba(108, 72, 22, 0.12)';
     brCtx.lineWidth = 1.0;
     brCtx.beginPath();
     brCtx.moveTo(0, y);
     brCtx.lineTo(512, y);
     brCtx.stroke();
 
-    brHCtx.strokeStyle = '#727272';
+    brHCtx.strokeStyle = '#747474';
     brHCtx.lineWidth = 1.0;
     brHCtx.beginPath();
     brHCtx.moveTo(0, y);
@@ -2342,7 +2356,7 @@ export function createJanakiMandirTextures(maxAnisotropy: number): JanakiMandirT
   }
 
   const antiqueBrassMap = reg(brC, true, 1, 1);
-  const antiqueBrassNormal = reg(heightToNormalCanvas(brHC, 0.85), false, 1, 1);
+  const antiqueBrassNormal = reg(heightToNormalCanvas(brHC, 0.75), false, 1, 1);
   const antiqueBrassRough = reg(brRC, false, 1, 1);
 
   // 13. Soft Warm Candlelight Radial Halo Texture (256x256)

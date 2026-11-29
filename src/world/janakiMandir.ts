@@ -2321,7 +2321,7 @@ export function createJanakiMandir(
     goldMat,
   );
   goldToranaArch.position.set(0, 0.72, 2.00);
-  const goldToranaHood = new THREE.Mesh(new THREE.BoxGeometry(3.22, 0.12, 0.28), goldMat);
+  const goldToranaHood = new THREE.Mesh(new THREE.BoxGeometry(3.22, 0.12, 0.28), bronzeMat);
   goldToranaHood.position.set(0, 3.98, 2.02);
   const altarInnerCloth = new THREE.Mesh(new THREE.BoxGeometry(2.12, 2.65, 0.08), crimsonClothMat);
   altarInnerCloth.position.set(0, 2.15, 1.88);
@@ -2350,6 +2350,11 @@ export function createJanakiMandir(
     flameMat: diyoGlowMat,
   });
 
+  // Balanced warm museum key light illuminating the carved Ram-Janaki bronze reliefs without bloom blowout
+  const sanctumKeyLight = new THREE.PointLight(0xffe5b8, 1.15, 6.5, 1.6);
+  sanctumKeyLight.position.set(0, 2.65, 2.95);
+  beaconLights.push(sanctumKeyLight);
+
   shrine.add(
     sanctumCore,
     sanctumFrieze,
@@ -2359,6 +2364,7 @@ export function createJanakiMandir(
     altarInnerCloth,
     toranaFiligree,
     sanctumAltarpiece,
+    sanctumKeyLight,
   );
 
   // Sanctum Side & Rear Framed Cusped Stained-Glass / Jali Alcoves
@@ -2547,20 +2553,20 @@ export function createJanakiMandir(
     const rack = new THREE.Group();
     rack.position.set(rx, 0, -0.2);
 
-    const rPlinth = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.34, 5.4), marbleWallMat);
+    const rPlinth = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.34, 5.48), marbleWallMat);
     rPlinth.position.y = 0.17;
     rPlinth.castShadow = true;
     rPlinth.receiveShadow = true;
-    const rCap = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.08, 5.48), tealTrimMat);
+    const rCap = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.08, 5.56), tealTrimMat);
     rCap.position.y = 0.38;
-    const rTable = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.10, 5.1), darkWoodMat);
+    const rTable = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.10, 5.20), darkWoodMat);
     rTable.position.y = 0.72;
-    const rTopBeam = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.14, 5.2), darkWoodMat);
+    const rTopBeam = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.14, 5.30), darkWoodMat);
     rTopBeam.position.y = 1.98;
-    const rRoof = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.16, 5.65), terracottaTrimMat);
+    const rRoof = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.16, 5.74), terracottaTrimMat);
     rRoof.position.y = 2.12;
     rRoof.castShadow = true;
-    const rRoofTeal = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.09, 5.48), tealTrimMat);
+    const rRoofTeal = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.09, 5.56), tealTrimMat);
     rRoofTeal.position.y = 2.24;
     rack.add(rPlinth, rCap, rTable, rTopBeam, rRoof, rRoofTeal);
 
@@ -2574,7 +2580,7 @@ export function createJanakiMandir(
       new THREE.Vector2(0.088, 1.56),
     ];
     const rackPostGeo = new THREE.LatheGeometry(rackPostPts, 18);
-    for (const pz of [-2.42, 0, 2.42]) {
+    for (const pz of [-2.48, 0, 2.48]) {
       const post = new THREE.Mesh(rackPostGeo, darkWoodMat);
       post.position.set(0, 0.42, pz);
       post.castShadow = true;
@@ -2586,9 +2592,9 @@ export function createJanakiMandir(
       }
     }
 
-    // 6 Individual Spinning Brass Mani Drums along the Gallery Rack
+    // 6 Individual Spinning Brass Mani Drums along the Gallery Rack (clean clearance from center/end posts)
     for (let w = 0; w < 6; w++) {
-      const wz = -2.0 + w * 0.8 + (w >= 3 ? 0.18 : -0.18);
+      const wz = -1.90 + w * 0.76 + (w >= 3 ? 0.14 : -0.14);
       const spindle = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.24, 12), bronzeMat);
       spindle.position.set(0, 1.35, wz);
       rack.add(spindle);
@@ -2600,35 +2606,38 @@ export function createJanakiMandir(
   }
 
   // Four Ceremonial Giant Corner Ashta-Mangala Prayer-Wheel Shrines
+  // Arch opening (0.96m wide × 1.66m high) clears the 0.525m-dia spinning drum & top finial cleanly at every height.
   for (const px of [-5.6, 5.6]) {
     for (const pz of [-2.6, 6.6]) {
       const shrineWheel = new THREE.Group();
+      shrineWheel.name = 'JanakiCornerPrayerShrine';
       shrineWheel.position.set(px, 0, pz);
 
-      const octBase = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.56, 0.44, 24), whiteTrimMat);
+      const octBase = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.64, 0.44, 24), whiteTrimMat);
       octBase.position.y = 0.22;
       octBase.castShadow = true;
       octBase.receiveShadow = true;
-      const octTeal = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.10, 24), tealTrimMat);
+      const octTeal = new THREE.Mesh(new THREE.CylinderGeometry(0.60, 0.60, 0.10, 24), tealTrimMat);
       octTeal.position.y = 0.48;
-      const octBrass = new THREE.Mesh(new THREE.TorusGeometry(0.49, 0.018, 10, 28), bronzeMat);
+      const octBrass = new THREE.Mesh(new THREE.TorusGeometry(0.58, 0.018, 10, 28), bronzeMat);
       octBrass.rotation.x = Math.PI / 2;
       octBrass.position.y = 0.44;
       const yokeArch = new THREE.Mesh(
-        getArchGeo(1.06, 1.56, 0.78, 1.32, 0.12),
+        getArchGeo(1.28, 1.88, 0.96, 1.66, 0.14),
         whiteTrimMat,
       );
+      yokeArch.name = 'CornerPrayerShrineArch';
       yokeArch.position.y = 0.52;
       yokeArch.castShadow = true;
-      const yokeCap = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.08, 0.18), terracottaTrimMat);
-      yokeCap.position.y = 2.09;
-      const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.48, 16), bronzeMat);
-      axle.position.y = 1.26;
+      const yokeCap = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.08, 0.22), terracottaTrimMat);
+      yokeCap.position.y = 2.44;
+      const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 1.68, 16), bronzeMat);
+      axle.position.y = 1.36;
       const topKalash = createDetailedGajurSpire(goldMat, bronzeMat, 0.42, 0.48);
-      topKalash.position.y = 2.13;
+      topKalash.position.y = 2.48;
       shrineWheel.add(octBase, octTeal, octBrass, yokeArch, yokeCap, axle, topKalash);
 
-      addSpinningPrayerWheel(shrineWheel, 0, 1.22, 0, 1.28);
+      addSpinningPrayerWheel(shrineWheel, 0, 1.18, 0, 1.05);
       markOccluder(shrineWheel);
       group.add(shrineWheel);
     }

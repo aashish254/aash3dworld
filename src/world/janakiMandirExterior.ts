@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { JanakiMandirTextures } from './janakiMandirTextures';
 import { ProceduralTextureSet } from './proceduralTextures';
 import {
+  createAnimatedWaterStreamMaterial,
   createChowkChautaraTree,
   createChowkStoneBench,
   createCurvedBracketGeometry,
@@ -1388,10 +1389,11 @@ export function createJanakiMandirExterior({
   backLintel.position.set(0, 3.16, -1.52);
   pati.add(frontLintel, backLintel);
 
-  for (const sx of [-2.4, -1.2, 0, 1.2, 2.4]) {
-    const tundal = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.84, 0.14), carvedTimberMat);
-    tundal.position.set(sx, 3.08, 1.72);
-    tundal.rotation.x = -0.58;
+  // 4 Diagonal carved Tundal roof struts mounted atop the 4 front columns bracing up-outward under the eave
+  for (const sx of [-2.78, -0.96, 0.96, 2.78]) {
+    const tundal = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.72, 0.13), carvedTimberMat);
+    tundal.position.set(sx, 2.96, 1.71);
+    tundal.rotation.x = 0.58;
     pati.add(tundal);
   }
 
@@ -1483,9 +1485,10 @@ export function createJanakiMandirExterior({
   patiDiyo.position.set(2.30, 0.66, 1.12);
   pati.add(gagri, patiDiyo);
 
-  // Hanging Brass Akashdeep Lantern anchored cleanly beneath front overhang eave (zero floating ring)
+  // Hanging Brass Akashdeep Lantern anchored cleanly flush beneath central overhang rafter (y = 3.19)
   const akash = createHangingBrassAkashdeep(goldMat, bronzeMat, diyoGlowMat, 0.94);
-  akash.position.set(0, 3.24, 1.88);
+  akash.name = 'JanakiPatiAkashdeep';
+  akash.position.set(0, 3.19, 1.88);
   pati.add(akash);
 
   markOccluder(pati);
@@ -1505,21 +1508,21 @@ export function createJanakiMandirExterior({
   pyPlinth.position.y = 0.32;
   pyPlinth.castShadow = true;
   pyPlinth.receiveShadow = true;
-  const pyPlinthTrim = new THREE.Mesh(new THREE.BoxGeometry(3.54, 0.07, 2.54), tealTrimMat);
-  pyPlinthTrim.position.y = 0.48;
+  const pyPlinthTrim = new THREE.Mesh(new THREE.BoxGeometry(3.56, 0.06, 2.56), tealTrimMat);
+  pyPlinthTrim.position.y = 0.49;
 
-  // Molded marble serving counter with recessed terracotta dado & front brass tap trough
-  const pyCounter = new THREE.Mesh(new THREE.BoxGeometry(2.76, 0.68, 1.05), marbleWallMat);
-  pyCounter.position.set(0, 0.86, -0.2);
+  // Molded marble serving counter with recessed terracotta dado & front brass tap trough (non-overlapping stacks)
+  const pyCounter = new THREE.Mesh(new THREE.BoxGeometry(2.76, 0.66, 1.05), marbleWallMat);
+  pyCounter.position.set(0, 0.85, -0.2);
   pyCounter.castShadow = true;
-  const pyCounterTop = new THREE.Mesh(new THREE.BoxGeometry(2.90, 0.08, 1.18), whiteTrimMat);
-  pyCounterTop.position.set(0, 1.24, -0.2);
-  const pyCounterTrim = new THREE.Mesh(new THREE.BoxGeometry(2.84, 0.06, 1.12), tealTrimMat);
-  pyCounterTrim.position.set(0, 1.18, -0.2);
+  const pyCounterTrim = new THREE.Mesh(new THREE.BoxGeometry(2.84, 0.05, 1.12), tealTrimMat);
+  pyCounterTrim.position.set(0, 1.205, -0.2);
+  const pyCounterTop = new THREE.Mesh(new THREE.BoxGeometry(2.92, 0.08, 1.20), whiteTrimMat);
+  pyCounterTop.position.set(0, 1.27, -0.2);
   const pyDripBasinRim = new THREE.Mesh(new THREE.BoxGeometry(2.44, 0.14, 0.36), marbleWallMat);
-  pyDripBasinRim.position.set(0, 0.58, 0.50);
+  pyDripBasinRim.position.set(0, 0.59, 0.52);
   const pyDripWater = new THREE.Mesh(new THREE.BoxGeometry(2.26, 0.04, 0.24), pondWaterMat);
-  pyDripWater.position.set(0, 0.635, 0.50);
+  pyDripWater.position.set(0, 0.642, 0.52);
   pyDripWater.userData.noMerge = true;
 
   pyaau.add(
@@ -1550,9 +1553,9 @@ export function createJanakiMandirExterior({
   for (const cx of [-1.42, 1.42]) {
     for (const cz of [-0.95, 0.95]) {
       const colBase = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.12, 0.32), marbleWallMat);
-      colBase.position.set(cx, 0.57, cz);
+      colBase.position.set(cx, 0.58, cz);
       const pCol = new THREE.Mesh(pyColLathe, carvedTimberMat);
-      pCol.position.set(cx, 0.63, cz);
+      pCol.position.set(cx, 0.64, cz);
       pCol.castShadow = true;
       const colCap = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.28), carvedTimberMat);
       colCap.position.set(cx, 2.66, cz);
@@ -1581,7 +1584,7 @@ export function createJanakiMandirExterior({
   pySpire.position.y = 3.94;
   pyaau.add(pyRoof, pyRidge, pySpire);
 
-  // Authentic lathe-turned Nepali Matka/Gagri water vessels with flared rings, lids & brass tap spigots
+  // Authentic lathe-turned Nepali Matka/Gagri water vessels with flared rings, lids & animated brass taps
   const matkaVesselGeo = new THREE.LatheGeometry(
     [
       new THREE.Vector2(0.0, 0.0),
@@ -1607,47 +1610,102 @@ export function createJanakiMandirExterior({
   const pyRingStandGeo = new THREE.TorusGeometry(0.13, 0.026, 8, 18);
   pyRingStandGeo.rotateX(Math.PI / 2);
   const pyLidGeo = new THREE.ConeGeometry(0.145, 0.075, 16);
-  const pyWaterStreamMat = new THREE.MeshStandardMaterial({
-    color: 0x93e2ee,
-    roughness: 0.08,
-    metalness: 0.1,
-    transparent: true,
-    opacity: 0.62,
+
+  const tapStreamOuterMat = createAnimatedWaterStreamMaterial(waterUTime, {
+    speed: 3.6,
+    opacity: 0.84,
+    tint: 0x9cecf8,
   });
+  const tapStreamCoreMat = createAnimatedWaterStreamMaterial(waterUTime, {
+    speed: 4.9,
+    opacity: 0.90,
+    tint: 0xeafcff,
+  });
+  const animatedWaterRipples: Array<{
+    mesh: THREE.Mesh;
+    mat: THREE.MeshBasicMaterial;
+    phase: number;
+    speed: number;
+    maxScale: number;
+  }> = [];
+  const animatedWaterDroplets: Array<{
+    mesh: THREE.Mesh;
+    curve: THREE.CatmullRomCurve3;
+    phase: number;
+    speed: number;
+  }> = [];
 
   for (const [mIdx, mx] of ([-0.76, 0, 0.76] as const).entries()) {
     const stand = new THREE.Mesh(pyRingStandGeo, carvedTimberMat);
-    stand.position.set(mx, 1.305, -0.2);
+    stand.position.set(mx, 1.325, -0.2);
     const potMat = mIdx === 1 ? bronzeMat : extUrnMat;
     const pot = new THREE.Mesh(matkaVesselGeo, potMat);
-    pot.position.set(mx, 1.30, -0.2);
+    pot.position.set(mx, 1.32, -0.2);
     pot.castShadow = true;
     const band = new THREE.Mesh(new THREE.TorusGeometry(0.265, 0.012, 8, 22), goldMat);
     band.rotation.x = Math.PI / 2;
-    band.position.set(mx, 1.62, -0.2);
+    band.position.set(mx, 1.64, -0.2);
     const lid = new THREE.Mesh(pyLidGeo, goldMat);
-    lid.position.set(mx, 1.925, -0.2);
+    lid.position.set(mx, 1.945, -0.2);
     const lidKnob = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 8), bronzeMat);
-    lidKnob.position.set(mx, 1.97, -0.2);
+    lidKnob.position.set(mx, 1.99, -0.2);
 
-    // Wall escutcheon plate + horizontal feed pipe + vertical tap valve + curved gooseneck spout
+    // Wall escutcheon plate + curved brass gooseneck spout + animated parabolic stream + drip ripples
     const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.024, 14), goldMat);
     plate.rotation.x = Math.PI / 2;
-    plate.position.set(mx, 0.94, 0.34);
-    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.18, 10), bronzeMat);
-    pipe.rotation.x = Math.PI / 2;
-    pipe.position.set(mx, 0.94, 0.43);
-    const tapNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.018, 0.09, 10), goldMat);
-    tapNeck.position.set(mx, 0.90, 0.51);
+    plate.position.set(mx, 0.95, 0.338);
+    const pySpoutCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(mx, 0.95, 0.34),
+      new THREE.Vector3(mx, 0.95, 0.44),
+      new THREE.Vector3(mx, 0.935, 0.50),
+      new THREE.Vector3(mx, 0.875, 0.52),
+    ]);
+    const pySpoutTube = new THREE.Mesh(new THREE.TubeGeometry(pySpoutCurve, 12, 0.020, 10, false), goldMat);
+    const pySpoutTip = new THREE.Mesh(new THREE.CylinderGeometry(0.023, 0.017, 0.032, 10), bronzeMat);
+    pySpoutTip.position.set(mx, 0.872, 0.52);
     const valveStem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.055, 8), bronzeMat);
-    valveStem.position.set(mx, 0.975, 0.46);
+    valveStem.position.set(mx, 0.985, 0.44);
     const valveCross = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.014, 0.016), goldMat);
-    valveCross.position.set(mx, 1.005, 0.46);
-    const trickle = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.013, 0.21, 8), pyWaterStreamMat);
-    trickle.position.set(mx, 0.745, 0.51);
-    trickle.userData.noMerge = true;
+    valveCross.position.set(mx, 1.015, 0.44);
 
-    pyaau.add(stand, pot, band, lid, lidKnob, plate, pipe, tapNeck, valveStem, valveCross, trickle);
+    const pyStreamCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(mx, 0.865, 0.52),
+      new THREE.Vector3(mx, 0.785, 0.532),
+      new THREE.Vector3(mx, 0.690, 0.538),
+      new THREE.Vector3(mx, 0.652, 0.54),
+    ]);
+    const trickle = new THREE.Mesh(new THREE.TubeGeometry(pyStreamCurve, 14, 0.010, 10, false), tapStreamOuterMat);
+    trickle.userData.noMerge = true;
+    trickle.userData.nonCollidable = true;
+    const trickleCore = new THREE.Mesh(new THREE.TubeGeometry(pyStreamCurve, 14, 0.005, 8, false), tapStreamCoreMat);
+    trickleCore.userData.noMerge = true;
+    trickleCore.userData.nonCollidable = true;
+
+    const pyRingGeo = new THREE.RingGeometry(0.018, 0.032, 18);
+    pyRingGeo.rotateX(-Math.PI / 2);
+    for (let r = 0; r < 2; r++) {
+      const ringMat = new THREE.MeshBasicMaterial({
+        color: 0xdffbff,
+        transparent: true,
+        opacity: 0.65,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const ring = new THREE.Mesh(pyRingGeo, ringMat);
+      ring.position.set(mx, 0.664, 0.54);
+      ring.userData.noMerge = true;
+      ring.userData.nonCollidable = true;
+      pyaau.add(ring);
+      animatedWaterRipples.push({
+        mesh: ring,
+        mat: ringMat,
+        phase: mIdx * 0.37 + r * 0.5,
+        speed: 1.45,
+        maxScale: 2.3,
+      });
+    }
+
+    pyaau.add(stand, pot, band, lid, lidKnob, plate, pySpoutTube, pySpoutTip, valveStem, valveCross, trickle, trickleCore);
   }
   markOccluder(pyaau);
   exterior.add(pyaau);
@@ -1656,100 +1714,208 @@ export function createJanakiMandirExterior({
   // 7. SOUTH PLAZA PILGRIM AMENITIES: PAKHALA FOOT-WASH TROUGH & CHAPPAL STAND
   // -------------------------------------------------------------------------
   // Carved Stone Pakhala Foot-Wash Trough & Hiti Brass Tap Wall (+15.5, 22.8)
+  // Carefully non-coplanar masonry bounds to ensure zero z-fighting at corners, arches & water rims.
   const pakhala = new THREE.Group();
   pakhala.position.set(15.5, 0.016, 22.8);
-  const pkSlab = new THREE.Mesh(new THREE.BoxGeometry(3.05, 0.12, 1.95), flagstoneMat);
-  pkSlab.position.y = 0.06;
+  pakhala.name = 'JanakiPakhalaStation';
+  const pkSlab = new THREE.Mesh(new THREE.BoxGeometry(3.08, 0.12, 2.04), flagstoneMat);
+  pkSlab.position.set(0, 0.06, 0.04);
   pkSlab.receiveShadow = true;
-  // Front ribbed marble footrest step for pilgrim shoe-free washing
-  const pkFrontStep = new THREE.Mesh(new THREE.BoxGeometry(2.36, 0.16, 0.34), marbleWallMat);
-  pkFrontStep.position.set(0, 0.20, 0.78);
+  // Front ribbed marble footrest step cleanly in front of corner posts & front rim (z = [0.71, 0.99])
+  const pkFrontStep = new THREE.Mesh(new THREE.BoxGeometry(2.48, 0.14, 0.28), marbleWallMat);
+  pkFrontStep.name = 'PakhalaFrontStep';
+  pkFrontStep.position.set(0, 0.19, 0.85);
   pkFrontStep.receiveShadow = true;
   pakhala.add(pkSlab, pkFrontStep);
 
+  // Basin rim walls strictly tucked BETWEEN the 4 corner posts (posts at ±1.08, ±0.56 with 0.26x0.26)
   const pkRimParts: Array<[number, number, number, number]> = [
-    [0, -0.56, 2.38, 0.22],
-    [0, 0.56, 2.38, 0.22],
-    [-1.08, 0, 0.22, 0.90],
-    [1.08, 0, 0.22, 0.90],
+    [0, -0.56, 1.90, 0.20], // Back rim: x in [-0.95, 0.95], z in [-0.66, -0.46]
+    [0, 0.56, 1.90, 0.20],  // Front rim: x in [-0.95, 0.95], z in [0.46, 0.66]
+    [-1.08, 0, 0.20, 0.86], // West rim: x in [-1.18, -0.98], z in [-0.43, 0.43]
+    [1.08, 0, 0.20, 0.86],  // East rim: x in [0.98, 1.18], z in [-0.43, 0.43]
   ];
   for (const [rx, rz, rw, rd] of pkRimParts) {
-    const rim = new THREE.Mesh(new THREE.BoxGeometry(rw, 0.44, rd), marbleWallMat);
-    rim.position.set(rx, 0.34, rz);
+    const rim = new THREE.Mesh(new THREE.BoxGeometry(rw, 0.42, rd), marbleWallMat);
+    rim.name = 'PakhalaRimWall';
+    rim.position.set(rx, 0.33, rz);
     rim.castShadow = true;
-    const rTrim = new THREE.Mesh(new THREE.BoxGeometry(rw + 0.04, 0.07, rd + 0.04), tealTrimMat);
-    rTrim.position.set(rx, 0.58, rz);
+    const isLongX = rw > rd;
+    const rTrim = new THREE.Mesh(
+      new THREE.BoxGeometry(isLongX ? rw : rw + 0.03, 0.06, isLongX ? rd + 0.03 : rd),
+      tealTrimMat,
+    );
+    rTrim.name = 'PakhalaRimTrim';
+    rTrim.position.set(rx, 0.57, rz);
     pakhala.add(rim, rTrim);
   }
   for (const cx of [-1.08, 1.08]) {
     for (const cz of [-0.56, 0.56]) {
-      const cPost = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.52, 0.26), marbleWallMat);
-      cPost.position.set(cx, 0.38, cz);
+      const cPost = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.54, 0.26), marbleWallMat);
+      cPost.name = 'PakhalaCornerPost';
+      cPost.position.set(cx, 0.39, cz);
+      const cPostCap = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.05, 0.30), whiteTrimMat);
+      cPostCap.name = 'PakhalaCornerCap';
+      cPostCap.position.set(cx, 0.685, cz);
       const cFin = new THREE.Mesh(getDetailedParterreFinialGeo(), goldMat);
       cFin.scale.setScalar(0.45);
-      cFin.position.set(cx, 0.64, cz);
-      pakhala.add(cPost, cFin);
+      cFin.position.set(cx, 0.71, cz);
+      pakhala.add(cPost, cPostCap, cFin);
     }
   }
-  // Stone basin floor + brass drain grate + rippling clear water
-  const pkBasinFloor = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.08, 0.90), passageStoneMat);
-  pkBasinFloor.position.y = 0.22;
+  // Stone basin floor + brass drain grate + rippling clear water (water edges tucked 1cm inside marble walls)
+  const pkBasinFloor = new THREE.Mesh(new THREE.BoxGeometry(1.96, 0.08, 0.92), passageStoneMat);
+  pkBasinFloor.position.y = 0.20;
   const pkDrain = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.015, 16), bronzeMat);
-  pkDrain.position.set(0.62, 0.265, 0.14);
-  const pkWaterGeo = new THREE.PlaneGeometry(1.92, 0.90, 12, 8);
+  pkDrain.position.set(0.62, 0.247, 0.14);
+  const pkWaterGeo = new THREE.PlaneGeometry(1.98, 0.94, 16, 10);
   pkWaterGeo.rotateX(-Math.PI / 2);
   const pkWater = new THREE.Mesh(pkWaterGeo, pondWaterMat);
   pkWater.position.y = 0.43;
+  pkWater.renderOrder = 1;
   pkWater.userData.noMerge = true;
 
-  // Sculpted carved Hiti back wall with 3 arched stone niches, cornice cap & 3 brass Kalash finials
-  const pkBack = new THREE.Mesh(new THREE.BoxGeometry(2.38, 1.08, 0.24), marbleWallMat);
-  pkBack.position.set(0, 0.66, -0.68);
+  // Sculpted carved Hiti back wall cleanly wrapping behind rear posts/rim, with strict Y separation under cap
+  const pkBack = new THREE.Mesh(new THREE.BoxGeometry(2.48, 1.08, 0.22), marbleWallMat);
+  pkBack.name = 'PakhalaBackWall';
+  pkBack.position.set(0, 0.66, -0.75);
   pkBack.castShadow = true;
-  const pkBackCap = new THREE.Mesh(new THREE.BoxGeometry(2.52, 0.11, 0.34), tealTrimMat);
-  pkBackCap.position.set(0, 1.24, -0.68);
-  const pkBackEave = new THREE.Mesh(new THREE.BoxGeometry(2.62, 0.09, 0.42), terracottaTrimMat);
-  pkBackEave.position.set(0, 1.32, -0.66);
-  const pkNicheArchGeo = createCuspedArchSpandrelGeo(0.62, 0.64, 0.44, 0.48, 0.06);
+  const pkBackCap = new THREE.Mesh(new THREE.BoxGeometry(2.58, 0.10, 0.30), tealTrimMat);
+  pkBackCap.name = 'PakhalaBackCap';
+  pkBackCap.position.set(0, 1.25, -0.75);
+  const pkBackEave = new THREE.Mesh(new THREE.BoxGeometry(2.68, 0.08, 0.38), terracottaTrimMat);
+  pkBackEave.name = 'PakhalaBackEave';
+  pkBackEave.position.set(0, 1.34, -0.74);
+  const pkNicheArchGeo = createCuspedArchSpandrelGeo(0.58, 0.60, 0.42, 0.45, 0.06);
+  const pkDropletGeo = new THREE.SphereGeometry(0.011, 8, 8);
+  const pkRippleGeo = new THREE.RingGeometry(0.022, 0.038, 22);
+  pkRippleGeo.rotateX(-Math.PI / 2);
+  const pkSplashBeadGeo = new THREE.SphereGeometry(0.0085, 6, 6);
   pakhala.add(pkBasinFloor, pkDrain, pkWater, pkBack, pkBackCap, pkBackEave);
 
-  for (const sx of [-0.68, 0, 0.68]) {
+  for (const [tIdx, sx] of ([-0.68, 0, 0.68] as const).entries()) {
     const nicheArch = new THREE.Mesh(pkNicheArchGeo, whiteTrimMat);
-    nicheArch.position.set(sx, 0.56, -0.54);
-    const rosette = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.025, 16), bronzeMat);
+    nicheArch.name = 'PakhalaNicheArch';
+    nicheArch.position.set(sx, 0.58, -0.615);
+    const nicheBackplate = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.46, 0.02), slateStoneMat);
+    nicheBackplate.position.set(sx, 0.81, -0.635);
+    const rosette = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.024, 18), bronzeMat);
     rosette.rotation.x = Math.PI / 2;
-    rosette.position.set(sx, 0.82, -0.545);
-    const spoutBase = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.068, 0.04, 12), goldMat);
+    rosette.position.set(sx, 0.84, -0.62);
+    const spoutBase = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.065, 0.036, 14), goldMat);
     spoutBase.rotation.x = Math.PI / 2;
-    spoutBase.position.set(sx, 0.82, -0.525);
-    const spoutArm = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.18, 10), bronzeMat);
-    spoutArm.rotation.x = Math.PI / 2;
-    spoutArm.position.set(sx, 0.82, -0.43);
-    const spoutTip = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.015, 0.08, 10), goldMat);
-    spoutTip.position.set(sx, 0.78, -0.35);
+    spoutBase.position.set(sx, 0.84, -0.60);
+
+    // Curved brass Dhara gooseneck spout arcing smoothly outward and down over the trough
+    const spoutCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(sx, 0.84, -0.59),
+      new THREE.Vector3(sx, 0.855, -0.49),
+      new THREE.Vector3(sx, 0.845, -0.41),
+      new THREE.Vector3(sx, 0.775, -0.365),
+    ]);
+    const spoutTube = new THREE.Mesh(new THREE.TubeGeometry(spoutCurve, 14, 0.021, 12, false), goldMat);
+    spoutTube.castShadow = true;
+    const spoutNozzleCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.017, 0.035, 12), bronzeMat);
+    spoutNozzleCollar.position.set(sx, 0.77, -0.365);
     const valveStem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.05, 8), bronzeMat);
-    valveStem.position.set(sx, 0.855, -0.40);
-    const valveBar = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.014, 0.015), goldMat);
-    valveBar.position.set(sx, 0.88, -0.40);
-    const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.014, 0.33, 8), pyWaterStreamMat);
-    stream.position.set(sx, 0.585, -0.35);
-    stream.userData.noMerge = true;
-    const ripple = new THREE.Mesh(new THREE.RingGeometry(0.04, 0.075, 18), pyWaterStreamMat);
-    ripple.rotation.x = -Math.PI / 2;
-    ripple.position.set(sx, 0.436, -0.35);
-    ripple.userData.noMerge = true;
+    valveStem.position.set(sx, 0.885, -0.46);
+    const valveBar = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.014, 0.016), goldMat);
+    valveBar.position.set(sx, 0.91, -0.46);
+
+    // Parabolic flowing GLSL water stream + inner frothy core
+    const streamCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(sx, 0.76, -0.365),
+      new THREE.Vector3(sx, 0.66, -0.342),
+      new THREE.Vector3(sx, 0.54, -0.324),
+      new THREE.Vector3(sx, 0.425, -0.312),
+    ]);
+    const streamOuter = new THREE.Mesh(
+      new THREE.TubeGeometry(streamCurve, 20, 0.012, 12, false),
+      tapStreamOuterMat,
+    );
+    streamOuter.name = 'PakhalaWaterStream';
+    streamOuter.renderOrder = 2;
+    streamOuter.userData.noMerge = true;
+    streamOuter.userData.nonCollidable = true;
+
+    const streamCore = new THREE.Mesh(
+      new THREE.TubeGeometry(streamCurve, 20, 0.0058, 8, false),
+      tapStreamCoreMat,
+    );
+    streamCore.renderOrder = 2;
+    streamCore.userData.noMerge = true;
+    streamCore.userData.nonCollidable = true;
+
+    // Falling water droplets racing along the parabolic jet
+    for (let d = 0; d < 3; d++) {
+      const dropletMat = new THREE.MeshStandardMaterial({
+        color: 0xdffbff,
+        roughness: 0.08,
+        metalness: 0.12,
+        transparent: true,
+        opacity: 0.82,
+        depthWrite: false,
+      });
+      const droplet = new THREE.Mesh(pkDropletGeo, dropletMat);
+      droplet.scale.set(0.85, 1.35, 0.85);
+      droplet.renderOrder = 3;
+      droplet.userData.noMerge = true;
+      droplet.userData.nonCollidable = true;
+      pakhala.add(droplet);
+      animatedWaterDroplets.push({
+        mesh: droplet,
+        curve: streamCurve,
+        phase: tIdx * 0.29 + d * 0.33,
+        speed: 2.35,
+      });
+    }
+
+    // Staggered concentric expanding splash ripple rings + fine splash beads at water impact
+    for (let r = 0; r < 3; r++) {
+      const rippleMat = new THREE.MeshBasicMaterial({
+        color: 0xe6fbff,
+        transparent: true,
+        opacity: 0.72,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const ripple = new THREE.Mesh(pkRippleGeo, rippleMat);
+      ripple.name = 'PakhalaSplashRipple';
+      ripple.position.set(sx, 0.436, -0.312);
+      ripple.renderOrder = 2;
+      ripple.userData.noMerge = true;
+      ripple.userData.nonCollidable = true;
+      pakhala.add(ripple);
+      animatedWaterRipples.push({
+        mesh: ripple,
+        mat: rippleMat,
+        phase: tIdx * 0.31 + r * 0.33,
+        speed: 1.55,
+        maxScale: 2.8,
+      });
+    }
+    for (let b = 0; b < 4; b++) {
+      const ba = (b / 4) * Math.PI * 2 + tIdx * 0.5;
+      const bead = new THREE.Mesh(pkSplashBeadGeo, tapStreamCoreMat);
+      bead.position.set(sx + Math.cos(ba) * 0.022, 0.442, -0.312 + Math.sin(ba) * 0.022);
+      bead.userData.noMerge = true;
+      bead.userData.nonCollidable = true;
+      pakhala.add(bead);
+    }
+
     const kalashTop = createDetailedGajurSpire(goldMat, bronzeMat, 0.24, 0.24);
-    kalashTop.position.set(sx, 1.365, -0.66);
+    kalashTop.position.set(sx, 1.38, -0.74);
     pakhala.add(
       nicheArch,
+      nicheBackplate,
       rosette,
       spoutBase,
-      spoutArm,
-      spoutTip,
+      spoutTube,
+      spoutNozzleCollar,
       valveStem,
       valveBar,
-      stream,
-      ripple,
+      streamOuter,
+      streamCore,
       kalashTop,
     );
   }
@@ -1840,6 +2006,22 @@ export function createJanakiMandirExterior({
       t.rig.rotation.z = Math.sin(elapsed * 5.8 + t.phase) * 0.10;
     }
     vmLight.intensity = 1.9 + Math.sin(elapsed * 11.4) * 0.24 + Math.cos(elapsed * 17.2) * 0.12;
+
+    for (let i = 0; i < animatedWaterDroplets.length; i++) {
+      const d = animatedWaterDroplets[i];
+      const u = (elapsed * d.speed + d.phase) % 1;
+      d.curve.getPoint(u, d.mesh.position);
+      const fade = Math.sin(u * Math.PI);
+      d.mesh.scale.set(0.7 + fade * 0.35, 1.0 + fade * 0.55, 0.7 + fade * 0.35);
+    }
+
+    for (let i = 0; i < animatedWaterRipples.length; i++) {
+      const r = animatedWaterRipples[i];
+      const u = (elapsed * r.speed + r.phase) % 1;
+      const s = 0.6 + u * r.maxScale;
+      r.mesh.scale.set(s, s, 1);
+      r.mat.opacity = (1 - u) * (1 - u) * 0.78;
+    }
   };
   exterior.add(extCtrl);
   animatedNodes.push(extCtrl);

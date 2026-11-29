@@ -13,6 +13,92 @@ export function updateSacredFlameTime(elapsed: number): void {
 }
 
 /**
+ * Creates a realistic animated GLSL water stream ShaderMaterial for temple taps,
+ * Dhara spouts, and Makara fountains (scrolling aerated streaks, sparkling highlights,
+ * subtle flow-wave waist modulation, and smooth Fresnel edges).
+ */
+export function createAnimatedWaterStreamMaterial(
+  uTime: { value: number } = SACRED_FLAME_UNIFORM_TIME,
+  options: { speed?: number; opacity?: number; tint?: THREE.ColorRepresentation } = {},
+): THREE.ShaderMaterial {
+  const speed = options.speed ?? 3.4;
+  const opacity = options.opacity ?? 0.78;
+  const tint = new THREE.Color(options.tint ?? 0x9de8f5);
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime,
+      uSpeed: { value: speed },
+      uOpacity: { value: opacity },
+      uWaterTint: { value: tint },
+    },
+    vertexShader: /* glsl */ `
+      uniform float uTime;
+      uniform float uSpeed;
+      varying vec2 vUv;
+      varying vec3 vNormalView;
+      varying vec3 vViewDir;
+
+      void main() {
+        vUv = uv;
+        vec3 p = position;
+        // Subtle travelling capillary ripple along the flowing stream (uv.x runs 0..1 along tube)
+        float flowPhase = uv.x * 22.0 - uTime * (uSpeed * 4.5);
+        float pinch = sin(flowPhase) * 0.0022 + cos(uv.x * 37.0 - uTime * (uSpeed * 6.2) + uv.y * 6.2831) * 0.0012;
+        p += normal * pinch * smoothstep(0.0, 0.15, uv.x);
+        vec4 mvPos = modelViewMatrix * vec4(p, 1.0);
+        vNormalView = normalize(normalMatrix * normal);
+        vViewDir = normalize(-mvPos.xyz);
+        gl_Position = projectionMatrix * mvPos;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform float uSpeed;
+      uniform float uOpacity;
+      uniform vec3 uWaterTint;
+      varying vec2 vUv;
+      varying vec3 vNormalView;
+      varying vec3 vViewDir;
+
+      float hash21(vec2 p) {
+        p = fract(p * vec2(123.34, 456.21));
+        p += dot(p, p + 45.32);
+        return fract(p.x * p.y);
+      }
+
+      float vnoise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        float a = hash21(i);
+        float b = hash21(i + vec2(1.0, 0.0));
+        float c = hash21(i + vec2(0.0, 1.0));
+        float d = hash21(i + vec2(1.0, 1.0));
+        return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+      }
+
+      void main() {
+        float flowA = vnoise(vec2(vUv.y * 8.0, vUv.x * 16.0 - uTime * uSpeed * 2.8));
+        float flowB = vnoise(vec2(vUv.y * 14.0 + 3.1, vUv.x * 28.0 - uTime * uSpeed * 4.6));
+        float foamStreak = smoothstep(0.54, 0.90, flowA * 0.6 + flowB * 0.45);
+        float glint = smoothstep(0.74, 0.96, flowB) * 0.85;
+        float fresnel = pow(1.0 - max(dot(normalize(vNormalView), normalize(vViewDir)), 0.0), 2.1);
+
+        // Bright frothy core + clear glassy blue-white sheen + soft entry/exit blend
+        vec3 baseCol = mix(uWaterTint * 0.88, vec3(0.95, 0.99, 1.0), foamStreak * 0.72 + fresnel * 0.45);
+        baseCol += vec3(0.45, 0.55, 0.60) * glint;
+        float endFade = smoothstep(0.0, 0.06, vUv.x) * (1.0 - smoothstep(0.94, 1.0, vUv.x) * 0.25);
+        float alpha = clamp((uOpacity * (0.58 + foamStreak * 0.34 + fresnel * 0.38)) * endFade, 0.12, 0.94);
+        gl_FragColor = vec4(baseCol, alpha);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+}
+
+/**
  * Welds vertex normals across the phi=0 / phi=2π seam of a LatheGeometry so
  * metallic and polished marble cylinders wrap reflections seamlessly with zero vertical crease.
  */
@@ -47,26 +133,28 @@ function getSculptedLotusPetalGeo(): THREE.BufferGeometry {
   if (cachedSculptedPetalGeo) return cachedSculptedPetalGeo;
   const shape = new THREE.Shape();
   shape.moveTo(0, 0);
-  shape.bezierCurveTo(0.055, 0.015, 0.068, 0.075, 0.036, 0.125);
+  shape.bezierCurveTo(0.056, 0.015, 0.068, 0.075, 0.038, 0.125);
   shape.quadraticCurveTo(0.014, 0.158, 0, 0.175);
-  shape.quadraticCurveTo(-0.014, 0.158, -0.036, 0.125);
-  shape.bezierCurveTo(-0.068, 0.075, -0.055, 0.015, 0, 0);
+  shape.quadraticCurveTo(-0.014, 0.158, -0.038, 0.125);
+  shape.bezierCurveTo(-0.068, 0.075, -0.056, 0.015, 0, 0);
   const geo = new THREE.ExtrudeGeometry(shape, {
-    depth: 0.014,
+    depth: 0.018,
     bevelEnabled: true,
-    bevelThickness: 0.006,
-    bevelSize: 0.006,
-    bevelSegments: 2,
-    curveSegments: 8,
+    bevelThickness: 0.008,
+    bevelSize: 0.007,
+    bevelSegments: 3,
+    curveSegments: 10,
   });
-  geo.translate(0, 0, -0.007);
-  // Subtle outward cup curvature along Y
+  geo.translate(0, 0, -0.009);
+  // Subtle outward cup curvature + raised central midrib ridge along +Z
   const pos = geo.getAttribute('position');
   for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
     const y = pos.getY(i);
     const t = THREE.MathUtils.clamp(y / 0.175, 0, 1);
-    const curveZ = Math.sin(t * Math.PI * 0.85) * 0.018 - Math.pow(t, 2) * 0.012;
-    pos.setZ(i, pos.getZ(i) + curveZ);
+    const centerRidge = Math.max(0, 1 - Math.abs(x) / 0.045) * 0.007 * Math.sin(t * Math.PI);
+    const curveZ = Math.sin(t * Math.PI * 0.85) * 0.014 + Math.pow(t, 2.2) * 0.010;
+    pos.setZ(i, pos.getZ(i) + curveZ + (pos.getZ(i) > 0 ? centerRidge : 0));
   }
   geo.computeVertexNormals();
   cachedSculptedPetalGeo = geo;
@@ -1025,7 +1113,7 @@ function getDetailedDeepastambhaStandGeo(): THREE.LatheGeometry {
     new THREE.Vector2(0.088, 1.985),
     new THREE.Vector2(0.0, 1.985),
   ];
-  cachedDeepaStandGeo = weldLatheSeamNormals(new THREE.LatheGeometry(pts, 48), 48);
+  cachedDeepaStandGeo = weldLatheSeamNormals(new THREE.LatheGeometry(pts, 56), 56);
   return cachedDeepaStandGeo;
 }
 
@@ -1045,7 +1133,7 @@ function getDetailedDeepaBowlGeo(): THREE.LatheGeometry {
     new THREE.Vector2(0.12, 0.092),
     new THREE.Vector2(0.0, 0.085),
   ];
-  cachedDeepaBowlGeo = weldLatheSeamNormals(new THREE.LatheGeometry(pts, 48), 48);
+  cachedDeepaBowlGeo = weldLatheSeamNormals(new THREE.LatheGeometry(pts, 56), 56);
   return cachedDeepaBowlGeo;
 }
 
@@ -1073,30 +1161,32 @@ export function createDetailedDeepastambha(
 ): THREE.Group {
   const g = new THREE.Group();
 
-  // Main 48-segment seamless lathe-turned brass column
+  // Main 56-segment seamless lathe-turned brass column
   const stand = new THREE.Mesh(getDetailedDeepastambhaStandGeo(), goldMat);
   stand.castShadow = true;
   stand.receiveShadow = true;
   g.add(stand);
 
-  // Carved 3D Padma lotus petal rings wrapping lower dome & Kalasha belly
+  // Carved 3D Padma lotus petal rings wrapping lower dome & Kalasha belly (YXZ radial Euler order -> zero clipping!)
   const petalGeo = getSculptedLotusPetalGeo();
   for (let p = 0; p < 16; p++) {
     const a = (p / 16) * Math.PI * 2;
     const petal = new THREE.Mesh(petalGeo, bronzeMat);
-    petal.scale.set(0.86, 0.92, 0.86);
-    petal.position.set(Math.sin(a) * 0.285, 0.045, Math.cos(a) * 0.285);
+    petal.scale.set(0.84, 0.80, 0.90);
+    petal.position.set(Math.sin(a) * 0.326, 0.106, Math.cos(a) * 0.326);
+    petal.rotation.order = 'YXZ';
     petal.rotation.y = a;
-    petal.rotation.x = -0.52;
+    petal.rotation.x = -0.80;
     g.add(petal);
   }
   for (let p = 0; p < 12; p++) {
     const a = (p / 12) * Math.PI * 2 + Math.PI / 12;
     const petal = new THREE.Mesh(petalGeo, bronzeMat);
-    petal.scale.set(0.56, 0.64, 0.56);
-    petal.position.set(Math.sin(a) * 0.148, 0.34, Math.cos(a) * 0.148);
+    petal.scale.set(0.58, 0.62, 0.65);
+    petal.position.set(Math.sin(a) * 0.132, 0.336, Math.cos(a) * 0.132);
+    petal.rotation.order = 'YXZ';
     petal.rotation.y = a;
-    petal.rotation.x = -0.34;
+    petal.rotation.x = 0.32;
     g.add(petal);
   }
 
@@ -1154,12 +1244,13 @@ export function createDetailedDeepastambha(
       const uPetal = new THREE.Mesh(petalGeo, goldMat);
       uPetal.scale.set(0.55 * tier.scale, 0.65 * tier.scale, 0.55 * tier.scale);
       uPetal.position.set(
-        Math.sin(a) * 0.24 * tier.scale,
-        tier.y + 0.04 * tier.scale,
-        Math.cos(a) * 0.24 * tier.scale,
+        Math.sin(a) * 0.14 * tier.scale,
+        tier.y + 0.012 * tier.scale,
+        Math.cos(a) * 0.14 * tier.scale,
       );
+      uPetal.rotation.order = 'YXZ';
       uPetal.rotation.y = a;
-      uPetal.rotation.x = Math.PI - 0.72;
+      uPetal.rotation.x = 1.15;
       g.add(uPetal);
     }
 
@@ -1228,10 +1319,11 @@ export function createDetailedDeepastambha(
   for (let p = 0; p < 10; p++) {
     const a = (p / 10) * Math.PI * 2;
     const cPetal = new THREE.Mesh(petalGeo, bronzeMat);
-    cPetal.scale.set(0.42, 0.48, 0.42);
-    cPetal.position.set(Math.sin(a) * 0.085, 1.98, Math.cos(a) * 0.085);
+    cPetal.scale.set(0.42, 0.48, 0.45);
+    cPetal.position.set(Math.sin(a) * 0.092, 1.98, Math.cos(a) * 0.092);
+    cPetal.rotation.order = 'YXZ';
     cPetal.rotation.y = a;
-    cPetal.rotation.x = -0.35;
+    cPetal.rotation.x = 0.42;
     g.add(cPetal);
   }
   const apexKalash = new THREE.Mesh(getDetailedGajurKalashGeo(), goldMat);
@@ -1301,6 +1393,39 @@ function createFlutedLatheGeometry(
   return geo;
 }
 
+export function computeGeometrySignedVolume(geo: THREE.BufferGeometry): number {
+  const pos = geo.getAttribute('position');
+  if (!pos) return 0;
+  const idx = geo.getIndex();
+  const triCount = idx ? idx.count / 3 : pos.count / 3;
+  let vol = 0;
+  for (let t = 0; t < triCount; t++) {
+    const i0 = idx ? idx.getX(t * 3) : t * 3;
+    const i1 = idx ? idx.getX(t * 3 + 1) : t * 3 + 1;
+    const i2 = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
+    const x0 = pos.getX(i0), y0 = pos.getY(i0), z0 = pos.getZ(i0);
+    const x1 = pos.getX(i1), y1 = pos.getY(i1), z1 = pos.getZ(i1);
+    const x2 = pos.getX(i2), y2 = pos.getY(i2), z2 = pos.getZ(i2);
+    vol += (x0 * (y1 * z2 - y2 * z1) - y0 * (x1 * z2 - x2 * z1) + z0 * (x1 * y2 - x2 * y1)) / 6;
+  }
+  return vol;
+}
+
+function ensureOutwardWinding(geo: THREE.BufferGeometry): void {
+  if (computeGeometrySignedVolume(geo) >= 0) return;
+  const idx = geo.getIndex();
+  if (idx) {
+    for (let i = 0; i + 2 < idx.count; i += 3) {
+      const a = idx.getX(i + 1);
+      const b = idx.getX(i + 2);
+      idx.setX(i + 1, b);
+      idx.setX(i + 2, a);
+    }
+    idx.needsUpdate = true;
+  }
+  geo.computeVertexNormals();
+}
+
 function createLoftedSpineGeometry(
   rings: Array<{ center: [number, number, number]; rx: number; rz: number; tiltX?: number }>,
   radialSegs = 24,
@@ -1336,16 +1461,16 @@ function createLoftedSpineGeometry(
       const b = a + stride;
       const c = b + 1;
       const d = a + 1;
-      indices.push(a, b, d, b, c, d);
+      indices.push(a, d, b, b, d, c);
     }
   }
 
-  // Cap start and end cleanly
+  // Cap start and end cleanly with outward normals
   const startCenterIdx = positions.length / 3;
   positions.push(...rings[0].center);
   uvs.push(0.5, 0);
   for (let s = 0; s < radialSegs; s++) {
-    indices.push(startCenterIdx, s + 1, s);
+    indices.push(startCenterIdx, s, s + 1);
   }
 
   const lastRingOffset = (rings.length - 1) * stride;
@@ -1353,7 +1478,7 @@ function createLoftedSpineGeometry(
   positions.push(...rings[rings.length - 1].center);
   uvs.push(0.5, 1);
   for (let s = 0; s < radialSegs; s++) {
-    indices.push(endCenterIdx, lastRingOffset + s, lastRingOffset + s + 1);
+    indices.push(endCenterIdx, lastRingOffset + s + 1, lastRingOffset + s);
   }
 
   const geo = new THREE.BufferGeometry();
@@ -1361,15 +1486,268 @@ function createLoftedSpineGeometry(
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geo.setIndex(indices);
   geo.computeVertexNormals();
+  ensureOutwardWinding(geo);
   return geo;
 }
 
+interface FelineLoftStation {
+  pos: THREE.Vector3;
+  rx: number;
+  ry: number;
+  dorsalRidge?: number;
+  ventralFlatten?: number;
+}
+
 /**
- * Builds an intricately sculpted Chola-Nepali Bronze Sanctum Murti (Shri Ram or Mata Janaki)
- * with double-tier 16-petal Padmapitha lotus base, bare feet, deeply fluted pleated Dhoti/Saree,
- * ornate Kamarbandh waist girdle, Yajnopavita sacred thread, multi-tier necklaces, detailed face,
- * tiered Kiritamukuta/Karandamukuta crown, delicate spoked Shira-Chakra wire halo, Kodanda bow
- * + quiver (Ram) or Abhaya/Sari-fold poise (Janaki) — zero flat orange discs or tubes.
+ * Builds a smoothly capped, parallel-transported organic lofted mesh along any 3D curve
+ * (for muscular lion spine, limbs, paws, and tail — zero open hollow tube ends!).
+ */
+function createFelineLoftGeometry(
+  rawStations: FelineLoftStation[],
+  radialSegs = 20,
+  capRounded = true,
+): THREE.BufferGeometry {
+  const stations: FelineLoftStation[] = [...rawStations];
+  if (capRounded && stations.length >= 2) {
+    const first = stations[0];
+    const second = stations[1];
+    const dir0 = first.pos.clone().sub(second.pos).normalize();
+    const cap0Len = Math.min(first.rx, first.ry) * 0.55;
+    stations.unshift({
+      pos: first.pos.clone().addScaledVector(dir0, cap0Len * 0.6),
+      rx: first.rx * 0.62,
+      ry: first.ry * 0.62,
+    });
+    stations.unshift({
+      pos: first.pos.clone().addScaledVector(dir0, cap0Len),
+      rx: first.rx * 0.08,
+      ry: first.ry * 0.08,
+    });
+
+    const last = stations[stations.length - 1];
+    const prev = stations[stations.length - 2];
+    const dir1 = last.pos.clone().sub(prev.pos).normalize();
+    const cap1Len = Math.min(last.rx, last.ry) * 0.55;
+    stations.push({
+      pos: last.pos.clone().addScaledVector(dir1, cap1Len * 0.6),
+      rx: last.rx * 0.62,
+      ry: last.ry * 0.62,
+    });
+    stations.push({
+      pos: last.pos.clone().addScaledVector(dir1, cap1Len),
+      rx: last.rx * 0.08,
+      ry: last.ry * 0.08,
+    });
+  }
+
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+
+  const tangents: THREE.Vector3[] = [];
+  for (let i = 0; i < stations.length; i++) {
+    const prev = stations[Math.max(0, i - 1)].pos;
+    const next = stations[Math.min(stations.length - 1, i + 1)].pos;
+    const t = next.clone().sub(prev);
+    if (t.lengthSq() < 1e-8) t.set(0, 1, 0);
+    tangents.push(t.normalize());
+  }
+
+  // Parallel transport frame so limbs/tails never twist
+  let nVec = new THREE.Vector3(1, 0, 0);
+  if (Math.abs(tangents[0].dot(nVec)) > 0.92) {
+    nVec = new THREE.Vector3(0, 0, 1);
+  }
+  nVec = nVec.clone().cross(tangents[0]).normalize();
+  let bVec = tangents[0].clone().cross(nVec).normalize();
+
+  for (let r = 0; r < stations.length; r++) {
+    if (r > 0) {
+      const prevT = tangents[r - 1];
+      const curT = tangents[r];
+      const dot = THREE.MathUtils.clamp(prevT.dot(curT), -1, 1);
+      if (dot < 0.99999) {
+        const axis = prevT.clone().cross(curT);
+        if (axis.lengthSq() > 1e-10) {
+          axis.normalize();
+          const ang = Math.acos(dot);
+          nVec.applyAxisAngle(axis, ang).normalize();
+        }
+      }
+      bVec = curT.clone().cross(nVec).normalize();
+      nVec = bVec.clone().cross(curT).normalize();
+    }
+
+    const st = stations[r];
+    const vCoord = r / Math.max(1, stations.length - 1);
+    for (let s = 0; s <= radialSegs; s++) {
+      const uCoord = s / radialSegs;
+      const theta = uCoord * Math.PI * 2;
+      const cosT = Math.cos(theta);
+      const sinT = Math.sin(theta);
+      let lx = cosT * st.rx;
+      let ly = sinT * st.ry;
+      if (st.dorsalRidge && sinT > 0.3) {
+        ly += Math.pow((sinT - 0.3) / 0.7, 1.6) * st.dorsalRidge;
+      }
+      if (st.ventralFlatten && sinT < -0.25) {
+        ly *= 1 - st.ventralFlatten * ((-sinT - 0.25) / 0.75);
+      }
+      const wx = st.pos.x + nVec.x * lx + bVec.x * ly;
+      const wy = st.pos.y + nVec.y * lx + bVec.y * ly;
+      const wz = st.pos.z + nVec.z * lx + bVec.z * ly;
+      positions.push(wx, wy, wz);
+      uvs.push(uCoord, vCoord);
+    }
+  }
+
+  const stride = radialSegs + 1;
+  for (let r = 0; r < stations.length - 1; r++) {
+    for (let s = 0; s < radialSegs; s++) {
+      const a = r * stride + s;
+      const b = a + stride;
+      const c = b + 1;
+      const d = a + 1;
+      indices.push(a, b, d, b, c, d);
+    }
+  }
+
+  const startCenterIdx = positions.length / 3;
+  positions.push(stations[0].pos.x, stations[0].pos.y, stations[0].pos.z);
+  uvs.push(0.5, 0);
+  for (let s = 0; s < radialSegs; s++) {
+    indices.push(startCenterIdx, s + 1, s);
+  }
+
+  const lastOffset = (stations.length - 1) * stride;
+  const endCenterIdx = positions.length / 3;
+  const lastP = stations[stations.length - 1].pos;
+  positions.push(lastP.x, lastP.y, lastP.z);
+  uvs.push(0.5, 1);
+  for (let s = 0; s < radialSegs; s++) {
+    indices.push(endCenterIdx, lastOffset + s, lastOffset + s + 1);
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  ensureOutwardWinding(geo);
+  return geo;
+}
+
+let cachedCurvedManeLockGeo: THREE.BufferGeometry | null = null;
+function getCurvedManeLockGeo(): THREE.BufferGeometry {
+  if (cachedCurvedManeLockGeo) return cachedCurvedManeLockGeo;
+  // Smooth curved S-wave tapered mane lock extending along +Z and curling gracefully down/back
+  cachedCurvedManeLockGeo = createFelineLoftGeometry(
+    [
+      { pos: new THREE.Vector3(0, 0, 0), rx: 0.044, ry: 0.030 },
+      { pos: new THREE.Vector3(0, 0.008, 0.065), rx: 0.052, ry: 0.032, dorsalRidge: 0.008 },
+      { pos: new THREE.Vector3(0, -0.004, 0.145), rx: 0.040, ry: 0.024, dorsalRidge: 0.007 },
+      { pos: new THREE.Vector3(0, -0.032, 0.220), rx: 0.024, ry: 0.015 },
+      { pos: new THREE.Vector3(0, -0.058, 0.275), rx: 0.007, ry: 0.005 },
+    ],
+    12,
+    true,
+  );
+  return cachedCurvedManeLockGeo;
+}
+
+/**
+ * Helper: samples a CatmullRomCurve3 into smooth FelineLoftStations with interpolated radii.
+ */
+function sampleCurveStations(
+  pts: THREE.Vector3[],
+  radii: Array<[number, number]>,
+  segments: number,
+  ventralFlatten = 0,
+): FelineLoftStation[] {
+  const curve = new THREE.CatmullRomCurve3(pts);
+  const out: FelineLoftStation[] = [];
+  for (let i = 0; i <= segments; i++) {
+    const t = i / segments;
+    const pos = curve.getPoint(t);
+    const fIdx = t * (radii.length - 1);
+    const i0 = Math.floor(fIdx);
+    const i1 = Math.min(radii.length - 1, i0 + 1);
+    const alpha = fIdx - i0;
+    const rx = THREE.MathUtils.lerp(radii[i0][0], radii[i1][0], alpha);
+    const ry = THREE.MathUtils.lerp(radii[i0][1], radii[i1][1], alpha);
+    out.push({
+      pos,
+      rx,
+      ry,
+      ventralFlatten: ventralFlatten > 0 && t > 0.72 ? ventralFlatten * ((t - 0.72) / 0.28) : 0,
+    });
+  }
+  return out;
+}
+
+/**
+ * Helper: builds an articulated open Abhaya Mudra / Kataka Mudra sculpted bronze hand
+ * with sculpted palm cushion, thumb, and 4 articulated fingers (no blunt sphere ends!).
+ */
+function createSculptedMudraHand(
+  goldMat: THREE.Material,
+  bronzeMat: THREE.Material,
+  side: -1 | 1,
+  pose: 'abhaya' | 'bowGrip' | 'lotusHold',
+): THREE.Group {
+  const hand = new THREE.Group();
+  const palm = new THREE.Mesh(new THREE.SphereGeometry(0.022, 12, 10), goldMat);
+  palm.scale.set(0.95, 1.18, 0.50);
+  palm.position.set(0, 0.016, 0);
+  hand.add(palm);
+
+  const wristCuff = new THREE.Mesh(new THREE.TorusGeometry(0.019, 0.0045, 8, 14), bronzeMat);
+  wristCuff.rotation.x = Math.PI / 2;
+  wristCuff.position.set(0, -0.008, 0);
+  hand.add(wristCuff);
+
+  if (pose === 'abhaya') {
+    // Open upright blessing palm with 4 distinct fingers + inner thumb
+    const fingerHeights = [0.026, 0.032, 0.030, 0.024];
+    for (let f = 0; f < 4; f++) {
+      const fx = (f - 1.5) * 0.0092 * -side;
+      const fh = fingerHeights[f];
+      const fGeo = new THREE.CapsuleGeometry(0.0042, fh, 4, 8);
+      const finger = new THREE.Mesh(fGeo, goldMat);
+      finger.position.set(fx, 0.036 + fh * 0.45, 0.002);
+      finger.rotation.z = (f - 1.5) * 0.05 * side;
+      hand.add(finger);
+    }
+    const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.0046, 0.020, 4, 8), goldMat);
+    thumb.position.set(-0.020 * side, 0.022, 0.009);
+    thumb.rotation.z = 0.52 * side;
+    thumb.rotation.x = -0.18;
+    hand.add(thumb);
+  } else {
+    // Curled fingers gripping Kodanda bow or holding lotus/sari fold
+    for (let f = 0; f < 4; f++) {
+      const fy = (f - 1.5) * 0.0085;
+      const finger = new THREE.Mesh(new THREE.TorusGeometry(0.011, 0.004, 6, 10, Math.PI * 1.15), goldMat);
+      finger.rotation.x = Math.PI / 2;
+      finger.rotation.z = pose === 'bowGrip' ? Math.PI * 0.1 : -Math.PI * 0.25;
+      finger.position.set(0, 0.015 + fy, 0.008);
+      hand.add(finger);
+    }
+  }
+  return hand;
+}
+
+/**
+ * Builds an intricately sculpted Chola-Mithila Cast-Brass Sanctum Murti (Shri Ram or Mata Janaki)
+ * inspired by traditional museum bronzes:
+ * - Bhadra-Peetha stepped plinth + 24-petal double-tier carved Padma-Peetha lotus pedestal + pearl ring
+ * - Sculpted 5-toed bare feet with Nupura anklets
+ * - Natural anatomical legs clad in multi-fold catenary U-draped Dhoti/Saree + central Nivi/Kaccha pleats
+ * - Ornate Mekhala waist belt with Urudama pearl festoons, Kirtimukha clasp & flowing Uttariya shoulder sashes
+ * - Smooth anatomical torso with 3-strand Yajnopavita / pleated Sari Pallu + 3-tier Kanthimala necklaces
+ * - Articulated smooth lofted arms with Keyura armlets, Kankana bangles & 5-finger Abhaya Mudra hands
+ * - Chiseled serene face (eyebrows, almond eyelids, aquiline nose, smiling lips, Tilak/Bindi, Makara-Kundala)
+ * - 3-tier filigree Kiritamakuta / Karandamakuta crown backed by a carved 16-petal radial Siraschakra halo.
  */
 function createSculptedSanctumMurti(
   goldMat: THREE.Material,
@@ -1379,395 +1757,537 @@ function createSculptedSanctumMurti(
 ): THREE.Group {
   const m = new THREE.Group();
 
-  // 1. Molded Rectangular Peetha Plinth & Double-Tier 16-Petal Padmapitha Lotus Pedestal (y = 0..0.24)
-  const rectPeetha = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.048, 0.34), bronzeMat);
-  rectPeetha.position.y = 0.024;
+  // 1. Stepped Bhadra-Peetha Base + Double-Tier 24-Petal Carved Padma-Peetha Lotus Pedestal (y = 0..0.245)
+  const rectPeetha = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.044, 0.36), bronzeMat);
+  rectPeetha.position.y = 0.022;
   rectPeetha.castShadow = true;
   rectPeetha.receiveShadow = true;
-  const rectFillet = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.024, 0.30), goldMat);
-  rectFillet.position.y = 0.058;
-  m.add(rectPeetha, rectFillet);
+  const rectStep2 = new THREE.Mesh(new THREE.BoxGeometry(0.43, 0.026, 0.31), goldMat);
+  rectStep2.position.y = 0.055;
+  m.add(rectPeetha, rectStep2);
 
   const lotusPts: THREE.Vector2[] = [
-    new THREE.Vector2(0.0, 0.065),
-    new THREE.Vector2(0.185, 0.065),
-    new THREE.Vector2(0.205, 0.092),
-    new THREE.Vector2(0.145, 0.135),
-    new THREE.Vector2(0.195, 0.185),
-    new THREE.Vector2(0.178, 0.222),
-    new THREE.Vector2(0.14, 0.232),
-    new THREE.Vector2(0.0, 0.235),
+    new THREE.Vector2(0.0, 0.068),
+    new THREE.Vector2(0.195, 0.068),
+    new THREE.Vector2(0.214, 0.095),
+    new THREE.Vector2(0.152, 0.138),
+    new THREE.Vector2(0.138, 0.152),
+    new THREE.Vector2(0.202, 0.194),
+    new THREE.Vector2(0.184, 0.228),
+    new THREE.Vector2(0.148, 0.240),
+    new THREE.Vector2(0.0, 0.242),
   ];
-  const padmaBase = new THREE.Mesh(new THREE.LatheGeometry(lotusPts, 32), bronzeMat);
+  const padmaBase = new THREE.Mesh(weldLatheSeamNormals(new THREE.LatheGeometry(lotusPts, 36), 36), bronzeMat);
   padmaBase.castShadow = true;
   m.add(padmaBase);
 
-  // Carved 16-petal upturned & downturned lotus petals circling Padma-Pitha + beaded pearl rim
-  const petalGeo = new THREE.SphereGeometry(0.028, 10, 8);
-  const beadGeo = new THREE.SphereGeometry(0.011, 8, 6);
-  for (let p = 0; p < 16; p++) {
-    const a = (p / 16) * Math.PI * 2;
+  // Carved 24-petal upturned & downturned sculpted lotus petals + beaded Kanthi waist & upper pearl rim
+  const petalGeo = getSculptedLotusPetalGeo();
+  const beadGeo = new THREE.SphereGeometry(0.009, 8, 6);
+  for (let p = 0; p < 24; p++) {
+    const a = (p / 24) * Math.PI * 2;
+    const sinA = Math.sin(a);
+    const cosA = Math.cos(a);
+
     const upperPetal = new THREE.Mesh(petalGeo, goldMat);
-    upperPetal.scale.set(0.88, 1.35, 0.38);
-    upperPetal.position.set(Math.sin(a) * 0.175, 0.182, Math.cos(a) * 0.165);
+    upperPetal.scale.set(0.22, 0.28, 0.26);
+    upperPetal.position.set(sinA * 0.186, 0.165, cosA * 0.172);
+    upperPetal.rotation.order = 'YXZ';
     upperPetal.rotation.y = a;
-    upperPetal.rotation.x = 0.28;
+    upperPetal.rotation.x = 0.36;
 
+    const aLow = a + Math.PI / 24;
     const lowerPetal = new THREE.Mesh(petalGeo, bronzeMat);
-    lowerPetal.scale.set(0.92, 1.25, 0.38);
-    lowerPetal.position.set(Math.sin(a + Math.PI / 16) * 0.185, 0.105, Math.cos(a + Math.PI / 16) * 0.175);
-    lowerPetal.rotation.y = a + Math.PI / 16;
-    lowerPetal.rotation.x = Math.PI - 0.35;
+    lowerPetal.scale.set(0.24, 0.27, 0.26);
+    lowerPetal.position.set(Math.sin(aLow) * 0.194, 0.128, Math.cos(aLow) * 0.180);
+    lowerPetal.rotation.order = 'YXZ';
+    lowerPetal.rotation.y = aLow;
+    lowerPetal.rotation.x = Math.PI - 0.38;
 
+    const waistPearl = new THREE.Mesh(beadGeo, goldMat);
+    waistPearl.position.set(sinA * 0.148, 0.146, cosA * 0.138);
     const rimPearl = new THREE.Mesh(beadGeo, goldMat);
-    rimPearl.position.set(Math.sin(a) * 0.176, 0.226, Math.cos(a) * 0.166);
-    m.add(upperPetal, lowerPetal, rimPearl);
+    rimPearl.position.set(sinA * 0.182, 0.234, cosA * 0.170);
+    m.add(upperPetal, lowerPetal, waistPearl, rimPearl);
   }
 
-  // Bare sculpted ankles & feet planted gracefully on top of Padma-Pitha (y = 0.235)
+  // Sculpted bare ankles & 5-toed feet with beaded Nupura anklets resting cleanly on Karnika cushion (y = 0.242)
   for (const side of [-1, 1]) {
-    const footX = isMataJanaki ? side * 0.048 : side * 0.056;
-    const foot = new THREE.Mesh(new THREE.CapsuleGeometry(0.020, 0.058, 6, 10), goldMat);
-    foot.rotation.x = Math.PI / 2 - 0.06;
-    foot.rotation.z = -side * 0.12;
-    foot.scale.set(0.95, 1.0, 0.65);
-    foot.position.set(footX, 0.248, 0.042);
-    const anklet = new THREE.Mesh(new THREE.TorusGeometry(0.024, 0.006, 8, 14), bronzeMat);
+    const footX = isMataJanaki ? side * 0.050 : side * 0.058;
+    const foot = new THREE.Mesh(new THREE.CapsuleGeometry(0.019, 0.054, 6, 10), goldMat);
+    foot.rotation.x = Math.PI / 2 - 0.05;
+    foot.rotation.z = -side * 0.10;
+    foot.scale.set(0.96, 1.0, 0.58);
+    foot.position.set(footX, 0.252, 0.036);
+    m.add(foot);
+    for (let t = -2; t <= 2; t++) {
+      const toe = new THREE.Mesh(new THREE.CapsuleGeometry(0.0036, 0.010, 4, 6), goldMat);
+      toe.rotation.x = Math.PI / 2;
+      toe.position.set(footX + t * 0.0068, 0.248, 0.072 - Math.abs(t) * 0.0022);
+      m.add(toe);
+    }
+    const anklet = new THREE.Mesh(new THREE.TorusGeometry(0.023, 0.0055, 8, 16), bronzeMat);
     anklet.rotation.x = Math.PI / 2;
-    anklet.position.set(footX, 0.264, 0.014);
-    m.add(foot, anklet);
+    anklet.position.set(footX, 0.270, 0.012);
+    m.add(anklet);
   }
 
-  // 2. Deeply Fluted Pleated Lower Garment (Dhoti / Draped Saree, y = 0.27..0.82)
-  const hipLean = isMataJanaki ? -0.016 : 0; // gentle graceful Tribhanga sway on Mata Janaki
+  // 2. Sculpted Legs + Layered Catenary Draped Dhoti (Shri Ram) / Sari Pleats (Mata Janaki) (y = 0.27..0.82)
+  const hipLean = isMataJanaki ? -0.018 : 0; // gentle Tribhanga grace on Mata Janaki
+
+  // Individual sculpted legs so lower garment reads as draped cloth over real human thighs & calves
+  for (const side of [-1, 1]) {
+    const legGeo = createFelineLoftGeometry(
+      sampleCurveStations(
+        [
+          new THREE.Vector3(hipLean + side * 0.064, 0.79, 0.002),
+          new THREE.Vector3(hipLean * 0.7 + side * 0.068, 0.62, 0.014),
+          new THREE.Vector3(hipLean * 0.4 + side * 0.062, 0.48, 0.018),
+          new THREE.Vector3(side * (isMataJanaki ? 0.052 : 0.058), 0.36, 0.012),
+          new THREE.Vector3(side * (isMataJanaki ? 0.050 : 0.058), 0.26, 0.010),
+        ],
+        [
+          [0.066, 0.064],
+          [0.062, 0.060],
+          [0.048, 0.048],
+          [0.040, 0.040],
+          [0.025, 0.025],
+        ],
+        12,
+      ),
+      16,
+      true,
+    );
+    const legMesh = new THREE.Mesh(legGeo, goldMat);
+    legMesh.castShadow = true;
+    m.add(legMesh);
+  }
+
+  // Fluted draped outer garment skirt hugging legs + scalloped ankle hem border
   const robePts: THREE.Vector2[] = isMataJanaki
     ? [
-        new THREE.Vector2(0.095, 0.0),
-        new THREE.Vector2(0.132, 0.09),
-        new THREE.Vector2(0.145, 0.24),
-        new THREE.Vector2(0.140, 0.38),
-        new THREE.Vector2(0.118, 0.48),
-        new THREE.Vector2(0.088, 0.55),
+        new THREE.Vector2(0.088, 0.0),
+        new THREE.Vector2(0.118, 0.07),
+        new THREE.Vector2(0.114, 0.20),
+        new THREE.Vector2(0.126, 0.34),
+        new THREE.Vector2(0.118, 0.46),
+        new THREE.Vector2(0.086, 0.53),
       ]
     : [
-        new THREE.Vector2(0.110, 0.0),
-        new THREE.Vector2(0.142, 0.10),
-        new THREE.Vector2(0.146, 0.25),
-        new THREE.Vector2(0.136, 0.40),
-        new THREE.Vector2(0.118, 0.50),
-        new THREE.Vector2(0.102, 0.55),
+        new THREE.Vector2(0.098, 0.02),
+        new THREE.Vector2(0.124, 0.11),
+        new THREE.Vector2(0.126, 0.24),
+        new THREE.Vector2(0.132, 0.38),
+        new THREE.Vector2(0.122, 0.48),
+        new THREE.Vector2(0.102, 0.53),
       ];
-  const flutedRobeGeo = createFlutedLatheGeometry(robePts, 42, 18, 0.0075, isMataJanaki ? 0.18 : 0.08);
+  const flutedRobeGeo = createFlutedLatheGeometry(robePts, 48, 22, 0.008, isMataJanaki ? 0.22 : 0.10);
   const lowerRobe = new THREE.Mesh(flutedRobeGeo, goldMat);
-  lowerRobe.position.set(hipLean, 0.27, 0);
-  lowerRobe.scale.set(1.06, 1.0, 0.86);
+  lowerRobe.position.set(hipLean, 0.285, 0);
+  lowerRobe.scale.set(1.06, 1.0, 0.82);
   lowerRobe.castShadow = true;
   m.add(lowerRobe);
 
-  // Carved Central Pleated Apron Fan (Kaccha / Nivi pleats cascading down front center)
-  for (let fl = -2; fl <= 2; fl++) {
+  // Carved Catenary U-Shaped Dhoti/Sari Drapery Swags across thighs & shins (classic Chola-Mithila look)
+  for (let band = 0; band < 5; band++) {
+    const yTop = 0.72 - band * 0.088;
+    const yDip = yTop - 0.055;
+    const spanX = (isMataJanaki ? 0.105 : 0.118) + (band % 2) * 0.008;
+    const zFront = (isMataJanaki ? 0.096 : 0.108) - band * 0.004;
+    const swagCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(hipLean - spanX, yTop, 0.015),
+      new THREE.Vector3(hipLean - spanX * 0.55, yDip + 0.012, zFront),
+      new THREE.Vector3(hipLean, yDip, zFront + 0.012),
+      new THREE.Vector3(hipLean + spanX * 0.55, yDip + 0.012, zFront),
+      new THREE.Vector3(hipLean + spanX, yTop, 0.015),
+    ]);
+    const swag = new THREE.Mesh(
+      new THREE.TubeGeometry(swagCurve, 18, 0.0085, 8, false),
+      band % 2 === 0 ? bronzeMat : goldMat,
+    );
+    m.add(swag);
+  }
+
+  // Ornate Central Pleated Kaccha / Nivi Apron Fan (7 tapered vertical folds + hem border)
+  for (let fl = -3; fl <= 3; fl++) {
     const foldCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(hipLean + fl * 0.015, 0.80, 0.086),
-      new THREE.Vector3(hipLean + fl * 0.019, 0.56, 0.116),
-      new THREE.Vector3(hipLean + fl * 0.022, 0.31, 0.094),
+      new THREE.Vector3(hipLean + fl * 0.011, 0.80, 0.086),
+      new THREE.Vector3(hipLean + fl * 0.014, 0.56, 0.116),
+      new THREE.Vector3(hipLean + fl * 0.017, 0.31, 0.096),
     ]);
     const pleatRidge = new THREE.Mesh(
-      new THREE.TubeGeometry(foldCurve, 12, fl === 0 ? 0.012 : 0.009, 8, false),
+      new THREE.TubeGeometry(foldCurve, 12, fl === 0 ? 0.010 : 0.0072, 8, false),
       fl % 2 === 0 ? bronzeMat : goldMat,
     );
     m.add(pleatRidge);
   }
 
-  // Diagonal Carved Thigh-Wrap Bands (Urubandhana drapery folds) + Scalloped Ankle Hem Ring
-  for (let band = 0; band < 3; band++) {
-    const by = 0.36 + band * 0.13;
-    const br = isMataJanaki ? 0.132 - band * 0.006 : 0.138 - band * 0.006;
-    const foldBand = new THREE.Mesh(new THREE.TorusGeometry(br, 0.0085, 8, 28), bronzeMat);
-    foldBand.rotation.x = Math.PI / 2 + (band % 2 === 0 ? 0.18 : -0.14);
-    foldBand.scale.set(1.06, 0.88, 1.0);
-    foldBand.position.set(hipLean, by, 0.006);
-    m.add(foldBand);
-  }
-
-  // Ornate 3-Tier Engraved Kamarbandh Waist Girdle, Central Lotus Clasp & Side Sash Ribbons (Patka)
-  const beltR = isMataJanaki ? 0.094 : 0.106;
+  // Ornate 3-Tier Mekhala / Kamarbandh Waist Girdle, Urudama Hip Pearl Festoons & Kirtimukha Clasp
+  const beltR = isMataJanaki ? 0.092 : 0.106;
   for (const [dy, dr, tube, mat] of [
-    [0.818, beltR, 0.012, bronzeMat],
-    [0.796, beltR + 0.006, 0.010, goldMat],
-    [0.774, beltR + 0.010, 0.009, bronzeMat],
+    [0.822, beltR, 0.012, bronzeMat],
+    [0.800, beltR + 0.006, 0.010, goldMat],
+    [0.778, beltR + 0.010, 0.009, bronzeMat],
   ] as Array<[number, number, number, THREE.Material]>) {
-    const belt = new THREE.Mesh(new THREE.TorusGeometry(dr, tube, 10, 28), mat);
+    const belt = new THREE.Mesh(new THREE.TorusGeometry(dr, tube, 10, 32), mat);
     belt.rotation.x = Math.PI / 2;
-    belt.scale.set(1.06, 0.84, 1.0);
+    belt.scale.set(1.08, 0.84, 1.0);
     belt.position.set(hipLean, dy, 0.004);
     m.add(belt);
   }
-  const beltClasp = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.022, 0.018, 12), bronzeMat);
+  const beltClasp = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.020, 0.018, 12), bronzeMat);
   beltClasp.rotation.x = Math.PI / 2;
-  beltClasp.position.set(hipLean, 0.794, beltR * 0.84 + 0.014);
-  m.add(beltClasp);
+  beltClasp.position.set(hipLean, 0.798, beltR * 0.84 + 0.014);
+  const claspJewel = new THREE.Mesh(new THREE.OctahedronGeometry(0.012, 1), goldMat);
+  claspJewel.position.set(hipLean, 0.798, beltR * 0.84 + 0.023);
+  m.add(beltClasp, claspJewel);
 
+  // Urudama hip festoons & flowing side Patka scarf ribbons
   for (const side of [-1, 1]) {
-    const patkaCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(hipLean + side * (beltR + 0.008), 0.785, 0.02),
-      new THREE.Vector3(hipLean + side * (beltR + 0.052), 0.62, 0.012),
-      new THREE.Vector3(hipLean + side * (beltR + 0.046), 0.44, -0.008),
+    const festoonCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(hipLean + side * 0.018, 0.778, beltR * 0.84 + 0.006),
+      new THREE.Vector3(hipLean + side * (beltR * 0.65), 0.722, beltR * 0.76),
+      new THREE.Vector3(hipLean + side * (beltR * 1.04), 0.770, 0.015),
     ]);
-    const patka = new THREE.Mesh(new THREE.TubeGeometry(patkaCurve, 12, 0.013, 8, false), bronzeMat);
-    m.add(patka);
+    const festoon = new THREE.Mesh(new THREE.TubeGeometry(festoonCurve, 12, 0.007, 6, false), goldMat);
+    const patkaCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(hipLean + side * (beltR + 0.010), 0.785, 0.015),
+      new THREE.Vector3(hipLean + side * (beltR + 0.062), 0.62, 0.012),
+      new THREE.Vector3(hipLean + side * (beltR + 0.070), 0.43, -0.005),
+      new THREE.Vector3(hipLean + side * (beltR + 0.056), 0.28, -0.018),
+    ]);
+    const patka = new THREE.Mesh(new THREE.TubeGeometry(patkaCurve, 16, 0.013, 8, false), bronzeMat);
+    m.add(festoon, patka);
   }
 
-  // 3. Anatomical Sculpted Chola-Bronze Torso, Bust/Chest & Shoulder Mantle (y = 0.81..1.11)
+  // Flowing Royal Uttariya / Vanamala Scarf Ribbon framing shoulders down to knees
+  for (const side of [-1, 1]) {
+    const uttariyaCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(hipLean * 0.3 + side * 0.088, 1.08, -0.015),
+      new THREE.Vector3(hipLean * 0.3 + side * 0.175, 0.96, -0.010),
+      new THREE.Vector3(hipLean * 0.5 + side * 0.215, 0.74, 0.025),
+      new THREE.Vector3(hipLean + side * 0.205, 0.48, 0.020),
+      new THREE.Vector3(hipLean + side * 0.178, 0.27, 0.005),
+    ]);
+    const uttariya = new THREE.Mesh(new THREE.TubeGeometry(uttariyaCurve, 22, 0.014, 8, false), goldMat);
+    m.add(uttariya);
+  }
+
+  // 3. Sculpted Anatomical Torso, Pleated Bodice/Pectorals, Yajnopavita & Multi-Tier Kanthimala (y = 0.81..1.11)
   const torsoPts: THREE.Vector2[] = isMataJanaki
     ? [
-        new THREE.Vector2(0.088, 0.0),
-        new THREE.Vector2(0.080, 0.06),
-        new THREE.Vector2(0.112, 0.16),
-        new THREE.Vector2(0.116, 0.23),
-        new THREE.Vector2(0.084, 0.28),
-        new THREE.Vector2(0.048, 0.31),
+        new THREE.Vector2(0.086, 0.0),
+        new THREE.Vector2(0.074, 0.065),
+        new THREE.Vector2(0.106, 0.165),
+        new THREE.Vector2(0.112, 0.225),
+        new THREE.Vector2(0.082, 0.278),
+        new THREE.Vector2(0.046, 0.31),
       ]
     : [
-        new THREE.Vector2(0.100, 0.0),
-        new THREE.Vector2(0.104, 0.07),
-        new THREE.Vector2(0.136, 0.18),
-        new THREE.Vector2(0.146, 0.24),
-        new THREE.Vector2(0.104, 0.29),
-        new THREE.Vector2(0.054, 0.315),
+        new THREE.Vector2(0.098, 0.0),
+        new THREE.Vector2(0.094, 0.065),
+        new THREE.Vector2(0.132, 0.175),
+        new THREE.Vector2(0.144, 0.238),
+        new THREE.Vector2(0.104, 0.286),
+        new THREE.Vector2(0.052, 0.315),
       ];
-  const torso = new THREE.Mesh(new THREE.LatheGeometry(torsoPts, 28), goldMat);
-  torso.position.set(hipLean * 0.5, 0.81, 0);
+  const torso = new THREE.Mesh(weldLatheSeamNormals(new THREE.LatheGeometry(torsoPts, 32), 32), goldMat);
+  torso.position.set(hipLean * 0.45, 0.81, 0);
   torso.scale.set(1.14, 1.0, 0.80);
   torso.castShadow = true;
   m.add(torso);
 
   if (isMataJanaki) {
-    // Graceful contoured bodice & folded sari pallu drape across chest
+    // Softly contoured anatomical bodice integrated naturally with torso (no detached sphere balls!)
     for (const side of [-1, 1]) {
-      const bust = new THREE.Mesh(new THREE.SphereGeometry(0.046, 16, 12), goldMat);
-      bust.scale.set(1.0, 0.92, 0.86);
-      bust.position.set(hipLean * 0.4 + side * 0.046, 0.975, 0.068);
+      const bust = new THREE.Mesh(new THREE.SphereGeometry(0.044, 14, 12), goldMat);
+      bust.scale.set(1.08, 0.86, 0.62);
+      bust.position.set(hipLean * 0.4 + side * 0.044, 0.985, 0.066);
       m.add(bust);
     }
-    const kuchabandh = new THREE.Mesh(new THREE.TorusGeometry(0.098, 0.008, 8, 24), bronzeMat);
-    kuchabandh.rotation.x = Math.PI / 2;
-    kuchabandh.scale.set(1.12, 0.84, 1.0);
-    kuchabandh.position.set(hipLean * 0.4, 0.925, 0.008);
-    m.add(kuchabandh);
+    // Carved diagonal Sari Pallu pleats sweeping gracefully across chest & left shoulder
+    for (let sp = -1; sp <= 1; sp++) {
+      const palluCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(hipLean * 0.25 - 0.092 + sp * 0.012, 1.07, 0.022),
+        new THREE.Vector3(hipLean * 0.35 - 0.015 + sp * 0.014, 0.96, 0.104),
+        new THREE.Vector3(hipLean * 0.6 + 0.084 + sp * 0.012, 0.81, 0.056),
+      ]);
+      const palluFold = new THREE.Mesh(
+        new THREE.TubeGeometry(palluCurve, 14, 0.0085, 8, false),
+        sp === 0 ? bronzeMat : goldMat,
+      );
+      m.add(palluFold);
+    }
   } else {
-    // Sculpted pectoral chest plates & abdominal line on Shri Ram
+    // Broad sculpted pectoral relief & subtle sternum line on Shri Ram
     for (const side of [-1, 1]) {
-      const pec = new THREE.Mesh(new THREE.SphereGeometry(0.056, 14, 12), goldMat);
-      pec.scale.set(1.15, 0.82, 0.56);
-      pec.position.set(side * 0.055, 0.995, 0.082);
+      const pec = new THREE.Mesh(new THREE.SphereGeometry(0.054, 14, 12), goldMat);
+      pec.scale.set(1.18, 0.78, 0.42);
+      pec.position.set(side * 0.052, 0.998, 0.082);
       m.add(pec);
     }
+    // 3-Strand Sacred Yajnopavita Thread + Long Vanamala Garland
+    const threadCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.090, 1.08, 0.025),
+      new THREE.Vector3(-0.025, 0.96, 0.114),
+      new THREE.Vector3(0.085, 0.81, 0.062),
+      new THREE.Vector3(0.076, 0.85, -0.080),
+      new THREE.Vector3(-0.084, 1.05, -0.048),
+    ]);
+    m.add(new THREE.Mesh(new THREE.TubeGeometry(threadCurve, 22, 0.007, 8, true), bronzeMat));
   }
 
-  // Sculpted Yajnopavita (3-strand sacred thread on Shri Ram) / Draped Sari Pallu (Mata Janaki)
-  const sashCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-0.088, 1.08, 0.022),
-    new THREE.Vector3(-0.025, 0.96, 0.114),
-    new THREE.Vector3(0.082, 0.81, 0.062),
-    new THREE.Vector3(0.075, 0.85, -0.078),
-    new THREE.Vector3(-0.082, 1.05, -0.048),
-  ]);
-  const sacredThread = new THREE.Mesh(
-    new THREE.TubeGeometry(sashCurve, 22, isMataJanaki ? 0.015 : 0.008, 8, true),
-    bronzeMat,
-  );
-  m.add(sacredThread);
-
-  // 3-Tier Carved Hara Necklaces + Central Kaustubha Locket
+  // 3-Tier Beaded Kanthimala / Hara Necklaces + Central Kaustubha Locket + Long Ratnamala Loop
   for (const [ny, nr, tube, mat] of [
-    [1.085, 0.062, 0.009, bronzeMat],
-    [1.062, 0.078, 0.011, goldMat],
-    [1.032, 0.095, 0.010, bronzeMat],
+    [1.088, 0.060, 0.009, bronzeMat],
+    [1.064, 0.076, 0.010, goldMat],
+    [1.035, 0.092, 0.009, bronzeMat],
   ] as Array<[number, number, number, THREE.Material]>) {
-    const hara = new THREE.Mesh(new THREE.TorusGeometry(nr, tube, 10, 24), mat);
-    hara.rotation.x = Math.PI / 2 - 0.38;
-    hara.position.set(hipLean * 0.25, ny, 0.028);
+    const hara = new THREE.Mesh(new THREE.TorusGeometry(nr, tube, 10, 28), mat);
+    hara.rotation.x = Math.PI / 2 - 0.36;
+    hara.position.set(hipLean * 0.22, ny, 0.026);
     m.add(hara);
   }
-  const chestJewel = new THREE.Mesh(new THREE.OctahedronGeometry(0.016, 1), bronzeMat);
+  const longHaraCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(hipLean * 0.22 - 0.068, 1.07, 0.036),
+    new THREE.Vector3(hipLean * 0.22 - 0.048, 0.96, 0.104),
+    new THREE.Vector3(hipLean * 0.22, 0.915, 0.112),
+    new THREE.Vector3(hipLean * 0.22 + 0.048, 0.96, 0.104),
+    new THREE.Vector3(hipLean * 0.22 + 0.068, 1.07, 0.036),
+  ]);
+  m.add(new THREE.Mesh(new THREE.TubeGeometry(longHaraCurve, 18, 0.0085, 8, false), bronzeMat));
+  const chestJewel = new THREE.Mesh(new THREE.OctahedronGeometry(0.014, 1), bronzeMat);
   chestJewel.scale.set(0.9, 1.3, 0.5);
-  chestJewel.position.set(hipLean * 0.25, 1.015, 0.114);
+  chestJewel.position.set(hipLean * 0.22, 0.915, 0.118);
   m.add(chestJewel);
 
-  // 4. Articulated Arms, Armlets (Keyura), Wrist Bangles (Kankana) & Sacred Mudras
+  // 4. Smooth Lofted Articulated Arms, Keyura Armlets, Triple Kankana Bangles & 5-Finger Mudra Hands
   const shX = isMataJanaki ? 0.122 : 0.148;
-  for (const side of [-1, 1]) {
-    const shBall = new THREE.Mesh(new THREE.SphereGeometry(0.036, 14, 12), goldMat);
-    shBall.position.set(hipLean * 0.25 + side * shX, 1.055, 0.0);
-    m.add(shBall);
-
-    const armCurve =
+  for (const side of [-1, 1] as const) {
+    const armPts =
       side === 1
-        ? new THREE.CatmullRomCurve3([
-            new THREE.Vector3(hipLean * 0.25 + shX, 1.055, 0.0),
-            new THREE.Vector3(shX + 0.044, 0.90, 0.025),
-            new THREE.Vector3(shX + 0.034, 0.84, 0.112),
-            new THREE.Vector3(shX + 0.010, 0.945, 0.152),
-          ])
+        ? [
+            new THREE.Vector3(hipLean * 0.22 + shX * 0.92, 1.055, 0.0),
+            new THREE.Vector3(shX + 0.042, 0.94, 0.020),
+            new THREE.Vector3(shX + 0.034, 0.85, 0.100),
+            new THREE.Vector3(shX + 0.012, 0.945, 0.148),
+          ]
         : isMataJanaki
-          ? new THREE.CatmullRomCurve3([
-              new THREE.Vector3(hipLean * 0.25 - shX, 1.055, 0.0),
-              new THREE.Vector3(-shX - 0.042, 0.90, 0.015),
-              new THREE.Vector3(-shX - 0.032, 0.77, 0.048),
-              new THREE.Vector3(-0.125, 0.70, 0.092),
-            ])
-          : new THREE.CatmullRomCurve3([
-              new THREE.Vector3(-shX, 1.055, 0.0),
-              new THREE.Vector3(-shX - 0.048, 0.93, 0.02),
-              new THREE.Vector3(-shX - 0.062, 1.02, 0.075),
-              new THREE.Vector3(-0.205, 1.12, 0.068),
-            ]);
+          ? [
+              new THREE.Vector3(hipLean * 0.22 - shX * 0.92, 1.055, 0.0),
+              new THREE.Vector3(-shX - 0.042, 0.91, 0.015),
+              new THREE.Vector3(-shX - 0.034, 0.77, 0.045),
+              new THREE.Vector3(-0.126, 0.695, 0.088),
+            ]
+          : [
+              new THREE.Vector3(-shX * 0.92, 1.055, 0.0),
+              new THREE.Vector3(-shX - 0.048, 0.93, 0.022),
+              new THREE.Vector3(-shX - 0.060, 1.01, 0.075),
+              new THREE.Vector3(-0.205, 1.115, 0.070),
+            ];
 
-    const arm = new THREE.Mesh(
-      new THREE.TubeGeometry(armCurve, 16, isMataJanaki ? 0.023 : 0.026, 10, false),
-      goldMat,
-    );
+    const armRad: Array<[number, number]> = isMataJanaki
+      ? [
+          [0.034, 0.034],
+          [0.026, 0.026],
+          [0.022, 0.022],
+          [0.016, 0.016],
+        ]
+      : [
+          [0.038, 0.038],
+          [0.030, 0.030],
+          [0.025, 0.025],
+          [0.018, 0.018],
+        ];
+    const armGeo = createFelineLoftGeometry(sampleCurveStations(armPts, armRad, 16), 14, true);
+    const arm = new THREE.Mesh(armGeo, goldMat);
     arm.castShadow = true;
     m.add(arm);
 
-    // Sculpted Keyura upper armlet + triple wrist Kankana bangles
-    const armlet = new THREE.Mesh(new THREE.TorusGeometry(0.028, 0.007, 8, 16), bronzeMat);
-    armlet.position.copy(armCurve.getPoint(0.28));
+    const armCurve = new THREE.CatmullRomCurve3(armPts);
+    const armlet = new THREE.Mesh(new THREE.TorusGeometry(0.029, 0.007, 8, 16), bronzeMat);
+    armlet.position.copy(armCurve.getPoint(0.26));
     armlet.rotation.x = Math.PI / 2.2;
     m.add(armlet);
 
-    for (const wT of [0.78, 0.84, 0.90]) {
-      const bangle = new THREE.Mesh(new THREE.TorusGeometry(0.025, 0.0055, 8, 16), bronzeMat);
+    for (const wT of [0.80, 0.86, 0.92]) {
+      const bangle = new THREE.Mesh(new THREE.TorusGeometry(0.024, 0.005, 8, 16), bronzeMat);
       bangle.position.copy(armCurve.getPoint(wT));
-      bangle.rotation.x = Math.PI / 2.6;
+      bangle.rotation.x = Math.PI / 2.5;
       m.add(bangle);
     }
 
-    // Sculpted open palm / fingers at hand tip
-    const handTip = armCurve.getPoint(1);
-    const palm = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), goldMat);
-    palm.scale.set(0.85, 1.25, 0.55);
-    palm.position.copy(handTip);
-    m.add(palm);
+    const handTip = armPts[armPts.length - 1];
+    const handPose = side === 1 ? 'abhaya' : isMataJanaki ? 'lotusHold' : 'bowGrip';
+    const hand = createSculptedMudraHand(goldMat, bronzeMat, side, handPose);
+    hand.position.copy(handTip);
+    if (side === -1 && !isMataJanaki) hand.rotation.y = Math.PI * 0.35;
+    if (side === -1 && isMataJanaki) hand.rotation.z = 0.25;
+    m.add(hand);
   }
 
-  // Shri Ram: Recurved Bronze Kodanda Bow, Arrow & Shoulder Quiver / Mata Janaki: Delicate Lotus Bud
+  // Shri Ram: Tall Recurved Brass Kodanda Bow + String + Quiver of Arrows / Mata Janaki: Sculpted Lotus Bud
   if (!isMataJanaki) {
     const bowCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-0.215, 0.30, 0.05),
-      new THREE.Vector3(-0.245, 0.66, 0.115),
-      new THREE.Vector3(-0.205, 1.04, 0.075),
-      new THREE.Vector3(-0.228, 1.44, 0.025),
+      new THREE.Vector3(-0.212, 0.26, 0.045),
+      new THREE.Vector3(-0.242, 0.66, 0.115),
+      new THREE.Vector3(-0.205, 1.06, 0.075),
+      new THREE.Vector3(-0.232, 1.48, 0.025),
     ]);
-    const bow = new THREE.Mesh(new THREE.TubeGeometry(bowCurve, 24, 0.013, 10, false), bronzeMat);
+    const bow = new THREE.Mesh(new THREE.TubeGeometry(bowCurve, 26, 0.013, 10, false), bronzeMat);
+    const bowTopTip = new THREE.Mesh(getDetailedParterreFinialGeo(), goldMat);
+    bowTopTip.scale.set(0.18, 0.24, 0.18);
+    bowTopTip.position.set(-0.232, 1.48, 0.025);
     const stringCurve = new THREE.LineCurve3(
-      new THREE.Vector3(-0.215, 0.30, 0.05),
-      new THREE.Vector3(-0.228, 1.44, 0.025),
+      new THREE.Vector3(-0.212, 0.26, 0.045),
+      new THREE.Vector3(-0.232, 1.48, 0.025),
     );
-    const bowString = new THREE.Mesh(
-      new THREE.TubeGeometry(stringCurve, 4, 0.0038, 6, false),
-      goldMat,
-    );
-    // Arrow held gently in right Kataka-mukha hand + Carved Quiver (Tunira) over right shoulder
-    const arrowCurve = new THREE.LineCurve3(
-      new THREE.Vector3(0.155, 0.82, 0.145),
-      new THREE.Vector3(0.165, 1.12, 0.165),
-    );
-    const poisedArrow = new THREE.Mesh(new THREE.TubeGeometry(arrowCurve, 4, 0.0045, 6, false), bronzeMat);
-    const quiver = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.018, 0.28, 12), bronzeMat);
-    quiver.position.set(0.095, 1.06, -0.095);
-    quiver.rotation.z = -0.35;
-    quiver.rotation.x = 0.15;
-    m.add(bow, bowString, poisedArrow, quiver);
+    const bowString = new THREE.Mesh(new THREE.TubeGeometry(stringCurve, 4, 0.0036, 6, false), goldMat);
+    const quiver = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.018, 0.30, 12), bronzeMat);
+    quiver.position.set(0.095, 1.05, -0.095);
+    quiver.rotation.z = -0.36;
+    quiver.rotation.x = 0.16;
+    m.add(bow, bowTopTip, bowString, quiver);
+    // 4 feathered arrow fletchings rising cleanly out of Tunira quiver
+    for (let ar = 0; ar < 4; ar++) {
+      const arrow = new THREE.Mesh(new THREE.CylinderGeometry(0.0032, 0.0032, 0.14, 6), goldMat);
+      arrow.position.set(0.135 + ar * 0.011, 1.21 + ar * 0.006, -0.105);
+      arrow.rotation.z = -0.36;
+      arrow.rotation.x = 0.16;
+      m.add(arrow);
+    }
   } else {
-    // Graceful small lotus bud in right hand Abhaya/Kataka pose
-    const lotusBud = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.045, 10), bronzeMat);
-    lotusBud.position.set(0.132, 0.985, 0.158);
+    const lotusBud = new THREE.Mesh(getSculptedLotusPetalGeo(), bronzeMat);
+    lotusBud.scale.set(0.18, 0.28, 0.22);
+    lotusBud.position.set(-0.128, 0.70, 0.108);
     m.add(lotusBud);
   }
 
-  // 5. Finely Chiseled Serene Face, Eyes, Brows, Lips & Makara-Kundala Earrings (y = 1.11..1.31)
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.040, 0.050, 0.072, 20), goldMat);
-  neck.position.set(hipLean * 0.15, 1.13, 0);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.082, 24, 18), goldMat);
-  head.scale.set(0.86, 1.08, 0.94);
-  head.position.set(hipLean * 0.15, 1.225, 0.01);
+  // 5. Finely Chiseled Serene Face, Braided Hair, Makara-Kundala Earrings & Tiered Crown (y = 1.11..1.64)
+  const hx = hipLean * 0.15;
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.048, 0.074, 20), goldMat);
+  neck.position.set(hx, 1.132, 0);
+
+  // Sculpted cranium + tapered jaw/chin (true human head silhouette!)
+  const headGeo = createFelineLoftGeometry(
+    [
+      { pos: new THREE.Vector3(hx, 1.158, 0.028), rx: 0.032, ry: 0.034 },
+      { pos: new THREE.Vector3(hx, 1.186, 0.020), rx: 0.058, ry: 0.062 },
+      { pos: new THREE.Vector3(hx, 1.224, 0.012), rx: 0.072, ry: 0.076 },
+      { pos: new THREE.Vector3(hx, 1.264, 0.010), rx: 0.072, ry: 0.076 },
+      { pos: new THREE.Vector3(hx, 1.294, 0.008), rx: 0.058, ry: 0.060 },
+    ],
+    24,
+    true,
+  );
+  const head = new THREE.Mesh(headGeo, goldMat);
   head.castShadow = true;
 
-  const noseBridge = new THREE.Mesh(new THREE.CapsuleGeometry(0.0075, 0.022, 6, 10), goldMat);
-  noseBridge.rotation.x = -0.22;
-  noseBridge.position.set(hipLean * 0.15, 1.22, 0.083);
+  const noseBridge = new THREE.Mesh(new THREE.CapsuleGeometry(0.0068, 0.026, 6, 10), goldMat);
+  noseBridge.rotation.x = -0.24;
+  noseBridge.position.set(hx, 1.224, 0.088);
 
-  const lips = new THREE.Mesh(new THREE.CapsuleGeometry(0.0055, 0.018, 4, 8), bronzeMat);
-  lips.rotation.z = Math.PI / 2;
-  lips.position.set(hipLean * 0.15, 1.186, 0.078);
+  const upperLip = new THREE.Mesh(new THREE.CapsuleGeometry(0.0046, 0.018, 4, 8), bronzeMat);
+  upperLip.rotation.z = Math.PI / 2;
+  upperLip.position.set(hx, 1.193, 0.082);
+  const lowerLip = new THREE.Mesh(new THREE.CapsuleGeometry(0.0042, 0.014, 4, 8), goldMat);
+  lowerLip.rotation.z = Math.PI / 2;
+  lowerLip.position.set(hx, 1.184, 0.081);
 
-  const tilak = new THREE.Mesh(new THREE.CapsuleGeometry(0.0032, 0.012, 4, 8), bronzeMat);
-  tilak.position.set(hipLean * 0.15, 1.252, 0.082);
-  m.add(neck, head, noseBridge, lips, tilak);
+  const tilak = new THREE.Mesh(
+    isMataJanaki ? new THREE.SphereGeometry(0.0055, 8, 8) : new THREE.CapsuleGeometry(0.0028, 0.014, 4, 8),
+    bronzeMat,
+  );
+  tilak.position.set(hx, 1.258, 0.087);
+  m.add(neck, head, noseBridge, upperLip, lowerLip, tilak);
 
   for (const side of [-1, 1]) {
-    // Sculpted arched eyebrow + almond eye lid
-    const brow = new THREE.Mesh(new THREE.TorusGeometry(0.016, 0.0032, 6, 12, Math.PI * 0.72), bronzeMat);
-    brow.position.set(hipLean * 0.15 + side * 0.024, 1.236, 0.072);
-    brow.rotation.z = Math.PI * 0.14;
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.009, 10, 8), bronzeMat);
-    eye.scale.set(1.3, 0.55, 0.5);
-    eye.position.set(hipLean * 0.15 + side * 0.024, 1.226, 0.078);
-    // Circular Makara-Kundala royal ear-ornaments
-    const kundala = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.006, 8, 18), bronzeMat);
+    // Graceful continuous brow arch + sculpted almond eye + circular Makara-Kundala earring + shoulder hair lock
+    const brow = new THREE.Mesh(new THREE.TorusGeometry(0.016, 0.0030, 6, 12, Math.PI * 0.78), bronzeMat);
+    brow.position.set(hx + side * 0.022, 1.242, 0.078);
+    brow.rotation.z = Math.PI * 0.11;
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.0085, 10, 8), bronzeMat);
+    eye.scale.set(1.35, 0.52, 0.45);
+    eye.position.set(hx + side * 0.022, 1.230, 0.083);
+    const kundala = new THREE.Mesh(new THREE.TorusGeometry(0.021, 0.0058, 8, 18), bronzeMat);
     kundala.rotation.y = Math.PI / 2;
-    kundala.position.set(hipLean * 0.15 + side * 0.078, 1.192, 0.010);
-    m.add(brow, eye, kundala);
+    kundala.position.set(hx + side * 0.074, 1.196, 0.012);
+    const hairLock = new THREE.Mesh(new THREE.CapsuleGeometry(0.018, 0.095, 6, 10), bronzeMat);
+    hairLock.position.set(hx + side * 0.068, 1.175, -0.028);
+    hairLock.rotation.z = side * 0.16;
+    m.add(brow, eye, kundala, hairLock);
   }
 
-  // 6. Ornate Fluted Kiritamukuta (Ram) / Karandamukuta (Janaki) Royal Crown
-  const mukutaPts: THREE.Vector2[] = [
-    new THREE.Vector2(0.076, 0.0),
-    new THREE.Vector2(0.082, 0.036),
-    new THREE.Vector2(0.064, 0.080),
-    new THREE.Vector2(0.070, 0.118),
-    new THREE.Vector2(0.050, 0.165),
-    new THREE.Vector2(0.054, 0.195),
-    new THREE.Vector2(0.030, 0.245),
-    new THREE.Vector2(0.014, 0.295),
-    new THREE.Vector2(0.0, 0.335),
-  ];
-  const flutedCrownGeo = createFlutedLatheGeometry(mukutaPts, 28, 12, 0.0045, 0);
+  // 6. Tiered Filigree Kiritamakuta (Ram) / Karandamakuta (Janaki) Royal Crown + Patta Diadem
+  const mukutaPts: THREE.Vector2[] = isMataJanaki
+    ? [
+        new THREE.Vector2(0.074, 0.0),
+        new THREE.Vector2(0.080, 0.032),
+        new THREE.Vector2(0.062, 0.075),
+        new THREE.Vector2(0.066, 0.108),
+        new THREE.Vector2(0.046, 0.152),
+        new THREE.Vector2(0.032, 0.198),
+        new THREE.Vector2(0.014, 0.242),
+        new THREE.Vector2(0.0, 0.275),
+      ]
+    : [
+        new THREE.Vector2(0.076, 0.0),
+        new THREE.Vector2(0.084, 0.038),
+        new THREE.Vector2(0.066, 0.086),
+        new THREE.Vector2(0.072, 0.128),
+        new THREE.Vector2(0.052, 0.178),
+        new THREE.Vector2(0.056, 0.212),
+        new THREE.Vector2(0.032, 0.265),
+        new THREE.Vector2(0.015, 0.312),
+        new THREE.Vector2(0.0, 0.352),
+      ];
+  const flutedCrownGeo = createFlutedLatheGeometry(mukutaPts, 32, 14, 0.005, 0);
   const mukuta = new THREE.Mesh(flutedCrownGeo, bronzeMat);
-  mukuta.position.set(hipLean * 0.15, 1.28, 0.008);
+  mukuta.position.set(hx, 1.288, 0.008);
   mukuta.castShadow = true;
-  const crownDiadem = new THREE.Mesh(new THREE.TorusGeometry(0.078, 0.009, 8, 24), goldMat);
-  crownDiadem.rotation.x = Math.PI / 2;
-  crownDiadem.position.set(hipLean * 0.15, 1.294, 0.008);
-  const crownCrest = new THREE.Mesh(new THREE.OctahedronGeometry(0.014, 1), goldMat);
-  crownCrest.position.set(hipLean * 0.15, 1.312, 0.084);
-  m.add(mukuta, crownDiadem, crownCrest);
+  m.add(mukuta);
 
-  // 7. Delicate Openwork Bronze Spoked Shira-Chakra Wire Halo Behind Head (zero solid orange circle!)
-  const haloRing = new THREE.Mesh(new THREE.TorusGeometry(0.165, 0.009, 8, 28), bronzeMat);
-  haloRing.position.set(hipLean * 0.15, 1.255, -0.072);
-  m.add(haloRing);
-  for (let s = 0; s < 8; s++) {
-    const sa = (s / 8) * Math.PI * 2;
-    const spoke = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, 0.16, 6), goldMat);
-    spoke.position.set(
-      hipLean * 0.15 + Math.cos(sa) * 0.08,
-      1.255 + Math.sin(sa) * 0.08,
-      -0.072,
+  for (const [cy, cr] of [
+    [1.298, 0.080],
+    [1.368, 0.066],
+    [1.438, 0.052],
+  ] as Array<[number, number]>) {
+    const crownBand = new THREE.Mesh(new THREE.TorusGeometry(cr, 0.0075, 8, 24), goldMat);
+    crownBand.rotation.x = Math.PI / 2;
+    crownBand.position.set(hx, cy, 0.008);
+    m.add(crownBand);
+  }
+  const crownCrest = new THREE.Mesh(new THREE.OctahedronGeometry(0.015, 1), goldMat);
+  crownCrest.position.set(hx, 1.318, 0.086);
+  m.add(crownCrest);
+
+  // 7. Carved 16-Petal Radial Lotus Siraschakra Halo Behind Crown (matching museum photos 6 & 7!)
+  const sirasPos = new THREE.Vector3(hx, 1.295, -0.074);
+  const haloRim = new THREE.Mesh(new THREE.TorusGeometry(0.155, 0.011, 10, 32), bronzeMat);
+  haloRim.position.copy(sirasPos);
+  const haloInner = new THREE.Mesh(new THREE.TorusGeometry(0.118, 0.007, 8, 28), goldMat);
+  haloInner.position.copy(sirasPos);
+  m.add(haloRim, haloInner);
+  for (let s = 0; s < 16; s++) {
+    const sa = (s / 16) * Math.PI * 2;
+    const radialPetal = new THREE.Mesh(petalGeo, s % 2 === 0 ? goldMat : bronzeMat);
+    radialPetal.scale.set(0.15, 0.24, 0.14);
+    radialPetal.position.set(
+      sirasPos.x + Math.cos(sa) * 0.105,
+      sirasPos.y + Math.sin(sa) * 0.105,
+      sirasPos.z,
     );
-    spoke.rotation.z = sa - Math.PI / 2;
-    m.add(spoke);
+    radialPetal.rotation.z = sa - Math.PI / 2;
+    m.add(radialPetal);
   }
 
   return m;
 }
 
 /**
- * Replaces the 2 stick-like golden cylinders + flat orange circular halo inside the Garbhagriha
- * with a deeply carved Singhasan throne altar, twin Chola-Nepali bronze Shri Ram & Mata Janaki murtis,
- * crimson velvet recessed niche, intricately sculpted antique bronze Prabhavali scalloped arch,
- * royal Chhatra parasol, and animated Pancharti ritual oil lamps.
+ * Builds the deeply carved Singhasan throne altar, twin Chola-Mithila bronze Shri Ram & Mata Janaki murtis,
+ * matte obsidian-velvet recessed niche, intricately sculpted antique bronze Prabhavali Makara-Torana arch
+ * with 21 flame-petal Jwala crest, royal Chhatra parasol, and animated Pancharti ritual oil lamps.
  */
 export function createDetailedSanctumAltarpiece(params: {
   goldMat: THREE.Material;
@@ -1791,6 +2311,13 @@ export function createDetailedSanctumAltarpiece(params: {
 
   const altar = new THREE.Group();
 
+  // Deep museum-dark backdrop material so gilded Ram-Janaki bronze relief gleams without white washout
+  const darkNicheMat = new THREE.MeshStandardMaterial({
+    color: 0x16090b,
+    roughness: 0.94,
+    metalness: 0.02,
+  });
+
   // 1. Grounded Carved Marble & Gilded Singhasan Throne Dais (sits solidly on Jagati floor y = 0.72)
   const baseStep = new THREE.Mesh(new THREE.BoxGeometry(2.38, 0.22, 0.96), marbleMat);
   baseStep.position.set(0, 0.83, 2.02);
@@ -1804,7 +2331,7 @@ export function createDetailedSanctumAltarpiece(params: {
   const brassMolding = new THREE.Mesh(new THREE.BoxGeometry(2.10, 0.07, 0.82), bronzeMat);
   brassMolding.position.set(0, 1.32, 2.02);
 
-  // Deep crimson silk throne cloth & carved golden border drape
+  // Deep crimson silk throne cloth & carved bronze border drape
   const throneCloth = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.09, 0.72), crimsonClothMat);
   throneCloth.position.set(0, 1.39, 2.02);
   const clothFrontDrape = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.28, 0.05), crimsonClothMat);
@@ -1812,7 +2339,7 @@ export function createDetailedSanctumAltarpiece(params: {
   const clothGoldBorder = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.04, 0.06), goldMat);
   clothGoldBorder.position.set(0, 1.11, 2.39);
 
-  // Ornate Lathe-turned Simhasana throne backrest pillars & scalloped brass lintel
+  // Ornate Lathe-turned Simhasana throne backrest pillars & scalloped bronze lintel
   const thronePostPts: THREE.Vector2[] = [
     new THREE.Vector2(0.072, 0.0),
     new THREE.Vector2(0.075, 0.09),
@@ -1844,8 +2371,8 @@ export function createDetailedSanctumAltarpiece(params: {
   }
   const throneCrossbar = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.065, 0.085), bronzeMat);
   throneCrossbar.position.set(0, 2.86, 1.94);
-  const throneTopMold = new THREE.Mesh(new THREE.BoxGeometry(1.96, 0.035, 0.10), goldMat);
-  throneTopMold.position.set(0, 2.91, 1.94);
+  const throneTopMold = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.032, 0.096), bronzeMat);
+  throneTopMold.position.set(0, 2.905, 1.94);
 
   altar.add(
     baseStep,
@@ -1858,38 +2385,48 @@ export function createDetailedSanctumAltarpiece(params: {
     throneTopMold,
   );
 
-  // 2. Sculpted Antique Bronze Prabhavali Makara-Torana Arch (replaces circular orange halo completely!)
-  const velvetBackdrop = new THREE.Mesh(new THREE.BoxGeometry(1.74, 1.46, 0.04), crimsonClothMat);
+  // 2. Sculpted Antique Bronze Prabhavali Makara-Torana Arch over matte museum dark backdrop
+  const velvetBackdrop = new THREE.Mesh(new THREE.BoxGeometry(1.76, 1.48, 0.04), darkNicheMat);
   velvetBackdrop.position.set(0, 2.13, 1.90);
   altar.add(velvetBackdrop);
 
-  // Double concentric carved bronze Torana arch ribs + Kirtimukha apex finial + 13 flame scroll bosses
-  const prabhavaliOuter = new THREE.Mesh(new THREE.TorusGeometry(0.84, 0.032, 12, 44, Math.PI * 1.12), bronzeMat);
+  const prabhavaliOuter = new THREE.Mesh(new THREE.TorusGeometry(0.84, 0.034, 14, 48, Math.PI * 1.12), bronzeMat);
   prabhavaliOuter.rotation.z = -Math.PI * 0.06;
   prabhavaliOuter.position.set(0, 2.12, 1.96);
-  const prabhavaliInner = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.018, 10, 40, Math.PI * 1.12), goldMat);
+  const prabhavaliMid = new THREE.Mesh(new THREE.TorusGeometry(0.79, 0.018, 10, 44, Math.PI * 1.12), goldMat);
+  prabhavaliMid.rotation.z = -Math.PI * 0.06;
+  prabhavaliMid.position.set(0, 2.12, 1.97);
+  const prabhavaliInner = new THREE.Mesh(new THREE.TorusGeometry(0.73, 0.015, 10, 40, Math.PI * 1.12), bronzeMat);
   prabhavaliInner.rotation.z = -Math.PI * 0.06;
   prabhavaliInner.position.set(0, 2.12, 1.97);
-  altar.add(prabhavaliOuter, prabhavaliInner);
+  altar.add(prabhavaliOuter, prabhavaliMid, prabhavaliInner);
 
-  for (let i = 0; i < 13; i++) {
-    const a = -Math.PI * 0.04 + (i / 12) * Math.PI * 1.08;
-    const isApex = i === 6;
-    const boss = new THREE.Mesh(getDetailedParterreFinialGeo(), isApex ? goldMat : bronzeMat);
-    boss.scale.set(isApex ? 0.42 : 0.26, isApex ? 0.52 : 0.34, isApex ? 0.42 : 0.26);
+  const jwalaPetalGeo = getSculptedLotusPetalGeo();
+  for (let i = 0; i < 21; i++) {
+    const a = -Math.PI * 0.04 + (i / 20) * Math.PI * 1.08;
+    const isApex = i === 10;
+    const boss = new THREE.Mesh(
+      isApex ? getDetailedParterreFinialGeo() : jwalaPetalGeo,
+      isApex || i % 2 === 0 ? goldMat : bronzeMat,
+    );
+    if (isApex) {
+      boss.scale.set(0.46, 0.56, 0.46);
+    } else {
+      boss.scale.set(0.24, 0.34, 0.24);
+    }
     boss.position.set(Math.cos(a) * 0.89, 2.12 + Math.sin(a) * 0.89, 1.96);
     boss.rotation.z = a - Math.PI / 2;
-    const pearl = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 6), goldMat);
-    pearl.position.set(Math.cos(a) * 0.79, 2.12 + Math.sin(a) * 0.79, 1.97);
+    const pearl = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 6), goldMat);
+    pearl.position.set(Math.cos(a) * 0.76, 2.12 + Math.sin(a) * 0.76, 1.975);
     altar.add(boss, pearl);
   }
 
-  // 3. Twin Sculpted Chola-Nepali Bronze Sanctum Murtis (Shri Ram at left -0.40, Mata Janaki at right +0.40)
+  // 3. Twin Sculpted Chola-Mithila Bronze Sanctum Murtis (Shri Ram at left -0.40, Mata Janaki at right +0.40)
   const ramMurti = createSculptedSanctumMurti(goldMat, bronzeMat, marigoldMat, false);
   ramMurti.position.set(-0.40, 1.43, 2.08);
   const sitaMurti = createSculptedSanctumMurti(goldMat, bronzeMat, marigoldMat, true);
   sitaMurti.position.set(0.40, 1.43, 2.08);
-  sitaMurti.scale.setScalar(0.95);
+  sitaMurti.scale.setScalar(0.94);
   altar.add(ramMurti, sitaMurti);
 
   // 4. Royal Gilded Chhatra (Ceremonial Parasol Canopy) crowned above the center
@@ -1902,10 +2439,10 @@ export function createDetailedSanctumAltarpiece(params: {
     new THREE.Vector2(0.11, 0.13),
     new THREE.Vector2(0.0, 0.17),
   ];
-  const chhatraDome = new THREE.Mesh(createFlutedLatheGeometry(chhatraCanopyPts, 28, 16, 0.006, 0), goldMat);
+  const chhatraDome = new THREE.Mesh(createFlutedLatheGeometry(chhatraCanopyPts, 28, 16, 0.006, 0), bronzeMat);
   chhatraDome.position.set(0, 2.88, 2.08);
-  const chhatraTop = new THREE.Mesh(getDetailedParterreFinialGeo(), bronzeMat);
-  chhatraTop.scale.set(0.45, 0.55, 0.45);
+  const chhatraTop = new THREE.Mesh(getDetailedParterreFinialGeo(), goldMat);
+  chhatraTop.scale.set(0.44, 0.54, 0.44);
   chhatraTop.position.set(0, 3.04, 2.08);
   altar.add(chhatraStem, chhatraDome, chhatraTop);
 
@@ -1926,8 +2463,13 @@ export function createDetailedSanctumAltarpiece(params: {
 
 /**
  * Builds an anatomically sculpted Golden Guardian Singha Lion seated proudly
- * on a stepped marble-and-bronze pedestal (smooth continuous lofted feline spine & chest,
- * tucked athletic hind limbs, articulated forelegs, layered dorsal mane cape, roaring head).
+ * on a stepped marble-and-bronze pedestal:
+ * - Seamless outward-wound muscular feline torso (pelvis -> tucked waist -> deep ribcage -> chest -> neck)
+ * - Sculpted shoulder blades, pectorals & lumbar spine contour
+ * - Grounded articulated forelegs (scapula -> elbow -> tapered forearm -> wrist -> 4-toed clawed paws)
+ * - Anatomically folded seated hindquarters (thigh -> knee/stifle -> calf -> hock -> metatarsus -> grounded rear paws)
+ * - Continuous tapered feline tail rooted inside the sacrum curving around the right haunch with spade fur tuft
+ * - Multi-tier curved S-wave mane locks framing a chiseled roaring lion head (no giant brown sphere or spike cones).
  */
 export function createDetailedGuardianLion(
   goldMat: THREE.Material,
@@ -1960,113 +2502,138 @@ export function createDetailedGuardianLion(
   const baseTop = 1.02;
 
   // 2. Sculpted Golden Padma-Pitha Plinth Slab
-  const pad = new THREE.Mesh(new THREE.BoxGeometry(0.80, 0.065, 1.02), bronzeMat);
+  const pad = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.065, 1.08), bronzeMat);
   pad.position.set(0, baseTop + 0.032, 0.02);
   pad.castShadow = true;
-  const padTrim = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.028, 1.06), goldMat);
+  const padTrim = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.028, 1.12), goldMat);
   padTrim.position.set(0, baseTop + 0.068, 0.02);
   lion.add(pad, padTrim);
 
   const lBase = baseTop + 0.082;
 
-  // 3. Continuous Anatomical Seated Feline Spine, Tucked Loin & Broad Ribcage (no inverted cone or frog sac!)
+  // 3. Continuous Anatomical Seated Feline Torso (sacrum -> tucked waist -> deep ribcage -> chest -> neck)
   const bodyGeo = createLoftedSpineGeometry(
     [
-      { center: [0, lBase + 0.11, -0.34], rx: 0.11, rz: 0.09, tiltX: -0.35 },
-      { center: [0, lBase + 0.16, -0.24], rx: 0.175, rz: 0.155, tiltX: -0.45 },
-      { center: [0, lBase + 0.25, -0.13], rx: 0.165, rz: 0.15, tiltX: -0.60 },
-      { center: [0, lBase + 0.36, -0.02], rx: 0.185, rz: 0.175, tiltX: -0.78 },
-      { center: [0, lBase + 0.50, 0.10], rx: 0.22, rz: 0.21, tiltX: -0.92 },
-      { center: [0, lBase + 0.64, 0.19], rx: 0.205, rz: 0.195, tiltX: -1.12 },
-      { center: [0, lBase + 0.77, 0.25], rx: 0.15, rz: 0.15, tiltX: -1.30 },
+      { center: [0, lBase + 0.09, -0.34], rx: 0.105, rz: 0.085, tiltX: -0.25 },
+      { center: [0, lBase + 0.14, -0.26], rx: 0.165, rz: 0.145, tiltX: -0.38 },
+      { center: [0, lBase + 0.21, -0.17], rx: 0.155, rz: 0.145, tiltX: -0.52 },
+      { center: [0, lBase + 0.29, -0.07], rx: 0.162, rz: 0.162, tiltX: -0.68 },
+      { center: [0, lBase + 0.39, 0.03], rx: 0.188, rz: 0.195, tiltX: -0.84 },
+      { center: [0, lBase + 0.50, 0.12], rx: 0.218, rz: 0.220, tiltX: -1.00 },
+      { center: [0, lBase + 0.62, 0.19], rx: 0.205, rz: 0.205, tiltX: -1.16 },
+      { center: [0, lBase + 0.72, 0.24], rx: 0.168, rz: 0.172, tiltX: -1.32 },
+      { center: [0, lBase + 0.80, 0.28], rx: 0.132, rz: 0.135, tiltX: -1.42 },
     ],
-    26,
+    28,
   );
   const torso = new THREE.Mesh(bodyGeo, goldMat);
   torso.castShadow = true;
+  torso.receiveShadow = true;
   lion.add(torso);
 
-  // Subtle sculpted pectoral chest fullness
+  // Muscular Dorsal Spine Ridge & Lumbar Pelvis Saddle
+  const spineRidgeGeo = createFelineLoftGeometry(
+    [
+      { pos: new THREE.Vector3(0, lBase + 0.12, -0.31), rx: 0.075, ry: 0.050 },
+      { pos: new THREE.Vector3(0, lBase + 0.24, -0.17), rx: 0.072, ry: 0.055 },
+      { pos: new THREE.Vector3(0, lBase + 0.40, -0.01), rx: 0.088, ry: 0.065 },
+      { pos: new THREE.Vector3(0, lBase + 0.57, 0.12), rx: 0.115, ry: 0.075 },
+      { pos: new THREE.Vector3(0, lBase + 0.72, 0.21), rx: 0.110, ry: 0.065 },
+    ],
+    16,
+    true,
+  );
+  const spineRidge = new THREE.Mesh(spineRidgeGeo, goldMat);
+  spineRidge.castShadow = true;
+  lion.add(spineRidge);
+
+  // Sculpted Pectoral Chest & Shoulder Blade (Scapula) musculature
   for (const side of [-1, 1]) {
-    const pec = new THREE.Mesh(new THREE.SphereGeometry(0.115, 16, 12), goldMat);
-    pec.scale.set(0.88, 1.25, 0.85);
-    pec.position.set(side * 0.085, lBase + 0.50, 0.195);
+    const pec = new THREE.Mesh(new THREE.SphereGeometry(0.112, 16, 12), goldMat);
+    pec.scale.set(0.86, 1.24, 0.84);
+    pec.position.set(side * 0.084, lBase + 0.51, 0.215);
     pec.castShadow = true;
-    lion.add(pec);
+
+    const latFlank = new THREE.Mesh(new THREE.SphereGeometry(0.105, 14, 12), goldMat);
+    latFlank.scale.set(0.68, 1.32, 0.96);
+    latFlank.position.set(side * 0.145, lBase + 0.40, 0.06);
+    latFlank.rotation.x = -0.62;
+    lion.add(pec, latFlank);
   }
 
-  // 4. Ornate Ceremonial Temple Collar & Hanging Gilded Ghanta Bell
-  const bellCollar = new THREE.Mesh(new THREE.TorusGeometry(0.195, 0.020, 12, 28), bronzeMat);
-  bellCollar.rotation.x = Math.PI / 2 - 0.44;
-  bellCollar.position.set(0, lBase + 0.58, 0.22);
-  const collarBeadGeo = new THREE.SphereGeometry(0.018, 8, 8);
-  for (let b = -3; b <= 3; b++) {
-    const a = b * 0.32;
-    const cBead = new THREE.Mesh(collarBeadGeo, goldMat);
-    cBead.position.set(Math.sin(a) * 0.20, lBase + 0.515 + Math.abs(b) * 0.014, 0.22 + Math.cos(a) * 0.19);
-    lion.add(cBead);
-  }
-  const neckBell = new THREE.Mesh(getDetailedBellBodyGeo(), bronzeMat);
-  neckBell.scale.setScalar(0.20);
-  neckBell.position.set(0, lBase + 0.41, 0.39);
-  lion.add(bellCollar, neckBell);
+  // 4. Lush Sculpted Curved Mane Collar, Cheek Ruff, Chest Bib & Shoulder Cape (bell-free royal chest)
+  const maneCollarGeo = createFelineLoftGeometry(
+    [
+      { pos: new THREE.Vector3(0, lBase + 0.62, 0.16), rx: 0.210, ry: 0.175 },
+      { pos: new THREE.Vector3(0, lBase + 0.72, 0.22), rx: 0.208, ry: 0.188 },
+      { pos: new THREE.Vector3(0, lBase + 0.80, 0.27), rx: 0.178, ry: 0.168 },
+    ],
+    22,
+    true,
+  );
+  const maneCollar = new THREE.Mesh(maneCollarGeo, goldMat);
+  maneCollar.castShadow = true;
+  lion.add(maneCollar);
 
-  // 5. Lush Flowing Tapered Golden Mane Collar & Dorsal Shoulder Cape (smooth seamless back silhouette)
-  const lockGeo = new THREE.ConeGeometry(0.068, 0.28, 12);
-  lockGeo.rotateX(Math.PI / 2);
-  lockGeo.scale(0.88, 0.68, 1.0);
+  const lockGeo = getCurvedManeLockGeo();
 
-  // Tier 1: Face-framing mane ruff curls
+  // Tier 1: Cheek & Crown Framing Curved Locks
   for (let i = 0; i < 16; i++) {
     const a = (i / 16) * Math.PI * 2;
-    const isUnder = Math.cos(a) < -0.55;
-    const lock = new THREE.Mesh(lockGeo, i % 3 === 0 ? bronzeMat : goldMat);
+    const isUnderChin = Math.cos(a) < -0.58;
+    const lock = new THREE.Mesh(lockGeo, i % 4 === 0 ? bronzeMat : goldMat);
+    lock.scale.set(isUnderChin ? 0.78 : 0.92, isUnderChin ? 0.75 : 0.92, isUnderChin ? 0.72 : 0.96);
     lock.position.set(
-      Math.sin(a) * (isUnder ? 0.145 : 0.185),
-      lBase + 0.77 + Math.cos(a) * (isUnder ? 0.155 : 0.175),
-      0.24 - Math.abs(Math.sin(a)) * 0.03,
+      Math.sin(a) * (isUnderChin ? 0.125 : 0.168),
+      lBase + 0.78 + Math.cos(a) * (isUnderChin ? 0.135 : 0.158),
+      0.275 - Math.abs(Math.sin(a)) * 0.025,
     );
     lock.lookAt(
-      Math.sin(a) * 0.38,
-      lBase + 0.64 + Math.cos(a) * 0.30,
-      -0.14,
+      Math.sin(a) * 0.30,
+      lBase + 0.70 + Math.cos(a) * 0.22,
+      -0.12,
     );
     lock.castShadow = true;
     lion.add(lock);
   }
 
-  // Tier 2: Sweeping dorsal nape & shoulder cape locks tapering cleanly into spine
-  for (let i = 0; i < 13; i++) {
-    const a = -Math.PI * 0.72 + (i / 12) * Math.PI * 1.44;
-    const capeLock = new THREE.Mesh(lockGeo, i % 4 === 0 ? bronzeMat : goldMat);
-    capeLock.scale.set(1.05, 0.85, 1.32);
+  // Tier 2: Sweeping Shoulder & Dorsal Nape Cape Locks hugging the upper back
+  for (let i = 0; i < 14; i++) {
+    const a = -Math.PI * 0.76 + (i / 13) * Math.PI * 1.52;
+    const capeLock = new THREE.Mesh(lockGeo, i % 3 === 0 ? bronzeMat : goldMat);
+    capeLock.scale.set(1.04, 0.95, 1.18);
     capeLock.position.set(
-      Math.sin(a) * 0.195,
-      lBase + 0.68 + Math.cos(a) * 0.14,
-      0.13 - Math.cos(a) * 0.06,
+      Math.sin(a) * 0.185,
+      lBase + 0.69 + Math.cos(a) * 0.135,
+      0.16 - Math.cos(a) * 0.045,
     );
     capeLock.lookAt(
-      Math.sin(a) * 0.24,
-      lBase + 0.42 + Math.cos(a) * 0.04,
-      -0.18,
+      Math.sin(a) * 0.21,
+      lBase + 0.45 + Math.cos(a) * 0.04,
+      -0.16,
     );
     capeLock.castShadow = true;
     lion.add(capeLock);
   }
 
-  // Dorsal mane saddle shell smoothing transition from crown across upper back
-  const dorsalMane = new THREE.Mesh(new THREE.SphereGeometry(0.20, 18, 14), bronzeMat);
-  dorsalMane.scale.set(0.95, 1.05, 1.18);
-  dorsalMane.position.set(0, lBase + 0.70, 0.13);
-  lion.add(dorsalMane);
+  // Tier 3: Thick V-shaped Chest & Throat Bib Locks cascading cleanly down the sternum
+  for (let b = -3; b <= 3; b++) {
+    const chestLock = new THREE.Mesh(lockGeo, Math.abs(b) % 2 === 1 ? bronzeMat : goldMat);
+    const ab = Math.abs(b);
+    chestLock.scale.set(0.84 - ab * 0.06, 0.80, 0.84 - ab * 0.08);
+    chestLock.position.set(b * 0.045, lBase + 0.635 - ab * 0.016, 0.325 - ab * 0.018);
+    chestLock.lookAt(b * 0.055, lBase + 0.42, 0.24);
+    chestLock.castShadow = true;
+    lion.add(chestLock);
+  }
 
   const crownCrest = new THREE.Mesh(lockGeo, goldMat);
-  crownCrest.scale.set(1.1, 0.72, 1.05);
-  crownCrest.position.set(0, lBase + 0.91, 0.27);
-  crownCrest.rotation.x = 0.35;
+  crownCrest.scale.set(0.98, 0.78, 0.95);
+  crownCrest.position.set(0, lBase + 0.92, 0.28);
+  crownCrest.lookAt(0, lBase + 0.88, -0.05);
   lion.add(crownCrest);
 
-  // 6. Regal Chiseled Lion Head, Snout, Roaring Mouth & Inlaid Eyes
+  // 5. Regal Chiseled Lion Head, Snout, Roaring Mouth & Inlaid Eyes
   const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.168, 22, 16), goldMat);
   cranium.scale.set(0.96, 0.94, 1.04);
   cranium.position.set(0, lBase + 0.785, 0.305);
@@ -2124,7 +2691,7 @@ export function createDetailedGuardianLion(
   }
   lion.add(cranium, browBridge, snoutBridge, nosePad, mouthCavity, tongue, lowerJaw, chinBeard);
 
-  // 7. Expressive Eyes, Ears, Articulated 2-Segment Forelegs & Sleek Folded Hind Limbs
+  // 6. Expressive Eyes, Ears, Smooth Curve-Sampled Forelegs & Anatomically Folded Hindquarters
   for (const side of [-1, 1]) {
     const earOuter = new THREE.Mesh(new THREE.SphereGeometry(0.046, 12, 10), goldMat);
     earOuter.scale.set(0.88, 1.15, 0.58);
@@ -2145,55 +2712,80 @@ export function createDetailedGuardianLion(
     const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.016, 10, 8), darkInlayMat);
     pupil.position.set(side * 0.073, lBase + 0.789, 0.458);
 
-    // Articulated Foreleg: scapula -> angled humerus/elbow -> tapered forearm -> wrist -> clawed paw
-    const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.095, 14, 12), goldMat);
-    shoulder.scale.set(0.78, 1.25, 0.95);
-    shoulder.position.set(side * 0.165, lBase + 0.49, 0.18);
-    const legCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(side * 0.162, lBase + 0.48, 0.19),
-      new THREE.Vector3(side * 0.174, lBase + 0.34, 0.165),
-      new THREE.Vector3(side * 0.172, lBase + 0.20, 0.235),
-      new THREE.Vector3(side * 0.168, lBase + 0.066, 0.295),
-    ]);
-    const foreLeg = new THREE.Mesh(new THREE.TubeGeometry(legCurve, 16, 0.056, 12, false), goldMat);
+    // Smooth curve-sampled Muscular Foreleg (scapula -> triceps -> elbow -> forearm -> wrist -> paw)
+    const foreLegStations = sampleCurveStations(
+      [
+        new THREE.Vector3(side * 0.155, lBase + 0.52, 0.16),
+        new THREE.Vector3(side * 0.180, lBase + 0.36, 0.15),
+        new THREE.Vector3(side * 0.174, lBase + 0.20, 0.225),
+        new THREE.Vector3(side * 0.168, lBase + 0.065, 0.295),
+        new THREE.Vector3(side * 0.168, lBase + 0.032, 0.355),
+      ],
+      [
+        [0.090, 0.105],
+        [0.074, 0.080],
+        [0.056, 0.058],
+        [0.044, 0.044],
+        [0.062, 0.034],
+      ],
+      18,
+      0.55,
+    );
+    const foreLeg = new THREE.Mesh(createFelineLoftGeometry(foreLegStations, 18, true), goldMat);
     foreLeg.castShadow = true;
 
-    const pawPad = new THREE.Mesh(new THREE.SphereGeometry(0.070, 14, 12), goldMat);
-    pawPad.scale.set(0.95, 0.56, 1.24);
-    pawPad.position.set(side * 0.168, lBase + 0.056, 0.365);
+    const pawPad = new THREE.Mesh(new THREE.SphereGeometry(0.068, 14, 12), goldMat);
+    pawPad.scale.set(0.98, 0.50, 1.25);
+    pawPad.position.set(side * 0.168, lBase + 0.032, 0.365);
     for (let t = -1.5; t <= 1.5; t += 1) {
-      const tx = side * 0.168 + t * 0.030;
-      const toe = new THREE.Mesh(new THREE.CapsuleGeometry(0.016, 0.042, 6, 8), goldMat);
-      toe.rotation.x = Math.PI / 2 - 0.14;
-      toe.position.set(tx, lBase + 0.050, 0.438);
-      const claw = new THREE.Mesh(new THREE.ConeGeometry(0.008, 0.030, 8), bronzeMat);
-      claw.rotation.x = Math.PI / 2 + 0.22;
-      claw.position.set(tx, lBase + 0.038, 0.476);
+      const tx = side * 0.168 + t * 0.029;
+      const toe = new THREE.Mesh(new THREE.CapsuleGeometry(0.016, 0.040, 6, 8), goldMat);
+      toe.rotation.x = Math.PI / 2 - 0.10;
+      toe.position.set(tx, lBase + 0.026, 0.432);
+      const claw = new THREE.Mesh(new THREE.ConeGeometry(0.008, 0.028, 8), bronzeMat);
+      claw.rotation.x = Math.PI / 2 + 0.18;
+      claw.position.set(tx, lBase + 0.018, 0.468);
       lion.add(toe, claw);
     }
 
-    // Sleek Folded Feline Hindquarters hugging the flanks (curved femur + folded tibia + hock -> rear paw)
-    const hindLegCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(side * 0.135, lBase + 0.21, -0.22),
-      new THREE.Vector3(side * 0.178, lBase + 0.24, -0.10),
-      new THREE.Vector3(side * 0.165, lBase + 0.12, -0.24),
-      new THREE.Vector3(side * 0.172, lBase + 0.052, -0.04),
-    ]);
-    const hindLeg = new THREE.Mesh(new THREE.TubeGeometry(hindLegCurve, 16, 0.058, 12, false), goldMat);
+    // Smooth curve-sampled Seated Hindquarters (pelvis -> rounded thigh -> knee -> calf -> grounded hock -> paw)
+    const hindLegStations = sampleCurveStations(
+      [
+        new THREE.Vector3(side * 0.112, lBase + 0.15, -0.26),
+        new THREE.Vector3(side * 0.158, lBase + 0.21, -0.13),
+        new THREE.Vector3(side * 0.168, lBase + 0.19, -0.04),
+        new THREE.Vector3(side * 0.166, lBase + 0.10, -0.15),
+        new THREE.Vector3(side * 0.166, lBase + 0.052, -0.235),
+        new THREE.Vector3(side * 0.170, lBase + 0.036, -0.145),
+        new THREE.Vector3(side * 0.172, lBase + 0.030, -0.032),
+      ],
+      [
+        [0.092, 0.098],
+        [0.082, 0.092],
+        [0.064, 0.072],
+        [0.052, 0.056],
+        [0.044, 0.044],
+        [0.042, 0.034],
+        [0.054, 0.032],
+      ],
+      22,
+      0.55,
+    );
+    const hindLeg = new THREE.Mesh(createFelineLoftGeometry(hindLegStations, 18, true), goldMat);
     hindLeg.castShadow = true;
-    const thighMuscle = new THREE.Mesh(new THREE.SphereGeometry(0.092, 14, 12), goldMat);
-    thighMuscle.scale.set(0.62, 0.92, 1.48);
-    thighMuscle.position.set(side * 0.155, lBase + 0.205, -0.155);
-    thighMuscle.rotation.x = 0.24;
 
     const rearPaw = new THREE.Mesh(new THREE.SphereGeometry(0.054, 12, 10), goldMat);
-    rearPaw.scale.set(0.88, 0.52, 1.28);
-    rearPaw.position.set(side * 0.172, lBase + 0.050, 0.02);
+    rearPaw.scale.set(0.92, 0.48, 1.26);
+    rearPaw.position.set(side * 0.172, lBase + 0.028, 0.005);
     for (let t = -1.5; t <= 1.5; t += 1) {
-      const rToe = new THREE.Mesh(new THREE.CapsuleGeometry(0.012, 0.030, 4, 6), goldMat);
-      rToe.rotation.x = Math.PI / 2 - 0.12;
-      rToe.position.set(side * 0.172 + t * 0.022, lBase + 0.044, 0.08);
-      lion.add(rToe);
+      const rx = side * 0.172 + t * 0.022;
+      const rToe = new THREE.Mesh(new THREE.CapsuleGeometry(0.012, 0.028, 4, 6), goldMat);
+      rToe.rotation.x = Math.PI / 2 - 0.08;
+      rToe.position.set(rx, lBase + 0.022, 0.060);
+      const rClaw = new THREE.Mesh(new THREE.ConeGeometry(0.006, 0.020, 6), bronzeMat);
+      rClaw.rotation.x = Math.PI / 2 + 0.16;
+      rClaw.position.set(rx, lBase + 0.015, 0.086);
+      lion.add(rToe, rClaw);
     }
 
     lion.add(
@@ -2202,28 +2794,83 @@ export function createDetailedGuardianLion(
       brow,
       eyeSocket,
       pupil,
-      shoulder,
       foreLeg,
       pawPad,
       hindLeg,
-      thighMuscle,
       rearPaw,
     );
   }
 
-  // 8. Graceful S-Curved Dorsal Tail Arching Up Over the Back with Bronze Tuft
-  const tailCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0, lBase + 0.11, -0.35),
-    new THREE.Vector3(0.058, lBase + 0.24, -0.42),
-    new THREE.Vector3(0.068, lBase + 0.42, -0.28),
-    new THREE.Vector3(0.025, lBase + 0.49, -0.13),
-  ]);
-  const tail = new THREE.Mesh(new THREE.TubeGeometry(tailCurve, 16, 0.026, 10, false), goldMat);
-  const tailTuft = new THREE.Mesh(lockGeo, bronzeMat);
-  tailTuft.scale.set(0.55, 0.55, 0.72);
-  tailTuft.rotation.x = 0.45;
-  tailTuft.position.set(0.025, lBase + 0.495, -0.11);
-  lion.add(tail, tailTuft);
+  // 7. Smooth 28-Segment CatmullRom Sinuous Lion Tail Sweeping Cleanly Clear of Right Thigh + Aligned Fur Tuft
+  const tailCtrlPts = [
+    new THREE.Vector3(0.0, lBase + 0.145, -0.31),
+    new THREE.Vector3(0.055, lBase + 0.070, -0.42),
+    new THREE.Vector3(0.185, lBase + 0.048, -0.43),
+    new THREE.Vector3(0.285, lBase + 0.065, -0.34),
+    new THREE.Vector3(0.305, lBase + 0.145, -0.22),
+    new THREE.Vector3(0.285, lBase + 0.265, -0.14),
+    new THREE.Vector3(0.245, lBase + 0.370, -0.11),
+    new THREE.Vector3(0.212, lBase + 0.425, -0.155),
+  ];
+  const tailStations = sampleCurveStations(
+    tailCtrlPts,
+    [
+      [0.042, 0.040],
+      [0.032, 0.032],
+      [0.026, 0.026],
+      [0.024, 0.024],
+      [0.021, 0.021],
+      [0.018, 0.018],
+      [0.016, 0.016],
+      [0.014, 0.014],
+    ],
+    28,
+  );
+  const tail = new THREE.Mesh(createFelineLoftGeometry(tailStations, 16, true), goldMat);
+  tail.castShadow = true;
+
+  // Sculpted teardrop lion tail tuft aligned cleanly along tail's final tangent
+  const tailCurve = new THREE.CatmullRomCurve3(tailCtrlPts);
+  const tipPos = tailCurve.getPoint(1);
+  const tipDir = tailCurve.getTangent(1).normalize();
+  const tuftPts = [
+    tipPos.clone().addScaledVector(tipDir, -0.01),
+    tipPos.clone().addScaledVector(tipDir, 0.045),
+    tipPos.clone().addScaledVector(tipDir, 0.095),
+    tipPos.clone().addScaledVector(tipDir, 0.135),
+    tipPos.clone().addScaledVector(tipDir, 0.160),
+  ];
+  const tuftCoreGeo = createFelineLoftGeometry(
+    [
+      { pos: tuftPts[0], rx: 0.015, ry: 0.015 },
+      { pos: tuftPts[1], rx: 0.034, ry: 0.034 },
+      { pos: tuftPts[2], rx: 0.028, ry: 0.028 },
+      { pos: tuftPts[3], rx: 0.014, ry: 0.014 },
+      { pos: tuftPts[4], rx: 0.004, ry: 0.004 },
+    ],
+    14,
+    true,
+  );
+  const tailTuftCore = new THREE.Mesh(tuftCoreGeo, bronzeMat);
+  tailTuftCore.castShadow = true;
+  lion.add(tail, tailTuftCore);
+
+  // Align feathered tuft locks radially around tipDir
+  const tmpUp = Math.abs(tipDir.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
+  const tuftU = new THREE.Vector3().crossVectors(tipDir, tmpUp).normalize();
+  const tuftV = new THREE.Vector3().crossVectors(tipDir, tuftU).normalize();
+  for (let i = 0; i < 6; i++) {
+    const ta = (i / 6) * Math.PI * 2;
+    const radialOffset = new THREE.Vector3()
+      .addScaledVector(tuftU, Math.cos(ta))
+      .addScaledVector(tuftV, Math.sin(ta));
+    const tLock = new THREE.Mesh(lockGeo, i % 2 === 0 ? bronzeMat : goldMat);
+    tLock.scale.set(0.30, 0.30, 0.38);
+    tLock.position.copy(tuftPts[1]).addScaledVector(radialOffset, 0.016);
+    const lookTarget = tuftPts[4].clone().addScaledVector(radialOffset, 0.018);
+    tLock.lookAt(lookTarget);
+    lion.add(tLock);
+  }
 
   return lion;
 }
@@ -2486,7 +3133,8 @@ export function createChowkMonumentalDeepastambha(
   }
 
   const nicheArchGeo = createCuspedArchSpandrelGeo(0.74, 0.38, 0.46, 0.30, 0.06);
-  const nicheLotusGeo = getSculptedLotusPetalGeo();
+  const nicheRosetteGeo = new THREE.TorusGeometry(0.065, 0.016, 8, 20);
+  const nicheKalashGeo = getDetailedGajurKalashGeo();
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * Math.PI * 2;
     const nGroup = new THREE.Group();
@@ -2497,29 +3145,31 @@ export function createChowkMonumentalDeepastambha(
     nBack.position.z = -0.005;
     const nArch = new THREE.Mesh(nicheArchGeo, marbleMat);
     nArch.position.set(0, -0.18, 0.015);
-    const nSill = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.045, 0.075), bronzeMat);
-    nSill.position.set(0, -0.19, 0.025);
-    const nBoss = new THREE.Mesh(nicheLotusGeo, goldMat);
-    nBoss.scale.set(0.85, 0.85, 0.85);
-    nBoss.position.set(0, -0.12, 0.02);
-    nGroup.add(nBack, nArch, nSill, nBoss);
+    const nSill = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.048, 0.085), marbleMat);
+    nSill.position.set(0, -0.20, 0.028);
+    const nRosette = new THREE.Mesh(nicheRosetteGeo, goldMat);
+    nRosette.position.set(0, -0.02, 0.016);
+    const nKalash = new THREE.Mesh(nicheKalashGeo, goldMat);
+    nKalash.scale.setScalar(0.11);
+    nKalash.position.set(0, -0.175, 0.035);
+    nGroup.add(nBack, nArch, nSill, nRosette, nKalash);
     g.add(nGroup);
   }
 
-  // Stepped overhanging Kapota cornice + octagonal carved stone seat (no oversized flat cyan slab!)
-  const kapota = new THREE.Mesh(new THREE.BoxGeometry(1.28, 0.08, 1.28), marbleMat);
+  // Stepped overhanging Kapota cornice + octagonal carved stone seat (strictly inside square inlay -> zero corner clipping!)
+  const kapota = new THREE.Mesh(new THREE.BoxGeometry(1.44, 0.08, 1.44), marbleMat);
   kapota.position.y = 0.86;
-  const kapotaInlay = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.045, 1.18), tealMat);
-  kapotaInlay.position.y = 0.915;
-  const seatCap = new THREE.Mesh(new THREE.CylinderGeometry(0.64, 0.72, 0.08, 8), plinthStoneMat);
+  const kapotaInlay = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.045, 1.36), tealMat);
+  kapotaInlay.position.y = 0.9225;
+  const seatCap = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.67, 0.075, 8), plinthStoneMat);
   seatCap.rotation.y = Math.PI / 8;
-  seatCap.position.y = 0.97;
+  seatCap.position.y = 0.9825;
 
-  // 16-petal bronze Padma-Pitha ring cradling the Deepastambha foot
-  const padmaSeat = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.62, 0.06, 24), bronzeMat);
-  padmaSeat.position.y = 1.035;
+  // 32-segment bronze Padma-Pitha ring cradling the Deepastambha foot flush
+  const padmaSeat = new THREE.Mesh(new THREE.CylinderGeometry(0.61, 0.64, 0.055, 32), bronzeMat);
+  padmaSeat.position.y = 1.0475;
   const stambha = createDetailedDeepastambha(goldMat, bronzeMat, flameMat, 1.72);
-  stambha.position.y = 1.06;
+  stambha.position.y = 1.075;
 
   g.add(base1, baseMold, neckBand, jangha, kapota, kapotaInlay, seatCap, padmaSeat, stambha);
   return g;
@@ -2585,6 +3235,7 @@ export function createChowkHitiFountain(
     const hp = new THREE.Mesh(hitiPetalGeo, marbleMat);
     hp.scale.set(1.2, 1.3, 1.2);
     hp.position.set(Math.sin(a) * 0.44, 0.76, Math.cos(a) * 0.44);
+    hp.rotation.order = 'YXZ';
     hp.rotation.y = a;
     hp.rotation.x = -0.42;
     g.add(hp);
@@ -2593,14 +3244,11 @@ export function createChowkHitiFountain(
   const finial = createDetailedGajurSpire(goldMat, bronzeMat, 0.72, 0.74);
   finial.position.y = 1.44;
 
-  // 4 Curved Bronze Makara Gargoyle Spouts + arching glistening water jets
-  const makaraJetMat = new THREE.MeshPhysicalMaterial({
-    color: 0xa4ecf6,
-    roughness: 0.06,
-    metalness: 0.05,
-    transparent: true,
-    opacity: 0.55,
-    transmission: 0.5,
+  // 4 Curved Bronze Makara Gargoyle Spouts + animated glistening GLSL water jets
+  const makaraJetMat = createAnimatedWaterStreamMaterial(SACRED_FLAME_UNIFORM_TIME, {
+    speed: 3.2,
+    opacity: 0.80,
+    tint: 0x9cebf7,
   });
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * Math.PI * 2 + Math.PI / 4;

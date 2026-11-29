@@ -831,14 +831,17 @@ test('buildThaiMarbleSanctuary separates gold lotus capitals from white marble c
 });
 
 import {
+  computeGeometrySignedVolume,
+  createChowkMonumentalDeepastambha,
   createDetailedChowkLanternPost,
+  createDetailedDeepastambha,
   createDetailedGuardianLion,
   createDetailedSanctumAltarpiece,
   createHangingBrassAkashdeep,
 } from './janakiMandirCraft';
 import { createJanakiMandir } from './janakiMandir';
 
-test('createDetailedGuardianLion builds continuous lofted feline spine, tucked hind legs, and smooth gold details', () => {
+test('createDetailedGuardianLion builds outward-wound lofted feline spine, closed limbs, curved mane, and sinuous tail', () => {
   const goldMat = new THREE.MeshStandardMaterial({ color: 0xe6b446 });
   const bronzeMat = new THREE.MeshStandardMaterial({ color: 0x8b5a2b });
   const darkMat = new THREE.MeshStandardMaterial({ color: 0x1c1410 });
@@ -849,6 +852,9 @@ test('createDetailedGuardianLion builds continuous lofted feline spine, tucked h
   let meshCount = 0;
   let totalVerts = 0;
   let cylinderCount = 0;
+  let tubeCount = 0;
+  let latheCount = 0;
+  let loftedCount = 0;
   lion.traverse((obj) => {
     if ((obj as THREE.Mesh).isMesh) {
       const m = obj as THREE.Mesh;
@@ -856,13 +862,76 @@ test('createDetailedGuardianLion builds continuous lofted feline spine, tucked h
       totalVerts += m.geometry.getAttribute('position').count;
       assertFiniteGeometry(m.geometry, m.name || 'GuardianLionMesh', 3);
       if (m.geometry.type === 'CylinderGeometry') cylinderCount++;
+      if (m.geometry.type === 'TubeGeometry') tubeCount++;
+      if (m.geometry.type === 'LatheGeometry') latheCount++;
+      if (m.geometry.type === 'BufferGeometry') {
+        loftedCount++;
+        const vol = computeGeometrySignedVolume(m.geometry);
+        assert.ok(vol > 0, `Custom lofted lion mesh must have positive outward signed volume, got ${vol}`);
+      }
     }
   });
   const bb = new THREE.Box3().setFromObject(lion);
-  assert.ok(meshCount >= 65, `Expected high-detail lion anatomy (>=65 meshes), got ${meshCount}`);
+  assert.ok(meshCount >= 60, `Expected high-detail lion anatomy (>=60 meshes), got ${meshCount}`);
   assert.ok(totalVerts >= 6000, `Expected richly lofted lion geometry (>=6000 verts), got ${totalVerts}`);
   assert.equal(cylinderCount, 0, 'Lion torso must use continuous lofted feline spine rather than inverted jar CylinderGeometry');
+  assert.equal(tubeCount, 0, 'Lion limbs and tail must use closed-cap lofts rather than open-ended TubeGeometry');
+  assert.equal(latheCount, 0, 'Lion collar bell LatheGeometry must be removed');
+  assert.ok(loftedCount >= 40, `Expected closed organic lofts for torso, limbs, tail & curved mane locks (>=40), got ${loftedCount}`);
   assert.ok(bb.min.y >= -0.01 && bb.max.y >= 1.95, `Lion sits grounded on pedestal up to ~2.0m, got [${bb.min.y.toFixed(2)}, ${bb.max.y.toFixed(2)}]`);
+});
+
+test('createChowkMonumentalDeepastambha aligns YXZ lotus petals cleanly outside brass base and keeps octagonal seat inside square inlay', () => {
+  const mat = new THREE.MeshStandardMaterial({ color: 0xd4a342 });
+  const deepa = createDetailedDeepastambha(mat, mat, mat, 1.0);
+  let extrudePetals = 0;
+  deepa.traverse((obj) => {
+    if ((obj as THREE.Mesh).isMesh) {
+      const m = obj as THREE.Mesh;
+      if (m.geometry.type === 'ExtrudeGeometry' && Math.abs(m.rotation.x) > 0.01) {
+        extrudePetals++;
+        assert.equal(m.rotation.order, 'YXZ', 'Radial lotus petals must use YXZ Euler order to tilt radially without burying');
+      }
+    }
+  });
+  assert.ok(extrudePetals >= 40, `Expected sculpted radial lotus petals (>=40), got ${extrudePetals}`);
+
+  const tower = createChowkMonumentalDeepastambha(mat, mat, mat, mat, mat, mat);
+  const found: { tealInlayBox?: THREE.Box3; seatMesh?: THREE.Mesh } = {};
+  tower.updateMatrixWorld(true);
+  tower.traverse((obj) => {
+    if ((obj as THREE.Mesh).isMesh && obj.parent === tower) {
+      const m = obj as THREE.Mesh;
+      if (m.geometry.type === 'BoxGeometry') {
+        const b = new THREE.Box3().setFromObject(m);
+        if (b.min.y > 0.89 && b.max.y < 0.96) found.tealInlayBox = b;
+      }
+      if (m.geometry.type === 'CylinderGeometry') {
+        const b = new THREE.Box3().setFromObject(m);
+        if (b.min.y >= 0.94 && b.max.y <= 1.03) found.seatMesh = m;
+      }
+    }
+  });
+  assert.ok(found.tealInlayBox && found.seatMesh, 'Expected kapotaInlay and octagonal seatCap on pedestal crown');
+  const seatPos = found.seatMesh.geometry.getAttribute('position');
+  const v = new THREE.Vector3();
+  let seatMinY = Infinity;
+  let seatMaxAbsX = 0;
+  let seatMaxAbsZ = 0;
+  for (let i = 0; i < seatPos.count; i++) {
+    v.fromBufferAttribute(seatPos, i).applyMatrix4(found.seatMesh.matrixWorld);
+    seatMinY = Math.min(seatMinY, v.y);
+    seatMaxAbsX = Math.max(seatMaxAbsX, Math.abs(v.x));
+    seatMaxAbsZ = Math.max(seatMaxAbsZ, Math.abs(v.z));
+  }
+  assert.ok(
+    seatMinY >= found.tealInlayBox.max.y - 0.002,
+    `Octagonal seatCap must sit cleanly on top of teal inlay without Y overlap (${seatMinY} vs ${found.tealInlayBox.max.y})`,
+  );
+  assert.ok(
+    seatMaxAbsX < found.tealInlayBox.max.x && seatMaxAbsZ < found.tealInlayBox.max.z,
+    `Octagonal seatCap vertices must stay strictly inside square kapotaInlay bounds (${seatMaxAbsX.toFixed(3)}, ${seatMaxAbsZ.toFixed(3)} < ${found.tealInlayBox.max.x.toFixed(3)})`,
+  );
 });
 
 test('createDetailedSanctumAltarpiece builds carved Ram-Janaki bronze murtis & Prabhavali arch without flat orange halo disc', () => {
@@ -890,14 +959,14 @@ test('createDetailedSanctumAltarpiece builds carved Ram-Janaki bronze murtis & P
       assertFiniteGeometry(m.geometry, m.name || 'SanctumAltarMesh', 3);
       if (m.geometry.type === 'PlaneGeometry') planeCount++;
       if (m.geometry.type === 'LatheGeometry') latheCount++;
-      if (m.geometry.type === 'SphereGeometry' && m.scale.z < 0.5) lotusPetalMeshes++;
+      if (m.geometry.type === 'ExtrudeGeometry') lotusPetalMeshes++;
     }
   });
   assert.equal(planeCount, 0, 'Sanctum altarpiece must NOT render a flat circular orange PlaneGeometry haloDisc');
   assert.ok(meshCount >= 140, `Expected intricate Ram-Janaki murtis, Prabhavali, Chhatra & Sukundas (>=140 meshes), got ${meshCount}`);
   assert.ok(totalVerts >= 18000, `Expected detailed carved bronze geometry (>=18000 verts), got ${totalVerts}`);
   assert.ok(latheCount >= 14, `Expected fluted dhoti/saree/crown/kalash/chhatra LatheGeometry parts (>=14), got ${latheCount}`);
-  assert.ok(lotusPetalMeshes >= 30, `Expected double-tier carved lotus Padmapitha petals (>=30), got ${lotusPetalMeshes}`);
+  assert.ok(lotusPetalMeshes >= 48, `Expected sculpted ExtrudeGeometry double-tier lotus Padmapitha & Siraschakra petals (>=48), got ${lotusPetalMeshes}`);
 });
 
 test('createHangingBrassAkashdeep and createDetailedChowkLanternPost join canopies solidly with amber glass & volumetric flame', () => {
@@ -998,6 +1067,79 @@ test('createJanakiMandir builds non-clipping Torana lintels, hollow Charbagh soi
       assert.ok(ix <= 0.002 || iz <= 0.002, `Expected zero corner overlap between courtyard curbs ${i} & ${j}`);
     }
   }
+
+  // Verify Pakhala animated tap water shader streams & splash ripples
+  let pakhalaStreamShaders = 0;
+  let pakhalaRipples = 0;
+  built.group.traverse((obj) => {
+    if ((obj as THREE.Mesh).isMesh) {
+      const m = obj as THREE.Mesh;
+      if (m.name === 'PakhalaWaterStream' && (m.material as THREE.ShaderMaterial).isShaderMaterial) {
+        assert.equal(m.userData.noMerge, true, 'Animated Pakhala water stream must opt out of static mesh merging');
+        pakhalaStreamShaders++;
+      }
+      if (m.name === 'PakhalaSplashRipple') {
+        assert.equal(m.userData.noMerge, true, 'Animated Pakhala splash ripple must opt out of static mesh merging');
+        pakhalaRipples++;
+      }
+    }
+  });
+  assert.equal(pakhalaStreamShaders, 3, 'Expected 3 animated GLSL water streams on Pakhala 3-tap Hiti wall');
+  assert.equal(pakhalaRipples, 9, 'Expected 9 staggered concentric splash ripples across 3 Pakhala taps');
+
+  // Verify Corner Ashta-Mangala Prayer-Wheel Shrines have clean arch opening clearance around drum & finial
+  let cornerShrineCount = 0;
+  built.group.traverse((obj) => {
+    if (obj.name === 'JanakiCornerPrayerShrine') {
+      cornerShrineCount++;
+      const shrineOrigin = new THREE.Vector3();
+      obj.getWorldPosition(shrineOrigin);
+      let wheelMaxR = 0;
+      let wheelMinY = Infinity;
+      let wheelTopY = -Infinity;
+      obj.traverse((child) => {
+        if (child.userData.noMerge && child.type === 'Group') {
+          const wb = new THREE.Box3().setFromObject(child);
+          wheelMaxR = Math.max(
+            wb.max.x - shrineOrigin.x,
+            shrineOrigin.x - wb.min.x,
+            wb.max.z - shrineOrigin.z,
+            shrineOrigin.z - wb.min.z,
+          );
+          wheelMinY = wb.min.y;
+          wheelTopY = wb.max.y;
+        }
+      });
+      assert.ok(wheelMaxR > 0.20 && wheelMaxR <= 0.28, `Corner prayer drum radius must leave >=20cm side clearance in 0.96m arch, got ${wheelMaxR.toFixed(3)}`);
+      assert.ok(wheelMinY >= 0.70, `Corner prayer drum base (${wheelMinY.toFixed(2)}m) must clear octagonal plinth top (0.53m)`);
+      assert.ok(wheelTopY > 1.65 && wheelTopY <= 1.85, `Corner prayer finial (${wheelTopY.toFixed(2)}m) must clear 2.18m arch soffit cleanly`);
+    }
+  });
+  assert.equal(cornerShrineCount, 4, 'Expected 4 Corner Ashta-Mangala Prayer-Wheel Shrines');
+
+  // Verify Pati Hanging Akashdeep lantern glass & canopy have zero beam/tundal intersection
+  const patiAkash = built.group.getObjectByName('JanakiPatiAkashdeep');
+  assert.ok(patiAkash, 'Expected JanakiPatiAkashdeep hanging lantern in Pati');
+  const akashGlass = patiAkash!.children.find((c) => {
+    const m = c as THREE.Mesh;
+    return m.isMesh && m.geometry.type === 'CylinderGeometry' && (m.material as THREE.Material).transparent;
+  }) as THREE.Mesh | undefined;
+  assert.ok(akashGlass, 'Expected transparent amber glass cylinder on JanakiPatiAkashdeep');
+  const glassBox = new THREE.Box3().setFromObject(akashGlass!).expandByScalar(-0.005);
+  const patiGroup = patiAkash!.parent!;
+  let intersectingStrutCount = 0;
+  patiGroup.traverse((obj) => {
+    const m = obj as THREE.Mesh;
+    if (!m.isMesh || !m.geometry || m.userData.isMergedBatch) return;
+    let cur: THREE.Object3D | null = m;
+    while (cur) {
+      if (cur === patiAkash) return;
+      cur = cur.parent;
+    }
+    const mb = new THREE.Box3().setFromObject(m);
+    if (mb.intersectsBox(glassBox)) intersectingStrutCount++;
+  });
+  assert.equal(intersectingStrutCount, 0, 'JanakiPatiAkashdeep glass must never be pierced by Pati Tundal struts or rafters');
 });
 
 
