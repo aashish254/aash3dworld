@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createRealisticDiyoFireRig } from './janakiMandirCraft';
 import { createTaperedLimbGeometry } from './mayaDeviSculptureGeo';
 
 const _m4 = new THREE.Matrix4();
@@ -193,8 +194,6 @@ export function buildDetailedSanctuaryWallLantern(mats: {
     depthWrite: false,
     side: THREE.FrontSide,
   });
-
-  const flameCoreMat = new THREE.MeshBasicMaterial({ color: 0xfff8de });
 
   // A. Carved Brass & Bronze Wall Medallion Backplate (mounted flush at z = 0)
   const backplatePts = [
@@ -436,16 +435,14 @@ export function buildDetailedSanctuaryWallLantern(mats: {
   topSmokeBell.position.y = 0.118;
   cage.add(diyoCup, burnerNozzle, hurricane, topSmokeBell);
 
-  const flameGroup = new THREE.Group();
+  const flameGroup = createRealisticDiyoFireRig({
+    includeGheeBowlRadius: 0.032,
+    includeWick: true,
+    flameRadius: 0.020,
+    flameHeight: 0.072,
+    haloScale: 0.72,
+  });
   flameGroup.position.set(0, -0.066, 0);
-  const flameOuter = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.064, 10), mats.flameGlowMat);
-  flameOuter.position.y = 0.032;
-  flameOuter.renderOrder = 4;
-  const flameCore = new THREE.Mesh(new THREE.SphereGeometry(0.013, 8, 8), flameCoreMat);
-  flameCore.scale.set(0.85, 1.38, 0.85);
-  flameCore.position.y = 0.019;
-  flameCore.renderOrder = 4;
-  flameGroup.add(flameOuter, flameCore);
   cage.add(flameGroup);
 
   // 7. Tiered Flared Hexagonal Pagoda Canopy Roof + 6 Anchored Hanging Corner Bells + Gajur Suspension Ring

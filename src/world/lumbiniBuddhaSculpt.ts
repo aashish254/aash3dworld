@@ -9,6 +9,17 @@ import {
   createCarvedLotusPetalGeometry,
   createTaperedLimbGeometry,
 } from './mayaDeviSculptureGeo';
+import {
+  REFLECTIVE_WATER_ENV_UNIFORMS,
+  applyRealisticWaterShader,
+} from './waterShader';
+import {
+  createRealisticDiyoFireRig,
+  getFlameBodyShaderMat,
+  getFlameCoreShaderMat,
+  getFlameWispShaderMat,
+  getRealisticMoltenGheeMat,
+} from './janakiMandirCraft';
 
 const _m4 = new THREE.Matrix4();
 const _v3 = new THREE.Vector3();
@@ -976,18 +987,36 @@ export function createMonumentalSeatedBuddha(
 
   // Optional flickering bronze butter lamps along the front offering sill
   if (withLamps) {
-    const lampStemGeo = new THREE.CylinderGeometry(0.032, 0.055, 0.14, 10);
-    const lampCupGeo = new THREE.CylinderGeometry(0.08, 0.035, 0.05, 12);
-    const lampFlameGeo = new THREE.ConeGeometry(0.03, 0.11, 8);
+    const lampPedGeo = new THREE.LatheGeometry(
+      [
+        new THREE.Vector2(0.0, 0.0),
+        new THREE.Vector2(0.062, 0.0),
+        new THREE.Vector2(0.048, 0.016),
+        new THREE.Vector2(0.022, 0.045),
+        new THREE.Vector2(0.028, 0.085),
+        new THREE.Vector2(0.018, 0.115),
+        new THREE.Vector2(0.056, 0.145),
+        new THREE.Vector2(0.088, 0.180),
+        new THREE.Vector2(0.078, 0.184),
+        new THREE.Vector2(0.060, 0.156),
+        new THREE.Vector2(0.0, 0.148),
+      ],
+      18,
+    );
     for (const lx of [-1.42, -0.86, -0.3, 0.3, 0.86, 1.42]) {
       const lz = 2.06 - Math.abs(lx) * 0.22;
-      const stem = new THREE.Mesh(lampStemGeo, mats.bronzeMat);
-      stem.position.set(lx, 0.41, lz);
-      const cup = new THREE.Mesh(lampCupGeo, mats.goldMat);
-      cup.position.set(lx, 0.50, lz);
-      const flame = new THREE.Mesh(lampFlameGeo, mats.flameMat);
-      flame.position.set(lx, 0.57, lz);
-      monument.add(stem, cup, flame);
+      const cup = new THREE.Mesh(lampPedGeo, mats.goldMat);
+      cup.position.set(lx, 0.34, lz);
+      cup.castShadow = true;
+      const fireRig = createRealisticDiyoFireRig({
+        includeGheeBowlRadius: 0.074,
+        includeWick: true,
+        flameRadius: 0.023,
+        flameHeight: 0.098,
+        haloScale: 0.92,
+      });
+      fireRig.position.set(lx, 0.506, lz);
+      monument.add(cup, fireRig);
     }
   }
 
@@ -2740,16 +2769,23 @@ export function createMonumentalBabyBuddhaMonument(
     emissiveIntensity: 0.06,
   });
 
-  const deepPoolWaterMat = new THREE.MeshPhysicalMaterial({
-    color: 0x162b30,
+  const deepPoolWaterMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
     normalMap: extraTextures?.waterNormal ?? null,
-    normalScale: new THREE.Vector2(0.18, 0.18),
-    roughness: 0.08,
-    metalness: 0.14,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.06,
+    normalScale: new THREE.Vector2(0.24, 0.24),
+    roughness: 0.14,
+    metalness: 0.08,
     transparent: true,
-    opacity: 0.92,
+    opacity: 0.94,
+  });
+  applyRealisticWaterShader(deepPoolWaterMat, REFLECTIVE_WATER_ENV_UNIFORMS.uWaterTime, {
+    mode: 'pond',
+    shape: 'circle',
+    innerRadius: 0.64,
+    maxRadius: 2.86,
+    flowSpeed: 1.35,
+    deepTint: 0x09353c,
+    shallowTint: 0x1d6864,
   });
 
   const botanicalLotusTex = createBotanicalLotusTextures();
@@ -2907,15 +2943,7 @@ export function createMonumentalBabyBuddhaMonument(
     emissive: 0xff5a12,
     emissiveIntensity: 0.85,
   });
-  const lampGheeMat = new THREE.MeshPhysicalMaterial({
-    color: 0xf7b030,
-    roughness: 0.14,
-    metalness: 0.04,
-    clearcoat: 0.94,
-    clearcoatRoughness: 0.10,
-    emissive: 0xff8814,
-    emissiveIntensity: 0.68,
-  });
+  const lampGheeMat = getRealisticMoltenGheeMat();
 
   const makeTeardropFlameGeo = (maxR: number, height: number, yOffset = 0): THREE.BufferGeometry => {
     const pts = [
@@ -2928,13 +2956,22 @@ export function createMonumentalBabyBuddhaMonument(
       new THREE.Vector2(maxR * 0.12, height * 0.93),
       new THREE.Vector2(0.0, height),
     ];
-    const g = new THREE.LatheGeometry(pts, 16);
+    const g = new THREE.LatheGeometry(pts, 18);
     if (yOffset !== 0) g.translate(0, yOffset, 0);
     return g;
   };
 
-  const outerFlameGeo = makeTeardropFlameGeo(0.026, 0.088, 0.002);
-  const innerFlameGeo = makeTeardropFlameGeo(0.015, 0.056, 0.004);
+  // Match normalized unit dimensions expected by getFlameBodyShaderMat / getFlameCoreShaderMat
+  const unitFlameGeo = makeTeardropFlameGeo(0.58, 1.48, 0);
+  const wispPlaneParts: THREE.BufferGeometry[] = [];
+  for (let wi = 0; wi < 3; wi++) {
+    const wp = new THREE.PlaneGeometry(0.068, 0.095, 3, 6).toNonIndexed();
+    wp.translate(0, 0.048, 0);
+    wp.rotateY((wi / 3) * Math.PI);
+    wispPlaneParts.push(wp);
+  }
+  const flameWispGeo = mergeGeometries(wispPlaneParts, false)!;
+  wispPlaneParts.forEach((p) => p.dispose());
   const wickEmberGeo = new THREE.SphereGeometry(0.0055, 8, 6);
   wickEmberGeo.translate(0, 0.006, 0);
 
@@ -2968,17 +3005,11 @@ export function createMonumentalBabyBuddhaMonument(
   const haloSphereGeo = mergeGeometries(glowQuadParts, false)!;
   glowQuadParts.forEach((p) => p.dispose());
 
-  const outerFlameMat = new THREE.MeshBasicMaterial({
-    color: 0xff8c14,
-    transparent: true,
-    opacity: 0.62,
-    depthWrite: false,
-  });
-  const innerFlameMat = new THREE.MeshBasicMaterial({
-    color: 0xfffce6,
-  });
+  const outerFlameMat = getFlameBodyShaderMat();
+  const innerFlameMat = getFlameCoreShaderMat();
+  const wispFlameMat = getFlameWispShaderMat();
   const wickEmberMat = new THREE.MeshBasicMaterial({
-    color: 0xffcc48,
+    color: 0xff7b1c,
   });
 
   const butterLamps: Array<{
@@ -3016,8 +3047,16 @@ export function createMonumentalBabyBuddhaMonument(
     flameGroup.userData.noMerge = true;
 
     const emberBead = new THREE.Mesh(wickEmberGeo, wickEmberMat);
-    const outerFl = new THREE.Mesh(outerFlameGeo, outerFlameMat);
-    const innerFl = new THREE.Mesh(innerFlameGeo, innerFlameMat);
+    const outerFl = new THREE.Mesh(unitFlameGeo, outerFlameMat);
+    outerFl.scale.set(0.028 / 0.58, 0.095 / 1.48, 0.028 / 0.58);
+    outerFl.position.y = 0.002;
+    outerFl.renderOrder = 4;
+    const innerFl = new THREE.Mesh(unitFlameGeo, innerFlameMat);
+    innerFl.scale.set(0.017 / 0.58, 0.062 / 1.48, 0.017 / 0.58);
+    innerFl.position.y = 0.004;
+    innerFl.renderOrder = 5;
+    const wispFl = new THREE.Mesh(flameWispGeo, wispFlameMat);
+    wispFl.renderOrder = 5;
     const haloMat = new THREE.MeshBasicMaterial({
       map: glowTex,
       color: 0xffb840,
@@ -3028,7 +3067,7 @@ export function createMonumentalBabyBuddhaMonument(
       side: THREE.DoubleSide,
     });
     const haloMesh = new THREE.Mesh(haloSphereGeo, haloMat);
-    flameGroup.add(emberBead, outerFl, innerFl, haloMesh);
+    flameGroup.add(emberBead, outerFl, innerFl, wispFl, haloMesh);
 
     root.add(p, lampBody, ghee, wick, flameGroup);
     butterLamps.push({
@@ -3064,7 +3103,9 @@ export function createMonumentalBabyBuddhaMonument(
     new THREE.Vector2(0.165, 0.108),
     new THREE.Vector2(0.0, 0.112),
   ];
-  const brazierPedestalGeo = new THREE.LatheGeometry(brPedPts, 8);
+  const brazierPedestalGeo = new THREE.LatheGeometry(brPedPts, 24);
+  const brazierPedTrimGeo = new THREE.TorusGeometry(0.162, 0.009, 8, 24);
+  brazierPedTrimGeo.rotateX(Math.PI / 2);
   const brazierParts: THREE.BufferGeometry[] = [];
   const brazierBowlPts = [
     new THREE.Vector2(0.0, 0.0),
@@ -3137,12 +3178,14 @@ export function createMonumentalBabyBuddhaMonument(
 
     const ped = new THREE.Mesh(brazierPedestalGeo, craftMats.basaltMat);
     ped.castShadow = true;
+    const pedTrim = new THREE.Mesh(brazierPedTrimGeo, mats.bronzeMat);
+    pedTrim.position.y = 0.104;
     const bowl = new THREE.Mesh(brazierBowlGeo, mats.bronzeMat);
     bowl.position.y = 0.102;
     bowl.castShadow = true;
     const ash = new THREE.Mesh(ashBedGeo, ashBedMat);
     ash.position.y = 0.214;
-    brazier.add(ped, bowl, ash);
+    brazier.add(ped, pedTrim, bowl, ash);
 
     for (let e = 0; e < 4; e++) {
       const ea = e * 1.57 + 0.4;
@@ -3168,20 +3211,13 @@ export function createMonumentalBabyBuddhaMonument(
     root.add(brazier);
   }
 
-  const poolDisc = new THREE.Mesh(new THREE.CircleGeometry(2.84, 48), deepPoolWaterMat);
-  poolDisc.rotation.x = -Math.PI / 2;
+  const poolGeo = new THREE.RingGeometry(0.62, 2.86, 64, 18);
+  poolGeo.rotateX(-Math.PI / 2);
+  const poolDisc = new THREE.Mesh(poolGeo, deepPoolWaterMat);
   poolDisc.position.y = 0.382;
   poolDisc.receiveShadow = true;
   poolDisc.userData.nonCollidable = true;
   root.add(poolDisc);
-
-  for (const rRing of [1.18, 1.98]) {
-    const rip = new THREE.Mesh(new THREE.TorusGeometry(rRing, 0.012, 6, 48), mats.bronzeMat);
-    rip.rotation.x = Math.PI / 2;
-    rip.position.y = 0.388;
-    rip.userData.nonCollidable = true;
-    root.add(rip);
-  }
 
   // =========================================================================
   // B. WOVEN SAYAPATRI MARIGOLD GARLANDS & FLOATING SACRED LOTUS BLOOMS
@@ -3285,6 +3321,55 @@ export function createMonumentalBabyBuddhaMonument(
   }
   if (lotBloomInst.instanceColor) lotBloomInst.instanceColor.needsUpdate = true;
   root.add(padInst, lotBloomInst, lotPodInst);
+
+  // Additional floating lotus buds & loose pink petals gently drifting on the water
+  const poolBudGeo = new THREE.LatheGeometry(
+    [
+      new THREE.Vector2(0.0, 0.0),
+      new THREE.Vector2(0.022, 0.018),
+      new THREE.Vector2(0.036, 0.052),
+      new THREE.Vector2(0.026, 0.095),
+      new THREE.Vector2(0.008, 0.125),
+      new THREE.Vector2(0.0, 0.135),
+    ],
+    14,
+  );
+  const poolBudInst = new THREE.InstancedMesh(poolBudGeo, lotusPetalPinkMat, 12);
+  poolBudInst.userData.nonCollidable = true;
+  for (let b = 0; b < 12; b++) {
+    const ba = ((b + 0.72) / 12) * Math.PI * 2;
+    const br = b % 2 === 0 ? 1.38 : 2.18;
+    _v3.set(Math.sin(ba) * br, 0.385, Math.cos(ba) * br);
+    _q.setFromEuler(_e.set(Math.sin(b * 2.1) * 0.12, ba, Math.cos(b * 1.7) * 0.12));
+    _s.setScalar(0.86 + (b % 3) * 0.14);
+    _m4.compose(_v3, _q, _s);
+    poolBudInst.setMatrixAt(b, _m4);
+    _cTmp.setHex(b % 2 === 0 ? 0xfad2df : 0xf6a8c0);
+    poolBudInst.setColorAt(b, _cTmp);
+  }
+  poolBudInst.instanceMatrix.needsUpdate = true;
+  if (poolBudInst.instanceColor) poolBudInst.instanceColor.needsUpdate = true;
+  poolBudInst.computeBoundingSphere();
+
+  const loosePetalGeo = createRoundedSpoonLotusPetalGeo(0.024, 0.048, 0.006);
+  loosePetalGeo.rotateX(Math.PI / 2 - 0.12);
+  const loosePetalInst = new THREE.InstancedMesh(loosePetalGeo, lotusPetalPinkMat, 32);
+  loosePetalInst.userData.nonCollidable = true;
+  for (let p = 0; p < 32; p++) {
+    const pa = (p / 32) * Math.PI * 2 + Math.sin(p * 3.1) * 0.16;
+    const pr = 1.24 + ((p * 37) % 13) * 0.095;
+    _v3.set(Math.sin(pa) * pr, 0.386, Math.cos(pa) * pr);
+    _q.setFromEuler(_e.set(0, p * 2.399, 0));
+    _s.setScalar(0.75 + (p % 4) * 0.12);
+    _m4.compose(_v3, _q, _s);
+    loosePetalInst.setMatrixAt(p, _m4);
+    _cTmp.setHex(p % 3 === 0 ? 0xffeef4 : 0xf7b9ce);
+    loosePetalInst.setColorAt(p, _cTmp);
+  }
+  loosePetalInst.instanceMatrix.needsUpdate = true;
+  if (loosePetalInst.instanceColor) loosePetalInst.instanceColor.needsUpdate = true;
+  loosePetalInst.computeBoundingSphere();
+  root.add(poolBudInst, loosePetalInst);
 
   // =========================================================================
   // C. REALISTIC BOTANICAL CIRCULAR SHRUB BORDER & PLANTER CURB (r = 3.18..3.60)

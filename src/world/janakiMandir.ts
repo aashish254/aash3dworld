@@ -27,6 +27,7 @@ import {
   getDetailedKumbhaUrnGeo,
   getDetailedParterreFinialGeo,
   getDetailedPrayerWheelCapGeo,
+  updateSacredFlameTime,
 } from './janakiMandirCraft';
 
 const _m4 = new THREE.Matrix4();
@@ -430,6 +431,7 @@ export function createJanakiMandir(
   waterShaderController.userData.noMerge = true;
   waterShaderController.userData.onFlickerUpdate = (elapsed: number) => {
     waterUTime.value = elapsed;
+    updateSacredFlameTime(elapsed);
   };
   animatedNodes.push(waterShaderController);
   const chautaraFoliageMat = new THREE.MeshStandardMaterial({

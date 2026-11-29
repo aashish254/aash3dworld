@@ -2896,4 +2896,52 @@ test('Peace Canal reflective water parity, flush lawn-to-coping ground level, an
   assert.ok(Math.abs(px - -358.0) <= 0.5, `Expected unobstructed Maitri Peace Bridge crossing to x=-358, stopped at x=${px.toFixed(2)}`);
 });
 
+test('createAmbientWorldBirds anchors Lumbini perches on real Bodhi/Torana/Thai structures and animates all flying birds continuously', async () => {
+  const { createAmbientWorldBirds } = await import('./janakiMandirBirds');
+  const { isInsideMayaDeviBirdExclusion } = await import('./worldLogic');
+  const { group, controller } = createAmbientWorldBirds();
+
+  // Check t=0 vs t=2.5 positions of every bird child
+  const snap = (t: number) => {
+    controller.userData.onFlickerUpdate(t);
+    return group.children.map((c) => c.position.clone());
+  };
+  const posAt0 = snap(0);
+  const posAt2 = snap(2.5);
+
+  const lumbiniAnchors: Array<[number, number, number]> = [
+    [-312.2, 112.5, 5.5], // Bodhi Tree canopy radius
+    [-280.0, 147.8, 5.5], // South Torana
+    [-245.0, 74.0, 6.2],  // Royal Thai Sanctuary roof fascia rim (half-span 5.06m)
+  ];
+
+  let movingCount = 0;
+  let staticInLumbini = 0;
+  for (let i = 0; i < posAt0.length; i++) {
+    const p0 = posAt0[i];
+    const p2 = posAt2[i];
+    const moved = p0.distanceTo(p2);
+    if (moved > 0.05) {
+      movingCount++;
+    } else if (p0.x <= -215 && p0.x >= -345 && p0.z >= 50 && p0.z <= 170) {
+      staticInLumbini++;
+      const onRealStructure = lumbiniAnchors.some(
+        ([ax, az, r]) => Math.hypot(p0.x - ax, p0.z - az) <= r,
+      );
+      assert.ok(
+        onRealStructure,
+        `Static perched Lumbini bird at (${p0.x.toFixed(2)}, ${p0.y.toFixed(2)}, ${p0.z.toFixed(2)}) must sit on Bodhi/Torana/Thai structure, not sky void`,
+      );
+      assert.equal(
+        isInsideMayaDeviBirdExclusion(p0.x, p0.y, p0.z),
+        false,
+        'Perched bird must never lie inside Maya Devi sanctuary exclusion zone',
+      );
+    }
+  }
+  assert.ok(movingCount >= 20, `Expected >=20 actively flying birds across Nepal Valley, got ${movingCount}`);
+  assert.equal(staticInLumbini, 4, 'Expected exact 4 Lumbini perched birds anchored to real structures');
+});
+
+
 

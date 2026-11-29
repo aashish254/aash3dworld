@@ -3,7 +3,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   createDetailedBrassSukundaDiyo,
   createDetailedGajurSpire,
+  createRealisticDiyoFireRig,
   createRectangularHipRoofGeometry,
+  updateSacredFlameTime,
 } from './janakiMandirCraft';
 import {
   BuddhaMaterials,
@@ -484,6 +486,11 @@ export function buildAuthenticAshokaPillar(
       const count = cloned.getAttribute('position').count;
       cloned.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(count * 2), 2));
     }
+    for (const attrName of Object.keys(cloned.attributes)) {
+      if (attrName !== 'position' && attrName !== 'normal' && attrName !== 'uv') {
+        cloned.deleteAttribute(attrName);
+      }
+    }
     bucket.push(cloned);
   };
 
@@ -510,28 +517,100 @@ export function buildAuthenticAshokaPillar(
   innerCurb.receiveShadow = true;
   g.add(brickBase, brickTrim, stoneDeck, innerCurb);
 
-  // 4 small brass offering lotus bowls at inner curb corners
-  const bowlGeo = new THREE.LatheGeometry(
+  // 4 sculpted lotus-embossed brass offering bowls seated cleanly on corner stone pedestals outside pedLower
+  const bowlParts: THREE.BufferGeometry[] = [];
+  const bowlLathe = new THREE.LatheGeometry(
     [
       new THREE.Vector2(0.0, 0.0),
-      new THREE.Vector2(0.055, 0.0),
-      new THREE.Vector2(0.038, 0.032),
-      new THREE.Vector2(0.085, 0.072),
-      new THREE.Vector2(0.092, 0.095),
-      new THREE.Vector2(0.075, 0.095),
-      new THREE.Vector2(0.060, 0.068),
-      new THREE.Vector2(0.0, 0.062),
+      new THREE.Vector2(0.068, 0.0),
+      new THREE.Vector2(0.064, 0.012),
+      new THREE.Vector2(0.040, 0.026),
+      new THREE.Vector2(0.032, 0.044),
+      new THREE.Vector2(0.052, 0.062),
+      new THREE.Vector2(0.104, 0.092),
+      new THREE.Vector2(0.118, 0.118),
+      new THREE.Vector2(0.110, 0.128),
+      new THREE.Vector2(0.094, 0.122),
+      new THREE.Vector2(0.082, 0.094),
+      new THREE.Vector2(0.0, 0.086),
     ],
-    14,
-  );
-  for (const bx of [-0.94, 0.94]) {
-    for (const bz of [-0.94, 0.94]) {
-      const bowl = new THREE.Mesh(bowlGeo, brassMat);
-      bowl.position.set(bx, 0.57, bz);
-      bowl.castShadow = true;
-      g.add(bowl);
+    36,
+  ).toNonIndexed();
+  bowlParts.push(bowlLathe);
+  const bowlRimBead = new THREE.TorusGeometry(0.112, 0.0085, 10, 36).toNonIndexed();
+  bowlRimBead.rotateX(Math.PI / 2);
+  bowlRimBead.translate(0, 0.122, 0);
+  bowlParts.push(bowlRimBead);
+  const bowlEmbossedPetal = createRoundedSpoonLotusPetalGeo(0.028, 0.052, 0.008);
+  for (let bp = 0; bp < 12; bp++) {
+    const ba = (bp / 12) * Math.PI * 2;
+    const petal = bowlEmbossedPetal.clone().toNonIndexed();
+    petal.rotateX(0.72);
+    petal.rotateY(ba);
+    petal.translate(Math.sin(ba) * 0.066, 0.072, Math.cos(ba) * 0.066);
+    bowlParts.push(petal);
+  }
+  bowlEmbossedPetal.dispose();
+  for (const part of bowlParts) {
+    if (!part.getAttribute('normal')) part.computeVertexNormals();
+    if (!part.getAttribute('uv')) {
+      const c = part.getAttribute('position').count;
+      part.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(c * 2), 2));
+    }
+    for (const attrName of Object.keys(part.attributes)) {
+      if (attrName !== 'position' && attrName !== 'normal' && attrName !== 'uv') {
+        part.deleteAttribute(attrName);
+      }
     }
   }
+  const bowlGeo = mergeGeometries(bowlParts, false)!;
+  bowlParts.forEach((p) => p.dispose());
+
+  const offeringPedBaseGeo = new THREE.BoxGeometry(0.26, 0.055, 0.26);
+  const offeringPedPadGeo = new THREE.CylinderGeometry(0.095, 0.112, 0.025, 24);
+  const ashokaFlames: THREE.Group[] = [];
+
+  for (const bx of [-1.35, 1.35]) {
+    for (const bz of [-1.35, 1.35]) {
+      const pedBase = new THREE.Mesh(offeringPedBaseGeo, stoneMat);
+      pedBase.position.set(bx, 0.505, bz);
+      pedBase.castShadow = true;
+      pedBase.receiveShadow = true;
+
+      const pedPad = new THREE.Mesh(offeringPedPadGeo, stoneMat);
+      pedPad.position.set(bx, 0.545, bz);
+      pedPad.castShadow = true;
+
+      const bowl = new THREE.Mesh(bowlGeo, brassMat);
+      bowl.position.set(bx, 0.556, bz);
+      bowl.castShadow = true;
+      bowl.receiveShadow = true;
+
+      const fireRig = createRealisticDiyoFireRig({
+        includeGheeBowlRadius: 0.083,
+        includeWick: true,
+        flameRadius: 0.024,
+        flameHeight: 0.098,
+        haloScale: 1.05,
+        wickLeanZ: (bx * bz > 0 ? 1 : -1) * 0.06,
+      });
+      fireRig.name = `AshokaOfferingFire_${bx > 0 ? 'E' : 'W'}_${bz > 0 ? 'S' : 'N'}`;
+      fireRig.position.set(bx, 0.654, bz);
+      ashokaFlames.push(fireRig);
+
+      g.add(pedBase, pedPad, bowl, fireRig);
+    }
+  }
+
+  const flameAnimNode = new THREE.Object3D();
+  flameAnimNode.name = 'AshokaOfferingFlamesController';
+  flameAnimNode.userData.noMerge = true;
+  flameAnimNode.userData.onFlickerUpdate = (elapsed: number) => {
+    updateSacredFlameTime(elapsed);
+  };
+  g.add(flameAnimNode);
+  g.userData.flameAnimNode = flameAnimNode;
+  g.userData.offeringFlames = ashokaFlames;
 
   // Turned brass Kalash urn finials & carved fence corner posts
   const fenceUrnGeo = new THREE.LatheGeometry(
@@ -991,86 +1070,193 @@ export function buildAuthenticAshokaPillar(
   // 7. Four Sculpted Mauryan Lions + Grand 24-Spoke Dharmachakra Crown (y = 6.47 .. 8.15)
   // -------------------------------------------------------------------------
   const lionCorePillar = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.26, 0.36, 0.62, 16),
+    new THREE.CylinderGeometry(0.25, 0.35, 0.62, 24),
     stoneMat,
   );
   lionCorePillar.position.y = 6.78;
   lionCorePillar.castShadow = true;
   g.add(lionCorePillar);
 
-  const lionHaunchGeo = new THREE.SphereGeometry(0.17, 10, 10);
-  const lionChestGeo = new THREE.SphereGeometry(0.18, 12, 10);
-  const lionManeGeo = new THREE.TorusGeometry(0.16, 0.055, 8, 14);
-  const lionHeadGeo = new THREE.SphereGeometry(0.135, 12, 10);
-  const lionMuzzleGeo = new THREE.BoxGeometry(0.12, 0.095, 0.13);
-  const lionEarGeo = new THREE.SphereGeometry(0.038, 7, 7);
-  const lionLegGeo = new THREE.CylinderGeometry(0.052, 0.046, 0.44, 8);
-  const lionPawGeo = new THREE.SphereGeometry(0.056, 8, 8);
-  const lionCollarGeo = new THREE.TorusGeometry(0.135, 0.018, 8, 16);
+  // Build detailed Mauryan Lion sub-geometries (zero blocky boxes; smooth sculpted anatomical forms)
+  const abacusTopY = 6.47;
+  const lionHaunchGeo = new THREE.SphereGeometry(0.165, 18, 14);
+  const lionChestGeo = new THREE.SphereGeometry(0.185, 20, 16);
+  const lionNeckGeo = new THREE.SphereGeometry(0.135, 16, 12);
+  const lionHeadGeo = new THREE.SphereGeometry(0.132, 20, 16);
+  const lionCheekGeo = new THREE.SphereGeometry(0.052, 12, 10);
+  const lionBrowGeo = new THREE.SphereGeometry(0.034, 12, 10);
+  const lionEyeGeo = new THREE.SphereGeometry(0.021, 10, 10);
+  const lionWhiskerPadGeo = new THREE.SphereGeometry(0.044, 14, 12);
+  const lionNoseTipGeo = new THREE.SphereGeometry(0.026, 12, 10);
+  const lionChinGeo = new THREE.SphereGeometry(0.038, 12, 10);
+  const lionEarGeo = new THREE.SphereGeometry(0.038, 12, 10);
+  const lionShoulderGeo = new THREE.SphereGeometry(0.066, 14, 12);
+  const lionPawGeo = new THREE.SphereGeometry(0.055, 14, 10);
+  const lionToeGeo = new THREE.SphereGeometry(0.017, 8, 8);
+  const lionTailTuftGeo = new THREE.SphereGeometry(0.032, 10, 8);
+  const lionRuffCurlGeo = createRoundedSpoonLotusPetalGeo(0.038, 0.072, 0.022);
+  const lionManeLockGeo = createRoundedSpoonLotusPetalGeo(0.044, 0.098, 0.024);
+
+  const lionNoseBridgeGeo = createTaperedLimbGeometry(
+    new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0.708, 0.518),
+      new THREE.Vector3(0, 0.692, 0.562),
+      new THREE.Vector3(0, 0.674, 0.594),
+    ]),
+    (t) => 0.034 - 0.008 * t,
+    10,
+    10,
+  );
+  const lionLowerJawGeo = createTaperedLimbGeometry(
+    new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0.618, 0.495),
+      new THREE.Vector3(0, 0.602, 0.542),
+      new THREE.Vector3(0, 0.598, 0.578),
+    ]),
+    (t) => 0.044 - 0.012 * t,
+    10,
+    10,
+  );
+  const lionLeftForelegGeo = createTaperedLimbGeometry(
+    new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.104, 0.42, 0.39),
+      new THREE.Vector3(-0.108, 0.24, 0.405),
+      new THREE.Vector3(-0.098, 0.055, 0.455),
+    ]),
+    (t) => 0.058 - 0.014 * t,
+    12,
+    12,
+  );
+  const lionRightForelegGeo = createTaperedLimbGeometry(
+    new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.104, 0.42, 0.39),
+      new THREE.Vector3(0.108, 0.24, 0.405),
+      new THREE.Vector3(0.098, 0.055, 0.455),
+    ]),
+    (t) => 0.058 - 0.014 * t,
+    12,
+    12,
+  );
+  const lionTailGeo = createTaperedLimbGeometry(
+    new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.02, 0.16, 0.16),
+      new THREE.Vector3(0.15, 0.13, 0.20),
+      new THREE.Vector3(0.18, 0.07, 0.29),
+      new THREE.Vector3(0.145, 0.032, 0.37),
+    ]),
+    (t) => 0.026 * (1 - 0.32 * t),
+    12,
+    8,
+  );
+  const lionCollarGeo = new THREE.TorusGeometry(0.126, 0.015, 12, 24);
+
+  const appendLionPart = (
+    bucket: THREE.BufferGeometry[],
+    geo: THREE.BufferGeometry,
+    la: number,
+    lx: number,
+    ly: number,
+    lz: number,
+    rx = 0,
+    ry = 0,
+    rz = 0,
+    sx = 1,
+    sy = 1,
+    sz = 1,
+  ) => {
+    const sinA = Math.sin(la);
+    const cosA = Math.cos(la);
+    const wx = lx * cosA + lz * sinA;
+    const wz = -lx * sinA + lz * cosA;
+    const wy = abacusTopY + ly;
+    appendPart(bucket, geo, wx, wy, wz, rx, la + ry, rz, sx, sy, sz);
+  };
 
   for (let li = 0; li < 4; li++) {
     const la = (li / 4) * Math.PI * 2;
-    const sinA = Math.sin(la);
-    const cosA = Math.cos(la);
-    const rightX = cosA;
-    const rightZ = -sinA;
 
-    // Haunches & regal chest facing outward along (sinA, cosA)
-    appendPart(stoneOrnamentParts, lionHaunchGeo, sinA * 0.24, 6.66, cosA * 0.24, 0, la, 0, 1.0, 1.15, 1.05);
-    appendPart(stoneOrnamentParts, lionChestGeo, sinA * 0.36, 6.86, cosA * 0.36, 0, la, 0, 1.0, 1.18, 1.02);
-    // Layered royal mane ruff + head + muzzle + ears
-    appendPart(stoneOrnamentParts, lionManeGeo, sinA * 0.38, 7.04, cosA * 0.38, 0.28, la, 0);
-    appendPart(stoneOrnamentParts, lionHeadGeo, sinA * 0.44, 7.12, cosA * 0.44, 0, la, 0, 0.96, 1.02, 1.08);
-    appendPart(stoneOrnamentParts, lionMuzzleGeo, sinA * 0.56, 7.08, cosA * 0.56, 0, la, 0);
-    appendPart(
-      stoneOrnamentParts,
-      lionEarGeo,
-      sinA * 0.42 + rightX * 0.11,
-      7.23,
-      cosA * 0.42 + rightZ * 0.11,
-    );
-    appendPart(
-      stoneOrnamentParts,
-      lionEarGeo,
-      sinA * 0.42 - rightX * 0.11,
-      7.23,
-      cosA * 0.42 - rightZ * 0.11,
-    );
-    // Twin vertical forelegs & paws seated cleanly on the Abacus top (y = 6.47)
+    // Anatomical Haunches, Broad Ribcage Chest & Neck
+    appendLionPart(stoneOrnamentParts, lionHaunchGeo, la, 0, 0.20, 0.22, 0, 0, 0, 0.96, 1.16, 1.06);
+    appendLionPart(stoneOrnamentParts, lionChestGeo, la, 0, 0.42, 0.34, 0, 0, 0, 0.98, 1.18, 1.04);
+    appendLionPart(stoneOrnamentParts, lionNeckGeo, la, 0, 0.56, 0.38, 0, 0, 0, 0.96, 1.02, 0.98);
+
+    // Sculpted Cranium, Zygomatic Cheeks, Brow Ridges & Eyes
+    appendLionPart(stoneOrnamentParts, lionHeadGeo, la, 0, 0.68, 0.43, 0, 0, 0, 0.94, 1.00, 1.08);
+    appendLionPart(stoneOrnamentParts, lionNoseBridgeGeo, la, 0, 0, 0);
+    appendLionPart(stoneOrnamentParts, lionNoseTipGeo, la, 0, 0.672, 0.602, 0, 0, 0, 1.28, 0.84, 0.92);
+    appendLionPart(stoneOrnamentParts, lionLowerJawGeo, la, 0, 0, 0);
+    appendLionPart(stoneOrnamentParts, lionChinGeo, la, 0, 0.594, 0.576, 0, 0, 0, 1.12, 0.72, 1.20);
+
     for (const side of [-1, 1]) {
-      appendPart(
-        stoneOrnamentParts,
-        lionLegGeo,
-        sinA * 0.43 + rightX * side * 0.095,
-        6.70,
-        cosA * 0.43 + rightZ * side * 0.095,
-      );
-      appendPart(
-        stoneOrnamentParts,
-        lionPawGeo,
-        sinA * 0.48 + rightX * side * 0.095,
-        6.50,
-        cosA * 0.48 + rightZ * side * 0.095,
-        0,
-        la,
-        0,
-        1.0,
-        0.72,
-        1.35,
-      );
+      appendLionPart(stoneOrnamentParts, lionCheekGeo, la, side * 0.086, 0.642, 0.478, 0, 0, 0, 0.86, 0.88, 1.14);
+      appendLionPart(stoneOrnamentParts, lionBrowGeo, la, side * 0.050, 0.724, 0.524, 0.18, 0, -side * 0.25, 1.35, 0.58, 0.95);
+      appendLionPart(stoneOrnamentParts, lionEyeGeo, la, side * 0.050, 0.696, 0.528, 0, 0, 0, 1.10, 0.82, 0.86);
+      appendLionPart(stoneOrnamentParts, lionWhiskerPadGeo, la, side * 0.036, 0.640, 0.566, 0, side * 0.18, 0, 1.04, 0.86, 1.24);
+      appendLionPart(stoneOrnamentParts, lionEarGeo, la, side * 0.104, 0.792, 0.412, -0.15, 0, -side * 0.22, 0.84, 1.26, 0.54);
     }
-    // Delicate antique-gold royal neck collar
-    appendPart(brassOrnamentParts, lionCollarGeo, sinA * 0.39, 6.97, cosA * 0.39, Math.PI / 2 - 0.22, la, 0);
+
+    // Two-tier Sculpted Mauryan Curled Mane (swept overlapping shoulder locks + sculpted facial ruff locks)
+    for (let m = 0; m < 15; m++) {
+      const mArc = -0.82 * Math.PI + (m / 14) * 1.64 * Math.PI;
+      const mx = Math.sin(mArc) * 0.132;
+      const my = 0.625 + Math.cos(mArc) * 0.132;
+      const mz = 0.352 - Math.abs(Math.sin(mArc)) * 0.024;
+      appendLionPart(stoneOrnamentParts, lionManeLockGeo, la, mx, my, mz, -0.96, Math.sin(mArc) * 0.24, -mArc * 0.86, 1.04, 1.0, 1.0);
+    }
+    for (let r = 0; r < 14; r++) {
+      const rArc = -0.78 * Math.PI + (r / 13) * 1.56 * Math.PI;
+      const rxp = Math.sin(rArc) * 0.118;
+      const ryp = 0.674 + Math.cos(rArc) * 0.118;
+      appendLionPart(stoneOrnamentParts, lionRuffCurlGeo, la, rxp, ryp, 0.432, -0.62, Math.sin(rArc) * 0.18, -rArc * 0.88, 1.02, 1.0, 1.0);
+    }
+
+    // Muscular Shoulders, Tapered Forelegs & 4-Toed Paws Seated Cleanly on Abacus
+    appendLionPart(stoneOrnamentParts, lionLeftForelegGeo, la, 0, 0, 0);
+    appendLionPart(stoneOrnamentParts, lionRightForelegGeo, la, 0, 0, 0);
+    for (const side of [-1, 1]) {
+      const px = side * 0.102;
+      appendLionPart(stoneOrnamentParts, lionShoulderGeo, la, px, 0.43, 0.39, 0, 0, 0, 0.92, 1.15, 0.96);
+      appendLionPart(stoneOrnamentParts, lionPawGeo, la, side * 0.096, 0.032, 0.495, 0, 0, 0, 1.05, 0.56, 1.32);
+      for (const toeOff of [-0.028, -0.009, 0.009, 0.028]) {
+        appendLionPart(stoneOrnamentParts, lionToeGeo, la, side * 0.096 + toeOff, 0.022, 0.552, 0, 0, 0, 0.88, 0.78, 1.42);
+      }
+    }
+
+    // Sweeping S-Curved Tail & Tuft
+    appendLionPart(stoneOrnamentParts, lionTailGeo, la, 0, 0, 0);
+    appendLionPart(stoneOrnamentParts, lionTailTuftGeo, la, 0.145, 0.030, 0.388, 0, 0, 0, 0.95, 0.78, 1.35);
+
+    // Delicate antique-gold royal neck collar fitted snugly to the chest/neck
+    appendLionPart(brassOrnamentParts, lionCollarGeo, la, 0, 0.535, 0.365, Math.PI / 2 - 0.24, 0, 0);
   }
-  lionHaunchGeo.dispose();
-  lionChestGeo.dispose();
-  lionManeGeo.dispose();
-  lionHeadGeo.dispose();
-  lionMuzzleGeo.dispose();
-  lionEarGeo.dispose();
-  lionLegGeo.dispose();
-  lionPawGeo.dispose();
-  lionCollarGeo.dispose();
+
+  for (const dGeo of [
+    lionHaunchGeo,
+    lionChestGeo,
+    lionNeckGeo,
+    lionHeadGeo,
+    lionCheekGeo,
+    lionBrowGeo,
+    lionEyeGeo,
+    lionWhiskerPadGeo,
+    lionNoseTipGeo,
+    lionChinGeo,
+    lionEarGeo,
+    lionShoulderGeo,
+    lionPawGeo,
+    lionToeGeo,
+    lionTailTuftGeo,
+    lionRuffCurlGeo,
+    lionManeLockGeo,
+    lionNoseBridgeGeo,
+    lionLowerJawGeo,
+    lionLeftForelegGeo,
+    lionRightForelegGeo,
+    lionTailGeo,
+    lionCollarGeo,
+  ]) {
+    dGeo.dispose();
+  }
 
   // Grand 24-Spoke Golden Dharmachakra Wheel seated on a turned lotus hub atop the 4 lions
   const chakraBaseHub = new THREE.Mesh(
@@ -1246,36 +1432,262 @@ export function buildThaiMarbleSanctuary(
 ): { group: THREE.Group; light: THREE.PointLight } {
   const g = new THREE.Group();
 
-  // Wide white marble base terrace (8.8m x 8.8m) + stepped front ceremonial stairs (+Z)
+  // 1. Wide Carved White Marble Plinth & Terrace Deck (bright white marble floor + outer gold rim frame)
   const base1 = new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.38, 8.8), whiteMarbleMat);
   base1.position.y = 0.19;
   base1.castShadow = true;
   base1.receiveShadow = true;
+  g.add(base1);
+
+  // Corner marble plinth dado piers & lower coping frame around base1
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const cornerPier = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.42, 0.72), whiteMarbleMat);
+      cornerPier.position.set(sx * 4.10, 0.21, sz * 4.10);
+      cornerPier.castShadow = true;
+      cornerPier.receiveShadow = true;
+      const cornerGoldCap = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.045, 0.76), goldMat);
+      cornerGoldCap.position.set(sx * 4.10, 0.43, sz * 4.10);
+      g.add(cornerPier, cornerGoldCap);
+    }
+  }
+  for (const sz of [-4.38, 4.38]) {
+    const coping = new THREE.Mesh(new THREE.BoxGeometry(8.92, 0.075, 0.14), whiteMarbleMat);
+    coping.position.set(0, 0.365, sz);
+    g.add(coping);
+  }
+  for (const sx of [-4.38, 4.38]) {
+    const coping = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.075, 8.64), whiteMarbleMat);
+    coping.position.set(sx, 0.365, 0);
+    g.add(coping);
+  }
+
   const base2 = new THREE.Mesh(new THREE.BoxGeometry(7.7, 0.36, 7.7), whiteMarbleMat);
   base2.position.y = 0.56;
   base2.castShadow = true;
   base2.receiveShadow = true;
-  const baseTrim = new THREE.Mesh(new THREE.BoxGeometry(7.82, 0.07, 7.82), goldMat);
-  baseTrim.position.y = 0.715;
-  g.add(base1, base2, baseTrim);
+  g.add(base2);
 
-  // Front marble entry steps (+Z) flanked by gilded Thai stair rails
-  for (let st = 0; st < 3; st++) {
-    const step = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.24, 0.56), whiteMarbleMat);
-    step.position.set(0, 0.12 + st * 0.22, 4.78 - st * 0.44);
-    step.receiveShadow = true;
-    g.add(step);
+  // Outer perimeter gold edge molding ONLY (never a solid plate covering the marble floor!)
+  for (const sz of [-3.86, 3.86]) {
+    const rim = new THREE.Mesh(new THREE.BoxGeometry(7.84, 0.068, 0.11), goldMat);
+    rim.position.set(0, 0.716, sz);
+    g.add(rim);
   }
-  for (const sx of [-1.86, 1.86]) {
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.54, 1.38), whiteMarbleMat);
-    rail.position.set(sx, 0.48, 4.34);
-    rail.rotation.x = 0.36;
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), goldMat);
-    cap.position.set(sx, 0.62, 5.02);
-    g.add(rail, cap);
+  for (const sx of [-3.86, 3.86]) {
+    const rim = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.068, 7.64), goldMat);
+    rim.position.set(sx, 0.716, 0);
+    g.add(rim);
   }
 
-  // Tall Thai marble colonnade (shafts y=0.74..6.16 -> 5.42m tall) clearing Buddha crown & halo cleanly!
+  // Luminous upper white marble terrace deck + inlaid royal crimson-and-gold ceremonial sanctuary carpet
+  const terraceDeck = new THREE.Mesh(new THREE.BoxGeometry(7.58, 0.032, 7.58), whiteMarbleMat);
+  terraceDeck.position.y = 0.744;
+  terraceDeck.receiveShadow = true;
+  g.add(terraceDeck);
+
+  const sanctuaryCarpet = new THREE.Mesh(new THREE.BoxGeometry(2.88, 0.016, 2.88), crimsonMat);
+  sanctuaryCarpet.position.set(0, 0.766, 0);
+  sanctuaryCarpet.receiveShadow = true;
+  g.add(sanctuaryCarpet);
+  for (const sz of [-1.45, 1.45]) {
+    const cTrim = new THREE.Mesh(new THREE.BoxGeometry(2.96, 0.018, 0.055), goldMat);
+    cTrim.position.set(0, 0.767, sz);
+    g.add(cTrim);
+  }
+  for (const sx of [-1.45, 1.45]) {
+    const cTrim = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.018, 2.84), goldMat);
+    cTrim.position.set(sx, 0.767, 0);
+    g.add(cTrim);
+  }
+  // Ceremonial crimson runner leading cleanly from front steps onto the sanctuary carpet
+  const hallRunner = new THREE.Mesh(new THREE.BoxGeometry(1.30, 0.015, 2.40), crimsonMat);
+  hallRunner.position.set(0, 0.766, 2.65);
+  hallRunner.receiveShadow = true;
+  g.add(hallRunner);
+  for (const sx of [-0.67, 0.67]) {
+    const pipe = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.017, 2.40), goldMat);
+    pipe.position.set(sx, 0.767, 2.65);
+    g.add(pipe);
+  }
+
+  // 2. Detailed Ceremonial Front Marble Stairway (+Z): Chandrasila Apron, Bullnose Steps & Carved Balustrades
+  const chandrasila = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.74, 1.82, 0.042, 24, 1, false, -Math.PI * 0.5, Math.PI),
+    whiteMarbleMat,
+  );
+  chandrasila.position.set(0, 0.021, 5.18);
+  chandrasila.receiveShadow = true;
+  const chandrasilaRim = new THREE.Mesh(new THREE.TorusGeometry(1.74, 0.024, 8, 24, Math.PI), goldMat);
+  chandrasilaRim.rotation.x = Math.PI / 2;
+  chandrasilaRim.position.set(0, 0.034, 5.18);
+  const chandrasilaLotus = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.86, 0.90, 0.018, 16, 1, false, -Math.PI * 0.5, Math.PI),
+    crimsonMat,
+  );
+  chandrasilaLotus.position.set(0, 0.044, 5.18);
+  g.add(chandrasila, chandrasilaRim, chandrasilaLotus);
+
+  // 4 carved marble steps with bullnose treads, gold riser reveals, and central crimson runner
+  const stepWidth = 3.40;
+  for (let st = 0; st < 4; st++) {
+    const riserH = 0.19;
+    const stepTop = (st + 1) * riserH;
+    const sz = 4.98 - st * 0.39;
+    const body = new THREE.Mesh(new THREE.BoxGeometry(stepWidth, riserH - 0.035, 0.44), whiteMarbleMat);
+    body.position.set(0, stepTop - riserH * 0.5 - 0.015, sz);
+    body.castShadow = true;
+    body.receiveShadow = true;
+
+    const tread = new THREE.Mesh(new THREE.BoxGeometry(stepWidth + 0.08, 0.046, 0.49), whiteMarbleMat);
+    tread.position.set(0, stepTop - 0.023, sz + 0.015);
+    tread.castShadow = true;
+    tread.receiveShadow = true;
+
+    const bullnose = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.023, 0.023, stepWidth + 0.08, 10),
+      whiteMarbleMat,
+    );
+    bullnose.rotation.z = Math.PI / 2;
+    bullnose.position.set(0, stepTop - 0.023, sz + 0.26);
+
+    const riserGold = new THREE.Mesh(new THREE.BoxGeometry(stepWidth + 0.02, 0.022, 0.024), goldMat);
+    riserGold.position.set(0, stepTop - 0.056, sz + 0.228);
+
+    const stepRunner = new THREE.Mesh(new THREE.BoxGeometry(1.30, 0.014, 0.45), crimsonMat);
+    stepRunner.position.set(0, stepTop + 0.004, sz + 0.015);
+    stepRunner.receiveShadow = true;
+
+    const brassRod = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 1.38, 8), goldMat);
+    brassRod.rotation.z = Math.PI / 2;
+    brassRod.position.set(0, stepTop + 0.010, sz - 0.19);
+
+    g.add(body, tread, bullnose, riserGold, stepRunner, brassRod);
+    for (const px of [-0.67, 0.67]) {
+      const pipe = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.016, 0.45), goldMat);
+      pipe.position.set(px, stepTop + 0.005, sz + 0.015);
+      g.add(pipe);
+    }
+  }
+
+  // Sculpted Thai lotus-bud newel finial profile (replaces bare sphere!)
+  const lotusBudFinialGeo = new THREE.LatheGeometry(
+    [
+      new THREE.Vector2(0.0, 0.0),
+      new THREE.Vector2(0.145, 0.0),
+      new THREE.Vector2(0.145, 0.032),
+      new THREE.Vector2(0.105, 0.055),
+      new THREE.Vector2(0.132, 0.115),
+      new THREE.Vector2(0.118, 0.185),
+      new THREE.Vector2(0.072, 0.235),
+      new THREE.Vector2(0.090, 0.265),
+      new THREE.Vector2(0.044, 0.315),
+      new THREE.Vector2(0.016, 0.385),
+      new THREE.Vector2(0.0, 0.425),
+    ],
+    18,
+  );
+  const balusterGeo = new THREE.LatheGeometry(
+    [
+      new THREE.Vector2(0.0, 0.0),
+      new THREE.Vector2(0.075, 0.0),
+      new THREE.Vector2(0.075, 0.045),
+      new THREE.Vector2(0.042, 0.09),
+      new THREE.Vector2(0.068, 0.19),
+      new THREE.Vector2(0.046, 0.30),
+      new THREE.Vector2(0.064, 0.37),
+      new THREE.Vector2(0.078, 0.41),
+      new THREE.Vector2(0.0, 0.41),
+    ],
+    14,
+  );
+
+  // Carved flanking stepped balustrade cheek-walls, turned balusters, and lotus-bud newel piers
+  for (const sx of [-1.88, 1.88]) {
+    // Lower & upper chamfered marble newel piers
+    for (const [pz, pBaseY, pH] of [
+      [5.20, 0.0, 0.72],
+      [3.70, 0.74, 0.68],
+    ] as Array<[number, number, number]>) {
+      const pFoot = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.12, 0.42), whiteMarbleMat);
+      pFoot.position.set(sx, pBaseY + 0.06, pz);
+      const pShaft = new THREE.Mesh(new THREE.BoxGeometry(0.30, pH - 0.18, 0.30), whiteMarbleMat);
+      pShaft.position.set(sx, pBaseY + 0.12 + (pH - 0.18) * 0.5, pz);
+      pShaft.castShadow = true;
+      const pGoldNeck = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.036, 0.33), goldMat);
+      pGoldNeck.position.set(sx, pBaseY + pH - 0.07, pz);
+      const pCap = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.068, 0.38), whiteMarbleMat);
+      pCap.position.set(sx, pBaseY + pH - 0.015, pz);
+
+      // Recessed gold lotus rosette plaque on outer & front pier faces
+      const medallion = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, 0.028, 12), goldMat);
+      medallion.rotation.z = Math.PI / 2;
+      medallion.position.set(sx + Math.sign(sx) * 0.155, pBaseY + pH * 0.52, pz);
+
+      // Sculpted Thai lotus-bud Kalash finial with radial lotus petals
+      const fBase = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.045, 14), whiteMarbleMat);
+      fBase.position.set(sx, pBaseY + pH + 0.042, pz);
+      const fRing = new THREE.Mesh(new THREE.TorusGeometry(0.125, 0.022, 8, 16), goldMat);
+      fRing.rotation.x = Math.PI / 2;
+      fRing.position.set(sx, pBaseY + pH + 0.068, pz);
+      const finial = new THREE.Mesh(lotusBudFinialGeo, goldMat);
+      finial.position.set(sx, pBaseY + pH + 0.07, pz);
+      finial.castShadow = true;
+      g.add(pFoot, pShaft, pGoldNeck, pCap, medallion, fBase, fRing, finial);
+    }
+
+    // Stepped cheek-wall stringer + inset crimson/gold panel + 4 turned marble balusters + contoured handrail
+    const stringerLower = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.36, 1.56), whiteMarbleMat);
+    stringerLower.position.set(sx, 0.18, 4.44);
+    stringerLower.receiveShadow = true;
+    const stringerRake = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.22, 1.62), whiteMarbleMat);
+    stringerRake.position.set(sx, 0.48, 4.45);
+    stringerRake.rotation.x = 0.43;
+    const dadoCrimson = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.18, 0.92), crimsonMat);
+    dadoCrimson.position.set(sx, 0.22, 4.46);
+    const dadoGoldBorder = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.22, 0.98), goldMat);
+    dadoGoldBorder.position.set(sx, 0.22, 4.46);
+    g.add(stringerLower, stringerRake, dadoGoldBorder, dadoCrimson);
+
+    for (let bi = 0; bi < 4; bi++) {
+      const bz = 4.94 - bi * 0.32;
+      const by = 0.34 + bi * 0.145;
+      const bal = new THREE.Mesh(balusterGeo, whiteMarbleMat);
+      bal.position.set(sx, by, bz);
+      bal.castShadow = true;
+      const balRing = new THREE.Mesh(new THREE.TorusGeometry(0.056, 0.012, 6, 12), goldMat);
+      balRing.rotation.x = Math.PI / 2;
+      balRing.position.set(sx, by + 0.21, bz);
+      g.add(bal, balRing);
+    }
+
+    const handrail = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.095, 1.66), whiteMarbleMat);
+    handrail.position.set(sx, 0.92, 4.45);
+    handrail.rotation.x = 0.43;
+    handrail.castShadow = true;
+    const handrailGold = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.026, 1.58), goldMat);
+    handrailGold.position.set(sx, 0.972, 4.43);
+    handrailGold.rotation.x = 0.43;
+    g.add(handrail, handrailGold);
+  }
+
+  // 3. Tall Thai Marble Colonnade with Sculpted Bua Klum Lotus Capitals & Clean Marble Abacus Blocks
+  //    (Every vertical piece stacks strictly non-overlapping: shaft 1.12..5.84 -> lotus cap 5.84..6.10 -> abacus 6.10..6.27 -> beam 6.27..6.55)
+  const buaKlumCapGeo = new THREE.LatheGeometry(
+    [
+      new THREE.Vector2(0.0, 0.0),
+      new THREE.Vector2(0.19, 0.0),
+      new THREE.Vector2(0.215, 0.03),
+      new THREE.Vector2(0.24, 0.09),
+      new THREE.Vector2(0.278, 0.17),
+      new THREE.Vector2(0.286, 0.215),
+      new THREE.Vector2(0.242, 0.255),
+      new THREE.Vector2(0.0, 0.26),
+    ],
+    20,
+  );
+  const capPetalGeo = createRoundedSpoonLotusPetalGeo(0.075, 0.145, 0.024);
+
   const colSpecs: Array<[number, number]> = [
     [-3.15, -3.15],
     [0, -3.15],
@@ -1286,57 +1698,132 @@ export function buildThaiMarbleSanctuary(
     [3.15, 3.15],
   ];
   for (const [sx, sz] of colSpecs) {
-    const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.32, 0.58), whiteMarbleMat);
-    plinth.position.set(sx, 0.90, sz);
-    const baseRing = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.04, 8, 16), goldMat);
-    baseRing.rotation.x = Math.PI / 2;
-    baseRing.position.set(sx, 1.07, sz);
-    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.23, 5.04, 18), whiteMarbleMat);
-    col.position.set(sx, 3.58, sz);
-    col.castShadow = true;
-    const midBand = new THREE.Mesh(new THREE.TorusGeometry(0.215, 0.028, 6, 16), goldMat);
-    midBand.rotation.x = Math.PI / 2;
-    midBand.position.set(sx, 3.6, sz);
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.20, 0.36, 16), goldMat);
-    cap.position.set(sx, 6.26, sz);
-    g.add(plinth, baseRing, col, midBand, cap);
-  }
+    const plinthLow = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.16, 0.66), whiteMarbleMat);
+    plinthLow.position.set(sx, 0.84, sz);
+    plinthLow.receiveShadow = true;
+    const plinthGold = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.035, 0.58), goldMat);
+    plinthGold.position.set(sx, 0.935, sz);
+    const plinthTop = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.14, 0.54), whiteMarbleMat);
+    plinthTop.position.set(sx, 1.02, sz);
 
-  // Perimeter cornice architrave beams + coffered soffit ceiling + gilded Thai Khan Thuai eave brackets
+    const baseRing = new THREE.Mesh(new THREE.TorusGeometry(0.23, 0.036, 10, 20), goldMat);
+    baseRing.rotation.x = Math.PI / 2;
+    baseRing.position.set(sx, 1.105, sz);
+
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.185, 0.225, 4.72, 24), whiteMarbleMat);
+    col.position.set(sx, 3.48, sz);
+    col.castShadow = true;
+
+    const midBand = new THREE.Mesh(new THREE.TorusGeometry(0.208, 0.024, 8, 20), goldMat);
+    midBand.rotation.x = Math.PI / 2;
+    midBand.position.set(sx, 3.48, sz);
+
+    const neckRing = new THREE.Mesh(new THREE.TorusGeometry(0.196, 0.026, 10, 20), goldMat);
+    neckRing.rotation.x = Math.PI / 2;
+    neckRing.position.set(sx, 5.835, sz);
+
+    // Sculpted Thai Bua Klum golden lotus capital strictly below the marble abacus (y = 5.84 .. 6.10)
+    const lotusCap = new THREE.Mesh(buaKlumCapGeo, goldMat);
+    lotusCap.position.set(sx, 5.84, sz);
+    lotusCap.castShadow = true;
+    for (let p = 0; p < 8; p++) {
+      const ang = (p / 8) * Math.PI * 2;
+      const petal = new THREE.Mesh(capPetalGeo, goldMat);
+      petal.position.set(sx + Math.sin(ang) * 0.215, 5.89, sz + Math.cos(ang) * 0.215);
+      petal.rotation.y = ang;
+      petal.rotation.x = 0.28;
+      g.add(petal);
+    }
+
+    // Crisp stepped white marble abacus impost block separating gold capital cleanly from beam (y = 6.10 .. 6.27)
+    const abacusLow = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.075, 0.56), whiteMarbleMat);
+    abacusLow.position.set(sx, 6.1375, sz);
+    const abacusTop = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.095, 0.64), whiteMarbleMat);
+    abacusTop.position.set(sx, 6.2225, sz);
+    abacusTop.castShadow = true;
+
+    g.add(plinthLow, plinthGold, plinthTop, baseRing, col, midBand, neckRing, lotusCap, abacusLow, abacusTop);
+  }
+  capPetalGeo.dispose();
+
+  // 4. Perimeter Cornice Architrave Beams + Clean Recessed Coffered Soffit Ceiling (y = 6.27 .. 6.60)
   for (const sz of [-3.15, 3.15]) {
-    const beam = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.26, 0.44), whiteMarbleMat);
-    beam.position.set(0, 6.38, sz);
-    g.add(beam);
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(6.92, 0.28, 0.48), whiteMarbleMat);
+    beam.position.set(0, 6.41, sz);
+    beam.castShadow = true;
+    const beamCrown = new THREE.Mesh(new THREE.BoxGeometry(7.04, 0.055, 0.56), whiteMarbleMat);
+    beamCrown.position.set(0, 6.53, sz);
+    const beamFrieze = new THREE.Mesh(new THREE.BoxGeometry(6.62, 0.042, 0.50), crimsonMat);
+    beamFrieze.position.set(0, 6.41, sz);
+    const beamGoldBand = new THREE.Mesh(new THREE.BoxGeometry(6.64, 0.022, 0.515), goldMat);
+    beamGoldBand.position.set(0, 6.32, sz);
+    g.add(beam, beamCrown, beamFrieze, beamGoldBand);
   }
   for (const sx of [-3.15, 3.15]) {
-    const beam = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.26, 6.4), whiteMarbleMat);
-    beam.position.set(sx, 6.38, 0);
-    g.add(beam);
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.28, 6.42), whiteMarbleMat);
+    beam.position.set(sx, 6.41, 0);
+    beam.castShadow = true;
+    const beamCrown = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.055, 6.48), whiteMarbleMat);
+    beamCrown.position.set(sx, 6.53, 0);
+    const beamFrieze = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.042, 6.22), crimsonMat);
+    beamFrieze.position.set(sx, 6.41, 0);
+    const beamGoldBand = new THREE.Mesh(new THREE.BoxGeometry(0.515, 0.022, 6.24), goldMat);
+    beamGoldBand.position.set(sx, 6.32, 0);
+    g.add(beam, beamCrown, beamFrieze, beamGoldBand);
   }
-  // Recessed white-marble & gold coffered soffit ceiling closing roof underside cleanly (zero clipping!)
-  const soffitOuter = new THREE.Mesh(new THREE.BoxGeometry(6.62, 0.06, 6.62), whiteMarbleMat);
-  soffitOuter.position.y = 6.53;
-  const soffitFrame = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.03, 4.4), goldMat);
-  soffitFrame.position.y = 6.495;
-  const soffitInner = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.035, 4.0), crimsonMat);
-  soffitInner.position.y = 6.49;
-  const soffitMandala = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.04, 24), goldMat);
-  soffitMandala.position.y = 6.485;
-  g.add(soffitOuter, soffitFrame, soffitInner, soffitMandala);
 
-  // Diagonal gilded Thai Khan Thuai eave struts under the architraves
+  // Clean recessed coffered sanctuary ceiling inside the colonnade (zero stretched gold box!)
+  const soffitOuter = new THREE.Mesh(new THREE.BoxGeometry(6.64, 0.06, 6.64), whiteMarbleMat);
+  soffitOuter.position.y = 6.58;
+  g.add(soffitOuter);
+  const soffitInner = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.032, 4.0), crimsonMat);
+  soffitInner.position.y = 6.544;
+  g.add(soffitInner);
+  // 4 narrow gold coffer molding strips framing the crimson ceiling panel
+  for (const fz of [-2.06, 2.06]) {
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(4.28, 0.04, 0.16), goldMat);
+    strip.position.set(0, 6.542, fz);
+    g.add(strip);
+  }
+  for (const fx of [-2.06, 2.06]) {
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.04, 4.0), goldMat);
+    strip.position.set(fx, 6.542, 0);
+    g.add(strip);
+  }
+  const soffitMandala = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.02, 0.035, 24), goldMat);
+  soffitMandala.position.y = 6.536;
+  const soffitCenterBoss = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 0.045, 16), crimsonMat);
+  soffitCenterBoss.position.y = 6.522;
+  g.add(soffitMandala, soffitCenterBoss);
+
+  // Carved gilded Thai Khan Thuai eave brackets anchored cleanly from marble abacus outward under white roof eave
+  const khanThuaiShape = new THREE.Shape();
+  khanThuaiShape.moveTo(0, 0);
+  khanThuaiShape.lineTo(0.88, 0.44);
+  khanThuaiShape.lineTo(0.88, 0.34);
+  khanThuaiShape.bezierCurveTo(0.56, 0.24, 0.34, 0.08, 0.08, -0.14);
+  khanThuaiShape.lineTo(0, -0.14);
+  khanThuaiShape.closePath();
+  const khanThuaiGeo = new THREE.ExtrudeGeometry(khanThuaiShape, {
+    depth: 0.09,
+    bevelEnabled: true,
+    bevelThickness: 0.012,
+    bevelSize: 0.01,
+    bevelSegments: 2,
+  });
+  khanThuaiGeo.translate(0, 0, -0.045);
+
   for (const [sx, sz] of colSpecs) {
     if (sx === 0 || sz === 0) {
-      const ang = Math.atan2(sx, sz);
-      const strut = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.62, 0.14), goldMat);
-      strut.position.set(sx * 1.07, 6.18, sz * 1.07);
-      strut.rotation.y = ang;
-      strut.rotation.x = -0.58;
-      g.add(strut);
+      const bracket = new THREE.Mesh(khanThuaiGeo, goldMat);
+      bracket.position.set(sx, 6.18, sz);
+      // Shape extends along +X; rotate around Y so +X points outward from sanctuary center
+      bracket.rotation.y = Math.atan2(-sz, sx);
+      g.add(bracket);
     }
   }
 
-  // Sweeping Multi-Tiered White & Gold Thai Chofah Roofs stacked strictly without slope clipping (above 6.56m soffit)
+  // 5. Sweeping Multi-Tiered White & Gold Thai Chofah Roofs (bright marble eave underside + perimeter gold fascia!)
   const chofahCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(0, 0, 0),
     new THREE.Vector3(0.06, 0.28, 0),
@@ -1351,18 +1838,31 @@ export function buildThaiMarbleSanctuary(
   );
 
   for (const [tier, rw, rh, ry] of [
-    [0, 8.9, 1.36, 6.58],
-    [1, 6.55, 1.24, 7.94],
-    [2, 4.15, 1.16, 9.18],
+    [0, 8.9, 1.36, 6.60],
+    [1, 6.55, 1.24, 7.96],
+    [2, 4.15, 1.16, 9.20],
   ] as Array<[number, number, number, number]>) {
-    const trim = new THREE.Mesh(new THREE.BoxGeometry(rw + 0.14, 0.10, rw + 0.14), goldMat);
-    trim.position.y = ry + 0.05;
+    // Bright white marble eave slab underside + 4 crisp outer gold fascia strips (eliminates brown ceiling underside!)
+    const eaveBase = new THREE.Mesh(new THREE.BoxGeometry(rw + 0.04, 0.085, rw + 0.04), whiteMarbleMat);
+    eaveBase.position.y = ry + 0.042;
+    const fasciaHalf = (rw + 0.14) * 0.5;
+    for (const fz of [-fasciaHalf, fasciaHalf]) {
+      const fStrip = new THREE.Mesh(new THREE.BoxGeometry(rw + 0.18, 0.105, 0.09), goldMat);
+      fStrip.position.set(0, ry + 0.052, fz);
+      g.add(fStrip);
+    }
+    for (const fx of [-fasciaHalf, fasciaHalf]) {
+      const fStrip = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.105, rw + 0.04), goldMat);
+      fStrip.position.set(fx, ry + 0.052, 0);
+      g.add(fStrip);
+    }
+
     const roof = new THREE.Mesh(createRectangularHipRoofGeometry(rw, rh, rw, 0.62), whiteMarbleMat);
     roof.position.y = ry + 0.08 + rh * 0.5;
     roof.castShadow = true;
     const ridgeBand = new THREE.Mesh(new THREE.BoxGeometry(rw * 0.34, 0.09, rw * 0.34), goldMat);
     ridgeBand.position.y = ry + 0.08 + rh - 0.01;
-    g.add(trim, roof, ridgeBand);
+    g.add(eaveBase, roof, ridgeBand);
 
     // Sculpted curved golden Chofah sky-tassel finials at gable corners
     if (tier < 2) {
@@ -1377,10 +1877,10 @@ export function buildThaiMarbleSanctuary(
     }
   }
   const spire = createDetailedGajurSpire(goldMat, crimsonMat, 0.92);
-  spire.position.y = 10.36;
+  spire.position.y = 10.38;
   g.add(spire);
 
-  // Monumental Golden Dhyana Buddha (scale 0.72 -> crown at ~4.60m, halo top ~5.23m, >1.20m clear headroom!)
+  // Monumental Golden Dhyana Buddha seated cleanly on top of crimson carpet (zero Z-fighting)
   const buddha = createMonumentalSeatedBuddha(heroMats, {
     scale: 0.72,
     pose: 'dhyana',
@@ -1389,7 +1889,7 @@ export function buildThaiMarbleSanctuary(
     withAlmsBowl: true,
     crimsonThrone: true,
   });
-  buddha.position.set(0, 0.74, 0);
+  buddha.position.set(0, 0.774, 0);
   g.add(buddha);
 
   // Elevated forward sanctum canopy light (prevents harsh specular glare dot on chest)
@@ -2896,7 +3396,9 @@ export function buildSacredGardenSurroundingPond(
   const addAxialAvenue = (x0: number, x1: number, z0: number, z1: number) => {
     const sx = x1 - x0;
     const sz = z1 - z0;
-    const walk = new THREE.Mesh(new THREE.BoxGeometry(sx, 0.22, sz), terracottaMat);
+    const walkGeo = new THREE.BoxGeometry(sx, 0.22, sz);
+    applyWorldScaledBoxUvs(walkGeo, sx, 0.22, sz, 2.2, 1.2);
+    const walk = new THREE.Mesh(walkGeo, terracottaMat);
     walk.position.set((x0 + x1) * 0.5, -0.01, (z0 + z1) * 0.5);
     walk.receiveShadow = true;
     g.add(walk);
@@ -2904,7 +3406,9 @@ export function buildSacredGardenSurroundingPond(
   const addCurbRun = (x0: number, x1: number, z0: number, z1: number) => {
     const sx = x1 - x0;
     const sz = z1 - z0;
-    const curb = new THREE.Mesh(new THREE.BoxGeometry(sx, 0.25, sz), chunarMat);
+    const curbGeo = new THREE.BoxGeometry(sx, 0.25, sz);
+    applyWorldScaledBoxUvs(curbGeo, sx, 0.25, sz, 2.2, 1.2);
+    const curb = new THREE.Mesh(curbGeo, chunarMat);
     curb.position.set((x0 + x1) * 0.5, -0.01, (z0 + z1) * 0.5);
     curb.receiveShadow = true;
     curb.userData.nonCollidable = true;

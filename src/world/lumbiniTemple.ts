@@ -193,15 +193,15 @@ export function createLumbiniBuddha(
   });
 
   const whiteMarbleMat = new THREE.MeshPhysicalMaterial({
-    map: jTex.marbleAshlarMap,
-    normalMap: jTex.marbleAshlarNormal,
-    normalScale: new THREE.Vector2(0.5, 0.5),
-    roughnessMap: jTex.marbleAshlarRough,
-    color: 0xf6f3ec,
-    roughness: 0.48,
-    metalness: 0.04,
-    clearcoat: 0.3,
-    clearcoatRoughness: 0.25,
+    map: lTex.stuccoWhiteMap,
+    normalMap: lTex.stuccoWhiteNormal,
+    normalScale: new THREE.Vector2(0.28, 0.28),
+    roughnessMap: lTex.stuccoWhiteRough,
+    color: 0xf9f7f2,
+    roughness: 0.36,
+    metalness: 0.03,
+    clearcoat: 0.38,
+    clearcoatRoughness: 0.22,
   });
 
   const chunarStoneMat = new THREE.MeshStandardMaterial({
@@ -298,9 +298,19 @@ export function createLumbiniBuddha(
     if (sx <= 0.1 || sz <= 0.1) return;
     const cx = (x0 + x1) * 0.5;
     const cz = (z0 + z1) * 0.5;
-    const geo = applyContinuousFloorBoxUvs(new THREE.BoxGeometry(sx, 0.14, sz), cx, cz, 0.14, 48.0);
+    const geo = new THREE.PlaneGeometry(sx, sz, Math.max(1, Math.round(sx / 8)), Math.max(1, Math.round(sz / 8)));
+    geo.rotateX(-Math.PI / 2);
+    const pos = geo.getAttribute('position');
+    const uv = geo.getAttribute('uv');
+    if (pos && uv) {
+      for (let i = 0; i < pos.count; i++) {
+        uv.setXY(i, (cx + pos.getX(i)) / 48.0, (cz + pos.getZ(i)) / 48.0);
+      }
+      uv.needsUpdate = true;
+    }
     const m = new THREE.Mesh(geo, lawnMat);
-    m.position.set(cx, -0.04, cz);
+    m.position.set(cx, 0.03, cz);
+    m.castShadow = false;
     m.receiveShadow = true;
     m.userData.nonCollidable = true;
     group.add(m);
@@ -652,6 +662,9 @@ export function createLumbiniBuddha(
   ashoka.scale.setScalar(1.22);
   ashoka.position.set(-27.0, 0.03, -21.0);
   group.add(ashoka);
+  if (ashoka.userData.flameAnimNode instanceof THREE.Object3D) {
+    animatedNodes.push(ashoka.userData.flameAnimNode);
+  }
   if (Array.isArray(ashoka.userData.cameraOccluderMeshes)) {
     cameraOccluders.push(...(ashoka.userData.cameraOccluderMeshes as THREE.Object3D[]));
   }

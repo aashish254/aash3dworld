@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { createRealisticDiyoFireRig } from './janakiMandirCraft';
 import { createCarvedLotusPetalGeometry } from './mayaDeviSculptureGeo';
 
 function makeSafeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
@@ -1367,7 +1368,7 @@ export function buildDetailedExcavatedBrickRuin(
   brickMat: THREE.Material,
   stoneMat: THREE.Material,
   bronzeMat: THREE.Material,
-  flameMat: THREE.Material,
+  _flameMat: THREE.Material,
   w: number,
   h: number,
   d: number,
@@ -1554,10 +1555,10 @@ export function buildDetailedExcavatedBrickRuin(
       bronzeParts.push(bg);
     }
 
-    // Front South (+Z) Sculpted Brass Diyo Oil Lamps & Multi-Petal Marigold Blossoms on Sills
+    // Front South (+Z) / Cardinal Sculpted Brass Diyo Oil Lamps & Multi-Petal Marigold Blossoms on Sills
     if (includeOfferings) {
       const sillTopY = nicheMidY - nicheH * 0.5 + 0.014;
-      const sillZ = dist + 0.145;
+      const localSillZ = 0.145;
       const diyoPts = [
         new THREE.Vector2(0.0, 0.0),
         new THREE.Vector2(0.034, 0.0),
@@ -1568,17 +1569,27 @@ export function buildDetailedExcavatedBrickRuin(
         new THREE.Vector2(0.036, 0.020),
         new THREE.Vector2(0.0, 0.016),
       ];
-      const teardropPts = [
-        new THREE.Vector2(0.0, 0.0),
-        new THREE.Vector2(0.014, 0.010),
-        new THREE.Vector2(0.016, 0.022),
-        new THREE.Vector2(0.009, 0.040),
-        new THREE.Vector2(0.002, 0.054),
-        new THREE.Vector2(0.0, 0.060),
+      const cosR = Math.cos(rotY);
+      const sinR = Math.sin(rotY);
+      const offX = axis === 'x' ? dir * dist : 0;
+      const offZ = axis === 'z' ? dir * dist : 0;
+      const toWorldSill = (lx: number, lz: number): [number, number] => [
+        offX + lx * cosR + lz * sinR,
+        offZ - lx * sinR + lz * cosR,
       ];
+
       for (const lx of [-0.21, 0.21]) {
-        pushNonIndexedPart(bronzeParts, new THREE.LatheGeometry(diyoPts, 14), sillTopY, 0, 0, 0, lx, sillZ);
-        pushNonIndexedPart(flameParts, new THREE.LatheGeometry(teardropPts, 10), sillTopY + 0.016, 0, 0, 0, lx, sillZ);
+        const [wx, wz] = toWorldSill(lx, localSillZ);
+        pushNonIndexedPart(bronzeParts, new THREE.LatheGeometry(diyoPts, 14), sillTopY, 0, rotY, 0, wx, wz);
+        const rig = createRealisticDiyoFireRig({
+          includeGheeBowlRadius: 0.044,
+          includeWick: true,
+          flameRadius: 0.015,
+          flameHeight: 0.064,
+          haloScale: 0.72,
+        });
+        rig.position.set(wx, sillTopY + 0.022, wz);
+        g.add(rig);
       }
       for (let m = 0; m < 5; m++) {
         const mx = (m - 2) * 0.058;
@@ -1587,6 +1598,7 @@ export function buildDetailedExcavatedBrickRuin(
           const pa = (p / 8) * Math.PI * 2 + m * 0.4;
           const pet = new THREE.SphereGeometry(0.011, 5, 4);
           pet.scale(1.15, 0.45, 1.45);
+          const [wx, wz] = toWorldSill(mx + Math.sin(pa) * 0.016, localSillZ + 0.01 + Math.cos(pa) * 0.016);
           pushNonIndexedPart(
             marigoldParts,
             pet,
@@ -1594,14 +1606,15 @@ export function buildDetailedExcavatedBrickRuin(
             0.28,
             pa,
             0,
-            mx + Math.sin(pa) * 0.016,
-            sillZ + 0.01 + Math.cos(pa) * 0.016,
+            wx,
+            wz,
           );
         }
         for (let p = 0; p < 5; p++) {
           const pa = (p / 5) * Math.PI * 2 + 0.3;
           const pet = new THREE.SphereGeometry(0.009, 5, 4);
           pet.scale(1.0, 0.72, 1.15);
+          const [wx, wz] = toWorldSill(mx + Math.sin(pa) * 0.008, localSillZ + 0.01 + Math.cos(pa) * 0.008);
           pushNonIndexedPart(
             marigoldParts,
             pet,
@@ -1609,8 +1622,8 @@ export function buildDetailedExcavatedBrickRuin(
             -0.2,
             pa,
             0,
-            mx + Math.sin(pa) * 0.008,
-            sillZ + 0.01 + Math.cos(pa) * 0.008,
+            wx,
+            wz,
           );
         }
       }
@@ -1739,13 +1752,6 @@ export function buildDetailedExcavatedBrickRuin(
     const bronzeMesh = new THREE.Mesh(bronzeGeo, bronzeMat);
     bronzeMesh.userData.nonCollidable = true;
     g.add(bronzeMesh);
-  }
-  if (flameParts.length > 0) {
-    const flameGeo = mergeGeometries(flameParts, false)!;
-    flameParts.forEach((p) => p.dispose());
-    const flameMesh = new THREE.Mesh(flameGeo, flameMat);
-    flameMesh.userData.nonCollidable = true;
-    g.add(flameMesh);
   }
   if (marigoldParts.length > 0) {
     const marigoldGeo = mergeGeometries(marigoldParts, false)!;

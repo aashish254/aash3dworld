@@ -2365,7 +2365,7 @@ export function sampleBirdFlightState(
   flapEnvelope = Math.min(1.0, flapEnvelope + climbBoost);
 
   const activeBeat = Math.sin(elapsed * flapFreq + track.phase * 3.1) * 0.64 + 0.06;
-  const glideDihedral = 0.2;
+  const glideDihedral = 0.2 + Math.sin(elapsed * 2.2 + track.phase * 1.9) * 0.045;
   const wingFlapRad = lerp(glideDihedral, activeBeat, flapEnvelope);
 
   return { x, y, z, yaw, pitch, roll, wingFlapRad };

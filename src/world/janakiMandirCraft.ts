@@ -1,20 +1,29 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 /**
  * Shared reusable geometry cache for high-detail turned & sculpted Nepali sacred architecture,
  * brass oil lamps, sanctum murtis, temple bells, gajur finials, and stone guardian lions.
  */
 
+export const SACRED_FLAME_UNIFORM_TIME = { value: 0 };
+
+export function updateSacredFlameTime(elapsed: number): void {
+  SACRED_FLAME_UNIFORM_TIME.value = elapsed;
+}
+
 let cachedFlameGeo: THREE.LatheGeometry | null = null;
 export function getSacredTeardropFlameGeo(): THREE.LatheGeometry {
   if (cachedFlameGeo) return cachedFlameGeo;
   const pts: THREE.Vector2[] = [
     new THREE.Vector2(0.0, 0.0),
-    new THREE.Vector2(0.42, 0.14),
-    new THREE.Vector2(0.55, 0.34),
-    new THREE.Vector2(0.46, 0.62),
-    new THREE.Vector2(0.28, 0.92),
-    new THREE.Vector2(0.11, 1.24),
+    new THREE.Vector2(0.44, 0.08),
+    new THREE.Vector2(0.58, 0.24),
+    new THREE.Vector2(0.52, 0.44),
+    new THREE.Vector2(0.38, 0.68),
+    new THREE.Vector2(0.22, 0.94),
+    new THREE.Vector2(0.09, 1.24),
+    new THREE.Vector2(0.02, 1.42),
     new THREE.Vector2(0.0, 1.48),
   ];
   cachedFlameGeo = new THREE.LatheGeometry(pts, 20);
@@ -22,19 +31,532 @@ export function getSacredTeardropFlameGeo(): THREE.LatheGeometry {
   return cachedFlameGeo;
 }
 
+let cachedConcaveGheeGeo: THREE.LatheGeometry | null = null;
+export function getConcaveGheeMeniscusGeo(): THREE.LatheGeometry {
+  if (cachedConcaveGheeGeo) return cachedConcaveGheeGeo;
+  // Unit-radius concave liquid ghee bath: capillary swell at central wick, gentle basin dip, curved meniscus at brass rim
+  const pts: THREE.Vector2[] = [
+    new THREE.Vector2(0.0, -0.010),
+    new THREE.Vector2(0.94, -0.010),
+    new THREE.Vector2(1.0, 0.0055),
+    new THREE.Vector2(0.96, 0.0040),
+    new THREE.Vector2(0.82, 0.0008),
+    new THREE.Vector2(0.54, -0.0012),
+    new THREE.Vector2(0.22, -0.0008),
+    new THREE.Vector2(0.08, 0.0012),
+    new THREE.Vector2(0.0, 0.0024),
+  ];
+  cachedConcaveGheeGeo = new THREE.LatheGeometry(pts, 28);
+  cachedConcaveGheeGeo.computeVertexNormals();
+  return cachedConcaveGheeGeo;
+}
+
+let cachedFlameGlowTex: THREE.DataTexture | null = null;
+export function getSharedFlameGlowTexture(): THREE.DataTexture {
+  if (cachedFlameGlowTex) return cachedFlameGlowTex;
+  const size = 96;
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    const ny = ((y + 0.5) / size) * 2 - 1;
+    for (let x = 0; x < size; x++) {
+      const nx = ((x + 0.5) / size) * 2 - 1;
+      const r2 = nx * nx + ny * ny;
+      const falloff = r2 >= 1 ? 0 : Math.pow(1 - r2, 2.4) * Math.exp(-r2 * 3.8);
+      const aVal = Math.round(THREE.MathUtils.clamp(falloff * 255, 0, 255));
+      const idx = (y * size + x) * 4;
+      data[idx] = 255;
+      data[idx + 1] = 178;
+      data[idx + 2] = 62;
+      data[idx + 3] = aVal;
+    }
+  }
+  cachedFlameGlowTex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  cachedFlameGlowTex.needsUpdate = true;
+  return cachedFlameGlowTex;
+}
+
+let cachedMoltenGheeMat: THREE.MeshPhysicalMaterial | null = null;
+export function getRealisticMoltenGheeMat(): THREE.MeshPhysicalMaterial {
+  if (cachedMoltenGheeMat) return cachedMoltenGheeMat;
+  const mat = new THREE.MeshPhysicalMaterial({
+    color: 0xb8660a,
+    roughness: 0.07,
+    metalness: 0.03,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.06,
+    emissive: 0xff730c,
+    emissiveIntensity: 0.42,
+  });
+  mat.customProgramCacheKey = () => 'sacred-molten-ghee-v1';
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uGheeTime = SACRED_FLAME_UNIFORM_TIME;
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nvarying vec2 vGheeLocalXZ;\nvarying float vGheeSeed;',
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        vGheeLocalXZ = position.xz;
+        vec4 gOrigin = modelMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+        vGheeSeed = dot(gOrigin.xz, vec2(1.73, 2.41));`,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nuniform float uGheeTime;\nvarying vec2 vGheeLocalXZ;\nvarying float vGheeSeed;',
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        float gRad = clamp(length(vGheeLocalXZ), 0.0, 1.0);
+        float pulse = 0.92 + 0.08 * sin(uGheeTime * 6.5 + vGheeSeed);
+        // Deep amber-honey pool at outer brass wall -> luminous golden-amber core beneath flame
+        vec3 rimAmber = vec3(0.32, 0.13, 0.015);
+        vec3 midHoney = vec3(0.76, 0.38, 0.04);
+        vec3 hotPool = vec3(1.0, 0.78, 0.22);
+        vec3 poolCol = mix(midHoney, rimAmber, smoothstep(0.30, 0.96, gRad));
+        poolCol = mix(hotPool, poolCol, smoothstep(0.04, 0.44, gRad));
+        diffuseColor.rgb = poolCol;`,
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+        float gEmRad = clamp(length(vGheeLocalXZ), 0.0, 1.0);
+        float ePulse = 0.88 + 0.12 * sin(uGheeTime * 7.2 + vGheeSeed * 1.3);
+        float innerGlow = (1.0 - smoothstep(0.0, 0.52, gEmRad)) * ePulse;
+        float rimCatch = smoothstep(0.86, 0.99, gEmRad) * 0.18;
+        totalEmissiveRadiance = vec3(1.0, 0.56, 0.09) * (0.28 + innerGlow * 1.45 + rimCatch);`,
+      );
+  };
+  cachedMoltenGheeMat = mat;
+  return mat;
+}
+
+const FLAME_SHADER_NOISE_GLSL = `
+  float flameHash(vec2 p) {
+    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+  }
+  float flameVNoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(
+      mix(flameHash(i), flameHash(i + vec2(1.0, 0.0)), f.x),
+      mix(flameHash(i + vec2(0.0, 1.0)), flameHash(i + vec2(1.0, 1.0)), f.x),
+      f.y
+    );
+  }
+`;
+
+let cachedFlameBodyMat: THREE.ShaderMaterial | null = null;
+export function getFlameBodyShaderMat(): THREE.ShaderMaterial {
+  if (cachedFlameBodyMat) return cachedFlameBodyMat;
+  cachedFlameBodyMat = new THREE.ShaderMaterial({
+    uniforms: { uTime: SACRED_FLAME_UNIFORM_TIME },
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.NormalBlending,
+    side: THREE.FrontSide,
+    vertexShader: `
+      uniform float uTime;
+      varying float vH;
+      varying float vAngle;
+      varying float vSeed;
+      varying vec3 vViewNormal;
+      varying vec3 vViewDir;
+      void main() {
+        float h = clamp(position.y / 1.48, 0.0, 1.0);
+        vH = h;
+        vAngle = atan(position.z, position.x);
+        vec4 originW = modelMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+        float seed = dot(originW.xz, vec2(1.73, 2.41));
+        vSeed = seed;
+
+        vec3 p = position;
+        float swayX = sin(uTime * 5.6 + h * 5.2 + seed) * 0.14 * h * h
+                    + cos(uTime * 9.8 + h * 8.1 + seed * 1.7) * 0.05 * h * h;
+        float swayZ = cos(uTime * 4.9 + h * 4.7 + seed * 1.3) * 0.12 * h * h
+                    + sin(uTime * 8.7 + h * 7.5 + seed * 2.1) * 0.04 * h * h;
+        float stretch = 1.0 + 0.08 * sin(uTime * 7.4 + seed) + 0.04 * cos(uTime * 12.1 + seed);
+        p.x += swayX;
+        p.z += swayZ;
+        p.y *= stretch;
+
+        vec4 mvPos = modelViewMatrix * vec4(p, 1.0);
+        vViewNormal = normalize(normalMatrix * normal);
+        vViewDir = normalize(-mvPos.xyz);
+        gl_Position = projectionMatrix * mvPos;
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      varying float vH;
+      varying float vAngle;
+      varying float vSeed;
+      varying vec3 vViewNormal;
+      varying vec3 vViewDir;
+      ${FLAME_SHADER_NOISE_GLSL}
+      void main() {
+        float h = clamp(vH, 0.0, 1.0);
+        float ndotv = clamp(abs(dot(normalize(vViewNormal), normalize(vViewDir))), 0.0, 1.0);
+        float fresnel = pow(ndotv, 0.78);
+
+        float anglePhase = sin(vAngle * 2.0 + vSeed) * 0.5 + 0.5;
+        float n1 = flameVNoise(vec2(anglePhase * 3.5 + vSeed, h * 4.2 - uTime * 4.4));
+        float n2 = flameVNoise(vec2(anglePhase * 7.0 + vSeed * 1.7, h * 8.5 - uTime * 7.2));
+        float turb = n1 * 0.65 + n2 * 0.35;
+
+        // Soft bottom cup and eroded turbulent wispy flame tip
+        float baseFade = smoothstep(0.0, 0.11, h);
+        float tipCutoff = smoothstep(0.98, 0.42, h + (turb - 0.5) * 0.34);
+        float alpha = baseFade * tipCutoff * mix(0.18, 0.92, fresnel);
+        if (alpha < 0.015) discard;
+
+        // Physically grounded combustion gradient:
+        // Cobalt-blue oxygen collar at bottom edge -> incandescent yellow-white core -> saffron orange -> crimson tip
+        vec3 deepCrimson = vec3(0.90, 0.16, 0.015);
+        vec3 saffronOrange = vec3(1.0, 0.46, 0.04);
+        vec3 brightAmber = vec3(1.0, 0.78, 0.18);
+        vec3 coreWhite = vec3(1.0, 0.97, 0.84);
+        vec3 oxyBlue = vec3(0.18, 0.46, 1.0);
+
+        vec3 col = mix(brightAmber, saffronOrange, smoothstep(0.28, 0.68, h));
+        col = mix(col, deepCrimson, smoothstep(0.65, 0.96, h + (turb - 0.5) * 0.18));
+        float innerHeat = smoothstep(0.25, 0.92, ndotv) * (1.0 - smoothstep(0.14, 0.58, h));
+        col = mix(col, coreWhite, innerHeat);
+        float blueMask = (1.0 - smoothstep(0.03, 0.22, h)) * (1.0 - smoothstep(0.15, 0.85, ndotv * 0.85));
+        col = mix(col, oxyBlue, blueMask * 0.88);
+
+        gl_FragColor = vec4(col, alpha);
+      }
+    `,
+  });
+  return cachedFlameBodyMat;
+}
+
+let cachedFlameCoreMat: THREE.ShaderMaterial | null = null;
+export function getFlameCoreShaderMat(): THREE.ShaderMaterial {
+  if (cachedFlameCoreMat) return cachedFlameCoreMat;
+  cachedFlameCoreMat = new THREE.ShaderMaterial({
+    uniforms: { uTime: SACRED_FLAME_UNIFORM_TIME },
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.FrontSide,
+    vertexShader: `
+      uniform float uTime;
+      varying float vH;
+      varying float vSeed;
+      varying vec3 vViewNormal;
+      varying vec3 vViewDir;
+      void main() {
+        float h = clamp(position.y / 1.48, 0.0, 1.0);
+        vH = h;
+        vec4 originW = modelMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+        float seed = dot(originW.xz, vec2(1.73, 2.41));
+        vSeed = seed;
+
+        vec3 p = position;
+        p.x += sin(uTime * 5.6 + h * 5.2 + seed) * 0.11 * h * h;
+        p.z += cos(uTime * 4.9 + h * 4.7 + seed * 1.3) * 0.10 * h * h;
+        p.y *= 1.0 + 0.06 * sin(uTime * 7.4 + seed);
+
+        vec4 mvPos = modelViewMatrix * vec4(p, 1.0);
+        vViewNormal = normalize(normalMatrix * normal);
+        vViewDir = normalize(-mvPos.xyz);
+        gl_Position = projectionMatrix * mvPos;
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      varying float vH;
+      varying float vSeed;
+      varying vec3 vViewNormal;
+      varying vec3 vViewDir;
+      void main() {
+        float h = clamp(vH, 0.0, 1.0);
+        float ndotv = clamp(abs(dot(normalize(vViewNormal), normalize(vViewDir))), 0.0, 1.0);
+        float fresnel = pow(ndotv, 1.15);
+        float vertMask = smoothstep(0.0, 0.14, h) * (1.0 - smoothstep(0.45, 0.98, h));
+        float flicker = 0.90 + 0.10 * sin(uTime * 11.3 + vSeed);
+        float alpha = fresnel * vertMask * 0.88 * flicker;
+        if (alpha < 0.01) discard;
+
+        vec3 oxyBlue = vec3(0.24, 0.56, 1.0);
+        vec3 whiteCore = vec3(1.0, 0.98, 0.88);
+        vec3 goldGlow = vec3(1.0, 0.72, 0.22);
+        vec3 col = mix(whiteCore, goldGlow, smoothstep(0.35, 0.88, h));
+        col = mix(oxyBlue, col, smoothstep(0.06, 0.24, h));
+        gl_FragColor = vec4(col * 1.25, alpha);
+      }
+    `,
+  });
+  return cachedFlameCoreMat;
+}
+
+let cachedFlameWispMat: THREE.ShaderMaterial | null = null;
+export function getFlameWispShaderMat(): THREE.ShaderMaterial {
+  if (cachedFlameWispMat) return cachedFlameWispMat;
+  cachedFlameWispMat = new THREE.ShaderMaterial({
+    uniforms: { uTime: SACRED_FLAME_UNIFORM_TIME },
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    vertexShader: `
+      uniform float uTime;
+      varying vec2 vUv;
+      varying float vSeed;
+      void main() {
+        vUv = uv;
+        float h = uv.y;
+        vec4 originW = modelMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+        float seed = dot(originW.xz, vec2(1.73, 2.41));
+        vSeed = seed;
+        vec3 p = position;
+        p.x += sin(uTime * 6.0 + h * 5.8 + seed) * 0.14 * h * h;
+        p.z += cos(uTime * 5.1 + h * 5.0 + seed * 1.4) * 0.12 * h * h;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      varying vec2 vUv;
+      varying float vSeed;
+      ${FLAME_SHADER_NOISE_GLSL}
+      void main() {
+        float h = vUv.y;
+        float edge = abs(vUv.x * 2.0 - 1.0);
+        float n1 = flameVNoise(vec2(vUv.x * 4.5 + vSeed, h * 4.2 - uTime * 4.8));
+        float n2 = flameVNoise(vec2(vUv.x * 9.0 + vSeed * 1.9, h * 8.4 - uTime * 7.6));
+        float turb = n1 * 0.62 + n2 * 0.38;
+
+        float taper = mix(0.82, 0.06, pow(h, 0.72));
+        float widthMask = smoothstep(taper, taper * 0.18, edge + (turb - 0.5) * 0.38);
+        float heightMask = smoothstep(0.02, 0.16, h) * (1.0 - smoothstep(0.42, 0.98, h + turb * 0.28));
+        float alpha = widthMask * heightMask * 0.55;
+        if (alpha < 0.015) discard;
+
+        vec3 orange = vec3(1.0, 0.44, 0.06);
+        vec3 amber = vec3(1.0, 0.80, 0.22);
+        vec3 col = mix(orange, amber, (1.0 - edge) * (1.0 - h * 0.6));
+        gl_FragColor = vec4(col * 1.1, alpha);
+      }
+    `,
+  });
+  return cachedFlameWispMat;
+}
+
+let cachedWickStalkGeo: THREE.CylinderGeometry | null = null;
+let cachedWickCharGeo: THREE.CylinderGeometry | null = null;
+let cachedWickEmberGeo: THREE.SphereGeometry | null = null;
+let cachedFlameWispRibbonGeo: THREE.BufferGeometry | null = null;
+let cachedHaloCrossGeo: THREE.BufferGeometry | null = null;
+let cachedWickCottonMat: THREE.MeshStandardMaterial | null = null;
+let cachedWickCharMat: THREE.MeshStandardMaterial | null = null;
+let cachedWickEmberMat: THREE.MeshBasicMaterial | null = null;
+let cachedFlameHaloMat: THREE.MeshBasicMaterial | null = null;
+
+function getSharedFlameRigParts() {
+  if (!cachedWickStalkGeo) {
+    cachedWickStalkGeo = new THREE.CylinderGeometry(0.0042, 0.0068, 0.014, 10);
+    cachedWickStalkGeo.translate(0, 0.005, 0);
+  }
+  if (!cachedWickCharGeo) {
+    cachedWickCharGeo = new THREE.CylinderGeometry(0.0022, 0.0040, 0.010, 10);
+    cachedWickCharGeo.translate(0, 0.014, 0);
+  }
+  if (!cachedWickEmberGeo) {
+    cachedWickEmberGeo = new THREE.SphereGeometry(0.0032, 8, 6);
+    cachedWickEmberGeo.scale(0.95, 1.35, 0.95);
+    cachedWickEmberGeo.translate(0, 0.019, 0);
+  }
+  if (!cachedFlameWispRibbonGeo) {
+    const ribbonParts: THREE.BufferGeometry[] = [];
+    for (let i = 0; i < 3; i++) {
+      const p = new THREE.PlaneGeometry(1.0, 1.54, 3, 8).toNonIndexed();
+      p.translate(0, 0.77, 0);
+      p.rotateY((i / 3) * Math.PI);
+      ribbonParts.push(p);
+    }
+    cachedFlameWispRibbonGeo = mergeGeometries(ribbonParts, false)!;
+    ribbonParts.forEach((p) => p.dispose());
+  }
+  if (!cachedHaloCrossGeo) {
+    const haloParts: THREE.BufferGeometry[] = [];
+    for (let i = 0; i < 3; i++) {
+      const p = new THREE.PlaneGeometry(1.0, 1.0).toNonIndexed();
+      p.rotateY((i / 3) * Math.PI);
+      haloParts.push(p);
+    }
+    const flatDisc = new THREE.PlaneGeometry(0.85, 0.85).toNonIndexed();
+    flatDisc.rotateX(-Math.PI / 2);
+    haloParts.push(flatDisc);
+    cachedHaloCrossGeo = mergeGeometries(haloParts, false)!;
+    haloParts.forEach((p) => p.dispose());
+  }
+  if (!cachedWickCottonMat) {
+    cachedWickCottonMat = new THREE.MeshStandardMaterial({
+      color: 0x6e4a24,
+      roughness: 0.90,
+      metalness: 0.02,
+    });
+  }
+  if (!cachedWickCharMat) {
+    cachedWickCharMat = new THREE.MeshStandardMaterial({
+      color: 0x1c120d,
+      roughness: 0.88,
+      metalness: 0.02,
+      emissive: 0xff4206,
+      emissiveIntensity: 1.25,
+    });
+  }
+  if (!cachedWickEmberMat) {
+    cachedWickEmberMat = new THREE.MeshBasicMaterial({ color: 0xff6e18 });
+  }
+  if (!cachedFlameHaloMat) {
+    cachedFlameHaloMat = new THREE.MeshBasicMaterial({
+      map: getSharedFlameGlowTexture(),
+      color: 0xffaa34,
+      transparent: true,
+      opacity: 0.46,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+  }
+  return {
+    wickStalkGeo: cachedWickStalkGeo,
+    wickCharGeo: cachedWickCharGeo,
+    wickEmberGeo: cachedWickEmberGeo,
+    wispRibbonGeo: cachedFlameWispRibbonGeo,
+    haloCrossGeo: cachedHaloCrossGeo,
+    wickCottonMat: cachedWickCottonMat,
+    wickCharMat: cachedWickCharMat,
+    wickEmberMat: cachedWickEmberMat,
+    haloMat: cachedFlameHaloMat,
+  };
+}
+
+export interface RealisticDiyoFireOptions {
+  flameRadius?: number;
+  flameHeight?: number;
+  includeGheeBowlRadius?: number;
+  includeWick?: boolean;
+  haloScale?: number;
+  wickLeanZ?: number;
+}
+
 /**
- * Builds a realistic sculpted two-stage sacred Jyoti flame (no spherical balls).
+ * Builds a realistic animated oil-lamp fire rig:
+ * optional concave clearcoated molten ghee bath + braided charred cotton wick + glowing coal tip +
+ * Fresnel-feathered multi-zone volumetric fire (blue oxygen collar, incandescent white core,
+ * turbulent orange-crimson flame wisps, and soft Gaussian radial corona glow).
+ */
+export function createRealisticDiyoFireRig(options: RealisticDiyoFireOptions = {}): THREE.Group {
+  const {
+    flameRadius = 0.026,
+    flameHeight = 0.118,
+    includeGheeBowlRadius = 0,
+    includeWick = true,
+    haloScale = 1.0,
+    wickLeanZ = 0.06,
+  } = options;
+
+  const rig = new THREE.Group();
+  rig.userData.nonCollidable = true;
+  rig.userData.noMerge = true;
+
+  const parts = getSharedFlameRigParts();
+  const teardropGeo = getSacredTeardropFlameGeo();
+
+  if (includeGheeBowlRadius > 0) {
+    const ghee = new THREE.Mesh(getConcaveGheeMeniscusGeo(), getRealisticMoltenGheeMat());
+    ghee.scale.set(includeGheeBowlRadius, 1.0, includeGheeBowlRadius);
+    ghee.userData.nonCollidable = true;
+    ghee.userData.noMerge = true;
+    rig.add(ghee);
+  }
+
+  const wickScale = THREE.MathUtils.clamp(flameHeight / 0.11, 0.55, 1.85);
+  let flameBaseY = 0;
+  if (includeWick) {
+    const wickGroup = new THREE.Group();
+    wickGroup.rotation.z = wickLeanZ;
+    wickGroup.scale.setScalar(wickScale);
+    wickGroup.userData.nonCollidable = true;
+    wickGroup.userData.noMerge = true;
+
+    const stalk = new THREE.Mesh(parts.wickStalkGeo, parts.wickCottonMat);
+    const charTip = new THREE.Mesh(parts.wickCharGeo, parts.wickCharMat);
+    const ember = new THREE.Mesh(parts.wickEmberGeo, parts.wickEmberMat);
+    stalk.userData.nonCollidable = true;
+    charTip.userData.nonCollidable = true;
+    ember.userData.nonCollidable = true;
+    wickGroup.add(stalk, charTip, ember);
+    rig.add(wickGroup);
+    flameBaseY = 0.008 * wickScale;
+  }
+
+  const flameTongueGroup = new THREE.Group();
+  flameTongueGroup.position.y = flameBaseY;
+  flameTongueGroup.userData.nonCollidable = true;
+  flameTongueGroup.userData.noMerge = true;
+
+  const sx = flameRadius / 0.58;
+  const sy = flameHeight / 1.48;
+
+  const bodyMesh = new THREE.Mesh(teardropGeo, getFlameBodyShaderMat());
+  bodyMesh.scale.set(sx, sy, sx);
+  bodyMesh.renderOrder = 4;
+  bodyMesh.userData.nonCollidable = true;
+  bodyMesh.userData.noMerge = true;
+
+  const coreMesh = new THREE.Mesh(teardropGeo, getFlameCoreShaderMat());
+  coreMesh.scale.set(sx * 0.62, sy * 0.66, sx * 0.62);
+  coreMesh.position.y = flameHeight * 0.04;
+  coreMesh.renderOrder = 5;
+  coreMesh.userData.nonCollidable = true;
+  coreMesh.userData.noMerge = true;
+
+  const wispMesh = new THREE.Mesh(parts.wispRibbonGeo, getFlameWispShaderMat());
+  wispMesh.scale.set(flameRadius * 2.15, flameHeight * 0.78, flameRadius * 2.15);
+  wispMesh.renderOrder = 5;
+  wispMesh.userData.nonCollidable = true;
+  wispMesh.userData.noMerge = true;
+
+  flameTongueGroup.add(bodyMesh, coreMesh, wispMesh);
+
+  if (haloScale > 0) {
+    const haloSize = Math.max(flameHeight * 1.9, flameRadius * 6.0) * haloScale;
+    const haloMesh = new THREE.Mesh(parts.haloCrossGeo, parts.haloMat);
+    haloMesh.scale.setScalar(haloSize);
+    haloMesh.position.y = flameHeight * 0.34;
+    haloMesh.renderOrder = 6;
+    haloMesh.userData.nonCollidable = true;
+    haloMesh.userData.noMerge = true;
+    flameTongueGroup.add(haloMesh);
+  }
+
+  rig.add(flameTongueGroup);
+  return rig;
+}
+
+/**
+ * Builds a realistic sculpted multi-zone Jyoti fire (no solid plastic cones or spheres).
  */
 export function createSacredFlameGroup(
-  flameMat: THREE.Material,
+  _flameMat: THREE.Material,
   scale = 1,
 ): THREE.Group {
-  const g = new THREE.Group();
-  const geo = getSacredTeardropFlameGeo();
-  const core = new THREE.Mesh(geo, flameMat);
-  core.scale.set(0.052 * scale, 0.088 * scale, 0.052 * scale);
-  g.add(core);
-  return g;
+  return createRealisticDiyoFireRig({
+    flameRadius: 0.028 * scale,
+    flameHeight: 0.124 * scale,
+    includeWick: true,
+    haloScale: 0.85,
+  });
 }
 
 /**

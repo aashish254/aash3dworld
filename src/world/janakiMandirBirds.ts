@@ -572,9 +572,13 @@ export function createJanakiCourtyardBirds({
     parts.root.position.set(spec.x, spec.y + 0.091 * spec.scale, spec.z);
     parts.root.rotation.order = 'YXZ';
     parts.root.rotation.set(0.08, spec.yaw, 0);
-    // Tuck wings neatly along sides of body
-    parts.leftWingPivot.rotation.set(0.18, 1.18, -0.22);
-    parts.rightWingPivot.rotation.set(0.18, -1.18, 0.22);
+    // Fold wings tightly backward & slightly downward against body flanks
+    parts.leftWingPivot.rotation.order = 'YXZ';
+    parts.rightWingPivot.rotation.order = 'YXZ';
+    parts.leftWingPivot.scale.set(0.76, 1.0, 0.88);
+    parts.rightWingPivot.scale.set(0.76, 1.0, 0.88);
+    parts.leftWingPivot.rotation.set(0.78, 1.38, -0.26);
+    parts.rightWingPivot.rotation.set(0.78, -1.38, 0.26);
     parts.tailMesh.rotation.x = -0.22;
 
     controllers.push({
@@ -613,14 +617,14 @@ export function createJanakiCourtyardBirds({
         const bodyTurn = Math.sin(elapsed * 0.28 + bird.phase) * 0.12;
         bird.root.rotation.y = bird.baseYaw + bodyTurn;
 
-        // Subtle occasional wing shuffle every ~9s
+        // Subtle occasional wing shuffle every ~9s while staying tucked neatly against flanks
         const flutterCycle = ((elapsed * 0.11 + bird.phase * 0.43) % 1 + 1) % 1;
         const flutter =
           flutterCycle > 0.88
-            ? Math.sin((flutterCycle - 0.88) * 110) * 0.22
+            ? Math.sin((flutterCycle - 0.88) * 110) * 0.14
             : 0;
-        bird.leftWingPivot.rotation.set(0.18, 1.18 - Math.abs(flutter) * 0.4, -0.22 + flutter);
-        bird.rightWingPivot.rotation.set(0.18, -1.18 + Math.abs(flutter) * 0.4, 0.22 - flutter);
+        bird.leftWingPivot.rotation.set(0.78, 1.38 - Math.abs(flutter) * 0.35, -0.26 + flutter);
+        bird.rightWingPivot.rotation.set(0.78, -1.38 + Math.abs(flutter) * 0.35, 0.26 - flutter);
       }
     }
   };
@@ -781,8 +785,12 @@ export function createAmbientWorldBirds(): {
       root.position.set(opts.x ?? 0, opts.y ?? 2, opts.z ?? 0);
       root.rotation.order = 'YXZ';
       root.rotation.set(0.08, opts.yaw ?? 0, 0);
-      leftWing.rotation.set(0.18, 1.18, -0.22);
-      rightWing.rotation.set(0.18, -1.18, 0.22);
+      leftWing.rotation.order = 'YXZ';
+      rightWing.rotation.order = 'YXZ';
+      leftWing.scale.set(0.76, 1.0, 0.88);
+      rightWing.scale.set(0.76, 1.0, 0.88);
+      leftWing.rotation.set(0.78, 1.38, -0.26);
+      rightWing.rotation.set(0.78, -1.38, 0.26);
     }
     worldBirdsGroup.add(root);
     birds.push({
@@ -837,36 +845,42 @@ export function createAmbientWorldBirds(): {
       flapFreq: 27,
       track: { centerX: -92.0, centerZ: 64.0, radiusX: 15.0, radiusZ: 6.2, baseY: groundHeightAt(-92, 64) + 7.2, bobAmp: 0.55, angularSpeed: -0.22, phase: 2.1 },
     },
-    // Lumbini Sacred Garden (-210, 96): Pushkarini Pond, Maya Devi & Peace Canal flight loops
+    // Lumbini Sacred Garden (-280, 96): Pushkarini Pond, Bodhi Tree, Baby Buddha & Peace Flame flight loops
     {
       species: 'white_dove',
       scale: 1.24,
       flapFreq: 22,
-      track: { centerX: -210.0, centerZ: 112.5, radiusX: 16.5, radiusZ: 13.5, baseY: groundHeightAt(-210, 112.5) + 7.2, bobAmp: 0.72, angularSpeed: 0.2, phase: 0.9, figureEight: 0.16 },
+      track: { centerX: -270.0, centerZ: 112.5, radiusX: 14.5, radiusZ: 12.0, baseY: groundHeightAt(-270, 112.5) + 7.2, bobAmp: 0.72, angularSpeed: 0.2, phase: 0.9, figureEight: 0.16 },
     },
     {
       species: 'ringneck_dove',
       scale: 1.18,
       flapFreq: 24,
-      track: { centerX: -210.0, centerZ: 112.5, radiusX: 14.5, radiusZ: 15.0, baseY: groundHeightAt(-210, 112.5) + 8.1, bobAmp: 0.65, angularSpeed: 0.2, phase: 2.1 },
+      track: { centerX: -270.0, centerZ: 112.5, radiusX: 13.0, radiusZ: 13.5, baseY: groundHeightAt(-270, 112.5) + 8.1, bobAmp: 0.65, angularSpeed: 0.2, phase: 2.1 },
     },
     {
       species: 'parakeet_green',
       scale: 1.16,
       flapFreq: 28,
-      track: { centerX: -239.0, centerZ: 112.5, radiusX: 10.5, radiusZ: 9.8, baseY: groundHeightAt(-239, 112.5) + 6.8, bobAmp: 0.6, angularSpeed: -0.25, phase: 0.4 },
+      track: { centerX: -312.2, centerZ: 112.5, radiusX: 9.5, radiusZ: 9.2, baseY: groundHeightAt(-312.2, 112.5) + 8.6, bobAmp: 0.6, angularSpeed: -0.25, phase: 0.4 },
     },
     {
       species: 'himalayan_bulbul',
       scale: 1.14,
       flapFreq: 29,
-      track: { centerX: -199.5, centerZ: 112.5, radiusX: 9.2, radiusZ: 8.6, baseY: groundHeightAt(-199.5, 112.5) + 4.8, bobAmp: 0.52, angularSpeed: 0.27, phase: 3.1 },
+      track: { centerX: -245.0, centerZ: 120.0, radiusX: 9.2, radiusZ: 8.6, baseY: groundHeightAt(-245.0, 120.0) + 5.8, bobAmp: 0.52, angularSpeed: 0.27, phase: 3.1 },
     },
     {
       species: 'white_dove',
       scale: 1.22,
       flapFreq: 22,
-      track: { centerX: -272.0, centerZ: 100.0, radiusX: 11.8, radiusZ: 16.2, baseY: groundHeightAt(-272, 100) + 6.4, bobAmp: 0.68, angularSpeed: -0.19, phase: 1.5 },
+      track: { centerX: -280.0, centerZ: 126.0, radiusX: 16.0, radiusZ: 13.5, baseY: groundHeightAt(-280, 126) + 7.2, bobAmp: 0.68, angularSpeed: -0.2, phase: 1.5 },
+    },
+    {
+      species: 'himalayan_bulbul',
+      scale: 1.15,
+      flapFreq: 28,
+      track: { centerX: -245.0, centerZ: 74.0, radiusX: 10.5, radiusZ: 9.5, baseY: groundHeightAt(-245.0, 74.0) + 13.6, bobAmp: 0.55, angularSpeed: 0.24, phase: 2.6 },
     },
     // Pashupatinath courtyard (-48, -24)
     {
@@ -1001,31 +1015,46 @@ export function createAmbientWorldBirds(): {
     });
   }
 
-  // 2. Tree-perched animated birds along Janaki exterior Chautara peepal crowns + valley trees
-  const janakiChautaraTrees: Array<[number, number, BirdSpeciesKind]> = [
-    [-92 + 13.5, 94 - 28.5, 'parakeet_green'],
-    [-92 - 13.5, 94 - 28.5, 'himalayan_bulbul'],
-    [-92 - 32.5, 94 - 10.0, 'white_dove'],
-    [-92 + 32.5, 94 - 17.5, 'ringneck_dove'],
+  // 2. Tree-perched animated birds along Janaki exterior Chautara peepal limbs (center (-92, 92))
+  const janakiChautaraTrees: Array<[number, number, number, BirdSpeciesKind]> = [
+    [-92 - 13.5, 92 - 28.5, 41, 'parakeet_green'],
+    [-92 + 13.5, 92 - 28.5, 42, 'himalayan_bulbul'],
+    [-92 - 32.5, 92 - 10.0, 43, 'white_dove'],
+    [-92 + 32.5, 92 - 17.5, 44, 'ringneck_dove'],
   ];
-  janakiChautaraTrees.forEach(([tx, tz, sp], idx) => {
-    const gy = groundHeightAt(tx, tz);
+  const chautaraHash = (seed: number, n: number) => {
+    const s = Math.sin(seed * 91.3 + n * 47.7) * 43758.5453;
+    return s - Math.floor(s);
+  };
+  janakiChautaraTrees.forEach(([tx, tz, seed, sp], idx) => {
+    const gy = groundHeightAt(-92, 92);
+    const branchAngle = chautaraHash(seed, 20) * 0.5;
+    const branchReach = 1.65 + chautaraHash(seed, 30) * 0.55;
+    const branchTipY = 4.65 + chautaraHash(seed, 40) * 0.95;
     spawnBird(sp, 1.18, 'perched', {
-      x: tx + (idx % 2 === 0 ? 0.85 : -0.78),
-      y: gy + 4.95,
-      z: tz + 0.42,
-      yaw: idx * 1.4,
+      x: tx + Math.cos(branchAngle) * branchReach,
+      y: gy + branchTipY + 0.06,
+      z: tz + Math.sin(branchAngle) * branchReach,
+      yaw: branchAngle + Math.PI * 0.5,
       flapFreq: 18,
       phase: idx * 1.3,
     });
   });
 
-  // Lumbini Sacred Garden perched birds anchored at Sacred Bodhi Chautara, South Torana lintel & Thai Sanctuary roof
+  // Lumbini Sacred Garden perched birds anchored strictly on solid Bodhi limbs (-312.2, 112.5),
+  // South Torana cornice (-280.0, 147.8) & Royal Thai Sanctuary fascia (-245.0, 74.0)
+  const gyBodhi = groundHeightAt(-312.2, 112.5);
+  const gyTorana = groundHeightAt(-280.0, 147.8);
+  const gyThai = groundHeightAt(-245.0, 74.0);
   const lumbiniPerches: Array<[number, number, number, BirdSpeciesKind]> = [
-    [-239.0 + 1.25, groundHeightAt(-239.0, 112.5) + 6.2, 112.5 - 0.65, 'parakeet_green'],
-    [-239.0 - 1.1, groundHeightAt(-239.0, 112.5) + 5.7, 112.5 + 0.85, 'himalayan_bulbul'],
-    [-210.0 + 1.45, groundHeightAt(-210.0, 147.8) + 6.39, 147.8, 'white_dove'],
-    [-175.5, groundHeightAt(-175.5, 74.0) + 5.05, 74.0 + 0.4, 'himalayan_bulbul'],
+    // Bodhi Tree primary branch 0 tip: (2.931, 5.38, 0.843) * 1.35 + 0.03 offset + 0.12 limb/body radius
+    [-312.2 + 2.931 * 1.35, gyBodhi + 7.42, 112.5 + 0.843 * 1.35, 'parakeet_green'],
+    // Bodhi Tree primary branch 3 tip: (-3.519, 5.38, 0.601) * 1.35
+    [-312.2 - 3.519 * 1.35, gyBodhi + 7.42, 112.5 + 0.601 * 1.35, 'himalayan_bulbul'],
+    // South Torana top cambered cornice (local x=2.15, crown y=6.292) * 1.16 + 0.10 offset
+    [-280.0 + 2.15 * 1.16, gyTorana + 7.46, 147.8, 'white_dove'],
+    // Royal Thai Sanctuary Tier-0 front gold fascia rim (local x=2.1, z=4.52, top y=6.705) * 1.12 + 0.03 offset
+    [-245.0 + 2.1 * 1.12, gyThai + 7.60, 74.0 + 4.52 * 1.12, 'himalayan_bulbul'],
   ];
   lumbiniPerches.forEach(([bx, by, bz, sp], idx) => {
     if (isInsideMayaDeviBirdExclusion(bx, by, bz)) return;
@@ -1039,8 +1068,8 @@ export function createAmbientWorldBirds(): {
     });
   });
 
-  // Valley tree-crown perches sampled deterministically from canonical getWorldTreeSpots()
-  const treeSpots = getWorldTreeSpots();
+  // Valley tree-crown perches sampled deterministically inside actual broadleaf/deodar canopy crowns
+  const treeSpots = getWorldTreeSpots().filter((t) => t.type !== 'palm' && t.type !== 'cypress');
   const speciesOrder: BirdSpeciesKind[] = [
     'himalayan_bulbul',
     'parakeet_green',
@@ -1052,9 +1081,16 @@ export function createAmbientWorldBirds(): {
   for (let i = 0, pIdx = 0; i < treeSpots.length && pIdx < 10; i += step, pIdx++) {
     const tr = treeSpots[i];
     const gy = groundHeightAt(tr.x, tr.z);
-    const perchY =
-      gy + (tr.type === 'rhodo' ? 3.05 : tr.type === 'palm' ? 4.45 : 4.25) * tr.scale;
-    const radial = tr.type === 'rhodo' ? 0.52 : 0.72;
+    const localCanopyY =
+      tr.type === 'deodar'
+        ? 3.85
+        : tr.type === 'birch'
+          ? 3.75
+          : tr.type === 'willow'
+            ? 3.55
+            : 3.25;
+    const perchY = gy - 0.12 + localCanopyY * tr.scale;
+    const radial = 0.42 * tr.scale;
     const angle = pIdx * 1.85;
     spawnBird(speciesOrder[pIdx % speciesOrder.length], 1.15, 'perched', {
       x: tr.x + Math.cos(angle) * radial,
@@ -1183,8 +1219,8 @@ export function createAmbientWorldBirds(): {
           Math.sin(elapsed * 0.34 + b.phase) * 0.14;
         const flutterCycle = ((elapsed * 0.14 * windAgitation + b.phase * 0.51) % 1 + 1) % 1;
         const flutter = flutterCycle > 0.88 ? Math.sin((flutterCycle - 0.88) * 105) * 0.14 : 0;
-        b.leftWing.rotation.set(0.06, 1.42 - Math.abs(flutter) * 0.35, -0.06 + flutter);
-        b.rightWing.rotation.set(0.06, -1.42 + Math.abs(flutter) * 0.35, 0.06 - flutter);
+        b.leftWing.rotation.set(0.78, 1.38 - Math.abs(flutter) * 0.35, -0.26 + flutter);
+        b.rightWing.rotation.set(0.78, -1.38 + Math.abs(flutter) * 0.35, 0.26 - flutter);
       }
     }
   };

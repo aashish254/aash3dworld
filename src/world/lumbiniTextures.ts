@@ -6,6 +6,11 @@ export interface LumbiniTextureSet {
   mauryaBrickRough: THREE.CanvasTexture;
   mauryaBrickAo: THREE.CanvasTexture;
   mauryaBrickDisp: THREE.CanvasTexture;
+  redSoilMap: THREE.CanvasTexture;
+  redSoilNormal: THREE.CanvasTexture;
+  redSoilRough: THREE.CanvasTexture;
+  redSoilAo: THREE.CanvasTexture;
+  redSoilDisp: THREE.CanvasTexture;
   whiteBrickMap: THREE.CanvasTexture;
   whiteBrickNormal: THREE.CanvasTexture;
   whiteBrickRough: THREE.CanvasTexture;
@@ -361,6 +366,144 @@ export function createLumbiniTextures(maxAnisotropy = 4): LumbiniTextureSet {
   const mauryaBrickRough = toTex(brickR, false, 3, 2);
   const mauryaBrickAo = toTex(heightCanvasToAo(brickH, 4, 2.05, 76), false, 3, 2);
   const mauryaBrickDisp = toTex(brickH, false, 3, 2);
+
+  // 1B. 1024px Compacted Red Laterite Soil & Rammed-Earth Archaeological Strata
+  //     (Authentic Maya Devi interior pit earth walls: matte mineral clay, organic soil clods, undulating horizons — zero brick grid)
+  const sSize = 1024;
+  const [soilC, soilCtx] = makeCanvas(sSize, sSize);
+  const [soilH, soilHCtx] = makeCanvas(sSize, sSize);
+  const [soilR, soilRCtx] = makeCanvas(sSize, sSize);
+
+  const soilBaseGrad = soilCtx.createLinearGradient(0, 0, 0, sSize);
+  soilBaseGrad.addColorStop(0, '#8d4129');
+  soilBaseGrad.addColorStop(0.45, '#7c3621');
+  soilBaseGrad.addColorStop(0.85, '#682c1b');
+  soilBaseGrad.addColorStop(1, '#552417');
+  soilCtx.fillStyle = soilBaseGrad;
+  soilCtx.fillRect(0, 0, sSize, sSize);
+  soilHCtx.fillStyle = '#848484';
+  soilHCtx.fillRect(0, 0, sSize, sSize);
+  soilRCtx.fillStyle = '#efefef'; // Strictly matte earthy soil (0.94+ roughness)
+  soilRCtx.fillRect(0, 0, sSize, sSize);
+
+  // Undulating compacted red-earth archaeological strata & rammed-soil lifts
+  for (let band = 0; band < 18; band++) {
+    const baseY = (band / 18) * sSize;
+    const tone = seededNoise(band, 13, 409);
+    const r = Math.round(112 + tone * 44 - (band > 13 ? 16 : 0));
+    const g = Math.round(48 + tone * 24 - (band > 13 ? 9 : 0));
+    const b = Math.round(30 + tone * 16 - (band > 13 ? 6 : 0));
+    soilCtx.fillStyle = `rgba(${r},${g},${b},0.46)`;
+    soilCtx.beginPath();
+    soilCtx.moveTo(0, baseY);
+    for (let x = 0; x <= sSize; x += 64) {
+      const wave =
+        Math.sin((x / sSize) * Math.PI * 2 + band * 0.9) * 10 +
+        (seededNoise(x / 64, band, 419) - 0.5) * 14;
+      soilCtx.lineTo(x, baseY + wave);
+    }
+    soilCtx.lineTo(sSize, baseY + 66);
+    soilCtx.lineTo(0, baseY + 66);
+    soilCtx.closePath();
+    soilCtx.fill();
+
+    // Subtle eroded soil horizon seam on heightmap & albedo
+    soilCtx.strokeStyle = tone > 0.5 ? 'rgba(64, 24, 14, 0.24)' : 'rgba(176, 98, 64, 0.18)';
+    soilCtx.lineWidth = 2.5 + tone * 3.0;
+    soilCtx.beginPath();
+    soilHCtx.strokeStyle = tone > 0.5 ? '#5e5e5e' : '#a6a6a6';
+    soilHCtx.lineWidth = 3.2;
+    soilHCtx.beginPath();
+    for (let x = 0; x <= sSize; x += 64) {
+      const wy =
+        baseY +
+        Math.sin((x / sSize) * Math.PI * 2 + band * 0.9) * 10 +
+        (seededNoise(x / 64, band, 419) - 0.5) * 14;
+      if (x === 0) {
+        soilCtx.moveTo(x, wy);
+        soilHCtx.moveTo(x, wy);
+      } else {
+        soilCtx.lineTo(x, wy);
+        soilHCtx.lineTo(x, wy);
+      }
+    }
+    soilCtx.stroke();
+    soilHCtx.stroke();
+  }
+
+  // Soft organic compacted clay clods, iron-laterite nodules & silty ochre mottling
+  for (let i = 0; i < 1600; i++) {
+    const cx = seededNoise(i, 3, 431) * sSize;
+    const cy = seededNoise(i, 7, 439) * sSize;
+    const rx = 6 + seededNoise(i, 11, 443) * 28;
+    const ry = rx * (0.42 + seededNoise(i, 17, 449) * 0.42);
+    const ang = (seededNoise(i, 23, 457) - 0.5) * 0.85;
+    const tone = seededNoise(i, 29, 461);
+    const col =
+      tone > 0.72
+        ? 'rgba(174, 92, 58, 0.22)'
+        : tone < 0.24
+          ? 'rgba(68, 28, 18, 0.26)'
+          : 'rgba(136, 62, 39, 0.18)';
+    soilCtx.save();
+    soilCtx.translate(cx, cy);
+    soilCtx.rotate(ang);
+    soilCtx.fillStyle = col;
+    soilCtx.beginPath();
+    soilCtx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+    soilCtx.fill();
+    soilCtx.restore();
+
+    const hv = Math.round(92 + tone * 98);
+    soilHCtx.save();
+    soilHCtx.translate(cx, cy);
+    soilHCtx.rotate(ang);
+    soilHCtx.fillStyle = `rgba(${hv},${hv},${hv},0.34)`;
+    soilHCtx.beginPath();
+    soilHCtx.ellipse(0, 0, rx * 0.85, ry * 0.85, 0, 0, Math.PI * 2);
+    soilHCtx.fill();
+    soilHCtx.restore();
+
+    if (tone < 0.18) {
+      soilRCtx.fillStyle = 'rgba(208,208,208,0.45)';
+      soilRCtx.fillRect(cx - rx * 0.5, cy - ry * 0.5, rx, ry);
+    }
+  }
+
+  // Fine granular laterite grit, tiny mineral pebbles & dried clay hairline crevices
+  for (let i = 0; i < 9500; i++) {
+    const gx = seededNoise(i, 5, 467) * sSize;
+    const gy = seededNoise(i, 9, 479) * sSize;
+    const gn = seededNoise(i, 13, 487);
+    const sz = 1.4 + gn * 3.4;
+    soilCtx.fillStyle =
+      gn > 0.78
+        ? 'rgba(196, 128, 88, 0.22)'
+        : gn < 0.20
+          ? 'rgba(48, 20, 12, 0.26)'
+          : 'rgba(122, 54, 34, 0.16)';
+    soilCtx.fillRect(gx, gy, sz, sz * 0.85);
+    const gh = Math.round(84 + gn * 116);
+    soilHCtx.fillStyle = `rgba(${gh},${gh},${gh},0.28)`;
+    soilHCtx.fillRect(gx, gy, sz, sz);
+  }
+  // Natural damp lower-trench mineral darkening & sparse mossy traces near base
+  for (let d = 0; d < 260; d++) {
+    const dx = seededNoise(d, 3, 491) * sSize;
+    const dy = sSize * 0.72 + seededNoise(d, 7, 499) * (sSize * 0.28);
+    const dr = 10 + seededNoise(d, 11, 503) * 26;
+    const tn = seededNoise(d, 17, 509);
+    soilCtx.fillStyle = tn > 0.62 ? 'rgba(54, 68, 34, 0.16)' : 'rgba(52, 24, 15, 0.22)';
+    soilCtx.beginPath();
+    soilCtx.ellipse(dx, dy, dr, dr * 0.55, 0, 0, Math.PI * 2);
+    soilCtx.fill();
+  }
+
+  const redSoilMap = toTex(soilC, true, 2.2, 1.5);
+  const redSoilNormal = toTex(heightCanvasToNormal(soilH, 2.8), false, 2.2, 1.5);
+  const redSoilRough = toTex(soilR, false, 2.2, 1.5);
+  const redSoilAo = toTex(heightCanvasToAo(soilH, 4, 1.75, 96), false, 2.2, 1.5);
+  const redSoilDisp = toTex(soilH, false, 2.2, 1.5);
 
   // 2. Crisp White-Painted Exposed Brick Masonry (Signature 2003 Maya Devi Temple Exterior)
   const [wbC, wbCtx] = makeCanvas(512, 512);
@@ -1389,9 +1532,9 @@ export function createLumbiniTextures(maxAnisotropy = 4): LumbiniTextureSet {
   );
   const plaqueChambersMap = makePlaqueTex(
     'Archaeological Trench · -1.6m',
-    'Mauryan Brick Chambers',
-    'Stepped Mauryan, Sunga & Kushan brick',
-    'sanctuary foundations (3rd c. BCE).',
+    'Excavated Red-Soil Strata',
+    'Compacted Mauryan red-earth & clay',
+    'sanctuary foundation strata (3rd c. BCE).',
   );
   const plaqueNativityMap = makePlaqueTex(
     '4th-Century Sandstone Stele',
@@ -1879,6 +2022,11 @@ export function createLumbiniTextures(maxAnisotropy = 4): LumbiniTextureSet {
     moonstoneMap,
     moonstoneNormal,
     moonstoneRough,
+    redSoilMap,
+    redSoilNormal,
+    redSoilRough,
+    redSoilAo,
+    redSoilDisp,
   );
 
   const clampedAniso = Math.min(16, Math.max(1, maxAnisotropy));
@@ -1892,6 +2040,11 @@ export function createLumbiniTextures(maxAnisotropy = 4): LumbiniTextureSet {
     mauryaBrickRough,
     mauryaBrickAo,
     mauryaBrickDisp,
+    redSoilMap,
+    redSoilNormal,
+    redSoilRough,
+    redSoilAo,
+    redSoilDisp,
     whiteBrickMap,
     whiteBrickNormal,
     whiteBrickRough,

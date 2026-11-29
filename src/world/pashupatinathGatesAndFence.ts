@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createRealisticDiyoFireRig } from './janakiMandirCraft';
 import { mergeStaticMeshesByMaterial } from './meshOptimization';
 import { PASHUPATI_COMPLEX } from './pashupatinathData';
 import { PashupatinathPbrMaterials } from './pashupatinathTextures';
@@ -38,7 +39,7 @@ function buildSimhaLion(stoneMat: THREE.Material, goldMat: THREE.Material): THRE
   return lion;
 }
 
-function buildStoneDeepstambha(stoneMat: THREE.Material, goldMat: THREE.Material, flameMat: THREE.Material, height = 4.2): THREE.Group {
+function buildStoneDeepstambha(stoneMat: THREE.Material, goldMat: THREE.Material, _flameMat: THREE.Material, height = 4.2): THREE.Group {
   const col = new THREE.Group();
   const base = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.65, 1.05), stoneMat);
   base.position.y = 0.325;
@@ -46,9 +47,14 @@ function buildStoneDeepstambha(stoneMat: THREE.Material, goldMat: THREE.Material
   shaft.position.y = 0.65 + (height - 1.1) * 0.5;
   const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.24, 0.28, 12), goldMat);
   cap.position.y = height - 0.32;
-  const flame = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 8), flameMat);
-  flame.scale.set(0.85, 1.6, 0.85);
-  flame.position.y = height - 0.05;
+  const flame = createRealisticDiyoFireRig({
+    includeGheeBowlRadius: 0.42,
+    includeWick: true,
+    flameRadius: 0.11,
+    flameHeight: 0.38,
+    haloScale: 1.1,
+  });
+  flame.position.y = height - 0.18;
   col.add(base, shaft, cap, flame);
   return col;
 }

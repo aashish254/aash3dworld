@@ -904,125 +904,159 @@ export function buildMayaDeviTemple(
     group.add(sump);
   }
 
-  // Stepped brick chamber foundations (high-res PBR normal + roughness + AO + physical mortar displacement)
-  const deepBrickMat = new THREE.MeshStandardMaterial({
-    map: lTex.mauryaBrickMap,
-    normalMap: lTex.mauryaBrickNormal,
-    normalScale: new THREE.Vector2(1.55, 1.55),
-    roughnessMap: lTex.mauryaBrickRough,
-    aoMap: lTex.mauryaBrickAo,
-    aoMapIntensity: 0.94,
-    displacementMap: lTex.mauryaBrickDisp,
-    displacementScale: 0.022,
-    displacementBias: -0.011,
-    color: 0x864935,
-    roughness: 0.90,
-    metalness: 0.03,
+  // Compacted red laterite soil & rammed-earth excavation walls (high-res matte PBR redSoil maps)
+  const deepSoilMat = new THREE.MeshStandardMaterial({
+    name: 'MayaDeviRedSoilDeep',
+    map: lTex.redSoilMap,
+    normalMap: lTex.redSoilNormal,
+    normalScale: new THREE.Vector2(1.65, 1.65),
+    roughnessMap: lTex.redSoilRough,
+    aoMap: lTex.redSoilAo,
+    aoMapIntensity: 0.92,
+    displacementMap: lTex.redSoilDisp,
+    displacementScale: 0.018,
+    displacementBias: -0.009,
+    color: 0xd4beb4,
+    roughness: 0.96,
+    metalness: 0.0,
   });
-  const chamberBrickMat = new THREE.MeshStandardMaterial({
-    map: lTex.mauryaBrickMap,
-    normalMap: lTex.mauryaBrickNormal,
-    normalScale: new THREE.Vector2(1.45, 1.45),
-    roughnessMap: lTex.mauryaBrickRough,
-    aoMap: lTex.mauryaBrickAo,
-    aoMapIntensity: 0.90,
-    displacementMap: lTex.mauryaBrickDisp,
-    displacementScale: 0.020,
-    displacementBias: -0.010,
-    color: 0xc27654,
-    roughness: 0.90,
-    metalness: 0.03,
+  const chamberSoilMat = new THREE.MeshStandardMaterial({
+    name: 'MayaDeviRedSoilUpper',
+    map: lTex.redSoilMap,
+    normalMap: lTex.redSoilNormal,
+    normalScale: new THREE.Vector2(1.5, 1.5),
+    roughnessMap: lTex.redSoilRough,
+    aoMap: lTex.redSoilAo,
+    aoMapIntensity: 0.88,
+    displacementMap: lTex.redSoilDisp,
+    displacementScale: 0.016,
+    displacementBias: -0.008,
+    color: 0xf4e8e1,
+    roughness: 0.96,
+    metalness: 0.0,
   });
-  const deepBrickWeather = applySanctumWeatheringShader(deepBrickMat, {
-    cacheKey: 'maya-devi-deep-brick-weather-v1',
+  const deepSoilWeather = applySanctumWeatheringShader(deepSoilMat, {
+    cacheKey: 'maya-devi-deep-soil-weather-v2',
     minRelY: 0.0,
     maxRelY: 0.34,
-    mossStrength: 0.36,
+    mossStrength: 0.30,
     dampDarken: 0.68,
     noiseScale: 4.5,
     initialAnchorY: trenchFloorY,
   });
-  const chamberBrickWeather = applySanctumWeatheringShader(chamberBrickMat, {
-    cacheKey: 'maya-devi-chamber-brick-weather-v1',
+  const chamberSoilWeather = applySanctumWeatheringShader(chamberSoilMat, {
+    cacheKey: 'maya-devi-chamber-soil-weather-v2',
     minRelY: 0.12,
     maxRelY: 0.62,
-    mossStrength: 0.28,
+    mossStrength: 0.24,
     dampDarken: 0.74,
     noiseScale: 4.2,
     initialAnchorY: trenchFloorY,
   });
   pitFloor.onBeforeRender = () => {
     const ty = pitFloor.matrixWorld.elements[13] + 0.08;
-    deepBrickWeather.uniforms.uWeatherAnchorY.value = ty;
-    chamberBrickWeather.uniforms.uWeatherAnchorY.value = ty;
+    deepSoilWeather.uniforms.uWeatherAnchorY.value = ty;
+    chamberSoilWeather.uniforms.uWeatherAnchorY.value = ty;
   };
+
+  // Helper creating an organically battered, slightly weathered compacted red-soil baulk wall
+  const createCompactedSoilWallGeo = (
+    segX = 10,
+    segY = 8,
+    segZ = 10,
+    topTaper = 0.84,
+    botFlare = 1.14,
+  ): THREE.BoxGeometry => {
+    const geo = new THREE.BoxGeometry(1, 1, 1, segX, segY, segZ);
+    const pos = geo.getAttribute('position');
+    for (let i = 0; i < pos.count; i++) {
+      const vx = pos.getX(i);
+      const vy = pos.getY(i);
+      const vz = pos.getZ(i);
+      const tY = THREE.MathUtils.clamp(vy + 0.5, 0, 1);
+      const taper = THREE.MathUtils.lerp(botFlare, topTaper, Math.pow(tY, 0.85));
+      const erode =
+        (Math.sin(vx * 7.5 + vy * 5.2 + vz * 6.4) * 0.032 +
+          Math.cos(vx * 11.3 - vz * 9.1) * 0.018) *
+        (0.35 + 0.65 * tY);
+      const topSlope = tY > 0.85 ? (Math.sin(vx * 8.2 + vz * 6.1) * 0.035 - 0.018) : 0;
+      pos.setXYZ(i, vx * taper + erode * Math.sign(vx || 1) * 0.5, vy + topSlope, vz * taper + erode * Math.sign(vz || 1) * 0.5);
+    }
+    geo.computeVertexNormals();
+    return geo;
+  };
+
+  const soilWallGeo = createCompactedSoilWallGeo(10, 8, 10, 0.86, 1.12);
+  const soilFootingGeo = createCompactedSoilWallGeo(10, 6, 10, 0.94, 1.18);
+  const soilCapGeo = createCompactedSoilWallGeo(8, 4, 8, 0.72, 1.02);
+
   const ruinFootings: THREE.Matrix4[] = [];
   const ruinWalls: THREE.Matrix4[] = [];
   const ruinCaps: THREE.Matrix4[] = [];
-  const addBrickSegment = (cx: number, cz: number, w: number, h: number, d: number, rotY = 0) => {
-    // Wide lower Mauryan footing step resting on trenchFloorY (-0.60m -> -0.34m)
+  const addSoilWallSegment = (cx: number, cz: number, w: number, h: number, d: number, rotY = 0) => {
+    // Wide lower compacted earth talus berm resting on trenchFloorY (-0.60m -> -0.32m)
     _q.setFromEuler(_e.set(0, rotY, 0));
     _v3.set(cx, trenchFloorY + 0.14, cz);
-    _s.set(w + 0.22, 0.28, d + 0.22);
+    _s.set(w + 0.24, 0.28, d + 0.24);
     _m4.compose(_v3, _q, _s);
     ruinFootings.push(_m4.clone());
 
-    // Main weathered terracotta brick wall rising from footing (-0.34m -> -0.34 + h)
+    // Main sculpted red-soil compacted chamber baulk rising from talus (-0.34m -> -0.34 + h)
     _v3.set(cx, trenchFloorY + 0.26 + h * 0.5, cz);
     _s.set(w, h, d);
     _m4.compose(_v3, _q, _s);
     ruinWalls.push(_m4.clone());
 
-    // Eroded stepped upper brick course on taller chambers
+    // Eroded stepped upper red-earth stratum crest on taller ridges
     if (h >= 0.72) {
       const capFactor = Math.abs(Math.sin(cx * 3.1 + cz * 1.7)) * 0.35 + 0.45;
-      _v3.set(cx + (w > d ? (cx > 0 ? -0.15 : 0.15) : 0), trenchFloorY + 0.26 + h + 0.08, cz);
-      _s.set(w > d ? w * capFactor : w * 0.88, 0.16, d > w ? d * capFactor : d * 0.88);
+      _v3.set(cx + (w > d ? (cx > 0 ? -0.15 : 0.15) : 0), trenchFloorY + 0.26 + h + 0.065, cz);
+      _s.set(w > d ? w * capFactor : w * 0.84, 0.15, d > w ? d * capFactor : d * 0.84);
       _m4.compose(_v3, _q, _s);
       ruinCaps.push(_m4.clone());
     }
   };
 
-  // Intersecting N-S and E-W Kushan / Sunga / Mauryan chamber walls (-0.4m to -1.6m below boardwalk)
+  // Intersecting N-S and E-W compacted red-earth archaeological excavation baulks (-0.4m to -1.6m below boardwalk)
   const nsWallSegs: Array<[number, number, number, number, number]> = [
-    [-7.9, -2.5, 0.46, 0.86, 4.4],
-    [-7.9, 2.7, 0.46, 0.68, 3.8],
-    [-5.8, -1.8, 0.44, 0.94, 5.0],
-    [-5.8, 3.0, 0.44, 0.64, 3.4],
-    [-3.7, -2.8, 0.44, 0.88, 3.8],
-    [-3.7, 2.4, 0.44, 0.76, 4.2],
-    [-1.95, -2.3, 0.42, 0.92, 3.2],
-    [-1.95, 2.7, 0.42, 0.78, 3.8],
-    [1.95, -2.3, 0.42, 0.94, 3.2],
-    [1.95, 2.7, 0.42, 0.80, 3.8],
-    [3.7, -2.8, 0.44, 0.90, 3.8],
-    [3.7, 2.4, 0.44, 0.76, 4.2],
-    [5.8, -1.8, 0.44, 0.92, 5.0],
-    [5.8, 3.0, 0.44, 0.66, 3.4],
-    [7.9, -2.5, 0.46, 0.84, 4.4],
-    [7.9, 2.7, 0.46, 0.70, 3.8],
+    [-7.9, -2.5, 0.52, 0.86, 4.4],
+    [-7.9, 2.7, 0.52, 0.68, 3.8],
+    [-5.8, -1.8, 0.50, 0.94, 5.0],
+    [-5.8, 3.0, 0.50, 0.64, 3.4],
+    [-3.7, -2.8, 0.50, 0.88, 3.8],
+    [-3.7, 2.4, 0.50, 0.76, 4.2],
+    [-1.95, -2.3, 0.48, 0.92, 3.2],
+    [-1.95, 2.7, 0.48, 0.78, 3.8],
+    [1.95, -2.3, 0.48, 0.94, 3.2],
+    [1.95, 2.7, 0.48, 0.80, 3.8],
+    [3.7, -2.8, 0.50, 0.90, 3.8],
+    [3.7, 2.4, 0.50, 0.76, 4.2],
+    [5.8, -1.8, 0.50, 0.92, 5.0],
+    [5.8, 3.0, 0.50, 0.66, 3.4],
+    [7.9, -2.5, 0.52, 0.84, 4.4],
+    [7.9, 2.7, 0.52, 0.70, 3.8],
   ];
   for (const [rx, rz, rw, rh, rd] of nsWallSegs) {
-    addBrickSegment(rx, rz, rw, rh, rd);
+    addSoilWallSegment(rx, rz, rw, rh, rd);
   }
   const ewWallSegs: Array<[number, number, number, number, number]> = [
-    [-5.8, -4.4, 4.2, 0.84, 0.46],
-    [5.8, -4.4, 4.2, 0.86, 0.46],
-    [-5.8, -1.4, 4.0, 0.90, 0.44],
-    [5.8, -1.4, 4.0, 0.92, 0.44],
-    [-5.8, 1.5, 4.0, 0.74, 0.44],
-    [5.8, 1.5, 4.0, 0.78, 0.44],
-    [-5.2, 4.3, 5.2, 0.66, 0.46],
-    [5.2, 4.3, 5.2, 0.70, 0.46],
-    [0.0, 3.2, 4.1, 0.68, 0.44],
-    [-2.85, -0.1, 1.8, 0.78, 0.42],
-    [2.85, -0.1, 1.8, 0.78, 0.42],
+    [-5.8, -4.4, 4.2, 0.84, 0.52],
+    [5.8, -4.4, 4.2, 0.86, 0.52],
+    [-5.8, -1.4, 4.0, 0.90, 0.50],
+    [5.8, -1.4, 4.0, 0.92, 0.50],
+    [-5.8, 1.5, 4.0, 0.74, 0.50],
+    [5.8, 1.5, 4.0, 0.78, 0.50],
+    [-5.2, 4.3, 5.2, 0.66, 0.52],
+    [5.2, 4.3, 5.2, 0.70, 0.52],
+    [0.0, 3.2, 4.1, 0.68, 0.50],
+    [-2.85, -0.1, 1.8, 0.78, 0.48],
+    [2.85, -0.1, 1.8, 0.78, 0.48],
   ];
   for (const [rx, rz, rw, rh, rd] of ewWallSegs) {
-    addBrickSegment(rx, rz, rw, rh, rd);
+    addSoilWallSegment(rx, rz, rw, rh, rd);
   }
 
-  // Recessed Apsidal Brick Chambers (authentic 3rd-c. BCE Mauryan apsidal caitya plan on West & East wings)
+  // Curved Apsidal Compacted Red-Soil Caitya Sanctuary Trenches (West & East wings)
   for (const side of [-1, 1]) {
     const apseCx = side * 6.85;
     const apseCz = 0.05;
@@ -1033,19 +1067,18 @@ export function buildMayaDeviTemple(
       const rx = apseCx + side * Math.cos(ang) * apseR;
       const rz = apseCz + Math.sin(ang) * apseR;
       const segH = 0.74 + Math.sin((i / (arcCount - 1)) * Math.PI) * 0.24;
-      addBrickSegment(rx, rz, 0.42, segH, 0.68, side * ang);
+      addSoilWallSegment(rx, rz, 0.48, segH, 0.72, side * ang);
     }
   }
 
-  const brickBoxGeo = new THREE.BoxGeometry(1, 1, 1, 10, 8, 10);
-  const footingInst = new THREE.InstancedMesh(brickBoxGeo, deepBrickMat, ruinFootings.length);
+  const footingInst = new THREE.InstancedMesh(soilFootingGeo, deepSoilMat, ruinFootings.length);
   ruinFootings.forEach((m, idx) => footingInst.setMatrixAt(idx, m));
   footingInst.instanceMatrix.needsUpdate = true;
   footingInst.computeBoundingSphere();
   footingInst.receiveShadow = true;
   footingInst.userData.nonCollidable = true;
 
-  const ruinInst = new THREE.InstancedMesh(brickBoxGeo, chamberBrickMat, ruinWalls.length);
+  const ruinInst = new THREE.InstancedMesh(soilWallGeo, chamberSoilMat, ruinWalls.length);
   ruinWalls.forEach((m, idx) => ruinInst.setMatrixAt(idx, m));
   ruinInst.instanceMatrix.needsUpdate = true;
   ruinInst.computeBoundingSphere();
@@ -1053,7 +1086,7 @@ export function buildMayaDeviTemple(
   ruinInst.receiveShadow = true;
   ruinInst.userData.nonCollidable = true;
 
-  const ruinCapInst = new THREE.InstancedMesh(brickBoxGeo, chamberBrickMat, ruinCaps.length);
+  const ruinCapInst = new THREE.InstancedMesh(soilCapGeo, chamberSoilMat, ruinCaps.length);
   ruinCaps.forEach((m, idx) => ruinCapInst.setMatrixAt(idx, m));
   ruinCapInst.instanceMatrix.needsUpdate = true;
   ruinCapInst.computeBoundingSphere();
@@ -1091,9 +1124,11 @@ export function buildMayaDeviTemple(
   pillarBaseTopInst.userData.nonCollidable = true;
   group.add(pillarBaseLowInst, pillarBaseTopInst);
 
-  // Excavated brick fragment scatter on trench beds
-  const rubbleCount = 36;
-  const rubbleInst = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1, 3, 2, 2), deepBrickMat, rubbleCount);
+  // Natural compacted red-earth clod mounds & talus scatter along trench beds
+  const rubbleCount = 44;
+  const soilClodGeo = new THREE.DodecahedronGeometry(0.5, 1);
+  soilClodGeo.scale(1.25, 0.56, 1.08);
+  const rubbleInst = new THREE.InstancedMesh(soilClodGeo, deepSoilMat, rubbleCount);
   for (let i = 0; i < rubbleCount; i++) {
     const h1 = Math.sin(i * 19.7 + 1.3) * 43758.5453;
     const r1 = h1 - Math.floor(h1);
@@ -1102,12 +1137,12 @@ export function buildMayaDeviTemple(
     const rx = (r1 - 0.5) * 15.2;
     const rz = (r2 - 0.5) * 9.2;
     if (Math.abs(rx) < 2.2 && Math.abs(rz) < 2.5) {
-      _v3.set(5.4 + (r1 - 0.5) * 1.4, trenchFloorY + 0.04, rz);
+      _v3.set(5.4 + (r1 - 0.5) * 1.4, trenchFloorY + 0.045, rz);
     } else {
-      _v3.set(rx, trenchFloorY + 0.04, rz);
+      _v3.set(rx, trenchFloorY + 0.045, rz);
     }
-    _q.setFromEuler(_e.set(0, r1 * Math.PI, (r2 - 0.5) * 0.15));
-    _s.set(0.24 + r1 * 0.16, 0.08, 0.14 + r2 * 0.08);
+    _q.setFromEuler(_e.set((r2 - 0.5) * 0.25, r1 * Math.PI * 2, (r1 - 0.5) * 0.2));
+    _s.set(0.24 + r1 * 0.22, 0.14 + r2 * 0.10, 0.18 + r2 * 0.18);
     _m4.compose(_v3, _q, _s);
     rubbleInst.setMatrixAt(i, _m4);
   }
@@ -1119,66 +1154,72 @@ export function buildMayaDeviTemple(
   // =========================================================================
   // 7. DUAL-FOCUS CENTRAL SANCTUM: RECESSED MARKER STONE + 3D NATIVITY STELE
   // =========================================================================
-  // 7A. Sunken Sacred Marker Stone (x = 0, z = +0.65) in Ancient Brick Chamber Floor + Museum Glass Enclosure
+  // 7A. Sunken Sacred Marker Stone (x = 0, z = +0.65) in Excavated Red-Earth Chamber Floor + Museum Glass Enclosure
   const markerSanctum = new THREE.Group();
   markerSanctum.position.set(0, 0, 0.65);
 
-  const markerOuterChamber = new THREE.Mesh(new THREE.BoxGeometry(3.36, 0.62, 2.76, 18, 6, 16), deepBrickMat);
+  const markerOuterChamberGeo = createCompactedSoilWallGeo(16, 6, 14, 0.94, 1.06);
+  markerOuterChamberGeo.scale(3.36, 0.62, 2.76);
+  const markerOuterChamber = new THREE.Mesh(markerOuterChamberGeo, deepSoilMat);
   markerOuterChamber.position.set(0, trenchFloorY + 0.31, 0);
   markerOuterChamber.receiveShadow = true;
-  const markerBrickRim = new THREE.Mesh(new THREE.BoxGeometry(2.78, 0.34, 2.22, 16, 4, 14), chamberBrickMat);
+
+  const markerSoilRimGeo = createCompactedSoilWallGeo(14, 4, 12, 0.95, 1.04);
+  markerSoilRimGeo.scale(2.78, 0.34, 2.22);
+  const markerBrickRim = new THREE.Mesh(markerSoilRimGeo, chamberSoilMat);
   markerBrickRim.position.set(0, 0.10, 0);
   markerBrickRim.receiveShadow = true;
   const markerSunkenWell = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.10, 1.44), sumpMat);
   markerSunkenWell.position.set(0, 0.23, 0);
   markerSunkenWell.receiveShadow = true;
 
-  // Stepped 3D Mauryan/Kushan Terracotta Brick Header Courses lining the inner sanctum rim
+  // Compacted red-earth & terracotta clod retaining border lining the inner sanctum rim
   const brickCourseMatrices: THREE.Matrix4[] = [];
   const brickCourseColors: THREE.Color[] = [];
   const courseSpecs = [
-    { halfX: 1.06, halfZ: 0.80, y: 0.295, bw: 0.21, bh: 0.055, bd: 0.11 },
-    { halfX: 1.24, halfZ: 0.96, y: 0.265, bw: 0.22, bh: 0.052, bd: 0.11 },
+    { halfX: 1.06, halfZ: 0.80, y: 0.285, bw: 0.24, bh: 0.065, bd: 0.13 },
+    { halfX: 1.24, halfZ: 0.96, y: 0.255, bw: 0.25, bh: 0.062, bd: 0.13 },
   ];
   for (let cIdx = 0; cIdx < courseSpecs.length; cIdx++) {
     const cs = courseSpecs[cIdx];
-    const nx = Math.floor((cs.halfX * 2) / (cs.bw + 0.018));
+    const nx = Math.floor((cs.halfX * 2) / (cs.bw + 0.012));
     for (let i = 0; i < nx; i++) {
       const bx = -cs.halfX + ((i + 0.5) / nx) * cs.halfX * 2;
       for (const sz of [-1, 1]) {
-        const jitterY = ((i * 7 + cIdx * 3) % 5 - 2) * 0.0025;
+        const jitterY = ((i * 7 + cIdx * 3) % 5 - 2) * 0.004;
         _v3.set(bx, cs.y + jitterY, sz * cs.halfZ);
-        _q.setFromEuler(_e.set(0, ((i % 3) - 1) * 0.015, 0));
+        _q.setFromEuler(_e.set(0, ((i % 3) - 1) * 0.03, 0));
         _s.set(cs.bw, cs.bh, cs.bd);
         _m4.compose(_v3, _q, _s);
         brickCourseMatrices.push(_m4.clone());
-        const tone = 0.84 + ((i * 11 + sz + cIdx) % 7) * 0.032;
-        brickCourseColors.push(new THREE.Color(tone, tone * 0.92, tone * 0.86));
+        const tone = 0.82 + ((i * 11 + sz + cIdx) % 7) * 0.034;
+        brickCourseColors.push(new THREE.Color(tone, tone * 0.90, tone * 0.84));
       }
     }
-    const nz = Math.floor((cs.halfZ * 2 - 0.22) / (cs.bw + 0.018));
+    const nz = Math.floor((cs.halfZ * 2 - 0.22) / (cs.bw + 0.012));
     for (let i = 0; i < nz; i++) {
       const bz = -(cs.halfZ - 0.11) + ((i + 0.5) / nz) * (cs.halfZ - 0.11) * 2;
       for (const sx of [-1, 1]) {
-        const jitterY = ((i * 5 + cIdx * 2) % 5 - 2) * 0.0025;
+        const jitterY = ((i * 5 + cIdx * 2) % 5 - 2) * 0.004;
         _v3.set(sx * cs.halfX, cs.y + jitterY, bz);
-        _q.setFromEuler(_e.set(0, Math.PI * 0.5 + ((i % 3) - 1) * 0.015, 0));
+        _q.setFromEuler(_e.set(0, Math.PI * 0.5 + ((i % 3) - 1) * 0.03, 0));
         _s.set(cs.bw, cs.bh, cs.bd);
         _m4.compose(_v3, _q, _s);
         brickCourseMatrices.push(_m4.clone());
-        const tone = 0.84 + ((i * 13 + sx + cIdx) % 7) * 0.032;
-        brickCourseColors.push(new THREE.Color(tone, tone * 0.92, tone * 0.86));
+        const tone = 0.82 + ((i * 13 + sx + cIdx) % 7) * 0.034;
+        brickCourseColors.push(new THREE.Color(tone, tone * 0.90, tone * 0.84));
       }
     }
   }
-  const sanctumBrickGeo = new THREE.BoxGeometry(1, 1, 1, 4, 2, 3);
-  const sanctumBrickInst = new THREE.InstancedMesh(sanctumBrickGeo, chamberBrickMat, brickCourseMatrices.length);
+  const sanctumSoilTrimGeo = createCompactedSoilWallGeo(4, 2, 3, 0.82, 1.08);
+  const sanctumBrickInst = new THREE.InstancedMesh(sanctumSoilTrimGeo, chamberSoilMat, brickCourseMatrices.length);
   for (let i = 0; i < brickCourseMatrices.length; i++) {
     sanctumBrickInst.setMatrixAt(i, brickCourseMatrices[i]);
     sanctumBrickInst.setColorAt(i, brickCourseColors[i]);
   }
   sanctumBrickInst.instanceMatrix.needsUpdate = true;
   if (sanctumBrickInst.instanceColor) sanctumBrickInst.instanceColor.needsUpdate = true;
+  sanctumBrickInst.computeBoundingSphere();
   sanctumBrickInst.castShadow = true;
   sanctumBrickInst.receiveShadow = true;
   sanctumBrickInst.userData.nonCollidable = true;

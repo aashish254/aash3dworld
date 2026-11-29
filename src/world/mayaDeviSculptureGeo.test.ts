@@ -468,6 +468,28 @@ test('buildAuthenticAshokaPillar constructs stepped enclosure, crown, and camera
   const occluders = pillar.userData.cameraOccluderMeshes as THREE.Object3D[] | undefined;
   assert.ok(meshCount >= 20, `Expected >=20 meshes in Ashoka Pillar, got ${meshCount}`);
   assert.ok(Array.isArray(occluders) && occluders.length >= 3, 'Expected >=3 cameraOccluderMeshes on Ashoka Pillar');
+
+  const offeringFlames = pillar.userData.offeringFlames as THREE.Group[] | undefined;
+  const flameAnimNode = pillar.userData.flameAnimNode as THREE.Object3D | undefined;
+  assert.ok(Array.isArray(offeringFlames) && offeringFlames.length === 4, 'Expected 4 realistic offering flame rigs on Ashoka Pillar');
+  assert.ok(flameAnimNode && typeof flameAnimNode.userData.onFlickerUpdate === 'function', 'Expected animated flame controller on Ashoka Pillar');
+  for (const rig of offeringFlames!) {
+    let shaderCount = 0;
+    let additiveGlowCount = 0;
+    let coneCount = 0;
+    rig.traverse((obj) => {
+      if ((obj as THREE.Mesh).isMesh) {
+        const m = obj as THREE.Mesh;
+        if (m.geometry instanceof THREE.ConeGeometry) coneCount++;
+        const mat = m.material as THREE.Material;
+        if ((mat as THREE.ShaderMaterial).isShaderMaterial) shaderCount++;
+        if (mat.transparent && mat.blending === THREE.AdditiveBlending) additiveGlowCount++;
+      }
+    });
+    assert.equal(coneCount, 0, 'Ashoka bowl fire must not use rigid plastic ConeGeometry');
+    assert.ok(shaderCount >= 3, `Expected >=3 volumetric flame shader layers per bowl, got ${shaderCount}`);
+    assert.ok(additiveGlowCount >= 3, `Expected additive flame core/wisp/corona glow layers, got ${additiveGlowCount}`);
+  }
   tex.dispose();
 });
 
@@ -653,4 +675,117 @@ test('createMonumentalSeatedBuddha builds complete draped Sanghati robe and mult
   assert.ok(meshCount >= 95, `Expected detailed Buddha with articulated phalanges & full robe (>=95 meshes), got ${meshCount}`);
   assert.ok(totalVerts >= 14000, `Expected high-resolution Buddha sculpt (>=14000 verts), got ${totalVerts}`);
 });
+
+test('createLumbiniTextures builds 1024px compacted red-soil PBR suite and Maya Devi interior pit uses matte red soil instead of bricks', async () => {
+  const { buildMayaDeviTemple } = await import('./lumbiniMayaDevi');
+  const tex = createLumbiniTextures(8);
+  assert.equal((tex.redSoilMap.image as { width: number }).width, 1024);
+  assert.equal((tex.redSoilNormal.image as { width: number }).width, 1024);
+  assert.equal((tex.redSoilRough.image as { width: number }).width, 1024);
+  assert.equal((tex.redSoilAo.image as { width: number }).width, 1024);
+  assert.equal((tex.redSoilDisp.image as { width: number }).width, 1024);
+  assert.equal(tex.redSoilMap.colorSpace, THREE.SRGBColorSpace);
+  assert.equal(tex.redSoilDisp.colorSpace, THREE.NoColorSpace);
+
+  const stdMat = new THREE.MeshStandardMaterial({ color: 0xc29e74 });
+  const temple = buildMayaDeviTemple(tex, {
+    whiteBrickMat: stdMat,
+    stuccoWhiteMat: stdMat,
+    brickMat: stdMat,
+    terracottaCapMat: stdMat,
+    chunarStoneMat: stdMat,
+    giltGoldMat: stdMat,
+    warmBronzeMat: stdMat,
+    darkMetalMat: stdMat,
+    timberMat: stdMat,
+    glassTintMat: stdMat,
+    flameGlowMat: stdMat,
+    heroMats: {
+      skinMat: stdMat,
+      robeMat: stdMat,
+      hairMat: stdMat,
+      goldMat: stdMat,
+      bronzeMat: stdMat,
+      stonePlinthMat: stdMat,
+      crimsonLacquerMat: stdMat,
+      flameMat: stdMat,
+    },
+  });
+
+  let deepSoilMat: THREE.MeshStandardMaterial | null = null;
+  let upperSoilMat: THREE.MeshStandardMaterial | null = null;
+  temple.group.traverse((obj) => {
+    if ((obj as THREE.Mesh).isMesh) {
+      const m = (obj as THREE.Mesh).material as THREE.MeshStandardMaterial;
+      if (m?.name === 'MayaDeviRedSoilDeep') deepSoilMat = m;
+      if (m?.name === 'MayaDeviRedSoilUpper') upperSoilMat = m;
+    }
+  });
+  assert.ok(deepSoilMat, 'Expected MayaDeviRedSoilDeep material in excavated sanctum pit');
+  assert.ok(upperSoilMat, 'Expected MayaDeviRedSoilUpper material in excavated sanctum pit');
+  assert.ok((deepSoilMat as THREE.MeshStandardMaterial).roughness >= 0.94);
+  assert.equal((deepSoilMat as THREE.MeshStandardMaterial).metalness, 0);
+  assert.equal((deepSoilMat as THREE.MeshStandardMaterial).map, tex.redSoilMap);
+  assert.equal((upperSoilMat as THREE.MeshStandardMaterial).map, tex.redSoilMap);
+  tex.dispose();
+});
+
+test('buildThaiMarbleSanctuary separates gold lotus capitals from white marble cornice beams and uses white marble top deck', () => {
+  const marbleMat = new THREE.MeshStandardMaterial({ name: 'WhiteThaiMarble', color: 0xf9f7f2 });
+  const goldMat = new THREE.MeshStandardMaterial({ name: 'GoldThai', color: 0xf4c85b });
+  const crimsonMat = new THREE.MeshStandardMaterial({ name: 'CrimsonThai', color: 0x8f221d });
+  const heroMats = {
+    skinMat: goldMat,
+    robeMat: goldMat,
+    hairMat: goldMat,
+    goldMat,
+    bronzeMat: goldMat,
+    stonePlinthMat: marbleMat,
+    crimsonLacquerMat: crimsonMat,
+    flameMat: goldMat,
+  };
+  const thai = buildThaiMarbleSanctuary(marbleMat, goldMat, crimsonMat, heroMats);
+  thai.group.updateMatrixWorld(true);
+
+  let terraceMarbleDeckCount = 0;
+  let goldCapitalMaxY = -Infinity;
+  let beamMinY = Infinity;
+  let latheCount = 0;
+  thai.group.traverse((obj) => {
+    if ((obj as THREE.Mesh).isMesh) {
+      const mesh = obj as THREE.Mesh;
+      const bb = new THREE.Box3().setFromObject(mesh);
+      if (mesh.material === goldMat) {
+        // Ensure zero full-7.7m gold slab on the terrace deck or oversized 4.4m solid ceiling sheet
+        const sx = bb.max.x - bb.min.x;
+        const sz = bb.max.z - bb.min.z;
+        if (bb.min.y < 0.85 && bb.max.y > 0.72) {
+          assert.ok(sx < 1.0 || sz < 1.0, `Expected narrow gold edge strip on deck, got ${sx.toFixed(2)}x${sz.toFixed(2)}`);
+        }
+        // Column capitals sit strictly below y = 6.12 (cleanly separated from y = 6.27 beam by abacus)
+        if (bb.min.y >= 5.8 && bb.max.y <= 6.2) {
+          goldCapitalMaxY = Math.max(goldCapitalMaxY, bb.max.y);
+        }
+      }
+      if (mesh.material === marbleMat) {
+        const sx = bb.max.x - bb.min.x;
+        const sz = bb.max.z - bb.min.z;
+        if (sx >= 7.5 && sz >= 7.5 && bb.min.y >= 0.65 && bb.max.y <= 0.82) {
+          terraceMarbleDeckCount++;
+        }
+        if (bb.min.y >= 6.24 && bb.max.y <= 6.58 && (sx > 5.0 || sz > 5.0)) {
+          beamMinY = Math.min(beamMinY, bb.min.y);
+        }
+      }
+      if (mesh.geometry.type === 'LatheGeometry') {
+        latheCount++;
+      }
+    }
+  });
+  assert.ok(terraceMarbleDeckCount >= 1, 'Expected crisp white marble sanctuary top terrace deck');
+  assert.ok(goldCapitalMaxY > 5.9 && goldCapitalMaxY <= 6.12, `Expected gold capital top <= 6.12m, got ${goldCapitalMaxY.toFixed(3)}`);
+  assert.ok(beamMinY >= 6.26, `Expected marble beam bottom >= 6.26m above capital/abacus, got ${beamMinY.toFixed(3)}`);
+  assert.ok(latheCount >= 12, `Expected sculpted LatheGeometry balusters, finials & lotus capitals (>=12), got ${latheCount}`);
+});
+
 
