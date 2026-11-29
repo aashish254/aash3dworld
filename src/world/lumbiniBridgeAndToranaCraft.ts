@@ -744,19 +744,29 @@ export function buildMuseumCausewayBridge(
       rib.userData.nonCollidable = true;
       bg.add(rib);
 
-      // Cast bronze water-gargoyle scupper spout protruding gently through outer spandrel cornice
+      // Carved weathered stone & bronze drainage scupper protruding cleanly from cornice
       if (i % 2 === 0) {
-        const spout = new THREE.Mesh(
-          new THREE.BoxGeometry(axis === 'z' ? 0.16 : 0.08, 0.05, axis === 'z' ? 0.08 : 0.16),
+        const spoutSill = new THREE.Mesh(
+          new THREE.BoxGeometry(axis === 'z' ? 0.11 : 0.09, 0.045, axis === 'z' ? 0.09 : 0.11),
+          weatheredMat,
+        );
+        spoutSill.position.set(
+          axis === 'x' ? u : side * (halfW + 0.055),
+          dy - 0.025,
+          axis === 'z' ? u : side * (halfW + 0.055),
+        );
+        spoutSill.userData.nonCollidable = true;
+        const spoutLip = new THREE.Mesh(
+          new THREE.BoxGeometry(axis === 'z' ? 0.08 : 0.06, 0.024, axis === 'z' ? 0.06 : 0.08),
           bronzeMat,
         );
-        spout.position.set(
-          axis === 'x' ? u : side * (halfW + 0.07),
-          dy - 0.04,
-          axis === 'z' ? u : side * (halfW + 0.07),
+        spoutLip.position.set(
+          axis === 'x' ? u : side * (halfW + 0.09),
+          dy - 0.032,
+          axis === 'z' ? u : side * (halfW + 0.09),
         );
-        spout.userData.nonCollidable = true;
-        bg.add(spout);
+        spoutLip.userData.nonCollidable = true;
+        bg.add(spoutSill, spoutLip);
       }
     }
   }
@@ -823,23 +833,46 @@ export function buildMuseumCausewayBridge(
     }
   }
 
-  // 5. Recessed Carved Spandrel Medallions & Stepped Pointed Cutwater Piers
+  // 5. Stepped Pointed Cutwater Piers & Unobstructed Carved Spandrel Medallions
+  const applyExtrudeWorldUvs = (geo: THREE.BufferGeometry, uvScale: number) => {
+    const pos = geo.getAttribute('position');
+    const norm = geo.getAttribute('normal');
+    const uv = geo.getAttribute('uv');
+    if (!pos || !norm || !uv) return;
+    for (let vi = 0; vi < pos.count; vi++) {
+      const px = pos.getX(vi);
+      const py = pos.getY(vi);
+      const pz = pos.getZ(vi);
+      const ax = Math.abs(norm.getX(vi));
+      const ay = Math.abs(norm.getY(vi));
+      const az = Math.abs(norm.getZ(vi));
+      if (ay >= ax && ay >= az) {
+        uv.setXY(vi, px * uvScale, pz * uvScale);
+      } else if (ax >= az) {
+        uv.setXY(vi, pz * uvScale, py * uvScale);
+      } else {
+        uv.setXY(vi, px * uvScale, py * uvScale);
+      }
+    }
+    uv.needsUpdate = true;
+  };
+
   const pierBotY = options.pierBotY ?? -1.02;
   const pierCapY = options.pierCapY ?? -0.04;
   const pierSpanFrac = options.pierSpanFrac ?? 0.30;
-  const pierDepth = Math.max(0.65, pierCapY - pierBotY + 0.06);
+  // Stop brick cutwater 2cm below pierCapY (even with 2cm bevel) so it seats cleanly inside the overhanging cap slab
+  const pierDepth = Math.max(0.55, pierCapY - pierBotY - 0.04);
   for (const uPier of [-spanLen * pierSpanFrac, spanLen * pierSpanFrac]) {
-    // Pointed hexagonal cutwater masonry pier supporting arch springlines
+    // Clean convex CCW hexagonal cutwater masonry pier supporting arch springlines (zero self-intersection)
     const cutShape = new THREE.Shape();
     const cw = halfW + 0.26;
     const pt = 0.44;
-    cutShape.moveTo(-0.34, -cw + pt);
+    cutShape.moveTo(0, -cw - 0.16);
     cutShape.lineTo(0.34, -cw + pt);
     cutShape.lineTo(0.34, cw - pt);
     cutShape.lineTo(0, cw + 0.16);
     cutShape.lineTo(-0.34, cw - pt);
     cutShape.lineTo(-0.34, -cw + pt);
-    cutShape.lineTo(0, -cw - 0.16);
     cutShape.closePath();
 
     const cutGeo = new THREE.ExtrudeGeometry(cutShape, {
@@ -851,32 +884,72 @@ export function buildMuseumCausewayBridge(
     });
     cutGeo.rotateX(-Math.PI / 2);
     if (axis === 'z') cutGeo.rotateY(Math.PI / 2);
+    applyExtrudeWorldUvs(cutGeo, 1.8);
     const cutPier = new THREE.Mesh(cutGeo, brickMat);
+    cutPier.name = 'BridgeCutwaterPier';
     cutPier.position.set(axis === 'x' ? uPier : 0, pierBotY, axis === 'z' ? uPier : 0);
     cutPier.castShadow = true;
     cutPier.receiveShadow = true;
 
-    const cutCap = new THREE.Mesh(
-      makeWorldUvBoxGeo(axis === 'z' ? width + 0.54 : 0.78, 0.12, axis === 'z' ? 0.78 : width + 0.54, 2.2, 1.0),
-      chunarMat,
-    );
-    cutCap.position.set(axis === 'x' ? uPier : 0, pierCapY, axis === 'z' ? uPier : 0);
+    // Matching overhanging hexagonal Chunar stone cutwater coping cap (covers both pointed prows cleanly)
+    const capCw = cw + 0.07;
+    const capPt = pt + 0.04;
+    const capShape = new THREE.Shape();
+    capShape.moveTo(0, -capCw - 0.16);
+    capShape.lineTo(0.41, -capCw + capPt);
+    capShape.lineTo(0.41, capCw - capPt);
+    capShape.lineTo(0, capCw + 0.16);
+    capShape.lineTo(-0.41, capCw - capPt);
+    capShape.lineTo(-0.41, -capCw + capPt);
+    capShape.closePath();
+    const cutCapGeo = new THREE.ExtrudeGeometry(capShape, {
+      depth: 0.10,
+      bevelEnabled: true,
+      bevelThickness: 0.018,
+      bevelSize: 0.018,
+      bevelSegments: 2,
+    });
+    cutCapGeo.rotateX(-Math.PI / 2);
+    if (axis === 'z') cutCapGeo.rotateY(Math.PI / 2);
+    applyExtrudeWorldUvs(cutCapGeo, 1.9);
+    const cutCap = new THREE.Mesh(cutCapGeo, chunarMat);
+    cutCap.name = 'BridgeCutwaterCap';
+    cutCap.position.set(axis === 'x' ? uPier : 0, pierCapY - 0.05, axis === 'z' ? uPier : 0);
     cutCap.castShadow = true;
+    cutCap.receiveShadow = true;
     bg.add(cutPier, cutCap);
+  }
 
-    // Carved stone lotus medallion on outer spandrel flank above cutwater
+  // Carved stone & bronze lotus medallions mounted cleanly on the solid outer spandrel cheeks (clear of cutwaters, voussoirs & scuppers)
+  for (const tMed of [0.088, 0.912]) {
+    const uMed = (tMed - 0.5) * spanLen;
+    const floorY = Math.max(archVaultYFn(tMed) + 0.04, baseDeckY - 0.28);
+    const ceilY = deckYFn(tMed) - 0.085;
+    const availH = Math.max(0.18, ceilY - floorY);
+    const medH = Math.min(0.22, availH * 0.68);
+    const medW = Math.min(0.32, medH * 1.45);
+    const rosR = Math.min(0.072, medH * 0.34);
+    const py = floorY + availH * 0.50;
     for (const side of [-1, 1]) {
-      const tP = 0.5 + uPier / spanLen;
-      const py = deckYFn(tP) - 0.22;
       const frame = new THREE.Mesh(
-        new THREE.BoxGeometry(axis === 'z' ? 0.05 : 0.46, 0.34, axis === 'z' ? 0.46 : 0.05),
+        new THREE.BoxGeometry(axis === 'z' ? 0.04 : medW, medH, axis === 'z' ? medW : 0.04),
         basaltMat,
       );
-      frame.position.set(axis === 'x' ? uPier : side * (halfW + 0.02), py, axis === 'z' ? uPier : side * (halfW + 0.02));
-      const ros = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.11, 0.05, 14), bronzeMat);
+      frame.name = 'BridgeSpandrelMedallionFrame';
+      frame.position.set(
+        axis === 'x' ? uMed : side * (halfW + 0.015),
+        py,
+        axis === 'z' ? uMed : side * (halfW + 0.015),
+      );
+      const ros = new THREE.Mesh(new THREE.CylinderGeometry(rosR * 0.88, rosR, 0.042, 14), bronzeMat);
+      ros.name = 'BridgeSpandrelMedallionRosette';
       if (axis === 'z') ros.rotation.z = Math.PI / 2;
       else ros.rotation.x = Math.PI / 2;
-      ros.position.set(axis === 'x' ? uPier : side * (halfW + 0.045), py, axis === 'z' ? uPier : side * (halfW + 0.045));
+      ros.position.set(
+        axis === 'x' ? uMed : side * (halfW + 0.036),
+        py,
+        axis === 'z' ? uMed : side * (halfW + 0.036),
+      );
       bg.add(frame, ros);
     }
   }

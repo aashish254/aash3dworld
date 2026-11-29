@@ -438,37 +438,57 @@ export function createJanakiCourtyardGarden({
     pBox.castShadow = true;
     pBox.receiveShadow = true;
 
-    const pCurb = new THREE.Mesh(new THREE.BoxGeometry(w + 0.12, 0.1, w + 0.12), terracottaTrimMat);
-    pCurb.position.y = h + 0.04;
-    pCurb.castShadow = true;
+    // 4 hollow perimeter terracotta curb walls framing an open dark loam bed (zero plants in brick!)
+    const curbOuter = w + 0.14;
+    const curbThick = 0.16;
+    const innerSpan = curbOuter - curbThick * 2;
+    const curbOffset = curbOuter * 0.5 - curbThick * 0.5;
+    for (const [cx, cz, cw, cd] of [
+      [0, -curbOffset, curbOuter, curbThick],
+      [0, curbOffset, curbOuter, curbThick],
+      [-curbOffset, 0, curbThick, innerSpan],
+      [curbOffset, 0, curbThick, innerSpan],
+    ] as Array<[number, number, number, number]>) {
+      const curbSide = new THREE.Mesh(new THREE.BoxGeometry(cw, 0.10, cd), terracottaTrimMat);
+      curbSide.position.set(cx, h + 0.05, cz);
+      curbSide.castShadow = true;
+      curbSide.receiveShadow = true;
+      bedGroup.add(curbSide);
+    }
 
     // Carved Makrana marble lotus corner finials + teal inlay trim band
     const pBand = new THREE.Mesh(new THREE.BoxGeometry(w + 0.04, 0.07, w + 0.04), tealTrimMat);
     pBand.position.y = h - 0.04;
 
     const parterreFinialGeo = getDetailedParterreFinialGeo();
-    const halfCorner = w * 0.48;
+    const halfCorner = w * 0.49;
     for (const cx of [-halfCorner, halfCorner]) {
       for (const cz of [-halfCorner, halfCorner]) {
         const finial = new THREE.Mesh(parterreFinialGeo, whiteTrimMat);
-        finial.position.set(cx, h + 0.09, cz);
+        finial.position.set(cx, h + 0.10, cz);
         finial.castShadow = true;
         bedGroup.add(finial);
       }
     }
 
-    // Damp organic humus soil mound
+    // Full-width dark organic humus soil cavity + gently mounded center bed
+    const soilSlab = new THREE.Mesh(
+      new THREE.BoxGeometry(innerSpan + 0.01, 0.09, innerSpan + 0.01),
+      soilLoamMat,
+    );
+    soilSlab.position.y = h + 0.045;
+    soilSlab.receiveShadow = true;
     const soil = new THREE.Mesh(parterreSoilGeo, soilLoamMat);
-    soil.position.y = h + 0.03;
+    soil.position.y = h + 0.05;
     soil.receiveShadow = true;
 
     // Sculpted Nepali Brass Sukunda Diyo oil lamp centered on inner-facing curb rim (clear of corner finials)
-    const diyaX = bed.x < 0 ? w * 0.48 : -w * 0.48;
+    const diyaX = bed.x < 0 ? curbOffset : -curbOffset;
     const bedSukunda = createDetailedBrassSukundaDiyo(goldMat, bronzeMat, diyoGlowMat, 0.72, true);
-    bedSukunda.position.set(diyaX, h + 0.09, 0);
+    bedSukunda.position.set(diyaX, h + 0.10, 0);
     bedSukunda.rotation.y = bed.x < 0 ? Math.PI / 2 : -Math.PI / 2;
 
-    bedGroup.add(pBox, pCurb, pBand, soil, bedSukunda);
+    bedGroup.add(pBox, pBand, soilSlab, soil, bedSukunda);
 
     const soilY = h + 0.09;
     // Central woody multi-stemmed flowering Ashoka/Chameli shrub
@@ -487,22 +507,22 @@ export function createJanakiCourtyardGarden({
       addCourtyardPalmRosette(bed.x, soilY + 0.12, bed.z, 1.08, bed.seed + 45, 11);
     }
 
-    // Corner courtyard fern accents inside opposite corners of the soil bed
+    // Corner courtyard fern accents cleanly inside the dark loam soil cavity (well inside curb walls!)
     for (const [fx, fz, fSeed] of [
-      [-0.58, -0.58, bed.seed + 71],
-      [0.58, 0.58, bed.seed + 83],
+      [-0.50, -0.50, bed.seed + 71],
+      [0.50, 0.50, bed.seed + 83],
     ] as Array<[number, number, number]>) {
-      addCourtyardPalmRosette(bed.x + fx, soilY - 0.02, bed.z + fz, 0.54, fSeed, 7);
+      addCourtyardPalmRosette(bed.x + fx, soilY - 0.01, bed.z + fz, 0.52, fSeed, 7);
     }
 
-    // Lush Sayapatri (marigold) border tufts ringing the damp soil margin
+    // Lush Sayapatri (marigold) border tufts ringing inside the damp loam margin
     const borderPts: Array<[number, number]> = [
-      [-0.64, 0.02],
-      [0.64, -0.02],
-      [0.02, -0.64],
-      [-0.02, 0.64],
-      [-0.56, 0.56],
-      [0.56, -0.56],
+      [-0.56, 0.02],
+      [0.56, -0.02],
+      [0.02, -0.56],
+      [-0.02, 0.56],
+      [-0.48, 0.48],
+      [0.48, -0.48],
     ];
     borderPts.forEach(([ox, oz], idx) => {
       addMarigoldTuft(bed.x + ox, soilY - 0.01, bed.z + oz, 0.85, bed.seed + 110 + idx * 17);

@@ -2771,21 +2771,22 @@ export function createMonumentalBabyBuddhaMonument(
 
   const deepPoolWaterMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
-    normalMap: extraTextures?.waterNormal ?? null,
-    normalScale: new THREE.Vector2(0.24, 0.24),
-    roughness: 0.14,
-    metalness: 0.08,
+    roughness: 0.035,
+    metalness: 0.05,
+    envMapIntensity: 1.35,
     transparent: true,
-    opacity: 0.94,
+    opacity: 1.0,
+    depthWrite: false,
   });
   applyRealisticWaterShader(deepPoolWaterMat, REFLECTIVE_WATER_ENV_UNIFORMS.uWaterTime, {
     mode: 'pond',
     shape: 'circle',
     innerRadius: 0.64,
     maxRadius: 2.86,
-    flowSpeed: 1.35,
-    deepTint: 0x09353c,
-    shallowTint: 0x1d6864,
+    flowSpeed: 0.85,
+    deepTint: 0x052429,
+    shallowTint: 0x0f494d,
+    clearBasin: true,
   });
 
   const botanicalLotusTex = createBotanicalLotusTextures();
@@ -3214,7 +3215,9 @@ export function createMonumentalBabyBuddhaMonument(
   const poolGeo = new THREE.RingGeometry(0.62, 2.86, 64, 18);
   poolGeo.rotateX(-Math.PI / 2);
   const poolDisc = new THREE.Mesh(poolGeo, deepPoolWaterMat);
+  poolDisc.name = 'BabyBuddhaBasinWater';
   poolDisc.position.y = 0.382;
+  poolDisc.renderOrder = 2;
   poolDisc.receiveShadow = true;
   poolDisc.userData.nonCollidable = true;
   root.add(poolDisc);
@@ -3305,7 +3308,7 @@ export function createMonumentalBabyBuddhaMonument(
   const lotPodInst = new THREE.InstancedMesh(lotPodGeo, ornamentGoldMat, floatLotusCoords.length);
   for (const inst of [padInst, lotBloomInst, lotPodInst]) inst.userData.nonCollidable = true;
   floatLotusCoords.forEach(([lx, lz, ls], idx) => {
-    _v3.set(lx, 0.386, lz);
+    _v3.set(lx, 0.384, lz);
     _q.setFromEuler(_e.set(0, idx * 1.37, 0));
     _s.setScalar(ls);
     _m4.compose(_v3, _q, _s);
@@ -3339,7 +3342,7 @@ export function createMonumentalBabyBuddhaMonument(
   for (let b = 0; b < 12; b++) {
     const ba = ((b + 0.72) / 12) * Math.PI * 2;
     const br = b % 2 === 0 ? 1.38 : 2.18;
-    _v3.set(Math.sin(ba) * br, 0.385, Math.cos(ba) * br);
+    _v3.set(Math.sin(ba) * br, 0.373, Math.cos(ba) * br);
     _q.setFromEuler(_e.set(Math.sin(b * 2.1) * 0.12, ba, Math.cos(b * 1.7) * 0.12));
     _s.setScalar(0.86 + (b % 3) * 0.14);
     _m4.compose(_v3, _q, _s);
@@ -3358,7 +3361,7 @@ export function createMonumentalBabyBuddhaMonument(
   for (let p = 0; p < 32; p++) {
     const pa = (p / 32) * Math.PI * 2 + Math.sin(p * 3.1) * 0.16;
     const pr = 1.24 + ((p * 37) % 13) * 0.095;
-    _v3.set(Math.sin(pa) * pr, 0.386, Math.cos(pa) * pr);
+    _v3.set(Math.sin(pa) * pr, 0.383, Math.cos(pa) * pr);
     _q.setFromEuler(_e.set(0, p * 2.399, 0));
     _s.setScalar(0.75 + (p % 4) * 0.12);
     _m4.compose(_v3, _q, _s);

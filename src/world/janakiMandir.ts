@@ -808,10 +808,12 @@ export function createJanakiMandir(
       pCap.position.set(px, 3.96, 0);
       const turretDrum = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.72, 8), marbleWallMat);
       turretDrum.position.set(px, 4.40, 0);
+      const turretEave = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.50, 0.12, 8), terracottaTrimMat);
+      turretEave.position.set(px, 4.78, 0);
       const turretDome = new THREE.Mesh(toranaMiniDomeGeo, domeMat);
-      turretDome.position.set(px, 4.76, 0);
+      turretDome.position.set(px, 4.84, 0);
       const turretSpire = createDetailedGajurSpire(goldMat, bronzeMat, 0.46, 0.40);
-      turretSpire.position.set(px, 5.58, 0);
+      turretSpire.position.set(px, 5.66, 0);
 
       // Stand sconce shelf proud of inner pier face (±2.62m) so Sukunda handle & flame clear marble cleanly
       const diyaShelf = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.08, 0.32), terracottaTrimMat);
@@ -820,24 +822,35 @@ export function createJanakiMandir(
       diya.position.set(px - side * 0.68, 1.66, 0);
       diya.rotation.y = side === -1 ? Math.PI / 2 : -Math.PI / 2;
 
-      gate.add(pBase, pShaft, pTeal, pCap, turretDrum, turretDome, turretSpire, diyaShelf, diya);
+      gate.add(pBase, pShaft, pTeal, pCap, turretDrum, turretEave, turretDome, turretSpire, diyaShelf, diya);
     }
 
+    // Central arch span & lintel cornices terminate cleanly against inner pier shaft faces (±2.62m) so turrets never clip
     const archSpan = new THREE.Mesh(
-      createCuspedArchSpandrelGeo(6.4, 2.15, 4.95, 1.62, 0.76),
+      createCuspedArchSpandrelGeo(5.24, 2.15, 4.76, 1.62, 0.76),
       whiteTrimMat,
     );
     archSpan.position.set(0, 3.05, 0);
     archSpan.castShadow = true;
-    const plaqueF = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 0.56), toranaMat);
+    const plaqueF = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 0.56), toranaMat);
     plaqueF.position.set(0, 4.86, 0.40);
-    const plaqueB = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 0.56), toranaMat);
+    const plaqueB = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 0.56), toranaMat);
     plaqueB.position.set(0, 4.86, -0.40);
     plaqueB.rotation.y = Math.PI;
-    const lintelTeal = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.22, 1.02), tealTrimMat);
+    const lintelTeal = new THREE.Mesh(new THREE.BoxGeometry(5.12, 0.22, 1.02), tealTrimMat);
     lintelTeal.position.set(0, 5.26, 0);
-    const lintelEave = new THREE.Mesh(new THREE.BoxGeometry(7.1, 0.16, 1.46), terracottaTrimMat);
+    const lintelEave = new THREE.Mesh(new THREE.BoxGeometry(5.22, 0.16, 1.46), terracottaTrimMat);
     lintelEave.position.set(0, 5.10, 0);
+
+    // Carved brass lotus rosettes in upper arch spandrels
+    for (const sx of [-2.12, 2.12]) {
+      for (const sz of [0.40, -0.40]) {
+        const medallion = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.04, 16), goldMat);
+        medallion.rotation.x = Math.PI / 2;
+        medallion.position.set(sx, 3.85, sz);
+        gate.add(medallion);
+      }
+    }
 
     const crownDrum = new THREE.Mesh(new THREE.CylinderGeometry(0.74, 0.80, 0.72, 8), marbleWallMat);
     crownDrum.position.set(0, 5.72, 0);
@@ -998,23 +1011,27 @@ export function createJanakiMandir(
   markOccluder(mainPlinth);
   group.add(mainPlinth);
 
-  // Outer perimeter teal cornice moldings (4 discrete beams outside plinth so ZERO bleed on courtyard floor!)
+  // Outer perimeter teal cornice moldings (2cm anchored into mainPlinth & 2.5cm below top y=-0.02, zero corner overlap)
   for (const [fx, fz, fw, fd] of [
-    [0, 18.75, 50.4, 0.14],
-    [0, -22.15, 50.4, 0.14],
-    [-25.15, -1.7, 0.14, 40.9],
-    [25.15, -1.7, 0.14, 40.9],
+    [0, 18.77, 50.52, 0.18],
+    [0, -22.17, 50.52, 0.18],
+    [-25.17, -1.7, 0.18, 40.76],
+    [25.17, -1.7, 0.18, 40.76],
   ] as Array<[number, number, number, number]>) {
     // Leave clean opening in center south edge for the ceremonial staircase
     if (fz > 18) {
-      for (const sx of [-15.2, 15.2]) {
-        const halfBeam = new THREE.Mesh(new THREE.BoxGeometry(20.0, 0.14, 0.16), tealTrimMat);
-        halfBeam.position.set(sx, -0.09, fz);
+      for (const sx of [-15.28, 15.28]) {
+        const halfBeam = new THREE.Mesh(new THREE.BoxGeometry(19.96, 0.14, 0.18), tealTrimMat);
+        halfBeam.name = 'JanakiPlinthTealBeam';
+        halfBeam.userData.noMerge = true;
+        halfBeam.position.set(sx, -0.115, fz);
         group.add(halfBeam);
       }
     } else {
       const beam = new THREE.Mesh(new THREE.BoxGeometry(fw, 0.14, fd), tealTrimMat);
-      beam.position.set(fx, -0.09, fz);
+      beam.name = 'JanakiPlinthTealBeam';
+      beam.userData.noMerge = true;
+      beam.position.set(fx, -0.115, fz);
       group.add(beam);
     }
   }
@@ -1043,14 +1060,18 @@ export function createJanakiMandir(
     const sideDeck = new THREE.Mesh(new THREE.BoxGeometry(2.56, 0.04, 24.34), flagstoneMat);
     sideDeck.position.set(side * 15.32, 0.016, -0.87);
     sideDeck.receiveShadow = true;
-    const sideCurb = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.06, 24.34), tealTrimMat);
-    sideCurb.position.set(side * 14.04, 0.026, -0.87);
+    const sideCurb = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.06, 24.41), tealTrimMat);
+    sideCurb.name = 'JanakiCourtyardTealCurb';
+    sideCurb.userData.noMerge = true;
+    sideCurb.position.set(side * 14.04, 0.026, -0.905);
     group.add(sideDeck, sideCurb);
   }
   const northDeck = new THREE.Mesh(new THREE.BoxGeometry(33.20, 0.04, 2.36), flagstoneMat);
   northDeck.position.set(0, 0.016, -14.22);
   northDeck.receiveShadow = true;
-  const northCurb = new THREE.Mesh(new THREE.BoxGeometry(28.22, 0.06, 0.14), tealTrimMat);
+  const northCurb = new THREE.Mesh(new THREE.BoxGeometry(27.94, 0.06, 0.14), tealTrimMat);
+  northCurb.name = 'JanakiCourtyardTealCurb';
+  northCurb.userData.noMerge = true;
   northCurb.position.set(0, 0.026, -13.04);
   group.add(northDeck, northCurb);
 
@@ -1903,12 +1924,12 @@ export function createJanakiMandir(
     markOccluder(wingTopRoof);
     group.add(outerWing, wingTealMid, wingTopRoof, innerParapet, outerParapet);
 
-    // Covered Parikrama Veranda Overhang Eave & 2nd-Story Upper Balcony (y = 4.46 clears 4.33 arch top!)
-    const verandaCanopy = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.26, 26.0), terracottaTrimMat);
-    verandaCanopy.position.set(side * 15.5, 4.46, -1.8);
+    // Covered Parikrama Veranda Overhang Eave & 2nd-Story Upper Balcony (y = 4.46 clears 4.33 arch top, stops cleanly at north & south canopies!)
+    const verandaCanopy = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.26, 22.9), terracottaTrimMat);
+    verandaCanopy.position.set(side * 15.5, 4.46, -1.52);
     verandaCanopy.castShadow = true;
-    const verandaTeal = new THREE.Mesh(new THREE.BoxGeometry(2.66, 0.14, 26.1), tealTrimMat);
-    verandaTeal.position.set(side * 15.5, 4.66, -1.8);
+    const verandaTeal = new THREE.Mesh(new THREE.BoxGeometry(2.66, 0.14, 22.9), tealTrimMat);
+    verandaTeal.position.set(side * 15.5, 4.66, -1.52);
     markOccluder(verandaCanopy);
     markOccluder(verandaTeal);
     group.add(verandaCanopy, verandaTeal);
@@ -2187,8 +2208,8 @@ export function createJanakiMandir(
     const cheekBlock = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.68, 1.38), marbleWallMat);
     cheekBlock.position.set(side * 1.92, 0.34, 4.18);
     cheekBlock.castShadow = true;
-    const cheekCap = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.09, 1.44), tealTrimMat);
-    cheekCap.position.set(side * 1.92, 0.70, 4.18);
+    const cheekCap = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.09, 0.94), tealTrimMat);
+    cheekCap.position.set(side * 1.92, 0.70, 4.38);
     const cheekFinial = new THREE.Mesh(getDetailedParterreFinialGeo(), goldMat);
     cheekFinial.scale.setScalar(0.55);
     cheekFinial.position.set(side * 1.92, 0.74, 4.78);
@@ -2303,24 +2324,18 @@ export function createJanakiMandir(
   const altarInnerCloth = new THREE.Mesh(new THREE.BoxGeometry(2.12, 2.65, 0.08), crimsonClothMat);
   altarInnerCloth.position.set(0, 2.15, 1.88);
 
-  // Sculpted Beaded Marigold & Jasmine Toran Garland + Hanging Side Flower Tassels
-  const marigoldGarland = new THREE.Group();
-  const flowerBeadGeo = new THREE.SphereGeometry(0.058, 10, 8);
-  const jasmineBeadGeo = new THREE.SphereGeometry(0.036, 8, 6);
-  for (let i = 0; i <= 26; i++) {
-    const u = i / 26;
+  // Carved Gilded Torana Filigree Bosses lining the Sanctum Archway (replaces orange bead string)
+  const toranaFiligree = new THREE.Group();
+  const scrollBossGeo = getDetailedParterreFinialGeo();
+  for (let i = 0; i <= 14; i++) {
+    const u = i / 14;
     const angle = u * Math.PI;
-    const rad = 0.98 + Math.sin(u * Math.PI) * 0.08;
-    const bead = new THREE.Mesh(i % 4 === 0 ? jasmineBeadGeo : flowerBeadGeo, i % 4 === 0 ? whiteTrimMat : marigoldMat);
-    bead.position.set(Math.cos(angle) * rad, 2.90 + Math.sin(angle) * rad * 0.92, 2.05);
-    marigoldGarland.add(bead);
-  }
-  for (const side of [-1, 1]) {
-    for (let t = 1; t <= 4; t++) {
-      const tasselBead = new THREE.Mesh(t === 4 ? jasmineBeadGeo : flowerBeadGeo, t === 4 ? whiteTrimMat : marigoldMat);
-      tasselBead.position.set(side * 0.98, 2.90 - t * 0.11, 2.05);
-      marigoldGarland.add(tasselBead);
-    }
+    const rad = 1.02;
+    const boss = new THREE.Mesh(scrollBossGeo, i % 2 === 0 ? goldMat : bronzeMat);
+    boss.scale.set(0.18, 0.24, 0.18);
+    boss.position.set(Math.cos(angle) * rad, 2.90 + Math.sin(angle) * rad * 0.90, 2.04);
+    boss.rotation.z = angle - Math.PI / 2;
+    toranaFiligree.add(boss);
   }
 
   const sanctumAltarpiece = createDetailedSanctumAltarpiece({
@@ -2331,7 +2346,6 @@ export function createJanakiMandir(
     crimsonClothMat,
     marigoldMat,
     flameMat: diyoGlowMat,
-    altarHaloMap: jTex.altarHaloMap,
   });
 
   shrine.add(
@@ -2341,7 +2355,7 @@ export function createJanakiMandir(
     goldToranaHood,
     altarVoid,
     altarInnerCloth,
-    marigoldGarland,
+    toranaFiligree,
     sanctumAltarpiece,
   );
 
@@ -2656,16 +2670,18 @@ export function createJanakiMandir(
     dSukunda.rotation.y = side === -1 ? Math.PI / 2 : -Math.PI / 2;
     centralGate.add(dShelf, dSukunda);
 
-    // Towering octagonal guldasta corner turrets rising above the gate parapet
-    const turret = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 2.25, 8), whiteTrimMat);
-    turret.position.set(px, 5.75, 0);
+    // Towering octagonal guldasta corner turrets seated cleanly ON TOP of gateCornice (y = 5.63, zero clipping)
+    const turretPlinth = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.44, 0.16, 8), marbleWallMat);
+    turretPlinth.position.set(px, 5.71, 0);
+    const turret = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 1.38, 8), whiteTrimMat);
+    turret.position.set(px, 6.48, 0);
     const turretEave = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.56, 0.16, 8), terracottaTrimMat);
-    turretEave.position.set(px, 6.92, 0);
+    turretEave.position.set(px, 7.22, 0);
     const turretDome = new THREE.Mesh(innerGateMiniDomeGeo, domeMat);
-    turretDome.position.set(px, 6.98, 0);
+    turretDome.position.set(px, 7.28, 0);
     const turretSpire = createDetailedGajurSpire(goldMat, bronzeMat, 0.54, 0.44);
-    turretSpire.position.set(px, 7.90, 0);
-    centralGate.add(turret, turretEave, turretDome, turretSpire);
+    turretSpire.position.set(px, 8.20, 0);
+    centralGate.add(turretPlinth, turret, turretEave, turretDome, turretSpire);
   }
 
   // Sculpted Multi-Foil Mughal Cusped Archway Bridge spanning wide open (5.4m clear, 4.7m high)
@@ -2725,9 +2741,10 @@ export function createJanakiMandir(
     whiteTrimMat,
   );
   pishtaqArch.castShadow = true;
-  const pishtaqTopBand = new THREE.Mesh(new THREE.BoxGeometry(6.1, 0.24, 0.72), tealTrimMat);
+  // Cornice bands terminate cleanly at inner faces of flanking guldastas (±2.33m)
+  const pishtaqTopBand = new THREE.Mesh(new THREE.BoxGeometry(4.66, 0.24, 0.72), tealTrimMat);
   pishtaqTopBand.position.set(0, 5.56, -0.05);
-  const pishtaqEave = new THREE.Mesh(new THREE.BoxGeometry(6.3, 0.18, 1.15), terracottaTrimMat);
+  const pishtaqEave = new THREE.Mesh(new THREE.BoxGeometry(4.74, 0.18, 1.15), terracottaTrimMat);
   pishtaqEave.position.set(0, 5.36, -0.25);
   const pishtaqMural = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 0.68), toranaMat);
   pishtaqMural.position.set(0, 5.02, -0.20);
@@ -2739,13 +2756,15 @@ export function createJanakiMandir(
     const guldasta = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 6.95, 8), whiteTrimMat);
     guldasta.position.set(gx, 3.48, -0.08);
     guldasta.castShadow = true;
+    const gTealCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.39, 0.39, 0.24, 8), tealTrimMat);
+    gTealCollar.position.set(gx, 5.56, -0.08);
     const gCap = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.54, 0.18, 8), terracottaTrimMat);
     gCap.position.set(gx, 7.02, -0.08);
     const gDome = new THREE.Mesh(innerGateMiniDomeGeo, domeMat);
     gDome.position.set(gx, 7.10, -0.08);
     const gSpire = createDetailedGajurSpire(goldMat, bronzeMat, 0.58, 0.48);
     gSpire.position.set(gx, 8.02, -0.08);
-    innerSimhaPishtaq.add(guldasta, gCap, gDome, gSpire);
+    innerSimhaPishtaq.add(guldasta, gTealCollar, gCap, gDome, gSpire);
   }
   markOccluder(innerSimhaPishtaq);
   group.add(innerSimhaPishtaq);
@@ -2763,9 +2782,9 @@ export function createJanakiMandir(
     dArch.castShadow = true;
     const dPlaque = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.58), toranaMat);
     dPlaque.position.set(0, 3.92, 0.21);
-    const dTeal = new THREE.Mesh(new THREE.BoxGeometry(4.1, 0.22, 0.72), tealTrimMat);
+    const dTeal = new THREE.Mesh(new THREE.BoxGeometry(2.92, 0.22, 0.72), tealTrimMat);
     dTeal.position.set(0, 4.56, 0.12);
-    const dEave = new THREE.Mesh(new THREE.BoxGeometry(4.3, 0.16, 1.12), terracottaTrimMat);
+    const dEave = new THREE.Mesh(new THREE.BoxGeometry(2.98, 0.16, 1.12), terracottaTrimMat);
     dEave.position.set(0, 4.38, 0.28);
     const dBell = registerBell(createDetailedTempleBell(goldMat, bronzeMat, 0.48, 0.92));
     dBell.position.set(0, 3.55, 0.18);
@@ -2774,6 +2793,8 @@ export function createJanakiMandir(
     for (const gx of [-1.68, 1.68]) {
       const gCol = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 5.4, 8), whiteTrimMat);
       gCol.position.set(gx, 2.7, 0.0);
+      const gCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.30, 0.22, 8), tealTrimMat);
+      gCollar.position.set(gx, 4.56, 0.0);
       const gEave = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, 0.14, 8), terracottaTrimMat);
       gEave.position.set(gx, 5.46, 0.0);
       const gDome = new THREE.Mesh(innerGateMiniDomeGeo, domeMat);
@@ -2781,7 +2802,7 @@ export function createJanakiMandir(
       gDome.position.set(gx, 5.52, 0.0);
       const gSpire = createDetailedGajurSpire(goldMat, bronzeMat, 0.48, 0.4);
       gSpire.position.set(gx, 6.22, 0.0);
-      dalanGate.add(gCol, gEave, gDome, gSpire);
+      dalanGate.add(gCol, gCollar, gEave, gDome, gSpire);
     }
 
     const dCupolaDrum = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.74, 0.75, 8), marbleWallMat);

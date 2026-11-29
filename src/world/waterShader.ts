@@ -9,6 +9,7 @@ export interface WaterShaderOptions {
   flowSpeed?: number;
   shallowTint?: THREE.ColorRepresentation;
   deepTint?: THREE.ColorRepresentation;
+  clearBasin?: boolean;
 }
 
 export const WATER_RIPPLE_COUNT = 12;
@@ -458,6 +459,7 @@ export function applyRealisticWaterShader(
 ): void {
   const modeCode = options.mode === 'river' ? 0 : options.mode === 'lake' ? 1 : 2;
   const isCircle = options.shape === 'circle';
+  const clearBasin = Boolean(options.clearBasin);
   const maxRadius = Math.max(0.5, options.maxRadius ?? 26);
   const innerRadius = Math.max(0.0, options.innerRadius ?? 0);
   const flowSpeed = options.flowSpeed ?? (options.mode === 'river' ? 2.15 : 1.25);
@@ -481,7 +483,7 @@ export function applyRealisticWaterShader(
 
   material.side = THREE.DoubleSide;
   material.customProgramCacheKey = () =>
-    `realistic-water-v4-${modeCode}-${isCircle ? 'circ' : 'rect'}-${maxRadius.toFixed(1)}-${innerRadius.toFixed(2)}`;
+    `realistic-water-v5-${modeCode}-${isCircle ? 'circ' : 'rect'}-${clearBasin ? 'clr' : 'std'}-${maxRadius.toFixed(1)}-${innerRadius.toFixed(2)}`;
 
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uWaterTime = uTime;
@@ -524,8 +526,9 @@ export function applyRealisticWaterShader(
          float wh = w1 + w2 + w3;`
                : `
          float rad = length(position.xz);
-         float w1 = sin(rad * 2.2 - wt * 1.3) * 0.011;
-         float w2 = cos(position.x * 2.6 + position.z * 2.1 - wt * 0.95) * 0.007;
+         float wAmp = ${clearBasin ? '0.26' : '1.0'};
+         float w1 = sin(rad * 2.2 - wt * 1.3 + sin(position.x * 1.7) * 0.4) * 0.011 * wAmp;
+         float w2 = cos(position.x * 2.6 + position.z * 2.1 - wt * 0.95) * 0.007 * wAmp;
          float wh = w1 + w2;`
          }
          transformed.y += wh;
@@ -681,6 +684,19 @@ export function applyRealisticWaterShader(
            interactiveFoam += smoothstep(0.42, 0.95, sin(ph)) * pFall * (0.16 + 0.26 * mvBoost);
          }
 
+         ${
+           clearBasin
+             ? `
+         vec3 waterCol = mix(uWaterDeep, uWaterShallow, smoothstep(0.32, 0.96, edgeNorm) * 0.42);
+         float cFilA = 1.0 - smoothstep(0.0, 0.36, abs(sin(vWaterWorldPos.x * 2.2 + cos(vWaterWorldPos.z * 1.9 + wt * 0.85)) + cos(vWaterWorldPos.z * 2.4 - sin(vWaterWorldPos.x * 1.8 - wt * 0.72))));
+         float cFilB = 1.0 - smoothstep(0.0, 0.38, abs(cos(vWaterWorldPos.x * 3.1 - sin(vWaterWorldPos.z * 2.8 - wt * 0.95)) - sin(vWaterWorldPos.z * 2.9 + cos(vWaterWorldPos.x * 2.6 + wt * 0.68))));
+         float causticWeb = clamp(cFilA * 0.58 + cFilB * 0.45, 0.0, 1.0);
+         waterCol += vec3(0.022, 0.088, 0.082) * causticWeb;
+         float goldBounce = exp(-max(0.0, length(vWaterLocal.xz) - ${innerRadius.toFixed(2)}) * 2.15);
+         waterCol += vec3(0.14, 0.10, 0.025) * goldBounce * (0.65 + 0.35 * causticWeb);
+         float totalFoam = clamp(interactiveFoam * 0.65, 0.0, 0.55);
+         diffuseColor.rgb = mix(waterCol, vec3(0.88, 0.95, 0.96), totalFoam);`
+             : `
          vec3 waterCol = mix(uWaterDeep, uWaterShallow, smoothstep(0.18, 0.92, edgeNorm));
          float caustic = smoothstep(0.54, 0.96, (f1 * f2) * 0.5 + 0.5);
          waterCol += vec3(0.03, 0.09, 0.10) * caustic;
@@ -688,7 +704,8 @@ export function applyRealisticWaterShader(
          float maxFoamCap = ${modeCode === 0 ? '0.42' : isCircle ? '0.46' : '0.84'};
          float totalFoam = clamp(shoreBand * ${modeCode === 0 ? '0.28' : isCircle ? '0.20' : '0.52'} + contourWave1 * ${modeCode === 0 ? '0.32' : isCircle ? '0.24' : '0.62'} + contourWave2 * ${modeCode === 0 ? '0.20' : '0.34'} + interactiveFoam, 0.0, maxFoamCap);
          vec3 foamColor = ${modeCode === 0 ? 'vec3(0.68, 0.78, 0.80)' : 'vec3(0.90, 0.96, 0.97)'};
-         diffuseColor.rgb = mix(waterCol, foamColor, totalFoam);`,
+         diffuseColor.rgb = mix(waterCol, foamColor, totalFoam);`
+         }`,
       )
       .replace(
         '#include <normal_fragment_maps>',
@@ -696,24 +713,48 @@ export function applyRealisticWaterShader(
          {
            float wtn = uWaterTime * ${flowSpeed.toFixed(2)};
            vec2 wpN = vWaterWorldPos.xz;
-           float p1N = dot(wpN, vec2(0.84, 0.54)) * 2.1 - wtn * 1.15;
-           float p2N = dot(wpN, vec2(-0.61, 0.79)) * 3.1 + wtn * 0.95;
-           float p3N = dot(wpN, vec2(0.37, -0.93)) * 4.5 - wtn * 1.45;
-           float gx = cos(p1N) * 0.032 - sin(p2N) * 0.024 + cos(p3N) * 0.016 + rippleGradX;
-           float gz = cos(p1N) * 0.021 + sin(p2N) * 0.030 - cos(p3N) * 0.022 + rippleGradZ;
+           vec2 d1N = vec2(0.84, 0.54);
+           vec2 d2N = vec2(-0.61, 0.79);
+           vec2 d3N = vec2(0.32, -0.95);
+           vec2 d4N = vec2(-0.92, -0.39);
+           float warp1N = sin(wpN.y * 1.15 + wtn * 0.55) * 0.52;
+           float warp2N = cos(wpN.x * 1.22 - wtn * 0.48) * 0.46;
+           float p1N = dot(wpN, d1N) * 2.15 - wtn * 1.18 + warp1N;
+           float p2N = dot(wpN, d2N) * 3.05 + wtn * 0.94 + warp2N;
+           float p3N = dot(wpN, d3N) * 4.45 - wtn * 1.42 - warp1N * 0.5;
+           float p4N = dot(wpN, d4N) * 6.25 + wtn * 1.28 + warp2N * 0.5;
+           float slopeGain = ${clearBasin ? '0.42' : '1.0'};
+           vec2 nGrad = (d1N * cos(p1N) * 0.026
+                       - d2N * sin(p2N) * 0.020
+                       + d3N * cos(p3N) * 0.014
+                       - d4N * sin(p4N) * 0.009) * slopeGain;
+           float gx = nGrad.x + rippleGradX;
+           float gz = nGrad.y + rippleGradZ;
            vec3 rippleWorldN = normalize(vec3(-gx, 1.0, -gz));
            vec3 rippleViewN = normalize((viewMatrix * vec4(rippleWorldN, 0.0)).xyz);
-           normal = normalize(mix(normal, rippleViewN, 0.58));
+           normal = ${clearBasin ? 'rippleViewN' : 'normalize(mix(normal, rippleViewN, 0.65))'};
 
-           // Balanced Fresnel sky reflection & crisp sun glint without blowing out into bloom haze
            vec3 viewDirW = normalize(vViewPosition);
            float ndv = clamp(dot(normal, viewDirW), 0.0, 1.0);
-           float fresnel = pow(1.0 - ndv, 3.4);
+           float fresnel = pow(1.0 - ndv, ${clearBasin ? '3.8' : '3.4'});
+           ${
+             clearBasin
+               ? `
+           float bRad = length(vWaterLocal.xz);
+           float bSpan = max(0.25, ${maxRadius.toFixed(2)} - ${innerRadius.toFixed(2)});
+           float bOuter = clamp((bRad - ${innerRadius.toFixed(2)}) / bSpan, 0.0, 1.0);
+           float bMeniscus = smoothstep(0.0, 0.04, bOuter) * smoothstep(1.0, 0.96, bOuter);
+           vec3 skyReflect = vec3(0.46, 0.66, 0.78);
+           diffuseColor.rgb = mix(diffuseColor.rgb, skyReflect, fresnel * 0.22);
+           float sunSparkle = pow(clamp(max(0.0, vWaveCrest * 36.0) + max(0.0, abs(gx) + abs(gz)) * 6.5, 0.0, 1.0), 4.0);
+           diffuseColor.rgb += vec3(0.18, 0.20, 0.17) * sunSparkle;
+           diffuseColor.a = clamp(mix(0.42, 0.88, fresnel) * mix(0.55, 1.0, bMeniscus) + interactiveFoam * 0.42, 0.28, 0.92);`
+               : `
            vec3 skyReflect = vec3(0.42, 0.60, 0.70);
            diffuseColor.rgb = mix(diffuseColor.rgb, skyReflect, fresnel * ${modeCode === 0 ? '0.22' : '0.34'});
-
            float sunSparkle = pow(clamp(max(0.0, vWaveCrest * 18.0) + max(0.0, abs(gx) + abs(gz)) * 3.2, 0.0, 1.0), 3.2);
-           diffuseColor.rgb += vec3(0.08, 0.10, 0.11) * sunSparkle;
+           diffuseColor.rgb += vec3(0.08, 0.10, 0.11) * sunSparkle;`
+           }
 
            if (!gl_FrontFacing) {
              float underWindow = smoothstep(0.58, 0.84, ndv);

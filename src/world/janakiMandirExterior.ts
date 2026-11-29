@@ -10,10 +10,11 @@ import {
   createDetailedDeepastambha,
   createDetailedGajurSpire,
   createDetailedTempleBell,
+  createHangingBrassAkashdeep,
   createOnionDomeGeometry,
+  createRealisticDiyoFireRig,
   createRectangularHipRoofGeometry,
   getDetailedParterreFinialGeo,
-  getSacredTeardropFlameGeo,
 } from './janakiMandirCraft';
 import { applyRealisticWaterShader } from './waterShader';
 
@@ -47,6 +48,7 @@ function createExtArchedSprigGeo(
 
 function createExtMughalUrnGeo(radius: number, height: number): THREE.LatheGeometry {
   const pts: THREE.Vector2[] = [
+    new THREE.Vector2(0, 0),
     new THREE.Vector2(radius * 0.56, 0),
     new THREE.Vector2(radius * 0.68, height * 0.06),
     new THREE.Vector2(radius * 0.52, height * 0.13),
@@ -60,6 +62,7 @@ function createExtMughalUrnGeo(radius: number, height: number): THREE.LatheGeome
     new THREE.Vector2(radius * 1.0, height * 1.0),
     new THREE.Vector2(radius * 0.82, height * 0.98),
     new THREE.Vector2(radius * 0.76, height * 0.85),
+    new THREE.Vector2(0, height * 0.78),
   ];
   const geo = new THREE.LatheGeometry(pts, 28);
   geo.computeVertexNormals();
@@ -465,8 +468,8 @@ export function createJanakiMandirExterior({
       bed.add(curb, coping);
     }
 
-    const soil = new THREE.Mesh(new THREE.BoxGeometry(bw - 0.3, 0.14, bd - 0.3), extSoilMat);
-    soil.position.y = 0.07;
+    const soil = new THREE.Mesh(new THREE.BoxGeometry(bw - 0.34, 0.22, bd - 0.34), extSoilMat);
+    soil.position.y = 0.11;
     soil.receiveShadow = true;
     bed.add(soil);
 
@@ -486,16 +489,16 @@ export function createJanakiMandirExterior({
     const rows = Math.max(2, Math.floor(bd / 2.2));
     for (let ix = 0; ix < cols; ix++) {
       for (let iz = 0; iz < rows; iz++) {
-        const px = -bw * 0.34 + (cols > 1 ? (ix / (cols - 1)) * (bw * 0.68) : 0);
-        const pz = -bd * 0.34 + (rows > 1 ? (iz / (rows - 1)) * (bd * 0.68) : 0);
+        const px = -bw * 0.32 + (cols > 1 ? (ix / (cols - 1)) * (bw * 0.64) : 0);
+        const pz = -bd * 0.32 + (rows > 1 ? (iz / (rows - 1)) * (bd * 0.64) : 0);
         const seed = Math.round((gx + 100) * 31 + (gz + 100) * 17 + ix * 13 + iz * 29);
-        addExtRealisticShrub(bed, px, 0.14, pz, gx + px, 0.14, gz + pz, 0.92, seed, 11);
+        addExtRealisticShrub(bed, px, 0.215, pz, gx + px, 0.215, gz + pz, 0.92, seed, 11);
         for (let b = 0; b < 3; b++) {
           const a = (b / 3) * Math.PI * 2 + ix * 1.1 + iz * 0.7;
           addExtMarigoldCluster(
-            gx + px + Math.cos(a) * 0.46,
-            0.14,
-            gz + pz + Math.sin(a) * 0.46,
+            gx + px + Math.cos(a) * 0.44,
+            0.215,
+            gz + pz + Math.sin(a) * 0.44,
             0.78,
             seed + b * 41,
           );
@@ -796,7 +799,6 @@ export function createJanakiMandirExterior({
   }
 
   // Floating brass leaf diyas near East & South Ghat water steps
-  const flameGeo = getSacredTeardropFlameGeo();
   for (const [dx, dz] of [
     [4.6, -1.6],
     [4.5, 1.8],
@@ -809,10 +811,13 @@ export function createJanakiMandirExterior({
     const fCup = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.06, 0.05, 10), bronzeMat);
     fCup.position.set(dx, -0.02, dz);
     fCup.userData.noMerge = true;
-    const fFlame = new THREE.Mesh(flameGeo, diyoGlowMat);
-    fFlame.scale.set(0.06, 0.08, 0.06);
+    const fFlame = createRealisticDiyoFireRig({
+      flameRadius: 0.024,
+      flameHeight: 0.105,
+      includeGheeBowlRadius: 0.056,
+      haloScale: 0.85,
+    });
     fFlame.position.set(dx, 0.005, dz);
-    fFlame.userData.noMerge = true;
     kund.add(fLeaf, fCup, fFlame);
   }
 
@@ -1091,71 +1096,50 @@ export function createJanakiMandirExterior({
     havan.add(log);
   }
 
-  // Multi-layered animated Vedic Agni flames (curved warm orange/amber/gold tongues — zero white cone!)
-  const flameOuterMat = new THREE.MeshStandardMaterial({
-    color: 0xff5a00,
-    emissive: 0xff4500,
-    emissiveIntensity: 1.9,
-    roughness: 0.35,
-    transparent: true,
-    opacity: 0.88,
-  });
-  const flameMidMat = new THREE.MeshStandardMaterial({
-    color: 0xff9e00,
-    emissive: 0xff7700,
-    emissiveIntensity: 2.1,
-    roughness: 0.28,
-  });
-  const flameCoreMat = new THREE.MeshStandardMaterial({
-    color: 0xffdf7a,
-    emissive: 0xffb703,
-    emissiveIntensity: 2.3,
-    roughness: 0.22,
-  });
-
+  // Multi-layered volumetric Vedic Agni sacred fire pit (central tall flame + 5 dancing outer tongues)
   const havanFireGroup = new THREE.Group();
   havanFireGroup.position.set(0, 0.56, 0);
   havanFireGroup.userData.noMerge = true;
 
-  const havanTongues: Array<{ mesh: THREE.Mesh; baseScale: [number, number, number]; phase: number }> = [];
-  const registerTongue = (
-    mat: THREE.Material,
-    sx: number,
-    sy: number,
-    sz: number,
+  const havanTongues: Array<{ rig: THREE.Group; baseScale: number; phase: number }> = [];
+  const registerAgniRig = (
+    flameRadius: number,
+    flameHeight: number,
     px: number,
     py: number,
     pz: number,
     rx: number,
     rz: number,
     phase: number,
+    haloScale: number,
   ) => {
-    const m = new THREE.Mesh(flameGeo, mat);
-    m.scale.set(sx, sy, sz);
-    m.position.set(px, py, pz);
-    m.rotation.set(rx, phase, rz);
-    m.userData.noMerge = true;
-    havanFireGroup.add(m);
-    havanTongues.push({ mesh: m, baseScale: [sx, sy, sz], phase });
+    const rig = createRealisticDiyoFireRig({
+      flameRadius,
+      flameHeight,
+      includeGheeBowlRadius: 0,
+      includeWick: false,
+      haloScale,
+    });
+    rig.position.set(px, py, pz);
+    rig.rotation.set(rx, phase, rz);
+    havanFireGroup.add(rig);
+    havanTongues.push({ rig, baseScale: 1.0, phase });
   };
 
-  // Bright golden central Agni core tongue + 6 dancing saffron/amber flames
-  registerTongue(flameCoreMat, 0.16, 0.34, 0.16, 0, 0.02, 0, 0, 0, 0.0);
-  registerTongue(flameMidMat, 0.24, 0.44, 0.24, 0, 0.0, 0, 0.06, -0.05, 1.1);
+  registerAgniRig(0.145, 0.46, 0, 0.0, 0, 0, 0, 0.0, 1.15);
   for (let t = 0; t < 5; t++) {
     const a = (t / 5) * Math.PI * 2;
-    const rad = 0.11;
-    registerTongue(
-      t % 2 === 0 ? flameOuterMat : flameMidMat,
-      0.14 + (t % 2) * 0.03,
-      0.27 + (t % 3) * 0.05,
-      0.14,
+    const rad = 0.12;
+    registerAgniRig(
+      0.088 + (t % 2) * 0.018,
+      0.29 + (t % 3) * 0.045,
       Math.cos(a) * rad,
       -0.01,
       Math.sin(a) * rad,
-      Math.sin(a) * 0.16,
-      -Math.cos(a) * 0.16,
+      Math.sin(a) * 0.14,
+      -Math.cos(a) * 0.14,
       1.7 + t * 1.25,
+      0.65,
     );
   }
   havan.add(havanFireGroup);
@@ -1462,40 +1446,37 @@ export function createJanakiMandirExterior({
     pati.add(bolster);
   }
 
-  // Brass Gagri water pitcher & corner Sukunda lamp on deck
-  const gagri = new THREE.Mesh(
-    new THREE.LatheGeometry(
-      [
-        new THREE.Vector2(0.0, 0.0),
-        new THREE.Vector2(0.12, 0.0),
-        new THREE.Vector2(0.22, 0.16),
-        new THREE.Vector2(0.20, 0.28),
-        new THREE.Vector2(0.09, 0.36),
-        new THREE.Vector2(0.14, 0.42),
-      ],
-      16,
-    ),
-    goldMat,
+  // Brass Gagri water pitcher & corner Sukunda lamp cleanly clear of walls and columns
+  const gagriGeo = new THREE.LatheGeometry(
+    [
+      new THREE.Vector2(0.0, 0.0),
+      new THREE.Vector2(0.12, 0.0),
+      new THREE.Vector2(0.22, 0.16),
+      new THREE.Vector2(0.20, 0.28),
+      new THREE.Vector2(0.09, 0.36),
+      new THREE.Vector2(0.142, 0.42),
+      new THREE.Vector2(0.134, 0.432),
+      new THREE.Vector2(0.122, 0.422),
+      new THREE.Vector2(0.075, 0.36),
+      new THREE.Vector2(0.175, 0.27),
+      new THREE.Vector2(0.19, 0.16),
+      new THREE.Vector2(0.10, 0.025),
+      new THREE.Vector2(0.0, 0.025),
+    ],
+    28,
   );
-  gagri.position.set(2.38, 0.66, -0.35);
+  gagriGeo.computeVertexNormals();
+  const gagri = new THREE.Mesh(gagriGeo, goldMat);
+  gagri.name = 'JanakiPatiGagriPot';
+  gagri.position.set(2.04, 0.66, 0.62);
+  gagri.castShadow = true;
   const patiDiyo = createDetailedBrassSukundaDiyo(goldMat, bronzeMat, diyoGlowMat, 0.85, true);
-  patiDiyo.position.set(2.38, 0.66, 1.12);
+  patiDiyo.position.set(2.30, 0.66, 1.12);
   pati.add(gagri, patiDiyo);
 
-  // Hanging Brass Akashdeep Lantern suspended beneath front eave
-  const akash = new THREE.Group();
-  akash.position.set(0, 3.12, 1.56);
-  const akChain = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.42, 6), bronzeMat);
-  akChain.position.y = -0.21;
-  const akCap = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.16, 6), goldMat);
-  akCap.position.y = -0.46;
-  const akGlow = new THREE.Mesh(flameGeo, diyoGlowMat);
-  akGlow.scale.set(0.09, 0.12, 0.09);
-  akGlow.position.y = -0.68;
-  const akRing = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.018, 6, 16), bronzeMat);
-  akRing.rotation.x = Math.PI / 2;
-  akRing.position.y = -0.74;
-  akash.add(akChain, akCap, akGlow, akRing);
+  // Hanging Brass Akashdeep Lantern anchored cleanly beneath front overhang eave (zero floating ring)
+  const akash = createHangingBrassAkashdeep(goldMat, bronzeMat, diyoGlowMat, 0.94);
+  akash.position.set(0, 3.24, 1.88);
   pati.add(akash);
 
   markOccluder(pati);
@@ -1605,9 +1586,15 @@ export function createJanakiMandirExterior({
       new THREE.Vector2(0.155, 0.59),
       new THREE.Vector2(0.125, 0.60),
       new THREE.Vector2(0.09, 0.54),
+      new THREE.Vector2(0.21, 0.40),
+      new THREE.Vector2(0.24, 0.28),
+      new THREE.Vector2(0.20, 0.16),
+      new THREE.Vector2(0.09, 0.03),
+      new THREE.Vector2(0.0, 0.03),
     ],
     24,
   );
+  matkaVesselGeo.computeVertexNormals();
   const pyRingStandGeo = new THREE.TorusGeometry(0.13, 0.026, 8, 18);
   pyRingStandGeo.rotateX(Math.PI / 2);
   const pyLidGeo = new THREE.ConeGeometry(0.145, 0.075, 16);
@@ -1834,14 +1821,14 @@ export function createJanakiMandirExterior({
   extCtrl.userData.onFlickerUpdate = (elapsed: number) => {
     for (let i = 0; i < havanTongues.length; i++) {
       const t = havanTongues[i];
-      const f1 = Math.sin(elapsed * 10.5 + t.phase * 2.7);
-      const f2 = Math.cos(elapsed * 14.2 + t.phase * 1.9);
-      t.mesh.scale.set(
-        t.baseScale[0] * (1 + f1 * 0.11),
-        t.baseScale[1] * (1 + f2 * 0.18),
-        t.baseScale[2] * (1 - f1 * 0.09),
+      const f1 = Math.sin(elapsed * 8.5 + t.phase * 2.7);
+      const f2 = Math.cos(elapsed * 11.8 + t.phase * 1.9);
+      t.rig.scale.set(
+        t.baseScale * (1 + f1 * 0.08),
+        t.baseScale * (1 + f2 * 0.14),
+        t.baseScale * (1 - f1 * 0.07),
       );
-      t.mesh.rotation.z = Math.sin(elapsed * 6.8 + t.phase) * 0.12;
+      t.rig.rotation.z = Math.sin(elapsed * 5.8 + t.phase) * 0.10;
     }
     vmLight.intensity = 1.9 + Math.sin(elapsed * 11.4) * 0.24 + Math.cos(elapsed * 17.2) * 0.12;
   };

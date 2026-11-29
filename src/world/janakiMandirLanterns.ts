@@ -255,21 +255,21 @@ export function createJanakiCourtyardLanterns({
   const PHASE_COUNT = 4;
   const phaseChannels = Array.from({ length: PHASE_COUNT }, (_, idx) => {
     const flameMat = new THREE.MeshStandardMaterial({
-      color: 0xfff2c2,
-      emissive: new THREE.Color(0xffa62b),
-      emissiveIntensity: 2.2,
-      roughness: 0.16,
+      color: 0xffa634,
+      emissive: new THREE.Color(0xff5e06),
+      emissiveIntensity: 1.55,
+      roughness: 0.22,
       metalness: 0.0,
     });
     const glassMat = new THREE.MeshStandardMaterial({
-      color: 0xffd58a,
-      emissive: new THREE.Color(0xff9426),
-      emissiveIntensity: 0.45,
-      roughness: 0.28,
+      color: 0xffc974,
+      emissive: new THREE.Color(0xff7e1a),
+      emissiveIntensity: 0.34,
+      roughness: 0.26,
       metalness: 0.04,
       transparent: true,
-      opacity: 0.84,
-      depthWrite: true,
+      opacity: 0.50,
+      depthWrite: false,
     });
     const haloMat = new THREE.SpriteMaterial({
       map: jTex.lanternHaloMap,
@@ -387,10 +387,10 @@ export function createJanakiCourtyardLanterns({
 
       // Soft warm candlelight breathing on glass & teardrop flame core
       ch.flameMat.emissiveIntensity =
-        (0.42 + eveningFactor * (2.5 + emissiveScale * 0.45)) * f;
+        (0.36 + eveningFactor * (1.65 + emissiveScale * 0.35)) * f;
       ch.glassMat.emissiveIntensity =
-        (0.08 + eveningFactor * 0.88) * (0.94 + (f - 1) * 0.8);
-      ch.haloMat.opacity = eveningFactor * 0.48 * (0.9 + (f - 1) * 0.95);
+        (0.08 + eveningFactor * 0.72) * (0.94 + (f - 1) * 0.8);
+      ch.haloMat.opacity = eveningFactor * 0.40 * (0.9 + (f - 1) * 0.95);
 
       for (let m = 0; m < ch.flameMeshes.length; m++) {
         const flame = ch.flameMeshes[m];

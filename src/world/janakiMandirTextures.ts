@@ -591,17 +591,31 @@ export function createJanakiMandirTextures(maxAnisotropy: number): JanakiMandirT
   torCtx.lineTo(94, 512);
   torCtx.closePath();
   torCtx.fill();
-  // Sacred Mithila brass lintel banner over the gate
-  torCtx.fillStyle = '#8b2f24';
-  torCtx.fillRect(118, 54, 276, 42);
+  // Sacred Mithila brass lintel banner over the gate (generous horizontal margins so JANAKI MANDIR never clips)
+  torCtx.fillStyle = '#842820';
+  torCtx.fillRect(88, 50, 336, 48);
   torCtx.strokeStyle = '#d8a63c';
   torCtx.lineWidth = 4;
-  torCtx.strokeRect(120, 56, 272, 38);
-  torCtx.fillStyle = '#f2dfad';
-  torCtx.font = 'bold 21px Georgia, serif';
+  torCtx.strokeRect(90, 52, 332, 44);
+  torCtx.strokeStyle = 'rgba(245, 214, 134, 0.55)';
+  torCtx.lineWidth = 1.5;
+  torCtx.strokeRect(96, 58, 320, 32);
+  for (const [sx, sy] of [
+    [104, 74],
+    [408, 74],
+  ]) {
+    torCtx.fillStyle = '#e8bd58';
+    torCtx.beginPath();
+    torCtx.arc(sx, sy, 3.5, 0, Math.PI * 2);
+    torCtx.fill();
+  }
+  torCtx.fillStyle = '#f6e4b4';
+  torCtx.font = 'bold 24px Georgia, serif';
   torCtx.textAlign = 'center';
-  torCtx.fillText('JANAKI MANDIR · JANAKPUR', 256, 82);
+  torCtx.textBaseline = 'middle';
+  torCtx.fillText('JANAKI MANDIR', 256, 74);
   torCtx.textAlign = 'left';
+  torCtx.textBaseline = 'alphabetic';
   const mithilaToranaMap = reg(torC, true, 1, 1, true);
 
   // 4. Golden Saffron Jali Lattice Screens (4 wing arches & royal bays)
@@ -2249,58 +2263,78 @@ export function createJanakiMandirTextures(maxAnisotropy: number): JanakiMandirT
   const fernPalmMap = reg(fpC, true, 1, 1, true);
   const fernPalmNormal = reg(heightToNormalCanvas(fpHC, 2.2), false, 1, 1, true);
 
-  // 12. Hammered Antique Nepali Brass & Engraved Patina PBR Maps (512x512)
+  // 12. Fine Burnished & Chiseled Antique Nepali Temple Bronze PBR Maps (512x512, smooth luster, no craters)
   const [brC, brCtx] = makeCanvas(512, 512);
   const [brHC, brHCtx] = makeCanvas(512, 512);
   const [brRC, brRCtx] = makeCanvas(512, 512);
 
   const brGrad = brCtx.createLinearGradient(0, 0, 512, 512);
-  brGrad.addColorStop(0, '#a87d28');
-  brGrad.addColorStop(0.5, '#c79a38');
-  brGrad.addColorStop(1, '#986f21');
+  brGrad.addColorStop(0, '#b3882c');
+  brGrad.addColorStop(0.5, '#cf9f3c');
+  brGrad.addColorStop(1, '#9f7523');
   brCtx.fillStyle = brGrad;
   brCtx.fillRect(0, 0, 512, 512);
-  brHCtx.fillStyle = '#8a8a8a';
+  brHCtx.fillStyle = '#848484';
   brHCtx.fillRect(0, 0, 512, 512);
-  brRCtx.fillStyle = '#5c5c5c'; // ~0.36 satin-burnished antique brass
+  brRCtx.fillStyle = '#505050'; // ~0.31 satin-burnished gilded temple bronze
   brRCtx.fillRect(0, 0, 512, 512);
 
-  // Hand-hammered peen dimples & bronze patina micro-flecks
-  for (let i = 0; i < 620; i++) {
+  // Soft broad hand-burnished patina variation (no circular crater dimples)
+  for (let i = 0; i < 42; i++) {
     const h = (i * 197 + 43) & 1023;
-    const x = (i * 137 + (h % 29)) % 512;
-    const y = (i * 223 + (h % 37)) % 512;
-    const r = 4 + (h % 9);
-    const bright = (h % 18) - 8;
-    brCtx.fillStyle = bright >= 0 ? `rgba(235, 198, 108, 0.12)` : `rgba(88, 56, 16, 0.14)`;
+    const x = (i * 137 + (h % 59)) % 512;
+    const y = (i * 223 + (h % 67)) % 512;
+    const r = 28 + (h % 46);
+    const rg = brCtx.createRadialGradient(x, y, 2, x, y, r);
+    rg.addColorStop(0, i % 2 === 0 ? 'rgba(238, 202, 118, 0.07)' : 'rgba(92, 62, 18, 0.08)');
+    rg.addColorStop(1, 'rgba(180, 136, 44, 0.0)');
+    brCtx.fillStyle = rg;
     brCtx.beginPath();
     brCtx.arc(x, y, r, 0, Math.PI * 2);
     brCtx.fill();
 
-    const hv = 114 + (h % 38);
-    brHCtx.fillStyle = `rgba(${hv},${hv},${hv},0.35)`;
-    brHCtx.beginPath();
-    brHCtx.arc(x, y, r, 0, Math.PI * 2);
-    brHCtx.fill();
-
-    const rv = 76 + (h % 44);
-    brRCtx.fillStyle = `rgba(${rv},${rv},${rv},0.35)`;
+    const rRg = brRCtx.createRadialGradient(x, y, 2, x, y, r);
+    rRg.addColorStop(0, i % 2 === 0 ? 'rgba(66, 66, 66, 0.25)' : 'rgba(104, 104, 104, 0.22)');
+    rRg.addColorStop(1, 'rgba(80, 80, 80, 0.0)');
+    brRCtx.fillStyle = rRg;
     brRCtx.beginPath();
     brRCtx.arc(x, y, r, 0, Math.PI * 2);
     brRCtx.fill();
   }
 
-  // Fine lathe-turned horizontal tooling bands & Newari engraved lotus-beading collars
-  for (let y = 16; y < 512; y += 32) {
-    brCtx.strokeStyle = y % 128 === 16 ? 'rgba(64, 42, 12, 0.34)' : 'rgba(242, 208, 122, 0.14)';
-    brCtx.lineWidth = y % 128 === 16 ? 3 : 1.2;
+  // Fine artisan brushed metal grain & micro-chiseled relief strokes
+  for (let i = 0; i < 950; i++) {
+    const h = (i * 131 + 17) & 4095;
+    const x = (h * 29) % 512;
+    const y = (i * 73 + (h % 19)) % 512;
+    const len = 10 + (h % 36);
+    brCtx.strokeStyle = i % 3 === 0 ? 'rgba(248, 220, 146, 0.08)' : 'rgba(96, 64, 18, 0.07)';
+    brCtx.lineWidth = 1;
+    brCtx.beginPath();
+    brCtx.moveTo(x, y);
+    brCtx.lineTo(x + len, y);
+    brCtx.stroke();
+
+    const hv = 122 + (h % 20);
+    brHCtx.strokeStyle = `rgb(${hv},${hv},${hv})`;
+    brHCtx.lineWidth = 1;
+    brHCtx.beginPath();
+    brHCtx.moveTo(x, y);
+    brHCtx.lineTo(x + len, y);
+    brHCtx.stroke();
+  }
+
+  // Subtle finely engraved Newari lotus-beading hairlines (delicate relief, not heavy black stripes)
+  for (let y = 32; y < 512; y += 64) {
+    brCtx.strokeStyle = 'rgba(108, 72, 22, 0.14)';
+    brCtx.lineWidth = 1.0;
     brCtx.beginPath();
     brCtx.moveTo(0, y);
     brCtx.lineTo(512, y);
     brCtx.stroke();
 
-    brHCtx.strokeStyle = y % 128 === 16 ? '#4e4e4e' : '#b2b2b2';
-    brHCtx.lineWidth = y % 128 === 16 ? 3 : 1.2;
+    brHCtx.strokeStyle = '#727272';
+    brHCtx.lineWidth = 1.0;
     brHCtx.beginPath();
     brHCtx.moveTo(0, y);
     brHCtx.lineTo(512, y);
@@ -2308,7 +2342,7 @@ export function createJanakiMandirTextures(maxAnisotropy: number): JanakiMandirT
   }
 
   const antiqueBrassMap = reg(brC, true, 1, 1);
-  const antiqueBrassNormal = reg(heightToNormalCanvas(brHC, 2.0), false, 1, 1);
+  const antiqueBrassNormal = reg(heightToNormalCanvas(brHC, 0.85), false, 1, 1);
   const antiqueBrassRough = reg(brRC, false, 1, 1);
 
   // 13. Soft Warm Candlelight Radial Halo Texture (256x256)
