@@ -381,11 +381,11 @@ export function createJanakiMandirExterior({
   northStambhaPath.position.set(0, -0.026, -27.85);
   northStambhaPath.receiveShadow = true;
 
-  const westBridgeWalk = new THREE.Mesh(new THREE.BoxGeometry(24.2, 0.10, 3.2), flagstoneMat);
+  const westBridgeWalk = new THREE.Mesh(new THREE.BoxGeometry(24.2, 0.10, 3.6), flagstoneMat);
   westBridgeWalk.position.set(-40.6, -0.026, -23.8);
   westBridgeWalk.receiveShadow = true;
 
-  const eastBridgeWalk = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.10, 3.2), flagstoneMat);
+  const eastBridgeWalk = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.10, 3.6), flagstoneMat);
   eastBridgeWalk.position.set(31.4, -0.026, -23.8);
   eastBridgeWalk.receiveShadow = true;
 
@@ -397,19 +397,28 @@ export function createJanakiMandirExterior({
   southWestLink.position.set(-31.3, -0.026, 16.0);
   southWestLink.receiveShadow = true;
 
-  // Continuous white marble edging curbs separating flagstone walks from grass lawns
+  // Continuous uniform white marble edging curbs separating flagstone walks from grass lawns (zero steps, gaps, or path crossings)
   for (const [cx, cz, cw, cd] of [
-    [-28.58, -3.25, 0.22, 37.5],
-    [28.58, -3.25, 0.22, 37.5],
-    [0, -25.68, 57.0, 0.22],
-    [-40.6, -22.12, 24.2, 0.22],
-    [-40.6, -25.48, 24.2, 0.22],
-    [31.4, -22.12, 5.8, 0.22],
-    [31.4, -25.48, 5.8, 0.22],
-    [31.4, -0.82, 5.8, 0.22],
-    [31.4, -6.18, 5.8, 0.22],
+    // Continuous north outer edge along westBridgeWalk + northWalk + eastBridgeWalk, split cleanly at northStambhaPath
+    [-27.29, -25.71, 50.38, 0.22],
+    [18.09, -25.71, 31.98, 0.22],
+    // Side curbs framing northStambhaPath
+    [-2.21, -27.85, 0.22, 4.06],
+    [2.21, -27.85, 0.22, 4.06],
+    // Bridge walk south edges flush with westWalk & eastWalk corners
+    [-40.49, -21.89, 23.98, 0.22],
+    [31.29, -21.89, 5.58, 0.22],
+    // West walk outer curb meeting westBridgeWalk corner & stopping cleanly at southWestLink
+    [-28.61, -3.79, 0.22, 35.98],
+    [-31.41, 14.09, 5.38, 0.22],
+    // East walk outer curb split cleanly around pyaauLinkWalk
+    [28.61, -13.94, 0.22, 15.68],
+    [28.61, 7.3, 0.22, 16.4],
+    // Pyaau link curbs
+    [31.4, -6.21, 5.36, 0.22],
+    [31.4, -0.79, 5.36, 0.22],
   ] as Array<[number, number, number, number]>) {
-    const lawnCurb = new THREE.Mesh(new THREE.BoxGeometry(cw, 0.16, cd), marbleWallMat);
+    const lawnCurb = new THREE.Mesh(new THREE.BoxGeometry(cw, 0.16, cd), whiteTrimMat);
     lawnCurb.position.set(cx, -0.02, cz);
     lawnCurb.receiveShadow = true;
     exterior.add(lawnCurb);
@@ -463,7 +472,7 @@ export function createJanakiMandirExterior({
       curb.position.set(bx, 0.12, bz);
       curb.castShadow = true;
       curb.receiveShadow = true;
-      const coping = new THREE.Mesh(new THREE.BoxGeometry(w + 0.06, 0.06, d + 0.06), marbleWallMat);
+      const coping = new THREE.Mesh(new THREE.BoxGeometry(w + 0.06, 0.06, d + 0.06), whiteTrimMat);
       coping.position.set(bx, 0.26, bz);
       bed.add(curb, coping);
     }

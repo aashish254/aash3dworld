@@ -500,7 +500,10 @@ function isMaterialCollidable(mat: THREE.Material | THREE.Material[]): boolean {
   if (!m) return false;
   if (m.visible === false) return false;
   if (m.depthWrite === false) return false;
-  if (m.transparent && m.opacity < 0.85) return false;
+  if (m.transparent) return false;
+  if ('alphaTest' in m && Number((m as THREE.Material & { alphaTest?: number }).alphaTest) > 0) {
+    return false;
+  }
   return true;
 }
 
@@ -823,6 +826,7 @@ export function sanitizeSceneGeometry(
     }
 
     if (isInst) return;
+    if (mesh.userData?.terrainGrid) return;
 
     const geo = mesh.geometry;
     if (!geo.boundingBox) geo.computeBoundingBox();
@@ -842,16 +846,32 @@ export function sanitizeSceneGeometry(
     const dy = maxY - minY;
     const dz = maxZ - minZ;
 
-    // Detect single-sided planes, razor-thin vertical walls/balustrades, negative-scale inverted shells,
-    // paper-thin floor slabs, or explicitly reported clipping targets
+    // Detect single-sided vertical walls, unmerged razor-thin vertical walls/balustrades,
+    // unmerged negative-scale inverted shells, or explicitly reported clipping targets.
+    // Never boxify merged batches (whose combined AABB spans empty courtyards/gates/walkways),
+    // never boxify thin floors/caps (whose real upward triangles already live in floorTris),
+    // and never boxify unforced PlaneGeometry decals/flags/surfaces.
+    const isMergedBatch = Boolean(mesh.userData?.isMergedBatch);
+    const isPlaneGeo = geo instanceof THREE.PlaneGeometry;
     const minHoriz = Math.min(dx, dz);
     const maxHoriz = Math.max(dx, dz);
-    const isThinWall = dy >= 0.35 && minHoriz < minWallThickness && maxHoriz >= 0.28;
-    const isThinFloor = dy < minFloorThickness && dx >= 0.5 && dz >= 0.5;
-    const isNegativeDet = mesh.matrixWorld.determinant() < 0 && dy >= 0.35;
-    const isSingleSidedPlane = geo instanceof THREE.PlaneGeometry && dy >= 0.35;
+    const isThinWall =
+      !isMergedBatch &&
+      !isPlaneGeo &&
+      dy >= 0.35 &&
+      minHoriz < minWallThickness &&
+      maxHoriz >= 0.28;
+    const isNegativeDet =
+      !isMergedBatch &&
+      !isPlaneGeo &&
+      mesh.matrixWorld.determinant() < 0 &&
+      dy >= 0.35;
+    const isSingleSidedPlane =
+      Boolean(mesh.userData?.forceCollidable) &&
+      isPlaneGeo &&
+      dy >= 0.35;
 
-    if (isReported || isThinWall || isThinFloor || isNegativeDet || isSingleSidedPlane) {
+    if (isReported || isThinWall || isNegativeDet || isSingleSidedPlane) {
       let bMinX = minX;
       let bMaxX = maxX;
       let bMinZ = minZ;
@@ -859,7 +879,7 @@ export function sanitizeSceneGeometry(
       let bMinY = minY;
       const bMaxY = maxY;
 
-      if (isThinFloor && !isThinWall && !(isReported && dy >= 0.35)) {
+      if (dy < minFloorThickness && !(isReported && dy >= 0.35)) {
         bMinY = Math.min(minY, maxY - minFloorThickness);
         sanitizedBarrierBoxes.push({
           minX: bMinX,
@@ -967,8 +987,8 @@ export class StaticPhysicsWorld {
       const b = this.sanitizedBarriers[i];
       if (b.maxX <= b.minX || b.maxY <= b.minY || b.maxZ <= b.minZ) continue;
 
-      if (b.isFloor || b.maxY - b.minY <= 0.35) {
-        // Walkable top face (+Y) + nav mesh vertices
+      if (b.isFloor) {
+        // Walkable top face (+Y) + nav mesh vertices only — never emit vertical wall cages around floors
         this.pushOutwardBoxFace(
           this.floorTris,
           b.minX, b.maxY, b.maxZ,
@@ -989,6 +1009,7 @@ export class StaticPhysicsWorld {
           b.minX, b.maxY, b.minZ,
           0, 1, 0,
         );
+        continue;
       }
 
       // 4 watertight vertical side walls (+Z, -Z, +X, -X)

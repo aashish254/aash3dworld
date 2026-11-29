@@ -305,6 +305,7 @@ export function mergeStaticMeshesByMaterial(
     mergedMesh.castShadow = bucket.castShadow;
     mergedMesh.receiveShadow = bucket.receiveShadow;
     mergedMesh.renderOrder = bucket.renderOrder;
+    mergedMesh.userData.isMergedBatch = true;
     if (bucket.nonCollidable) mergedMesh.userData.nonCollidable = true;
     if (bucket.skipNavMesh) mergedMesh.userData.skipNavMesh = true;
     if (bucket.isOccluder) mergedMesh.userData.isOccluder = true;

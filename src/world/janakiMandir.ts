@@ -629,25 +629,27 @@ export function createJanakiMandir(
   const eastCompoundWalk = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.10, 45.6), flagstoneMat);
   eastCompoundWalk.position.set(36.2, plazaY - 0.034, -7.3);
   eastCompoundWalk.receiveShadow = true;
-  // Continuous inner stone curbs along compound perimeter paths so lawn borders never show jagged gaps
-  const northCompoundCurb = new THREE.Mesh(new THREE.BoxGeometry(87.0, 0.16, 0.24), marbleWallMat);
-  northCompoundCurb.position.set(-9.2, plazaY - 0.02, -30.05);
-  northCompoundCurb.receiveShadow = true;
-  const westCompoundCurb = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 34.4), marbleWallMat);
-  westCompoundCurb.position.set(-52.65, plazaY - 0.02, -12.8);
-  westCompoundCurb.receiveShadow = true;
-  const eastCompoundCurb = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 45.6), marbleWallMat);
-  eastCompoundCurb.position.set(34.25, plazaY - 0.02, -7.3);
-  eastCompoundCurb.receiveShadow = true;
+  // Continuous inner stone curbs along compound perimeter paths (uniform white marble, split cleanly at connecting walks)
+  for (const [cx, cz, cw, cd] of [
+    [-27.29, -29.99, 50.38, 0.22],
+    [18.09, -29.99, 31.98, 0.22],
+    [-52.59, -27.85, 0.22, 4.5],
+    [-52.59, -9.55, 0.22, 24.9],
+    [34.19, -27.85, 0.22, 4.5],
+    [34.19, -14.05, 0.22, 15.9],
+    [34.19, 7.3, 0.22, 16.4],
+  ] as Array<[number, number, number, number]>) {
+    const compoundCurb = new THREE.Mesh(new THREE.BoxGeometry(cw, 0.16, cd), whiteTrimMat);
+    compoundCurb.position.set(cx, plazaY - 0.02, cz);
+    compoundCurb.receiveShadow = true;
+    group.add(compoundCurb);
+  }
   group.add(
     chowkFloor,
     westSouthChowkFloor,
     northCompoundWalk,
     westCompoundWalk,
     eastCompoundWalk,
-    northCompoundCurb,
-    westCompoundCurb,
-    eastCompoundCurb,
   );
 
   // Ceremonial Makrana Marble Approach Carpet Runner (top = plazaY + 0.032, zero overlap with eastWalkway)
@@ -667,8 +669,8 @@ export function createJanakiMandir(
   eastWalkway.receiveShadow = true;
   group.add(eastWalkway);
   for (const bz of [34.55, 38.45]) {
-    const eWalkBorder = new THREE.Mesh(new THREE.BoxGeometry(34.8, 0.028, 0.22), terracottaTrimMat);
-    eWalkBorder.position.set(20.6, plazaY + 0.022, bz);
+    const eWalkBorder = new THREE.Mesh(new THREE.BoxGeometry(35.04, 0.028, 0.22), terracottaTrimMat);
+    eWalkBorder.position.set(20.58, plazaY + 0.022, bz);
     group.add(eWalkBorder);
   }
 
@@ -3136,6 +3138,7 @@ function mergeStaticMeshesByMaterial(
     const mergedMesh = new THREE.Mesh(merged, bucket.mat);
     mergedMesh.castShadow = bucket.castShadow;
     mergedMesh.receiveShadow = bucket.receiveShadow;
+    mergedMesh.userData.isMergedBatch = true;
     root.add(mergedMesh);
     if (bucket.isOccluder) {
       cameraOccluders.push(mergedMesh);

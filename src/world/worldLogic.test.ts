@@ -2943,5 +2943,106 @@ test('createAmbientWorldBirds anchors Lumbini perches on real Bodhi/Torana/Thai 
   assert.equal(staticInLumbini, 4, 'Expected exact 4 Lumbini perched birds anchored to real structures');
 });
 
+test('Geometry sanitizer excludes transparent/alphaTest/merged-trim slabs, floor barriers emit no walls, and Janaki curbs/walkways align seamlessly', async () => {
+  const THREE = await import('three');
+  const { sanitizeSceneGeometry, StaticPhysicsWorld } = await import('./physicsBvh');
+  const { mergeStaticMeshesByMaterial } = await import('./meshOptimization');
+  const { createJanakiMandir } = await import('./janakiMandir');
+
+  // 1. Disconnected thin trims merged into one batch must NOT create a giant phantom barrier spanning empty courtyard
+  const scene = new THREE.Scene();
+  const trimGroup = new THREE.Group();
+  const trimMat = new THREE.MeshStandardMaterial({ color: 0xdddddd });
+  const trimLeft = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.08, 2.0), trimMat);
+  trimLeft.position.set(-20, 1.3, 0);
+  const trimRight = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.08, 2.0), trimMat);
+  trimRight.position.set(20, 1.3, 0);
+  trimGroup.add(trimLeft, trimRight);
+  mergeStaticMeshesByMaterial(trimGroup);
+
+  // Transparent water (opacity 0.9), alphaTest cutout, PlaneGeometry banner, and terrainGrid must all be ignored
+  const waterMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(6, 0.8, 6),
+    new THREE.MeshStandardMaterial({ color: 0x1e767b, transparent: true, opacity: 0.9 }),
+  );
+  waterMesh.position.set(0, 0.8, 0);
+  const cutoutPlane = new THREE.Mesh(
+    new THREE.BoxGeometry(6, 1.5, 0.1),
+    new THREE.MeshStandardMaterial({ color: 0xffffff, alphaTest: 0.45 }),
+  );
+  cutoutPlane.position.set(0, 0.8, 4);
+  const bannerPlane = new THREE.Mesh(
+    new THREE.PlaneGeometry(4, 2),
+    new THREE.MeshStandardMaterial({ color: 0xffffff }),
+  );
+  bannerPlane.position.set(0, 1.0, -4);
+  const terrainFake = new THREE.Mesh(
+    new THREE.PlaneGeometry(100, 100),
+    new THREE.MeshStandardMaterial({ color: 0x336633 }),
+  );
+  terrainFake.rotation.x = -Math.PI / 2;
+  terrainFake.userData.terrainGrid = true;
+
+  scene.add(trimGroup, waterMesh, cutoutPlane, bannerPlane, terrainFake);
+  scene.updateMatrixWorld(true);
+
+  const report = sanitizeSceneGeometry(scene, { excludeSnapCategories: true });
+  assert.equal(report.sanitizedBarriers, 0, 'Expected zero phantom barriers from merged trims, transparent water, cutouts, planes, or terrain');
+
+  const bvh = new StaticPhysicsWorld();
+  bvh.setSanitizedBarriers([
+    { minX: -10, minY: 0.95, minZ: -10, maxX: 10, maxY: 1.05, maxZ: 10, isFloor: true, name: 'floor-slab' },
+  ]);
+  bvh.buildFromScene(scene, new Set(), { excludeSnapCategories: true });
+
+  // Grounded walking across the center (past water, cutout, banner, and isFloor barrier perimeter) must succeed without jumping
+  const walkX = bvh.resolveHorizontalCollision(-5, 0, 5, 0, 0.25, 1.75, 0.4, 0.26);
+  assert.ok(walkX.x >= 4.9, `Expected unobstructed grounded walk across X=-5..5, stopped at x=${walkX.x.toFixed(2)}`);
+  const walkZ = bvh.resolveHorizontalCollision(0, -5, 0, 5, 0.25, 1.75, 0.4, 0.26);
+  assert.ok(walkZ.z >= 4.9, `Expected unobstructed grounded walk across Z=-5..5, stopped at z=${walkZ.z.toFixed(2)}`);
+
+  // 2. Janaki Mandir built geometry: no phantom Chowk/Courtyard barriers, uniform white marble curbs, flush 3.6m bridge walks, and open curb gateways
+  const tex = new THREE.DataTexture(new Uint8Array([200, 180, 160, 255]), 1, 1, THREE.RGBAFormat);
+  tex.needsUpdate = true;
+  const mockTextures = new Proxy(
+    {
+      createSignTexture: () => tex,
+      janaki: new Proxy({}, { get: () => tex }),
+      lumbini: new Proxy({}, { get: () => tex }),
+    },
+    { get: (target, prop) => (prop in target ? (target as Record<string | symbol, unknown>)[prop] : tex) },
+  ) as unknown as import('./proceduralTextures').ProceduralTextureSet;
+
+  const janaki = createJanakiMandir(mockTextures);
+  janaki.group.position.set(-92, 1.05, 92);
+  const jScene = new THREE.Scene();
+  jScene.add(janaki.group);
+  jScene.updateMatrixWorld(true);
+
+  const jReport = sanitizeSceneGeometry(jScene, { excludeSnapCategories: true });
+  assert.equal(jReport.sanitizedBarriers, 0, `Expected 0 phantom sanitized barriers in Janaki Mandir, got ${jReport.sanitizedBarriers}`);
+
+  const jBvh = new StaticPhysicsWorld();
+  jBvh.setSanitizedBarriers(jReport.sanitizedBarrierBoxes);
+  jBvh.buildFromScene(jScene, new Set(), { excludeSnapCategories: true });
+
+  // Grounded walk across Janaki Chowk near Hiti Fountain (no jump needed!)
+  const chowkWalk = jBvh.resolveHorizontalCollision(-100, 126, -80, 126, 0.266, 1.75, 0.4, 0.26);
+  assert.ok(chowkWalk.x >= -80.5, `Expected unobstructed grounded Chowk walk past Hiti, stopped at x=${chowkWalk.x.toFixed(2)}`);
+
+  // Grounded walk through North Stambha Path beside the central Garuda Stambha pedestal (local X=+1.5, Z=-31..-24 -> world X=-90.5, Z=61..68)
+  const stambhaWalk = jBvh.resolveHorizontalCollision(-90.5, 61, -90.5, 68, 0.266, 1.75, 0.4, 0.26);
+  assert.ok(stambhaWalk.z >= 67.5, `Expected unobstructed grounded walk along North Stambha Path, stopped at z=${stambhaWalk.z.toFixed(2)}`);
+
+  // Grounded walk through West Bridge Walk (local X=-55..-26, Z=-23.8 -> world X=-147..-118, Z=68.2)
+  const westBridgeWalkRes = jBvh.resolveHorizontalCollision(-147, 68.2, -118, 68.2, 0.274, 1.75, 0.4, 0.26);
+  assert.ok(westBridgeWalkRes.x >= -118.5, `Expected unobstructed grounded walk across West Bridge Walk, stopped at x=${westBridgeWalkRes.x.toFixed(2)}`);
+
+  // Grounded walk through East Bridge Walk (local X=+26..+36, Z=-23.8 -> world X=-66..-56, Z=68.2)
+  const eastBridgeWalkRes = jBvh.resolveHorizontalCollision(-66, 68.2, -56, 68.2, 0.274, 1.75, 0.4, 0.26);
+  assert.ok(eastBridgeWalkRes.x >= -56.5, `Expected unobstructed grounded walk across East Bridge Walk, stopped at x=${eastBridgeWalkRes.x.toFixed(2)}`);
+});
+
+
 
 
