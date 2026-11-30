@@ -1611,6 +1611,33 @@ export function getPresetHour(preset: TimePreset, now = new Date()): number {
   }
 }
 
+/**
+ * Returns true strictly during Dawn (5:00–7:29 AM) and Morning (7:30–11:59 AM) hours.
+ */
+export function isDawnOrMorningHour(hourInput: number): boolean {
+  const h = ((hourInput % 24) + 24) % 24;
+  return h >= 5.0 && h < 12.0;
+}
+
+/**
+ * Computes subtle dawn & morning ambient songbird intensity (0 outside [5.0, 12.0)).
+ * Peaks during dawn chorus (5:25–7:30 AM), remains gentle through morning, and tapers to 0 by noon.
+ */
+export function computeDawnMorningBirdFactor(hourInput: number): number {
+  const h = ((hourInput % 24) + 24) % 24;
+  if (h < 5.0 || h >= 12.0) return 0;
+  if (h < 5.4) {
+    return smoothstep(5.0, 5.4, h);
+  }
+  if (h < 7.5) {
+    return 1.0;
+  }
+  if (h < 11.4) {
+    return lerp(0.92, 0.65, (h - 7.5) / 3.9);
+  }
+  return lerp(0.65, 0, smoothstep(11.4, 12.0, h));
+}
+
 export function computeTimeLightingState(
   hourInput: number,
   weather: WeatherKind = 'clear',
@@ -1646,13 +1673,13 @@ export function computeTimeLightingState(
       hemiSky: '#466190',
       hemiGround: '#161a24',
       hemiInt: 0.42,
-      lantern: 3.4,
+      lantern: 2.55,
       stars: 1.0,
-      bloomStrength: 0.38,
-      bloomRadius: 0.52,
-      bloomThreshold: 1.08,
-      emissiveScale: 2.55,
-      envInt: 0.22,
+      bloomStrength: 0.29,
+      bloomRadius: 0.44,
+      bloomThreshold: 1.22,
+      emissiveScale: 1.85,
+      envInt: 0.18,
     },
     {
       h: 5.2,
@@ -1731,13 +1758,13 @@ export function computeTimeLightingState(
       hemiSky: '#4f6a99',
       hemiGround: '#191e29',
       hemiInt: 0.44,
-      lantern: 3.1,
+      lantern: 2.35,
       stars: 0.92,
-      bloomStrength: 0.36,
-      bloomRadius: 0.5,
-      bloomThreshold: 1.1,
-      emissiveScale: 2.35,
-      envInt: 0.24,
+      bloomStrength: 0.28,
+      bloomRadius: 0.44,
+      bloomThreshold: 1.24,
+      emissiveScale: 1.75,
+      envInt: 0.20,
     },
     {
       h: 24.0,
@@ -1748,13 +1775,13 @@ export function computeTimeLightingState(
       hemiSky: '#466190',
       hemiGround: '#161a24',
       hemiInt: 0.42,
-      lantern: 3.4,
+      lantern: 2.55,
       stars: 1.0,
-      bloomStrength: 0.38,
-      bloomRadius: 0.52,
-      bloomThreshold: 1.08,
-      emissiveScale: 2.55,
-      envInt: 0.22,
+      bloomStrength: 0.29,
+      bloomRadius: 0.44,
+      bloomThreshold: 1.22,
+      emissiveScale: 1.85,
+      envInt: 0.18,
     },
   ];
 
@@ -1982,13 +2009,13 @@ export function computeEffectiveLightingState(
       skyTop: '#1a2c59',
       skyHorizon: '#de8f62',
       fogDensity: 0.0029,
-      lantern: 3.15,
+      lantern: 2.55,
       stars: 0.24,
-      bloomStrength: 0.32,
-      bloomRadius: 0.48,
-      bloomThreshold: 1.12,
-      emissiveScale: 2.25,
-      envInt: 0.29,
+      bloomStrength: 0.27,
+      bloomRadius: 0.44,
+      bloomThreshold: 1.24,
+      emissiveScale: 1.78,
+      envInt: 0.25,
       elevation: 0.24,
       azimuth: 0.68,
       phaseLabel: 'Dusk',
@@ -2003,13 +2030,13 @@ export function computeEffectiveLightingState(
       skyTop: '#070f24',
       skyHorizon: '#1c2d4d',
       fogDensity: 0.0024,
-      lantern: 3.85,
+      lantern: 2.85,
       stars: 0.96,
-      bloomStrength: 0.38,
-      bloomRadius: 0.52,
-      bloomThreshold: 1.06,
-      emissiveScale: 2.7,
-      envInt: 0.24,
+      bloomStrength: 0.29,
+      bloomRadius: 0.45,
+      bloomThreshold: 1.20,
+      emissiveScale: 1.92,
+      envInt: 0.19,
       elevation: 0.48,
       azimuth: 0.58,
       phaseLabel: 'Night',

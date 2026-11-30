@@ -32,6 +32,7 @@ import {
   buildDetailedGhantaPavilion,
   updateCourtyardPigeons,
 } from './pashupatinathCourtyardCraft';
+import { triggerPigeonNesting } from './pigeonBehavior';
 
 test('Pashupatinath Temple Complex is relocated >= 160m from both Janaki Mandir and Lumbini', () => {
   const { toJanakiMeters, toLumbiniMeters } = getPashupatiSeparationMetrics(LANDMARKS);
@@ -843,6 +844,74 @@ test('Ghanta Bell Pavilion, Pancha-Diyo Ghee-Lamp Racks & Courtyard Pigeons have
   assert.ok(spatialWingFlapCount >= 1, 'Expected pigeon spatial emitter wing-flap SFX when player walks within 3m');
   assert.ok(wingFlapEffects.includes('wing-flap'));
   assert.ok(p0.root.position.y > c.courtyardY + 1.0, `Expected startled pigeon to climb airborne, got y=${p0.root.position.y.toFixed(2)}`);
+
+  // 5. Simultaneous flock startle: Cluster 0 & 1 birds within flockStartleRadius take flight together on the exact flush tick
+  const cluster1Birds = groundedPigeons.slice(1, 4);
+  for (const mate of cluster1Birds) {
+    assert.equal(
+      mate.behavior.pigeonState,
+      'frightened/flying',
+      'Expected nearby courtyard flockmates to burst into flight simultaneously with startled pigeon',
+    );
+  }
+
+  // 6. Marked 3D Nesting Sites & Nesting Behavior: 6 marked nest sites exist and at least one pigeon settles on a nest
+  assert.ok(flockBuilt.nestSites.length >= 4, `Expected >=4 marked nesting sites, got ${flockBuilt.nestSites.length}`);
+  const nestGroup = flockBuilt.group.getObjectByName('PashupatiMarkedPigeonNestSites');
+  assert.ok(nestGroup, 'Expected PashupatiMarkedPigeonNestSites 3D group inside courtyard pigeons');
+  assert.equal(nestGroup.children.length, flockBuilt.nestSites.length);
+  const nestingBird = groundedPigeons.find((pg) => pg.behavior.state === 'nesting');
+  assert.ok(nestingBird, 'Expected at least one courtyard pigeon exhibiting nesting behavior on a marked site');
+  assert.ok(
+    nestingBird.root.position.y > c.courtyardY + 0.8,
+    'Expected nesting pigeon to rest elevated on an architectural ledge nest site',
+  );
+
+  // 7. Brief 3D ground 'flight path' indicator appears on courtyard stones when nesting flock takes off, then fades cleanly
+  const pathPoolGroup = flockBuilt.group.getObjectByName('PashupatiNestFlightPathPool');
+  assert.ok(pathPoolGroup, 'Expected PashupatiNestFlightPathPool group inside courtyard pigeons');
+  const slot0Group = flockBuilt.group.getObjectByName('PashupatiNestFlightPathIndicator_0');
+  assert.ok(slot0Group, 'Expected PashupatiNestFlightPathIndicator_0 inside flight path pool');
+
+  const launcherBird = groundedPigeons[5];
+  triggerPigeonNesting(launcherBird.behavior, flockBuilt.nestSites[0], false);
+  updateCourtyardPigeons(flockBuilt.pigeons, c.courtyardY, 12.0, {
+    dt: 0.05,
+    worldOriginX: c.centerX,
+    worldOriginZ: c.centerZ,
+    playerLocalX: 25.0,
+    playerY: c.courtyardY,
+    playerLocalZ: 25.0,
+  });
+  assert.ok(
+    (flockBuilt.group.userData.activeFlightPathCount as number) >= 1,
+    'Expected active ground flight-path indicator count >= 1 on nesting takeoff',
+  );
+  assert.equal(slot0Group.visible, true, 'Expected ground flight-path indicator mesh group to be visible');
+  flockBuilt.group.updateMatrixWorld(true);
+  const ribbonBox = new THREE.Box3().setFromObject(slot0Group);
+  assert.ok(
+    ribbonBox.min.y >= c.courtyardY + 0.015 && ribbonBox.max.y <= c.courtyardY + 0.12,
+    `Expected flight-path indicator to hug courtyard ground cleanly (y=${ribbonBox.min.y.toFixed(3)}..${ribbonBox.max.y.toFixed(3)})`,
+  );
+
+  // Advance past the brief ~3.6s lifetime and verify the indicator fades cleanly out
+  for (let step = 1; step <= 85; step++) {
+    updateCourtyardPigeons(flockBuilt.pigeons, c.courtyardY, 12.0 + step * 0.05, {
+      dt: 0.05,
+      worldOriginX: c.centerX,
+      worldOriginZ: c.centerZ,
+      playerLocalX: 25.0,
+      playerY: c.courtyardY,
+      playerLocalZ: 25.0,
+    });
+  }
+  assert.equal(
+    flockBuilt.group.userData.activeFlightPathCount,
+    0,
+    'Expected ground flight-path indicator to fade away completely after brief display',
+  );
+  assert.equal(slot0Group.visible, false, 'Expected expired flight-path indicator group to hide');
 });
 
 

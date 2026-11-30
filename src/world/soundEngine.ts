@@ -8,6 +8,7 @@ import {
   type SpatialEmitterPanGain,
   type WeatherKind,
   LANDMARK_APPROACH_CUE_SPECS,
+  computeDawnMorningBirdFactor,
   computeForestBirdSpatialAudioState,
   computeLandmarkApproachCuePanAndGain,
   computeLumbiniAudioProfile,
@@ -63,6 +64,13 @@ export interface LumbiniCricketSpatialStatus {
   eventCount: number;
 }
 
+export interface AmbientBirdChirpStatus {
+  isDawnOrMorning: boolean;
+  dawnMorningFactor: number;
+  chirpCount: number;
+  lastChirpHour: number | null;
+}
+
 class SoundEngine {
   private ctx: AudioContext | null = null;
   private enabled = false;
@@ -90,10 +98,6 @@ class SoundEngine {
   private forestBirdBus: GainNode | null = null;
   private lumbiniCricketBus: GainNode | null = null;
   private leafRustleBuffer: AudioBuffer | null = null;
-  private ambientPadGain: GainNode | null = null;
-  private ambientPadOsc1: OscillatorNode | null = null;
-  private ambientPadOsc2: OscillatorNode | null = null;
-  private ambientPadLfo: OscillatorNode | null = null;
 
   // Ambient birdsong, temple wind-chimes & singing bowl scheduling
   private nextBirdAtSec = 0;
@@ -102,6 +106,9 @@ class SoundEngine {
   private nextLumbiniBirdAtSec = 0;
   private nextLumbiniRustleAtSec = 0;
   private nextForestBirdAtSec = 0;
+  private ambientBirdChirpCount = 0;
+  private lastAmbientChirpHour: number | null = null;
+  private lastDawnMorningFactor = 0;
   private nextLumbiniCricketAtSec = 0;
   private currentZone: SpatialAmbienceMix['activeZone'] = 'open-valley';
   private lumbiniSpatialState: LumbiniSpatialAudioState | null = null;
@@ -122,6 +129,8 @@ class SoundEngine {
   private approachCueCount = 0;
   private lastPigeonCooAtMs = 0;
   private lastPigeonFlyAwayAtMs = 0;
+  private lastPigeonSpatialFlapAtMs = 0;
+  private spatialFlapBurstVoices = 0;
   private pigeonSpatialCooAtMs = new Map<string, number>();
   private pigeonSpatialWingFlapAtMs = new Map<string, number>();
   private pigeonSpatialCooCount = 0;
@@ -162,7 +171,6 @@ class SoundEngine {
         this.lumbiniRustleBus,
         this.forestBirdBus,
         this.lumbiniCricketBus,
-        this.ambientPadGain,
       ]) {
         if (gNode) {
           gNode.gain.cancelScheduledValues(t);
@@ -224,6 +232,17 @@ class SoundEngine {
     return buf;
   }
 
+  private createWhiteNoiseBuffer(ctx: AudioContext, seconds = 0.3): AudioBuffer {
+    const sampleRate = ctx.sampleRate;
+    const len = Math.max(128, Math.floor(sampleRate * seconds));
+    const buf = ctx.createBuffer(1, len, sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      data[i] = Math.random() * 2 - 1;
+    }
+    return buf;
+  }
+
   private ensureWindGraph(ctx: AudioContext): void {
     if (this.windStarted) return;
     this.windStarted = true;
@@ -240,7 +259,7 @@ class SoundEngine {
     const howlFilter = ctx.createBiquadFilter();
     howlFilter.type = 'bandpass';
     howlFilter.frequency.value = 310;
-    howlFilter.Q.value = 2.6;
+    howlFilter.Q.value = 1.35;
 
     const windGain = ctx.createGain();
     windGain.gain.value = 0;
@@ -372,39 +391,10 @@ class SoundEngine {
     flagFlutterSwellGain.connect(flagFlutterGain);
     flagFlutterGain.connect(ctx.destination);
 
-    // Subtle open-fifth ambient nature harmonic pad (132Hz + 198Hz)
-    const padFilter = ctx.createBiquadFilter();
-    padFilter.type = 'lowpass';
-    padFilter.frequency.value = 320;
-    const padGain = ctx.createGain();
-    padGain.gain.value = 0;
-
-    const padOsc1 = ctx.createOscillator();
-    padOsc1.type = 'sine';
-    padOsc1.frequency.value = 132;
-    const padOsc2 = ctx.createOscillator();
-    padOsc2.type = 'sine';
-    padOsc2.frequency.value = 198;
-    const padLfo = ctx.createOscillator();
-    padLfo.type = 'sine';
-    padLfo.frequency.value = 0.09;
-    const padLfoDepth = ctx.createGain();
-    padLfoDepth.gain.value = 0.004;
-    padLfo.connect(padLfoDepth);
-    padLfoDepth.connect(padGain.gain);
-
-    padOsc1.connect(padFilter);
-    padOsc2.connect(padFilter);
-    padFilter.connect(padGain);
-    padGain.connect(ctx.destination);
-
     src.start();
     lfo.start();
     rustleLfo.start();
     flagFlutterLfo.start();
-    padOsc1.start();
-    padOsc2.start();
-    padLfo.start();
 
     this.windNoiseSrc = src;
     this.windFilterLow = lowFilter;
@@ -425,10 +415,6 @@ class SoundEngine {
     this.lumbiniRustleBus = lumbiniRustleBus;
     this.forestBirdBus = forestBirdBus;
     this.lumbiniCricketBus = lumbiniCricketBus;
-    this.ambientPadGain = padGain;
-    this.ambientPadOsc1 = padOsc1;
-    this.ambientPadOsc2 = padOsc2;
-    this.ambientPadLfo = padLfo;
   }
 
   private syncListenerPose(ctx: AudioContext, listener: SpatialListenerPose): void {
@@ -590,65 +576,17 @@ class SoundEngine {
         lastOsc = osc;
         lastStopSec = Math.max(lastStopSec, start + s.dur + 0.02);
       }
-    } else if (choice.emitter.speciesHint === 'parakeet') {
-      // Energetic Sacred Bodhi canopy rose-ringed parakeet calls
-      const calls = 2 + Math.floor(Math.random() * 3);
-      const baseFreq = 2500 + Math.random() * 680;
-      const vol = 0.018 * intensity;
-      for (let i = 0; i < calls; i++) {
-        const start = t + i * (0.11 + Math.random() * 0.055);
-        const dur = 0.075 + Math.random() * 0.04;
-        const osc = ctx.createOscillator();
-        const overtone = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sine';
-        overtone.type = 'triangle';
-        const f0 = baseFreq * (1 + (Math.random() - 0.5) * 0.16);
-        osc.frequency.setValueAtTime(f0, start);
-        osc.frequency.exponentialRampToValueAtTime(f0 * 1.32, start + dur * 0.42);
-        osc.frequency.exponentialRampToValueAtTime(f0 * 0.88, start + dur);
-        overtone.frequency.setValueAtTime(f0 * 2.02, start);
-        overtone.frequency.exponentialRampToValueAtTime(f0 * 2.45, start + dur * 0.45);
-
-        gain.gain.setValueAtTime(0.0005, start);
-        gain.gain.linearRampToValueAtTime(vol, start + 0.01);
-        gain.gain.exponentialRampToValueAtTime(0.0004, start + dur);
-        osc.connect(gain);
-        overtone.connect(gain);
-        gain.connect(out);
-        osc.start(start);
-        overtone.start(start);
-        osc.stop(start + dur + 0.02);
-        overtone.stop(start + dur + 0.02);
-        lastOsc = osc;
-        lastStopSec = Math.max(lastStopSec, start + dur + 0.02);
-      }
     } else {
-      // Melodic Himalayan bulbul phrase near Pushkarini pond & Thai grove
-      const notes = 3 + Math.floor(Math.random() * 3);
-      const baseFreq = 1880 + Math.random() * 580;
-      const vol = 0.02 * intensity;
-      for (let i = 0; i < notes; i++) {
-        const start = t + i * (0.095 + Math.random() * 0.05);
-        const dur = 0.065 + Math.random() * 0.045;
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sine';
-        const direction = i % 2 === 0 ? 1.24 : 0.82;
-        const f0 = baseFreq * (1 + (i - 1) * 0.08 + (Math.random() - 0.5) * 0.1);
-        osc.frequency.setValueAtTime(f0, start);
-        osc.frequency.exponentialRampToValueAtTime(f0 * direction, start + dur * 0.72);
-
-        gain.gain.setValueAtTime(0.0005, start);
-        gain.gain.linearRampToValueAtTime(vol, start + 0.014);
-        gain.gain.exponentialRampToValueAtTime(0.0004, start + dur);
-        osc.connect(gain);
-        gain.connect(out);
-        osc.start(start);
-        osc.stop(start + dur + 0.02);
-        lastOsc = osc;
-        lastStopSec = Math.max(lastStopSec, start + dur + 0.02);
-      }
+      // High-quality Himalayan parakeet & bulbul syrinx phrases during dawn & morning
+      const style = choice.emitter.speciesHint === 'parakeet' ? 1 : 0;
+      const phraseResult = this.scheduleDawnMorningSongbirdPhrase(
+        ctx,
+        out,
+        0.011 * intensity,
+        style,
+      );
+      lastOsc = phraseResult.lastOsc;
+      lastStopSec = Math.max(lastStopSec, phraseResult.endTime);
     }
 
     if (lastOsc) {
@@ -793,33 +731,14 @@ class SoundEngine {
         lastOsc = osc;
       }
     } else {
-      const notes = choice.emitter.speciesHint === 'parakeet' ? 3 : 4;
-      const baseFreq =
-        choice.emitter.speciesHint === 'parakeet'
-          ? 2450 + Math.random() * 550
-          : 1920 + Math.random() * 620;
-      const vol = 0.019 * intensity;
-      for (let i = 0; i < notes; i++) {
-        const start = t + i * (0.09 + Math.random() * 0.045);
-        const dur = 0.065 + Math.random() * 0.04;
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sine';
-        const f0 = baseFreq * (1 + (Math.random() - 0.5) * 0.14);
-        osc.frequency.setValueAtTime(f0, start);
-        osc.frequency.exponentialRampToValueAtTime(
-          f0 * (i % 2 === 0 ? 1.28 : 0.84),
-          start + dur * 0.72,
-        );
-        gain.gain.setValueAtTime(0.0005, start);
-        gain.gain.linearRampToValueAtTime(vol, start + 0.012);
-        gain.gain.exponentialRampToValueAtTime(0.0004, start + dur);
-        osc.connect(gain);
-        gain.connect(out);
-        osc.start(start);
-        osc.stop(start + dur + 0.02);
-        lastOsc = osc;
-      }
+      const style = choice.emitter.speciesHint === 'parakeet' ? 1 : Math.floor(Math.random() * 3);
+      const phraseResult = this.scheduleDawnMorningSongbirdPhrase(
+        ctx,
+        out,
+        0.0115 * intensity,
+        style,
+      );
+      lastOsc = phraseResult.lastOsc;
     }
 
     if (lastOsc) {
@@ -927,6 +846,15 @@ class SoundEngine {
     };
   }
 
+  public getAmbientBirdChirpStatus(): AmbientBirdChirpStatus {
+    return {
+      isDawnOrMorning: this.lastDawnMorningFactor > 0,
+      dawnMorningFactor: this.lastDawnMorningFactor,
+      chirpCount: this.ambientBirdChirpCount,
+      lastChirpHour: this.lastAmbientChirpHour,
+    };
+  }
+
   /**
    * Continuously updates spatial Himalayan wind, wind-rustling foliage, prayer-flag flutter,
    * canal/stream murmur, nature harmonic pad, localized forest birdsong, Lumbini spatial birds & pond crickets, and chimes/bowls.
@@ -980,6 +908,10 @@ class SoundEngine {
         )
       : null;
 
+    const dawnMorningFactor = computeDawnMorningBirdFactor(timeHour);
+    this.lastDawnMorningFactor = dawnMorningFactor;
+    const isDawnOrMorning = dawnMorningFactor > 0;
+
     if (!this.enabled) return;
     const ctx = this.ensureContext();
     if (!ctx) return;
@@ -1015,9 +947,10 @@ class SoundEngine {
     }
 
     if (this.lumbiniBirdBus) {
-      const targetBirdBus = lumbiniSpatial?.inZone
-        ? Math.max(0.2, Math.min(1.25, 0.55 + lumbiniSpatial.birdActivity * 0.7))
-        : 0.0;
+      const targetBirdBus =
+        isDawnOrMorning && lumbiniSpatial?.inZone
+          ? Math.max(0.18, Math.min(1.15, (0.42 + lumbiniSpatial.birdActivity * 0.65) * dawnMorningFactor))
+          : 0.0;
       this.lumbiniBirdBus.gain.setTargetAtTime(targetBirdBus, t, 0.3);
     }
 
@@ -1029,9 +962,10 @@ class SoundEngine {
     }
 
     if (this.forestBirdBus) {
-      const targetForestBus = forestSpatial?.inForest
-        ? Math.max(0.22, Math.min(1.2, 0.5 + forestSpatial.birdActivity * 0.7))
-        : 0.0;
+      const targetForestBus =
+        isDawnOrMorning && forestSpatial?.inForest
+          ? Math.max(0.18, Math.min(1.15, (0.4 + forestSpatial.birdActivity * 0.65) * dawnMorningFactor))
+          : 0.0;
       this.forestBirdBus.gain.setTargetAtTime(targetForestBus, t, 0.3);
     }
 
@@ -1058,37 +992,28 @@ class SoundEngine {
     }
 
     if (this.birdBusGain) {
-      const birdBusVol = Math.max(
-        0.18,
-        Math.min(1.25, 0.25 + mix.birdLevel * 0.65 + forestLevel * 0.35),
-      );
+      const birdBusVol = isDawnOrMorning
+        ? Math.max(
+            0.16,
+            Math.min(1.15, (0.22 + mix.birdLevel * 0.58 + forestLevel * 0.32) * dawnMorningFactor),
+          )
+        : 0.32; // preserve headroom for interactive courtyard pigeon coos/flaps outside dawn/morning
       this.birdBusGain.gain.setTargetAtTime(birdBusVol, t, 0.32);
     }
 
-    if (this.ambientPadGain) {
-      const padVol =
-        mix.activeZone === 'peace-garden'
-          ? 0.014 + lumbiniProfile.padWarmth * 0.013
-          : mix.activeZone === 'temple-courtyard'
-            ? 0.019
-            : 0.015;
-      this.ambientPadGain.gain.setTargetAtTime(padVol, t, 0.8);
-      if (this.ambientPadOsc1 && this.ambientPadOsc2) {
-        const isLumbini = mix.activeZone === 'peace-garden';
-        this.ambientPadOsc1.frequency.setTargetAtTime(isLumbini ? 130.81 : 132.0, t, 1.0);
-        this.ambientPadOsc2.frequency.setTargetAtTime(isLumbini ? 196.0 : 198.0, t, 1.0);
-      }
-    }
-
-    const useLumbiniLocalizedBirds = Boolean(lumbiniSpatial?.inZone && mix.activeZone === 'peace-garden');
+    const useLumbiniLocalizedBirds = Boolean(
+      isDawnOrMorning && lumbiniSpatial?.inZone && mix.activeZone === 'peace-garden',
+    );
     const useForestLocalizedBirds = Boolean(
-      !useLumbiniLocalizedBirds &&
+      isDawnOrMorning &&
+        !useLumbiniLocalizedBirds &&
         forestSpatial?.inForest &&
         forestSpatial.birdActivity > 0.14 &&
         forestSpatial.activeEmitters.length > 0,
     );
 
     if (
+      isDawnOrMorning &&
       lumbiniSpatial?.inZone &&
       lumbiniSpatial.birdActivity > 0.14 &&
       lumbiniSpatial.activeBirdEmitters.length > 0 &&
@@ -1097,6 +1022,8 @@ class SoundEngine {
       const picked = this.pickWeightedEmitter(lumbiniSpatial.activeBirdEmitters);
       if (picked) {
         this.triggerLocalizedLumbiniBird(ctx, picked, lumbiniSpatial);
+        this.ambientBirdChirpCount++;
+        this.lastAmbientChirpHour = timeHour;
       }
       const span = Math.max(
         0.4,
@@ -1109,6 +1036,8 @@ class SoundEngine {
       const picked = this.pickWeightedEmitter(forestSpatial.activeEmitters);
       if (picked) {
         this.triggerLocalizedForestBird(ctx, picked, forestSpatial);
+        this.ambientBirdChirpCount++;
+        this.lastAmbientChirpHour = timeHour;
       }
       const span = Math.max(0.4, forestSpatial.intervalMaxSec - forestSpatial.intervalMinSec);
       this.nextForestBirdAtSec = t + forestSpatial.intervalMinSec + Math.random() * span;
@@ -1145,14 +1074,23 @@ class SoundEngine {
       this.nextLumbiniRustleAtSec = t + lumbiniSpatial.rustleIntervalMinSec + Math.random() * span;
     }
 
-    const effectiveBirdActivity = Math.max(mix.birdLevel, forestLevel * 0.85);
-    if (!useLumbiniLocalizedBirds && !useForestLocalizedBirds && effectiveBirdActivity > 0.16 && t >= this.nextBirdAtSec) {
-      if (mix.activeZone === 'temple-courtyard' && Math.random() < 0.58) {
-        this.triggerDoveCoo(ctx, mix.birdLevel);
+    // Ambient dawn & morning songbird chirping only triggers during dawn (5:00-7:29) and morning (7:30-11:59)
+    const effectiveBirdActivity = Math.max(mix.birdLevel, forestLevel * 0.85) * dawnMorningFactor;
+    if (
+      isDawnOrMorning &&
+      !useLumbiniLocalizedBirds &&
+      !useForestLocalizedBirds &&
+      effectiveBirdActivity > 0.12 &&
+      t >= this.nextBirdAtSec
+    ) {
+      if (mix.activeZone === 'temple-courtyard' && Math.random() < 0.35) {
+        this.triggerDoveCoo(ctx, mix.birdLevel * dawnMorningFactor);
       } else {
-        this.triggerSongbirdChirp(ctx, mix.birdLevel, forestLevel);
+        this.triggerSongbirdChirp(ctx, mix.birdLevel * dawnMorningFactor, forestLevel);
       }
-      const interval = Math.max(0.85, 3.4 - effectiveBirdActivity * 2.25 + Math.random() * 1.9);
+      this.ambientBirdChirpCount++;
+      this.lastAmbientChirpHour = timeHour;
+      const interval = Math.max(1.3, 4.2 - effectiveBirdActivity * 2.1 + Math.random() * 2.2);
       this.nextBirdAtSec = t + interval;
     }
 
@@ -1248,41 +1186,136 @@ class SoundEngine {
     }
   }
 
-  private triggerSongbirdChirp(ctx: AudioContext, level: number, forestLevel = 0): void {
+  /**
+   * Synthesizes subtle, organic Himalayan dawn & morning songbird phrases with dual-syrinx FM vibrato,
+   * soft 2nd-harmonic shimmer, warm bandpass shaping, and 3 natural species call archetypes.
+   */
+  private scheduleDawnMorningSongbirdPhrase(
+    ctx: AudioContext,
+    out: AudioNode,
+    baseVol: number,
+    style: number,
+  ): { lastOsc: OscillatorNode | null; endTime: number } {
     const t = ctx.currentTime;
+    const bandpass = ctx.createBiquadFilter();
+    bandpass.type = 'bandpass';
+    bandpass.frequency.setValueAtTime(style === 1 ? 2750 : style === 2 ? 1850 : 2250, t);
+    bandpass.Q.value = 0.72;
+    bandpass.connect(out);
+
+    let lastOsc: OscillatorNode | null = null;
+    let endTime = t + 0.35;
+
+    const noteSpecs: Array<{
+      offset: number;
+      dur: number;
+      f0: number;
+      f1: number;
+      f2: number;
+      vibratoHz: number;
+      vibratoDepth: number;
+      gainScale: number;
+    }> = [];
+
+    if (style % 3 === 0) {
+      // Archetype 0: Himalayan Bulbul — 3 liquid curved whistles ("cheer-up, chee-wit")
+      const base = 1820 + Math.random() * 440;
+      noteSpecs.push(
+        { offset: 0.0, dur: 0.095, f0: base * 0.92, f1: base * 1.24, f2: base * 1.05, vibratoHz: 29, vibratoDepth: 34, gainScale: 0.85 },
+        { offset: 0.13, dur: 0.075, f0: base * 1.18, f1: base * 0.88, f2: base * 0.82, vibratoHz: 26, vibratoDepth: 22, gainScale: 0.78 },
+        { offset: 0.26, dur: 0.125, f0: base * 0.96, f1: base * 1.32, f2: base * 1.16, vibratoHz: 34, vibratoDepth: 46, gainScale: 1.0 },
+      );
+    } else if (style % 3 === 1) {
+      // Archetype 1: Dawn Warbler — paired crisp grace chirps + trilled cadence
+      const base = 2480 + Math.random() * 520;
+      noteSpecs.push(
+        { offset: 0.0, dur: 0.055, f0: base, f1: base * 1.28, f2: base * 1.12, vibratoHz: 38, vibratoDepth: 32, gainScale: 0.82 },
+        { offset: 0.085, dur: 0.055, f0: base * 1.04, f1: base * 1.32, f2: base * 1.14, vibratoHz: 40, vibratoDepth: 36, gainScale: 0.88 },
+        { offset: 0.19, dur: 0.135, f0: base * 1.14, f1: base * 0.94, f2: base * 0.79, vibratoHz: 44, vibratoDepth: 58, gainScale: 0.95 },
+      );
+    } else {
+      // Archetype 2: Morning Bush-Chat — soft, airy distant two-note morning call
+      const base = 1520 + Math.random() * 340;
+      noteSpecs.push(
+        { offset: 0.0, dur: 0.11, f0: base, f1: base * 1.18, f2: base * 1.24, vibratoHz: 24, vibratoDepth: 24, gainScale: 0.76 },
+        { offset: 0.17, dur: 0.14, f0: base * 1.22, f1: base * 1.06, f2: base * 0.92, vibratoHz: 28, vibratoDepth: 38, gainScale: 0.9 },
+      );
+    }
+
+    for (const n of noteSpecs) {
+      const start = t + n.offset;
+      const dur = n.dur;
+      const osc = ctx.createOscillator();
+      const overtone = ctx.createOscillator();
+      const vibLfo = ctx.createOscillator();
+      const vibDepth = ctx.createGain();
+      const gain = ctx.createGain();
+      const overtoneGain = ctx.createGain();
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(n.f0, start);
+      osc.frequency.exponentialRampToValueAtTime(n.f1, start + dur * 0.48);
+      osc.frequency.exponentialRampToValueAtTime(n.f2, start + dur);
+
+      overtone.type = 'sine';
+      overtone.frequency.setValueAtTime(n.f0 * 2.0, start);
+      overtone.frequency.exponentialRampToValueAtTime(n.f1 * 2.0, start + dur * 0.48);
+      overtone.frequency.exponentialRampToValueAtTime(n.f2 * 2.0, start + dur);
+
+      vibLfo.type = 'sine';
+      vibLfo.frequency.setValueAtTime(n.vibratoHz, start);
+      vibDepth.gain.setValueAtTime(n.vibratoDepth, start);
+      vibLfo.connect(vibDepth);
+      vibDepth.connect(osc.frequency);
+
+      const peak = Math.max(0.0025, Math.min(0.019, baseVol * n.gainScale));
+      gain.gain.setValueAtTime(0.0003, start);
+      gain.gain.linearRampToValueAtTime(peak, start + Math.min(0.018, dur * 0.26));
+      gain.gain.exponentialRampToValueAtTime(0.0003, start + dur);
+
+      overtoneGain.gain.setValueAtTime(0.0002, start);
+      overtoneGain.gain.linearRampToValueAtTime(peak * 0.14, start + Math.min(0.016, dur * 0.24));
+      overtoneGain.gain.exponentialRampToValueAtTime(0.0002, start + dur * 0.9);
+
+      osc.connect(gain);
+      overtone.connect(overtoneGain);
+      gain.connect(bandpass);
+      overtoneGain.connect(bandpass);
+
+      osc.start(start);
+      overtone.start(start);
+      vibLfo.start(start);
+      osc.stop(start + dur + 0.02);
+      overtone.stop(start + dur + 0.02);
+      vibLfo.stop(start + dur + 0.02);
+
+      lastOsc = osc;
+      endTime = Math.max(endTime, start + dur + 0.025);
+    }
+
+    return { lastOsc, endTime };
+  }
+
+  private triggerSongbirdChirp(ctx: AudioContext, level: number, forestLevel = 0): void {
     const bus: AudioNode = this.birdBusGain ?? ctx.destination;
-    const pan = (Math.random() - 0.5) * 1.35;
+    const pan = (Math.random() - 0.5) * 1.45;
     const panner = typeof ctx.createStereoPanner === 'function' ? ctx.createStereoPanner() : null;
     if (panner) {
       panner.pan.value = pan;
       panner.connect(bus);
     }
     const out: AudioNode = panner ?? bus;
-
-    const notes = 2 + Math.floor(Math.random() * (forestLevel > 0.45 ? 4 : 3));
-    const baseFreq = 2050 + Math.random() * 1250;
-    const vol = (0.013 + level * 0.021 + forestLevel * 0.014) * (0.72 + Math.random() * 0.42);
-
-    for (let i = 0; i < notes; i++) {
-      const start = t + i * (0.085 + Math.random() * 0.05);
-      const dur = 0.055 + Math.random() * 0.045;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      const f0 = baseFreq * (1 + (Math.random() - 0.5) * 0.24);
-      const f1 = f0 * (1.22 + Math.random() * 0.26);
-      osc.frequency.setValueAtTime(f0, start);
-      osc.frequency.exponentialRampToValueAtTime(f1, start + dur * 0.55);
-      osc.frequency.exponentialRampToValueAtTime(f0 * 0.94, start + dur);
-
-      gain.gain.setValueAtTime(0.0005, start);
-      gain.gain.linearRampToValueAtTime(vol, start + 0.012);
-      gain.gain.exponentialRampToValueAtTime(0.0005, start + dur);
-
-      osc.connect(gain);
-      gain.connect(out);
-      osc.start(start);
-      osc.stop(start + dur + 0.02);
+    const vol = (0.0075 + level * 0.0085 + forestLevel * 0.0045) * (0.78 + Math.random() * 0.34);
+    const style = Math.floor(Math.random() * 3);
+    const { lastOsc } = this.scheduleDawnMorningSongbirdPhrase(ctx, out, vol, style);
+    if (lastOsc && panner) {
+      lastOsc.onended = () => {
+        try {
+          panner.disconnect();
+        } catch {
+          // ignore
+        }
+      };
     }
   }
 
@@ -1408,11 +1441,109 @@ class SoundEngine {
   }
 
   /**
-   * Realistic startled pigeon takeoff sound: startled vocal chirp + crisp percussive wing-claps
-   * tapering into rapid wing-beat air whooshes as the pigeon flies away.
+   * Synthesizes authentic real-world pigeon takeoff wing-claps and feathered aerodynamic air-whooshes:
+   * crisp percussive wingtip snaps on the initial upward power strokes paired with warm downstroke
+   * air pushes, then tapering into softer climbing wing-whooshes as the bird gains altitude.
+   */
+  private schedulePigeonWingBurst(
+    ctx: AudioContext,
+    out: AudioNode,
+    startTime: number,
+    beatCount: number,
+    amplitudeScale: number,
+    onFinish?: () => void,
+  ): void {
+    const whiteBuf = this.createWhiteNoiseBuffer(ctx, 0.22);
+    const pinkBuf = this.createPinkNoiseBuffer(ctx, 0.26);
+    let beatTime = startTime;
+    let lastSrc: AudioBufferSourceNode | null = null;
+
+    for (let i = 0; i < beatCount; i++) {
+      const u = i / Math.max(1, beatCount - 1);
+      const decayAmp = Math.pow(1 - u * 0.72, 1.25) * amplitudeScale;
+
+      // A. Crisp wingtip clap transient (strongest on the first 4 ground-clearance strokes)
+      if (i < 4) {
+        const snapSrc = ctx.createBufferSource();
+        snapSrc.buffer = whiteBuf;
+
+        const snapHp = ctx.createBiquadFilter();
+        snapHp.type = 'highpass';
+        snapHp.frequency.setValueAtTime(1250, beatTime);
+
+        const snapBp = ctx.createBiquadFilter();
+        snapBp.type = 'bandpass';
+        snapBp.frequency.setValueAtTime(2450 - i * 190 + (Math.random() - 0.5) * 260, beatTime);
+        snapBp.Q.value = 1.05;
+
+        const snapGain = ctx.createGain();
+        const snapAmp = (0.11 - i * 0.018) * amplitudeScale;
+        snapGain.gain.setValueAtTime(0.0004, beatTime);
+        snapGain.gain.linearRampToValueAtTime(snapAmp, beatTime + 0.0022);
+        snapGain.gain.exponentialRampToValueAtTime(0.0003, beatTime + 0.032);
+
+        snapSrc.connect(snapHp);
+        snapHp.connect(snapBp);
+        snapBp.connect(snapGain);
+        snapGain.connect(out);
+        snapSrc.start(beatTime, (i * 0.041) % 0.14, 0.042);
+      }
+
+      // B. Feathered air-whoosh & chest-air displacement downstroke (~14ms after upstroke clap)
+      const whooshStart = beatTime + 0.013;
+      const whooshDur = 0.058 + u * 0.036;
+      const airSrc = ctx.createBufferSource();
+      airSrc.buffer = pinkBuf;
+
+      const airBodyBp = ctx.createBiquadFilter();
+      airBodyBp.type = 'bandpass';
+      airBodyBp.frequency.setValueAtTime(340 - u * 90, whooshStart);
+      airBodyBp.Q.value = 0.85;
+
+      const featherBp = ctx.createBiquadFilter();
+      featherBp.type = 'bandpass';
+      featherBp.frequency.setValueAtTime(1280 - u * 480 + (Math.random() - 0.5) * 140, whooshStart);
+      featherBp.Q.value = 1.15;
+
+      const airGain = ctx.createGain();
+      airGain.gain.setValueAtTime(0.0004, whooshStart);
+      airGain.gain.linearRampToValueAtTime(0.088 * decayAmp, whooshStart + 0.009);
+      airGain.gain.exponentialRampToValueAtTime(0.0003, whooshStart + whooshDur);
+
+      const featherGain = ctx.createGain();
+      featherGain.gain.setValueAtTime(0.0004, whooshStart);
+      featherGain.gain.linearRampToValueAtTime(0.068 * decayAmp, whooshStart + 0.006);
+      featherGain.gain.exponentialRampToValueAtTime(0.0003, whooshStart + whooshDur * 0.9);
+
+      airSrc.connect(airBodyBp);
+      airSrc.connect(featherBp);
+      airBodyBp.connect(airGain);
+      featherBp.connect(featherGain);
+      airGain.connect(out);
+      featherGain.connect(out);
+
+      airSrc.start(whooshStart, (i * 0.037) % 0.15, whooshDur + 0.025);
+      lastSrc = airSrc;
+
+      // Rapid real-world rock-pigeon cadence (~52ms opening to ~88ms as the bird climbs away)
+      beatTime += 0.052 + u * 0.034 + (Math.random() - 0.5) * 0.008;
+    }
+
+    if (lastSrc && onFinish) {
+      lastSrc.onended = onFinish;
+    } else if (onFinish) {
+      onFinish();
+    }
+  }
+
+  /**
+   * Realistic startled pigeon takeoff sound: crisp percussive wingtip claps
+   * tapering into aerodynamic feathered wing-beat air whooshes (no synthetic synth chirp).
    */
   public playPigeonFlyAway(pan = 0, flockSize = 1): void {
     const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    // Skip duplicate global flock burst if spatial wing-flap emitters already fired for this flush
+    if (now - this.lastPigeonSpatialFlapAtMs < 260) return;
     if (now - this.lastPigeonFlyAwayAtMs < 420) return;
     this.lastPigeonFlyAwayAtMs = now;
 
@@ -1427,82 +1558,18 @@ class SoundEngine {
       panner.connect(bus);
     }
     const out: AudioNode = panner ?? bus;
-    const flockBoost = Math.min(1.55, 0.92 + Math.max(0, flockSize - 1) * 0.16);
+    const flockBoost = Math.min(1.45, 0.92 + Math.max(0, flockSize - 1) * 0.14);
+    const beatCount = Math.min(9, 7 + (flockSize > 1 ? 2 : 0));
 
-    // 1. Brief startled pigeon alarm grunt/chirp on flush
-    const alarmOsc = ctx.createOscillator();
-    const alarmGain = ctx.createGain();
-    alarmOsc.type = 'triangle';
-    alarmOsc.frequency.setValueAtTime(420, t);
-    alarmOsc.frequency.exponentialRampToValueAtTime(610, t + 0.035);
-    alarmOsc.frequency.exponentialRampToValueAtTime(340, t + 0.095);
-    alarmGain.gain.setValueAtTime(0.0005, t);
-    alarmGain.gain.linearRampToValueAtTime(0.022 * flockBoost, t + 0.015);
-    alarmGain.gain.exponentialRampToValueAtTime(0.0004, t + 0.10);
-    alarmOsc.connect(alarmGain);
-    alarmGain.connect(out);
-    alarmOsc.start(t);
-    alarmOsc.stop(t + 0.11);
-
-    // 2. Rapid percussive wing-clap & flutter sequence (real pigeon clapburst slowing slightly as it climbs)
-    const flapBuf = this.createPinkNoiseBuffer(ctx, 0.25);
-    const beatCount = Math.min(9, 6 + (flockSize > 1 ? 2 : 0));
-    let beatTime = t + 0.015;
-    let lastSrc: AudioBufferSourceNode | null = null;
-
-    for (let i = 0; i < beatCount; i++) {
-      const u = i / Math.max(1, beatCount - 1);
-      const dur = 0.068 + u * 0.035;
-      const amp = (0.11 - u * 0.072) * flockBoost;
-
-      const src = ctx.createBufferSource();
-      src.buffer = flapBuf;
-
-      // Crisp wingtip clap bandpass + lower air-whoosh thump
-      const clapBp = ctx.createBiquadFilter();
-      clapBp.type = 'bandpass';
-      clapBp.frequency.setValueAtTime(1650 - u * 520 + (Math.random() - 0.5) * 180, beatTime);
-      clapBp.Q.value = 1.45;
-
-      const bodyLp = ctx.createBiquadFilter();
-      bodyLp.type = 'bandpass';
-      bodyLp.frequency.setValueAtTime(360 - u * 70, beatTime);
-      bodyLp.Q.value = 0.9;
-
-      const clapGain = ctx.createGain();
-      clapGain.gain.setValueAtTime(0.0006, beatTime);
-      clapGain.gain.linearRampToValueAtTime(amp, beatTime + 0.008);
-      clapGain.gain.exponentialRampToValueAtTime(0.0005, beatTime + dur);
-
-      const whooshGain = ctx.createGain();
-      whooshGain.gain.setValueAtTime(0.0005, beatTime);
-      whooshGain.gain.linearRampToValueAtTime(amp * 0.55, beatTime + 0.014);
-      whooshGain.gain.exponentialRampToValueAtTime(0.0004, beatTime + dur * 1.15);
-
-      src.connect(clapBp);
-      src.connect(bodyLp);
-      clapBp.connect(clapGain);
-      bodyLp.connect(whooshGain);
-      clapGain.connect(out);
-      whooshGain.connect(out);
-
-      const offset = (i * 0.031) % 0.14;
-      src.start(beatTime, offset, dur + 0.03);
-      lastSrc = src;
-
-      // Fast clap cadence (~54ms) opening slightly (~82ms) as bird gains altitude
-      beatTime += 0.054 + u * 0.028 + Math.random() * 0.01;
-    }
-
-    if (lastSrc && panner) {
-      lastSrc.onended = () => {
+    this.schedulePigeonWingBurst(ctx, out, t + 0.008, beatCount, flockBoost, () => {
+      if (panner) {
         try {
           panner.disconnect();
         } catch {
           // ignore cleanup errors
         }
-      };
-    }
+      }
+    });
   }
 
   public getPigeonSpatialStatus(): {
@@ -1632,8 +1699,8 @@ class SoundEngine {
   }
 
   /**
-   * Plays a 3D HRTF-localized 'wing-flap' burst from a specific pigeon's spatial sound emitter
-   * the instant it transitions from 'pecking/idle' to 'frightened/flying'.
+   * Plays a 3D HRTF-localized real-world pigeon takeoff wing-clap & aerodynamic air-whoosh burst
+   * when an individual pigeon transitions from 'pecking/idle' to 'frightened/flying'.
    */
   public playPigeonSpatialWingFlap(evt: PigeonSpatialWingFlapTrigger): boolean {
     const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
@@ -1641,8 +1708,16 @@ class SoundEngine {
     if (now - lastEmitterMs < 350) return false;
     this.pigeonSpatialWingFlapAtMs.set(evt.emitterId, now);
     this.lastPigeonFlyAwayAtMs = now;
+    if (now - this.lastPigeonSpatialFlapAtMs > 180) {
+      this.spatialFlapBurstVoices = 0;
+    }
+    this.lastPigeonSpatialFlapAtMs = now;
     this.pigeonSpatialWingFlapCount++;
     this.lastPigeonWingFlapEmitterId = evt.emitterId;
+
+    // Limit simultaneous layered spatial wing bursts so large flock flushes sound natural without clipping
+    if (this.spatialFlapBurstVoices >= 4) return true;
+    const voiceOrder = this.spatialFlapBurstVoices++;
 
     const ctx = this.ensureContext();
     if (!ctx) return false;
@@ -1667,73 +1742,10 @@ class SoundEngine {
       weight: 1,
     };
     const { out, cleanup } = this.createLocalizedOut(ctx, bus, spatialTarget);
-    const t = ctx.currentTime;
+    const staggerDelay = voiceOrder * 0.016 + Math.random() * 0.014;
+    const voiceScale = Math.max(0.55, 1.0 - voiceOrder * 0.14);
 
-    // Brief startled vocal flush chirp
-    const alarmOsc = ctx.createOscillator();
-    const alarmGain = ctx.createGain();
-    alarmOsc.type = 'triangle';
-    alarmOsc.frequency.setValueAtTime(430 + Math.random() * 50, t);
-    alarmOsc.frequency.exponentialRampToValueAtTime(620, t + 0.032);
-    alarmOsc.frequency.exponentialRampToValueAtTime(340, t + 0.09);
-    alarmGain.gain.setValueAtTime(0.0005, t);
-    alarmGain.gain.linearRampToValueAtTime(0.024, t + 0.014);
-    alarmGain.gain.exponentialRampToValueAtTime(0.0004, t + 0.095);
-    alarmOsc.connect(alarmGain);
-    alarmGain.connect(out);
-    alarmOsc.start(t);
-    alarmOsc.stop(t + 0.105);
-
-    // Percussive wingtip claps + air-whoosh flutter sequence
-    const flapBuf = this.createPinkNoiseBuffer(ctx, 0.25);
-    const beatCount = 7;
-    let beatTime = t + 0.012;
-    let lastSrc: AudioBufferSourceNode | null = null;
-
-    for (let i = 0; i < beatCount; i++) {
-      const u = i / (beatCount - 1);
-      const dur = 0.066 + u * 0.034;
-      const amp = 0.115 - u * 0.072;
-
-      const src = ctx.createBufferSource();
-      src.buffer = flapBuf;
-
-      const clapBp = ctx.createBiquadFilter();
-      clapBp.type = 'bandpass';
-      clapBp.frequency.setValueAtTime(1680 - u * 520 + (Math.random() - 0.5) * 160, beatTime);
-      clapBp.Q.value = 1.45;
-
-      const bodyLp = ctx.createBiquadFilter();
-      bodyLp.type = 'bandpass';
-      bodyLp.frequency.setValueAtTime(360 - u * 70, beatTime);
-      bodyLp.Q.value = 0.9;
-
-      const clapGain = ctx.createGain();
-      clapGain.gain.setValueAtTime(0.0006, beatTime);
-      clapGain.gain.linearRampToValueAtTime(amp, beatTime + 0.008);
-      clapGain.gain.exponentialRampToValueAtTime(0.0005, beatTime + dur);
-
-      const whooshGain = ctx.createGain();
-      whooshGain.gain.setValueAtTime(0.0005, beatTime);
-      whooshGain.gain.linearRampToValueAtTime(amp * 0.55, beatTime + 0.014);
-      whooshGain.gain.exponentialRampToValueAtTime(0.0004, beatTime + dur * 1.15);
-
-      src.connect(clapBp);
-      src.connect(bodyLp);
-      clapBp.connect(clapGain);
-      bodyLp.connect(whooshGain);
-      clapGain.connect(out);
-      whooshGain.connect(out);
-
-      const offset = (i * 0.031) % 0.14;
-      src.start(beatTime, offset, dur + 0.03);
-      lastSrc = src;
-      beatTime += 0.052 + u * 0.028 + Math.random() * 0.009;
-    }
-
-    if (lastSrc) {
-      lastSrc.onended = cleanup;
-    }
+    this.schedulePigeonWingBurst(ctx, out, ctx.currentTime + 0.005 + staggerDelay, 7, voiceScale, cleanup);
     return true;
   }
 
@@ -2369,9 +2381,6 @@ class SoundEngine {
       this.windLfo,
       this.rustleLfo,
       this.flagFlutterLfo,
-      this.ambientPadOsc1,
-      this.ambientPadOsc2,
-      this.ambientPadLfo,
     ]) {
       if (node) {
         try {
@@ -2398,6 +2407,9 @@ class SoundEngine {
     this.lastApproachCueMotifName = null;
     this.lastApproachCuePan = 0;
     this.approachCueCount = 0;
+    this.ambientBirdChirpCount = 0;
+    this.lastAmbientChirpHour = null;
+    this.lastDawnMorningFactor = 0;
     this.windStarted = false;
   }
 }

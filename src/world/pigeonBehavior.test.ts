@@ -1,8 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  PIGEON_FLOCK_STARTLE_RADIUS,
   PIGEON_FLUSH_RADIUS,
   PIGEON_PROXIMITY_COO_RADIUS,
+  PigeonFlockCoordinator,
+  PigeonNestFlightPathManager,
+  PigeonNestSite,
   PigeonSpatialCooTrigger,
   PigeonSpatialSoundEmitter,
   PigeonSpatialWingFlapTrigger,
@@ -11,6 +15,7 @@ import {
   lerp,
   normalizeAngleDiff,
   stepPigeonBehavior,
+  triggerPigeonNesting,
 } from './pigeonBehavior';
 
 test('pigeon foraging stays near grain cluster, faces travel direction (no sliding), and never hops vertically', () => {
@@ -262,4 +267,133 @@ test('computeStereoPanAndGain accurately pans left/right relative to listener fo
   assert.ok(right.pan > 0.8, `Expected right pan > 0.8, got ${right.pan}`);
   assert.ok(left.pan < -0.8, `Expected left pan < -0.8, got ${left.pan}`);
   assert.ok(PIGEON_FLUSH_RADIUS < PIGEON_PROXIMITY_COO_RADIUS);
+});
+
+test('PigeonFlockCoordinator flushes nearby flockmates simultaneously when one bird is startled', () => {
+  const b0 = createPigeonBehaviorState(-28.0, 0.28, 8.2, 0.4);
+  const b1 = createPigeonBehaviorState(-28.4, 0.28, 8.5, 1.1);
+  // 4.2m away from b0 -> outside 3.0m player flush radius, inside 5.5m flock startle radius
+  const b2 = createPigeonBehaviorState(-28.0, 0.28, 12.2, 2.0);
+  // 14m away -> completely outside flock startle radius
+  const farBird = createPigeonBehaviorState(-14.0, 0.28, 12.2, 3.1);
+
+  const members = [b0, b1, b2, farBird];
+  const coordinator = new PigeonFlockCoordinator({ flockStartleRadius: PIGEON_FLOCK_STARTLE_RADIUS });
+
+  // Place player 2.5m from b0 (only b0 & b1 are within 3m of player; b2 is > 6m from player!)
+  const playerX = b0.x;
+  const playerZ = b0.z - 2.5;
+  const startledIndices: number[] = [];
+  for (let i = 0; i < members.length; i++) {
+    const res = stepPigeonBehavior(members[i], {
+      dt: 0.016,
+      elapsed: 1.0,
+      playerX,
+      playerY: 0.28,
+      playerZ,
+      isPlaying: true,
+    });
+    if (res.triggeredFlyAway) startledIndices.push(i);
+  }
+  assert.ok(startledIndices.includes(0));
+  assert.equal(b2.pigeonState, 'pecking/idle', 'b2 alone is outside player flush radius before flock propagation');
+
+  const newlyFlushed = coordinator.propagateSimultaneousStartle(members, startledIndices, playerX, playerZ);
+  assert.ok(newlyFlushed.includes(2), 'Expected b2 within flock radius to take flight on exact same tick');
+  assert.equal(b0.state, 'taking_off');
+  assert.equal(b1.state, 'taking_off');
+  assert.equal(b2.state, 'taking_off');
+  assert.equal(b2.pigeonState, 'frightened/flying');
+  assert.equal(farBird.pigeonState, 'pecking/idle', 'Distant unrelated bird stays grounded');
+});
+
+test('pigeons periodically fly to marked nesting sites, settle to rest, and return to forage', () => {
+  const nestSites: PigeonNestSite[] = [
+    { id: 'nest-a', label: 'Pagoda Ledge Nest', x: -10.65, y: 1.54, z: 6.2, yaw: -Math.PI * 0.5 },
+  ];
+  const coordinator = new PigeonFlockCoordinator({ nestSites });
+  const bird = createPigeonBehaviorState(-15.0, 0.28, 12.0, 0.7);
+  bird.nestCooldown = 0;
+
+  const dispatched = coordinator.updateNestingCycle([bird], 15.0, 20.0, 20.0, 2);
+  assert.equal(dispatched, 1);
+  assert.equal(bird.state, 'nesting');
+  assert.equal(bird.nestingPhase, 'inbound');
+  assert.equal(bird.pigeonState, 'frightened/flying');
+
+  // Fly smoothly inbound to the marked nest site
+  let elapsed = 15.0;
+  for (let step = 0; step < 80; step++) {
+    elapsed += 0.05;
+    const res = stepPigeonBehavior(bird, { dt: 0.05, elapsed, playerX: 20.0, playerY: 0.28, playerZ: 20.0, isPlaying: true });
+    if (res.pigeonState === 'pecking/idle') break;
+  }
+  assert.equal(bird.state, 'nesting');
+  assert.equal(bird.nestingPhase, 'settled');
+  assert.equal(bird.pigeonState, 'pecking/idle');
+  assert.ok(Math.hypot(bird.x - nestSites[0].x, bird.z - nestSites[0].z) < 0.05);
+  assert.ok(Math.abs(bird.y - nestSites[0].y) < 0.05);
+  assert.equal(bird.wingSpread, 0);
+  assert.ok(bird.bodyYOffset < 0, 'Settled nesting pigeon should tuck gently into nest cup');
+
+  // After rest duration completes, bird leaves nest and returns cleanly to foraging
+  bird.nestRestTimer = bird.nestRestDuration - 0.02;
+  elapsed += 0.05;
+  stepPigeonBehavior(bird, { dt: 0.05, elapsed, playerX: 20.0, playerY: 0.28, playerZ: 20.0, isPlaying: true });
+  assert.equal(bird.state, 'returning');
+
+  for (let step = 0; step < 60; step++) {
+    elapsed += 0.05;
+    stepPigeonBehavior(bird, { dt: 0.05, elapsed, playerX: 20.0, playerY: 0.28, playerZ: 20.0, isPlaying: true });
+  }
+  assert.equal(bird.state, 'feeding');
+  assert.equal(bird.y, 0.28);
+
+  // Verify direct triggerPigeonNesting(immediate=true) also seats cleanly
+  triggerPigeonNesting(bird, nestSites[0], true);
+  assert.equal(bird.state, 'nesting');
+  assert.equal(bird.nestingPhase, 'settled');
+});
+
+test('PigeonNestFlightPathManager sweeps brief indicators across duration and expires cleanly', () => {
+  const manager = new PigeonNestFlightPathManager(3);
+  const slot = manager.spawnPath(-15.0, 16.0, -10.65, 6.2, 'nest-pagoda-sw', 3.6, 0.65);
+  assert.ok(slot);
+  assert.equal(manager.totalTriggeredCount, 1);
+
+  manager.update(0.16);
+  manager.update(0.165);
+  assert.equal(slot.active, true);
+  assert.ok(slot.progress > 0.6 && slot.progress < 0.9, `Expected mid-sweep progress, got ${slot.progress}`);
+  assert.ok(slot.opacity > 0.8);
+  assert.equal(manager.getActiveCount(), 1);
+
+  for (let i = 0; i < 8; i++) manager.update(0.15);
+  assert.equal(slot.progress, 1);
+  assert.equal(slot.opacity, 1);
+
+  for (let i = 0; i < 15; i++) manager.update(0.16);
+  assert.equal(slot.active, false);
+  assert.equal(slot.opacity, 0);
+  assert.equal(manager.getActiveCount(), 0);
+});
+
+test('PigeonFlockCoordinator launches nearby feeding flockmates together into nesting flights', () => {
+  const nestSites: PigeonNestSite[] = [
+    { id: 'nest-a', label: 'South Nest', x: -10.65, y: 1.54, z: 6.2, yaw: -Math.PI * 0.5 },
+    { id: 'nest-b', label: 'North Nest', x: -10.65, y: 1.54, z: -6.2, yaw: -Math.PI * 0.5 },
+  ];
+  const coordinator = new PigeonFlockCoordinator({ nestSites });
+  const b0 = createPigeonBehaviorState(-15.0, 0.28, 16.0, 0.2);
+  const b1 = createPigeonBehaviorState(-15.4, 0.28, 16.2, 1.3);
+  b0.nestCooldown = 0;
+  b1.nestCooldown = 0.2;
+
+  const dispatched = coordinator.updateNestingCycle([b0, b1], 5.0, 20.0, 20.0, 4);
+  assert.equal(dispatched, 2);
+  assert.equal(coordinator.lastDispatchedFlights.length, 2);
+  assert.equal(b0.state, 'nesting');
+  assert.equal(b0.nestingPhase, 'inbound');
+  assert.equal(b1.state, 'nesting');
+  assert.equal(b1.nestingPhase, 'inbound');
 });

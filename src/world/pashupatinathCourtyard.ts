@@ -542,5 +542,6 @@ export function buildPashupatinathCourtyard(
     nandiHitTarget,
     gheeLampHitTargets,
     toggleGheeLampRack,
+    pigeonGroup: pigeonBuilt.group,
   };
 }

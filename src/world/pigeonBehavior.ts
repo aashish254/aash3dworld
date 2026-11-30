@@ -1,5 +1,6 @@
 export const PIGEON_PROXIMITY_COO_RADIUS = 6.0;
 export const PIGEON_FLUSH_RADIUS = 3.0;
+export const PIGEON_FLOCK_STARTLE_RADIUS = 5.5;
 export const PIGEON_CASCADE_RADIUS = 1.45;
 export const PIGEON_CASCADE_MAX_PLAYER_DIST = 3.85;
 export const PIGEON_SAFE_RETURN_DIST = 6.2;
@@ -11,7 +12,19 @@ export type PigeonLifecycleState =
   | 'alert'
   | 'taking_off'
   | 'flying_away'
-  | 'returning';
+  | 'returning'
+  | 'nesting';
+
+export type PigeonNestingPhase = 'inbound' | 'settled';
+
+export interface PigeonNestSite {
+  id: string;
+  label: string;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+}
 
 export type PigeonForageSubState = 'walk' | 'peck' | 'pause';
 
@@ -90,6 +103,7 @@ export class PigeonSpatialSoundEmitter {
     isPlaying: boolean;
     pan: number;
     distanceGain: number;
+    suppressWingFlap?: boolean;
     callbacks?: PigeonSpatialSoundCallbacks;
   }): { triggeredCoo: boolean; triggeredWingFlap: boolean } {
     this.worldPosition.x = params.worldX;
@@ -98,7 +112,9 @@ export class PigeonSpatialSoundEmitter {
 
     const prevState = this.lastPigeonState;
     const initiatedFlyAway =
-      prevState === 'pecking/idle' && params.pigeonState === 'frightened/flying';
+      prevState === 'pecking/idle' &&
+      params.pigeonState === 'frightened/flying' &&
+      !params.suppressWingFlap;
     this.lastPigeonState = params.pigeonState;
 
     if (initiatedFlyAway) {
@@ -218,6 +234,21 @@ export interface PigeonBehaviorState {
 
   cooCooldown: number;
   cascadeDelay: number;
+
+  nestingPhase: PigeonNestingPhase;
+  nestSiteId: string | null;
+  nestTargetX: number;
+  nestTargetY: number;
+  nestTargetZ: number;
+  nestTargetYaw: number;
+  nestFlightStartX: number;
+  nestFlightStartY: number;
+  nestFlightStartZ: number;
+  nestFlightDuration: number;
+  nestRestTimer: number;
+  nestRestDuration: number;
+  nestCooldown: number;
+  bodyYOffset: number;
 }
 
 export interface PigeonStepInput {
@@ -371,6 +402,21 @@ export function createPigeonBehaviorState(
 
     cooCooldown: 0.6 + seededUnit(phase, 18.2) * 2.5,
     cascadeDelay: -1,
+
+    nestingPhase: 'settled',
+    nestSiteId: null,
+    nestTargetX: homeX,
+    nestTargetY: homeY,
+    nestTargetZ: homeZ,
+    nestTargetYaw: yaw,
+    nestFlightStartX: startX,
+    nestFlightStartY: homeY,
+    nestFlightStartZ: startZ,
+    nestFlightDuration: 1.9,
+    nestRestTimer: 0,
+    nestRestDuration: 9.0 + seededUnit(phase, 82.4) * 5.0,
+    nestCooldown: 12.0 + seededUnit(phase, 84.3) * 18.0,
+    bodyYOffset: 0,
   };
 }
 
@@ -416,6 +462,364 @@ export function triggerPigeonTakeoff(
   st.state = 'taking_off';
   st.stateTimer = 0;
   st.cascadeDelay = -1;
+  st.nestSiteId = null;
+  st.bodyYOffset = 0;
+}
+
+export function triggerPigeonNesting(
+  st: PigeonBehaviorState,
+  site: PigeonNestSite,
+  immediateSettled = false,
+): void {
+  st.nestSiteId = site.id;
+  st.nestTargetX = site.x;
+  st.nestTargetY = site.y;
+  st.nestTargetZ = site.z;
+  st.nestTargetYaw = site.yaw;
+  st.nestRestTimer = 0;
+  st.nestRestDuration = 9.0 + seededUnit(st.phase + st.stateTimer, 86.7) * 5.5;
+  st.cascadeDelay = -1;
+
+  if (immediateSettled) {
+    st.state = 'nesting';
+    st.nestingPhase = 'settled';
+    st.pigeonState = 'pecking/idle';
+    st.x = site.x;
+    st.y = site.y;
+    st.z = site.z;
+    st.yaw = site.yaw;
+    st.wingSpread = 0;
+    st.wingFlapAngle = 0;
+    st.legsTucked = 0.85;
+    st.leftLegSwing = -0.75;
+    st.rightLegSwing = -0.75;
+    st.bodyYOffset = -0.022;
+    st.stateTimer = 0;
+    return;
+  }
+
+  st.nestFlightStartX = st.x;
+  st.nestFlightStartY = st.y;
+  st.nestFlightStartZ = st.z;
+  const dist = Math.hypot(site.x - st.x, site.z - st.z);
+  st.nestFlightDuration = Math.max(1.4, Math.min(3.4, 1.15 + dist * 0.11));
+  st.state = 'nesting';
+  st.nestingPhase = 'inbound';
+  st.pigeonState = 'frightened/flying';
+  st.stateTimer = 0;
+  st.bodyYOffset = 0;
+}
+
+export interface PigeonNestFlightDispatch {
+  pigeonIndex: number;
+  nestSiteId: string;
+  startX: number;
+  startZ: number;
+  targetX: number;
+  targetZ: number;
+}
+
+export interface NestFlightPathIndicatorState {
+  id: number;
+  active: boolean;
+  nestSiteId: string;
+  startX: number;
+  startZ: number;
+  targetX: number;
+  targetZ: number;
+  age: number;
+  duration: number;
+  sweepDuration: number;
+  progress: number;
+  opacity: number;
+}
+
+/**
+ * Manages a fixed pool of brief ground flight-path indicators shown when pigeons/flocks
+ * lift off toward marked nesting sites so players can intuitively follow their route.
+ */
+export class PigeonNestFlightPathManager {
+  public readonly slots: NestFlightPathIndicatorState[];
+  public totalTriggeredCount = 0;
+
+  constructor(maxSlots = 4) {
+    this.slots = Array.from({ length: maxSlots }, (_, id) => ({
+      id,
+      active: false,
+      nestSiteId: '',
+      startX: 0,
+      startZ: 0,
+      targetX: 0,
+      targetZ: 0,
+      age: 0,
+      duration: 3.6,
+      sweepDuration: 0.65,
+      progress: 0,
+      opacity: 0,
+    }));
+  }
+
+  public spawnPath(
+    startX: number,
+    startZ: number,
+    targetX: number,
+    targetZ: number,
+    nestSiteId = '',
+    duration = 3.6,
+    sweepDuration = 0.65,
+  ): NestFlightPathIndicatorState | null {
+    if (Math.hypot(targetX - startX, targetZ - startZ) < 0.75) {
+      return null;
+    }
+
+    // Coalesce duplicate triggers for the exact same nest & launch zone within 0.4s
+    for (const s of this.slots) {
+      if (
+        s.active &&
+        nestSiteId &&
+        s.nestSiteId === nestSiteId &&
+        s.age < 0.4 &&
+        Math.hypot(s.startX - startX, s.startZ - startZ) < 2.2
+      ) {
+        return s;
+      }
+    }
+
+    let chosen: NestFlightPathIndicatorState | undefined = this.slots.find((s) => !s.active);
+    if (!chosen) {
+      chosen = this.slots.reduce((oldest, cur) =>
+        cur.age / Math.max(0.1, cur.duration) > oldest.age / Math.max(0.1, oldest.duration)
+          ? cur
+          : oldest,
+      );
+    }
+
+    chosen.active = true;
+    chosen.nestSiteId = nestSiteId;
+    chosen.startX = startX;
+    chosen.startZ = startZ;
+    chosen.targetX = targetX;
+    chosen.targetZ = targetZ;
+    chosen.age = 0;
+    chosen.duration = Math.max(1.2, duration);
+    chosen.sweepDuration = Math.max(0.2, sweepDuration);
+    chosen.progress = 0;
+    chosen.opacity = 0;
+    this.totalTriggeredCount++;
+    return chosen;
+  }
+
+  public update(dt: number): number {
+    const safeDt = Math.max(0, Math.min(0.2, dt));
+    let activeCount = 0;
+    for (const s of this.slots) {
+      if (!s.active) continue;
+      s.age += safeDt;
+      if (s.age >= s.duration) {
+        s.active = false;
+        s.progress = 1;
+        s.opacity = 0;
+        continue;
+      }
+      const sweepU = Math.min(1, s.age / s.sweepDuration);
+      s.progress = sweepU * (2 - sweepU);
+      const fadeIn = Math.min(1, s.age / 0.24);
+      const fadeOutSpan = Math.min(1.0, s.duration * 0.3);
+      const fadeOut =
+        s.age > s.duration - fadeOutSpan
+          ? Math.max(0, (s.duration - s.age) / fadeOutSpan)
+          : 1;
+      s.opacity = fadeIn * fadeOut;
+      activeCount++;
+    }
+    return activeCount;
+  }
+
+  public getActiveCount(): number {
+    let count = 0;
+    for (const s of this.slots) {
+      if (s.active && s.opacity > 0.005) count++;
+    }
+    return count;
+  }
+
+  public getActivePaths(): NestFlightPathIndicatorState[] {
+    return this.slots.filter((s) => s.active);
+  }
+}
+
+/**
+ * Coordinates flock-wide pigeon behaviors:
+ * - Simultaneous startle takeoff across nearby grounded flockmates when any bird is frightened
+ * - Periodic dispersal and rotation to marked 3D nesting sites to rest before returning to forage
+ */
+export class PigeonFlockCoordinator {
+  public readonly flockStartleRadius: number;
+  public readonly nestSites: ReadonlyArray<PigeonNestSite>;
+  public lastFlockStartleCount = 0;
+  public lastFlockStartleIndices: number[] = [];
+  public lastDispatchedFlights: PigeonNestFlightDispatch[] = [];
+
+  constructor(options?: {
+    flockStartleRadius?: number;
+    nestSites?: ReadonlyArray<PigeonNestSite>;
+  }) {
+    this.flockStartleRadius = options?.flockStartleRadius ?? PIGEON_FLOCK_STARTLE_RADIUS;
+    this.nestSites = options?.nestSites ?? [];
+  }
+
+  /**
+   * Flushes all grounded/resting flockmates within `flockStartleRadius` simultaneously
+   * when one or more birds are startled by the player.
+   */
+  public propagateSimultaneousStartle(
+    members: ReadonlyArray<PigeonBehaviorState>,
+    initialStartledIndices: ReadonlyArray<number>,
+    playerX?: number,
+    playerZ?: number,
+  ): number[] {
+    if (initialStartledIndices.length === 0) {
+      this.lastFlockStartleCount = 0;
+      this.lastFlockStartleIndices = [];
+      return [];
+    }
+
+    const newlyFlushed: number[] = [];
+    const visited = new Set<number>(initialStartledIndices);
+    const queue: number[] = [...initialStartledIndices];
+
+    while (queue.length > 0) {
+      const srcIdx = queue.shift()!;
+      const src = members[srcIdx];
+      if (!src) continue;
+
+      for (let j = 0; j < members.length; j++) {
+        if (visited.has(j)) continue;
+        const other = members[j];
+        if (!other || other.pigeonState !== 'pecking/idle') continue;
+        const dist = Math.hypot(other.x - src.x, other.z - src.z);
+        const vertDiff = Math.abs(other.y - src.y);
+        if (dist <= this.flockStartleRadius && vertDiff <= 2.6) {
+          triggerPigeonTakeoff(other, playerX, playerZ);
+          visited.add(j);
+          newlyFlushed.push(j);
+          queue.push(j);
+        }
+      }
+    }
+
+    this.lastFlockStartleCount = initialStartledIndices.length + newlyFlushed.length;
+    this.lastFlockStartleIndices = [...initialStartledIndices, ...newlyFlushed];
+    return newlyFlushed;
+  }
+
+  private pickBestNestSite(
+    bird: PigeonBehaviorState,
+    occupiedSiteIds: Set<string>,
+    elapsed: number,
+    playerX?: number,
+    playerZ?: number,
+  ): PigeonNestSite | null {
+    let chosenSite: PigeonNestSite | null = null;
+    let bestScore = Infinity;
+    for (const site of this.nestSites) {
+      if (occupiedSiteIds.has(site.id)) continue;
+      if (typeof playerX === 'number' && typeof playerZ === 'number') {
+        const playerDist = Math.hypot(site.x - playerX, site.z - playerZ);
+        if (playerDist < PIGEON_FLUSH_RADIUS + 0.8) continue;
+      }
+      const travelDist = Math.hypot(site.x - bird.x, site.z - bird.z);
+      const jitter = seededUnit(elapsed + bird.phase, travelDist) * 4.5;
+      const score = travelDist + jitter;
+      if (score < bestScore) {
+        bestScore = score;
+        chosenSite = site;
+      }
+    }
+    return chosenSite;
+  }
+
+  /**
+   * Dispatches eligible foraging pigeons to unoccupied marked nesting sites when their
+   * nesting cooldown elapses, keeping at most `maxConcurrentNesting` birds nesting at once.
+   */
+  public updateNestingCycle(
+    members: ReadonlyArray<PigeonBehaviorState>,
+    elapsed: number,
+    playerX?: number,
+    playerZ?: number,
+    maxConcurrentNesting = 3,
+  ): number {
+    this.lastDispatchedFlights = [];
+    if (this.nestSites.length === 0 || members.length === 0) return 0;
+
+    const occupiedSiteIds = new Set<string>();
+    let currentNesting = 0;
+    for (const m of members) {
+      if (m.state === 'nesting' && m.nestSiteId) {
+        occupiedSiteIds.add(m.nestSiteId);
+        currentNesting++;
+      }
+    }
+    if (currentNesting >= maxConcurrentNesting) return 0;
+
+    let dispatched = 0;
+    for (let i = 0; i < members.length; i++) {
+      if (currentNesting >= maxConcurrentNesting) break;
+      const m = members[i];
+      if (m.state !== 'feeding' || m.pigeonState !== 'pecking/idle') continue;
+      if (m.nestCooldown > 0) continue;
+
+      const chosenSite = this.pickBestNestSite(m, occupiedSiteIds, elapsed, playerX, playerZ);
+      if (chosenSite) {
+        const startX = m.x;
+        const startZ = m.z;
+        triggerPigeonNesting(m, chosenSite, false);
+        occupiedSiteIds.add(chosenSite.id);
+        currentNesting++;
+        dispatched++;
+        this.lastDispatchedFlights.push({
+          pigeonIndex: i,
+          nestSiteId: chosenSite.id,
+          startX,
+          startZ,
+          targetX: chosenSite.x,
+          targetZ: chosenSite.z,
+        });
+
+        // Nearby feeding flockmates with low remaining cooldown lift off together as a coordinated wave
+        for (let j = 0; j < members.length && currentNesting < maxConcurrentNesting; j++) {
+          if (j === i) continue;
+          const mate = members[j];
+          if (
+            mate.state !== 'feeding' ||
+            mate.pigeonState !== 'pecking/idle' ||
+            mate.nestCooldown > 1.2
+          ) {
+            continue;
+          }
+          if (Math.hypot(mate.x - startX, mate.z - startZ) > this.flockStartleRadius) continue;
+          const mateSite = this.pickBestNestSite(mate, occupiedSiteIds, elapsed, playerX, playerZ);
+          if (!mateSite) continue;
+          const mateStartX = mate.x;
+          const mateStartZ = mate.z;
+          triggerPigeonNesting(mate, mateSite, false);
+          occupiedSiteIds.add(mateSite.id);
+          currentNesting++;
+          dispatched++;
+          this.lastDispatchedFlights.push({
+            pigeonIndex: j,
+            nestSiteId: mateSite.id,
+            startX: mateStartX,
+            startZ: mateStartZ,
+            targetX: mateSite.x,
+            targetZ: mateSite.z,
+          });
+        }
+      }
+    }
+    return dispatched;
+  }
 }
 
 export function stepPigeonBehavior(
@@ -442,6 +846,9 @@ export function stepPigeonBehavior(
       : horizDist;
 
   st.cooCooldown = Math.max(0, st.cooCooldown - dt);
+  if (st.state === 'feeding') {
+    st.nestCooldown = Math.max(0, st.nestCooldown - dt);
+  }
 
   let triggeredCoo = false;
   let triggeredFlyAway = false;
@@ -482,7 +889,113 @@ export function stepPigeonBehavior(
     }
   }
 
-  if (st.pigeonState === 'pecking/idle') {
+  if (st.state === 'nesting') {
+    if (st.nestingPhase === 'inbound') {
+      st.pigeonState = 'frightened/flying';
+      st.stateTimer += dt;
+      const u = Math.min(1, st.stateTimer / Math.max(0.2, st.nestFlightDuration));
+      const ease = u * u * (3 - 2 * u);
+
+      const prevX = st.x;
+      const prevZ = st.z;
+      st.x = lerp(st.nestFlightStartX, st.nestTargetX, ease);
+      st.z = lerp(st.nestFlightStartZ, st.nestTargetZ, ease);
+      const climbPeak = Math.max(st.nestFlightStartY, st.nestTargetY) + 1.65;
+      const baseHeight = lerp(st.nestFlightStartY, st.nestTargetY, ease);
+      const arcBoost = Math.sin(u * Math.PI) * Math.max(0.65, climbPeak - baseHeight);
+      st.y = baseHeight + arcBoost;
+
+      const dx = st.x - prevX;
+      const dz = st.z - prevZ;
+      if (Math.hypot(dx, dz) > 0.002) {
+        st.yaw += normalizeAngleDiff(Math.atan2(dx, dz), st.yaw) * Math.min(1, dt * 9);
+      }
+
+      if (u > 0.72) {
+        const foldU = (u - 0.72) / 0.28;
+        st.wingSpread = Math.max(0, 1 - foldU);
+        st.wingFlapAngle = Math.sin(elapsed * 18 + st.phase) * 0.42 * (1 - foldU);
+        st.legsTucked = Math.max(0.75, 1 - foldU * 0.25);
+        st.bodyPitch = -0.26 * (1 - foldU);
+        st.tailPitch = 0.24 * (1 - foldU) - 0.08 * foldU;
+      } else {
+        st.wingSpread = 1;
+        st.wingFlapAngle = Math.sin(elapsed * 16.5 + st.phase) * (u < 0.45 ? 0.72 : 0.35);
+        st.legsTucked = 1;
+        st.bodyPitch = u < 0.35 ? -0.24 : 0.06;
+        st.tailPitch = 0.16;
+      }
+      st.leftLegSwing = -st.legsTucked * 0.85;
+      st.rightLegSwing = -st.legsTucked * 0.85;
+      st.bodyRoll *= Math.exp(-6 * dt);
+      st.bodyYOffset = 0;
+
+      if (u >= 1) {
+        st.nestingPhase = 'settled';
+        st.pigeonState = 'pecking/idle';
+        st.x = st.nestTargetX;
+        st.y = st.nestTargetY;
+        st.z = st.nestTargetZ;
+        st.yaw = st.nestTargetYaw;
+        st.wingSpread = 0;
+        st.wingFlapAngle = 0;
+        st.legsTucked = 0.85;
+        st.leftLegSwing = -0.75;
+        st.rightLegSwing = -0.75;
+        st.bodyPitch = 0.04;
+        st.bodyRoll = 0;
+        st.tailPitch = 0.05;
+        st.bodyYOffset = -0.022;
+        st.nestRestTimer = 0;
+      }
+    } else {
+      // Settled resting/incubating inside the marked nest cup
+      st.pigeonState = 'pecking/idle';
+      st.x = st.nestTargetX;
+      st.y = st.nestTargetY;
+      st.z = st.nestTargetZ;
+      st.yaw += normalizeAngleDiff(st.nestTargetYaw, st.yaw) * Math.min(1, dt * 4);
+      st.wingSpread = Math.max(0, st.wingSpread - dt * 5.0);
+      st.wingFlapAngle *= Math.exp(-10 * dt);
+      st.legsTucked = 0.85;
+      st.leftLegSwing = -0.75;
+      st.rightLegSwing = -0.75;
+      st.bodyYOffset = -0.022;
+
+      // Gentle sleepy breathing, preening & calm head turns while perched on nest
+      const breath = Math.sin(elapsed * 2.1 + st.phase);
+      st.bodyPitch = 0.04 + breath * 0.025;
+      st.bodyRoll = Math.sin(elapsed * 0.9 + st.phase) * 0.03;
+      st.headPitch = -0.06 + Math.sin(elapsed * 1.4 + st.phase) * 0.10;
+      st.headYaw = Math.sin(elapsed * 0.85 + st.phase * 1.7) * 0.42;
+      st.headBobZ = 0;
+      st.tailPitch = 0.06 + breath * 0.03;
+
+      if (isNearby && st.cooCooldown <= 0) {
+        triggeredCoo = true;
+        st.cooCooldown = 2.8 + seededUnit(elapsed + st.phase, 88.2) * 2.4;
+      }
+
+      st.nestRestTimer += dt;
+      const playerClear = !hasPlayer || homeHorizDist >= PIGEON_SAFE_RETURN_DIST;
+      if (st.nestRestTimer >= st.nestRestDuration && playerClear) {
+        st.state = 'returning';
+        st.nestingPhase = 'settled';
+        st.nestSiteId = null;
+        st.pigeonState = 'frightened/flying';
+        st.stateTimer = 0;
+        st.bodyYOffset = 0;
+        st.returnStartX = st.x;
+        st.returnStartY = st.y;
+        st.returnStartZ = st.z;
+        const landSpot = pickNextSeedTarget(st.homeX, st.homeZ, elapsed * 5 + st.phase);
+        st.seedTargetX = landSpot.x;
+        st.seedTargetZ = landSpot.z;
+        st.returnDuration = 1.9 + seededUnit(st.phase, 89.4) * 0.6;
+        st.nestCooldown = 20.0 + seededUnit(elapsed + st.phase, 90.1) * 16.0;
+      }
+    }
+  } else if (st.pigeonState === 'pecking/idle') {
     if (isNearby) {
       st.state = 'alert';
       if (st.cooCooldown <= 0) {
@@ -498,6 +1011,7 @@ export function stepPigeonBehavior(
     st.wingFlapAngle *= Math.exp(-10 * dt);
     st.legsTucked = Math.max(0, st.legsTucked - dt * 5.0);
     st.bodyRoll *= Math.exp(-8 * dt);
+    st.bodyYOffset = 0;
     st.y = st.homeY;
 
     st.subTimer += dt;
@@ -610,6 +1124,7 @@ export function stepPigeonBehavior(
     st.leftLegSwing = -st.legsTucked * 1.05;
     st.rightLegSwing = -st.legsTucked * 1.05;
     st.headBobZ = 0;
+    st.bodyYOffset = 0;
 
     st.yaw = Math.atan2(st.escapeDirX, st.escapeDirZ);
     st.bodyPitch = lerp(-0.48, -0.34, u);
@@ -634,6 +1149,7 @@ export function stepPigeonBehavior(
     st.leftLegSwing = -1.05;
     st.rightLegSwing = -1.05;
     st.headBobZ = 0;
+    st.bodyYOffset = 0;
 
     // Fly along safe circular orbit aloft away from the player
     st.escapeOrbitAngle += st.escapeAngularSpeed * dt;
@@ -684,6 +1200,7 @@ export function stepPigeonBehavior(
     // 'returning': descending glide arc back to feeding spot
     st.pigeonState = 'frightened/flying';
     st.stateTimer += dt;
+    st.bodyYOffset = 0;
     const u = Math.min(1, st.stateTimer / st.returnDuration);
     const ease = u * u * (3 - 2 * u);
 
@@ -737,6 +1254,7 @@ export function stepPigeonBehavior(
       st.rightLegSwing = 0;
       st.bodyPitch = 0;
       st.bodyRoll = 0;
+      st.bodyYOffset = 0;
       st.tailPitch = -0.1;
     }
   }

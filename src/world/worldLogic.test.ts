@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type * as THREE from 'three';
+import { soundEngine } from './soundEngine';
 import {
   BRIDGE_BOUNDS,
   GLACIAL_LAKE,
@@ -3041,6 +3042,317 @@ test('Geometry sanitizer excludes transparent/alphaTest/merged-trim slabs, floor
   // Grounded walk through East Bridge Walk (local X=+26..+36, Z=-23.8 -> world X=-66..-56, Z=68.2)
   const eastBridgeWalkRes = jBvh.resolveHorizontalCollision(-66, 68.2, -56, 68.2, 0.274, 1.75, 0.4, 0.26);
   assert.ok(eastBridgeWalkRes.x >= -56.5, `Expected unobstructed grounded walk across East Bridge Walk, stopped at x=${eastBridgeWalkRes.x.toFixed(2)}`);
+});
+
+test('night gold and fire lighting stays warm without lightbulb bloom blowout', () => {
+  const night = computeTimeLightingState(23.0, 'clear');
+  assert.ok(night.bloomThreshold >= 1.18 && night.bloomThreshold <= 1.32);
+  assert.ok(night.bloomStrength >= 0.25 && night.bloomStrength <= 0.32);
+  assert.ok(night.emissiveScale >= 1.7 && night.emissiveScale <= 2.0);
+  assert.ok(night.lanternIntensity >= 2.2 && night.lanternIntensity <= 2.75);
+
+  const lumbiniNight = computeEffectiveLightingState(23.0, 'clear', -290, 90, 'moonlight-vigil', 'lumbini-buddha');
+  assert.ok(lumbiniNight.lighting.bloomStrength <= 0.32);
+  assert.ok(lumbiniNight.lighting.emissiveScale <= 2.05);
+  assert.ok(lumbiniNight.lighting.bloomThreshold >= 1.18);
+});
+
+test('soundEngine starts with zero continuous buzz oscillators and synthesizes noise-only pigeon takeoff wing-claps', () => {
+  const createdOscillators: FakeOscillator[] = [];
+  const createdFilters: Array<{ type: string; freq: number; q: number }> = [];
+  const createdBufferSources: Array<{ started: boolean; length: number }> = [];
+
+  class FakeAudioParam {
+    public value = 0;
+    constructor(v = 0) {
+      this.value = v;
+    }
+    setValueAtTime(v: number) {
+      this.value = v;
+    }
+    linearRampToValueAtTime(v: number) {
+      this.value = v;
+    }
+    exponentialRampToValueAtTime(v: number) {
+      this.value = v;
+    }
+    setTargetAtTime(v: number) {
+      this.value = v;
+    }
+    cancelScheduledValues() {}
+  }
+
+  class FakeNode {
+    public destinations: unknown[] = [];
+    connect(target: unknown) {
+      this.destinations.push(target);
+      return target;
+    }
+    disconnect() {}
+  }
+
+  class FakeOscillator extends FakeNode {
+    public type = 'sine';
+    public frequency = new FakeAudioParam(440);
+    public stopped = false;
+    public onended: (() => void) | null = null;
+    start() {}
+    stop() {
+      this.stopped = true;
+    }
+  }
+
+  class FakeFilter extends FakeNode {
+    public type = 'lowpass';
+    public frequency = new FakeAudioParam(350);
+    public Q = new FakeAudioParam(1);
+  }
+
+  class FakeGain extends FakeNode {
+    public gain = new FakeAudioParam(1);
+  }
+
+  class FakeBufferSource extends FakeNode {
+    public buffer: { length: number } | null = null;
+    public loop = false;
+    public started = false;
+    public onended: (() => void) | null = null;
+    start() {
+      this.started = true;
+      createdBufferSources.push({ started: true, length: this.buffer?.length ?? 0 });
+    }
+    stop() {}
+  }
+
+  class FakeStereoPanner extends FakeNode {
+    public pan = new FakeAudioParam(0);
+  }
+
+  class FakeAudioContext {
+    public currentTime = 1.0;
+    public sampleRate = 48000;
+    public state = 'running';
+    public destination = new FakeNode();
+    public listener = {};
+    resume() {
+      return Promise.resolve();
+    }
+    close() {
+      return Promise.resolve();
+    }
+    createBuffer(_ch: number, len: number) {
+      const data = new Float32Array(len);
+      return { length: len, getChannelData: () => data };
+    }
+    createBufferSource() {
+      return new FakeBufferSource();
+    }
+    createBiquadFilter() {
+      const f = new FakeFilter();
+      createdFilters.push({ type: f.type, freq: f.frequency.value, q: f.Q.value });
+      return f;
+    }
+    createGain() {
+      return new FakeGain();
+    }
+    createOscillator() {
+      const osc = new FakeOscillator();
+      createdOscillators.push(osc);
+      return osc;
+    }
+    createStereoPanner() {
+      return new FakeStereoPanner();
+    }
+  }
+
+  const prevWindow = (globalThis as Record<string, unknown>).window;
+  (globalThis as Record<string, unknown>).window = { AudioContext: FakeAudioContext };
+  try {
+    soundEngine.dispose();
+    createdOscillators.length = 0;
+    createdBufferSources.length = 0;
+
+    soundEngine.setEnabled(true);
+    // Continuous unstopped oscillators in ambient graph must only be slow modulation LFOs (< 2 Hz),
+    // never audible 132 Hz / 198 Hz buzz oscillators
+    const continuousOscs = createdOscillators.filter((o) => !o.stopped);
+    assert.ok(continuousOscs.length >= 1);
+    for (const osc of continuousOscs) {
+      assert.ok(
+        osc.frequency.value < 2.0,
+        `Expected continuous oscillator to be a sub-2Hz LFO, got ${osc.frequency.value}Hz`,
+      );
+    }
+
+    // Now test pigeon takeoff wing-flap sound: must create zero synthetic oscillators and use filtered noise bursts
+    const oscCountBeforeFlight = createdOscillators.length;
+    const srcCountBeforeFlight = createdBufferSources.length;
+    soundEngine.playPigeonFlyAway(0.25, 3);
+    assert.equal(
+      createdOscillators.length,
+      oscCountBeforeFlight,
+      'Pigeon fly-away SFX must use natural filtered noise wing-claps with zero synthetic synth chirp oscillators',
+    );
+    assert.ok(
+      createdBufferSources.length - srcCountBeforeFlight >= 10,
+      'Expected layered wingtip clap + feathered air-whoosh noise bursts on pigeon takeoff',
+    );
+  } finally {
+    soundEngine.dispose();
+    if (prevWindow === undefined) {
+      delete (globalThis as Record<string, unknown>).window;
+    } else {
+      (globalThis as Record<string, unknown>).window = prevWindow;
+    }
+  }
+});
+
+test('Ambient bird chirping is subtle, organic, and strictly restricted to dawn and morning hours', async () => {
+  const { isDawnOrMorningHour, computeDawnMorningBirdFactor } = await import('./worldLogic');
+  assert.equal(isDawnOrMorningHour(5.0), true);
+  assert.equal(isDawnOrMorningHour(6.35), true);
+  assert.equal(isDawnOrMorningHour(9.5), true);
+  assert.equal(isDawnOrMorningHour(11.9), true);
+  assert.equal(isDawnOrMorningHour(12.0), false);
+  assert.equal(isDawnOrMorningHour(12.5), false);
+  assert.equal(isDawnOrMorningHour(17.85), false);
+  assert.equal(isDawnOrMorningHour(22.25), false);
+  assert.equal(isDawnOrMorningHour(2.5), false);
+
+  assert.equal(computeDawnMorningBirdFactor(6.35), 1.0);
+  assert.ok(computeDawnMorningBirdFactor(9.5) > 0.7 && computeDawnMorningBirdFactor(9.5) < 0.95);
+  assert.equal(computeDawnMorningBirdFactor(12.5), 0);
+  assert.equal(computeDawnMorningBirdFactor(17.85), 0);
+  assert.equal(computeDawnMorningBirdFactor(22.25), 0);
+
+  const createdFilters: Array<{ type: string; frequency: { value: number }; Q: { value: number } }> = [];
+  const createdGains: Array<{ maxRamp: number }> = [];
+  let mockNow = 0;
+
+  const makeParam = (init = 0, onGain?: (v: number) => void) => ({
+    value: init,
+    setValueAtTime(v: number) {
+      this.value = v;
+      onGain?.(v);
+    },
+    linearRampToValueAtTime(v: number) {
+      this.value = v;
+      onGain?.(v);
+    },
+    exponentialRampToValueAtTime(v: number) {
+      this.value = v;
+    },
+    setTargetAtTime(v: number) {
+      this.value = v;
+    },
+    cancelScheduledValues() {},
+  });
+
+  class FakeAudioContext {
+    public sampleRate = 44100;
+    public state = 'running';
+    public destination = { connect() {} };
+    public listener = {
+      positionX: makeParam(0),
+      positionY: makeParam(0),
+      positionZ: makeParam(0),
+      forwardX: makeParam(0),
+      forwardY: makeParam(0),
+      forwardZ: makeParam(-1),
+      upX: makeParam(0),
+      upY: makeParam(1),
+      upZ: makeParam(0),
+    };
+    get currentTime() {
+      return mockNow;
+    }
+    resume() {
+      return Promise.resolve();
+    }
+    close() {
+      return Promise.resolve();
+    }
+    createBuffer(_ch: number, len: number, sr: number) {
+      const data = new Float32Array(len);
+      return { duration: len / sr, getChannelData: () => data };
+    }
+    createBufferSource() {
+      return { buffer: null, loop: false, onended: null, connect() {}, disconnect() {}, start() {}, stop() {} };
+    }
+    createBiquadFilter() {
+      const node = { type: 'lowpass', frequency: makeParam(400), Q: makeParam(1), connect() {}, disconnect() {} };
+      createdFilters.push(node);
+      return node;
+    }
+    createGain() {
+      const g = { maxRamp: 0 };
+      createdGains.push(g);
+      return {
+        gain: makeParam(1, (v) => {
+          g.maxRamp = Math.max(g.maxRamp, v);
+        }),
+        connect() {},
+        disconnect() {},
+      };
+    }
+    createOscillator() {
+      return { type: 'sine', frequency: makeParam(440), onended: null, connect() {}, disconnect() {}, start() {}, stop() {} };
+    }
+    createStereoPanner() {
+      return { pan: makeParam(0), connect() {}, disconnect() {} };
+    }
+  }
+
+  const prevWindow = (globalThis as Record<string, unknown>).window;
+  (globalThis as Record<string, unknown>).window = { AudioContext: FakeAudioContext };
+  try {
+    soundEngine.dispose();
+    soundEngine.setEnabled(true);
+    const valleyMix = computeSpatialAmbienceMix(40, 80, 0.5);
+    const listener = { x: 40, y: 2.1, z: 80, forwardX: 0, forwardY: 0, forwardZ: -1 };
+
+    // 1) Dawn (6.35) triggers natural bandpass-shaped songbird chirps
+    for (let i = 0; i < 6; i++) {
+      mockNow += 2.0;
+      soundEngine.updateAmbience(valleyMix, 0.05, 'sanctuary-auto', 'clear', listener, 6.35);
+    }
+    const afterDawn = soundEngine.getAmbientBirdChirpStatus();
+    assert.equal(afterDawn.isDawnOrMorning, true);
+    assert.ok(afterDawn.chirpCount >= 2, `Expected >=2 dawn chirps, got ${afterDawn.chirpCount}`);
+    assert.ok(
+      createdFilters.some((f) => f.type === 'bandpass' && f.frequency.value >= 1500),
+      'Expected bandpass formants on dawn songbird phrases',
+    );
+
+    // 2) Morning (9.5) continues gentle bird chirping
+    for (let i = 0; i < 6; i++) {
+      mockNow += 2.0;
+      soundEngine.updateAmbience(valleyMix, 0.05, 'sanctuary-auto', 'clear', listener, 9.5);
+    }
+    const afterMorning = soundEngine.getAmbientBirdChirpStatus();
+    assert.equal(afterMorning.isDawnOrMorning, true);
+    assert.ok(afterMorning.chirpCount > afterDawn.chirpCount, 'Expected morning hours to trigger additional chirps');
+
+    // 3) Noon (12.5), Dusk (17.85), and Night (22.25) trigger ZERO ambient bird chirps
+    const countBeforeOffHours = afterMorning.chirpCount;
+    for (const hour of [12.5, 17.85, 22.25]) {
+      for (let i = 0; i < 6; i++) {
+        mockNow += 2.0;
+        soundEngine.updateAmbience(valleyMix, 0.05, 'sanctuary-auto', 'clear', listener, hour);
+      }
+      const st = soundEngine.getAmbientBirdChirpStatus();
+      assert.equal(st.isDawnOrMorning, false, `Expected isDawnOrMorning=false at hour ${hour}`);
+      assert.equal(st.dawnMorningFactor, 0);
+      assert.equal(st.chirpCount, countBeforeOffHours, `Expected 0 ambient chirps at hour ${hour}`);
+    }
+  } finally {
+    soundEngine.dispose();
+    if (prevWindow === undefined) {
+      delete (globalThis as Record<string, unknown>).window;
+    } else {
+      (globalThis as Record<string, unknown>).window = prevWindow;
+    }
+  }
 });
 
 

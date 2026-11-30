@@ -440,6 +440,8 @@ export class WorldEngine {
     r: 0,
   }));
   private physicsWorld = new StaticPhysicsWorld();
+  private currentEffectiveHour = 10;
+  private pashupatiPigeonGroup: THREE.Group | null = null;
   private snappedAssetsCount = 0;
   private lastSanitizeReport: GeometrySanitizeReport | null = null;
 
@@ -1216,6 +1218,12 @@ export class WorldEngine {
           }
         }
       }
+      if (lm.id === 'kathmandu-stupa') {
+        const pgGroup = built.group.userData.pashupatiPigeonGroup as THREE.Group | undefined;
+        if (pgGroup) {
+          this.pashupatiPigeonGroup = pgGroup;
+        }
+      }
       if (
         lm.id === 'lumbini-buddha' ||
         lm.id === 'boudhanath-stupa'
@@ -1523,7 +1531,7 @@ export class WorldEngine {
           roughness: 0.24,
           metalness: 0.9,
           emissive: 0x5c3b07,
-          emissiveIntensity: 0.2,
+          emissiveIntensity: 0.10,
         }),
     );
     const timberMat = getCachedMaterial(
@@ -5117,13 +5125,21 @@ export class WorldEngine {
     this.listenerPoseScratch.forwardX = _camForward.x;
     this.listenerPoseScratch.forwardY = _camForward.y;
     this.listenerPoseScratch.forwardZ = _camForward.z;
+    this.currentEffectiveHour = computeEffectiveLightingState(
+      getPresetHour(this.timePreset),
+      this.weather,
+      this.playerPos.x,
+      this.playerPos.z,
+      this.lumbiniPreset,
+      this.focusedLandmark?.id,
+    ).lighting.hour;
     soundEngine.updateAmbience(
       ambienceMix,
       0.016,
       this.lumbiniPreset,
       this.weather,
       this.listenerPoseScratch,
-      getPresetHour(this.timePreset),
+      this.currentEffectiveHour,
     );
     const lumbiniSpatial = soundEngine.getLumbiniSpatialStatus();
     const forestBirdStatus = soundEngine.getForestBirdStatus();
@@ -5226,6 +5242,7 @@ export class WorldEngine {
       this.lumbiniPreset,
       this.focusedLandmark?.id,
     );
+    this.currentEffectiveHour = state.hour;
 
     this.sunLight.color.set(state.sunColor);
     this.sunLight.intensity = state.sunIntensity;
@@ -5419,8 +5436,14 @@ export class WorldEngine {
     const profile = computeAtmosphereParticleProfile(this.weather, hour);
     const gust = 1 + 0.25 * Math.sin(elapsed * 0.34);
     updateSacredFlameTime(elapsed);
-    const birdDt = Math.max(0.008, Math.min(0.05, elapsed - this.lastBirdEnvElapsed || 0.016));
+    const rawBirdDt = Math.max(0.008, elapsed - this.lastBirdEnvElapsed || 0.016);
     this.lastBirdEnvElapsed = elapsed;
+    const birdSubSteps = this.isSoftwareGl
+      ? Math.max(1, Math.min(4, Math.ceil(Math.min(0.2, rawBirdDt) / 0.05)))
+      : 1;
+    const birdDt = this.isSoftwareGl
+      ? Math.min(0.05, Math.min(0.2, rawBirdDt) / birdSubSteps)
+      : Math.min(0.05, rawBirdDt);
     this.camera.getWorldDirection(_camForward);
     this.birdEnvState.elapsed = elapsed;
     this.birdEnvState.dt = birdDt;
@@ -5449,22 +5472,26 @@ export class WorldEngine {
         .lerp(_targetColor, 0.22);
     }
 
-    for (let i = 0; i < this.animatedLandmarkNodes.length; i++) {
-      const anchor = this.animatedNodeAnchors[i];
-      if (
-        anchor &&
-        !anchor.isGlobal &&
-        !isWithinSleepDistanceSq(anchor.x, anchor.z, lx, lz, 8100)
-      ) {
-        continue;
-      }
-      const node = this.animatedLandmarkNodes[i];
-      if (typeof node.userData.onEnvironmentUpdate === 'function') {
-        node.userData.onEnvironmentUpdate(this.birdEnvState);
-      } else if (typeof node.userData.onFlickerUpdate === 'function') {
-        node.userData.onFlickerUpdate(elapsed, state.lanternIntensity, state.emissiveScale);
+    for (let step = 0; step < birdSubSteps; step++) {
+      this.birdEnvState.elapsed = elapsed - (birdSubSteps - 1 - step) * birdDt;
+      for (let i = 0; i < this.animatedLandmarkNodes.length; i++) {
+        const anchor = this.animatedNodeAnchors[i];
+        if (
+          anchor &&
+          !anchor.isGlobal &&
+          !isWithinSleepDistanceSq(anchor.x, anchor.z, lx, lz, 8100)
+        ) {
+          continue;
+        }
+        const node = this.animatedLandmarkNodes[i];
+        if (typeof node.userData.onEnvironmentUpdate === 'function') {
+          node.userData.onEnvironmentUpdate(this.birdEnvState);
+        } else if (step === 0 && typeof node.userData.onFlickerUpdate === 'function') {
+          node.userData.onFlickerUpdate(elapsed, state.lanternIntensity, state.emissiveScale);
+        }
       }
     }
+    this.birdEnvState.elapsed = elapsed;
 
     if (this.bloomPass) {
       this.bloomPass.strength = state.bloomStrength;
@@ -5563,6 +5590,17 @@ export class WorldEngine {
       this.writeDataset('playerZ', this.playerPos.z.toFixed(1));
       this.writeDataset('distanceWalked', String(Math.round(this.distanceWalked)));
       this.writeDataset('cameraMode', this.cameraMode);
+      const birdChirpStatus = soundEngine.getAmbientBirdChirpStatus();
+      this.writeDataset('dawnMorningBirds', birdChirpStatus.isDawnOrMorning ? 'true' : 'false');
+      this.writeDataset('ambientBirdChirps', String(birdChirpStatus.chirpCount));
+      this.writeDataset(
+        'activeNestFlightPaths',
+        String(this.pashupatiPigeonGroup?.userData.activeFlightPathCount ?? 0),
+      );
+      this.writeDataset(
+        'nestFlightPathTriggers',
+        String(this.pashupatiPigeonGroup?.userData.flightPathTriggerCount ?? 0),
+      );
     }
   }
 
@@ -5777,7 +5815,7 @@ export class WorldEngine {
       this.lumbiniPreset,
       this.weather,
       this.listenerPoseScratch,
-      getPresetHour(this.timePreset),
+      this.currentEffectiveHour,
     );
 
     if (this.gameState === 'playing' && !this.focusedLandmark) {
@@ -5897,6 +5935,17 @@ export class WorldEngine {
       this.writeDataset('cameraMode', this.cameraMode);
       this.writeDataset('graphicsQuality', this.graphicsQuality);
       this.writeDataset('meditating', this.isMeditating ? 'true' : 'false');
+      const birdChirpStatus = soundEngine.getAmbientBirdChirpStatus();
+      this.writeDataset('dawnMorningBirds', birdChirpStatus.isDawnOrMorning ? 'true' : 'false');
+      this.writeDataset('ambientBirdChirps', String(birdChirpStatus.chirpCount));
+      this.writeDataset(
+        'activeNestFlightPaths',
+        String(this.pashupatiPigeonGroup?.userData.activeFlightPathCount ?? 0),
+      );
+      this.writeDataset(
+        'nestFlightPathTriggers',
+        String(this.pashupatiPigeonGroup?.userData.flightPathTriggerCount ?? 0),
+      );
     }
 
     const horizSpeed = Math.hypot(this.playerVx, this.playerVz);

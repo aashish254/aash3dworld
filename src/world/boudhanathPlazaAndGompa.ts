@@ -839,7 +839,7 @@ export function buildBoudhanathPlazaAndGompa(mats: StupaPbrMaterials): BoudhaPla
   flameAnimNode.userData.onFlickerUpdate = (elapsed: number, lanternIntensity: number) => {
     const nowSec = performance.now() / 1000;
     const boosted = nowSec < bowlBoostUntil ? 1.55 : 1.0;
-    gompaLight.intensity = (6.8 + Math.sin(elapsed * 5.2) * 0.8) * boosted * Math.max(0.85, lanternIntensity);
+    gompaLight.intensity = (4.8 + Math.sin(elapsed * 5.2) * 0.65) * boosted * Math.max(0.85, lanternIntensity);
     for (let i = 0; i < lampCount; i++) {
       const f = flameOrigins[i];
       const fPulse = 0.82 + 0.28 * Math.sin(elapsed * 8.4 + f.phase);

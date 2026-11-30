@@ -7,14 +7,18 @@ import {
 } from './janakiMandirCraft';
 import { createMarigoldFloretGeometry } from './mayaDeviSculptureGeo';
 import {
-  PIGEON_CASCADE_MAX_PLAYER_DIST,
-  PIGEON_CASCADE_RADIUS,
+  NestFlightPathIndicatorState,
+  PIGEON_FLOCK_STARTLE_RADIUS,
   PigeonBehaviorState,
+  PigeonFlockCoordinator,
+  PigeonNestFlightPathManager,
+  PigeonNestSite,
   PigeonSpatialCooTrigger,
   PigeonSpatialSoundEmitter,
   PigeonSpatialWingFlapTrigger,
   createPigeonBehaviorState,
   stepPigeonBehavior,
+  triggerPigeonNesting,
 } from './pigeonBehavior';
 import { PashupatinathPbrMaterials } from './pashupatinathTextures';
 
@@ -1127,6 +1131,29 @@ export function buildDetailedGheeLampRack(
 
 export type CourtyardPigeonSpecies = 'blue_rock_pigeon' | 'white_dove' | 'ringneck_dove';
 
+export interface NestFlightPathSlotVisual {
+  group: THREE.Group;
+  ribbonMesh: THREE.Mesh;
+  ribbonGeo: THREE.BufferGeometry;
+  ribbonPosAttr: THREE.BufferAttribute;
+  ribbonMat: THREE.ShaderMaterial;
+  chevrons: THREE.Mesh[];
+  chevronMat: THREE.MeshBasicMaterial;
+  originRing: THREE.Mesh;
+  originRingMat: THREE.MeshBasicMaterial;
+  destRing: THREE.Mesh;
+  destRingMat: THREE.MeshBasicMaterial;
+  lastKey: string;
+}
+
+export interface NestFlightPathVisualRuntime {
+  flockGroup: THREE.Group;
+  coordinator: PigeonFlockCoordinator;
+  manager: PigeonNestFlightPathManager;
+  slots: NestFlightPathSlotVisual[];
+  prevInboundByPigeon: WeakMap<CourtyardPigeonController, boolean>;
+}
+
 export interface CourtyardPigeonController {
   root: THREE.Group;
   bodyPivot: THREE.Group;
@@ -1144,6 +1171,7 @@ export interface CourtyardPigeonController {
   scale: number;
   behavior: PigeonBehaviorState;
   spatialEmitter: PigeonSpatialSoundEmitter;
+  flightPathRuntime?: NestFlightPathVisualRuntime;
 }
 
 export interface CourtyardPigeonsUpdateContext {
@@ -1215,20 +1243,555 @@ function createPigeonTailFanGeo(): THREE.ExtrudeGeometry {
   return geo;
 }
 
+export function getCourtyardPigeonNestSites(courtyardY: number): PigeonNestSite[] {
+  const tier2TopY = courtyardY + 1.215;
+  const chautaraTopY = courtyardY + 0.97;
+  const cupSeatOffset = 0.045;
+  return [
+    {
+      id: 'nest-pagoda-sw',
+      label: 'Pagoda Plinth South Nest',
+      x: -10.65,
+      y: tier2TopY + cupSeatOffset,
+      z: 6.2,
+      yaw: -Math.PI * 0.5,
+    },
+    {
+      id: 'nest-pagoda-nw',
+      label: 'Pagoda Plinth North Nest',
+      x: -10.65,
+      y: tier2TopY + cupSeatOffset,
+      z: -6.2,
+      yaw: -Math.PI * 0.5,
+    },
+    {
+      id: 'nest-chautara-sw-ne',
+      label: 'Rudraksha Chautara East Nest',
+      x: -36.25,
+      y: chautaraTopY + cupSeatOffset,
+      z: 22.25,
+      yaw: Math.PI * 0.25,
+    },
+    {
+      id: 'nest-chautara-sw-sw',
+      label: 'Rudraksha Chautara West Nest',
+      x: -39.75,
+      y: chautaraTopY + cupSeatOffset,
+      z: 25.75,
+      yaw: -Math.PI * 0.75,
+    },
+    {
+      id: 'nest-chautara-ne',
+      label: 'Bel Chautara North Nest',
+      x: 30.35,
+      y: chautaraTopY + cupSeatOffset,
+      z: -39.65,
+      yaw: -Math.PI * 0.75,
+    },
+    {
+      id: 'nest-chautara-se',
+      label: 'Rudraksha Chautara South Nest',
+      x: 30.35,
+      y: chautaraTopY + cupSeatOffset,
+      z: 39.65,
+      yaw: Math.PI * 0.75,
+    },
+  ];
+}
+
+function buildMarkedPigeonNestSitesGroup(nestSites: ReadonlyArray<PigeonNestSite>): THREE.Group {
+  const sitesGroup = new THREE.Group();
+  sitesGroup.name = 'PashupatiMarkedPigeonNestSites';
+  sitesGroup.userData.noMerge = true;
+  sitesGroup.userData.nonCollidable = true;
+
+  const salTrayMat = new THREE.MeshStandardMaterial({ color: 0x6f4b32, roughness: 0.72 });
+  const brassStudMat = new THREE.MeshStandardMaterial({
+    color: 0xc99c42,
+    roughness: 0.34,
+    metalness: 0.82,
+  });
+  const crimsonMarkerMat = new THREE.MeshStandardMaterial({ color: 0x9c281e, roughness: 0.62 });
+  const ochreTrimMat = new THREE.MeshStandardMaterial({ color: 0xdca43b, roughness: 0.56 });
+  const darkTwigMat = new THREE.MeshStandardMaterial({ color: 0x5d432b, roughness: 0.92 });
+  const strawMat = new THREE.MeshStandardMaterial({ color: 0xb99655, roughness: 0.9 });
+  const eggMat = new THREE.MeshStandardMaterial({ color: 0xf4eee0, roughness: 0.42 });
+
+  const trayGeo = new THREE.BoxGeometry(0.52, 0.028, 0.48);
+  const rimFGeo = new THREE.BoxGeometry(0.54, 0.042, 0.032);
+  const rimSGeo = new THREE.BoxGeometry(0.032, 0.042, 0.46);
+  const studGeo = new THREE.SphereGeometry(0.012, 6, 5);
+
+  const twigOuterRingGeo = new THREE.TorusGeometry(0.145, 0.024, 7, 18);
+  twigOuterRingGeo.rotateX(Math.PI * 0.5);
+  const twigMidRingGeo = new THREE.TorusGeometry(0.118, 0.019, 6, 16);
+  twigMidRingGeo.rotateX(Math.PI * 0.5);
+  const strawPadGeo = new THREE.CylinderGeometry(0.115, 0.095, 0.026, 14);
+  const twigStickGeo = new THREE.CylinderGeometry(0.0055, 0.007, 0.24, 5);
+  twigStickGeo.rotateZ(Math.PI * 0.5);
+  const eggGeo = new THREE.SphereGeometry(0.017, 8, 6);
+  eggGeo.scale(0.82, 1.18, 0.82);
+
+  // Carved wooden sanctuary nest marker post + pennant plaque beside each nest cup
+  const markerPostGeo = new THREE.CylinderGeometry(0.016, 0.022, 0.34, 8);
+  const markerCapGeo = new THREE.ConeGeometry(0.028, 0.05, 8);
+  const markerBoardGeo = new THREE.BoxGeometry(0.14, 0.082, 0.018);
+  const markerBorderGeo = new THREE.BoxGeometry(0.155, 0.096, 0.012);
+  const perchBarGeo = new THREE.CylinderGeometry(0.010, 0.010, 0.22, 6);
+  perchBarGeo.rotateZ(Math.PI * 0.5);
+
+  const cupSeatOffset = 0.045;
+  nestSites.forEach((site, idx) => {
+    const nestRoot = new THREE.Group();
+    nestRoot.name = `PigeonNestSite-${site.id}`;
+    nestRoot.userData.nestSiteId = site.id;
+    nestRoot.userData.nestLabel = site.label;
+    nestRoot.userData.noMerge = true;
+    nestRoot.userData.nonCollidable = true;
+    // Anchor base flush on the stone ledge (site.y - cupSeatOffset)
+    nestRoot.position.set(site.x, site.y - cupSeatOffset, site.z);
+    nestRoot.rotation.y = site.yaw;
+
+    // 1. Carved Sal-wood nesting shelf tray with corner brass studs
+    const tray = new THREE.Mesh(trayGeo, salTrayMat);
+    tray.position.y = 0.014;
+    tray.receiveShadow = true;
+    tray.castShadow = true;
+    nestRoot.add(tray);
+
+    for (const rz of [-0.225, 0.225]) {
+      const r = new THREE.Mesh(rimFGeo, salTrayMat);
+      r.position.set(0, 0.024, rz);
+      nestRoot.add(r);
+    }
+    for (const rx of [-0.245, 0.245]) {
+      const r = new THREE.Mesh(rimSGeo, salTrayMat);
+      r.position.set(rx, 0.024, 0);
+      nestRoot.add(r);
+    }
+    for (const [sx, sz] of [
+      [-0.22, -0.20],
+      [0.22, -0.20],
+      [-0.22, 0.20],
+      [0.22, 0.20],
+    ]) {
+      const stud = new THREE.Mesh(studGeo, brassStudMat);
+      stud.position.set(sx, 0.046, sz);
+      nestRoot.add(stud);
+    }
+
+    // 2. Woven twig & straw nest cup centered at (0, 0.028..0.068, 0)
+    const outerTwigs = new THREE.Mesh(twigOuterRingGeo, darkTwigMat);
+    outerTwigs.position.y = 0.048;
+    const midTwigs = new THREE.Mesh(twigMidRingGeo, strawMat);
+    midTwigs.position.y = 0.056;
+    const strawPad = new THREE.Mesh(strawPadGeo, strawMat);
+    strawPad.position.y = 0.038;
+    nestRoot.add(outerTwigs, midTwigs, strawPad);
+
+    for (let k = 0; k < 10; k++) {
+      const a = (k / 10) * Math.PI * 2 + idx * 0.45;
+      const stick = new THREE.Mesh(twigStickGeo, k % 2 === 0 ? darkTwigMat : strawMat);
+      stick.position.set(Math.cos(a) * 0.105, 0.046 + (k % 3) * 0.006, Math.sin(a) * 0.105);
+      stick.rotation.y = a + Math.PI * 0.42;
+      stick.rotation.x = 0.14;
+      nestRoot.add(stick);
+    }
+
+    // Two subtle speckled pigeon eggs nestled in the straw bowl
+    for (const [ex, ez, er] of [
+      [-0.022, 0.008, 0.22],
+      [0.020, -0.012, -0.18],
+    ]) {
+      const egg = new THREE.Mesh(eggGeo, eggMat);
+      egg.position.set(ex, 0.052, ez);
+      egg.rotation.set(0.35, er, er * 0.6);
+      nestRoot.add(egg);
+    }
+
+    // 3. Marked Sanctuary Roost Post & Crimson-Gold Plaque + Perch Bar at corner (-0.21, 0, -0.19)
+    const post = new THREE.Mesh(markerPostGeo, salTrayMat);
+    post.position.set(-0.21, 0.185, -0.19);
+    const finial = new THREE.Mesh(markerCapGeo, brassStudMat);
+    finial.position.set(-0.21, 0.375, -0.19);
+    const plaqueBorder = new THREE.Mesh(markerBorderGeo, ochreTrimMat);
+    plaqueBorder.position.set(-0.14, 0.27, -0.19);
+    const plaqueFace = new THREE.Mesh(markerBoardGeo, crimsonMarkerMat);
+    plaqueFace.position.set(-0.14, 0.27, -0.186);
+    const perchBar = new THREE.Mesh(perchBarGeo, salTrayMat);
+    perchBar.position.set(0.02, 0.068, 0.21);
+    nestRoot.add(post, finial, plaqueBorder, plaqueFace, perchBar);
+
+    sitesGroup.add(nestRoot);
+  });
+
+  return sitesGroup;
+}
+
+const FLIGHT_PATH_RIBBON_SEGMENTS = 28;
+const FLIGHT_PATH_CHEVRON_FRACTIONS = [0.22, 0.44, 0.66, 0.86];
+
+function clampFlightPathGroundEndpoint(targetX: number, targetZ: number): { x: number; z: number } {
+  // Keep ground indicators on walkable courtyard flagstones directly outside Pagoda plinth (±12.0)
+  if (Math.abs(targetX) <= 12.2 && Math.abs(targetZ) <= 12.2) {
+    return { x: targetX < 0 ? -12.65 : 12.65, z: targetZ };
+  }
+  // Keep ground indicators just outside raised stone Chautara planters (radius ~2.75m)
+  const chautaraCenters: Array<[number, number]> = [
+    [-38.0, 24.0],
+    [32.0, -38.0],
+    [32.0, 38.0],
+  ];
+  for (const [cx, cz] of chautaraCenters) {
+    const dx = targetX - cx;
+    const dz = targetZ - cz;
+    const dist = Math.hypot(dx, dz);
+    if (dist < 2.75 && dist > 0.01) {
+      const inv = 2.85 / dist;
+      return { x: cx + dx * inv, z: cz + dz * inv };
+    }
+  }
+  return { x: targetX, z: targetZ };
+}
+
+function buildFlightPathChevronGeo(): THREE.ShapeGeometry {
+  const s = new THREE.Shape();
+  s.moveTo(0, 0.24);
+  s.lineTo(0.24, -0.06);
+  s.lineTo(0.14, -0.14);
+  s.lineTo(0, 0.05);
+  s.lineTo(-0.14, -0.14);
+  s.lineTo(-0.24, -0.06);
+  s.closePath();
+  const geo = new THREE.ShapeGeometry(s);
+  geo.rotateX(-Math.PI * 0.5);
+  return geo;
+}
+
+function createNestFlightPathSlotPool(maxSlots = 4): {
+  poolGroup: THREE.Group;
+  slots: NestFlightPathSlotVisual[];
+} {
+  const poolGroup = new THREE.Group();
+  poolGroup.name = 'PashupatiNestFlightPathPool';
+  poolGroup.userData.noMerge = true;
+  poolGroup.userData.nonCollidable = true;
+
+  const chevronGeo = buildFlightPathChevronGeo();
+  const originRingGeo = new THREE.RingGeometry(0.18, 0.30, 24);
+  originRingGeo.rotateX(-Math.PI * 0.5);
+  const destRingGeo = new THREE.RingGeometry(0.38, 0.56, 28);
+  destRingGeo.rotateX(-Math.PI * 0.5);
+
+  const vertCount = (FLIGHT_PATH_RIBBON_SEGMENTS + 1) * 2;
+  const indices: number[] = [];
+  const uvs = new Float32Array(vertCount * 2);
+  for (let i = 0; i <= FLIGHT_PATH_RIBBON_SEGMENTS; i++) {
+    const u = i / FLIGHT_PATH_RIBBON_SEGMENTS;
+    uvs[i * 4 + 0] = u;
+    uvs[i * 4 + 1] = 0;
+    uvs[i * 4 + 2] = u;
+    uvs[i * 4 + 3] = 1;
+    if (i < FLIGHT_PATH_RIBBON_SEGMENTS) {
+      const a = i * 2;
+      const b = a + 1;
+      const c = a + 2;
+      const d = a + 3;
+      indices.push(a, c, b, b, c, d);
+    }
+  }
+
+  const vertexShader = `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `;
+
+  const fragmentShader = `
+    uniform float uTime;
+    uniform float uProgress;
+    uniform float uOpacity;
+    uniform float uPathLen;
+    varying vec2 vUv;
+
+    void main() {
+      if (uOpacity <= 0.002) discard;
+      float tipMask = 1.0 - smoothstep(max(0.02, uProgress - 0.09), max(0.03, uProgress), vUv.x);
+      if (tipMask <= 0.002) discard;
+
+      float crossDist = abs(vUv.y - 0.5) * 2.0;
+      float coreMask = exp(-crossDist * crossDist * 5.2);
+      float edgeHalo = smoothstep(1.0, 0.25, crossDist) * 0.42;
+
+      float repeatCount = max(4.0, uPathLen * 1.15);
+      float chevronPhase = fract(vUv.x * repeatCount - uTime * 1.65 - crossDist * 0.34);
+      float pulseDash = smoothstep(0.08, 0.32, chevronPhase) * (1.0 - smoothstep(0.62, 0.90, chevronPhase));
+
+      float startFade = smoothstep(0.0, 0.06, vUv.x);
+      float endFade = 1.0 - smoothstep(0.92, 1.0, vUv.x);
+      float leadingTip = exp(-pow((vUv.x - uProgress) * 14.0, 2.0)) * step(vUv.x, uProgress + 0.04) * (1.0 - smoothstep(0.92, 1.0, uProgress));
+
+      float alpha = ((coreMask * (0.30 + 0.70 * pulseDash)) + edgeHalo * 0.45 + leadingTip * 0.65)
+        * tipMask * startFade * endFade * uOpacity;
+      if (alpha <= 0.004) discard;
+
+      vec3 warmGold = mix(vec3(0.98, 0.56, 0.14), vec3(1.0, 0.88, 0.46), clamp(coreMask * 0.8 + leadingTip * 0.5, 0.0, 1.0));
+      gl_FragColor = vec4(warmGold, clamp(alpha * 0.92, 0.0, 0.95));
+    }
+  `;
+
+  const slots: NestFlightPathSlotVisual[] = [];
+  for (let slotIdx = 0; slotIdx < maxSlots; slotIdx++) {
+    const group = new THREE.Group();
+    group.name = `PashupatiNestFlightPathIndicator_${slotIdx}`;
+    group.visible = false;
+    group.userData.noMerge = true;
+    group.userData.nonCollidable = true;
+
+    const posArray = new Float32Array(vertCount * 3);
+    const posAttr = new THREE.BufferAttribute(posArray, 3);
+    posAttr.setUsage(THREE.DynamicDrawUsage);
+    const ribbonGeo = new THREE.BufferGeometry();
+    ribbonGeo.setAttribute('position', posAttr);
+    ribbonGeo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    ribbonGeo.setIndex(indices);
+
+    const ribbonMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: { value: 0 },
+        uProgress: { value: 0 },
+        uOpacity: { value: 0 },
+        uPathLen: { value: 8 },
+      },
+      vertexShader,
+      fragmentShader,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    });
+
+    const ribbonMesh = new THREE.Mesh(ribbonGeo, ribbonMat);
+    ribbonMesh.frustumCulled = false;
+    ribbonMesh.renderOrder = 4;
+    group.add(ribbonMesh);
+
+    const chevronMat = new THREE.MeshBasicMaterial({
+      color: 0xffd269,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    });
+    const chevrons: THREE.Mesh[] = FLIGHT_PATH_CHEVRON_FRACTIONS.map(() => {
+      const m = new THREE.Mesh(chevronGeo, chevronMat);
+      m.frustumCulled = false;
+      m.renderOrder = 5;
+      group.add(m);
+      return m;
+    });
+
+    const originRingMat = new THREE.MeshBasicMaterial({
+      color: 0xf7b948,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    });
+    const originRing = new THREE.Mesh(originRingGeo, originRingMat);
+    originRing.frustumCulled = false;
+    originRing.renderOrder = 4;
+    group.add(originRing);
+
+    const destRingMat = new THREE.MeshBasicMaterial({
+      color: 0xffdf7a,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    });
+    const destRing = new THREE.Mesh(destRingGeo, destRingMat);
+    destRing.frustumCulled = false;
+    destRing.renderOrder = 4;
+    group.add(destRing);
+
+    poolGroup.add(group);
+    slots.push({
+      group,
+      ribbonMesh,
+      ribbonGeo,
+      ribbonPosAttr: posAttr,
+      ribbonMat,
+      chevrons,
+      chevronMat,
+      originRing,
+      originRingMat,
+      destRing,
+      destRingMat,
+      lastKey: '',
+    });
+  }
+
+  return { poolGroup, slots };
+}
+
+function updateNestFlightPathVisualSlot(
+  slot: NestFlightPathSlotVisual,
+  state: NestFlightPathIndicatorState,
+  slotIdx: number,
+  courtyardY: number,
+  elapsed: number,
+): void {
+  if (!state.active || state.opacity <= 0.004) {
+    slot.group.visible = false;
+    slot.ribbonMat.uniforms.uOpacity.value = 0;
+    slot.chevronMat.opacity = 0;
+    slot.originRingMat.opacity = 0;
+    slot.destRingMat.opacity = 0;
+    return;
+  }
+
+  slot.group.visible = true;
+  const endPt = clampFlightPathGroundEndpoint(state.targetX, state.targetZ);
+  const dx = endPt.x - state.startX;
+  const dz = endPt.z - state.startZ;
+  const len = Math.max(0.5, Math.hypot(dx, dz));
+  const dirX = dx / len;
+  const dirZ = dz / len;
+  const perpX = -dirZ;
+  const perpZ = dirX;
+  const curveAmp = Math.min(2.4, len * 0.16) * (slotIdx % 2 === 0 ? 1 : -1);
+  const ctrlX = (state.startX + endPt.x) * 0.5 + perpX * curveAmp;
+  const ctrlZ = (state.startZ + endPt.z) * 0.5 + perpZ * curveAmp;
+
+  const key = `${state.startX.toFixed(2)},${state.startZ.toFixed(2)}->${endPt.x.toFixed(2)},${endPt.z.toFixed(2)}`;
+  if (slot.lastKey !== key) {
+    slot.lastKey = key;
+    const pos = slot.ribbonPosAttr.array as Float32Array;
+    const yRibbon = courtyardY + 0.026;
+    for (let i = 0; i <= FLIGHT_PATH_RIBBON_SEGMENTS; i++) {
+      const u = i / FLIGHT_PATH_RIBBON_SEGMENTS;
+      const omt = 1 - u;
+      const cx = omt * omt * state.startX + 2 * omt * u * ctrlX + u * u * endPt.x;
+      const cz = omt * omt * state.startZ + 2 * omt * u * ctrlZ + u * u * endPt.z;
+      // Tangent derivative along Bezier
+      const tx = 2 * omt * (ctrlX - state.startX) + 2 * u * (endPt.x - ctrlX);
+      const tz = 2 * omt * (ctrlZ - state.startZ) + 2 * u * (endPt.z - ctrlZ);
+      const tLen = Math.hypot(tx, tz) || 1;
+      const nx = -tz / tLen;
+      const nz = tx / tLen;
+      const halfW = 0.16 + Math.sin(u * Math.PI) * 0.11;
+
+      const idx0 = i * 6;
+      pos[idx0 + 0] = cx - nx * halfW;
+      pos[idx0 + 1] = yRibbon;
+      pos[idx0 + 2] = cz - nz * halfW;
+      pos[idx0 + 3] = cx + nx * halfW;
+      pos[idx0 + 4] = yRibbon;
+      pos[idx0 + 5] = cz + nz * halfW;
+    }
+    slot.ribbonPosAttr.needsUpdate = true;
+    slot.ribbonGeo.computeBoundingSphere();
+
+    for (let cIdx = 0; cIdx < slot.chevrons.length; cIdx++) {
+      const u = FLIGHT_PATH_CHEVRON_FRACTIONS[cIdx];
+      const omt = 1 - u;
+      const cx = omt * omt * state.startX + 2 * omt * u * ctrlX + u * u * endPt.x;
+      const cz = omt * omt * state.startZ + 2 * omt * u * ctrlZ + u * u * endPt.z;
+      const tx = 2 * omt * (ctrlX - state.startX) + 2 * u * (endPt.x - ctrlX);
+      const tz = 2 * omt * (ctrlZ - state.startZ) + 2 * u * (endPt.z - ctrlZ);
+      const chev = slot.chevrons[cIdx];
+      chev.position.set(cx, courtyardY + 0.032, cz);
+      chev.rotation.y = Math.atan2(tx, tz);
+    }
+
+    slot.originRing.position.set(state.startX, courtyardY + 0.025, state.startZ);
+    slot.destRing.position.set(endPt.x, courtyardY + 0.028, endPt.z);
+  }
+
+  slot.ribbonMat.uniforms.uTime.value = elapsed;
+  slot.ribbonMat.uniforms.uProgress.value = state.progress;
+  slot.ribbonMat.uniforms.uOpacity.value = state.opacity;
+  slot.ribbonMat.uniforms.uPathLen.value = len;
+
+  const wave = 0.72 + 0.28 * Math.sin(elapsed * 5.2 + slotIdx * 1.4);
+  slot.chevronMat.opacity = state.opacity * 0.72 * wave;
+  for (let cIdx = 0; cIdx < slot.chevrons.length; cIdx++) {
+    const u = FLIGHT_PATH_CHEVRON_FRACTIONS[cIdx];
+    const chev = slot.chevrons[cIdx];
+    chev.visible = state.progress >= u * 0.85;
+    const pulse = 0.92 + 0.16 * Math.sin(elapsed * 6.0 - cIdx * 1.15);
+    chev.scale.setScalar(pulse);
+  }
+
+  const originFade = Math.max(0, 1 - state.age / 1.45);
+  slot.originRing.visible = originFade > 0.01;
+  slot.originRingMat.opacity = state.opacity * 0.65 * originFade;
+  slot.originRing.scale.setScalar(0.85 + state.age * 0.55);
+
+  const destReach = Math.max(0.2, Math.min(1, (state.progress - 0.35) / 0.65));
+  const destPulse = 0.92 + 0.14 * Math.sin(elapsed * 4.5 + slotIdx);
+  slot.destRingMat.opacity = state.opacity * 0.78 * destReach;
+  slot.destRing.scale.setScalar(destPulse);
+}
+
 /**
  * Builds sculpted anatomical courtyard pigeons & temple doves (blue rock pigeons, white doves,
  * ringneck doves) with articulated stepping legs grounded strictly at local y=0, flush-folded
  * wings that unfold for takeoff/flight, sculpted Lathe torso, iridescent neck collar, fleshy cere + beak,
- * amber eyes, fanned tail, soft contact shadows, and scattered temple grain directly under every feeding cluster!
+ * amber eyes, fanned tail, soft contact shadows, scattered temple grain, marked 3D nesting sites,
+ * and brief ground flight-path indicators when nesting flocks launch!
  */
 export function buildDetailedCourtyardPigeons(courtyardY: number): {
   group: THREE.Group;
   pigeons: CourtyardPigeonController[];
+  nestSites: PigeonNestSite[];
+  flockCoordinator: PigeonFlockCoordinator;
+  flightPathManager: PigeonNestFlightPathManager;
 } {
   const flockGroup = new THREE.Group();
   flockGroup.name = 'PashupatiCourtyardPigeons';
   flockGroup.userData.noMerge = true;
   flockGroup.userData.nonCollidable = true;
+
+  const nestSites = getCourtyardPigeonNestSites(courtyardY);
+  const flockCoordinator = new PigeonFlockCoordinator({
+    flockStartleRadius: PIGEON_FLOCK_STARTLE_RADIUS,
+    nestSites,
+  });
+  const flightPathManager = new PigeonNestFlightPathManager(4);
+  const { poolGroup: flightPathPoolGroup, slots: flightPathSlots } = createNestFlightPathSlotPool(4);
+  const flightPathRuntime: NestFlightPathVisualRuntime = {
+    flockGroup,
+    coordinator: flockCoordinator,
+    manager: flightPathManager,
+    slots: flightPathSlots,
+    prevInboundByPigeon: new WeakMap(),
+  };
+
+  flockGroup.userData.flockCoordinator = flockCoordinator;
+  flockGroup.userData.nestSites = nestSites;
+  flockGroup.userData.flightPathManager = flightPathManager;
+  flockGroup.userData.flightPathRuntime = flightPathRuntime;
+  flockGroup.userData.activeFlightPathCount = 0;
+  flockGroup.userData.flightPathTriggerCount = 0;
+
+  const nestSitesGroup = buildMarkedPigeonNestSitesGroup(nestSites);
+  flockGroup.add(nestSitesGroup, flightPathPoolGroup);
 
   // Shared anatomical avian geometries
   const torsoPts = [
@@ -1550,13 +2113,28 @@ export function buildDetailedCourtyardPigeons(courtyardY: number): {
     behavior.yaw = Math.atan2(gx - behavior.x, gz - behavior.z);
 
     const bird = buildPigeon(spec.species, spec.scale, true);
-    bird.root.position.set(behavior.x, courtyardY, behavior.z);
+    // Start pigeon #8 perched/settled inside the visible Main Pagoda NW marked nest site,
+    // and stagger Cluster 3 (#6/#7) & #9 cooldowns so players see coordinated nesting flocks launch naturally
+    if (idx === 8 && nestSites[1]) {
+      triggerPigeonNesting(behavior, nestSites[1], true);
+      behavior.nestRestDuration = 14.0;
+    } else if (idx === 6) {
+      behavior.nestCooldown = 1.2;
+    } else if (idx === 7) {
+      behavior.nestCooldown = 1.3;
+    } else if (idx === 9) {
+      behavior.nestCooldown = 9.5;
+    } else {
+      behavior.nestCooldown = 15.0 + idx * 3.1;
+    }
+
+    bird.root.position.set(behavior.x, behavior.y, behavior.z);
     bird.root.rotation.y = behavior.yaw;
     const spatialEmitter = new PigeonSpatialSoundEmitter(
       `pashupati-ground-pigeon-${idx}`,
       phase + 1.0,
       behavior.x,
-      courtyardY,
+      behavior.y,
       behavior.z,
     );
     bird.root.userData.spatialSoundEmitter = spatialEmitter;
@@ -1569,6 +2147,7 @@ export function buildDetailedCourtyardPigeons(courtyardY: number): {
       phase,
       behavior,
       spatialEmitter,
+      flightPathRuntime,
     });
   });
 
@@ -1604,16 +2183,31 @@ export function buildDetailedCourtyardPigeons(courtyardY: number): {
       phase: idx * 1.05,
       behavior,
       spatialEmitter,
+      flightPathRuntime,
     });
   }
 
-  return { group: flockGroup, pigeons };
+  return { group: flockGroup, pigeons, nestSites, flockCoordinator, flightPathManager };
+}
+
+const _defaultNestCoordinatorCache = new Map<number, PigeonFlockCoordinator>();
+function getDefaultFlockCoordinator(courtyardY: number): PigeonFlockCoordinator {
+  const key = Math.round(courtyardY * 100);
+  let coord = _defaultNestCoordinatorCache.get(key);
+  if (!coord) {
+    coord = new PigeonFlockCoordinator({
+      flockStartleRadius: PIGEON_FLOCK_STARTLE_RADIUS,
+      nestSites: getCourtyardPigeonNestSites(courtyardY),
+    });
+    _defaultNestCoordinatorCache.set(key, coord);
+  }
+  return coord;
 }
 
 /**
  * Updates courtyard pigeon & dove animations with realistic walking stride + head-bobbing,
- * seed-directed pecking, proximity coo awareness, and close-range startled fly-away flight,
- * while ensuring grounded pigeons never sink below `courtyardY`.
+ * seed-directed pecking, proximity coo awareness, simultaneous flock startle takeoff,
+ * nesting site visits, and circling overhead doves while ensuring pigeons never sink below `courtyardY`.
  */
 export function updateCourtyardPigeons(
   pigeons: ReadonlyArray<CourtyardPigeonController>,
@@ -1635,25 +2229,99 @@ export function updateCourtyardPigeons(
   let flushCount = 0;
   let flushPanSum = 0;
 
+  const groundControllers: CourtyardPigeonController[] = [];
+  const groundBehaviors: PigeonBehaviorState[] = [];
+  const stepResults = new Map<CourtyardPigeonController, ReturnType<typeof stepPigeonBehavior>>();
+  const initialStartledGroundIndices: number[] = [];
+
+  // Pass 1: Step individual ground pigeon behaviors and detect any player-triggered startles
+  for (let i = 0; i < pigeons.length; i++) {
+    const pg = pigeons[i];
+    if (pg.mode !== 'peck') continue;
+    const gIdx = groundControllers.length;
+    groundControllers.push(pg);
+    groundBehaviors.push(pg.behavior);
+
+    pg.behavior.homeY = courtyardY;
+    const res = stepPigeonBehavior(pg.behavior, {
+      dt,
+      elapsed: t,
+      playerX: ctx?.playerLocalX,
+      playerY: ctx?.playerY,
+      playerZ: ctx?.playerLocalZ,
+      playerForwardX: ctx?.playerForwardX,
+      playerForwardZ: ctx?.playerForwardZ,
+      isPlaying: ctx?.isPlaying,
+      maxVerticalFlushDiff: 2.6,
+    });
+    stepResults.set(pg, res);
+    if (res.triggeredFlyAway) {
+      initialStartledGroundIndices.push(gIdx);
+    }
+  }
+
+  const runtime = pigeons[0]?.flightPathRuntime;
+  const coordinator = runtime?.coordinator ?? getDefaultFlockCoordinator(courtyardY);
+  if (hasPlayer && initialStartledGroundIndices.length > 0) {
+    coordinator.propagateSimultaneousStartle(
+      groundBehaviors,
+      initialStartledGroundIndices,
+      px,
+      pz,
+    );
+  }
+  if (ctx?.dt !== undefined && ctx?.isPlaying !== false) {
+    coordinator.updateNestingCycle(
+      groundBehaviors,
+      t,
+      hasPlayer ? px : undefined,
+      hasPlayer ? pz : undefined,
+      4,
+    );
+  }
+
+  // Spawn & animate brief ground flight-path indicators when pigeons/flocks launch toward marked nest sites
+  if (runtime) {
+    for (const pg of groundControllers) {
+      const isInbound = pg.behavior.state === 'nesting' && pg.behavior.nestingPhase === 'inbound';
+      const wasInbound = runtime.prevInboundByPigeon.get(pg) ?? false;
+      if (isInbound && !wasInbound) {
+        runtime.manager.spawnPath(
+          pg.behavior.nestFlightStartX,
+          pg.behavior.nestFlightStartZ,
+          pg.behavior.nestTargetX,
+          pg.behavior.nestTargetZ,
+          pg.behavior.nestSiteId ?? '',
+          3.6,
+          0.65,
+        );
+      }
+      runtime.prevInboundByPigeon.set(pg, isInbound);
+    }
+
+    runtime.manager.update(dt);
+    for (let sIdx = 0; sIdx < runtime.slots.length; sIdx++) {
+      updateNestFlightPathVisualSlot(
+        runtime.slots[sIdx],
+        runtime.manager.slots[sIdx],
+        sIdx,
+        courtyardY,
+        t,
+      );
+    }
+    runtime.flockGroup.userData.activeFlightPathCount = runtime.manager.getActiveCount();
+    runtime.flockGroup.userData.flightPathTriggerCount = runtime.manager.totalTriggeredCount;
+  }
+
+  // Pass 2: Sync spatial sound emitters and articulated 3D mesh transforms for all pigeons
   for (let i = 0; i < pigeons.length; i++) {
     const pg = pigeons[i];
     if (pg.mode === 'peck') {
-      pg.behavior.homeY = courtyardY;
-      const res = stepPigeonBehavior(pg.behavior, {
-        dt,
-        elapsed: t,
-        playerX: ctx?.playerLocalX,
-        playerY: ctx?.playerY,
-        playerZ: ctx?.playerLocalZ,
-        playerForwardX: ctx?.playerForwardX,
-        playerForwardZ: ctx?.playerForwardZ,
-        isPlaying: ctx?.isPlaying,
-        maxVerticalFlushDiff: 2.6,
-      });
-
       const b = pg.behavior;
+      const res = stepResults.get(pg)!;
       const clampedY = Math.max(courtyardY, b.y);
       pg.root.userData.pigeonState = b.pigeonState;
+      pg.root.userData.pigeonLifecycleState = b.state;
 
       const emitterRes = pg.spatialEmitter.update({
         dt,
@@ -1667,6 +2335,7 @@ export function updateCourtyardPigeons(
         isPlaying: ctx?.isPlaying !== false,
         pan: res.pan,
         distanceGain: res.distanceGain,
+        suppressWingFlap: b.state === 'nesting',
         callbacks: {
           onCoo: ctx?.onSpatialCoo,
           onWingFlap: ctx?.onSpatialWingFlap,
@@ -1679,22 +2348,6 @@ export function updateCourtyardPigeons(
       if (res.triggeredFlyAway || emitterRes.triggeredWingFlap) {
         flushCount++;
         flushPanSum += res.pan;
-
-        // Trigger brief staggered cascade on immediate flockmates within PIGEON_CASCADE_RADIUS
-        if (hasPlayer) {
-          for (let j = 0; j < pigeons.length; j++) {
-            if (j === i) continue;
-            const other = pigeons[j];
-            if (other.mode !== 'peck') continue;
-            if (other.behavior.pigeonState !== 'pecking/idle') continue;
-            if (other.behavior.cascadeDelay >= 0) continue;
-            const dFlock = Math.hypot(other.behavior.x - b.x, other.behavior.z - b.z);
-            const dPlayer = Math.hypot(other.behavior.x - px, other.behavior.z - pz);
-            if (dFlock <= PIGEON_CASCADE_RADIUS && dPlayer <= PIGEON_CASCADE_MAX_PLAYER_DIST) {
-              other.behavior.cascadeDelay = 0.06 + (j % 3) * 0.055;
-            }
-          }
-        }
       }
 
       pg.root.position.set(b.x, clampedY, b.z);
@@ -1702,15 +2355,16 @@ export function updateCourtyardPigeons(
       pg.root.rotation.order = 'YXZ';
       pg.root.rotation.set(isGroundedState ? 0 : b.bodyPitch, b.yaw, b.bodyRoll);
 
-      // Keep hip pivot steady while grounded; only lean upper torso on pecking when grounded
+      // Keep hip pivot steady while grounded; lean upper torso on pecking or nest settling
+      pg.bodyPivot.position.y = 0.070 + b.bodyYOffset;
       pg.bodyPivot.rotation.x = isGroundedState ? Math.max(0, b.bodyPitch) : 0;
       pg.headPivot.position.z = 0.082 + b.headBobZ;
       pg.headPivot.rotation.set(b.headPitch, b.headYaw, 0);
       pg.tailPivot.rotation.x = b.tailPitch;
 
-      // Articulated stepping legs with natural stride foot lift (tuck backward when airborne)
-      pg.leftLegPivot.position.y = 0.070 + Math.abs(b.leftLegSwing) * 0.020;
-      pg.rightLegPivot.position.y = 0.070 + Math.abs(b.rightLegSwing) * 0.020;
+      // Articulated stepping legs with natural stride foot lift (tucked when nesting or airborne)
+      pg.leftLegPivot.position.y = 0.070 + Math.abs(b.leftLegSwing) * 0.020 + b.bodyYOffset;
+      pg.rightLegPivot.position.y = 0.070 + Math.abs(b.rightLegSwing) * 0.020 + b.bodyYOffset;
       pg.leftLegPivot.rotation.x = b.leftLegSwing;
       pg.rightLegPivot.rotation.x = b.rightLegSwing;
 

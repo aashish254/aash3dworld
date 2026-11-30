@@ -390,7 +390,7 @@ export function createJanakiCourtyardLanterns({
         (0.36 + eveningFactor * (1.65 + emissiveScale * 0.35)) * f;
       ch.glassMat.emissiveIntensity =
         (0.08 + eveningFactor * 0.72) * (0.94 + (f - 1) * 0.8);
-      ch.haloMat.opacity = eveningFactor * 0.40 * (0.9 + (f - 1) * 0.95);
+      ch.haloMat.opacity = eveningFactor * 0.26 * (0.9 + (f - 1) * 0.95);
 
       for (let m = 0; m < ch.flameMeshes.length; m++) {
         const flame = ch.flameMeshes[m];

@@ -707,7 +707,7 @@ function getSharedFlameRigParts() {
           float ndotv = clamp(dot(normalize(vNormalV), normalize(vViewV)), 0.0, 1.0);
           float falloff = pow(ndotv, 3.6);
           float pulse = 0.86 + 0.14 * sin(uTime * 8.4 + vSeed);
-          float alpha = falloff * 0.24 * pulse;
+          float alpha = falloff * 0.16 * pulse;
           if (alpha < 0.008) discard;
           gl_FragColor = vec4(vec3(1.0, 0.44, 0.06), alpha);
         }

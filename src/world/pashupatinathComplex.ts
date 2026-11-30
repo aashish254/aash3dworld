@@ -64,6 +64,7 @@ export function createPashupatinathComplex(textures: ProceduralTextureSet): Land
   group.userData.triggerLingamOffering = mainPagoda.triggerLingamOffering;
   group.userData.toggleGheeLampRack = courtyard.toggleGheeLampRack;
   group.userData.triggerBagmatiAarati = bagmati.triggerBagmatiAarati;
+  group.userData.pashupatiPigeonGroup = courtyard.pigeonGroup;
 
   return {
     group,
