@@ -9,6 +9,7 @@ import {
 } from './pashupatinathData';
 import { PashupatinathPbrMaterials } from './pashupatinathTextures';
 import { buildDetailedDhungeDhara } from './pashupatinathDhungeDhara';
+import { buildDetailedShikharaShrine } from './pashupatinathShikhara';
 
 export interface PashupatinathCourtyardBuild {
   group: THREE.Group;
@@ -396,57 +397,14 @@ export function buildPashupatinathCourtyard(
   group.add(vasuki);
 
   // =========================================================================
-  // 5. 8 RIBBED STONE SHIKHARA SHRINES
+  // 5. 8 DETAILED PANCHARATHA STONE SHIKHARA SHRINES (NORTH & SOUTH COLONNADES)
   // =========================================================================
   for (const [sx, sz, sc] of PASHUPATI_SHIKHARA_POSITIONS) {
-    const shikhara = new THREE.Group();
+    const shikhara = buildDetailedShikharaShrine(mats);
     shikhara.position.set(sx, c.courtyardY, sz);
     shikhara.scale.setScalar(sc);
-
-    const sBase = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.55, 3.6), mats.granitePlinthMat);
-    sBase.position.y = 0.275;
-    sBase.castShadow = true;
-    const sBody = new THREE.Mesh(new THREE.BoxGeometry(2.65, 2.25, 2.65), mats.sandstoneCopingMat);
-    sBody.position.y = 1.68;
-    sBody.castShadow = true;
-    // Recessed dark sanctum archways on all 4 sides
-    const sNicheX = new THREE.Mesh(new THREE.BoxGeometry(2.74, 1.35, 1.05), mats.blackBasaltMat);
-    sNicheX.position.y = 1.38;
-    const sNicheZ = new THREE.Mesh(new THREE.BoxGeometry(1.05, 1.35, 2.74), mats.blackBasaltMat);
-    sNicheZ.position.y = 1.38;
-    const sCornice = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.24, 3.0), mats.granitePlinthMat);
-    sCornice.position.y = 2.86;
-    const sTower = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.62, 1.55, 3.1, 8),
-      mats.sandstoneCopingMat,
-    );
-    sTower.rotation.y = Math.PI / 8;
-    sTower.position.y = 4.42;
-    sTower.castShadow = true;
-    shikhara.add(sBase, sBody, sNicheX, sNicheZ, sCornice, sTower);
-
-    // 4 carved Bhumi cornice rib tiers ascending the Shikhara spire
-    for (let b = 0; b < 4; b++) {
-      const bt = b / 3;
-      const bw = 2.45 - bt * 0.95;
-      const bhumi = new THREE.Mesh(
-        new THREE.BoxGeometry(bw, 0.16, bw),
-        mats.granitePlinthMat,
-      );
-      bhumi.position.y = 3.45 + b * 0.65;
-      shikhara.add(bhumi);
-    }
-
-    const sAmalaka = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.72, 0.36, 12), mats.granitePlinthMat);
-    sAmalaka.position.y = 6.1;
-    const sKalash = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.85, 10), mats.gildedTrimMat);
-    sKalash.position.y = 6.68;
-    const innerLinga = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.22, 0.26, 0.65, 10),
-      mats.blackBasaltMat,
-    );
-    innerLinga.position.y = 0.92;
-    shikhara.add(sAmalaka, sKalash, innerLinga);
+    // Orient ceremonial Sopan stairway & Diyo offering bowl inward toward the Main Temple
+    shikhara.rotation.y = sz < 0 ? 0 : Math.PI;
     group.add(shikhara);
   }
 

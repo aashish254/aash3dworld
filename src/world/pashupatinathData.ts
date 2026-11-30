@@ -81,15 +81,15 @@ export const PASHUPATI_INTERACTIVE_SPOTS = {
 } as const;
 
 export const PASHUPATI_SHIKHARA_POSITIONS: ReadonlyArray<[number, number, number]> = [
-  // [localX, localZ, scale]
-  [-24.0, -36.0, 1.05],
-  [-8.0, -38.0, 0.96],
-  [8.0, -38.0, 0.96],
-  [-36.0, -32.0, 0.92],
-  [-24.0, 36.0, 1.05],
-  [-8.0, 38.0, 0.96],
-  [8.0, 38.0, 0.96],
-  [24.0, 36.0, 1.0],
+  // [localX, localZ, scale] — Two razor-straight mirror-symmetric east-west colonnades
+  [-24.0, -37.5, 1.0],
+  [-10.0, -37.5, 1.0],
+  [10.0, -37.5, 1.0],
+  [24.0, -37.5, 1.0],
+  [-24.0, 37.5, 1.0],
+  [-10.0, 37.5, 1.0],
+  [10.0, 37.5, 1.0],
+  [24.0, 37.5, 1.0],
 ];
 
 export const PASHUPATI_CHAUTARA_TREES: ReadonlyArray<{

@@ -5,6 +5,7 @@ import { LANDMARKS } from '../data/portfolioData';
 import {
   PASHUPATI_COMPLEX,
   PASHUPATI_INTERACTIVE_SPOTS,
+  PASHUPATI_SHIKHARA_POSITIONS,
   getPashupatiBagmatiBridgeDeckY,
   getPashupatiSeparationMetrics,
   getPashupatinathSurfaceY,
@@ -22,6 +23,8 @@ import { ProceduralTextureSet } from './proceduralTextures';
 import { createPashupatinathComplex } from './pashupatinathComplex';
 import { getPashupatinathMaterials } from './pashupatinathTextures';
 import { buildDetailedDhungeDhara } from './pashupatinathDhungeDhara';
+import { buildDetailedShikharaShrine } from './pashupatinathShikhara';
+import { buildPashupatinathWestGate } from './pashupatinathWestGate';
 
 test('Pashupatinath Temple Complex is relocated >= 160m from both Janaki Mandir and Lumbini', () => {
   const { toJanakiMeters, toLumbiniMeters } = getPashupatiSeparationMetrics(LANDMARKS);
@@ -359,6 +362,33 @@ test('Paschim Dwar western entrance gatehouse builds full 14m+ multi-tier silhou
     true,
     'Open West Plaza stone gap between North Deepstambha and relocated Signboard must be walkable',
   );
+
+  // Verify upgraded detailed openwork carved timber scrollwork panels (8 veranda balustrades + 4 sub-eave panels)
+  const preMergeGate = buildPashupatinathWestGate(getPashupatinathMaterials(textures));
+  preMergeGate.group.updateMatrixWorld(true);
+  const scrollPanels: THREE.Object3D[] = [];
+  preMergeGate.group.traverse((obj) => {
+    if (obj.name === 'OpenworkScrollworkPanel') scrollPanels.push(obj);
+  });
+  assert.ok(
+    scrollPanels.length >= 12,
+    `Expected >= 12 OpenworkScrollworkPanel assemblies on Paschim Dwar, got ${scrollPanels.length}`,
+  );
+  for (const panel of scrollPanels) {
+    let tubeCount = 0;
+    let latheCount = 0;
+    let extrudeCount = 0;
+    panel.traverse((child) => {
+      if (child instanceof THREE.Mesh) {
+        if (child.geometry instanceof THREE.TubeGeometry) tubeCount++;
+        if (child.geometry instanceof THREE.LatheGeometry) latheCount++;
+        if (child.geometry instanceof THREE.ExtrudeGeometry) extrudeCount++;
+      }
+    });
+    assert.ok(tubeCount >= 4, `Expected >= 4 continuous CatmullRom vine tubes per scrollwork panel, got ${tubeCount}`);
+    assert.ok(latheCount >= 1, `Expected >= 1 turned LatheGeometry baluster per scrollwork panel, got ${latheCount}`);
+    assert.ok(extrudeCount >= 12, `Expected >= 12 carved ExtrudeGeometry acanthus/petal elements per scrollwork panel, got ${extrudeCount}`);
+  }
 });
 
 test('Detailed Dhunge Dhara builds multi-tiered basin, shrine pavilion, Makara spout & animated water/ripples within collider footprint', () => {
@@ -397,5 +427,154 @@ test('Detailed Dhunge Dhara builds multi-tiered basin, shrine pavilion, Makara s
   assert.equal(isPashupatinathWalkable(c.centerX - 36.0, c.centerZ - 16.0 + 3.4), true, 'Walkway in front of Dhunge Dhara open');
   assert.equal(isPashupatinathWalkable(c.centerX - 36.0 + 3.4, c.centerZ - 16.0), true, 'Walkway east of Dhunge Dhara open');
 });
+
+test('Dhunge Dhara has zero coplanar Z-fighting boxes, multi-part corner Lotus Kalash bollards, and smooth cast-gold Makara', () => {
+  const textures = {} as unknown as ProceduralTextureSet;
+  const mats = getPashupatinathMaterials(textures);
+  const dharaBuilt = buildDetailedDhungeDhara(mats);
+  dharaBuilt.group.updateMatrixWorld(true);
+
+  const boxBounds: Array<{ min: THREE.Vector3; max: THREE.Vector3 }> = [];
+  let multiPartGroups = 0;
+  let usesDrawerGridOnMakara = false;
+
+  dharaBuilt.group.traverse((obj) => {
+    if (obj instanceof THREE.Group && obj !== dharaBuilt.group && obj.children.length >= 15) {
+      multiPartGroups++;
+    }
+    if (obj instanceof THREE.Mesh && obj.geometry instanceof THREE.BoxGeometry) {
+      const b = new THREE.Box3().setFromObject(obj);
+      boxBounds.push({ min: b.min, max: b.max });
+    }
+    if (obj instanceof THREE.Mesh && obj.material === mats.toranaGildedMat) {
+      usesDrawerGridOnMakara = true;
+    }
+  });
+
+  // 4 sculpted multi-part corner bollards + Makara group must exist with >= 15 parts each
+  assert.ok(multiPartGroups >= 5, `Expected >= 5 multi-part sculpted sub-groups (4 bollards + Makara), got ${multiPartGroups}`);
+  assert.equal(usesDrawerGridOnMakara, false, 'Dhunge Dhara must not apply panel-grid toranaGildedMat to Makara/sculptures');
+
+  // Verify no two BoxGeometry meshes share a coplanar horizontal top face with positive X/Z overlap
+  const eps = 1e-4;
+  for (let i = 0; i < boxBounds.length; i++) {
+    for (let j = i + 1; j < boxBounds.length; j++) {
+      const a = boxBounds[i];
+      const b = boxBounds[j];
+      const overlapX = Math.min(a.max.x, b.max.x) - Math.max(a.min.x, b.min.x);
+      const overlapZ = Math.min(a.max.z, b.max.z) - Math.max(a.min.z, b.min.z);
+      const overlapY = Math.min(a.max.y, b.max.y) - Math.max(a.min.y, b.min.y);
+      if (overlapX > 0.01 && overlapZ > 0.01 && overlapY > 0.01) {
+        assert.ok(
+          Math.abs(a.max.y - b.max.y) > eps,
+          `Detected coplanar top Z-fighting boxes at y=${a.max.y.toFixed(3)}`,
+        );
+        assert.ok(
+          Math.abs(a.min.x - b.min.x) > eps && Math.abs(a.max.x - b.max.x) > eps,
+          `Detected coplanar side-X Z-fighting boxes at x=[${a.min.x.toFixed(3)}, ${a.max.x.toFixed(3)}]`,
+        );
+        assert.ok(
+          Math.abs(a.min.z - b.min.z) > eps && Math.abs(a.max.z - b.max.z) > eps,
+          `Detected coplanar front/back-Z Z-fighting boxes at z=[${a.min.z.toFixed(3)}, ${a.max.z.toFixed(3)}]`,
+        );
+      }
+    }
+  }
+});
+
+test('8 Pashupatinath Stone Shikhara shrines align in mirror-symmetric colonnades with zero Z-fighting and rich detail', () => {
+  assert.equal(PASHUPATI_SHIKHARA_POSITIONS.length, 8, 'Expected 8 courtyard Shikhara shrines');
+  const north = PASHUPATI_SHIKHARA_POSITIONS.filter(([, z]) => z < 0);
+  const south = PASHUPATI_SHIKHARA_POSITIONS.filter(([, z]) => z > 0);
+  assert.equal(north.length, 4, 'Expected 4 shrines in North colonnade');
+  assert.equal(south.length, 4, 'Expected 4 shrines in South colonnade');
+
+  const northZ = north[0][1];
+  const southZ = south[0][1];
+  assert.equal(northZ, -southZ, 'North and South colonnade Z coordinates must be mirror-symmetric');
+
+  for (let i = 0; i < 4; i++) {
+    assert.equal(north[i][1], northZ, `North shrine #${i} Z must be collinear`);
+    assert.equal(south[i][1], southZ, `South shrine #${i} Z must be collinear`);
+    assert.equal(north[i][0], south[i][0], `North/South shrine pair #${i} must share exact X coordinate`);
+    assert.equal(north[i][2], 1.0, `North shrine #${i} must use uniform scale 1.0`);
+    assert.equal(south[i][2], 1.0, `South shrine #${i} must use uniform scale 1.0`);
+  }
+
+  // Verify solid collision at every shrine center and walkable open aisles between them
+  const c = PASHUPATI_COMPLEX;
+  for (const [sx, sz] of PASHUPATI_SHIKHARA_POSITIONS) {
+    assert.equal(isPashupatinathWalkable(c.centerX + sx, c.centerZ + sz), false, `Shrine (${sx},${sz}) solid`);
+  }
+  for (const openX of [-17, 0, 17]) {
+    assert.equal(isPashupatinathWalkable(c.centerX + openX, c.centerZ + northZ), true, `North aisle x=${openX} open`);
+    assert.equal(isPashupatinathWalkable(c.centerX + openX, c.centerZ + southZ), true, `South aisle x=${openX} open`);
+  }
+
+  // Build detailed Shikhara shrine and validate footprint, height, mesh richness, and zero coplanar BoxGeometry overlaps
+  const textures = {} as unknown as ProceduralTextureSet;
+  const mats = getPashupatinathMaterials(textures);
+  const shrine = buildDetailedShikharaShrine(mats);
+  shrine.updateMatrixWorld(true);
+
+  const bbox = new THREE.Box3().setFromObject(shrine);
+  const size = new THREE.Vector3();
+  bbox.getSize(size);
+  assert.ok(size.x >= 4.0 && size.x <= 4.5, `Expected shrine X span 4.0..4.5m, got ${size.x.toFixed(2)}m`);
+  assert.ok(size.z >= 4.1 && size.z <= 4.6, `Expected shrine Z span 4.1..4.6m, got ${size.z.toFixed(2)}m`);
+  assert.ok(bbox.max.y >= 7.8, `Expected shrine Kalash finial apex >= 7.8m, got ${bbox.max.y.toFixed(2)}m`);
+
+  let meshCount = 0;
+  let simhaCount = 0;
+  let bollardCount = 0;
+  let dvarapalaCount = 0;
+  let makaraSpoutCount = 0;
+  const boxBounds: Array<{ min: THREE.Vector3; max: THREE.Vector3 }> = [];
+  shrine.traverse((obj) => {
+    if (obj.name === 'SimhaGuardianLion') simhaCount++;
+    if (obj.name === 'CornerLotusBollard') bollardCount++;
+    if (obj.name === 'DvarapalaGuardian') dvarapalaCount++;
+    if (obj.name === 'CornerMakaraSpout') makaraSpoutCount++;
+    if (obj instanceof THREE.Mesh) {
+      meshCount++;
+      if (obj.geometry instanceof THREE.BoxGeometry) {
+        const b = new THREE.Box3().setFromObject(obj);
+        boxBounds.push({ min: b.min, max: b.max });
+      }
+    }
+  });
+  assert.equal(simhaCount, 2, 'Expected 2 sculpted Simha guardian lions on entrance stairs');
+  assert.equal(bollardCount, 4, 'Expected 4 non-clipping CornerLotusBollard plinth finials');
+  assert.equal(dvarapalaCount, 8, 'Expected 8 sculpted Dvarapala doorway guardians (2 per cardinal portal)');
+  assert.equal(makaraSpoutCount, 4, 'Expected 4 diagonal CornerMakaraSpout gargoyles');
+  assert.ok(meshCount >= 280, `Expected ultra-high architectural & sculptural complexity (>=280 meshes), got ${meshCount}`);
+
+  const eps = 1e-4;
+  for (let i = 0; i < boxBounds.length; i++) {
+    for (let j = i + 1; j < boxBounds.length; j++) {
+      const a = boxBounds[i];
+      const b = boxBounds[j];
+      const overlapX = Math.min(a.max.x, b.max.x) - Math.max(a.min.x, b.min.x);
+      const overlapZ = Math.min(a.max.z, b.max.z) - Math.max(a.min.z, b.min.z);
+      const overlapY = Math.min(a.max.y, b.max.y) - Math.max(a.min.y, b.min.y);
+      if (overlapX > 0.01 && overlapZ > 0.01 && overlapY > 0.01) {
+        assert.ok(
+          Math.abs(a.max.y - b.max.y) > eps,
+          `Detected coplanar top Z-fighting boxes in Shikhara at y=${a.max.y.toFixed(3)}`,
+        );
+        assert.ok(
+          Math.abs(a.min.x - b.min.x) > eps && Math.abs(a.max.x - b.max.x) > eps,
+          `Detected coplanar side-X Z-fighting boxes in Shikhara at x=[${a.min.x.toFixed(3)}, ${a.max.x.toFixed(3)}]`,
+        );
+        assert.ok(
+          Math.abs(a.min.z - b.min.z) > eps && Math.abs(a.max.z - b.max.z) > eps,
+          `Detected coplanar front/back-Z Z-fighting boxes in Shikhara at z=[${a.min.z.toFixed(3)}, ${a.max.z.toFixed(3)}]`,
+        );
+      }
+    }
+  }
+});
+
+
 
 

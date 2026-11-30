@@ -124,32 +124,45 @@ function buildUpperVerandaColumn(
 ): THREE.Group {
   const col = new THREE.Group();
   const base = new THREE.Mesh(
-    new THREE.BoxGeometry(radius * 2.9, 0.16, radius * 2.9),
+    new THREE.BoxGeometry(radius * 2.55, 0.16, radius * 2.55),
     mats.gateDarkWoodMat,
   );
   base.position.y = 0.08;
 
+  const baseCollar = new THREE.Mesh(
+    new THREE.CylinderGeometry(radius * 1.02, radius * 1.24, 0.08, 16),
+    mats.gateDarkWoodMat,
+  );
+  baseCollar.position.y = 0.20;
+
   const shaft = new THREE.Mesh(
-    new THREE.CylinderGeometry(radius * 0.88, radius, height - 0.38, 12),
+    new THREE.CylinderGeometry(radius * 0.88, radius, height - 0.44, 20),
     mats.gateStuccoMat,
   );
-  shaft.position.y = 0.16 + (height - 0.38) * 0.5;
+  shaft.position.y = 0.24 + (height - 0.44) * 0.5;
   shaft.castShadow = true;
 
+  const neckLower = new THREE.Mesh(
+    new THREE.TorusGeometry(radius * 0.94, radius * 0.09, 8, 18),
+    mats.gateDarkWoodMat,
+  );
+  neckLower.rotation.x = Math.PI * 0.5;
+  neckLower.position.y = height - 0.30;
+
   const neck = new THREE.Mesh(
-    new THREE.TorusGeometry(radius * 0.96, radius * 0.11, 6, 12),
+    new THREE.TorusGeometry(radius * 0.98, radius * 0.11, 8, 18),
     mats.gateDarkWoodMat,
   );
   neck.rotation.x = Math.PI * 0.5;
-  neck.position.y = height - 0.24;
+  neck.position.y = height - 0.21;
 
   const cap = new THREE.Mesh(
-    new THREE.BoxGeometry(radius * 2.95, 0.18, radius * 2.95),
+    new THREE.BoxGeometry(radius * 2.95, 0.16, radius * 2.95),
     mats.gateDarkWoodMat,
   );
-  cap.position.y = height - 0.09;
+  cap.position.y = height - 0.08;
 
-  col.add(base, shaft, neck, cap);
+  col.add(base, baseCollar, shaft, neckLower, neck, cap);
   return col;
 }
 
@@ -2104,8 +2117,83 @@ function build3DGoldenOmEmblem(goldMat: THREE.Material): THREE.Group {
   return om;
 }
 
+interface ScrollworkSharedGeos {
+  balusterGeo: THREE.LatheGeometry;
+  carvedLeafGeo: THREE.ExtrudeGeometry;
+  petalGeo: THREE.ExtrudeGeometry;
+}
+
+let cachedScrollGeos: ScrollworkSharedGeos | null = null;
+
+function getScrollworkSharedGeos(): ScrollworkSharedGeos {
+  if (cachedScrollGeos) return cachedScrollGeos;
+
+  // Turned Newari Sal-wood balustrade spindle (unit height 1.0 centered at Y=0 -> [-0.5..+0.5])
+  const balusterGeo = new THREE.LatheGeometry(
+    [
+      new THREE.Vector2(0.004, -0.50),
+      new THREE.Vector2(0.032, -0.50),
+      new THREE.Vector2(0.036, -0.42),
+      new THREE.Vector2(0.020, -0.34),
+      new THREE.Vector2(0.038, -0.18),
+      new THREE.Vector2(0.042, -0.06),
+      new THREE.Vector2(0.022, 0.05),
+      new THREE.Vector2(0.035, 0.16),
+      new THREE.Vector2(0.020, 0.28),
+      new THREE.Vector2(0.034, 0.40),
+      new THREE.Vector2(0.032, 0.50),
+      new THREE.Vector2(0.004, 0.50),
+    ],
+    12,
+  );
+  balusterGeo.computeVertexNormals();
+
+  // Carved beveled acanthus leaf curving out from vine stem (in YZ plane facing +X/-X)
+  const leafShape = new THREE.Shape();
+  leafShape.moveTo(0, 0);
+  leafShape.quadraticCurveTo(0.032, 0.015, 0.045, 0.055);
+  leafShape.quadraticCurveTo(0.028, 0.095, 0, 0.125);
+  leafShape.quadraticCurveTo(-0.028, 0.095, -0.045, 0.055);
+  leafShape.quadraticCurveTo(-0.032, 0.015, 0, 0);
+  const carvedLeafGeo = new THREE.ExtrudeGeometry(leafShape, {
+    depth: 0.028,
+    bevelEnabled: true,
+    bevelThickness: 0.005,
+    bevelSize: 0.005,
+    bevelSegments: 2,
+    curveSegments: 6,
+  });
+  carvedLeafGeo.translate(0, 0, -0.014);
+  carvedLeafGeo.rotateY(Math.PI * 0.5);
+  carvedLeafGeo.computeVertexNormals();
+
+  const petalShape = new THREE.Shape();
+  petalShape.moveTo(0, 0);
+  petalShape.quadraticCurveTo(0.022, 0.014, 0.018, 0.038);
+  petalShape.quadraticCurveTo(0.006, 0.056, 0, 0.064);
+  petalShape.quadraticCurveTo(-0.006, 0.056, -0.018, 0.038);
+  petalShape.quadraticCurveTo(-0.022, 0.014, 0, 0);
+  const petalGeo = new THREE.ExtrudeGeometry(petalShape, {
+    depth: 0.018,
+    bevelEnabled: true,
+    bevelThickness: 0.003,
+    bevelSize: 0.003,
+    bevelSegments: 1,
+    curveSegments: 5,
+  });
+  petalGeo.translate(0, 0, -0.009);
+  petalGeo.rotateY(Math.PI * 0.5);
+  petalGeo.computeVertexNormals();
+
+  cachedScrollGeos = { balusterGeo, carvedLeafGeo, petalGeo };
+  return cachedScrollGeos;
+}
+
 /**
- * Builds an openwork dark-carved timber scrollwork panel for the upper balcony balustrade & eave bargeboards.
+ * Builds an ornate, museum-grade carved Newari Sal-wood & Aged-Bronze openwork scrollwork panel
+ * for the Paschim Dwar upper veranda balustrades & sub-eave bargeboards.
+ * Uses continuous closed Catmull-Rom vine scrolls with capped volute buds, sculpted acanthus leaves,
+ * turned divider balusters, diagonal lattice framing, and 8-petal bronze floral medallions.
  */
 function buildOpenworkScrollworkPanel(
   width: number,
@@ -2113,46 +2201,182 @@ function buildOpenworkScrollworkPanel(
   mats: PashupatinathPbrMaterials,
 ): THREE.Group {
   const panel = new THREE.Group();
+  panel.name = 'OpenworkScrollworkPanel';
+  const geos = getScrollworkSharedGeos();
+
   // Spans along Z (width) and Y (height)
+  const railH = 0.052;
+  const trimH = 0.024;
+  const stileW = 0.048;
 
-  // Top & bottom thin frame rails
-  for (const sy of [-1, 1]) {
-    const rail = new THREE.Mesh(
-      new THREE.BoxGeometry(0.10, 0.06, width),
+  // Molded double-stepped top & bottom timber frame rails (embed cleanly into stone parapet rails)
+  for (const sy of [-1, 1] as const) {
+    const outerRail = new THREE.Mesh(
+      new THREE.BoxGeometry(0.115, railH, width),
       mats.gateDarkWoodMat,
     );
-    rail.position.y = sy * (height * 0.5 - 0.03);
-    panel.add(rail);
+    outerRail.position.y = sy * (height * 0.5 - railH * 0.5);
+
+    const innerTrim = new THREE.Mesh(
+      new THREE.BoxGeometry(0.088, trimH, Math.max(0.1, width - stileW * 1.4)),
+      mats.carvedSalWoodMat,
+    );
+    innerTrim.position.y = sy * (height * 0.5 - railH - trimH * 0.45);
+    panel.add(outerRail, innerTrim);
   }
 
-  // Symmetrical carved S-scroll medallions along panel width
-  const count = Math.max(2, Math.round(width / 0.55));
+  // Vertical end stiles + bronze corner gusset bosses
+  for (const sz of [-1, 1] as const) {
+    const stile = new THREE.Mesh(
+      new THREE.BoxGeometry(0.105, height - 0.02, stileW),
+      mats.gateDarkWoodMat,
+    );
+    stile.position.z = sz * (width * 0.5 - stileW * 0.5);
+    panel.add(stile);
+
+    for (const sy of [-1, 1] as const) {
+      const cornerBoss = new THREE.Mesh(
+        new THREE.SphereGeometry(0.020, 8, 6),
+        mats.agedBronzeMat,
+      );
+      cornerBoss.scale.set(2.8, 1.0, 1.0);
+      cornerBoss.position.set(0, sy * (height * 0.5 - railH * 0.5), sz * (width * 0.5 - stileW * 0.5));
+      panel.add(cornerBoss);
+    }
+  }
+
+  const innerW = Math.max(0.24, width - stileW * 2);
+  const innerH = Math.max(0.18, height - (railH + trimH) * 2);
+  const count = Math.max(2, Math.round(innerW / 0.48));
+  const bayW = innerW / count;
+
+  // Turned vertical baluster dividers between scroll medallions
+  for (let b = 1; b < count; b++) {
+    const bz = -innerW * 0.5 + b * bayW;
+    const baluster = new THREE.Mesh(geos.balusterGeo, mats.carvedSalWoodMat);
+    baluster.scale.set(1.0, innerH + 0.02, 1.0);
+    baluster.position.set(0, 0, bz);
+    for (const ryOff of [-innerH * 0.34, 0, innerH * 0.34]) {
+      const balRing = new THREE.Mesh(
+        new THREE.TorusGeometry(ryOff === 0 ? 0.038 : 0.030, 0.008, 6, 12),
+        mats.agedBronzeMat,
+      );
+      balRing.rotation.x = Math.PI * 0.5;
+      balRing.position.set(0, ryOff, bz);
+      panel.add(balRing);
+    }
+    panel.add(baluster);
+  }
+
+  // Symmetrical carved interlocking vine-scroll medallions inside each bay
+  const rx = Math.min(bayW * 0.36, innerH * 0.42);
+  const ry = innerH * 0.38;
+  const leafScale = Math.min(1.0, innerH / 0.36);
+
   for (let i = 0; i < count; i++) {
-    const cz = -width * 0.5 + ((i + 0.5) / count) * width;
-    const scroll1 = new THREE.Mesh(
-      new THREE.TorusGeometry(height * 0.30, 0.032, 6, 12, Math.PI * 1.4),
-      mats.gateDarkWoodMat,
-    );
-    scroll1.rotation.y = Math.PI * 0.5;
-    scroll1.rotation.x = i % 2 === 0 ? 0.3 : -0.3;
-    scroll1.position.set(0, 0, cz - 0.08);
+    const cz = -innerW * 0.5 + (i + 0.5) * bayW;
+    const bayGroup = new THREE.Group();
+    bayGroup.position.set(0, 0, cz);
 
-    const scroll2 = new THREE.Mesh(
-      new THREE.TorusGeometry(height * 0.24, 0.028, 6, 12, Math.PI * 1.3),
-      mats.gateDarkWoodMat,
-    );
-    scroll2.rotation.y = Math.PI * 0.5;
-    scroll2.rotation.x = Math.PI + (i % 2 === 0 ? 0.2 : -0.2);
-    scroll2.position.set(0, 0, cz + 0.09);
+    // 1. Subtle diamond cross-lattice frame rails anchored cleanly into top/bottom inner trims
+    const diagHalfW = bayW * 0.46;
+    const diagHalfH = innerH * 0.50;
+    const diagLen = Math.hypot(diagHalfW * 2, diagHalfH * 2);
+    const diagAng = Math.atan2(diagHalfW, diagHalfH);
+    for (const sgn of [-1, 1] as const) {
+      const diagBar = new THREE.Mesh(
+        new THREE.BoxGeometry(0.036, diagLen, 0.024),
+        mats.gateDarkWoodMat,
+      );
+      diagBar.rotation.x = sgn * diagAng;
+      bayGroup.add(diagBar);
+    }
 
-    const leaf = new THREE.Mesh(
-      new THREE.BoxGeometry(0.07, height * 0.42, 0.05),
+    // 2. Continuous interlocking S-scroll carved timber vine (left-to-right spiral curls, ZERO open ends!)
+    const flip = i % 2 === 0 ? 1 : -1;
+    const vineCurveA = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, flip * ry * 0.22, -rx * 0.52),
+      new THREE.Vector3(0, flip * ry * 0.88, -rx * 0.92),
+      new THREE.Vector3(0, flip * ry * 0.95, -rx * 0.25),
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(0, -flip * ry * 0.95, rx * 0.25),
+      new THREE.Vector3(0, -flip * ry * 0.88, rx * 0.92),
+      new THREE.Vector3(0, -flip * ry * 0.22, rx * 0.52),
+    ]);
+    const vineA = new THREE.Mesh(
+      new THREE.TubeGeometry(vineCurveA, 22, 0.023, 8, false),
       mats.gateDarkWoodMat,
     );
-    leaf.rotation.x = i % 2 === 0 ? 0.65 : -0.65;
-    leaf.position.set(0, 0, cz);
-    panel.add(scroll1, scroll2, leaf);
+
+    const vineCurveB = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, -flip * ry * 0.72, -rx * 0.86),
+      new THREE.Vector3(0, -flip * ry * 0.92, -rx * 0.28),
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(0, flip * ry * 0.92, rx * 0.28),
+      new THREE.Vector3(0, flip * ry * 0.72, rx * 0.86),
+    ]);
+    const vineB = new THREE.Mesh(
+      new THREE.TubeGeometry(vineCurveB, 18, 0.018, 8, false),
+      mats.gateDarkWoodMat,
+    );
+    bayGroup.add(vineA, vineB);
+
+    // 3. Capped carved volute lotus-bud finials at every scroll curl termination (eliminates hollow ends!)
+    const budCoords: Array<[number, number]> = [
+      [flip * ry * 0.22, -rx * 0.52],
+      [-flip * ry * 0.22, rx * 0.52],
+      [-flip * ry * 0.72, -rx * 0.86],
+      [flip * ry * 0.72, rx * 0.86],
+    ];
+    for (const [by, bz] of budCoords) {
+      const bud = new THREE.Mesh(new THREE.SphereGeometry(0.027, 8, 6), mats.carvedSalWoodMat);
+      bud.scale.set(1.4, 1.0, 1.0);
+      bud.position.set(0, by, bz);
+      const eyeDot = new THREE.Mesh(new THREE.SphereGeometry(0.015, 6, 6), mats.agedBronzeMat);
+      eyeDot.scale.set(2.5, 1.0, 1.0);
+      eyeDot.position.set(0, by, bz);
+      bayGroup.add(bud, eyeDot);
+    }
+
+    // 4. Four sculpted carved Sal-wood acanthus foliage leaves fanning outward from the vine center
+    for (const [ly, lz, rotX] of [
+      [ry * 0.42, -rx * 0.28, 0.58],
+      [ry * 0.42, rx * 0.28, -0.58],
+      [-ry * 0.42, -rx * 0.28, Math.PI - 0.58],
+      [-ry * 0.42, rx * 0.28, Math.PI + 0.58],
+    ] as Array<[number, number, number]>) {
+      const leaf = new THREE.Mesh(geos.carvedLeafGeo, mats.carvedSalWoodMat);
+      leaf.scale.set(1.3, leafScale * 0.94, leafScale * 0.94);
+      leaf.position.set(0, ly * 0.5, lz * 0.5);
+      leaf.rotation.x = rotX;
+      bayGroup.add(leaf);
+    }
+
+    // 5. Central 8-petal carved Aged-Bronze & Cast-Gold Padma Rosette Medallion
+    const medRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.058 * leafScale, 0.012, 8, 16),
+      mats.agedBronzeMat,
+    );
+    medRing.rotation.y = Math.PI * 0.5;
+    const medCenter = new THREE.Mesh(
+      new THREE.SphereGeometry(0.029 * leafScale, 10, 8),
+      mats.gildedTrimMat,
+    );
+    medCenter.scale.set(1.9, 1.0, 1.0);
+    bayGroup.add(medRing, medCenter);
+
+    for (let p = 0; p < 8; p++) {
+      const pa = (p / 8) * Math.PI * 2;
+      const pet = new THREE.Mesh(geos.petalGeo, mats.carvedSalWoodMat);
+      pet.scale.set(1.35, leafScale * 0.74, leafScale * 0.74);
+      pet.position.set(0, Math.cos(pa) * 0.022 * leafScale, Math.sin(pa) * 0.022 * leafScale);
+      pet.rotation.x = pa;
+      bayGroup.add(pet);
+    }
+
+    panel.add(bayGroup);
   }
+
   return panel;
 }
 
@@ -2184,7 +2408,7 @@ function buildOpenVerandaWing(
   deck.receiveShadow = true;
   wing.add(deck);
 
-  // Outer corner columns (Front & Back at Z = sideSign * 5.42) + Rear inner column
+  // Outer corner columns (Front & Back at Z = sideSign * 5.42) + Rear inner column (Z = sideSign * 2.68)
   for (const [cx, cz] of [
     [xFront, sideSign * 5.42],
     [xBack, sideSign * 5.42],
@@ -2263,39 +2487,59 @@ function buildOpenVerandaWing(
   sideArchMesh.position.set(-0.08, floorY + 2.02, sideSign * 5.32);
   wing.add(sideArchMesh);
 
-  // Balcony Balustrade Parapet on Front & Back (Y = 6.20 .. 7.04) with openwork dark scrollwork
+  // Balcony Balustrade Parapet on Front & Back (Y = 6.36 .. 7.21) — aligned proud piers + zero air gaps!
   for (const bx of [xFront, xBack]) {
     const lowerCurb = new THREE.Mesh(
-      new THREE.BoxGeometry(0.24, 0.16, 2.95),
+      new THREE.BoxGeometry(0.28, 0.18, 3.14),
       mats.gateStuccoMat,
     );
-    lowerCurb.position.set(bx, floorY + 0.22, centerZ);
+    lowerCurb.position.set(bx, floorY + 0.25, sideSign * 4.00); // Y: 6.36 .. 6.54, Z: 2.43 .. 5.57
+
+    const sillCap = new THREE.Mesh(
+      new THREE.BoxGeometry(0.32, 0.045, 3.16),
+      mats.gateDarkWoodMat,
+    );
+    sillCap.position.set(bx, floorY + 0.34, sideSign * 4.00); // Y: 6.5175 .. 6.5625
 
     const topRail = new THREE.Mesh(
-      new THREE.BoxGeometry(0.28, 0.14, 2.98),
+      new THREE.BoxGeometry(0.30, 0.14, 3.16),
       mats.gateStuccoMat,
     );
-    topRail.position.set(bx, floorY + 0.88, centerZ);
+    topRail.position.set(bx, floorY + 0.90, sideSign * 4.00); // Y: 7.03 .. 7.17
 
-    const endPier = new THREE.Mesh(
-      new THREE.BoxGeometry(0.28, 0.80, 0.42),
-      mats.gateStuccoMat,
+    const topCoping = new THREE.Mesh(
+      new THREE.BoxGeometry(0.34, 0.04, 3.18),
+      mats.gateDarkWoodMat,
     );
-    endPier.position.set(bx, floorY + 0.52, sideSign * 5.35);
+    topCoping.position.set(bx, floorY + 0.99, sideSign * 4.00); // Y: 7.17 .. 7.21
 
-    const midPier = new THREE.Mesh(
-      new THREE.BoxGeometry(0.26, 0.74, 0.24),
-      mats.gateStuccoMat,
-    );
-    midPier.position.set(bx, floorY + 0.52, sideSign * 4.05);
+    // Proud masonry piers (X=0.36 > topRail 0.30 & column shaft 0.34 -> zero coplanar faces & zero shaft clip!)
+    // Inner Pier (2.41..2.91, touches central core), Mid Pier (3.93..4.17), End Pier (5.15..5.61)
+    for (const [pz, pw] of [
+      [sideSign * 2.66, 0.50],
+      [sideSign * 4.05, 0.24],
+      [sideSign * 5.38, 0.46],
+    ] as Array<[number, number]>) {
+      const pier = new THREE.Mesh(
+        new THREE.BoxGeometry(0.36, 0.805, pw),
+        mats.gateStuccoMat,
+      );
+      pier.position.set(bx, floorY + 0.5625, pz);
+      const pierCap = new THREE.Mesh(
+        new THREE.BoxGeometry(0.40, 0.065, pw + 0.04),
+        mats.gateDarkWoodMat,
+      );
+      pierCap.position.set(bx, floorY + 0.985, pz);
+      wing.add(pier, pierCap);
+    }
 
-    // Openwork carved wood scrollwork panels inside parapet openings!
-    const scrollA = buildOpenworkScrollworkPanel(1.05, 0.52, mats);
-    scrollA.position.set(bx, floorY + 0.54, sideSign * 3.30);
-    const scrollB = buildOpenworkScrollworkPanel(1.05, 0.52, mats);
-    scrollB.position.set(bx, floorY + 0.54, sideSign * 4.72);
+    // Openwork carved wood scrollwork panels embedded cleanly inside sillCap (6.54) & topRail (7.05)!
+    const scrollA = buildOpenworkScrollworkPanel(1.04, 0.56, mats);
+    scrollA.position.set(bx, floorY + 0.60, sideSign * 3.42); // spans 2.90 .. 3.94
+    const scrollB = buildOpenworkScrollworkPanel(1.00, 0.56, mats);
+    scrollB.position.set(bx, floorY + 0.60, sideSign * 4.66); // spans 4.16 .. 5.16
 
-    wing.add(lowerCurb, topRail, endPier, midPier, scrollA, scrollB);
+    wing.add(lowerCurb, sillCap, topRail, topCoping, scrollA, scrollB);
   }
 
   // Dark Timber Ceiling Rafters inside the open veranda
