@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { PashupatinathPbrMaterials } from './pashupatinathTextures';
+import { createRealisticDiyoFireRig } from './janakiMandirCraft';
 
 interface ShikharaStoneMaterialPack {
   ashlarSandstone: THREE.MeshStandardMaterial;
@@ -355,8 +356,25 @@ interface SharedShikharaGeometries {
   urushringaKalashGeo: THREE.LatheGeometry;
   tympanumBackGeo: THREE.ExtrudeGeometry;
   lotusPetalGeo: THREE.ExtrudeGeometry;
+  cuppedLotusPetalGeo: THREE.ExtrudeGeometry;
+  bollardDrumGeo: THREE.LatheGeometry;
+  bollardKalashGeo: THREE.LatheGeometry;
+  bollardFinialGeo: THREE.LatheGeometry;
   lionTorsoGeo: THREE.LatheGeometry;
+  lionBrowGeo: THREE.TubeGeometry;
+  lionWhiskerGeo: THREE.TubeGeometry;
+  lionTailGeo: THREE.TubeGeometry;
   dvarapalaBodyGeo: THREE.LatheGeometry;
+  dvarapalaSashGeo: THREE.ExtrudeGeometry;
+  dvarapalaMukutGeo: THREE.LatheGeometry;
+  dvarapalaGadaGeo: THREE.LatheGeometry;
+  dvarapalaYajnopavitaGeo: THREE.TubeGeometry;
+  dvarapalaGarlandGeo: THREE.TubeGeometry;
+  dvarapalaArmInnerLGeo: THREE.TubeGeometry;
+  dvarapalaArmInnerRGeo: THREE.TubeGeometry;
+  dvarapalaArmOuterLGeo: THREE.TubeGeometry;
+  dvarapalaArmOuterRGeo: THREE.TubeGeometry;
+  diyoChaliceGeo: THREE.LatheGeometry;
 }
 
 let cachedGeos: SharedShikharaGeometries | null = null;
@@ -517,55 +535,305 @@ function getSharedShikharaGeometries(): SharedShikharaGeometries {
   tympanumBackGeo.translate(0, 0, -0.012);
   tympanumBackGeo.computeVertexNormals();
 
-  // Carved pointed lotus petal leaf (shared across Padma bollards, Khapuri collar & medallions)
+  // Flat-backed carved lotus petal (for Pratiratha rosettes & Khapuri spire collar)
   const petalShape = new THREE.Shape();
   petalShape.moveTo(0, 0);
-  petalShape.quadraticCurveTo(0.038, 0.022, 0.032, 0.058);
-  petalShape.quadraticCurveTo(0.012, 0.088, 0, 0.102);
-  petalShape.quadraticCurveTo(-0.012, 0.088, -0.032, 0.058);
-  petalShape.quadraticCurveTo(-0.038, 0.022, 0, 0);
+  petalShape.quadraticCurveTo(0.036, 0.032, 0.024, 0.088);
+  petalShape.quadraticCurveTo(0.009, 0.112, 0, 0.122);
+  petalShape.quadraticCurveTo(-0.009, 0.112, -0.024, 0.088);
+  petalShape.quadraticCurveTo(-0.036, 0.032, 0, 0);
   const lotusPetalGeo = new THREE.ExtrudeGeometry(petalShape, {
-    depth: 0.016,
+    depth: 0.012,
     bevelEnabled: true,
-    bevelThickness: 0.003,
-    bevelSize: 0.003,
-    bevelSegments: 1,
+    bevelThickness: 0.004,
+    bevelSize: 0.004,
+    bevelSegments: 2,
     curveSegments: 6,
   });
-  lotusPetalGeo.translate(0, 0, -0.008);
+  lotusPetalGeo.translate(0, 0, -0.006);
   lotusPetalGeo.computeVertexNormals();
 
-  // Seated Nepali Simha Lion muscular torso & haunches lathe profile
+  // Sculpted 3D cupped lotus petal with raised midrib ridge (for Corner Bollards & Dvarapala pedestals)
+  const cuppedShape = new THREE.Shape();
+  cuppedShape.moveTo(0, 0);
+  cuppedShape.bezierCurveTo(0.036, 0.010, 0.044, 0.048, 0.024, 0.080);
+  cuppedShape.quadraticCurveTo(0.009, 0.102, 0, 0.114);
+  cuppedShape.quadraticCurveTo(-0.009, 0.102, -0.024, 0.080);
+  cuppedShape.bezierCurveTo(-0.044, 0.048, -0.036, 0.010, 0, 0);
+  const cuppedLotusPetalGeo = new THREE.ExtrudeGeometry(cuppedShape, {
+    depth: 0.012,
+    bevelEnabled: true,
+    bevelThickness: 0.005,
+    bevelSize: 0.004,
+    bevelSegments: 2,
+    curveSegments: 8,
+  });
+  cuppedLotusPetalGeo.translate(0, 0, -0.006);
+  {
+    const pos = cuppedLotusPetalGeo.getAttribute('position');
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const y = pos.getY(i);
+      const z = pos.getZ(i);
+      const t = THREE.MathUtils.clamp(y / 0.114, 0, 1);
+      const midrib = Math.max(0, 1 - Math.abs(x) / 0.028) * 0.005 * Math.sin(t * Math.PI);
+      const bowl = Math.sin(t * Math.PI * 0.85) * 0.009 + Math.pow(t, 2.0) * 0.007;
+      pos.setZ(i, z + bowl + (z > 0 ? midrib : 0));
+    }
+  }
+  cuppedLotusPetalGeo.computeVertexNormals();
+
+  // Turned 24-segment corner bollard waisted drum, Poorna-Kalash urn & lotus-bud finial
+  const bollardDrumGeo = new THREE.LatheGeometry(
+    [
+      new THREE.Vector2(0.005, 0.0),
+      new THREE.Vector2(0.084, 0.0),
+      new THREE.Vector2(0.084, 0.018),
+      new THREE.Vector2(0.068, 0.036),
+      new THREE.Vector2(0.074, 0.064),
+      new THREE.Vector2(0.005, 0.064),
+    ],
+    24,
+  );
+  bollardDrumGeo.computeVertexNormals();
+
+  const bollardKalashGeo = new THREE.LatheGeometry(
+    [
+      new THREE.Vector2(0.005, 0.0),
+      new THREE.Vector2(0.056, 0.0),
+      new THREE.Vector2(0.074, 0.026),
+      new THREE.Vector2(0.076, 0.048),
+      new THREE.Vector2(0.060, 0.072),
+      new THREE.Vector2(0.036, 0.090),
+      new THREE.Vector2(0.044, 0.104),
+      new THREE.Vector2(0.005, 0.104),
+    ],
+    24,
+  );
+  bollardKalashGeo.computeVertexNormals();
+
+  const bollardFinialGeo = new THREE.LatheGeometry(
+    [
+      new THREE.Vector2(0.003, 0.0),
+      new THREE.Vector2(0.032, 0.0),
+      new THREE.Vector2(0.020, 0.015),
+      new THREE.Vector2(0.029, 0.032),
+      new THREE.Vector2(0.017, 0.054),
+      new THREE.Vector2(0.006, 0.074),
+      new THREE.Vector2(0.001, 0.084),
+    ],
+    20,
+  );
+  bollardFinialGeo.computeVertexNormals();
+
+  // Seated Nepali Simha Lion muscular torso & haunches lathe profile (18-segment)
   const lionTorsoGeo = new THREE.LatheGeometry(
     [
       new THREE.Vector2(0.008, 0.0),
-      new THREE.Vector2(0.076, 0.0),
-      new THREE.Vector2(0.088, 0.04),
-      new THREE.Vector2(0.072, 0.10),
-      new THREE.Vector2(0.082, 0.16),
-      new THREE.Vector2(0.068, 0.21),
-      new THREE.Vector2(0.01, 0.22),
+      new THREE.Vector2(0.076, 0.008),
+      new THREE.Vector2(0.086, 0.042),
+      new THREE.Vector2(0.068, 0.095),
+      new THREE.Vector2(0.064, 0.130),
+      new THREE.Vector2(0.082, 0.172),
+      new THREE.Vector2(0.072, 0.210),
+      new THREE.Vector2(0.042, 0.232),
+      new THREE.Vector2(0.008, 0.240),
     ],
-    14,
+    18,
   );
   lionTorsoGeo.computeVertexNormals();
 
-  // Draped Dvarapala doorway guardian robe & torso lathe profile
+  const lionBrowGeo = new THREE.TubeGeometry(
+    new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.006, 0.016, 0.038),
+      new THREE.Vector3(0.022, 0.027, 0.036),
+      new THREE.Vector3(0.039, 0.023, 0.022),
+    ]),
+    10,
+    0.0062,
+    7,
+    false,
+  );
+
+  const lionWhiskerGeo = new THREE.TubeGeometry(
+    new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.025, -0.018, 0.038),
+      new THREE.Vector3(0.041, -0.016, 0.029),
+      new THREE.Vector3(0.050, -0.026, 0.015),
+      new THREE.Vector3(0.041, -0.035, 0.010),
+    ]),
+    12,
+    0.0044,
+    7,
+    false,
+  );
+
+  const lionTailGeo = new THREE.TubeGeometry(
+    new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0.055, -0.092),
+      new THREE.Vector3(0.044, 0.105, -0.112),
+      new THREE.Vector3(0.028, 0.175, -0.082),
+      new THREE.Vector3(0.006, 0.205, -0.058),
+    ]),
+    14,
+    0.0095,
+    8,
+    false,
+  );
+
+  // Draped Dvarapala doorway guardian robe & muscular torso lathe profile
   const dvarapalaBodyGeo = new THREE.LatheGeometry(
     [
       new THREE.Vector2(0.008, 0.0),
-      new THREE.Vector2(0.054, 0.0),
-      new THREE.Vector2(0.052, 0.06),
-      new THREE.Vector2(0.042, 0.12),
-      new THREE.Vector2(0.034, 0.16),
-      new THREE.Vector2(0.050, 0.21),
-      new THREE.Vector2(0.046, 0.25),
-      new THREE.Vector2(0.022, 0.27),
-      new THREE.Vector2(0.005, 0.27),
+      new THREE.Vector2(0.048, 0.0),
+      new THREE.Vector2(0.050, 0.045),
+      new THREE.Vector2(0.044, 0.095),
+      new THREE.Vector2(0.033, 0.135),
+      new THREE.Vector2(0.031, 0.158),
+      new THREE.Vector2(0.048, 0.202),
+      new THREE.Vector2(0.052, 0.228),
+      new THREE.Vector2(0.038, 0.246),
+      new THREE.Vector2(0.018, 0.258),
+      new THREE.Vector2(0.005, 0.264),
     ],
-    12,
+    18,
   );
   dvarapalaBodyGeo.computeVertexNormals();
+
+  // Central pleated dhoti sash apron draped between legs
+  const dvSashShape = new THREE.Shape();
+  dvSashShape.moveTo(-0.020, 0);
+  dvSashShape.lineTo(0.020, 0);
+  dvSashShape.lineTo(0.027, -0.088);
+  dvSashShape.quadraticCurveTo(0, -0.104, -0.027, -0.088);
+  dvSashShape.closePath();
+  const dvarapalaSashGeo = new THREE.ExtrudeGeometry(dvSashShape, {
+    depth: 0.008,
+    bevelEnabled: true,
+    bevelThickness: 0.003,
+    bevelSize: 0.003,
+    bevelSegments: 2,
+    curveSegments: 6,
+  });
+  dvarapalaSashGeo.computeVertexNormals();
+
+  // Multi-tiered carved Karanda-Mukut crown spire
+  const dvarapalaMukutGeo = new THREE.LatheGeometry(
+    [
+      new THREE.Vector2(0.003, 0.0),
+      new THREE.Vector2(0.029, 0.0),
+      new THREE.Vector2(0.030, 0.010),
+      new THREE.Vector2(0.023, 0.018),
+      new THREE.Vector2(0.025, 0.028),
+      new THREE.Vector2(0.017, 0.040),
+      new THREE.Vector2(0.019, 0.048),
+      new THREE.Vector2(0.010, 0.062),
+      new THREE.Vector2(0.005, 0.075),
+      new THREE.Vector2(0.001, 0.086),
+    ],
+    16,
+  );
+  dvarapalaMukutGeo.computeVertexNormals();
+
+  // Sculpted fluted lotus-bulb Gada temple mace head
+  const dvarapalaGadaGeo = new THREE.LatheGeometry(
+    [
+      new THREE.Vector2(0.003, 0.0),
+      new THREE.Vector2(0.012, 0.0),
+      new THREE.Vector2(0.009, 0.010),
+      new THREE.Vector2(0.021, 0.024),
+      new THREE.Vector2(0.024, 0.038),
+      new THREE.Vector2(0.017, 0.052),
+      new THREE.Vector2(0.009, 0.060),
+      new THREE.Vector2(0.012, 0.068),
+      new THREE.Vector2(0.004, 0.082),
+      new THREE.Vector2(0.001, 0.088),
+    ],
+    16,
+  );
+  dvarapalaGadaGeo.computeVertexNormals();
+
+  const dvarapalaYajnopavitaGeo = new THREE.TubeGeometry(
+    new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.026, 0.296, 0.022),
+      new THREE.Vector3(-0.005, 0.252, 0.038),
+      new THREE.Vector3(0.022, 0.205, 0.031),
+    ]),
+    10,
+    0.0034,
+    6,
+    false,
+  );
+
+  const dvarapalaGarlandGeo = new THREE.TubeGeometry(
+    new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.021, 0.302, 0.016),
+      new THREE.Vector3(-0.022, 0.242, 0.037),
+      new THREE.Vector3(0.0, 0.205, 0.041),
+      new THREE.Vector3(0.022, 0.242, 0.037),
+      new THREE.Vector3(0.021, 0.302, 0.016),
+    ]),
+    16,
+    0.0038,
+    6,
+    false,
+  );
+
+  // Articulated arms for left/right side Dvarapala (inner Abhaya blessing arm, outer weapon-gripping arm)
+  const makeDvArm = (pts: [number, number, number][]) =>
+    new THREE.TubeGeometry(
+      new THREE.CatmullRomCurve3(pts.map(([x, y, z]) => new THREE.Vector3(x, y, z))),
+      14,
+      0.0105,
+      8,
+      false,
+    );
+
+  // sideSign = -1 => inner is +X, outer is -X; sideSign = +1 => inner is -X, outer is +X
+  const dvarapalaArmInnerLGeo = makeDvArm([
+    [0.044, 0.278, 0.002],
+    [0.068, 0.228, 0.012],
+    [0.046, 0.242, 0.042],
+  ]);
+  const dvarapalaArmInnerRGeo = makeDvArm([
+    [-0.044, 0.278, 0.002],
+    [-0.068, 0.228, 0.012],
+    [-0.046, 0.242, 0.042],
+  ]);
+  const dvarapalaArmOuterLGeo = makeDvArm([
+    [-0.044, 0.278, 0.002],
+    [-0.068, 0.234, 0.010],
+    [-0.060, 0.256, 0.032],
+  ]);
+  const dvarapalaArmOuterRGeo = makeDvArm([
+    [0.044, 0.278, 0.002],
+    [0.068, 0.234, 0.010],
+    [0.060, 0.256, 0.032],
+  ]);
+
+  // Sculpted 28-segment Lathe Padma Diyo brass chalice (stepped lotus pedestal, waisted neck, flared ghee bowl & rolled lip)
+  const diyoChaliceGeo = new THREE.LatheGeometry(
+    [
+      new THREE.Vector2(0.002, 0.0),
+      new THREE.Vector2(0.056, 0.0),
+      new THREE.Vector2(0.058, 0.008),
+      new THREE.Vector2(0.048, 0.014),
+      new THREE.Vector2(0.038, 0.022),
+      new THREE.Vector2(0.022, 0.030),
+      new THREE.Vector2(0.030, 0.036),
+      new THREE.Vector2(0.022, 0.043),
+      new THREE.Vector2(0.046, 0.052),
+      new THREE.Vector2(0.064, 0.065),
+      new THREE.Vector2(0.072, 0.076),
+      new THREE.Vector2(0.076, 0.081),
+      new THREE.Vector2(0.069, 0.083),
+      new THREE.Vector2(0.062, 0.076),
+      new THREE.Vector2(0.046, 0.064),
+      new THREE.Vector2(0.002, 0.058),
+    ],
+    28,
+  );
+  diyoChaliceGeo.computeVertexNormals();
 
   cachedGeos = {
     ghataCapitalGeo,
@@ -580,14 +848,32 @@ function getSharedShikharaGeometries(): SharedShikharaGeometries {
     urushringaKalashGeo,
     tympanumBackGeo,
     lotusPetalGeo,
+    cuppedLotusPetalGeo,
+    bollardDrumGeo,
+    bollardKalashGeo,
+    bollardFinialGeo,
     lionTorsoGeo,
+    lionBrowGeo,
+    lionWhiskerGeo,
+    lionTailGeo,
     dvarapalaBodyGeo,
+    dvarapalaSashGeo,
+    dvarapalaMukutGeo,
+    dvarapalaGadaGeo,
+    dvarapalaYajnopavitaGeo,
+    dvarapalaGarlandGeo,
+    dvarapalaArmInnerLGeo,
+    dvarapalaArmInnerRGeo,
+    dvarapalaArmOuterLGeo,
+    dvarapalaArmOuterRGeo,
+    diyoChaliceGeo,
   };
   return cachedGeos;
 }
 
 /**
- * Multi-part carved stone Nepali Simha guardian lion seated cleanly atop a stepped pedestal.
+ * Multi-part carved stone Nepali Simha guardian lion seated cleanly atop a stepped lotus pedestal,
+ * with sculpted spiral mane curls, roaring feline muzzle, articulated forepaws with toes, and S-curved tail.
  */
 function buildSimhaLion(
   carvedMat: THREE.Material,
@@ -598,86 +884,235 @@ function buildSimhaLion(
   const lion = new THREE.Group();
   lion.name = 'SimhaGuardianLion';
 
-  // Carved lotus cushion pad
-  const pad = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.038, 0.24), basaltMat);
-  pad.position.set(0, 0.019, 0);
-  lion.add(pad);
+  // 1. Two-tier chamfered stepped pedestal pad with carved flush rosette (non-coplanar BoxGeometry!)
+  const padLower = new THREE.Mesh(new THREE.BoxGeometry(0.184, 0.022, 0.244), basaltMat);
+  padLower.position.set(0, 0.011, 0);
+  const padUpper = new THREE.Mesh(new THREE.BoxGeometry(0.160, 0.018, 0.216), graniteMat);
+  padUpper.position.set(0, 0.031, 0);
+  const padRosette = new THREE.Mesh(new THREE.TorusGeometry(0.009, 0.0030, 6, 12), carvedMat);
+  padRosette.position.set(0, 0.012, 0.123);
+  const padRosetteBoss = new THREE.Mesh(new THREE.SphereGeometry(0.0048, 6, 5), graniteMat);
+  padRosetteBoss.position.set(0, 0.012, 0.124);
+  lion.add(padLower, padUpper, padRosette, padRosetteBoss);
 
-  // Seated haunches + arched chest torso
+  const bodyBaseY = 0.040;
+
+  // 2. Muscular seated torso + folded hind thighs & tucked rear paws
   const body = new THREE.Mesh(geos.lionTorsoGeo, carvedMat);
-  body.position.set(0, 0.038, -0.02);
-  body.rotation.x = 0.26; // proud upright chest lean forward
+  body.position.set(0, bodyBaseY, -0.022);
+  body.rotation.x = 0.26;
   body.castShadow = true;
   lion.add(body);
 
-  // Carved thigh haunches on left/right
-  for (const lx of [-0.058, 0.058]) {
-    const haunch = new THREE.Mesh(new THREE.SphereGeometry(0.044, 10, 8), carvedMat);
-    haunch.scale.set(0.75, 1.0, 1.25);
-    haunch.position.set(lx, 0.075, -0.045);
-    lion.add(haunch);
+  for (const sx of [-1, 1]) {
+    const haunch = new THREE.Mesh(new THREE.SphereGeometry(0.044, 12, 10), carvedMat);
+    haunch.scale.set(0.76, 1.08, 1.28);
+    haunch.position.set(sx * 0.056, bodyBaseY + 0.044, -0.038);
+    const hindPaw = new THREE.Mesh(new THREE.SphereGeometry(0.024, 10, 8), graniteMat);
+    hindPaw.scale.set(0.80, 0.50, 1.32);
+    hindPaw.position.set(sx * 0.060, bodyBaseY + 0.012, 0.004);
+    lion.add(haunch, hindPaw);
   }
 
-  // Two muscular forelegs + clawed stone paws resting on pedestal front
-  for (const lx of [-0.044, 0.044]) {
-    const foreleg = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.017, 0.14, 8), carvedMat);
-    foreleg.position.set(lx, 0.105, 0.058);
-    foreleg.rotation.x = -0.14;
-    const paw = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.022, 0.052), graniteMat);
-    paw.position.set(lx, 0.048, 0.078);
-    lion.add(foreleg, paw);
+  // 3. Carved spiral stone chest fur bib curls, neck collar & hanging temple bell pendant
+  for (let row = 0; row < 2; row++) {
+    const ry = bodyBaseY + 0.095 + row * 0.036;
+    const rz = 0.058 - row * 0.004;
+    const count = 3 - row;
+    for (let k = 0; k < count; k++) {
+      const cx = (k - (count - 1) * 0.5) * 0.030;
+      const curl = new THREE.Mesh(new THREE.TorusGeometry(0.0135, 0.0056, 6, 12), graniteMat);
+      curl.position.set(cx, ry, rz);
+      curl.rotation.y = cx * 3.2;
+      const boss = new THREE.Mesh(new THREE.SphereGeometry(0.0068, 6, 6), carvedMat);
+      boss.position.set(cx, ry, rz + 0.003);
+      lion.add(curl, boss);
+    }
+  }
+  const neckCollar = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.0078, 6, 16), graniteMat);
+  neckCollar.rotation.x = Math.PI * 0.42;
+  neckCollar.position.set(0, bodyBaseY + 0.168, 0.036);
+  const collarBell = new THREE.Mesh(new THREE.SphereGeometry(0.013, 8, 6), graniteMat);
+  collarBell.position.set(0, bodyBaseY + 0.156, 0.084);
+  lion.add(neckCollar, collarBell);
+
+  // 4. Articulated muscular forelegs with shoulders, elbows, anklets & sculpted rounded paws + 4 carved toes
+  for (const sx of [-1, 1]) {
+    const lx = sx * 0.047;
+    const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.030, 10, 8), carvedMat);
+    shoulder.scale.set(0.86, 1.15, 0.96);
+    shoulder.position.set(lx, bodyBaseY + 0.132, 0.046);
+
+    const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.019, 0.072, 10), carvedMat);
+    upperArm.position.set(lx, bodyBaseY + 0.095, 0.055);
+    upperArm.rotation.x = -0.16;
+
+    const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.017, 0.072, 10), carvedMat);
+    forearm.position.set(lx, bodyBaseY + 0.042, 0.062);
+
+    const anklet = new THREE.Mesh(new THREE.TorusGeometry(0.0185, 0.0050, 6, 12), graniteMat);
+    anklet.rotation.x = Math.PI * 0.5;
+    anklet.position.set(lx, bodyBaseY + 0.022, 0.062);
+
+    const pawPad = new THREE.Mesh(new THREE.SphereGeometry(0.025, 10, 8), carvedMat);
+    pawPad.scale.set(0.92, 0.44, 1.10);
+    pawPad.position.set(lx, bodyBaseY + 0.010, 0.072);
+
+    for (let t = -1.5; t <= 1.5; t += 1) {
+      const toe = new THREE.Mesh(new THREE.CylinderGeometry(0.0046, 0.0056, 0.020, 6), graniteMat);
+      toe.rotation.x = Math.PI * 0.44;
+      toe.position.set(lx + t * 0.0096, bodyBaseY + 0.009, 0.094);
+      const claw = new THREE.Mesh(new THREE.SphereGeometry(0.0048, 6, 5), basaltMat);
+      claw.position.set(lx + t * 0.0096, bodyBaseY + 0.007, 0.104);
+      lion.add(toe, claw);
+    }
+    lion.add(shoulder, upperArm, forearm, anklet, pawPad);
   }
 
-  // Sculpted mane ruff collar (10 teardrop carved stone locks surrounding head)
-  const maneCenterY = 0.245;
-  const maneCenterZ = 0.038;
-  for (let m = 0; m < 10; m++) {
-    const ma = (m / 10) * Math.PI * 2;
-    const lock = new THREE.Mesh(new THREE.ConeGeometry(0.026, 0.062, 6), graniteMat);
-    lock.position.set(
-      Math.cos(ma) * 0.056,
-      maneCenterY + Math.sin(ma) * 0.052,
-      maneCenterZ - 0.01,
-    );
-    lock.rotation.z = ma - Math.PI * 0.5;
-    lion.add(lock);
+  // 5. Monolithic Chiseled Newari Lion Head & Roaring Face (100% organic curves, zero boxes/spikes!)
+  const headY = bodyBaseY + 0.214;
+  const headZ = 0.042;
+
+  const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.054, 18, 14), carvedMat);
+  cranium.scale.set(1.04, 0.96, 0.98);
+  cranium.position.set(0, headY, headZ);
+  cranium.castShadow = true;
+
+  // Tapered furrowed stone nasal bridge + triangular feline nose pad
+  const noseBridge = new THREE.Mesh(new THREE.CylinderGeometry(0.0095, 0.015, 0.036, 12), carvedMat);
+  noseBridge.rotation.x = -0.34;
+  noseBridge.scale.set(1.05, 1.0, 0.85);
+  noseBridge.position.set(0, headY + 0.005, headZ + 0.044);
+
+  for (let nf = 0; nf < 3; nf++) {
+    const bridgeFold = new THREE.Mesh(new THREE.TorusGeometry(0.009, 0.0022, 5, 10, Math.PI), graniteMat);
+    bridgeFold.rotation.x = 0.65;
+    bridgeFold.position.set(0, headY + 0.003 + nf * 0.007, headZ + 0.052 - nf * 0.002);
+    lion.add(bridgeFold);
   }
 
-  // Head cranium, broad muzzle, brow ridge, nose, lower jaw, ears & obsidian eyes
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.056, 12, 10), carvedMat);
-  head.position.set(0, maneCenterY + 0.01, maneCenterZ + 0.012);
-  head.castShadow = true;
-  const muzzle = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.038, 0.048), carvedMat);
-  muzzle.position.set(0, maneCenterY - 0.005, maneCenterZ + 0.058);
-  const lowerJaw = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.016, 0.042), graniteMat);
-  lowerJaw.position.set(0, maneCenterY - 0.026, maneCenterZ + 0.054);
-  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.012, 6, 6), basaltMat);
-  nose.position.set(0, maneCenterY + 0.010, maneCenterZ + 0.082);
-  lion.add(head, muzzle, lowerJaw, nose);
+  const noseTip = new THREE.Mesh(new THREE.SphereGeometry(0.0108, 10, 8), basaltMat);
+  noseTip.scale.set(1.18, 0.58, 0.78);
+  noseTip.position.set(0, headY - 0.008, headZ + 0.057);
 
-  for (const ex of [-0.034, 0.034]) {
-    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.032, 6), carvedMat);
-    ear.position.set(ex, maneCenterY + 0.058, maneCenterZ + 0.004);
-    ear.rotation.z = ex < 0 ? 0.35 : -0.35;
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.009, 6, 6), basaltMat);
-    eye.position.set(ex * 0.68, maneCenterY + 0.024, maneCenterZ + 0.058);
-    lion.add(ear, eye);
+  // Dark recessed roaring mouth cavity, lower jaw, chin lip curl, tongue & stone fangs
+  const mouthCavity = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), basaltMat);
+  mouthCavity.scale.set(1.08, 0.64, 0.85);
+  mouthCavity.position.set(0, headY - 0.029, headZ + 0.042);
+
+  const tongue = new THREE.Mesh(new THREE.SphereGeometry(0.0095, 8, 6), graniteMat);
+  tongue.scale.set(0.95, 0.42, 1.25);
+  tongue.position.set(0, headY - 0.035, headZ + 0.049);
+
+  const lowerJaw = new THREE.Mesh(new THREE.SphereGeometry(0.023, 12, 10), carvedMat);
+  lowerJaw.scale.set(1.04, 0.46, 1.02);
+  lowerJaw.rotation.x = 0.25;
+  lowerJaw.position.set(0, headY - 0.044, headZ + 0.040);
+
+  const chinLip = new THREE.Mesh(new THREE.TorusGeometry(0.017, 0.0062, 6, 12, Math.PI), graniteMat);
+  chinLip.rotation.z = Math.PI;
+  chinLip.rotation.x = -0.35;
+  chinLip.position.set(0, headY - 0.041, headZ + 0.046);
+
+  // Cheek jowls, twin whisker cushions, fierce brow ridges, almond eyelids, eyes, whiskers & rounded ears
+  for (const sx of [-1, 1]) {
+    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.027, 10, 8), carvedMat);
+    cheek.scale.set(0.95, 0.84, 1.0);
+    cheek.position.set(sx * 0.027, headY - 0.010, headZ + 0.026);
+
+    const muzzlePad = new THREE.Mesh(new THREE.SphereGeometry(0.0165, 10, 8), carvedMat);
+    muzzlePad.scale.set(1.06, 0.68, 1.0);
+    muzzlePad.position.set(sx * 0.0145, headY - 0.017, headZ + 0.046);
+
+    const upperFang = new THREE.Mesh(new THREE.CylinderGeometry(0.0012, 0.0042, 0.013, 8), graniteMat);
+    upperFang.rotation.x = Math.PI;
+    upperFang.position.set(sx * 0.0145, headY - 0.026, headZ + 0.056);
+
+    const lowerFang = new THREE.Mesh(new THREE.CylinderGeometry(0.0010, 0.0036, 0.010, 8), graniteMat);
+    lowerFang.position.set(sx * 0.0130, headY - 0.036, headZ + 0.055);
+
+    const brow = new THREE.Mesh(geos.lionBrowGeo, graniteMat);
+    brow.scale.x = sx;
+    brow.position.set(0, headY, headZ + 0.012);
+
+    const whisker = new THREE.Mesh(geos.lionWhiskerGeo, graniteMat);
+    whisker.scale.x = sx;
+    whisker.position.set(0, headY, headZ + 0.010);
+
+    const upperLid = new THREE.Mesh(new THREE.TorusGeometry(0.0105, 0.0032, 5, 10, Math.PI), graniteMat);
+    upperLid.position.set(sx * 0.023, headY + 0.011, headZ + 0.045);
+    upperLid.rotation.z = sx * -0.18;
+
+    const eyeBall = new THREE.Mesh(new THREE.SphereGeometry(0.0092, 8, 6), basaltMat);
+    eyeBall.scale.set(1.15, 0.72, 0.72);
+    eyeBall.position.set(sx * 0.023, headY + 0.011, headZ + 0.043);
+
+    // Rounded sculpted Newari lion ear with concave hollow (zero sharp cones!)
+    const earOuter = new THREE.Mesh(new THREE.SphereGeometry(0.0145, 10, 8), carvedMat);
+    earOuter.scale.set(0.78, 1.10, 0.48);
+    earOuter.position.set(sx * 0.046, headY + 0.039, headZ - 0.003);
+    earOuter.rotation.z = -sx * 0.38;
+    const earHollow = new THREE.Mesh(new THREE.SphereGeometry(0.0082, 8, 6), graniteMat);
+    earHollow.scale.set(0.75, 1.0, 0.45);
+    earHollow.position.set(sx * 0.045, headY + 0.038, headZ + 0.001);
+    earHollow.rotation.z = -sx * 0.38;
+
+    lion.add(cheek, muzzlePad, upperFang, lowerFang, brow, whisker, upperLid, eyeBall, earOuter, earHollow);
+  }
+  lion.add(cranium, noseBridge, noseTip, mouthCavity, tongue, lowerJaw, chinLip);
+
+  // 6. Lush Two-Tier Carved Newari Spiral Rosette Mane Ruff framing the face + 3-Lobe Crown Crest
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2;
+    const cx = Math.cos(a) * 0.064;
+    const cy = headY + Math.sin(a) * 0.062;
+    const ringMat = i % 2 === 0 ? carvedMat : graniteMat;
+    const bossMat = i % 2 === 0 ? graniteMat : carvedMat;
+    const curl = new THREE.Mesh(new THREE.TorusGeometry(0.0155, 0.0068, 6, 12), ringMat);
+    curl.position.set(cx, cy, headZ - 0.002);
+    curl.rotation.y = Math.cos(a) * 0.34;
+    const curlBoss = new THREE.Mesh(new THREE.SphereGeometry(0.0076, 6, 5), bossMat);
+    curlBoss.position.set(cx, cy, headZ + 0.001);
+    lion.add(curl, curlBoss);
+  }
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2 + 0.26;
+    const bx = Math.cos(a) * 0.072;
+    const by = headY - 0.008 + Math.sin(a) * 0.064;
+    const backRing = new THREE.Mesh(new THREE.TorusGeometry(0.0155, 0.0066, 6, 10), graniteMat);
+    backRing.position.set(bx, by, headZ - 0.028);
+    backRing.rotation.y = Math.cos(a) * 0.48;
+    const backBoss = new THREE.Mesh(new THREE.SphereGeometry(0.0082, 6, 5), carvedMat);
+    backBoss.position.set(bx, by, headZ - 0.025);
+    lion.add(backRing, backBoss);
   }
 
-  // Curled tail arching up the back
-  const tail = new THREE.Mesh(
-    new THREE.TorusGeometry(0.042, 0.011, 6, 12, Math.PI * 1.15),
-    carvedMat,
-  );
-  tail.rotation.y = Math.PI * 0.5;
-  tail.position.set(0, 0.11, -0.095);
-  lion.add(tail);
+  for (const [ox, oy, s] of [[0, 0.063, 1.0], [-0.011, 0.058, 0.72], [0.011, 0.058, 0.72]]) {
+    const crest = new THREE.Mesh(new THREE.SphereGeometry(0.011 * s, 8, 6), graniteMat);
+    crest.scale.set(0.85, 1.25, 0.65);
+    crest.position.set(ox, headY + oy, headZ + 0.004);
+    lion.add(crest);
+  }
+  const tilak = new THREE.Mesh(new THREE.SphereGeometry(0.0048, 8, 6), basaltMat);
+  tilak.scale.set(0.85, 1.2, 0.45);
+  tilak.position.set(0, headY + 0.030, headZ + 0.050);
 
+  // 7. S-curved sculpted tail rising up the back with carved lotus tuft
+  const tail = new THREE.Mesh(geos.lionTailGeo, carvedMat);
+  tail.position.y = bodyBaseY;
+  const tailTuft = new THREE.Mesh(new THREE.SphereGeometry(0.0155, 8, 6), graniteMat);
+  tailTuft.scale.set(0.85, 1.35, 0.85);
+  tailTuft.position.set(0.006, bodyBaseY + 0.214, -0.056);
+  tailTuft.rotation.x = 0.4;
+
+  lion.add(tilak, tail, tailTuft);
   return lion;
 }
 
 /**
- * Multi-part carved stone Dvarapala guardian figure standing cleanly on a lotus pedestal.
+ * Multi-part carved stone Dvarapala temple guardian standing cleanly on a sculpted double-lotus pedestal,
+ * with articulated curved arms, Abhaya Mudra palm, fluted Gada temple mace, sacred Yajnopavita thread,
+ * detailed facial features, Kundala earrings, tiered Karanda-Mukut crown, and lotus-flame Prabhamandala.
  */
 function buildDvarapalaGuardian(
   sideSign: number,
@@ -690,80 +1125,295 @@ function buildDvarapalaGuardian(
   const fig = new THREE.Group();
   fig.name = 'DvarapalaGuardian';
 
-  // Carved lotus plinth resting flush on threshold (y = 0..0.036)
-  const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.036, 0.095), basaltMat);
-  plinth.position.y = 0.018;
-  const lotusRing = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.054, 0.018, 10), graniteMat);
-  lotusRing.position.y = 0.045;
-  fig.add(plinth, lotusRing);
+  // 1. Two-tier non-coplanar plinth + sculpted Padmapitha lotus cushion (y = 0..0.064)
+  const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.112, 0.024, 0.102), basaltMat);
+  plinth.position.y = 0.012;
+  const subStep = new THREE.Mesh(new THREE.BoxGeometry(0.096, 0.014, 0.088), graniteMat);
+  subStep.position.y = 0.031;
+  const lotusBase = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.050, 0.018, 16), graniteMat);
+  lotusBase.position.y = 0.047;
+  const lotusRim = new THREE.Mesh(new THREE.TorusGeometry(0.046, 0.0055, 6, 16), bronzeMat);
+  lotusRim.rotation.x = Math.PI * 0.5;
+  lotusRim.position.y = 0.054;
+  fig.add(plinth, subStep, lotusBase, lotusRim);
 
-  // Draped dhoti & sculpted torso
+  // 10 sculpted 3D lotus petals ringing the Padmapitha pedestal
+  for (let p = 0; p < 10; p++) {
+    const pa = (p / 10) * Math.PI * 2;
+    const pedPetal = new THREE.Mesh(geos.cuppedLotusPetalGeo, carvedMat);
+    pedPetal.rotation.order = 'YXZ';
+    pedPetal.rotation.y = Math.PI * 0.5 - pa;
+    pedPetal.rotation.x = 2.45;
+    pedPetal.scale.setScalar(0.24);
+    pedPetal.position.set(Math.cos(pa) * 0.046, 0.055, Math.sin(pa) * 0.046);
+    fig.add(pedPetal);
+  }
+
+  // 2. Draped Dhoti, Muscular Torso, Pleated Front Sash, Mekhala Girdle & Sacred Thread
   const body = new THREE.Mesh(geos.dvarapalaBodyGeo, carvedMat);
-  body.position.y = 0.054;
+  body.position.y = 0.056;
+  body.scale.set(1.06, 1.0, 0.78);
   body.castShadow = true;
-  const sash = new THREE.Mesh(new THREE.TorusGeometry(0.038, 0.008, 6, 12), bronzeMat);
-  sash.rotation.x = Math.PI * 0.5;
-  sash.position.y = 0.20;
-  fig.add(body, sash);
 
-  // Sculpted arms (inner arm in Abhaya blessing gesture, outer arm holding vertical mace/trident staff)
-  const innerArm = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.010, 0.11, 8), carvedMat);
-  innerArm.position.set(-sideSign * 0.048, 0.23, 0.015);
-  innerArm.rotation.z = sideSign * 0.32;
-  const outerArm = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.010, 0.11, 8), carvedMat);
-  outerArm.position.set(sideSign * 0.050, 0.22, 0.012);
-  outerArm.rotation.z = -sideSign * 0.24;
+  const sashFold = new THREE.Mesh(geos.dvarapalaSashGeo, graniteMat);
+  sashFold.position.set(0, 0.194, 0.026);
+  sashFold.rotation.x = -0.10;
 
-  // Vertical stone/bronze Gada mace staff anchored cleanly on plinth
-  const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.008, 0.28, 8), bronzeMat);
-  staff.position.set(sideSign * 0.058, 0.175, 0.022);
-  const maceHead = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 6), graniteMat);
-  maceHead.position.set(sideSign * 0.058, 0.325, 0.022);
-  fig.add(innerArm, outerArm, staff, maceHead);
+  // Ornate Mekhala waist belt with beaded studs + central lotus clasp
+  const mekhala = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.0065, 8, 18), bronzeMat);
+  mekhala.rotation.x = Math.PI * 0.5;
+  mekhala.scale.set(1.06, 0.78, 1.0);
+  mekhala.position.y = 0.198;
+  const beltClasp = new THREE.Mesh(new THREE.SphereGeometry(0.0095, 8, 6), graniteMat);
+  beltClasp.scale.set(1.0, 1.0, 0.55);
+  beltClasp.position.set(0, 0.198, 0.033);
+  for (let b = -3; b <= 3; b++) {
+    if (b === 0) continue;
+    const ba = b * 0.34;
+    const stud = new THREE.Mesh(new THREE.SphereGeometry(0.0042, 6, 5), carvedMat);
+    stud.position.set(Math.sin(ba) * 0.038, 0.198, Math.cos(ba) * 0.029);
+    fig.add(stud);
+  }
 
-  // Head + Mukuta crown + Prabhamandala carved halo disc
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.031, 10, 8), carvedMat);
-  head.position.set(0, 0.345, 0.004);
-  const crown = new THREE.Mesh(new THREE.ConeGeometry(0.026, 0.056, 8), graniteMat);
-  crown.position.set(0, 0.388, 0.002);
-  const halo = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.009, 6, 14), graniteMat);
-  halo.position.set(0, 0.355, -0.022);
-  fig.add(head, crown, halo);
+  // Pectoral Hara collar necklace (flush around neck/collar), Yajnopavita sacred thread & Vanamala garland
+  const necklace = new THREE.Mesh(new THREE.TorusGeometry(0.025, 0.0046, 8, 18), bronzeMat);
+  necklace.rotation.x = Math.PI * 0.44;
+  necklace.position.set(0, 0.304, 0.004);
+  const chestMedallion = new THREE.Mesh(new THREE.SphereGeometry(0.0072, 8, 6), graniteMat);
+  chestMedallion.scale.set(0.95, 1.15, 0.55);
+  chestMedallion.position.set(0, 0.285, 0.033);
+
+  const yajnopavita = new THREE.Mesh(geos.dvarapalaYajnopavitaGeo, bronzeMat);
+  const garland = new THREE.Mesh(geos.dvarapalaGarlandGeo, graniteMat);
+  const garlandPendant = new THREE.Mesh(new THREE.SphereGeometry(0.0065, 8, 6), bronzeMat);
+  garlandPendant.scale.set(0.9, 1.25, 0.6);
+  garlandPendant.position.set(0, 0.205, 0.041);
+  fig.add(body, sashFold, mekhala, beltClasp, necklace, chestMedallion, yajnopavita, garland, garlandPendant);
+
+  // Carved feet & Nupura anklets resting cleanly on lotus plinth
+  for (const fx of [-0.017, 0.017]) {
+    const foot = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), carvedMat);
+    foot.scale.set(0.82, 0.48, 1.45);
+    foot.position.set(fx, 0.060, 0.018);
+    const anklet = new THREE.Mesh(new THREE.TorusGeometry(0.011, 0.0032, 6, 10), bronzeMat);
+    anklet.rotation.x = Math.PI * 0.5;
+    anklet.position.set(fx, 0.068, 0.014);
+    fig.add(foot, anklet);
+  }
+
+  // 3. Articulated Curved Arms (TubeGeometry), Keyura Armlets, Bangles, Hands & Fluted Gada Mace
+  const innerArmGeo = sideSign < 0 ? geos.dvarapalaArmInnerLGeo : geos.dvarapalaArmInnerRGeo;
+  const outerArmGeo = sideSign < 0 ? geos.dvarapalaArmOuterLGeo : geos.dvarapalaArmOuterRGeo;
+  const innerArm = new THREE.Mesh(innerArmGeo, carvedMat);
+  const outerArm = new THREE.Mesh(outerArmGeo, carvedMat);
+
+  // Shoulders + Keyura armlet rings
+  for (const sx of [-1, 1]) {
+    const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.0145, 8, 6), carvedMat);
+    shoulder.position.set(sx * 0.044, 0.278, 0.002);
+    const keyura = new THREE.Mesh(new THREE.TorusGeometry(0.0125, 0.0034, 6, 10), bronzeMat);
+    keyura.rotation.x = Math.PI * 0.45;
+    keyura.rotation.y = sx * 0.35;
+    keyura.position.set(sx * 0.056, 0.256, 0.006);
+    fig.add(shoulder, keyura);
+  }
+
+  // Inner hand raised in Abhaya Mudra blessing gesture (palm + sculpted fingers + wrist bangle)
+  const innerX = -sideSign * 0.046;
+  const innerBangle = new THREE.Mesh(new THREE.TorusGeometry(0.011, 0.0032, 6, 10), bronzeMat);
+  innerBangle.rotation.x = Math.PI * 0.35;
+  innerBangle.position.set(innerX, 0.242, 0.042);
+  const abhayaPalm = new THREE.Mesh(new THREE.SphereGeometry(0.010, 8, 6), carvedMat);
+  abhayaPalm.scale.set(0.88, 1.15, 0.52);
+  abhayaPalm.position.set(innerX, 0.252, 0.047);
+  for (let fi = -1.5; fi <= 1.5; fi += 1) {
+    const finger = new THREE.Mesh(new THREE.CylinderGeometry(0.0018, 0.0022, 0.011, 5), carvedMat);
+    finger.position.set(innerX + fi * 0.0036, 0.264 - Math.abs(fi) * 0.0012, 0.048);
+    fig.add(finger);
+  }
+
+  // Outer hand gripping the vertical ornate Gada mace shaft
+  const outerX = sideSign * 0.060;
+  const outerBangle = new THREE.Mesh(new THREE.TorusGeometry(0.011, 0.0032, 6, 10), bronzeMat);
+  outerBangle.rotation.x = Math.PI * 0.35;
+  outerBangle.position.set(outerX, 0.256, 0.032);
+  const outerFist = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), carvedMat);
+  outerFist.scale.set(0.95, 1.05, 1.15);
+  outerFist.position.set(outerX, 0.256, 0.036);
+
+  // Ornate Nepali Gada Mace (turned bronze ferrule, ringed shaft, fluted lotus-bulb head)
+  const staffX = sideSign * 0.062;
+  const staffZ = 0.036;
+  const ferrule = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.013, 0.022, 10), bronzeMat);
+  ferrule.position.set(staffX, 0.048, staffZ);
+  const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.0065, 0.0075, 0.255, 10), bronzeMat);
+  staff.position.set(staffX, 0.184, staffZ);
+  for (const gy of [0.11, 0.22, 0.29]) {
+    const gripRing = new THREE.Mesh(new THREE.TorusGeometry(0.0095, 0.0028, 6, 10), graniteMat);
+    gripRing.rotation.x = Math.PI * 0.5;
+    gripRing.position.set(staffX, gy, staffZ);
+    fig.add(gripRing);
+  }
+  const gadaHead = new THREE.Mesh(geos.dvarapalaGadaGeo, graniteMat);
+  gadaHead.position.set(staffX, 0.305, staffZ);
+  fig.add(innerArm, outerArm, innerBangle, abhayaPalm, outerBangle, outerFist, ferrule, staff, gadaHead);
+
+  // 4. Sculpted Neck, Detailed Face, Kundala Earrings, Tiered Karanda-Mukut Crown & Prabhamandala Halo
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.016, 0.026, 10), carvedMat);
+  neck.position.set(0, 0.320, 0.003);
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.030, 14, 12), carvedMat);
+  head.scale.set(0.92, 1.08, 0.88);
+  head.position.set(0, 0.348, 0.005);
+
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.0046, 0.013, 6), carvedMat);
+  nose.position.set(0, 0.346, 0.031);
+  nose.rotation.x = 0.35;
+
+  const lips = new THREE.Mesh(new THREE.SphereGeometry(0.006, 6, 5), graniteMat);
+  lips.scale.set(1.35, 0.42, 0.55);
+  lips.position.set(0, 0.333, 0.028);
+
+  const thirdEye = new THREE.Mesh(new THREE.SphereGeometry(0.0034, 6, 6), basaltMat);
+  thirdEye.scale.set(0.75, 1.25, 0.55);
+  thirdEye.position.set(0, 0.360, 0.030);
+
+  for (const sx of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.0042, 6, 6), basaltMat);
+    eye.scale.set(1.2, 0.65, 0.55);
+    eye.position.set(sx * 0.010, 0.350, 0.028);
+    const brow = new THREE.Mesh(new THREE.TorusGeometry(0.0085, 0.0022, 5, 8, Math.PI), graniteMat);
+    brow.position.set(sx * 0.010, 0.354, 0.027);
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.0065, 6, 5), carvedMat);
+    ear.scale.set(0.55, 1.1, 0.7);
+    ear.position.set(sx * 0.028, 0.347, 0.004);
+    const kundala = new THREE.Mesh(new THREE.TorusGeometry(0.0085, 0.0028, 6, 12), bronzeMat);
+    kundala.position.set(sx * 0.030, 0.336, 0.005);
+    // Flowing stone Pataka ribbons draping gracefully down behind ears
+    const pataka = new THREE.Mesh(geos.cuppedLotusPetalGeo, graniteMat);
+    pataka.scale.set(0.20, 0.28, 0.22);
+    pataka.position.set(sx * 0.032, 0.358, -0.011);
+    pataka.rotation.z = sx * 2.75;
+    fig.add(eye, brow, ear, kundala, pataka);
+  }
+
+  // Tiered Karanda-Mukut Crown with beaded diadem & lotus crest jewel
+  const crownDiadem = new THREE.Mesh(new THREE.TorusGeometry(0.028, 0.0052, 6, 16), bronzeMat);
+  crownDiadem.rotation.x = Math.PI * 0.5;
+  crownDiadem.position.set(0, 0.371, 0.005);
+  const crownCrest = new THREE.Mesh(new THREE.SphereGeometry(0.0058, 8, 6), graniteMat);
+  crownCrest.position.set(0, 0.377, 0.032);
+  const crown = new THREE.Mesh(geos.dvarapalaMukutGeo, graniteMat);
+  crown.position.set(0, 0.372, 0.005);
+
+  // Ornate Prabhamandala double-ring halo with 9 radiating carved lotus-flame tips
+  const haloBack = new THREE.Mesh(new THREE.CylinderGeometry(0.050, 0.050, 0.008, 18), basaltMat);
+  haloBack.rotation.x = Math.PI * 0.5;
+  haloBack.position.set(0, 0.362, -0.024);
+  const haloRim = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.0072, 8, 22), graniteMat);
+  haloRim.position.set(0, 0.362, -0.020);
+  const haloInnerRim = new THREE.Mesh(new THREE.TorusGeometry(0.041, 0.0038, 6, 18), bronzeMat);
+  haloInnerRim.position.set(0, 0.362, -0.019);
+
+  for (let hp = 0; hp < 9; hp++) {
+    const ha = -0.22 + (hp / 8) * (Math.PI + 0.44);
+    const tip = new THREE.Mesh(geos.cuppedLotusPetalGeo, carvedMat);
+    tip.scale.set(0.20, 0.24, 0.22);
+    tip.position.set(Math.cos(ha) * 0.054, 0.362 + Math.sin(ha) * 0.054, -0.021);
+    tip.rotation.z = ha - Math.PI * 0.5;
+    fig.add(tip);
+  }
+
+  fig.add(
+    neck,
+    head,
+    nose,
+    lips,
+    thirdEye,
+    crownDiadem,
+    crownCrest,
+    crown,
+    haloBack,
+    haloRim,
+    haloInnerRim,
+  );
 
   return fig;
 }
 
 /**
- * Multi-part carved 8-petal Padma Lotus Finial Corner Bollard (zero clipping against Khura!).
+ * Multi-part carved 18-petal Padma Lotus & Poorna-Kalash Corner Bollard
+ * (2-tier chamfered plinth, waisted basalt drum, double-ring 3D cupped petals, bronze pearl belt, Kalash urn & turned bud).
  */
 function buildCornerLotusBollard(
   carvedMat: THREE.Material,
   graniteMat: THREE.Material,
   basaltMat: THREE.Material,
+  bronzeMat: THREE.Material,
   geos: SharedShikharaGeometries,
 ): THREE.Group {
   const bollard = new THREE.Group();
   bollard.name = 'CornerLotusBollard';
 
-  const sqPad = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.034, 0.22), basaltMat);
-  sqPad.position.y = 0.017;
-  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.095, 0.028, 12), graniteMat);
-  collar.position.y = 0.048;
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.068, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.6), carvedMat);
-  dome.position.y = 0.058;
-  const bud = new THREE.Mesh(new THREE.ConeGeometry(0.030, 0.065, 8), graniteMat);
-  bud.position.y = 0.145;
-  bollard.add(sqPad, collar, dome, bud);
+  // 1. Two-tier non-coplanar chamfered stone plinth (fits cleanly on Upapitha corner ledge)
+  const sqPad1 = new THREE.Mesh(new THREE.BoxGeometry(0.224, 0.024, 0.224), basaltMat);
+  sqPad1.position.y = 0.012;
+  const sqPad2 = new THREE.Mesh(new THREE.BoxGeometry(0.192, 0.020, 0.192), graniteMat);
+  sqPad2.position.y = 0.034;
+  bollard.add(sqPad1, sqPad2);
 
-  for (let p = 0; p < 8; p++) {
-    const pa = (p / 8) * Math.PI * 2;
-    const petal = new THREE.Mesh(geos.lotusPetalGeo, carvedMat);
-    petal.position.set(Math.cos(pa) * 0.064, 0.052, Math.sin(pa) * 0.064);
-    petal.rotation.y = -pa + Math.PI * 0.5;
-    petal.rotation.x = 0.48;
-    petal.scale.setScalar(0.65);
+  // 2. Turned 24-segment waisted basalt lotus drum (y = 0.044..0.108)
+  const drum = new THREE.Mesh(geos.bollardDrumGeo, basaltMat);
+  drum.position.y = 0.044;
+  bollard.add(drum);
+
+  // 3. Double ring of 3D cupped sculpted lotus petals (10 outer sandstone + 8 inner granite petals)
+  for (let p = 0; p < 10; p++) {
+    const pa = (p / 10) * Math.PI * 2;
+    const petal = new THREE.Mesh(geos.cuppedLotusPetalGeo, p % 2 === 0 ? carvedMat : graniteMat);
+    petal.rotation.order = 'YXZ';
+    petal.rotation.y = Math.PI * 0.5 - pa;
+    petal.rotation.x = 0.50;
+    petal.scale.setScalar(0.68);
+    petal.position.set(Math.cos(pa) * 0.072, 0.068, Math.sin(pa) * 0.072);
     bollard.add(petal);
   }
+  for (let p = 0; p < 8; p++) {
+    const pa = ((p + 0.5) / 8) * Math.PI * 2;
+    const petal = new THREE.Mesh(geos.cuppedLotusPetalGeo, carvedMat);
+    petal.rotation.order = 'YXZ';
+    petal.rotation.y = Math.PI * 0.5 - pa;
+    petal.rotation.x = 0.34;
+    petal.scale.setScalar(0.56);
+    petal.position.set(Math.cos(pa) * 0.062, 0.092, Math.sin(pa) * 0.062);
+    bollard.add(petal);
+  }
+
+  // 4. Aged-bronze astragal belt studded with 8 carved pearl beads
+  const belt = new THREE.Mesh(new THREE.TorusGeometry(0.074, 0.0085, 8, 20), bronzeMat);
+  belt.rotation.x = Math.PI * 0.5;
+  belt.position.y = 0.116;
+  bollard.add(belt);
+
+  for (let b = 0; b < 8; b++) {
+    const ba = (b / 8) * Math.PI * 2;
+    const pearl = new THREE.Mesh(new THREE.SphereGeometry(0.0082, 8, 6), graniteMat);
+    pearl.position.set(Math.cos(ba) * 0.081, 0.116, Math.sin(ba) * 0.081);
+    bollard.add(pearl);
+  }
+
+  // 5. Turned Poorna-Kalash urn body, bronze belly ring & multi-tiered lotus-bud finial
+  const kalash = new THREE.Mesh(geos.bollardKalashGeo, carvedMat);
+  kalash.position.y = 0.118;
+  const bellyBand = new THREE.Mesh(new THREE.TorusGeometry(0.077, 0.0065, 8, 20), bronzeMat);
+  bellyBand.rotation.x = Math.PI * 0.5;
+  bellyBand.position.y = 0.158;
+  const neckCollar = new THREE.Mesh(new THREE.TorusGeometry(0.039, 0.0062, 6, 16), graniteMat);
+  neckCollar.rotation.x = Math.PI * 0.5;
+  neckCollar.position.y = 0.212;
+  const budFinial = new THREE.Mesh(geos.bollardFinialGeo, graniteMat);
+  budFinial.position.y = 0.222;
+  bollard.add(kalash, bellyBand, neckCollar, budFinial);
 
   return bollard;
 }
@@ -848,10 +1498,10 @@ export function buildDetailedShikharaShrine(mats: PashupatinathPbrMaterials): TH
     shikhara.add(m);
   }
 
-  // 4 Sculpted 8-petal Padma Lotus Corner Bollards seated cleanly on Upapitha corner ledge (ZERO Khura clipping!)
+  // 4 Sculpted 18-petal Padma Lotus & Poorna-Kalash Corner Bollards seated cleanly on Upapitha corner ledge (ZERO Khura clipping!)
   for (const cx of [-1.985, 1.985]) {
     for (const cz of [-1.985, 1.985]) {
-      const bollard = buildCornerLotusBollard(carvedMat, graniteMat, basaltMat, geos);
+      const bollard = buildCornerLotusBollard(carvedMat, graniteMat, basaltMat, bronzeMat, geos);
       bollard.position.set(cx, 0.16, cz);
       shikhara.add(bollard);
     }
@@ -1043,13 +1693,54 @@ export function buildDetailedShikharaShrine(mats: PashupatinathPbrMaterials): TH
     }
     portal.add(outerArch, innerArch, tympanumBack, tympMandala, tympJewel, chepuApex, chepuHornL, chepuHornR, apexFinial);
 
-    // Front doorway threshold brass Sukunda/Diyo offering lamp (dir === 0 -> +Z courtyard side)
+    // Front doorway threshold Sculpted Brass Padma Diyo Offering Chalice with Living Sacred Jyoti Fire (dir === 0 -> +Z courtyard side)
     if (dir === 0) {
-      const diyoStand = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.058, 0.032, 10), bronzeMat);
-      diyoStand.position.set(0, 0.736, 1.375);
-      const diyoCup = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.036, 0.028, 12), goldMat);
-      diyoCup.position.set(0, 0.766, 1.375);
-      portal.add(diyoStand, diyoCup);
+      const diyoGroup = new THREE.Group();
+      diyoGroup.name = 'ThresholdPadmaDiyoLamp';
+      diyoGroup.position.set(0, 0.72, 1.375);
+
+      const chalice = new THREE.Mesh(geos.diyoChaliceGeo, goldMat);
+      chalice.castShadow = true;
+
+      // Turned bronze pedestal collar + beaded rim ring
+      const waistCollar = new THREE.Mesh(new THREE.TorusGeometry(0.025, 0.0055, 8, 20), bronzeMat);
+      waistCollar.rotation.x = Math.PI * 0.5;
+      waistCollar.position.y = 0.036;
+
+      const lipRing = new THREE.Mesh(new THREE.TorusGeometry(0.074, 0.0045, 8, 24), bronzeMat);
+      lipRing.rotation.x = Math.PI * 0.5;
+      lipRing.position.y = 0.081;
+
+      // 8 sculpted bronze lotus petals cradling the exterior underside of the golden ghee bowl
+      for (let p = 0; p < 8; p++) {
+        const pa = (p / 8) * Math.PI * 2;
+        const bPetal = new THREE.Mesh(geos.cuppedLotusPetalGeo, bronzeMat);
+        bPetal.rotation.order = 'YXZ';
+        bPetal.rotation.y = Math.PI * 0.5 - pa;
+        bPetal.rotation.x = 0.94;
+        bPetal.scale.setScalar(0.30);
+        bPetal.position.set(Math.cos(pa) * 0.038, 0.045, Math.sin(pa) * 0.038);
+        diyoGroup.add(bPetal);
+      }
+
+      // Concave molten ghee pool + brass wick holder ring + braided cotton wick + glowing ember + animated FBM sacred fire
+      const fireRig = createRealisticDiyoFireRig({
+        flameRadius: 0.028,
+        flameHeight: 0.118,
+        includeGheeBowlRadius: 0.064,
+        includeWick: true,
+        haloScale: 0.92,
+        wickLeanZ: 0.04,
+      });
+      fireRig.position.y = 0.072;
+
+      const wickRing = new THREE.Mesh(new THREE.TorusGeometry(0.015, 0.0028, 6, 14), bronzeMat);
+      wickRing.rotation.x = Math.PI * 0.5;
+      wickRing.position.y = 0.074;
+
+      diyoGroup.add(chalice, waistCollar, lipRing, wickRing, fireRig);
+      portal.add(diyoGroup);
+      shikhara.userData.thresholdDiyoLocalPos = new THREE.Vector3(0, 0.86, 1.375);
     }
 
     shikhara.add(portal);

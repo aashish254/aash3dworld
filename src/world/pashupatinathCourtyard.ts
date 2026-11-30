@@ -10,6 +10,13 @@ import {
 import { PashupatinathPbrMaterials } from './pashupatinathTextures';
 import { buildDetailedDhungeDhara } from './pashupatinathDhungeDhara';
 import { buildDetailedShikharaShrine } from './pashupatinathShikhara';
+import { buildDetailedTrishulMonument } from './pashupatinathTrishul';
+import {
+  buildDetailedCourtyardPigeons,
+  buildDetailedGheeLampRack,
+  buildDetailedGhantaPavilion,
+  updateCourtyardPigeons,
+} from './pashupatinathCourtyardCraft';
 
 export interface PashupatinathCourtyardBuild {
   group: THREE.Group;
@@ -21,63 +28,10 @@ export interface PashupatinathCourtyardBuild {
   toggleGheeLampRack: (idx: number) => boolean;
 }
 
-function buildCourtyardBell(bronzeMat: THREE.Material, ropeMat: THREE.Material): THREE.Group {
-  const bellGroup = new THREE.Group();
-  bellGroup.userData.noMerge = true;
-  bellGroup.userData.nonCollidable = true;
-
-  const swingPivot = new THREE.Group();
-  swingPivot.userData.noMerge = true;
-  bellGroup.userData.bellSwingPivot = swingPivot;
-
-  const bracket = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.28, 8), bronzeMat);
-  bracket.position.y = -0.14;
-  swingPivot.add(bracket);
-
-  // Inner cavity top->bottom (-radial inward normals), chamfered lip, then outer shell bottom->top (+radial outward normals)
-  const bellProfile = [
-    new THREE.Vector2(0.0, -0.14),
-    new THREE.Vector2(0.14, -0.18),
-    new THREE.Vector2(0.23, -0.56),
-    new THREE.Vector2(0.38, -0.825),
-    new THREE.Vector2(0.395, -0.845),
-    new THREE.Vector2(0.445, -0.845),
-    new THREE.Vector2(0.46, -0.825),
-    new THREE.Vector2(0.42, -0.78),
-    new THREE.Vector2(0.28, -0.58),
-    new THREE.Vector2(0.22, -0.24),
-    new THREE.Vector2(0.14, -0.05),
-    new THREE.Vector2(0.0, 0.0),
-  ];
-  const bellGeo = new THREE.LatheGeometry(bellProfile, 20);
-  bellGeo.computeVertexNormals();
-  const bellBody = new THREE.Mesh(bellGeo, bronzeMat);
-  bellBody.position.y = -0.22;
-  bellBody.castShadow = true;
-  swingPivot.add(bellBody);
-
-  const clapperPivot = new THREE.Group();
-  clapperPivot.position.y = -0.35;
-  clapperPivot.userData.noMerge = true;
-  bellGroup.userData.bellClapperPivot = clapperPivot;
-
-  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.72, 8), bronzeMat);
-  rod.position.y = -0.36;
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), bronzeMat);
-  ball.position.y = -0.74;
-  const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.55, 6), ropeMat);
-  rope.position.y = -1.04;
-  clapperPivot.add(rod, ball, rope);
-  swingPivot.add(clapperPivot);
-
-  bellGroup.add(swingPivot);
-  return bellGroup;
-}
-
 /**
  * Builds Pashupati Chowk (Courtyard) stone flagstones, Golden Nandi Bull & Deepstambha pillars,
- * colossal 7.5m Golden Trishul & Damaru, Vasuki Nath 2-tier Pagoda, 8 stone Shikhara shrines,
- * Ghanta Bell Pavilion, 2 interactive ghee-lamp racks, Rudraksha & Bel Chautaras,
+ * colossal 8.4m Golden Trishul & Damaru, Vasuki Nath 2-tier Pagoda, 8 stone Shikhara shrines,
+ * carved Ghanta Bell Pavilion, 2 interactive Pancha-Diyo ghee-lamp racks, Rudraksha & Bel Chautaras,
  * sunken Dhunge Dhara Makara spout basin, and living courtyard pigeons & monkeys.
  */
 export function buildPashupatinathCourtyard(
@@ -90,13 +44,6 @@ export function buildPashupatinathCourtyard(
   const templeBells: THREE.Group[] = [];
 
   const diyoFlameMat = new THREE.MeshBasicMaterial({ color: 0xffd275 });
-  const diyoHaloMat = new THREE.MeshBasicMaterial({
-    color: 0xff9b38,
-    transparent: true,
-    opacity: 0.42,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-  });
 
   // =========================================================================
   // 1. COURTYARD GRANITE FLAGSTONES, WESTERN PLAZA & NORTH GATE APRON
@@ -313,52 +260,12 @@ export function buildPashupatinathCourtyard(
   group.add(nandiHitTarget);
 
   // =========================================================================
-  // 3. COLOSSAL 7.5m GOLDEN TRISHUL & DAMARU MONUMENT (local -27.0, -14.5)
+  // 3. COLOSSAL 8.4m GOLDEN TRISHUL & DAMARU MONUMENT (local -27.0, -14.5)
   // =========================================================================
-  const trishulGroup = new THREE.Group();
-  trishulGroup.position.set(-27.0, c.courtyardY, -14.5);
-  const tBase1 = new THREE.Mesh(new THREE.CylinderGeometry(1.85, 2.05, 0.65, 12), mats.granitePlinthMat);
-  tBase1.position.y = 0.325;
-  tBase1.castShadow = true;
-  const tBase2 = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.45, 0.55, 12), mats.dachiAppaBrickMat);
-  tBase2.position.y = 0.925;
-  const tShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 6.2, 12), mats.gildedTrimMat);
-  tShaft.position.y = 4.25;
-  tShaft.castShadow = true;
-  const tSpear = new THREE.Mesh(new THREE.ConeGeometry(0.24, 1.15, 8), mats.gildedCopperRoofMat);
-  tSpear.position.y = 7.42;
-  trishulGroup.add(tBase1, tBase2, tShaft, tSpear);
-
-  for (const sx of [-1, 1]) {
-    const prongCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, 6.1, 0),
-      new THREE.Vector3(sx * 0.72, 6.22, 0),
-      new THREE.Vector3(sx * 0.95, 6.95, 0),
-      new THREE.Vector3(sx * 0.78, 7.52, 0),
-    ]);
-    const prong = new THREE.Mesh(new THREE.TubeGeometry(prongCurve, 12, 0.085, 8, false), mats.gildedTrimMat);
-    prong.castShadow = true;
-    trishulGroup.add(prong);
-  }
-  // Hourglass Damaru drum
-  const damaruTop = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.42, 12), mats.agedBronzeMat);
-  damaruTop.position.set(0.25, 5.75, 0);
-  damaruTop.rotation.x = Math.PI;
-  const damaruBot = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.42, 12), mats.agedBronzeMat);
-  damaruBot.position.set(0.25, 5.33, 0);
-  trishulGroup.add(damaruTop, damaruBot);
-
-  // Flowing Crimson Sacred Cloth Ribbons
-  const trishulRibbons: THREE.Mesh[] = [];
-  for (let r = 0; r < 2; r++) {
-    const rib = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.85, 0.02), mats.crimsonClothMat);
-    rib.position.set(-0.18 + r * 0.36, 4.95, 0.16);
-    rib.userData.noMerge = true;
-    rib.userData.nonCollidable = true;
-    trishulGroup.add(rib);
-    trishulRibbons.push(rib);
-  }
-  group.add(trishulGroup);
+  const trishulBuilt = buildDetailedTrishulMonument(mats);
+  trishulBuilt.group.position.set(-27.0, c.courtyardY, -14.5);
+  beaconLights.push(...trishulBuilt.beaconLights);
+  group.add(trishulBuilt.group);
 
   // =========================================================================
   // 4. NE 2-TIER VASUKI NATH PAGODA SHRINE (local +24, -24)
@@ -406,100 +313,47 @@ export function buildPashupatinathCourtyard(
     // Orient ceremonial Sopan stairway & Diyo offering bowl inward toward the Main Temple
     shikhara.rotation.y = sz < 0 ? 0 : Math.PI;
     group.add(shikhara);
+
+    const localDiyo = shikhara.userData.thresholdDiyoLocalPos as THREE.Vector3 | undefined;
+    if (localDiyo) {
+      const worldOff = localDiyo
+        .clone()
+        .multiplyScalar(sc)
+        .applyAxisAngle(new THREE.Vector3(0, 1, 0), shikhara.rotation.y);
+      const diyoLight = new THREE.PointLight(0xffa43c, 1.35, 6.5, 1.8);
+      diyoLight.position.set(sx + worldOff.x, c.courtyardY + worldOff.y, sz + worldOff.z);
+      diyoLight.userData.warmFlicker = true;
+      diyoLight.userData.flickerAmp = 0.09;
+      diyoLight.userData.intensityScale = 0.72;
+      group.add(diyoLight);
+      beaconLights.push(diyoLight);
+    }
   }
 
   // =========================================================================
   // 6. CARVED TIMBER GHANTA BELL PAVILION (local -25.0, +14.0)
   // =========================================================================
-  const ghantaGroup = new THREE.Group();
-  ghantaGroup.position.set(-25.0, c.courtyardY, 14.0);
-  const gPad = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.14, 5.2), mats.granitePlinthMat);
-  gPad.position.y = 0.07;
-  gPad.receiveShadow = true;
-  ghantaGroup.add(gPad);
-
-  for (const bx of [-2.1, 2.1]) {
-    for (const bz of [-2.1, 2.1]) {
-      const colBase = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.38, 0.54), mats.granitePlinthMat);
-      colBase.position.set(bx, 0.25, bz);
-      const colPost = new THREE.Mesh(new THREE.BoxGeometry(0.3, 3.35, 0.3), mats.carvedSalWoodMat);
-      colPost.position.set(bx, 2.08, bz);
-      colPost.castShadow = true;
-      ghantaGroup.add(colBase, colPost);
-    }
-  }
-  const gBeam = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.34, 4.8), mats.carvedSalWoodMat);
-  gBeam.position.y = 3.85;
-  const gRoof = new THREE.Mesh(new THREE.ConeGeometry(4.2, 1.55, 4), mats.jhingatiTileMat);
-  gRoof.rotation.y = Math.PI * 0.25;
-  gRoof.position.y = 4.78;
-  gRoof.castShadow = true;
-  const gFinial = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.85, 10), mats.gildedTrimMat);
-  gFinial.position.y = 5.88;
-  ghantaGroup.add(gBeam, gRoof, gFinial);
-
-  const ghantaBell = buildCourtyardBell(mats.agedBronzeMat, mats.crimsonClothMat);
-  ghantaBell.position.set(0, 3.65, 0);
-  ghantaBell.scale.setScalar(1.38);
-  ghantaGroup.add(ghantaBell);
-  templeBells.push(ghantaBell);
-  group.add(ghantaGroup);
+  const ghantaBuilt = buildDetailedGhantaPavilion(mats);
+  ghantaBuilt.group.position.set(-25.0, c.courtyardY, 14.0);
+  templeBells.push(ghantaBuilt.bell);
+  group.add(ghantaBuilt.group);
 
   // =========================================================================
-  // 7. 2 INTERACTIVE TIERED BRASS GHEE-LAMP RACKS (local -15.5, ±6.8)
+  // 7. 2 INTERACTIVE TIERED BRASS PANCHA-DIYO GHEE-LAMP RACKS (local -15.5, ±6.8)
   // =========================================================================
   const gheeLampHitTargets: THREE.Mesh[] = [];
   const rackStates: Array<{
     lit: boolean;
-    flames: THREE.Mesh[];
-    halos: THREE.Mesh[];
+    flames: THREE.Object3D[];
     light: THREE.PointLight;
   }> = [];
 
   PASHUPATI_INTERACTIVE_SPOTS.gheeLampRacks.forEach((rackSpec, rackIdx) => {
     const rackLx = rackSpec.x - c.centerX;
     const rackLz = rackSpec.z - c.centerZ;
-    const rack = new THREE.Group();
-    rack.position.set(rackLx, c.courtyardY, rackLz);
-
-    const rPlinth = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.32, 1.05), mats.granitePlinthMat);
-    rPlinth.position.y = 0.16;
-    rPlinth.castShadow = true;
-    rack.add(rPlinth);
-
-    for (const sx of [-0.82, 0.82]) {
-      const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 1.55, 8), mats.gildedTrimMat);
-      stand.position.set(sx, 1.08, 0);
-      rack.add(stand);
-    }
-
-    const flames: THREE.Mesh[] = [];
-    const halos: THREE.Mesh[] = [];
-    for (const tierY of [0.95, 1.48]) {
-      const tray = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.08, 0.42), mats.gildedTrimMat);
-      tray.position.y = tierY;
-      rack.add(tray);
-
-      for (let w = -2; w <= 2; w++) {
-        const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.055, 0.07, 8), mats.agedBronzeMat);
-        cup.position.set(w * 0.34, tierY + 0.07, 0);
-        rack.add(cup);
-
-        const fl = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.14, 6), diyoFlameMat);
-        fl.position.set(w * 0.34, tierY + 0.16, 0);
-        fl.visible = false;
-        fl.userData.noMerge = true;
-        fl.userData.nonCollidable = true;
-        const hl = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), diyoHaloMat);
-        hl.position.copy(fl.position);
-        hl.visible = false;
-        hl.userData.noMerge = true;
-        hl.userData.nonCollidable = true;
-        rack.add(fl, hl);
-        flames.push(fl);
-        halos.push(hl);
-      }
-    }
+    const rackBuilt = buildDetailedGheeLampRack(mats, rackIdx);
+    rackBuilt.group.position.set(rackLx, c.courtyardY, rackLz);
+    group.add(rackBuilt.group);
 
     const rackLight = new THREE.PointLight(0xffaa44, 0, 12, 1.7);
     rackLight.position.set(rackLx, c.courtyardY + 1.65, rackLz);
@@ -520,8 +374,7 @@ export function buildPashupatinathCourtyard(
     group.add(hitTarget);
     gheeLampHitTargets.push(hitTarget);
 
-    rackStates.push({ lit: false, flames, halos, light: rackLight });
-    group.add(rack);
+    rackStates.push({ lit: false, flames: rackBuilt.flames, light: rackLight });
   });
 
   const toggleGheeLampRack = (idx: number): boolean => {
@@ -529,7 +382,6 @@ export function buildPashupatinathCourtyard(
     if (!st) return false;
     st.lit = !st.lit;
     for (const fl of st.flames) fl.visible = st.lit;
-    for (const hl of st.halos) hl.visible = st.lit;
     st.light.userData.intensityScale = st.lit ? 2.1 : 0;
     return st.lit;
   };
@@ -590,57 +442,11 @@ export function buildPashupatinathCourtyard(
   group.add(dharaBuilt.group);
 
   // =========================================================================
-  // 9. ANIMATED COURTYARD PIGEONS & TEMPLE MACAQUES
+  // 9. ANIMATED SCULPTED COURTYARD PIGEONS, DOVES & TEMPLE MACAQUES
   // =========================================================================
-  const pigeonFlockGroup = new THREE.Group();
-  pigeonFlockGroup.userData.noMerge = true;
-  pigeonFlockGroup.userData.nonCollidable = true;
-  const pigeonBodyMat = new THREE.MeshStandardMaterial({ color: 0x7b8694, roughness: 0.75 });
-  const pigeonWingMat = new THREE.MeshStandardMaterial({ color: 0x525d6c, roughness: 0.75 });
-
-  const pigeons: Array<{
-    root: THREE.Group;
-    leftWing: THREE.Mesh;
-    rightWing: THREE.Mesh;
-    mode: 'peck' | 'circle';
-    baseX: number;
-    baseZ: number;
-    phase: number;
-  }> = [];
-
-  const groundPigeonCoords: Array<[number, number]> = [
-    [-28, 8], [-27, 9.5], [-29, 7], [-31, 10], [-22, -6], [-21, -7.5],
-    [-14, 15], [-16, 17], [15, 22], [17, 21],
-  ];
-  groundPigeonCoords.forEach(([px, pz], idx) => {
-    const pg = new THREE.Group();
-    pg.position.set(px, c.courtyardY + 0.08, pz);
-    const body = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), pigeonBodyMat);
-    body.scale.set(1.35, 0.85, 0.85);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.065, 6, 6), pigeonBodyMat);
-    head.position.set(0.14, 0.09, 0);
-    const lw = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.02, 0.14), pigeonWingMat);
-    lw.position.set(-0.02, 0.04, 0.08);
-    const rw = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.02, 0.14), pigeonWingMat);
-    rw.position.set(-0.02, 0.04, -0.08);
-    pg.add(body, head, lw, rw);
-    pigeonFlockGroup.add(pg);
-    pigeons.push({ root: pg, leftWing: lw, rightWing: rw, mode: 'peck', baseX: px, baseZ: pz, phase: idx * 1.1 });
-  });
-
-  for (let idx = 0; idx < 6; idx++) {
-    const pg = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), pigeonBodyMat);
-    body.scale.set(1.4, 0.85, 0.85);
-    const lw = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.02, 0.22), pigeonWingMat);
-    lw.position.set(0, 0.04, 0.14);
-    const rw = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.02, 0.22), pigeonWingMat);
-    rw.position.set(0, 0.04, -0.14);
-    pg.add(body, lw, rw);
-    pigeonFlockGroup.add(pg);
-    pigeons.push({ root: pg, leftWing: lw, rightWing: rw, mode: 'circle', baseX: 0, baseZ: 0, phase: idx * 1.05 });
-  }
-  group.add(pigeonFlockGroup);
+  const pigeonBuilt = buildDetailedCourtyardPigeons(c.courtyardY);
+  const pigeons = pigeonBuilt.pigeons;
+  group.add(pigeonBuilt.group);
 
   // Temple Macaque Monkeys perched peacefully along eaves, Ghanta Pavilion & Chautara stone edges
   const monkeyMat = new THREE.MeshStandardMaterial({ color: 0x8b6245, roughness: 0.82 });
@@ -679,44 +485,17 @@ export function buildPashupatinathCourtyard(
     dharaBuilt.update(t);
     const wind = Math.max(0.3, env.windSpeed ?? 0.6);
 
-    for (let i = 0; i < trishulRibbons.length; i++) {
-      trishulRibbons[i].rotation.z = Math.sin(t * 2.8 + i) * 0.14 * wind;
-      trishulRibbons[i].rotation.x = Math.cos(t * 2.1 + i) * 0.1 * wind;
-    }
+    trishulBuilt.update(t, wind);
 
     for (const st of rackStates) {
       if (!st.lit) continue;
       for (let i = 0; i < st.flames.length; i++) {
-        const s = 0.88 + 0.18 * Math.sin(t * 9.2 + i * 1.3);
+        const s = 0.92 + 0.12 * Math.sin(t * 9.2 + i * 1.3);
         st.flames[i].scale.set(1, s, 1);
-        st.halos[i].scale.setScalar(0.92 + 0.14 * Math.cos(t * 7.4 + i));
       }
     }
 
-    for (const pg of pigeons) {
-      if (pg.mode === 'peck') {
-        const hop = Math.max(0, Math.sin(t * 3.8 + pg.phase));
-        pg.root.position.set(
-          pg.baseX + Math.sin(t * 0.6 + pg.phase) * 0.32,
-          c.courtyardY + 0.08 + hop * 0.04,
-          pg.baseZ + Math.cos(t * 0.5 + pg.phase) * 0.28,
-        );
-        pg.root.rotation.y = Math.sin(t * 0.8 + pg.phase) * 1.4;
-        pg.root.rotation.z = Math.sin(t * 6.5 + pg.phase) > 0.5 ? -0.32 : 0;
-      } else {
-        const ang = t * 0.48 + pg.phase;
-        const rad = 18.5 + Math.sin(t * 0.3 + pg.phase) * 2.5;
-        pg.root.position.set(
-          Math.cos(ang) * rad,
-          15.5 + Math.sin(t * 0.9 + pg.phase) * 1.2,
-          Math.sin(ang) * rad,
-        );
-        pg.root.rotation.y = -ang + Math.PI * 0.5;
-        const flap = Math.sin(t * 14.0 + pg.phase) * 0.65;
-        pg.leftWing.rotation.x = flap;
-        pg.rightWing.rotation.x = -flap;
-      }
-    }
+    updateCourtyardPigeons(pigeons, c.courtyardY, t);
 
     for (const mk of monkeys) {
       mk.head.rotation.y = Math.sin(t * 1.3 + mk.phase) * 0.45;

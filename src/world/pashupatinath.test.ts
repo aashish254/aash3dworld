@@ -24,7 +24,14 @@ import { createPashupatinathComplex } from './pashupatinathComplex';
 import { getPashupatinathMaterials } from './pashupatinathTextures';
 import { buildDetailedDhungeDhara } from './pashupatinathDhungeDhara';
 import { buildDetailedShikharaShrine } from './pashupatinathShikhara';
+import { buildDetailedTrishulMonument } from './pashupatinathTrishul';
 import { buildPashupatinathWestGate } from './pashupatinathWestGate';
+import {
+  buildDetailedCourtyardPigeons,
+  buildDetailedGheeLampRack,
+  buildDetailedGhantaPavilion,
+  updateCourtyardPigeons,
+} from './pashupatinathCourtyardCraft';
 
 test('Pashupatinath Temple Complex is relocated >= 160m from both Janaki Mandir and Lumbini', () => {
   const { toJanakiMeters, toLumbiniMeters } = getPashupatiSeparationMetrics(LANDMARKS);
@@ -529,12 +536,20 @@ test('8 Pashupatinath Stone Shikhara shrines align in mirror-symmetric colonnade
   let bollardCount = 0;
   let dvarapalaCount = 0;
   let makaraSpoutCount = 0;
+  let diyoLampCount = 0;
+  let diyoLampMeshCount = 0;
   const boxBounds: Array<{ min: THREE.Vector3; max: THREE.Vector3 }> = [];
   shrine.traverse((obj) => {
     if (obj.name === 'SimhaGuardianLion') simhaCount++;
     if (obj.name === 'CornerLotusBollard') bollardCount++;
     if (obj.name === 'DvarapalaGuardian') dvarapalaCount++;
     if (obj.name === 'CornerMakaraSpout') makaraSpoutCount++;
+    if (obj.name === 'ThresholdPadmaDiyoLamp') {
+      diyoLampCount++;
+      obj.traverse((child) => {
+        if (child instanceof THREE.Mesh) diyoLampMeshCount++;
+      });
+    }
     if (obj instanceof THREE.Mesh) {
       meshCount++;
       if (obj.geometry instanceof THREE.BoxGeometry) {
@@ -547,6 +562,9 @@ test('8 Pashupatinath Stone Shikhara shrines align in mirror-symmetric colonnade
   assert.equal(bollardCount, 4, 'Expected 4 non-clipping CornerLotusBollard plinth finials');
   assert.equal(dvarapalaCount, 8, 'Expected 8 sculpted Dvarapala doorway guardians (2 per cardinal portal)');
   assert.equal(makaraSpoutCount, 4, 'Expected 4 diagonal CornerMakaraSpout gargoyles');
+  assert.equal(diyoLampCount, 1, 'Expected 1 ThresholdPadmaDiyoLamp chalice on front doorway threshold');
+  assert.ok(diyoLampMeshCount >= 15, `Expected sculpted chalice + petals + fire rig meshes (>=15), got ${diyoLampMeshCount}`);
+  assert.ok(shrine.userData.thresholdDiyoLocalPos instanceof THREE.Vector3, 'Expected thresholdDiyoLocalPos Vector3');
   assert.ok(meshCount >= 280, `Expected ultra-high architectural & sculptural complexity (>=280 meshes), got ${meshCount}`);
 
   const eps = 1e-4;
@@ -574,6 +592,176 @@ test('8 Pashupatinath Stone Shikhara shrines align in mirror-symmetric colonnade
     }
   }
 });
+
+test('Colossal Golden Trishul & Damaru builds sculpted temple monument inside courtyard collision footprint', () => {
+  const textures = {} as unknown as ProceduralTextureSet;
+  const mats = getPashupatinathMaterials(textures);
+  const trishulBuilt = buildDetailedTrishulMonument(mats);
+  trishulBuilt.group.updateMatrixWorld(true);
+
+  assert.equal(trishulBuilt.group.name, 'PashupatiColossalTrishul');
+  const damaru = trishulBuilt.group.getObjectByName('TrishulDamaruDrum');
+  assert.ok(damaru, 'Expected TrishulDamaruDrum sub-group');
+
+  const bbox = new THREE.Box3().setFromObject(trishulBuilt.group);
+  const size = new THREE.Vector3();
+  bbox.getSize(size);
+  assert.ok(bbox.max.y >= 8.2, `Expected central spear apex >= 8.2m, got ${bbox.max.y.toFixed(2)}m`);
+  assert.ok(size.x <= 4.2, `Expected Trishul X span <= 4.2m (inside 2.05m collider), got ${size.x.toFixed(2)}m`);
+  assert.ok(size.z <= 4.2, `Expected Trishul Z span <= 4.2m (inside 2.05m collider), got ${size.z.toFixed(2)}m`);
+
+  let meshCount = 0;
+  let damaruMeshCount = 0;
+  const boxBounds: Array<{ min: THREE.Vector3; max: THREE.Vector3 }> = [];
+  trishulBuilt.group.traverse((obj) => {
+    if (obj instanceof THREE.Mesh) {
+      meshCount++;
+      if (obj.geometry instanceof THREE.BoxGeometry) {
+        const b = new THREE.Box3().setFromObject(obj);
+        boxBounds.push({ min: b.min, max: b.max });
+      }
+    }
+  });
+  damaru.traverse((obj) => {
+    if (obj instanceof THREE.Mesh) damaruMeshCount++;
+  });
+
+  assert.ok(meshCount >= 140, `Expected richly sculpted Trishul monument (>=140 meshes), got ${meshCount}`);
+  assert.ok(damaruMeshCount >= 25, `Expected laced Damaru with rim hoops, eyelets & strikers (>=25 meshes), got ${damaruMeshCount}`);
+  assert.ok(trishulBuilt.beaconLights.length >= 1, 'Expected altar Diyo beacon light');
+
+  // Exercise animated banners safely in Node
+  trishulBuilt.update(1.5, 1.2);
+
+  // Confirm zero coplanar BoxGeometry overlaps
+  const eps = 1e-4;
+  for (let i = 0; i < boxBounds.length; i++) {
+    for (let j = i + 1; j < boxBounds.length; j++) {
+      const a = boxBounds[i];
+      const b = boxBounds[j];
+      const overlapX = Math.min(a.max.x, b.max.x) - Math.max(a.min.x, b.min.x);
+      const overlapZ = Math.min(a.max.z, b.max.z) - Math.max(a.min.z, b.min.z);
+      const overlapY = Math.min(a.max.y, b.max.y) - Math.max(a.min.y, b.min.y);
+      if (overlapX > 0.01 && overlapZ > 0.01 && overlapY > 0.01) {
+        assert.ok(
+          Math.abs(a.max.y - b.max.y) > eps,
+          `Detected coplanar top Z-fighting boxes in Trishul at y=${a.max.y.toFixed(3)}`,
+        );
+      }
+    }
+  }
+
+  // Confirm mounted inside full complex
+  const complex = createPashupatinathComplex(textures);
+  const mounted = complex.group.getObjectByName('PashupatiColossalTrishul');
+  assert.ok(mounted, 'PashupatiColossalTrishul must be mounted in Pashupatinath complex');
+});
+
+test('Ghanta Bell Pavilion, Pancha-Diyo Ghee-Lamp Racks & Courtyard Pigeons have rich detail, zero Z-fighting & zero ground sinking', () => {
+  const textures = {} as unknown as ProceduralTextureSet;
+  const mats = getPashupatinathMaterials(textures);
+  const c = PASHUPATI_COMPLEX;
+
+  // 1. Ghanta Bell Pavilion
+  const ghantaBuilt = buildDetailedGhantaPavilion(mats);
+  ghantaBuilt.group.updateMatrixWorld(true);
+  assert.equal(ghantaBuilt.group.name, 'PashupatiGhantaPavilion');
+  assert.ok(ghantaBuilt.bell.userData.bellSwingPivot, 'Expected bellSwingPivot on Maha-Ghanta');
+  assert.ok(ghantaBuilt.bell.userData.bellClapperPivot, 'Expected bellClapperPivot on Maha-Ghanta');
+
+  const gBox = new THREE.Box3().setFromObject(ghantaBuilt.group);
+  assert.ok(gBox.max.y >= 7.2, `Expected Ghanta Gajur apex >= 7.2m, got ${gBox.max.y.toFixed(2)}m`);
+
+  let ghantaMeshes = 0;
+  let ghantaKinkiniCount = 0;
+  const ghantaBoxes: Array<{ min: THREE.Vector3; max: THREE.Vector3 }> = [];
+  ghantaBuilt.group.traverse((obj) => {
+    if (obj instanceof THREE.InstancedMesh) {
+      ghantaKinkiniCount += obj.count;
+    } else if (obj instanceof THREE.Mesh) {
+      ghantaMeshes++;
+      if (obj.geometry instanceof THREE.BoxGeometry) {
+        ghantaBoxes.push({ min: new THREE.Box3().setFromObject(obj).min, max: new THREE.Box3().setFromObject(obj).max });
+      }
+    }
+  });
+  assert.ok(ghantaMeshes >= 120, `Expected richly carved Ghanta Pavilion (>=120 meshes), got ${ghantaMeshes}`);
+  assert.equal(ghantaKinkiniCount, 24, 'Expected 24 hanging Kinkini roof bells on Ghanta Pavilion');
+
+  // 2. Pancha-Diyo Ghee-Lamp Rack
+  const rackBuilt = buildDetailedGheeLampRack(mats, 0);
+  rackBuilt.group.updateMatrixWorld(true);
+  assert.equal(rackBuilt.flames.length, 10, 'Expected 10 sculpted Diyo fire rigs on Ghee-Lamp Rack');
+  for (const fl of rackBuilt.flames) {
+    assert.equal(fl.visible, false, 'Main rack flames start unlit until player lights them');
+  }
+  const rBox = new THREE.Box3().setFromObject(rackBuilt.group);
+  const rSize = new THREE.Vector3();
+  rBox.getSize(rSize);
+  assert.ok(rSize.x <= 2.35, `Expected Ghee-Lamp Rack X width <= 2.35m, got ${rSize.x.toFixed(2)}m`);
+  assert.ok(rSize.z <= 1.35, `Expected Ghee-Lamp Rack Z depth <= 1.35m, got ${rSize.z.toFixed(2)}m`);
+  assert.ok(rBox.max.y >= 2.2, `Expected Torana crest height >= 2.2m, got ${rBox.max.y.toFixed(2)}m`);
+
+  let rackMeshes = 0;
+  const rackBoxes: Array<{ min: THREE.Vector3; max: THREE.Vector3 }> = [];
+  rackBuilt.group.traverse((obj) => {
+    if (obj instanceof THREE.Mesh) {
+      rackMeshes++;
+      if (obj.geometry instanceof THREE.BoxGeometry) {
+        rackBoxes.push({ min: new THREE.Box3().setFromObject(obj).min, max: new THREE.Box3().setFromObject(obj).max });
+      }
+    }
+  });
+  assert.ok(rackMeshes >= 110, `Expected richly detailed Ghee-Lamp Rack (>=110 meshes), got ${rackMeshes}`);
+
+  // Confirm zero coplanar horizontal BoxGeometry overlaps in both structures
+  const eps = 1e-4;
+  for (const boxList of [ghantaBoxes, rackBoxes]) {
+    for (let i = 0; i < boxList.length; i++) {
+      for (let j = i + 1; j < boxList.length; j++) {
+        const a = boxList[i];
+        const b = boxList[j];
+        const overlapX = Math.min(a.max.x, b.max.x) - Math.max(a.min.x, b.min.x);
+        const overlapZ = Math.min(a.max.z, b.max.z) - Math.max(a.min.z, b.min.z);
+        const overlapY = Math.min(a.max.y, b.max.y) - Math.max(a.min.y, b.min.y);
+        if (overlapX > 0.01 && overlapZ > 0.01 && overlapY > 0.01) {
+          assert.ok(
+            Math.abs(a.max.y - b.max.y) > eps,
+            `Detected coplanar top Z-fighting boxes at y=${a.max.y.toFixed(3)}`,
+          );
+        }
+      }
+    }
+  }
+
+  // 3. Courtyard Pigeons & Doves: sculpted multi-part birds & zero ground sinking during pecking
+  const flockBuilt = buildDetailedCourtyardPigeons(c.courtyardY);
+  const groundedPigeons = flockBuilt.pigeons.filter((p) => p.mode === 'peck');
+  const flyingPigeons = flockBuilt.pigeons.filter((p) => p.mode === 'circle');
+  assert.equal(groundedPigeons.length, 10, 'Expected 10 grounded courtyard pigeons & doves');
+  assert.equal(flyingPigeons.length, 6, 'Expected 6 circling flying pigeons & doves');
+
+  for (const pg of flockBuilt.pigeons) {
+    let partCount = 0;
+    pg.root.traverse((obj) => {
+      if (obj instanceof THREE.Mesh) partCount++;
+    });
+    assert.ok(partCount >= 12, `Expected multi-part sculpted pigeon/dove (>=12 meshes), got ${partCount}`);
+  }
+
+  for (const t of [0, 0.35, 0.95, 1.75, 2.8, 4.4]) {
+    updateCourtyardPigeons(flockBuilt.pigeons, c.courtyardY, t);
+    flockBuilt.group.updateMatrixWorld(true);
+    for (let i = 0; i < groundedPigeons.length; i++) {
+      const pBox = new THREE.Box3().setFromObject(groundedPigeons[i].root);
+      assert.ok(
+        pBox.min.y >= c.courtyardY - 0.002,
+        `Ground pigeon #${i} sank below courtyardY=${c.courtyardY} at t=${t}: minY=${pBox.min.y.toFixed(4)}`,
+      );
+    }
+  }
+});
+
 
 
 
