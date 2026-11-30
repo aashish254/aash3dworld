@@ -1,5 +1,13 @@
 import * as THREE from 'three';
 import {
+  PigeonBehaviorState,
+  PigeonSpatialCooTrigger,
+  PigeonSpatialSoundEmitter,
+  PigeonSpatialWingFlapTrigger,
+  createPigeonBehaviorState,
+  stepPigeonBehavior,
+} from './pigeonBehavior';
+import {
   BirdFlightTrackSpec,
   getWorldTreeSpots,
   groundHeightAt,
@@ -18,6 +26,7 @@ export type BirdSpeciesKind =
 
 export interface BirdEnvironmentState {
   elapsed: number;
+  dt?: number;
   windX: number;
   windZ: number;
   windSpeed: number;
@@ -25,12 +34,30 @@ export interface BirdEnvironmentState {
   skyColorHex: string;
   lanternIntensity: number;
   weather: string;
+  playerX?: number;
+  playerY?: number;
+  playerZ?: number;
+  playerForwardX?: number;
+  playerForwardZ?: number;
+  isPlaying?: boolean;
+  onSpatialCoo?: (evt: PigeonSpatialCooTrigger) => void;
+  onSpatialWingFlap?: (evt: PigeonSpatialWingFlapTrigger) => void;
+  onProximityCoo?: (pan: number, distanceGain: number) => void;
+  onFlyAway?: (pan: number, flockSize: number) => void;
 }
 
 const _envSunColor = new THREE.Color();
 const _envSkyColor = new THREE.Color();
+const _birdPlayerLocal = new THREE.Vector3();
+const _birdWorldPos = new THREE.Vector3();
+const _perchFoldLeftQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.78, 1.38, -0.26, 'YXZ'));
+const _perchFoldRightQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.78, -1.38, 0.26, 'YXZ'));
+const _perchSpreadLeftQuat = new THREE.Quaternion();
+const _perchSpreadRightQuat = new THREE.Quaternion();
+const _perchEuler = new THREE.Euler();
 const _defaultBirdEnv: BirdEnvironmentState = {
   elapsed: 0,
+  dt: 0.016,
   windX: 0.45,
   windZ: 0.25,
   windSpeed: 0.52,
@@ -58,6 +85,8 @@ interface BirdInstanceController {
   flapFreq: number;
   baseYaw: number;
   phase: number;
+  perchBehavior?: PigeonBehaviorState;
+  spatialEmitter?: PigeonSpatialSoundEmitter;
 }
 
 interface BirdPlumageMaterials {
@@ -569,7 +598,8 @@ export function createJanakiCourtyardBirds({
   for (const spec of perchedSpecs) {
     const parts = buildBirdMesh(spec.species, spec.scale, true);
     // Sit feet cleanly on ledge surface (foot bottom = -0.091 * scale)
-    parts.root.position.set(spec.x, spec.y + 0.091 * spec.scale, spec.z);
+    const homeY = spec.y + 0.091 * spec.scale;
+    parts.root.position.set(spec.x, homeY, spec.z);
     parts.root.rotation.order = 'YXZ';
     parts.root.rotation.set(0.08, spec.yaw, 0);
     // Fold wings tightly backward & slightly downward against body flanks
@@ -581,12 +611,29 @@ export function createJanakiCourtyardBirds({
     parts.rightWingPivot.rotation.set(0.78, -1.38, 0.26);
     parts.tailMesh.rotation.x = -0.22;
 
+    const perchBehavior = createPigeonBehaviorState(spec.x, homeY, spec.z, spec.phase, spec.yaw);
+    perchBehavior.subState = 'pause';
+    perchBehavior.escapeHeight = 4.8 + (spec.phase % 2.2);
+    perchBehavior.escapeOrbitRadius = 7.5 + (spec.phase % 3.0);
+
+    const spatialEmitter = new PigeonSpatialSoundEmitter(
+      `janaki-perched-pigeon-${controllers.length}`,
+      spec.phase + 4.0,
+      spec.x,
+      homeY,
+      spec.z,
+    );
+    parts.root.userData.spatialSoundEmitter = spatialEmitter;
+    parts.root.userData.pigeonState = perchBehavior.pigeonState;
+
     controllers.push({
       ...parts,
       mode: 'perched',
       flapFreq: 18,
       baseYaw: spec.yaw,
       phase: spec.phase,
+      perchBehavior,
+      spatialEmitter,
     });
   }
 
@@ -594,7 +641,23 @@ export function createJanakiCourtyardBirds({
   const birdController = new THREE.Object3D();
   birdController.name = 'JanakiCourtyardBirdsController';
   birdController.userData.noMerge = true;
-  birdController.userData.onFlickerUpdate = (elapsed: number) => {
+
+  const updateJanakiBirds = (env: BirdEnvironmentState) => {
+    const elapsed = env.elapsed;
+    const dt = Math.max(0.008, Math.min(0.05, env.dt ?? 0.016));
+    const hasPlayer =
+      env.isPlaying !== false &&
+      typeof env.playerX === 'number' &&
+      typeof env.playerZ === 'number';
+    if (hasPlayer) {
+      _birdPlayerLocal.set(env.playerX!, env.playerY ?? 0, env.playerZ!);
+      birdsRoot.worldToLocal(_birdPlayerLocal);
+    }
+
+    let cooCandidate: { pan: number; gain: number } | null = null;
+    let flushCount = 0;
+    let flushPanSum = 0;
+
     for (let i = 0; i < controllers.length; i++) {
       const bird = controllers[i];
       if (bird.mode === 'flying' && bird.track) {
@@ -607,26 +670,113 @@ export function createJanakiCourtyardBirds({
         bird.rightWingPivot.rotation.set(0, 0, -s.wingFlapRad);
         bird.headPivot.rotation.set(-s.pitch * 0.55, 0, 0);
         bird.tailMesh.rotation.x = 0.08 + s.wingFlapRad * 0.12;
-      } else {
-        // Gentle perched head-look, pigeon bobbing, and occasional soft wing preen/flutter
-        const lookPhase = elapsed * 0.9 + bird.phase;
-        const headYaw = Math.sin(lookPhase) * 0.34 + Math.sin(lookPhase * 2.3) * 0.14;
-        const headPitch = 0.06 + Math.max(0, Math.sin(elapsed * 2.1 + bird.phase * 1.7)) * 0.14;
-        bird.headPivot.rotation.set(headPitch, headYaw, 0);
+      } else if (bird.perchBehavior) {
+        const b = bird.perchBehavior;
+        if (b.state === 'feeding' || b.state === 'alert') {
+          b.x = b.homeX;
+          b.z = b.homeZ;
+          b.subState = 'pause';
+        }
+        const res = stepPigeonBehavior(b, {
+          dt,
+          elapsed,
+          playerX: hasPlayer ? _birdPlayerLocal.x : undefined,
+          playerY: hasPlayer ? _birdPlayerLocal.y : undefined,
+          playerZ: hasPlayer ? _birdPlayerLocal.z : undefined,
+          playerForwardX: env.playerForwardX,
+          playerForwardZ: env.playerForwardZ,
+          isPlaying: env.isPlaying,
+          maxVerticalFlushDiff: 2.8,
+        });
 
-        const bodyTurn = Math.sin(elapsed * 0.28 + bird.phase) * 0.12;
-        bird.root.rotation.y = bird.baseYaw + bodyTurn;
+        bird.root.userData.pigeonState = b.pigeonState;
+        let emitterTriggeredCoo = false;
+        let emitterTriggeredFlap = false;
+        if (bird.spatialEmitter) {
+          _birdWorldPos.set(b.x, b.y, b.z);
+          birdsRoot.localToWorld(_birdWorldPos);
+          const emRes = bird.spatialEmitter.update({
+            dt,
+            elapsed,
+            pigeonState: b.pigeonState,
+            worldX: _birdWorldPos.x,
+            worldY: _birdWorldPos.y,
+            worldZ: _birdWorldPos.z,
+            distToPlayer: res.distToPlayer,
+            isNearby: res.isNearby,
+            isPlaying: env.isPlaying !== false,
+            pan: res.pan,
+            distanceGain: res.distanceGain,
+            callbacks: {
+              onCoo: env.onSpatialCoo,
+              onWingFlap: env.onSpatialWingFlap,
+            },
+          });
+          emitterTriggeredCoo = emRes.triggeredCoo;
+          emitterTriggeredFlap = emRes.triggeredWingFlap;
+        }
 
-        // Subtle occasional wing shuffle every ~9s while staying tucked neatly against flanks
-        const flutterCycle = ((elapsed * 0.11 + bird.phase * 0.43) % 1 + 1) % 1;
-        const flutter =
-          flutterCycle > 0.88
-            ? Math.sin((flutterCycle - 0.88) * 110) * 0.14
-            : 0;
-        bird.leftWingPivot.rotation.set(0.78, 1.38 - Math.abs(flutter) * 0.35, -0.26 + flutter);
-        bird.rightWingPivot.rotation.set(0.78, -1.38 + Math.abs(flutter) * 0.35, 0.26 - flutter);
+        if (res.triggeredCoo || emitterTriggeredCoo) cooCandidate = { pan: res.pan, gain: res.distanceGain };
+        if (res.triggeredFlyAway || emitterTriggeredFlap) {
+          flushCount++;
+          flushPanSum += res.pan;
+        }
+
+        if (b.pigeonState === 'frightened/flying') {
+          bird.root.position.set(b.x, b.y, b.z);
+          bird.root.rotation.order = 'YXZ';
+          bird.root.rotation.set(b.bodyPitch, b.yaw, b.bodyRoll);
+          bird.headPivot.rotation.set(b.headPitch, b.headYaw, 0);
+          bird.tailMesh.rotation.x = b.tailPitch;
+
+          _perchEuler.set(0, 0, b.wingFlapAngle, 'YXZ');
+          _perchSpreadLeftQuat.setFromEuler(_perchEuler);
+          _perchEuler.set(0, 0, -b.wingFlapAngle, 'YXZ');
+          _perchSpreadRightQuat.setFromEuler(_perchEuler);
+          bird.leftWingPivot.quaternion.copy(_perchFoldLeftQuat).slerp(_perchSpreadLeftQuat, b.wingSpread);
+          bird.rightWingPivot.quaternion.copy(_perchFoldRightQuat).slerp(_perchSpreadRightQuat, b.wingSpread);
+          const sx = THREE.MathUtils.lerp(0.76, 1.0, b.wingSpread);
+          const sz = THREE.MathUtils.lerp(0.88, 1.0, b.wingSpread);
+          bird.leftWingPivot.scale.set(sx, 1.0, sz);
+          bird.rightWingPivot.scale.set(sx, 1.0, sz);
+        } else {
+          bird.root.position.set(b.homeX, b.homeY, b.homeZ);
+          bird.root.rotation.order = 'YXZ';
+          bird.root.rotation.set(0.08, bird.baseYaw + Math.sin(elapsed * 0.28 + bird.phase) * 0.12, 0);
+
+          const lookPhase = elapsed * 0.9 + bird.phase;
+          const headYaw =
+            b.state === 'alert'
+              ? b.headYaw
+              : Math.sin(lookPhase) * 0.34 + Math.sin(lookPhase * 2.3) * 0.14;
+          const headPitch = 0.06 + Math.max(0, Math.sin(elapsed * 2.1 + bird.phase * 1.7)) * 0.14;
+          bird.headPivot.rotation.set(headPitch, headYaw, 0);
+          bird.tailMesh.rotation.x = -0.22;
+
+          const flutterCycle = ((elapsed * 0.11 + bird.phase * 0.43) % 1 + 1) % 1;
+          const flutter =
+            flutterCycle > 0.88
+              ? Math.sin((flutterCycle - 0.88) * 110) * 0.14
+              : 0;
+          bird.leftWingPivot.scale.set(0.76, 1.0, 0.88);
+          bird.rightWingPivot.scale.set(0.76, 1.0, 0.88);
+          bird.leftWingPivot.rotation.set(0.78, 1.38 - Math.abs(flutter) * 0.35, -0.26 + flutter);
+          bird.rightWingPivot.rotation.set(0.78, -1.38 + Math.abs(flutter) * 0.35, 0.26 - flutter);
+        }
       }
     }
+
+    if (flushCount > 0) {
+      env.onFlyAway?.(flushPanSum / flushCount, flushCount);
+    } else if (cooCandidate) {
+      env.onProximityCoo?.(cooCandidate.pan, cooCandidate.gain);
+    }
+  };
+
+  birdController.userData.onEnvironmentUpdate = updateJanakiBirds;
+  birdController.userData.onFlickerUpdate = (elapsed: number) => {
+    _defaultBirdEnv.elapsed = elapsed;
+    updateJanakiBirds(_defaultBirdEnv);
   };
 
   // Initialize Frame 0 pose immediately
@@ -718,6 +868,7 @@ export function createAmbientWorldBirds(): {
     leftWing: THREE.Group;
     rightWing: THREE.Group;
     tailMesh: THREE.Mesh;
+    species: BirdSpeciesKind;
     mode: 'flying' | 'perched';
     isHighSky: boolean;
     soaringRatio: number;
@@ -728,6 +879,8 @@ export function createAmbientWorldBirds(): {
     windSensitivity: number;
     formationSideOffset: number;
     formationBackOffset: number;
+    perchBehavior?: PigeonBehaviorState;
+    spatialEmitter?: PigeonSpatialSoundEmitter;
   }
 
   const birds: WorldBirdNode[] = [];
@@ -781,8 +934,13 @@ export function createAmbientWorldBirds(): {
     rightWing.add(new THREE.Mesh(useSoarWings ? rightSoarWingGeo : rightWingGeo, mats.wing));
 
     root.add(torso, headPivot, tailMesh, leftWing, rightWing);
+    let perchBehavior: PigeonBehaviorState | undefined;
+    let spatialEmitter: PigeonSpatialSoundEmitter | undefined;
     if (mode === 'perched') {
-      root.position.set(opts.x ?? 0, opts.y ?? 2, opts.z ?? 0);
+      const px = opts.x ?? 0;
+      const py = opts.y ?? 2;
+      const pz = opts.z ?? 0;
+      root.position.set(px, py, pz);
       root.rotation.order = 'YXZ';
       root.rotation.set(0.08, opts.yaw ?? 0, 0);
       leftWing.rotation.order = 'YXZ';
@@ -791,6 +949,21 @@ export function createAmbientWorldBirds(): {
       rightWing.scale.set(0.76, 1.0, 0.88);
       leftWing.rotation.set(0.78, 1.38, -0.26);
       rightWing.rotation.set(0.78, -1.38, 0.26);
+      if (species === 'white_dove' || species === 'blue_rock_pigeon' || species === 'ringneck_dove') {
+        perchBehavior = createPigeonBehaviorState(px, py, pz, opts.phase, opts.yaw ?? 0);
+        perchBehavior.subState = 'pause';
+        perchBehavior.escapeHeight = 5.5 + (opts.phase % 2.4);
+        perchBehavior.escapeOrbitRadius = 8.0 + (opts.phase % 3.5);
+        spatialEmitter = new PigeonSpatialSoundEmitter(
+          `world-perched-pigeon-${birds.length}`,
+          opts.phase + 11.0,
+          px,
+          py,
+          pz,
+        );
+        root.userData.spatialSoundEmitter = spatialEmitter;
+        root.userData.pigeonState = perchBehavior.pigeonState;
+      }
     }
     worldBirdsGroup.add(root);
     birds.push({
@@ -799,6 +972,7 @@ export function createAmbientWorldBirds(): {
       leftWing,
       rightWing,
       tailMesh,
+      species,
       mode,
       isHighSky: opts.isHighSky ?? false,
       soaringRatio: opts.soaringRatio ?? 0,
@@ -809,6 +983,8 @@ export function createAmbientWorldBirds(): {
       windSensitivity: opts.windSensitivity ?? (opts.isHighSky ? 1.35 : 0.75),
       formationSideOffset: opts.formationSideOffset ?? 0,
       formationBackOffset: opts.formationBackOffset ?? 0,
+      perchBehavior,
+      spatialEmitter,
     });
   };
 
@@ -1108,6 +1284,12 @@ export function createAmbientWorldBirds(): {
 
   const updateBirdsWithEnv = (env: BirdEnvironmentState) => {
     const { elapsed, windX, windZ, windSpeed, sunColorHex, skyColorHex, lanternIntensity, weather } = env;
+    const dt = Math.max(0.008, Math.min(0.05, env.dt ?? 0.016));
+    const hasPlayer =
+      env.isPlaying !== false &&
+      typeof env.playerX === 'number' &&
+      typeof env.playerZ === 'number';
+
     _envSunColor.set(sunColorHex);
     _envSkyColor.set(skyColorHex);
 
@@ -1130,6 +1312,10 @@ export function createAmbientWorldBirds(): {
     const windDirZ = windZ / windNorm;
     const windYaw = Math.atan2(windX, windZ);
     const gustPulse = Math.sin(elapsed * 0.62) * 0.35 + Math.cos(elapsed * 1.18) * 0.18;
+
+    let cooCandidate: { pan: number; gain: number } | null = null;
+    let flushCount = 0;
+    let flushPanSum = 0;
 
     for (let i = 0; i < birds.length; i++) {
       const b = birds[i];
@@ -1201,9 +1387,80 @@ export function createAmbientWorldBirds(): {
         b.headPivot.rotation.set(-s.pitch * 0.5, 0, 0);
         b.tailMesh.rotation.x = 0.08 + flapAngle * 0.12;
       } else {
-        // Perched birds face softly into strong breeze and keep wings tucked cleanly at sides
+        // Perched birds face softly into strong breeze and keep wings tucked cleanly at sides;
+        // perched pigeons & doves react to close player proximity by cooing and flying away!
         b.root.visible = !isRain;
         if (!b.root.visible) continue;
+
+        if (b.perchBehavior) {
+          const pb = b.perchBehavior;
+          if (pb.state === 'feeding' || pb.state === 'alert') {
+            pb.x = pb.homeX;
+            pb.z = pb.homeZ;
+            pb.subState = 'pause';
+          }
+          const res = stepPigeonBehavior(pb, {
+            dt,
+            elapsed,
+            playerX: hasPlayer ? env.playerX : undefined,
+            playerY: hasPlayer ? env.playerY : undefined,
+            playerZ: hasPlayer ? env.playerZ : undefined,
+            playerForwardX: env.playerForwardX,
+            playerForwardZ: env.playerForwardZ,
+            isPlaying: env.isPlaying,
+            maxVerticalFlushDiff: 3.4,
+          });
+          b.root.userData.pigeonState = pb.pigeonState;
+          let emitterTriggeredCoo = false;
+          let emitterTriggeredFlap = false;
+          if (b.spatialEmitter) {
+            const emRes = b.spatialEmitter.update({
+              dt,
+              elapsed,
+              pigeonState: pb.pigeonState,
+              worldX: pb.x,
+              worldY: pb.y,
+              worldZ: pb.z,
+              distToPlayer: res.distToPlayer,
+              isNearby: res.isNearby,
+              isPlaying: env.isPlaying !== false,
+              pan: res.pan,
+              distanceGain: res.distanceGain,
+              callbacks: {
+                onCoo: env.onSpatialCoo,
+                onWingFlap: env.onSpatialWingFlap,
+              },
+            });
+            emitterTriggeredCoo = emRes.triggeredCoo;
+            emitterTriggeredFlap = emRes.triggeredWingFlap;
+          }
+          if (res.triggeredCoo || emitterTriggeredCoo) cooCandidate = { pan: res.pan, gain: res.distanceGain };
+          if (res.triggeredFlyAway || emitterTriggeredFlap) {
+            flushCount++;
+            flushPanSum += res.pan;
+          }
+
+          if (pb.pigeonState === 'frightened/flying') {
+            b.root.position.set(pb.x, pb.y, pb.z);
+            b.root.rotation.order = 'YXZ';
+            b.root.rotation.set(pb.bodyPitch, pb.yaw, pb.bodyRoll);
+            b.headPivot.rotation.set(pb.headPitch, pb.headYaw, 0);
+            b.tailMesh.rotation.x = pb.tailPitch;
+
+            _perchEuler.set(0, 0, pb.wingFlapAngle, 'YXZ');
+            _perchSpreadLeftQuat.setFromEuler(_perchEuler);
+            _perchEuler.set(0, 0, -pb.wingFlapAngle, 'YXZ');
+            _perchSpreadRightQuat.setFromEuler(_perchEuler);
+            b.leftWing.quaternion.copy(_perchFoldLeftQuat).slerp(_perchSpreadLeftQuat, pb.wingSpread);
+            b.rightWing.quaternion.copy(_perchFoldRightQuat).slerp(_perchSpreadRightQuat, pb.wingSpread);
+            const sx = THREE.MathUtils.lerp(0.76, 1.0, pb.wingSpread);
+            const sz = THREE.MathUtils.lerp(0.88, 1.0, pb.wingSpread);
+            b.leftWing.scale.set(sx, 1.0, sz);
+            b.rightWing.scale.set(sx, 1.0, sz);
+            continue;
+          }
+          b.root.position.set(pb.homeX, pb.homeY, pb.homeZ);
+        }
 
         const windAgitation = 1 + Math.min(1.2, windSpeed * 0.45);
         const lookPhase = elapsed * 1.05 * windAgitation + b.phase;
@@ -1213,15 +1470,27 @@ export function createAmbientWorldBirds(): {
           0,
         );
         const windLean = Math.min(0.35, windSpeed * 0.14);
-        b.root.rotation.y =
+        b.root.rotation.order = 'YXZ';
+        b.root.rotation.set(
+          0.08,
           b.baseYaw * (1 - windLean) +
-          (windYaw + Math.PI) * windLean +
-          Math.sin(elapsed * 0.34 + b.phase) * 0.14;
+            (windYaw + Math.PI) * windLean +
+            Math.sin(elapsed * 0.34 + b.phase) * 0.14,
+          0,
+        );
         const flutterCycle = ((elapsed * 0.14 * windAgitation + b.phase * 0.51) % 1 + 1) % 1;
         const flutter = flutterCycle > 0.88 ? Math.sin((flutterCycle - 0.88) * 105) * 0.14 : 0;
+        b.leftWing.scale.set(0.76, 1.0, 0.88);
+        b.rightWing.scale.set(0.76, 1.0, 0.88);
         b.leftWing.rotation.set(0.78, 1.38 - Math.abs(flutter) * 0.35, -0.26 + flutter);
         b.rightWing.rotation.set(0.78, -1.38 + Math.abs(flutter) * 0.35, 0.26 - flutter);
       }
+    }
+
+    if (flushCount > 0) {
+      env.onFlyAway?.(flushPanSum / flushCount, flushCount);
+    } else if (cooCandidate) {
+      env.onProximityCoo?.(cooCandidate.pan, cooCandidate.gain);
     }
   };
 

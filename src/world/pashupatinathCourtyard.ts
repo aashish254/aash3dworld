@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { BirdEnvironmentState } from './janakiMandirBirds';
 import { updateSacredFlameTime } from './janakiMandirCraft';
 import { mergeStaticMeshesByMaterial } from './meshOptimization';
 import {
@@ -355,11 +356,11 @@ export function buildPashupatinathCourtyard(
     rackBuilt.group.position.set(rackLx, c.courtyardY, rackLz);
     group.add(rackBuilt.group);
 
-    const rackLight = new THREE.PointLight(0xffaa44, 0, 12, 1.7);
+    const rackLight = new THREE.PointLight(0xffaa44, 1.5, 12, 1.7);
     rackLight.position.set(rackLx, c.courtyardY + 1.65, rackLz);
     rackLight.userData.warmFlicker = true;
-    rackLight.userData.flickerAmp = 0.12;
-    rackLight.userData.intensityScale = 0;
+    rackLight.userData.flickerAmp = 0.14;
+    rackLight.userData.intensityScale = 2.1;
     group.add(rackLight);
     beaconLights.push(rackLight);
 
@@ -374,14 +375,20 @@ export function buildPashupatinathCourtyard(
     group.add(hitTarget);
     gheeLampHitTargets.push(hitTarget);
 
-    rackStates.push({ lit: false, flames: rackBuilt.flames, light: rackLight });
+    rackStates.push({ lit: true, flames: rackBuilt.flames, light: rackLight });
   });
 
   const toggleGheeLampRack = (idx: number): boolean => {
     const st = rackStates[idx];
     if (!st) return false;
     st.lit = !st.lit;
-    for (const fl of st.flames) fl.visible = st.lit;
+    for (const fl of st.flames) {
+      fl.visible = st.lit;
+      const unlitPair = fl.userData.unlitPair as THREE.Object3D | undefined;
+      if (unlitPair) {
+        unlitPair.visible = !st.lit;
+      }
+    }
     st.light.userData.intensityScale = st.lit ? 2.1 : 0;
     return st.lit;
   };
@@ -479,7 +486,7 @@ export function buildPashupatinathCourtyard(
   // Animator Driver for Courtyard (flames flicker, Trishul crimson ribbons, pigeons, monkeys)
   const animController = new THREE.Object3D();
   animController.userData.noMerge = true;
-  animController.userData.onEnvironmentUpdate = (env: { elapsed: number; windSpeed?: number }) => {
+  animController.userData.onEnvironmentUpdate = (env: BirdEnvironmentState) => {
     const t = env.elapsed;
     updateSacredFlameTime(t);
     dharaBuilt.update(t);
@@ -490,12 +497,32 @@ export function buildPashupatinathCourtyard(
     for (const st of rackStates) {
       if (!st.lit) continue;
       for (let i = 0; i < st.flames.length; i++) {
-        const s = 0.92 + 0.12 * Math.sin(t * 9.2 + i * 1.3);
-        st.flames[i].scale.set(1, s, 1);
+        const fl = st.flames[i];
+        const tongue = fl.children[fl.children.length - 1];
+        const s = 0.94 + 0.12 * Math.sin(t * 9.2 + i * 1.3);
+        if (tongue) {
+          tongue.scale.set(1, s, 1);
+        } else {
+          fl.scale.set(1, s, 1);
+        }
       }
     }
 
-    updateCourtyardPigeons(pigeons, c.courtyardY, t);
+    updateCourtyardPigeons(pigeons, c.courtyardY, t, {
+      dt: env.dt,
+      worldOriginX: c.centerX,
+      worldOriginZ: c.centerZ,
+      playerLocalX: typeof env.playerX === 'number' ? env.playerX - c.centerX : undefined,
+      playerY: env.playerY,
+      playerLocalZ: typeof env.playerZ === 'number' ? env.playerZ - c.centerZ : undefined,
+      playerForwardX: env.playerForwardX,
+      playerForwardZ: env.playerForwardZ,
+      isPlaying: env.isPlaying,
+      onSpatialCoo: env.onSpatialCoo,
+      onSpatialWingFlap: env.onSpatialWingFlap,
+      onProximityCoo: env.onProximityCoo,
+      onFlyAway: env.onFlyAway,
+    });
 
     for (const mk of monkeys) {
       mk.head.rotation.y = Math.sin(t * 1.3 + mk.phase) * 0.45;

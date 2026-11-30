@@ -14,6 +14,10 @@ import {
   computeLumbiniCricketSpatialState,
   computeLumbiniSpatialAudioState,
 } from './worldLogic';
+import type {
+  PigeonSpatialCooTrigger,
+  PigeonSpatialWingFlapTrigger,
+} from './pigeonBehavior';
 
 export interface SpatialListenerPose {
   x: number;
@@ -116,6 +120,14 @@ class SoundEngine {
   private lastApproachCueMotifName: string | null = null;
   private lastApproachCuePan = 0;
   private approachCueCount = 0;
+  private lastPigeonCooAtMs = 0;
+  private lastPigeonFlyAwayAtMs = 0;
+  private pigeonSpatialCooAtMs = new Map<string, number>();
+  private pigeonSpatialWingFlapAtMs = new Map<string, number>();
+  private pigeonSpatialCooCount = 0;
+  private pigeonSpatialWingFlapCount = 0;
+  private lastPigeonCooEmitterId: string | null = null;
+  private lastPigeonWingFlapEmitterId: string | null = null;
 
   public isEnabled(): boolean {
     return this.enabled;
@@ -1305,6 +1317,424 @@ class SoundEngine {
       osc.start(start);
       osc.stop(start + s.dur + 0.02);
     }
+  }
+
+  /**
+   * Realistic rolling rock-pigeon / courtyard dove coo when the traveler approaches nearby.
+   */
+  public playPigeonProximityCoo(pan = 0, distanceGain = 0.85): void {
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (now - this.lastPigeonCooAtMs < 1550) return;
+    this.lastPigeonCooAtMs = now;
+
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const t = ctx.currentTime;
+    const bus: AudioNode = this.birdBusGain ?? ctx.destination;
+    const panner = typeof ctx.createStereoPanner === 'function' ? ctx.createStereoPanner() : null;
+    if (panner) {
+      panner.pan.value = Math.max(-1, Math.min(1, pan));
+      panner.connect(bus);
+    }
+    const out: AudioNode = panner ?? bus;
+    const gainScale = Math.max(0.25, Math.min(1.15, distanceGain));
+
+    // Authentic 3-note pigeon throat coo ("coo-r-r-roo, coo, coo") with subtle trill modulation
+    const pitchBase = 325 + Math.random() * 48;
+    const syllables = [
+      { offset: 0.0, dur: 0.24, fStart: pitchBase * 0.94, fEnd: pitchBase * 1.06, trill: false },
+      { offset: 0.26, dur: 0.34, fStart: pitchBase * 1.08, fEnd: pitchBase * 0.84, trill: true },
+      { offset: 0.66, dur: 0.20, fStart: pitchBase * 0.98, fEnd: pitchBase * 0.88, trill: false },
+    ];
+
+    let lastOsc: OscillatorNode | null = null;
+    for (const s of syllables) {
+      const start = t + s.offset;
+      const osc = ctx.createOscillator();
+      const harm = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const harmGain = ctx.createGain();
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(s.fStart, start);
+      osc.frequency.exponentialRampToValueAtTime(s.fEnd, start + s.dur);
+
+      harm.type = 'triangle';
+      harm.frequency.setValueAtTime(s.fStart * 2.0, start);
+      harm.frequency.exponentialRampToValueAtTime(s.fEnd * 2.0, start + s.dur);
+
+      if (s.trill) {
+        const trillLfo = ctx.createOscillator();
+        const trillDepth = ctx.createGain();
+        trillLfo.type = 'sine';
+        trillLfo.frequency.value = 26;
+        trillDepth.gain.value = 18;
+        trillLfo.connect(trillDepth);
+        trillDepth.connect(osc.frequency);
+        trillLfo.start(start);
+        trillLfo.stop(start + s.dur + 0.02);
+      }
+
+      const peak = 0.026 * gainScale;
+      gain.gain.setValueAtTime(0.0004, start);
+      gain.gain.linearRampToValueAtTime(peak, start + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.0004, start + s.dur);
+
+      harmGain.gain.setValueAtTime(0.0002, start);
+      harmGain.gain.linearRampToValueAtTime(peak * 0.16, start + 0.035);
+      harmGain.gain.exponentialRampToValueAtTime(0.0002, start + s.dur * 0.85);
+
+      osc.connect(gain);
+      harm.connect(harmGain);
+      gain.connect(out);
+      harmGain.connect(out);
+      osc.start(start);
+      harm.start(start);
+      osc.stop(start + s.dur + 0.03);
+      harm.stop(start + s.dur + 0.03);
+      lastOsc = osc;
+    }
+
+    if (lastOsc && panner) {
+      lastOsc.onended = () => {
+        try {
+          panner.disconnect();
+        } catch {
+          // ignore cleanup errors
+        }
+      };
+    }
+  }
+
+  /**
+   * Realistic startled pigeon takeoff sound: startled vocal chirp + crisp percussive wing-claps
+   * tapering into rapid wing-beat air whooshes as the pigeon flies away.
+   */
+  public playPigeonFlyAway(pan = 0, flockSize = 1): void {
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (now - this.lastPigeonFlyAwayAtMs < 420) return;
+    this.lastPigeonFlyAwayAtMs = now;
+
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const t = ctx.currentTime;
+    const bus: AudioNode = this.birdBusGain ?? ctx.destination;
+    const panner = typeof ctx.createStereoPanner === 'function' ? ctx.createStereoPanner() : null;
+    if (panner) {
+      panner.pan.value = Math.max(-1, Math.min(1, pan));
+      panner.connect(bus);
+    }
+    const out: AudioNode = panner ?? bus;
+    const flockBoost = Math.min(1.55, 0.92 + Math.max(0, flockSize - 1) * 0.16);
+
+    // 1. Brief startled pigeon alarm grunt/chirp on flush
+    const alarmOsc = ctx.createOscillator();
+    const alarmGain = ctx.createGain();
+    alarmOsc.type = 'triangle';
+    alarmOsc.frequency.setValueAtTime(420, t);
+    alarmOsc.frequency.exponentialRampToValueAtTime(610, t + 0.035);
+    alarmOsc.frequency.exponentialRampToValueAtTime(340, t + 0.095);
+    alarmGain.gain.setValueAtTime(0.0005, t);
+    alarmGain.gain.linearRampToValueAtTime(0.022 * flockBoost, t + 0.015);
+    alarmGain.gain.exponentialRampToValueAtTime(0.0004, t + 0.10);
+    alarmOsc.connect(alarmGain);
+    alarmGain.connect(out);
+    alarmOsc.start(t);
+    alarmOsc.stop(t + 0.11);
+
+    // 2. Rapid percussive wing-clap & flutter sequence (real pigeon clapburst slowing slightly as it climbs)
+    const flapBuf = this.createPinkNoiseBuffer(ctx, 0.25);
+    const beatCount = Math.min(9, 6 + (flockSize > 1 ? 2 : 0));
+    let beatTime = t + 0.015;
+    let lastSrc: AudioBufferSourceNode | null = null;
+
+    for (let i = 0; i < beatCount; i++) {
+      const u = i / Math.max(1, beatCount - 1);
+      const dur = 0.068 + u * 0.035;
+      const amp = (0.11 - u * 0.072) * flockBoost;
+
+      const src = ctx.createBufferSource();
+      src.buffer = flapBuf;
+
+      // Crisp wingtip clap bandpass + lower air-whoosh thump
+      const clapBp = ctx.createBiquadFilter();
+      clapBp.type = 'bandpass';
+      clapBp.frequency.setValueAtTime(1650 - u * 520 + (Math.random() - 0.5) * 180, beatTime);
+      clapBp.Q.value = 1.45;
+
+      const bodyLp = ctx.createBiquadFilter();
+      bodyLp.type = 'bandpass';
+      bodyLp.frequency.setValueAtTime(360 - u * 70, beatTime);
+      bodyLp.Q.value = 0.9;
+
+      const clapGain = ctx.createGain();
+      clapGain.gain.setValueAtTime(0.0006, beatTime);
+      clapGain.gain.linearRampToValueAtTime(amp, beatTime + 0.008);
+      clapGain.gain.exponentialRampToValueAtTime(0.0005, beatTime + dur);
+
+      const whooshGain = ctx.createGain();
+      whooshGain.gain.setValueAtTime(0.0005, beatTime);
+      whooshGain.gain.linearRampToValueAtTime(amp * 0.55, beatTime + 0.014);
+      whooshGain.gain.exponentialRampToValueAtTime(0.0004, beatTime + dur * 1.15);
+
+      src.connect(clapBp);
+      src.connect(bodyLp);
+      clapBp.connect(clapGain);
+      bodyLp.connect(whooshGain);
+      clapGain.connect(out);
+      whooshGain.connect(out);
+
+      const offset = (i * 0.031) % 0.14;
+      src.start(beatTime, offset, dur + 0.03);
+      lastSrc = src;
+
+      // Fast clap cadence (~54ms) opening slightly (~82ms) as bird gains altitude
+      beatTime += 0.054 + u * 0.028 + Math.random() * 0.01;
+    }
+
+    if (lastSrc && panner) {
+      lastSrc.onended = () => {
+        try {
+          panner.disconnect();
+        } catch {
+          // ignore cleanup errors
+        }
+      };
+    }
+  }
+
+  public getPigeonSpatialStatus(): {
+    cooCount: number;
+    wingFlapCount: number;
+    lastCooEmitterId: string | null;
+    lastWingFlapEmitterId: string | null;
+  } {
+    return {
+      cooCount: this.pigeonSpatialCooCount,
+      wingFlapCount: this.pigeonSpatialWingFlapCount,
+      lastCooEmitterId: this.lastPigeonCooEmitterId,
+      lastWingFlapEmitterId: this.lastPigeonWingFlapEmitterId,
+    };
+  }
+
+  /**
+   * Plays a 3D HRTF-localized random coo variation from an individual pigeon's spatial sound emitter.
+   */
+  public playPigeonSpatialCoo(evt: PigeonSpatialCooTrigger): boolean {
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const lastEmitterMs = this.pigeonSpatialCooAtMs.get(evt.emitterId) ?? -Infinity;
+    if (now - lastEmitterMs < 1100 || now - this.lastPigeonCooAtMs < 240) return false;
+    this.pigeonSpatialCooAtMs.set(evt.emitterId, now);
+    this.lastPigeonCooAtMs = now;
+    this.pigeonSpatialCooCount++;
+    this.lastPigeonCooEmitterId = evt.emitterId;
+
+    const ctx = this.ensureContext();
+    if (!ctx) return false;
+
+    const bus: AudioNode = this.birdBusGain ?? ctx.destination;
+    const spatialTarget: SpatialEmitterPanGain = {
+      emitter: {
+        id: evt.emitterId,
+        kind: 'bird-canopy',
+        label: 'Pigeon Coo Emitter',
+        x: evt.x,
+        y: evt.y,
+        z: evt.z,
+        refDistance: 2.0,
+        maxDistance: 16.0,
+        baseWeight: 1,
+        speciesHint: 'dove',
+      },
+      distance: 2.5,
+      distanceGain: evt.distanceGain,
+      pan: evt.pan,
+      weight: 1,
+    };
+    const { out, cleanup } = this.createLocalizedOut(ctx, bus, spatialTarget);
+
+    const t = ctx.currentTime;
+    const gainScale = Math.max(0.28, Math.min(1.15, evt.distanceGain));
+    const pitchBase = (325 + Math.random() * 28) * evt.pitchScale;
+
+    const variantSyllables = [
+      [
+        { offset: 0.0, dur: 0.22, fStart: pitchBase * 0.94, fEnd: pitchBase * 1.06, trill: false },
+        { offset: 0.25, dur: 0.34, fStart: pitchBase * 1.08, fEnd: pitchBase * 0.84, trill: true },
+        { offset: 0.64, dur: 0.19, fStart: pitchBase * 0.98, fEnd: pitchBase * 0.88, trill: false },
+      ],
+      [
+        { offset: 0.0, dur: 0.28, fStart: pitchBase * 1.04, fEnd: pitchBase * 0.90, trill: true },
+        { offset: 0.34, dur: 0.18, fStart: pitchBase * 0.96, fEnd: pitchBase * 1.02, trill: false },
+      ],
+      [
+        { offset: 0.0, dur: 0.16, fStart: pitchBase * 0.90, fEnd: pitchBase * 1.05, trill: false },
+        { offset: 0.20, dur: 0.26, fStart: pitchBase * 1.06, fEnd: pitchBase * 0.86, trill: true },
+        { offset: 0.50, dur: 0.24, fStart: pitchBase * 0.95, fEnd: pitchBase * 0.82, trill: false },
+      ],
+    ];
+    const syllables = variantSyllables[Math.abs(evt.variant) % variantSyllables.length];
+
+    let lastOsc: OscillatorNode | null = null;
+    for (const s of syllables) {
+      const start = t + s.offset;
+      const osc = ctx.createOscillator();
+      const harm = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const harmGain = ctx.createGain();
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(s.fStart, start);
+      osc.frequency.exponentialRampToValueAtTime(s.fEnd, start + s.dur);
+
+      harm.type = 'triangle';
+      harm.frequency.setValueAtTime(s.fStart * 2.0, start);
+      harm.frequency.exponentialRampToValueAtTime(s.fEnd * 2.0, start + s.dur);
+
+      if (s.trill) {
+        const trillLfo = ctx.createOscillator();
+        const trillDepth = ctx.createGain();
+        trillLfo.type = 'sine';
+        trillLfo.frequency.value = 25;
+        trillDepth.gain.value = 17;
+        trillLfo.connect(trillDepth);
+        trillDepth.connect(osc.frequency);
+        trillLfo.start(start);
+        trillLfo.stop(start + s.dur + 0.02);
+      }
+
+      const peak = 0.028 * gainScale;
+      gain.gain.setValueAtTime(0.0004, start);
+      gain.gain.linearRampToValueAtTime(peak, start + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.0004, start + s.dur);
+
+      harmGain.gain.setValueAtTime(0.0002, start);
+      harmGain.gain.linearRampToValueAtTime(peak * 0.16, start + 0.035);
+      harmGain.gain.exponentialRampToValueAtTime(0.0002, start + s.dur * 0.85);
+
+      osc.connect(gain);
+      harm.connect(harmGain);
+      gain.connect(out);
+      harmGain.connect(out);
+      osc.start(start);
+      harm.start(start);
+      osc.stop(start + s.dur + 0.03);
+      harm.stop(start + s.dur + 0.03);
+      lastOsc = osc;
+    }
+
+    if (lastOsc) {
+      lastOsc.onended = cleanup;
+    }
+    return true;
+  }
+
+  /**
+   * Plays a 3D HRTF-localized 'wing-flap' burst from a specific pigeon's spatial sound emitter
+   * the instant it transitions from 'pecking/idle' to 'frightened/flying'.
+   */
+  public playPigeonSpatialWingFlap(evt: PigeonSpatialWingFlapTrigger): boolean {
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const lastEmitterMs = this.pigeonSpatialWingFlapAtMs.get(evt.emitterId) ?? -Infinity;
+    if (now - lastEmitterMs < 350) return false;
+    this.pigeonSpatialWingFlapAtMs.set(evt.emitterId, now);
+    this.lastPigeonFlyAwayAtMs = now;
+    this.pigeonSpatialWingFlapCount++;
+    this.lastPigeonWingFlapEmitterId = evt.emitterId;
+
+    const ctx = this.ensureContext();
+    if (!ctx) return false;
+
+    const bus: AudioNode = this.birdBusGain ?? ctx.destination;
+    const spatialTarget: SpatialEmitterPanGain = {
+      emitter: {
+        id: evt.emitterId,
+        kind: 'bird-canopy',
+        label: 'Pigeon Wing-Flap Emitter',
+        x: evt.x,
+        y: evt.y,
+        z: evt.z,
+        refDistance: 2.2,
+        maxDistance: 22.0,
+        baseWeight: 1,
+        speciesHint: 'dove',
+      },
+      distance: 2.0,
+      distanceGain: evt.distanceGain,
+      pan: evt.pan,
+      weight: 1,
+    };
+    const { out, cleanup } = this.createLocalizedOut(ctx, bus, spatialTarget);
+    const t = ctx.currentTime;
+
+    // Brief startled vocal flush chirp
+    const alarmOsc = ctx.createOscillator();
+    const alarmGain = ctx.createGain();
+    alarmOsc.type = 'triangle';
+    alarmOsc.frequency.setValueAtTime(430 + Math.random() * 50, t);
+    alarmOsc.frequency.exponentialRampToValueAtTime(620, t + 0.032);
+    alarmOsc.frequency.exponentialRampToValueAtTime(340, t + 0.09);
+    alarmGain.gain.setValueAtTime(0.0005, t);
+    alarmGain.gain.linearRampToValueAtTime(0.024, t + 0.014);
+    alarmGain.gain.exponentialRampToValueAtTime(0.0004, t + 0.095);
+    alarmOsc.connect(alarmGain);
+    alarmGain.connect(out);
+    alarmOsc.start(t);
+    alarmOsc.stop(t + 0.105);
+
+    // Percussive wingtip claps + air-whoosh flutter sequence
+    const flapBuf = this.createPinkNoiseBuffer(ctx, 0.25);
+    const beatCount = 7;
+    let beatTime = t + 0.012;
+    let lastSrc: AudioBufferSourceNode | null = null;
+
+    for (let i = 0; i < beatCount; i++) {
+      const u = i / (beatCount - 1);
+      const dur = 0.066 + u * 0.034;
+      const amp = 0.115 - u * 0.072;
+
+      const src = ctx.createBufferSource();
+      src.buffer = flapBuf;
+
+      const clapBp = ctx.createBiquadFilter();
+      clapBp.type = 'bandpass';
+      clapBp.frequency.setValueAtTime(1680 - u * 520 + (Math.random() - 0.5) * 160, beatTime);
+      clapBp.Q.value = 1.45;
+
+      const bodyLp = ctx.createBiquadFilter();
+      bodyLp.type = 'bandpass';
+      bodyLp.frequency.setValueAtTime(360 - u * 70, beatTime);
+      bodyLp.Q.value = 0.9;
+
+      const clapGain = ctx.createGain();
+      clapGain.gain.setValueAtTime(0.0006, beatTime);
+      clapGain.gain.linearRampToValueAtTime(amp, beatTime + 0.008);
+      clapGain.gain.exponentialRampToValueAtTime(0.0005, beatTime + dur);
+
+      const whooshGain = ctx.createGain();
+      whooshGain.gain.setValueAtTime(0.0005, beatTime);
+      whooshGain.gain.linearRampToValueAtTime(amp * 0.55, beatTime + 0.014);
+      whooshGain.gain.exponentialRampToValueAtTime(0.0004, beatTime + dur * 1.15);
+
+      src.connect(clapBp);
+      src.connect(bodyLp);
+      clapBp.connect(clapGain);
+      bodyLp.connect(whooshGain);
+      clapGain.connect(out);
+      whooshGain.connect(out);
+
+      const offset = (i * 0.031) % 0.14;
+      src.start(beatTime, offset, dur + 0.03);
+      lastSrc = src;
+      beatTime += 0.052 + u * 0.028 + Math.random() * 0.009;
+    }
+
+    if (lastSrc) {
+      lastSrc.onended = cleanup;
+    }
+    return true;
   }
 
   public playFootstep(surface: FootstepSurfaceKind = 'stone'): void {

@@ -279,10 +279,10 @@ test('createPashupatinathComplex builds full 108m x 124m+ geometry, 26m pagoda, 
   });
   assert.equal(fakeRiverPlaneCount, 0, 'Must rely on existing valley Bagmati River instead of creating a duplicate water plane');
 
-  // Exercise interactive callbacks safely in Node
+  // Exercise interactive callbacks safely in Node (ghee lamp racks start lit by default)
   const toggleFn = built.group.userData.toggleGheeLampRack as (i: number) => boolean;
-  assert.equal(toggleFn(0), true);
   assert.equal(toggleFn(0), false);
+  assert.equal(toggleFn(0), true);
   (built.group.userData.triggerLingamOffering as () => void)();
   (built.group.userData.triggerBagmatiAarati as () => void)();
 
@@ -688,13 +688,30 @@ test('Ghanta Bell Pavilion, Pancha-Diyo Ghee-Lamp Racks & Courtyard Pigeons have
   assert.ok(ghantaMeshes >= 120, `Expected richly carved Ghanta Pavilion (>=120 meshes), got ${ghantaMeshes}`);
   assert.equal(ghantaKinkiniCount, 24, 'Expected 24 hanging Kinkini roof bells on Ghanta Pavilion');
 
-  // 2. Pancha-Diyo Ghee-Lamp Rack
+  // 2. Pancha-Diyo Ghee-Lamp Rack (flames lit by default + detailed Lathe bells & marigold plates)
   const rackBuilt = buildDetailedGheeLampRack(mats, 0);
   rackBuilt.group.updateMatrixWorld(true);
   assert.equal(rackBuilt.flames.length, 10, 'Expected 10 sculpted Diyo fire rigs on Ghee-Lamp Rack');
   for (const fl of rackBuilt.flames) {
-    assert.equal(fl.visible, false, 'Main rack flames start unlit until player lights them');
+    assert.equal(fl.visible, true, 'Main rack flames start lit by default');
+    const unlitPair = fl.userData.unlitPair as THREE.Object3D | undefined;
+    assert.ok(unlitPair, 'Each lit flame rig must link an unlitPair for clean Z-fighting-free toggling');
+    assert.equal(unlitPair.visible, false, 'Unlit wick stays hidden while flame burns');
   }
+  let latheCount = 0;
+  let marigoldFloretCount = 0;
+  rackBuilt.group.traverse((obj) => {
+    if (obj instanceof THREE.Mesh) {
+      if (obj.geometry instanceof THREE.LatheGeometry) latheCount++;
+      if (!(obj.geometry instanceof THREE.ConeGeometry) && obj.material instanceof THREE.MeshStandardMaterial) {
+        const hex = obj.material.color.getHex();
+        if (hex === 0xea640d || hex === 0xf6aa1c) marigoldFloretCount++;
+      }
+    }
+  });
+  // 10 chalices + 3 hollow bells + 2 finial tiers + 2 thalis + pilot lamp Lathes
+  assert.ok(latheCount >= 17, `Expected LatheGeometry chalices, hollow Kinkini bells, and thalis (>=17), got ${latheCount}`);
+  assert.ok(marigoldFloretCount >= 18, `Expected sculpted individual marigold blossoms on both puja thalis (>=18), got ${marigoldFloretCount}`);
   const rBox = new THREE.Box3().setFromObject(rackBuilt.group);
   const rSize = new THREE.Vector3();
   rBox.getSize(rSize);
@@ -760,6 +777,72 @@ test('Ghanta Bell Pavilion, Pancha-Diyo Ghee-Lamp Racks & Courtyard Pigeons have
       );
     }
   }
+
+  // 4. Each pigeon model has an attached spatialSoundEmitter; coos loop at ~4.3m without flushing, then flush within 3m firing 'wing-flap'
+  for (const pg of flockBuilt.pigeons) {
+    assert.ok(pg.spatialEmitter, 'Expected spatialEmitter property on courtyard pigeon controller');
+    assert.equal(
+      pg.root.userData.spatialSoundEmitter,
+      pg.spatialEmitter,
+      'Expected spatialSoundEmitter attached directly to pigeon model userData',
+    );
+  }
+
+  const p0 = groundedPigeons[0];
+  assert.equal(p0.behavior.pigeonState, 'pecking/idle');
+  assert.equal(p0.root.userData.pigeonState, 'pecking/idle');
+  let spatialCooCount = 0;
+  let spatialWingFlapCount = 0;
+  const wingFlapEffects: string[] = [];
+  for (let step = 0; step < 90; step++) {
+    updateCourtyardPigeons(flockBuilt.pigeons, c.courtyardY, 5.0 + step * 0.05, {
+      dt: 0.05,
+      worldOriginX: c.centerX,
+      worldOriginZ: c.centerZ,
+      playerLocalX: p0.root.position.x + 4.3,
+      playerY: c.courtyardY,
+      playerLocalZ: p0.root.position.z,
+      playerForwardX: 0,
+      playerForwardZ: -1,
+      onSpatialCoo: () => {
+        spatialCooCount++;
+      },
+      onSpatialWingFlap: (evt) => {
+        spatialWingFlapCount++;
+        wingFlapEffects.push(evt.effect);
+      },
+    });
+  }
+  assert.ok(spatialCooCount >= 1, 'Expected pigeon spatial emitter coo loop when player enters nearby range (~4.3m)');
+  assert.equal(spatialWingFlapCount, 0, 'Pigeon must NOT flush before player comes within 3m');
+  assert.equal(p0.behavior.pigeonState, 'pecking/idle');
+  assert.ok(p0.root.position.y <= c.courtyardY + 0.05, 'Pigeon stays grounded at medium range');
+
+  // Step within 3m (2.5m) -> transitions 'pecking/idle' -> 'frightened/flying', triggers 'wing-flap', and climbs via lerp takeoff
+  for (let step = 0; step < 30; step++) {
+    updateCourtyardPigeons(flockBuilt.pigeons, c.courtyardY, 9.6 + step * 0.05, {
+      dt: 0.05,
+      worldOriginX: c.centerX,
+      worldOriginZ: c.centerZ,
+      playerLocalX: p0.root.position.x + 2.5,
+      playerY: c.courtyardY,
+      playerLocalZ: p0.root.position.z,
+      playerForwardX: 0,
+      playerForwardZ: -1,
+      onSpatialCoo: () => {
+        spatialCooCount++;
+      },
+      onSpatialWingFlap: (evt) => {
+        spatialWingFlapCount++;
+        wingFlapEffects.push(evt.effect);
+      },
+    });
+  }
+  assert.equal(p0.behavior.pigeonState, 'frightened/flying');
+  assert.equal(p0.root.userData.pigeonState, 'frightened/flying');
+  assert.ok(spatialWingFlapCount >= 1, 'Expected pigeon spatial emitter wing-flap SFX when player walks within 3m');
+  assert.ok(wingFlapEffects.includes('wing-flap'));
+  assert.ok(p0.root.position.y > c.courtyardY + 1.0, `Expected startled pigeon to climb airborne, got y=${p0.root.position.y.toFixed(2)}`);
 });
 
 

@@ -1312,16 +1312,23 @@ export function createDetailedGajurSpire(
 ): THREE.Group {
   const g = new THREE.Group();
   const spireGeo = getDetailedGajurKalashGeo();
+  const heightRatio = height / 1.32;
+  const effectiveRadiusScale = radiusScale * heightRatio;
   const baseRing = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.24 * radiusScale, 0.30 * radiusScale, height * 0.08, 24),
+    new THREE.CylinderGeometry(
+      0.24 * effectiveRadiusScale,
+      0.30 * effectiveRadiusScale,
+      height * 0.08,
+      24,
+    ),
     bronzeMat,
   );
   baseRing.position.y = height * 0.04;
   baseRing.castShadow = true;
 
   const finial = new THREE.Mesh(spireGeo, goldMat);
-  finial.scale.set(radiusScale * (height / 1.32), height / 1.32, radiusScale * (height / 1.32));
-  finial.position.y = height * 0.06;
+  finial.scale.set(effectiveRadiusScale, heightRatio, effectiveRadiusScale);
+  finial.position.y = height * 0.075;
   finial.castShadow = true;
 
   g.add(baseRing, finial);

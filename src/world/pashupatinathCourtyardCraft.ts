@@ -5,6 +5,17 @@ import {
   createRealisticDiyoFireRig,
   getConcaveGheeMeniscusGeo,
 } from './janakiMandirCraft';
+import { createMarigoldFloretGeometry } from './mayaDeviSculptureGeo';
+import {
+  PIGEON_CASCADE_MAX_PLAYER_DIST,
+  PIGEON_CASCADE_RADIUS,
+  PigeonBehaviorState,
+  PigeonSpatialCooTrigger,
+  PigeonSpatialSoundEmitter,
+  PigeonSpatialWingFlapTrigger,
+  createPigeonBehaviorState,
+  stepPigeonBehavior,
+} from './pigeonBehavior';
 import { PashupatinathPbrMaterials } from './pashupatinathTextures';
 
 /**
@@ -711,56 +722,153 @@ export function buildDetailedGheeLampRack(
     post.position.set(sx, 0.425, 0);
     post.castShadow = true;
 
-    const sideFinial = createDetailedGajurSpire(mats.gildedTrimMat, mats.agedBronzeMat, 0.32, 0.72);
+    const sideFinial = createDetailedGajurSpire(mats.gildedTrimMat, mats.agedBronzeMat, 0.34, 0.92);
     sideFinial.position.set(sx, 1.955, 0);
     rack.add(shoe, post, sideFinial);
   }
 
   // 3. Openwork Brass Prabha-Torana Crown Arch, Flame Scrolls & Hanging Kinkini Bells
+  // Anchor both outer & inner arches solidly inside the turned baluster pillars (posts sit at x = ±0.88)
   const outerArchCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-0.84, 1.84, 0),
+    new THREE.Vector3(-0.84, 1.855, 0),
     new THREE.Vector3(-0.56, 2.08, 0),
-    new THREE.Vector3(0, 2.18, 0),
+    new THREE.Vector3(0, 2.17, 0),
     new THREE.Vector3(0.56, 2.08, 0),
-    new THREE.Vector3(0.84, 1.84, 0),
+    new THREE.Vector3(0.84, 1.855, 0),
   ]);
   const outerArch = new THREE.Mesh(
-    new THREE.TubeGeometry(outerArchCurve, 24, 0.032, 10, false),
+    new THREE.TubeGeometry(outerArchCurve, 28, 0.030, 12, false),
     mats.gildedTrimMat,
   );
   const innerArchCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-0.72, 1.72, 0),
-    new THREE.Vector3(-0.44, 1.93, 0),
+    new THREE.Vector3(-0.84, 1.71, 0),
+    new THREE.Vector3(-0.46, 1.93, 0),
     new THREE.Vector3(0, 2.02, 0),
-    new THREE.Vector3(0.44, 1.93, 0),
-    new THREE.Vector3(0.72, 1.72, 0),
+    new THREE.Vector3(0.46, 1.93, 0),
+    new THREE.Vector3(0.84, 1.71, 0),
   ]);
   const innerArch = new THREE.Mesh(
-    new THREE.TubeGeometry(innerArchCurve, 20, 0.020, 8, false),
+    new THREE.TubeGeometry(innerArchCurve, 24, 0.019, 10, false),
     mats.agedBronzeMat,
   );
   rack.add(outerArch, innerArch);
 
-  // Central Torana Mandala Shield + Kalash Crest atop the arch
-  const toranaDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.145, 0.04, 20), mats.agedBronzeMat);
+  // Sculpted Torana Mandala Medallion nested cleanly between outer & inner arch (zero collision into gold!)
+  const toranaDisc = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.068, 0.068, 0.026, 24),
+    mats.agedBronzeMat,
+  );
   toranaDisc.rotation.x = Math.PI * 0.5;
-  toranaDisc.position.set(0, 2.12, 0);
-  const toranaBoss = new THREE.Mesh(new THREE.SphereGeometry(0.068, 12, 10), mats.gildedTrimMat);
-  toranaBoss.scale.set(1, 1, 0.55);
-  toranaBoss.position.set(0, 2.12, 0.02);
-  const apexCrest = createDetailedGajurSpire(mats.gildedTrimMat, mats.agedBronzeMat, 0.30, 0.72);
-  apexCrest.position.set(0, 2.25, 0);
-  rack.add(toranaDisc, toranaBoss, apexCrest);
+  toranaDisc.position.set(0, 2.095, 0);
+  const toranaBezel = new THREE.Mesh(
+    new THREE.TorusGeometry(0.068, 0.012, 10, 24),
+    mats.gildedTrimMat,
+  );
+  toranaBezel.position.set(0, 2.095, 0);
+  const toranaBoss = new THREE.Mesh(new THREE.SphereGeometry(0.036, 14, 10), mats.gildedTrimMat);
+  toranaBoss.scale.set(1, 1, 0.6);
+  toranaBoss.position.set(0, 2.095, 0.012);
+  const toranaBossBack = toranaBoss.clone();
+  toranaBossBack.position.set(0, 2.095, -0.012);
 
-  // S-scroll decorative arch struts & 3 miniature hanging brass bells beneath the arch
-  const archBellGeo = new THREE.ConeGeometry(0.036, 0.085, 10);
-  for (const bx of [-0.40, 0, 0.40]) {
-    const by = bx === 0 ? 1.94 : 1.87;
-    const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.07, 6), mats.agedBronzeMat);
-    chain.position.set(bx, by + 0.04, 0);
-    const bell = new THREE.Mesh(archBellGeo, mats.gildedTrimMat);
-    bell.position.set(bx, by - 0.015, 0);
-    rack.add(chain, bell);
+  // Stepped gilded pedestal pad resting atop outerArch crown (y=2.202) seating apexCrest cleanly
+  const apexPad = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.066, 0.082, 0.026, 20),
+    mats.gildedTrimMat,
+  );
+  apexPad.position.set(0, 2.206, 0);
+  const apexCrest = createDetailedGajurSpire(mats.gildedTrimMat, mats.agedBronzeMat, 0.32, 0.90);
+  apexCrest.position.set(0, 2.219, 0);
+  rack.add(toranaDisc, toranaBezel, toranaBoss, toranaBossBack, apexPad, apexCrest);
+
+  // 3 Detailed Hollow Lathe-Turned Miniature Hanging Nepali Kinkini Bells under the inner arch
+  const miniBellProfile = [
+    new THREE.Vector2(0.0, -0.014),
+    new THREE.Vector2(0.012, -0.018),
+    new THREE.Vector2(0.018, -0.042),
+    new THREE.Vector2(0.025, -0.070),
+    new THREE.Vector2(0.039, -0.098),
+    new THREE.Vector2(0.042, -0.104),
+    new THREE.Vector2(0.048, -0.104),
+    new THREE.Vector2(0.050, -0.098),
+    new THREE.Vector2(0.043, -0.090),
+    new THREE.Vector2(0.031, -0.068),
+    new THREE.Vector2(0.024, -0.044),
+    new THREE.Vector2(0.020, -0.022),
+    new THREE.Vector2(0.013, -0.008),
+    new THREE.Vector2(0.0, 0.0),
+  ];
+  const miniBellGeo = new THREE.LatheGeometry(miniBellProfile, 24);
+  miniBellGeo.computeVertexNormals();
+  const miniLinkGeo = new THREE.TorusGeometry(0.011, 0.0032, 7, 14);
+  const miniCrownCollarGeo = new THREE.CylinderGeometry(0.011, 0.015, 0.012, 16);
+  const miniShoulderRingGeo = new THREE.TorusGeometry(0.023, 0.0034, 8, 22);
+  miniShoulderRingGeo.rotateX(Math.PI * 0.5);
+  const miniWaistRingGeo = new THREE.TorusGeometry(0.029, 0.0032, 8, 22);
+  miniWaistRingGeo.rotateX(Math.PI * 0.5);
+  const miniLipRingGeo = new THREE.TorusGeometry(0.045, 0.0038, 8, 24);
+  miniLipRingGeo.rotateX(Math.PI * 0.5);
+  const miniStudGeo = new THREE.OctahedronGeometry(0.0042, 0);
+  const miniClapperRodGeo = new THREE.CylinderGeometry(0.0028, 0.0032, 0.078, 8);
+  const miniClapperBallGeo = new THREE.SphereGeometry(0.011, 10, 8);
+
+  const archSamples = innerArchCurve.getPoints(64);
+  for (const bx of [-0.38, 0, 0.38]) {
+    // Sample exact arch underside Y at bx so chain meets innerArch with zero gap
+    let closestPt = archSamples[0];
+    let bestDx = Infinity;
+    for (const pt of archSamples) {
+      const dx = Math.abs(pt.x - bx);
+      if (dx < bestDx) {
+        bestDx = dx;
+        closestPt = pt;
+      }
+    }
+    const anchorY = closestPt.y - 0.014;
+    const bellUnit = new THREE.Group();
+    bellUnit.position.set(bx, anchorY, 0);
+
+    // 3 interlocking suspension chain links
+    for (let lIdx = 0; lIdx < 3; lIdx++) {
+      const link = new THREE.Mesh(miniLinkGeo, mats.agedBronzeMat);
+      link.position.y = -0.008 - lIdx * 0.015;
+      link.rotation.y = (lIdx % 2) * Math.PI * 0.5;
+      bellUnit.add(link);
+    }
+
+    const bellTopY = -0.048;
+    const crownShackle = new THREE.Mesh(miniLinkGeo, mats.gildedTrimMat);
+    crownShackle.position.y = bellTopY + 0.003;
+    const crownCollar = new THREE.Mesh(miniCrownCollarGeo, mats.agedBronzeMat);
+    crownCollar.position.y = bellTopY - 0.006;
+
+    const bellBody = new THREE.Mesh(miniBellGeo, mats.agedBronzeMat);
+    bellBody.position.y = bellTopY - 0.008;
+    bellBody.castShadow = true;
+
+    const shoulderBand = new THREE.Mesh(miniShoulderRingGeo, mats.gildedTrimMat);
+    shoulderBand.position.y = bellTopY - 0.034;
+    const waistBand = new THREE.Mesh(miniWaistRingGeo, mats.gildedTrimMat);
+    waistBand.position.y = bellTopY - 0.064;
+    const soundbowBand = new THREE.Mesh(miniLipRingGeo, mats.gildedTrimMat);
+    soundbowBand.position.y = bellTopY - 0.102;
+
+    bellUnit.add(crownShackle, crownCollar, bellBody, shoulderBand, waistBand, soundbowBand);
+
+    for (let sIdx = 0; sIdx < 6; sIdx++) {
+      const sa = (sIdx / 6) * Math.PI * 2;
+      const stud = new THREE.Mesh(miniStudGeo, mats.gildedTrimMat);
+      stud.position.set(Math.sin(sa) * 0.032, bellTopY - 0.072, Math.cos(sa) * 0.032);
+      bellUnit.add(stud);
+    }
+
+    const clapperRod = new THREE.Mesh(miniClapperRodGeo, mats.agedBronzeMat);
+    clapperRod.position.y = bellTopY - 0.060;
+    const clapperBall = new THREE.Mesh(miniClapperBallGeo, mats.gildedTrimMat);
+    clapperBall.position.y = bellTopY - 0.104;
+    bellUnit.add(clapperRod, clapperBall);
+
+    rack.add(bellUnit);
   }
 
   // 4. Two Ornate Raised-Rim Offering Trays + Carved Brackets + 10 Sculpted Brass Padma-Diyo Chalices
@@ -850,27 +958,30 @@ export function buildDetailedGheeLampRack(
       collar.rotation.x = Math.PI * 0.5;
       collar.position.set(cx, baseTop + 0.048, 0);
 
-      // Golden solidified ghee disc + cotton wick ready to light even when toggled off
+      // Unlit solidified ghee & cotton wick (hidden while burning so fireRig's molten pool & glowing wick render cleanly)
+      const unlitCore = new THREE.Group();
+      unlitCore.position.set(cx, baseTop + 0.098, 0);
       const ghee = new THREE.Mesh(gheeDiscGeo, solidGheeMat);
       ghee.scale.set(0.072, 1.0, 0.072);
-      ghee.position.set(cx, baseTop + 0.098, 0);
-
       const wick = new THREE.Mesh(wickGeo, cottonWickMat);
-      wick.position.set(cx, baseTop + 0.112, 0);
+      wick.position.y = 0.014;
+      unlitCore.add(ghee, wick);
+      unlitCore.visible = false;
 
-      // Realistic Volumetric Sacred Fire Rig (visible when lit)
+      // Realistic Volumetric Sacred Fire Rig (lit by default for lively temple atmosphere!)
       const fireRig = createRealisticDiyoFireRig({
-        flameRadius: 0.024,
-        flameHeight: 0.132,
+        flameRadius: 0.025,
+        flameHeight: 0.132 + (Math.abs(w) % 2) * 0.012,
         includeGheeBowlRadius: 0.072,
         includeWick: true,
-        haloScale: 1.05,
-        wickLeanZ: 0.05,
+        haloScale: 1.08,
+        wickLeanZ: w % 2 === 0 ? 0.05 : -0.05,
       });
-      fireRig.position.set(cx, baseTop + 0.102, 0);
-      fireRig.visible = false;
+      fireRig.position.set(cx, baseTop + 0.100, 0);
+      fireRig.visible = true;
+      fireRig.userData.unlitPair = unlitCore;
 
-      rack.add(cup, collar, ghee, wick, fireRig);
+      rack.add(cup, collar, unlitCore, fireRig);
       flames.push(fireRig);
     }
   }
@@ -888,15 +999,112 @@ export function buildDetailedGheeLampRack(
   pilotSukunda.position.set(0, 0.37, 0.31);
   rack.add(pilotSukunda);
 
-  // Flanking Marigold flower mounds & small copper ghee Lota vessel on plinth deck
-  const marigoldGeo = new THREE.DodecahedronGeometry(0.036, 1);
-  for (const mx of [-0.46, 0.46]) {
-    for (let m = 0; m < 5; m++) {
-      const a = (m / 5) * Math.PI * 2;
-      const flower = new THREE.Mesh(marigoldGeo, mats.marigoldMat);
-      flower.position.set(mx + Math.cos(a) * 0.048, 0.398, 0.32 + Math.sin(a) * 0.042);
-      rack.add(flower);
+  // Detailed Marigold Puja Thali Plates: brass saucer + mango leaves + layered saffron/gold marigold florets + kumkum tips
+  const thaliProfile = [
+    new THREE.Vector2(0.0, 0.0),
+    new THREE.Vector2(0.095, 0.0),
+    new THREE.Vector2(0.128, 0.012),
+    new THREE.Vector2(0.136, 0.022),
+    new THREE.Vector2(0.128, 0.024),
+    new THREE.Vector2(0.092, 0.008),
+    new THREE.Vector2(0.0, 0.006),
+  ];
+  const thaliGeo = new THREE.LatheGeometry(thaliProfile, 24);
+  thaliGeo.computeVertexNormals();
+
+  const leafShape = new THREE.Shape();
+  leafShape.moveTo(0, 0);
+  leafShape.quadraticCurveTo(0.020, 0.024, 0.008, 0.068);
+  leafShape.lineTo(0, 0.082);
+  leafShape.lineTo(-0.008, 0.068);
+  leafShape.quadraticCurveTo(-0.020, 0.024, 0, 0);
+  const mangoLeafGeo = new THREE.ExtrudeGeometry(leafShape, {
+    depth: 0.003,
+    bevelEnabled: true,
+    bevelThickness: 0.001,
+    bevelSize: 0.001,
+    bevelSegments: 1,
+    curveSegments: 8,
+  });
+  mangoLeafGeo.rotateX(Math.PI * 0.5);
+  mangoLeafGeo.computeVertexNormals();
+
+  const mangoLeafMat = new THREE.MeshStandardMaterial({
+    color: 0x255c2b,
+    roughness: 0.58,
+    metalness: 0.04,
+  });
+  const saffronMarigoldMat = new THREE.MeshStandardMaterial({
+    color: 0xea640d,
+    roughness: 0.72,
+    metalness: 0.02,
+  });
+  const goldenMarigoldMat = new THREE.MeshStandardMaterial({
+    color: 0xf6aa1c,
+    roughness: 0.70,
+    metalness: 0.02,
+  });
+  const kumkumCenterMat = new THREE.MeshStandardMaterial({
+    color: 0xb91c1c,
+    roughness: 0.65,
+  });
+  const marigoldBlossomGeo = createMarigoldFloretGeometry(0.028);
+  const stamenTipGeo = new THREE.SphereGeometry(0.0085, 8, 6);
+
+  for (const [plateIdx, mx] of [-0.46, 0.46].entries()) {
+    const thaliGroup = new THREE.Group();
+    thaliGroup.position.set(mx, 0.37, 0.31);
+
+    const saucer = new THREE.Mesh(thaliGeo, mats.gildedTrimMat);
+    saucer.receiveShadow = true;
+    thaliGroup.add(saucer);
+
+    // 6 glossy green mango leaves fanned under the blossoms
+    for (let l = 0; l < 6; l++) {
+      const la = (l / 6) * Math.PI * 2 + plateIdx * 0.45;
+      const leaf = new THREE.Mesh(mangoLeafGeo, mangoLeafMat);
+      leaf.position.set(Math.cos(la) * 0.044, 0.011, Math.sin(la) * 0.044);
+      leaf.rotation.order = 'YXZ';
+      leaf.rotation.y = Math.PI * 0.5 - la;
+      leaf.rotation.x = -0.14;
+      thaliGroup.add(leaf);
     }
+
+    // Outer ring of 6 ruffled marigold florets
+    for (let m = 0; m < 6; m++) {
+      const a = (m / 6) * Math.PI * 2 + plateIdx * 0.35;
+      const floret = new THREE.Mesh(
+        marigoldBlossomGeo,
+        m % 2 === 0 ? saffronMarigoldMat : goldenMarigoldMat,
+      );
+      const fx = Math.cos(a) * 0.056;
+      const fz = Math.sin(a) * 0.056;
+      floret.position.set(fx, 0.025, fz);
+      floret.rotation.set((m % 3) * 0.25, a, 0.18);
+      floret.scale.set(1.06, 0.96, 1.06);
+      const tip = new THREE.Mesh(stamenTipGeo, kumkumCenterMat);
+      tip.position.set(fx, 0.043, fz);
+      thaliGroup.add(floret, tip);
+    }
+
+    // Inner elevated crown of 3 marigold blossoms
+    for (let c = 0; c < 3; c++) {
+      const ca = (c / 3) * Math.PI * 2 + 0.5;
+      const floret = new THREE.Mesh(
+        marigoldBlossomGeo,
+        c % 2 === 0 ? goldenMarigoldMat : saffronMarigoldMat,
+      );
+      const fx = Math.cos(ca) * 0.023;
+      const fz = Math.sin(ca) * 0.023;
+      floret.position.set(fx, 0.047, fz);
+      floret.rotation.set(0.2, ca, -0.15);
+      floret.scale.set(1.1, 1.02, 1.1);
+      const tip = new THREE.Mesh(stamenTipGeo, kumkumCenterMat);
+      tip.position.set(fx, 0.066, fz);
+      thaliGroup.add(floret, tip);
+    }
+
+    rack.add(thaliGroup);
   }
 
   const lotaProfile = [
@@ -925,13 +1133,40 @@ export interface CourtyardPigeonController {
   headPivot: THREE.Group;
   leftWingPivot: THREE.Group;
   rightWingPivot: THREE.Group;
+  leftLegPivot: THREE.Group;
+  rightLegPivot: THREE.Group;
   tailPivot: THREE.Group;
+  shadowMesh: THREE.Mesh | null;
   mode: 'peck' | 'circle';
   baseX: number;
   baseZ: number;
   phase: number;
   scale: number;
+  behavior: PigeonBehaviorState;
+  spatialEmitter: PigeonSpatialSoundEmitter;
 }
+
+export interface CourtyardPigeonsUpdateContext {
+  dt?: number;
+  worldOriginX?: number;
+  worldOriginZ?: number;
+  playerLocalX?: number;
+  playerY?: number;
+  playerLocalZ?: number;
+  playerForwardX?: number;
+  playerForwardZ?: number;
+  isPlaying?: boolean;
+  onSpatialCoo?: (evt: PigeonSpatialCooTrigger) => void;
+  onSpatialWingFlap?: (evt: PigeonSpatialWingFlapTrigger) => void;
+  onProximityCoo?: (pan: number, distanceGain: number) => void;
+  onFlyAway?: (pan: number, flockSize: number) => void;
+}
+
+const _foldLeftQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(1.08, 1.50, -0.18, 'YXZ'));
+const _foldRightQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(1.08, -1.50, 0.18, 'YXZ'));
+const _spreadLeftQuat = new THREE.Quaternion();
+const _spreadRightQuat = new THREE.Quaternion();
+const _spreadEuler = new THREE.Euler();
 
 function createPigeonWingGeo(side: 1 | -1, span: number, chord: number): THREE.ExtrudeGeometry {
   const s = new THREE.Shape();
@@ -982,9 +1217,9 @@ function createPigeonTailFanGeo(): THREE.ExtrudeGeometry {
 
 /**
  * Builds sculpted anatomical courtyard pigeons & temple doves (blue rock pigeons, white doves,
- * ringneck doves) with proper feet grounded strictly at local y=0 (never sinking into stone tiles!),
- * sculpted Lathe torso, iridescent neck collar, fleshy cere + beak, amber eyes, layered airfoil
- * wings with pigeon wing-bars, fanned tail, soft contact shadows, and scattered temple grain!
+ * ringneck doves) with articulated stepping legs grounded strictly at local y=0, flush-folded
+ * wings that unfold for takeoff/flight, sculpted Lathe torso, iridescent neck collar, fleshy cere + beak,
+ * amber eyes, fanned tail, soft contact shadows, and scattered temple grain directly under every feeding cluster!
  */
 export function buildDetailedCourtyardPigeons(courtyardY: number): {
   group: THREE.Group;
@@ -1028,12 +1263,13 @@ export function buildDetailedCourtyardPigeons(courtyardY: number): {
   const rightWingGeo = createPigeonWingGeo(-1, 0.255, 0.122);
   const leftCovertGeo = createPigeonWingGeo(1, 0.148, 0.078);
   const rightCovertGeo = createPigeonWingGeo(-1, 0.148, 0.078);
-  const wingBarGeo = new THREE.BoxGeometry(0.115, 0.014, 0.014);
+  const leftWingBarGeo = createPigeonWingGeo(1, 0.112, 0.024);
+  const rightWingBarGeo = createPigeonWingGeo(-1, 0.112, 0.024);
 
-  // Legs & 3-toed splayed feet pivoted so bottom of toes sits cleanly at y = 0.002
+  // Articulated Legs & 3-toed splayed feet pivoted from hip (y = 0.068) so toe soles sit cleanly at y = 0.002
   const thighGeo = new THREE.CylinderGeometry(0.013, 0.008, 0.028, 8);
-  const tarsusGeo = new THREE.CylinderGeometry(0.0045, 0.0042, 0.048, 6);
-  const toeGeo = new THREE.CylinderGeometry(0.0028, 0.0022, 0.030, 5);
+  const tarsusGeo = new THREE.CylinderGeometry(0.0045, 0.0042, 0.046, 6);
+  const toeGeo = new THREE.CylinderGeometry(0.0028, 0.0022, 0.028, 5);
   toeGeo.rotateX(Math.PI * 0.5);
 
   // Radial contact-shadow texture under ground birds
@@ -1115,25 +1351,28 @@ export function buildDetailedCourtyardPigeons(courtyardY: number): {
     species: CourtyardPigeonSpecies,
     scale: number,
     grounded: boolean,
-  ): Omit<CourtyardPigeonController, 'mode' | 'baseX' | 'baseZ' | 'phase'> {
+  ): Omit<
+    CourtyardPigeonController,
+    'mode' | 'baseX' | 'baseZ' | 'phase' | 'behavior' | 'spatialEmitter'
+  > {
     const pMat = palettes[species];
     const root = new THREE.Group();
     root.scale.setScalar(scale);
 
-    // Body rig pivoted at hip height (y=0.068 when grounded) so feet stay 100% planted on floor y=0
-    const hipY = grounded ? 0.068 : 0.0;
-    const bodyCenterOffsetY = grounded ? 0.052 : 0.0;
+    // Body rig pivoted at hip height (y=0.070 when grounded) so articulated feet step cleanly on floor y=0
+    const hipY = grounded ? 0.070 : 0.0;
+    const bodyCenterOffsetY = grounded ? 0.048 : 0.0;
     const bodyPivot = new THREE.Group();
     bodyPivot.position.y = hipY;
     root.add(bodyPivot);
 
     const torso = new THREE.Mesh(torsoGeo, pMat.body);
     torso.position.y = bodyCenterOffsetY;
-    torso.rotation.x = grounded ? -0.16 : 0; // slight natural upright chest posture
+    torso.rotation.x = grounded ? -0.14 : 0; // slight natural upright chest posture
     torso.castShadow = grounded;
     bodyPivot.add(torso);
 
-    // Articulated Head & Neck Pivot (pitches down toward grain without ever dipping below y=0!)
+    // Articulated Head & Neck Pivot (pitches down toward grain without dipping below y=0)
     const headPivot = new THREE.Group();
     headPivot.position.set(0, bodyCenterOffsetY + 0.044, 0.082);
 
@@ -1172,76 +1411,73 @@ export function buildDetailedCourtyardPigeons(courtyardY: number): {
     tailPivot.add(tailMain, tailBand);
     bodyPivot.add(tailPivot);
 
-    // Sculpted Airfoil Wings (folded along body flanks when grounded; spread when circling overhead)
+    // Full-span Sculpted Airfoil Wings attached to shoulder pivots so grounded birds can fold flush OR unfold & fly!
     const leftWingPivot = new THREE.Group();
+    leftWingPivot.position.set(0.044, bodyCenterOffsetY + 0.020, 0.030);
+    const lMain = new THREE.Mesh(leftWingGeo, pMat.wing);
+    const lCov = new THREE.Mesh(leftCovertGeo, pMat.accentDark);
+    lCov.position.set(0.004, 0.008, 0.006);
+    const lBar = new THREE.Mesh(leftWingBarGeo, pMat.accentDark);
+    lBar.scale.set(1.0, 0.45, 1.0);
+    lBar.position.set(0.075, 0.006, -0.028);
+    leftWingPivot.add(lMain, lCov, lBar);
+
     const rightWingPivot = new THREE.Group();
+    rightWingPivot.position.set(-0.044, bodyCenterOffsetY + 0.020, 0.030);
+    const rMain = new THREE.Mesh(rightWingGeo, pMat.wing);
+    const rCov = new THREE.Mesh(rightCovertGeo, pMat.accentDark);
+    rCov.position.set(-0.004, 0.008, 0.006);
+    const rBar = new THREE.Mesh(rightWingBarGeo, pMat.accentDark);
+    rBar.scale.set(1.0, 0.45, 1.0);
+    rBar.position.set(-0.075, 0.006, -0.028);
+    rightWingPivot.add(rMain, rCov, rBar);
 
     if (grounded) {
-      leftWingPivot.position.set(0.044, bodyCenterOffsetY + 0.026, 0.036);
-      rightWingPivot.position.set(-0.044, bodyCenterOffsetY + 0.026, 0.036);
-
-      // YXZ order: sweep wingtip back toward -Z first, then roll outer chord downward over flank
-      const lMain = new THREE.Mesh(leftWingGeo, pMat.wing);
-      lMain.rotation.order = 'YXZ';
-      lMain.scale.set(0.58, 1.0, 0.90);
-      lMain.rotation.set(0.62, 1.32, 0.14);
-      const lBar = new THREE.Mesh(wingBarGeo, pMat.accentDark);
-      lBar.rotation.order = 'YXZ';
-      lBar.position.set(0.024, -0.012, -0.056);
-      lBar.rotation.set(0.62, 1.32, 0.14);
-      leftWingPivot.add(lMain, lBar);
-
-      const rMain = new THREE.Mesh(rightWingGeo, pMat.wing);
-      rMain.rotation.order = 'YXZ';
-      rMain.scale.set(0.58, 1.0, 0.90);
-      rMain.rotation.set(0.62, -1.32, -0.14);
-      const rBar = new THREE.Mesh(wingBarGeo, pMat.accentDark);
-      rBar.rotation.order = 'YXZ';
-      rBar.position.set(-0.024, -0.012, -0.056);
-      rBar.rotation.set(0.62, -1.32, -0.14);
-      rightWingPivot.add(rMain, rBar);
-    } else {
-      leftWingPivot.position.set(0.044, bodyCenterOffsetY + 0.026, 0.018);
-      rightWingPivot.position.set(-0.044, bodyCenterOffsetY + 0.026, 0.018);
-
-      const lMain = new THREE.Mesh(leftWingGeo, pMat.wing);
-      const lCov = new THREE.Mesh(leftCovertGeo, pMat.accentDark);
-      lCov.position.set(0.004, 0.009, 0.006);
-      leftWingPivot.add(lMain, lCov);
-
-      const rMain = new THREE.Mesh(rightWingGeo, pMat.wing);
-      const rCov = new THREE.Mesh(rightCovertGeo, pMat.accentDark);
-      rCov.position.set(-0.004, 0.009, 0.006);
-      rightWingPivot.add(rMain, rCov);
+      leftWingPivot.quaternion.copy(_foldLeftQuat);
+      rightWingPivot.quaternion.copy(_foldRightQuat);
+      leftWingPivot.scale.set(0.72, 1.0, 0.88);
+      rightWingPivot.scale.set(0.72, 1.0, 0.88);
     }
     bodyPivot.add(leftWingPivot, rightWingPivot);
 
-    // Legs & Splayed Pink 3-Toed Feet flush at y = 0.003 (never clipped below courtyard stones!)
+    // Articulated Hip Leg Pivots (feet at -0.065 below hip y=0.068 -> y=+0.003 floor)
+    const leftLegPivot = new THREE.Group();
+    leftLegPivot.position.set(0.024, hipY, -0.002);
+    const rightLegPivot = new THREE.Group();
+    rightLegPivot.position.set(-0.024, hipY, -0.002);
+
+    let shadowMesh: THREE.Mesh | null = null;
     if (grounded) {
-      for (const lx of [-0.024, 0.024]) {
+      for (const legPivot of [leftLegPivot, rightLegPivot]) {
         const thigh = new THREE.Mesh(thighGeo, pMat.body);
-        thigh.position.set(lx, 0.064, -0.002);
+        thigh.position.set(0, -0.006, 0);
         thigh.rotation.x = 0.16;
 
         const tarsus = new THREE.Mesh(tarsusGeo, pMat.feet);
-        tarsus.position.set(lx, 0.028, 0.0);
+        tarsus.position.set(0, -0.041, 0.002);
         tarsus.rotation.x = -0.10;
+        legPivot.add(thigh, tarsus);
 
         for (const toeAngle of [-0.36, 0, 0.36]) {
           const toe = new THREE.Mesh(toeGeo, pMat.feet);
-          toe.position.set(lx + Math.sin(toeAngle) * 0.012, 0.003, 0.015 + Math.cos(toeAngle) * 0.006);
+          toe.position.set(
+            Math.sin(toeAngle) * 0.011,
+            -0.064,
+            0.014 + Math.cos(toeAngle) * 0.006,
+          );
           toe.rotation.y = toeAngle;
-          root.add(toe);
+          legPivot.add(toe);
         }
         const hallux = new THREE.Mesh(toeGeo, pMat.feet);
         hallux.scale.set(0.9, 0.9, 0.65);
-        hallux.position.set(lx, 0.003, -0.012);
-        root.add(thigh, tarsus, hallux);
+        hallux.position.set(0, -0.064, -0.010);
+        legPivot.add(hallux);
       }
+      root.add(leftLegPivot, rightLegPivot);
 
-      const shadow = new THREE.Mesh(shadowDiscGeo, shadowMat);
-      shadow.position.set(0, 0.003, 0.01);
-      root.add(shadow);
+      shadowMesh = new THREE.Mesh(shadowDiscGeo, shadowMat);
+      shadowMesh.position.set(0, 0.003, 0.01);
+      root.add(shadowMesh);
     }
 
     flockGroup.add(root);
@@ -1251,47 +1487,33 @@ export function buildDetailedCourtyardPigeons(courtyardY: number): {
       headPivot,
       leftWingPivot,
       rightWingPivot,
+      leftLegPivot,
+      rightLegPivot,
       tailPivot,
+      shadowMesh,
       scale,
     };
   }
 
   const pigeons: CourtyardPigeonController[] = [];
 
-  // Ground Feeding Flock perched cleanly ON TOP of courtyardY flagstones
-  const groundPigeonSpecs: Array<{
-    x: number;
-    z: number;
-    species: CourtyardPigeonSpecies;
-    scale: number;
-  }> = [
-    { x: -28.0, z: 8.0, species: 'blue_rock_pigeon', scale: 1.32 },
-    { x: -27.0, z: 9.5, species: 'white_dove', scale: 1.28 },
-    { x: -29.0, z: 7.0, species: 'blue_rock_pigeon', scale: 1.26 },
-    { x: -31.0, z: 10.0, species: 'ringneck_dove', scale: 1.28 },
-    { x: -22.0, z: -6.0, species: 'blue_rock_pigeon', scale: 1.34 },
-    { x: -21.0, z: -7.5, species: 'white_dove', scale: 1.26 },
-    { x: -14.0, z: 15.0, species: 'blue_rock_pigeon', scale: 1.30 },
-    { x: -16.0, z: 17.0, species: 'ringneck_dove', scale: 1.26 },
-    { x: 15.0, z: 22.0, species: 'blue_rock_pigeon', scale: 1.30 },
-    { x: 17.0, z: 21.0, species: 'white_dove', scale: 1.28 },
-  ];
-
-  // Scatter small golden temple rice/maize grains at each feeding cluster so pigeons peck real seeds!
-  const grainMat = new THREE.MeshStandardMaterial({ color: 0xe6be5a, roughness: 0.68 });
-  const grainGeo = new THREE.SphereGeometry(0.011, 5, 4);
-  grainGeo.scale(1.4, 0.6, 0.85);
+  // 5 Golden Temple Rice/Maize Grain Clusters in clear walkable Pashupatinath courtyard flagstones,
+  // with 2 grounded foraging pigeons anchored directly to EACH grain cluster!
   const grainClusters: Array<[number, number]> = [
-    [-28.2, 8.2],
-    [-27.2, 9.3],
+    [-28.0, 8.2],
+    [-29.2, 9.6],
     [-21.5, -6.7],
     [-15.0, 16.0],
     [16.0, 21.5],
   ];
+
+  const grainMat = new THREE.MeshStandardMaterial({ color: 0xe6be5a, roughness: 0.68 });
+  const grainGeo = new THREE.SphereGeometry(0.012, 5, 4);
+  grainGeo.scale(1.45, 0.62, 0.88);
   grainClusters.forEach(([gx, gz], cIdx) => {
-    for (let g = 0; g < 7; g++) {
-      const a = (g / 7) * Math.PI * 2 + cIdx * 0.7;
-      const r = 0.08 + ((g * 37) % 10) * 0.032;
+    for (let g = 0; g < 11; g++) {
+      const a = (g / 11) * Math.PI * 2 + cIdx * 0.7;
+      const r = g === 0 ? 0.02 : 0.06 + ((g * 37) % 11) * 0.028;
       const seed = new THREE.Mesh(grainGeo, grainMat);
       seed.position.set(gx + Math.cos(a) * r, courtyardY + 0.006, gz + Math.sin(a) * r);
       seed.rotation.y = a * 1.7;
@@ -1299,15 +1521,54 @@ export function buildDetailedCourtyardPigeons(courtyardY: number): {
     }
   });
 
+  const groundPigeonSpecs: Array<{
+    clusterIdx: number;
+    species: CourtyardPigeonSpecies;
+    scale: number;
+    initialYaw: number;
+  }> = [
+    { clusterIdx: 0, species: 'blue_rock_pigeon', scale: 1.32, initialYaw: 0.8 },
+    { clusterIdx: 0, species: 'white_dove', scale: 1.28, initialYaw: -2.2 },
+    { clusterIdx: 1, species: 'blue_rock_pigeon', scale: 1.26, initialYaw: 2.4 },
+    { clusterIdx: 1, species: 'ringneck_dove', scale: 1.28, initialYaw: -0.7 },
+    { clusterIdx: 2, species: 'blue_rock_pigeon', scale: 1.34, initialYaw: 1.2 },
+    { clusterIdx: 2, species: 'white_dove', scale: 1.26, initialYaw: -1.9 },
+    { clusterIdx: 3, species: 'blue_rock_pigeon', scale: 1.30, initialYaw: 0.4 },
+    { clusterIdx: 3, species: 'ringneck_dove', scale: 1.26, initialYaw: -2.7 },
+    { clusterIdx: 4, species: 'blue_rock_pigeon', scale: 1.30, initialYaw: 1.8 },
+    { clusterIdx: 4, species: 'white_dove', scale: 1.28, initialYaw: -1.2 },
+  ];
+
   groundPigeonSpecs.forEach((spec, idx) => {
+    const [gx, gz] = grainClusters[spec.clusterIdx];
+    const phase = idx * 1.15;
+    const behavior = createPigeonBehaviorState(gx, courtyardY, gz, phase, spec.initialYaw);
+    // Start each pair on opposite sides of their grain cluster facing inward toward the seeds
+    const sideAngle = (idx % 2 === 0 ? 0 : Math.PI) + spec.clusterIdx * 0.8;
+    behavior.x = gx + Math.cos(sideAngle) * 0.24;
+    behavior.z = gz + Math.sin(sideAngle) * 0.24;
+    behavior.yaw = Math.atan2(gx - behavior.x, gz - behavior.z);
+
     const bird = buildPigeon(spec.species, spec.scale, true);
-    bird.root.position.set(spec.x, courtyardY, spec.z);
+    bird.root.position.set(behavior.x, courtyardY, behavior.z);
+    bird.root.rotation.y = behavior.yaw;
+    const spatialEmitter = new PigeonSpatialSoundEmitter(
+      `pashupati-ground-pigeon-${idx}`,
+      phase + 1.0,
+      behavior.x,
+      courtyardY,
+      behavior.z,
+    );
+    bird.root.userData.spatialSoundEmitter = spatialEmitter;
+    bird.root.userData.pigeonState = behavior.pigeonState;
     pigeons.push({
       ...bird,
       mode: 'peck',
-      baseX: spec.x,
-      baseZ: spec.z,
-      phase: idx * 1.15,
+      baseX: gx,
+      baseZ: gz,
+      phase,
+      behavior,
+      spatialEmitter,
     });
   });
 
@@ -1323,12 +1584,26 @@ export function buildDetailedCourtyardPigeons(courtyardY: number): {
   for (let idx = 0; idx < 6; idx++) {
     const bird = buildPigeon(flyingSpecies[idx], 1.35, false);
     bird.root.position.set(18.5, 15.5, 0);
+    const behavior = createPigeonBehaviorState(0, 15.5, 0, idx * 1.05, 0);
+    behavior.pigeonState = 'frightened/flying';
+    const spatialEmitter = new PigeonSpatialSoundEmitter(
+      `pashupati-sky-pigeon-${idx}`,
+      idx * 1.05 + 31.0,
+      18.5,
+      15.5,
+      0,
+    );
+    spatialEmitter.lastPigeonState = 'frightened/flying';
+    bird.root.userData.spatialSoundEmitter = spatialEmitter;
+    bird.root.userData.pigeonState = behavior.pigeonState;
     pigeons.push({
       ...bird,
       mode: 'circle',
       baseX: 0,
       baseZ: 0,
       phase: idx * 1.05,
+      behavior,
+      spatialEmitter,
     });
   }
 
@@ -1336,44 +1611,153 @@ export function buildDetailedCourtyardPigeons(courtyardY: number): {
 }
 
 /**
- * Updates courtyard pigeon & dove animations without ever dipping their feet or torsos
- * below `courtyardY` (only `headPivot` dips gracefully down to peck at surface grain!).
+ * Updates courtyard pigeon & dove animations with realistic walking stride + head-bobbing,
+ * seed-directed pecking, proximity coo awareness, and close-range startled fly-away flight,
+ * while ensuring grounded pigeons never sink below `courtyardY`.
  */
 export function updateCourtyardPigeons(
   pigeons: ReadonlyArray<CourtyardPigeonController>,
   courtyardY: number,
   t: number,
+  ctx?: CourtyardPigeonsUpdateContext,
 ): void {
-  for (const pg of pigeons) {
-    if (pg.mode === 'peck') {
-      const hopWave = Math.sin(t * 3.8 + pg.phase);
-      const hop = Math.max(0, hopWave) * 0.032;
-      const nx = pg.baseX + Math.sin(t * 0.6 + pg.phase) * 0.28;
-      const nz = pg.baseZ + Math.cos(t * 0.5 + pg.phase) * 0.24;
-      pg.root.position.set(nx, courtyardY + hop, nz);
-      // Orient bird forward (+Z) gently wandering around its feeding spot
-      pg.root.rotation.set(0, Math.sin(t * 0.8 + pg.phase) * 1.4, 0);
+  const dt = Math.max(0.008, Math.min(0.05, ctx?.dt ?? 0.016));
+  const hasPlayer =
+    ctx?.isPlaying !== false &&
+    typeof ctx?.playerLocalX === 'number' &&
+    typeof ctx?.playerLocalZ === 'number';
+  const px = ctx?.playerLocalX ?? 0;
+  const pz = ctx?.playerLocalZ ?? 0;
 
-      // Realistic pecking lean: bodyPivot tilts gently at hip while feet stay planted, head dips to surface grain
-      const peckPulse = Math.max(0, Math.sin(t * 5.8 + pg.phase * 1.3));
-      const peckAmt = peckPulse > 0.35 ? Math.pow((peckPulse - 0.35) / 0.65, 1.3) : 0;
-      pg.bodyPivot.rotation.x = peckAmt * 0.28;
-      const lookYaw = Math.sin(t * 1.9 + pg.phase) * 0.28 * (1 - peckAmt);
-      pg.headPivot.rotation.set(peckAmt * 0.96, lookYaw, 0);
-      pg.tailPivot.rotation.x = -0.10 - peckAmt * 0.16;
+  const originX = ctx?.worldOriginX ?? 0;
+  const originZ = ctx?.worldOriginZ ?? 0;
+  let cooCandidate: { pan: number; gain: number } | null = null;
+  let flushCount = 0;
+  let flushPanSum = 0;
+
+  for (let i = 0; i < pigeons.length; i++) {
+    const pg = pigeons[i];
+    if (pg.mode === 'peck') {
+      pg.behavior.homeY = courtyardY;
+      const res = stepPigeonBehavior(pg.behavior, {
+        dt,
+        elapsed: t,
+        playerX: ctx?.playerLocalX,
+        playerY: ctx?.playerY,
+        playerZ: ctx?.playerLocalZ,
+        playerForwardX: ctx?.playerForwardX,
+        playerForwardZ: ctx?.playerForwardZ,
+        isPlaying: ctx?.isPlaying,
+        maxVerticalFlushDiff: 2.6,
+      });
+
+      const b = pg.behavior;
+      const clampedY = Math.max(courtyardY, b.y);
+      pg.root.userData.pigeonState = b.pigeonState;
+
+      const emitterRes = pg.spatialEmitter.update({
+        dt,
+        elapsed: t,
+        pigeonState: b.pigeonState,
+        worldX: originX + b.x,
+        worldY: clampedY,
+        worldZ: originZ + b.z,
+        distToPlayer: res.distToPlayer,
+        isNearby: res.isNearby,
+        isPlaying: ctx?.isPlaying !== false,
+        pan: res.pan,
+        distanceGain: res.distanceGain,
+        callbacks: {
+          onCoo: ctx?.onSpatialCoo,
+          onWingFlap: ctx?.onSpatialWingFlap,
+        },
+      });
+
+      if (res.triggeredCoo || emitterRes.triggeredCoo) {
+        cooCandidate = { pan: res.pan, gain: res.distanceGain };
+      }
+      if (res.triggeredFlyAway || emitterRes.triggeredWingFlap) {
+        flushCount++;
+        flushPanSum += res.pan;
+
+        // Trigger brief staggered cascade on immediate flockmates within PIGEON_CASCADE_RADIUS
+        if (hasPlayer) {
+          for (let j = 0; j < pigeons.length; j++) {
+            if (j === i) continue;
+            const other = pigeons[j];
+            if (other.mode !== 'peck') continue;
+            if (other.behavior.pigeonState !== 'pecking/idle') continue;
+            if (other.behavior.cascadeDelay >= 0) continue;
+            const dFlock = Math.hypot(other.behavior.x - b.x, other.behavior.z - b.z);
+            const dPlayer = Math.hypot(other.behavior.x - px, other.behavior.z - pz);
+            if (dFlock <= PIGEON_CASCADE_RADIUS && dPlayer <= PIGEON_CASCADE_MAX_PLAYER_DIST) {
+              other.behavior.cascadeDelay = 0.06 + (j % 3) * 0.055;
+            }
+          }
+        }
+      }
+
+      pg.root.position.set(b.x, clampedY, b.z);
+      const isGroundedState = b.pigeonState === 'pecking/idle';
+      pg.root.rotation.order = 'YXZ';
+      pg.root.rotation.set(isGroundedState ? 0 : b.bodyPitch, b.yaw, b.bodyRoll);
+
+      // Keep hip pivot steady while grounded; only lean upper torso on pecking when grounded
+      pg.bodyPivot.rotation.x = isGroundedState ? Math.max(0, b.bodyPitch) : 0;
+      pg.headPivot.position.z = 0.082 + b.headBobZ;
+      pg.headPivot.rotation.set(b.headPitch, b.headYaw, 0);
+      pg.tailPivot.rotation.x = b.tailPitch;
+
+      // Articulated stepping legs with natural stride foot lift (tuck backward when airborne)
+      pg.leftLegPivot.position.y = 0.070 + Math.abs(b.leftLegSwing) * 0.020;
+      pg.rightLegPivot.position.y = 0.070 + Math.abs(b.rightLegSwing) * 0.020;
+      pg.leftLegPivot.rotation.x = b.leftLegSwing;
+      pg.rightLegPivot.rotation.x = b.rightLegSwing;
+
+      // Smoothly SLERP wings between flush-folded flank pose and spread flapping wings!
+      if (b.wingSpread <= 0.001) {
+        pg.leftWingPivot.quaternion.copy(_foldLeftQuat);
+        pg.rightWingPivot.quaternion.copy(_foldRightQuat);
+        pg.leftWingPivot.scale.set(0.72, 1.0, 0.88);
+        pg.rightWingPivot.scale.set(0.72, 1.0, 0.88);
+      } else {
+        _spreadEuler.set(0, 0, b.wingFlapAngle, 'YXZ');
+        _spreadLeftQuat.setFromEuler(_spreadEuler);
+        _spreadEuler.set(0, 0, -b.wingFlapAngle, 'YXZ');
+        _spreadRightQuat.setFromEuler(_spreadEuler);
+
+        pg.leftWingPivot.quaternion.copy(_foldLeftQuat).slerp(_spreadLeftQuat, b.wingSpread);
+        pg.rightWingPivot.quaternion.copy(_foldRightQuat).slerp(_spreadRightQuat, b.wingSpread);
+        const sx = THREE.MathUtils.lerp(0.72, 1.0, b.wingSpread);
+        const sz = THREE.MathUtils.lerp(0.88, 1.0, b.wingSpread);
+        pg.leftWingPivot.scale.set(sx, 1.0, sz);
+        pg.rightWingPivot.scale.set(sx, 1.0, sz);
+      }
+
+      if (pg.shadowMesh) {
+        const altAboveFloor = Math.max(0, b.y - courtyardY);
+        pg.shadowMesh.visible = altAboveFloor < 0.06 && b.pigeonState === 'pecking/idle';
+      }
     } else {
       const ang = t * 0.48 + pg.phase;
       const rad = 18.5 + Math.sin(t * 0.3 + pg.phase) * 2.5;
-      pg.root.position.set(
-        Math.cos(ang) * rad,
-        15.5 + Math.sin(t * 0.9 + pg.phase) * 1.2,
-        Math.sin(ang) * rad,
-      );
-      // Bird local forward is +Z; tangent of (cos(ang), sin(ang)) is (-sin(ang), cos(ang)), so yaw = -ang + PI!
+      const cx = Math.cos(ang) * rad;
+      const cy = 15.5 + Math.sin(t * 0.9 + pg.phase) * 1.2;
+      const cz = Math.sin(ang) * rad;
+      pg.root.position.set(cx, cy, cz);
       pg.root.rotation.set(0, -ang + Math.PI, 0);
+      pg.spatialEmitter.worldPosition.x = originX + cx;
+      pg.spatialEmitter.worldPosition.y = cy;
+      pg.spatialEmitter.worldPosition.z = originZ + cz;
       const flap = Math.sin(t * 13.5 + pg.phase) * 0.62;
-      pg.leftWingPivot.rotation.z = flap;
-      pg.rightWingPivot.rotation.z = -flap;
+      pg.leftWingPivot.rotation.set(0, 0, flap);
+      pg.rightWingPivot.rotation.set(0, 0, -flap);
     }
+  }
+
+  if (flushCount > 0) {
+    ctx?.onFlyAway?.(flushPanSum / flushCount, flushCount);
+  } else if (cooCandidate) {
+    ctx?.onProximityCoo?.(cooCandidate.pan, cooCandidate.gain);
   }
 }

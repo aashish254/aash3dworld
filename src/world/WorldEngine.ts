@@ -397,7 +397,7 @@ export class WorldEngine {
   private pashupatiLingamHitTarget: THREE.Mesh | null = null;
   private pashupatiNandiHitTarget: THREE.Mesh | null = null;
   private pashupatiGheeLampHitTargets: THREE.Mesh[] = [];
-  private pashupatiGheeRackLit: [boolean, boolean] = [false, false];
+  private pashupatiGheeRackLit: [boolean, boolean] = [true, true];
   private pashupatiAaratiHitTarget: THREE.Mesh | null = null;
   private pashupatiLingamOfferingFn: (() => void) | null = null;
   private pashupatiToggleRackFn: ((idx: number) => boolean) | null = null;
@@ -548,8 +548,10 @@ export class WorldEngine {
     streakStretch: 0,
     glowStrength: 0.45,
   };
+  private lastBirdEnvElapsed = 0;
   private birdEnvState: BirdEnvironmentState = {
     elapsed: 0,
+    dt: 0.016,
     windX: 0.45,
     windZ: 0.25,
     windSpeed: 0.52,
@@ -557,6 +559,19 @@ export class WorldEngine {
     skyColorHex: '#93c5fd',
     lanternIntensity: 0.2,
     weather: 'clear',
+    isPlaying: false,
+    onSpatialCoo: (evt) => {
+      soundEngine.playPigeonSpatialCoo(evt);
+    },
+    onSpatialWingFlap: (evt) => {
+      soundEngine.playPigeonSpatialWingFlap(evt);
+    },
+    onProximityCoo: (pan, distanceGain) => {
+      soundEngine.playPigeonProximityCoo(pan, distanceGain);
+    },
+    onFlyAway: (pan, flockSize) => {
+      soundEngine.playPigeonFlyAway(pan, flockSize);
+    },
   };
 
   private raycaster = new THREE.Raycaster();
@@ -5404,7 +5419,11 @@ export class WorldEngine {
     const profile = computeAtmosphereParticleProfile(this.weather, hour);
     const gust = 1 + 0.25 * Math.sin(elapsed * 0.34);
     updateSacredFlameTime(elapsed);
+    const birdDt = Math.max(0.008, Math.min(0.05, elapsed - this.lastBirdEnvElapsed || 0.016));
+    this.lastBirdEnvElapsed = elapsed;
+    this.camera.getWorldDirection(_camForward);
     this.birdEnvState.elapsed = elapsed;
+    this.birdEnvState.dt = birdDt;
     this.birdEnvState.windX = profile.windDriftX * gust;
     this.birdEnvState.windZ = profile.windDriftZ * gust;
     this.birdEnvState.windSpeed = Math.hypot(this.birdEnvState.windX, this.birdEnvState.windZ);
@@ -5412,6 +5431,12 @@ export class WorldEngine {
     this.birdEnvState.skyColorHex = state.skyHorizonColor;
     this.birdEnvState.lanternIntensity = state.lanternIntensity;
     this.birdEnvState.weather = this.weather;
+    this.birdEnvState.playerX = this.playerPos.x;
+    this.birdEnvState.playerY = this.playerPos.y;
+    this.birdEnvState.playerZ = this.playerPos.z;
+    this.birdEnvState.playerForwardX = _camForward.x;
+    this.birdEnvState.playerForwardZ = _camForward.z;
+    this.birdEnvState.isPlaying = this.gameState === 'playing';
 
     if (this.sakuraPetalsMat) {
       (this.sakuraPetalsMat.uniforms.uWind.value as THREE.Vector2).set(
@@ -5852,6 +5877,11 @@ export class WorldEngine {
         'lastCricketEmitter',
         cricketStatus.lastEmitterId ?? cricketStatus.nearestEmitterId ?? 'none',
       );
+      const pigeonSpatial = soundEngine.getPigeonSpatialStatus();
+      this.writeDataset('pigeonCooCount', String(pigeonSpatial.cooCount));
+      this.writeDataset('pigeonWingFlapCount', String(pigeonSpatial.wingFlapCount));
+      this.writeDataset('lastPigeonCooEmitter', pigeonSpatial.lastCooEmitterId ?? 'none');
+      this.writeDataset('lastPigeonWingFlapEmitter', pigeonSpatial.lastWingFlapEmitterId ?? 'none');
       this.writeDataset('inMeadow', meadowInfo.inMeadow ? 'true' : 'false');
       this.writeDataset('meadowZone', meadowInfo.zoneId ?? 'none');
       this.writeDataset('meadowDisp', this.meadowDisplacementStrength.toFixed(2));
