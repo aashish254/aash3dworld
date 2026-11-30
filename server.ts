@@ -7,8 +7,11 @@ import { dispatchRecruiterEmail } from './api/contact';
 import { validateContactPayload } from './src/world/worldLogic';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const PORT = Number(process.env.PORT || 3000);
 const isProd = process.env.NODE_ENV === 'production';
+const PORT =
+  !isProd || (process.env.NGINX_PORT && process.env.PORT === process.env.NGINX_PORT)
+    ? Number(process.env.DEFAULT_APP_PORT || 3000)
+    : Number(process.env.PORT || 3000);
 
 async function startServer() {
   const app = express();

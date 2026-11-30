@@ -1932,75 +1932,176 @@ export function getPashupatinathMaterials(textures: ProceduralTextureSet): Pashu
     }),
   );
 
-  // Rich Repousse Oxidized Dark-Bronze & Gold Torana Tympanum Material (dense filigree + Sobel normal map)
-  const gateToranaBronzeAlbedo = getCachedTexture('pashupati-torana-bronze-albedo-v2', () => {
-    const s = 512;
-    const [c, ctx] = makeCanvas(s, s);
-    ctx.fillStyle = '#2d1c0b';
-    ctx.fillRect(0, 0, s, s);
-    // Dense concentric repousse foliate scroll bands & beaded rings
-    for (let r = 36; r < s; r += 34) {
-      ctx.strokeStyle = 'rgba(234, 181, 56, 0.72)';
-      ctx.lineWidth = 5;
+  // Rich Repousse Oxidized Dark-Bronze & Lahara-Scroll Tympanum Material (1024x512 matched to elliptical tympanum + Sobel normal map)
+  const gateToranaBronzeAlbedo = getCachedTexture('pashupati-torana-bronze-albedo-v5', () => {
+    const w = 1024;
+    const h = 512;
+    const [c, ctx] = makeCanvas(w, h);
+    // Deep warm patinated cast-bronze background
+    const bg = ctx.createRadialGradient(w * 0.5, h * 0.92, 36, w * 0.5, h * 0.78, w * 0.56);
+    bg.addColorStop(0, '#3e250f');
+    bg.addColorStop(0.55, '#2b1909');
+    bg.addColorStop(1, '#1b0f05');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+
+    // Hand-hammered antique bronze planishing dimples & fine patina grain
+    for (let i = 0; i < 4200; i++) {
+      const px = hash2d(i, 3, 611) * w;
+      const py = hash2d(i, 7, 617) * h;
+      const r = 1.5 + hash2d(i, 11, 619) * 2.4;
+      ctx.fillStyle = i % 3 === 0 ? 'rgba(130, 86, 36, 0.08)' : 'rgba(16, 8, 3, 0.16)';
       ctx.beginPath();
-      ctx.arc(s * 0.5, s * 0.92, r, Math.PI, 0);
+      ctx.arc(px, py, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const cx = w * 0.5;
+    const cy = h * 0.98;
+    const aspectY = 0.96;
+
+    // Subtle concentric repousse bronze ribs & elliptical lahara scrollwork matching tympanum arch
+    for (let band = 1; band <= 5; band++) {
+      const rx = band * 96;
+      const ry = rx * aspectY;
+      ctx.strokeStyle = 'rgba(122, 82, 32, 0.28)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, rx, ry, 0, Math.PI, Math.PI * 2);
       ctx.stroke();
 
-      // Scrollwork curls along each band
-      const count = Math.max(6, Math.round(r / 18));
-      for (let k = 0; k <= count; k++) {
-        const a = Math.PI + (k / count) * Math.PI;
-        const px = s * 0.5 + Math.cos(a) * (r - 14);
-        const py = s * 0.92 + Math.sin(a) * (r - 14);
-        ctx.fillStyle = 'rgba(248, 206, 82, 0.65)';
+      // Undulating dark-bronze lahara vine scroll between ribs
+      const midRx = rx - 48;
+      const midRy = midRx * aspectY;
+      const waveCount = 6 + band * 3;
+      ctx.strokeStyle = 'rgba(140, 94, 36, 0.26)';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      for (let step = 0; step <= 112; step++) {
+        const t = step / 112;
+        const a = Math.PI + t * Math.PI;
+        const wave = Math.sin(t * waveCount * Math.PI * 2) * 12;
+        const vx = cx + Math.cos(a) * (midRx + wave);
+        const vy = cy + Math.sin(a) * (midRy + wave * aspectY);
+        if (step === 0) ctx.moveTo(vx, vy);
+        else ctx.lineTo(vx, vy);
+      }
+      ctx.stroke();
+
+      // Subtle chased leaf curls & lotus buds nestled inside wave crests
+      for (let k = 0; k < waveCount; k++) {
+        const t = (k + 0.5) / waveCount;
+        const a = Math.PI + t * Math.PI;
+        const off = k % 2 === 0 ? -8 : 8;
+        const px = cx + Math.cos(a) * (midRx + off);
+        const py = cy + Math.sin(a) * (midRy + off * aspectY);
+
+        ctx.strokeStyle = 'rgba(148, 100, 40, 0.24)';
+        ctx.lineWidth = 2.2;
         ctx.beginPath();
-        ctx.arc(px, py, 7, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(130, 82, 18, 0.75)';
-        ctx.lineWidth = 2;
+        ctx.arc(px, py, 8, a, a + Math.PI * 1.45);
         ctx.stroke();
+
+        ctx.fillStyle = 'rgba(132, 88, 34, 0.22)';
+        ctx.beginPath();
+        ctx.ellipse(
+          px + Math.cos(a + 0.5) * 9,
+          py + Math.sin(a + 0.5) * 9,
+          7,
+          3.2,
+          a + 0.7,
+          0,
+          Math.PI * 2,
+        );
+        ctx.fill();
       }
     }
     return buildTex(c, true, 1, 1, true);
   });
 
   const gateToranaBronzeHeight = (() => {
-    const s = 512;
-    const [c, ctx] = makeCanvas(s, s);
+    const w = 1024;
+    const h = 512;
+    const [c, ctx] = makeCanvas(w, h);
     ctx.fillStyle = '#383838';
-    ctx.fillRect(0, 0, s, s);
-    for (let r = 36; r < s; r += 34) {
-      ctx.strokeStyle = '#d8d8d8';
-      ctx.lineWidth = 6;
-      ctx.beginPath();
-      ctx.arc(s * 0.5, s * 0.92, r, Math.PI, 0);
-      ctx.stroke();
-      const count = Math.max(6, Math.round(r / 18));
-      for (let k = 0; k <= count; k++) {
-        const a = Math.PI + (k / count) * Math.PI;
-        const px = s * 0.5 + Math.cos(a) * (r - 14);
-        const py = s * 0.92 + Math.sin(a) * (r - 14);
-        ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, w, h);
+
+    for (let i = 0; i < 3200; i++) {
+      const px = hash2d(i, 5, 701) * w;
+      const py = hash2d(i, 9, 709) * h;
+      ctx.fillStyle = i % 2 === 0 ? '#444444' : '#2e2e2e';
+      ctx.fillRect(px, py, 2, 2);
+    }
+
+    const cx = w * 0.5;
+    const cy = h * 0.98;
+    const aspectY = 0.96;
+
+    // Two-pass soft bevel strokes so Sobel normal map renders smooth rounded hammered relief
+    for (let band = 1; band <= 5; band++) {
+      const rx = band * 96;
+      const ry = rx * aspectY;
+      for (const [col, lw] of [
+        ['#6a6a6a', 9],
+        ['#989898', 4],
+      ] as Array<[string, number]>) {
+        ctx.strokeStyle = col;
+        ctx.lineWidth = lw;
         ctx.beginPath();
-        ctx.arc(px, py, 8, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.ellipse(cx, cy, rx, ry, 0, Math.PI, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      const midRx = rx - 48;
+      const midRy = midRx * aspectY;
+      const waveCount = 6 + band * 3;
+      for (const [col, lw] of [
+        ['#6c6c6c', 8],
+        ['#a4a4a4', 3.4],
+      ] as Array<[string, number]>) {
+        ctx.strokeStyle = col;
+        ctx.lineWidth = lw;
+        ctx.beginPath();
+        for (let step = 0; step <= 112; step++) {
+          const t = step / 112;
+          const a = Math.PI + t * Math.PI;
+          const wave = Math.sin(t * waveCount * Math.PI * 2) * 12;
+          const vx = cx + Math.cos(a) * (midRx + wave);
+          const vy = cy + Math.sin(a) * (midRy + wave * aspectY);
+          if (step === 0) ctx.moveTo(vx, vy);
+          else ctx.lineTo(vx, vy);
+        }
+        ctx.stroke();
+      }
+
+      for (let k = 0; k < waveCount; k++) {
+        const t = (k + 0.5) / waveCount;
+        const a = Math.PI + t * Math.PI;
+        const off = k % 2 === 0 ? -8 : 8;
+        const px = cx + Math.cos(a) * (midRx + off);
+        const py = cy + Math.sin(a) * (midRy + off * aspectY);
+        ctx.strokeStyle = '#9a9a9a';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.arc(px, py, 8, a, a + Math.PI * 1.45);
+        ctx.stroke();
       }
     }
     return c;
   })();
 
-  const gateToranaBronzeNormal = getCachedTexture('pashupati-torana-bronze-normal-v2', () =>
-    buildTex(heightCanvasToNormal(gateToranaBronzeHeight, 3.0), false, 1, 1, true),
+  const gateToranaBronzeNormal = getCachedTexture('pashupati-torana-bronze-normal-v5', () =>
+    buildTex(heightCanvasToNormal(gateToranaBronzeHeight, 2.2), false, 1, 1, true),
   );
 
-  const gateToranaBronzeMat = getCachedMaterial(textures, 'pashupati-gate-torana-bronze-mat', () =>
+  const gateToranaBronzeMat = getCachedMaterial(textures, 'pashupati-gate-torana-bronze-mat-v5', () =>
     new THREE.MeshStandardMaterial({
       map: gateToranaBronzeAlbedo,
       normalMap: gateToranaBronzeNormal,
-      normalScale: new THREE.Vector2(1.2, 1.2),
-      color: 0xf4c85b,
-      metalness: 0.86,
-      roughness: 0.26,
+      normalScale: new THREE.Vector2(0.92, 0.92),
+      color: 0xd4a656,
+      metalness: 0.64,
+      roughness: 0.52,
     }),
   );
 

@@ -228,16 +228,16 @@ export function getSacredTeardropFlameGeo(): THREE.LatheGeometry {
   if (cachedFlameGeo) return cachedFlameGeo;
   const pts: THREE.Vector2[] = [
     new THREE.Vector2(0.0, 0.0),
-    new THREE.Vector2(0.44, 0.08),
-    new THREE.Vector2(0.58, 0.24),
-    new THREE.Vector2(0.52, 0.44),
-    new THREE.Vector2(0.38, 0.68),
-    new THREE.Vector2(0.22, 0.94),
-    new THREE.Vector2(0.09, 1.24),
+    new THREE.Vector2(0.36, 0.08),
+    new THREE.Vector2(0.49, 0.23),
+    new THREE.Vector2(0.44, 0.44),
+    new THREE.Vector2(0.31, 0.70),
+    new THREE.Vector2(0.18, 0.98),
+    new THREE.Vector2(0.08, 1.26),
     new THREE.Vector2(0.02, 1.42),
     new THREE.Vector2(0.0, 1.48),
   ];
-  cachedFlameGeo = new THREE.LatheGeometry(pts, 20);
+  cachedFlameGeo = new THREE.LatheGeometry(pts, 24);
   cachedFlameGeo.computeVertexNormals();
   return cachedFlameGeo;
 }
@@ -272,12 +272,14 @@ export function getSharedFlameGlowTexture(): THREE.DataTexture {
     for (let x = 0; x < size; x++) {
       const nx = ((x + 0.5) / size) * 2 - 1;
       const r2 = nx * nx + ny * ny;
-      const falloff = r2 >= 1 ? 0 : Math.pow(1 - r2, 2.4) * Math.exp(-r2 * 3.8);
+      // Strict early zero-clamp so texture corners never reveal faint plane edges
+      const edgeFade = r2 >= 0.72 ? 0 : Math.pow(1 - r2 / 0.72, 2.8);
+      const falloff = edgeFade * Math.exp(-r2 * 4.5);
       const aVal = Math.round(THREE.MathUtils.clamp(falloff * 255, 0, 255));
       const idx = (y * size + x) * 4;
       data[idx] = 255;
-      data[idx + 1] = 178;
-      data[idx + 2] = 62;
+      data[idx + 1] = 165;
+      data[idx + 2] = 48;
       data[idx + 3] = aVal;
     }
   }
@@ -359,6 +361,17 @@ const FLAME_SHADER_NOISE_GLSL = `
       f.y
     );
   }
+  float flameFbm(vec2 p) {
+    float v = 0.0;
+    float a = 0.52;
+    mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
+    for (int i = 0; i < 3; i++) {
+      v += a * flameVNoise(p);
+      p = rot * p * 2.12 + vec2(13.7, 7.1);
+      a *= 0.48;
+    }
+    return v;
+  }
 `;
 
 let cachedFlameBodyMat: THREE.ShaderMaterial | null = null;
@@ -369,7 +382,7 @@ export function getFlameBodyShaderMat(): THREE.ShaderMaterial {
     transparent: true,
     depthWrite: false,
     blending: THREE.NormalBlending,
-    side: THREE.FrontSide,
+    side: THREE.DoubleSide,
     vertexShader: `
       uniform float uTime;
       varying float vH;
@@ -380,20 +393,29 @@ export function getFlameBodyShaderMat(): THREE.ShaderMaterial {
       void main() {
         float h = clamp(position.y / 1.48, 0.0, 1.0);
         vH = h;
-        vAngle = atan(position.z, position.x);
+        float ang = atan(position.z, position.x);
+        vAngle = ang;
         vec4 originW = modelMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-        float seed = dot(originW.xz, vec2(1.73, 2.41));
+        float seed = dot(originW.xz, vec2(1.73, 2.41)) + originW.y * 0.91;
         vSeed = seed;
 
         vec3 p = position;
-        float swayX = sin(uTime * 5.2 + h * 5.4 + seed) * 0.28 * h * h
-                    + cos(uTime * 9.4 + h * 8.3 + seed * 1.7) * 0.11 * h * h;
-        float swayZ = cos(uTime * 4.6 + h * 4.9 + seed * 1.3) * 0.24 * h * h
-                    + sin(uTime * 8.3 + h * 7.6 + seed * 2.1) * 0.09 * h * h;
-        float stretch = 1.0 + 0.11 * sin(uTime * 7.1 + seed) + 0.05 * cos(uTime * 11.7 + seed);
+        // Organic azimuthal pinch & licking tongue ridges so the mesh breaks up the symmetric cone
+        float tongueWave = sin(ang * 3.0 + h * 5.2 - uTime * 7.8 + seed) * 0.14
+                         + cos(ang * 5.0 - h * 7.5 + uTime * 11.2 + seed * 1.4) * 0.08;
+        float radialWobble = 1.0 + tongueWave * smoothstep(0.12, 0.72, h);
+        p.x *= radialWobble;
+        p.z *= radialWobble;
+
+        float swayX = sin(uTime * 5.8 + h * 5.6 + seed) * 0.30 * h * h
+                    + cos(uTime * 10.6 + h * 9.2 + seed * 1.7) * 0.14 * h * h;
+        float swayZ = cos(uTime * 5.1 + h * 5.1 + seed * 1.3) * 0.26 * h * h
+                    + sin(uTime * 9.4 + h * 8.4 + seed * 2.1) * 0.12 * h * h;
+        float tipStretch = 1.0 + 0.16 * sin(uTime * 7.9 + seed + ang * 2.0) * h
+                         + 0.07 * cos(uTime * 13.1 + seed * 1.5);
         p.x += swayX;
         p.z += swayZ;
-        p.y *= stretch;
+        p.y *= tipStretch;
 
         vec4 mvPos = modelViewMatrix * vec4(p, 1.0);
         vViewNormal = normalize(normalMatrix * normal);
@@ -412,32 +434,38 @@ export function getFlameBodyShaderMat(): THREE.ShaderMaterial {
       void main() {
         float h = clamp(vH, 0.0, 1.0);
         float ndotv = clamp(abs(dot(normalize(vViewNormal), normalize(vViewDir))), 0.0, 1.0);
-        float fresnel = pow(ndotv, 1.25);
+        float fresnel = pow(ndotv, 1.35);
 
-        float anglePhase = sin(vAngle * 2.0 + vSeed) * 0.5 + 0.5;
-        float n1 = flameVNoise(vec2(anglePhase * 3.8 + vSeed, h * 4.6 - uTime * 4.8));
-        float n2 = flameVNoise(vec2(anglePhase * 7.6 + vSeed * 1.7, h * 9.2 - uTime * 7.8));
-        float turb = n1 * 0.62 + n2 * 0.38;
+        // Seamless periodic angular coordinates + domain-warped upward advection
+        vec2 angCoord = vec2(cos(vAngle), sin(vAngle));
+        float warp = flameFbm(angCoord * 2.2 + vec2(vSeed, h * 3.2 - uTime * 3.8));
+        float fbmA = flameFbm(vec2(angCoord.x * 2.8 + warp * 1.35 + vSeed, h * 4.4 - uTime * 5.6));
+        float fbmB = flameFbm(vec2(angCoord.y * 4.6 - warp * 1.10 + vSeed * 1.6, h * 7.8 - uTime * 8.4));
+        float turb = fbmA * 0.62 + fbmB * 0.38;
 
-        // Soft bottom cup and eroded turbulent wispy flame tip
-        float baseFade = smoothstep(0.0, 0.12, h);
-        float tipCutoff = smoothstep(0.95, 0.36, h + (turb - 0.5) * 0.42);
-        float alpha = baseFade * tipCutoff * mix(0.08, 0.86, fresnel);
-        if (alpha < 0.015) discard;
+        // Irregular licking flame tip height per angle (no smooth truncated dome)
+        float tongueReach = 0.60 + 0.38 * sin(vAngle * 2.0 + warp * 4.2 + uTime * 4.2) * 0.5 + turb * 0.36;
+        float baseFade = smoothstep(0.0, 0.11, h);
+        float erodedTip = smoothstep(tongueReach + 0.16, tongueReach - 0.30, h + (1.0 - turb) * 0.24);
+        float density = clamp(erodedTip * (0.45 + turb * 0.85), 0.0, 1.0);
+        float alpha = baseFade * smoothstep(0.14, 0.72, density) * mix(0.18, 0.94, fresnel);
+        if (alpha < 0.02) discard;
 
-        // Richly saturated oil-lamp flame gradient (never clips to flat chalky white plastic)
-        vec3 deepCrimson = vec3(0.88, 0.12, 0.01);
-        vec3 fieryOrange = vec3(1.0, 0.36, 0.025);
-        vec3 brightAmber = vec3(1.0, 0.68, 0.10);
-        vec3 warmGoldCore = vec3(1.0, 0.90, 0.48);
-        vec3 oxyBlue = vec3(0.16, 0.44, 0.96);
+        // Realistic blackbody combustion palette (saturated crimson/orange tongues, tight golden heart)
+        vec3 deepCrimson = vec3(0.78, 0.07, 0.004);
+        vec3 fieryVermilion = vec3(0.98, 0.26, 0.012);
+        vec3 saffronAmber = vec3(1.0, 0.58, 0.05);
+        vec3 hotGold = vec3(1.0, 0.88, 0.34);
+        vec3 oxyBlue = vec3(0.10, 0.38, 0.98);
 
-        vec3 col = mix(brightAmber, fieryOrange, smoothstep(0.24, 0.64, h));
-        col = mix(col, deepCrimson, smoothstep(0.60, 0.94, h + (turb - 0.5) * 0.22));
-        float innerHeat = smoothstep(0.58, 0.96, ndotv) * (1.0 - smoothstep(0.12, 0.44, h));
-        col = mix(col, warmGoldCore, innerHeat * 0.65);
-        float blueMask = (1.0 - smoothstep(0.02, 0.18, h)) * (1.0 - smoothstep(0.15, 0.82, ndotv * 0.85));
-        col = mix(col, oxyBlue, blueMask * 0.82);
+        float heat = clamp((1.0 - h * 0.92) * 0.68 + turb * 0.42 + fresnel * 0.22 - 0.15, 0.0, 1.0);
+        vec3 col = mix(deepCrimson, fieryVermilion, smoothstep(0.12, 0.42, heat));
+        col = mix(col, saffronAmber, smoothstep(0.40, 0.70, heat));
+        col = mix(col, hotGold, smoothstep(0.72, 0.98, heat) * (1.0 - smoothstep(0.22, 0.52, h)));
+
+        // Subtle sapphire blue oxygen envelope hugging bottom wick collar
+        float blueMask = (1.0 - smoothstep(0.02, 0.17, h)) * (1.0 - smoothstep(0.18, 0.78, ndotv * 0.85));
+        col = mix(col, oxyBlue, blueMask * 0.78);
 
         gl_FragColor = vec4(col, alpha);
       }
@@ -465,13 +493,13 @@ export function getFlameCoreShaderMat(): THREE.ShaderMaterial {
         float h = clamp(position.y / 1.48, 0.0, 1.0);
         vH = h;
         vec4 originW = modelMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-        float seed = dot(originW.xz, vec2(1.73, 2.41));
+        float seed = dot(originW.xz, vec2(1.73, 2.41)) + originW.y * 0.91;
         vSeed = seed;
 
         vec3 p = position;
-        p.x += sin(uTime * 5.2 + h * 5.4 + seed) * 0.22 * h * h;
-        p.z += cos(uTime * 4.6 + h * 4.9 + seed * 1.3) * 0.19 * h * h;
-        p.y *= 1.0 + 0.09 * sin(uTime * 7.1 + seed);
+        p.x += sin(uTime * 5.8 + h * 5.6 + seed) * 0.24 * h * h;
+        p.z += cos(uTime * 5.1 + h * 5.1 + seed * 1.3) * 0.21 * h * h;
+        p.y *= 1.0 + 0.11 * sin(uTime * 7.9 + seed);
 
         vec4 mvPos = modelViewMatrix * vec4(p, 1.0);
         vViewNormal = normalize(normalMatrix * normal);
@@ -488,18 +516,18 @@ export function getFlameCoreShaderMat(): THREE.ShaderMaterial {
       void main() {
         float h = clamp(vH, 0.0, 1.0);
         float ndotv = clamp(abs(dot(normalize(vViewNormal), normalize(vViewDir))), 0.0, 1.0);
-        float fresnel = pow(ndotv, 1.65);
-        float vertMask = smoothstep(0.02, 0.16, h) * (1.0 - smoothstep(0.38, 0.90, h));
-        float flicker = 0.88 + 0.12 * sin(uTime * 11.3 + vSeed);
-        float alpha = fresnel * vertMask * 0.56 * flicker;
+        float fresnel = pow(ndotv, 2.35);
+        float vertMask = smoothstep(0.02, 0.14, h) * (1.0 - smoothstep(0.28, 0.78, h));
+        float flicker = 0.84 + 0.16 * sin(uTime * 12.7 + vSeed) * cos(uTime * 7.3 + vSeed * 0.7);
+        float alpha = fresnel * vertMask * 0.62 * flicker;
         if (alpha < 0.01) discard;
 
-        vec3 oxyBlue = vec3(0.20, 0.52, 0.98);
-        vec3 warmGold = vec3(1.0, 0.86, 0.46);
-        vec3 amberGlow = vec3(1.0, 0.54, 0.08);
-        vec3 col = mix(warmGold, amberGlow, smoothstep(0.30, 0.85, h));
-        col = mix(oxyBlue, col, smoothstep(0.06, 0.22, h));
-        gl_FragColor = vec4(col * 0.85, alpha);
+        vec3 oxyBlue = vec3(0.14, 0.46, 1.0);
+        vec3 whiteHot = vec3(1.0, 0.95, 0.72);
+        vec3 amberGlow = vec3(1.0, 0.46, 0.05);
+        vec3 col = mix(whiteHot, amberGlow, smoothstep(0.22, 0.75, h));
+        col = mix(oxyBlue, col, smoothstep(0.05, 0.18, h));
+        gl_FragColor = vec4(col * 0.92, alpha);
       }
     `,
   });
@@ -519,15 +547,21 @@ export function getFlameWispShaderMat(): THREE.ShaderMaterial {
       uniform float uTime;
       varying vec2 vUv;
       varying float vSeed;
+      varying float vStripIdx;
       void main() {
         vUv = uv;
-        float h = uv.y;
+        float h = clamp(position.y / 1.68, 0.0, 1.0);
         vec4 originW = modelMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-        float seed = dot(originW.xz, vec2(1.73, 2.41));
+        float seed = dot(originW.xz, vec2(1.73, 2.41)) + originW.y * 0.91;
         vSeed = seed;
+        vStripIdx = fract(sin(dot(position.xz, vec2(12.9898, 78.233))) * 43758.5453);
+
         vec3 p = position;
-        p.x += sin(uTime * 5.6 + h * 5.8 + seed) * 0.24 * h * h;
-        p.z += cos(uTime * 4.9 + h * 5.0 + seed * 1.4) * 0.21 * h * h;
+        float gust = sin(uTime * 6.2 + h * 6.0 + seed + position.x * 3.1) * 0.28 * h * h;
+        float curl = cos(uTime * 5.4 + h * 5.2 + seed * 1.4 + position.z * 3.1) * 0.25 * h * h;
+        p.x += gust;
+        p.z += curl;
+        p.y *= 1.0 + 0.12 * sin(uTime * 8.4 + seed);
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
       }
     `,
@@ -535,26 +569,35 @@ export function getFlameWispShaderMat(): THREE.ShaderMaterial {
       uniform float uTime;
       varying vec2 vUv;
       varying float vSeed;
+      varying float vStripIdx;
       ${FLAME_SHADER_NOISE_GLSL}
       void main() {
         float h = vUv.y;
         float edge = abs(vUv.x * 2.0 - 1.0);
-        float n1 = flameVNoise(vec2(vUv.x * 4.5 + vSeed, h * 4.6 - uTime * 5.2));
-        float n2 = flameVNoise(vec2(vUv.x * 9.0 + vSeed * 1.9, h * 9.0 - uTime * 8.0));
-        float turb = n1 * 0.62 + n2 * 0.38;
 
-        float taper = mix(0.84, 0.05, pow(h, 0.72));
-        float widthMask = smoothstep(taper, taper * 0.16, edge + (turb - 0.5) * 0.42);
-        float heightMask = smoothstep(0.02, 0.16, h) * (1.0 - smoothstep(0.38, 0.96, h + turb * 0.30));
-        float alpha = widthMask * heightMask * 0.62;
-        if (alpha < 0.015) discard;
+        vec2 uvWarp = vec2(vUv.x * 3.2 + vSeed, h * 3.4 - uTime * 4.0);
+        float w = flameFbm(uvWarp);
+        float n1 = flameFbm(vec2((vUv.x + (w - 0.5) * 0.35) * 4.4 + vSeed, h * 4.8 - uTime * 6.2));
+        float n2 = flameFbm(vec2((vUv.x - (w - 0.5) * 0.28) * 8.6 + vSeed * 1.9, h * 9.6 - uTime * 9.4));
+        float turb = n1 * 0.64 + n2 * 0.36;
 
-        vec3 crimson = vec3(0.95, 0.22, 0.02);
-        vec3 orange = vec3(1.0, 0.48, 0.04);
-        vec3 amber = vec3(1.0, 0.78, 0.18);
-        vec3 col = mix(orange, amber, (1.0 - edge) * (1.0 - h * 0.65));
-        col = mix(col, crimson, smoothstep(0.55, 0.95, h));
-        gl_FragColor = vec4(col * 0.95, alpha);
+        // Sharp organic licking tongue taper with zero flat edge seams
+        float taper = mix(0.82, 0.06, pow(h, 0.78));
+        float lateralDrift = (w - 0.5) * 0.32 * smoothstep(0.15, 0.9, h);
+        float dEdge = abs((vUv.x * 2.0 - 1.0) + lateralDrift);
+        float widthMask = smoothstep(taper, taper * 0.18, dEdge + (1.0 - turb) * 0.28);
+        float tipHeight = 0.68 + 0.30 * turb;
+        float heightMask = smoothstep(0.02, 0.14, h) * smoothstep(tipHeight + 0.12, tipHeight - 0.36, h);
+        float alpha = widthMask * heightMask * 0.72 * smoothstep(0.98, 0.72, edge);
+        if (alpha < 0.018) discard;
+
+        vec3 crimson = vec3(0.92, 0.12, 0.008);
+        vec3 fieryOrange = vec3(1.0, 0.38, 0.02);
+        vec3 brightAmber = vec3(1.0, 0.72, 0.12);
+        float coreTemp = clamp((1.0 - dEdge) * (1.0 - h * 0.85) + turb * 0.35 - 0.15, 0.0, 1.0);
+        vec3 col = mix(crimson, fieryOrange, smoothstep(0.15, 0.52, coreTemp));
+        col = mix(col, brightAmber, smoothstep(0.55, 0.95, coreTemp));
+        gl_FragColor = vec4(col, alpha);
       }
     `,
   });
@@ -565,11 +608,11 @@ let cachedWickStalkGeo: THREE.CylinderGeometry | null = null;
 let cachedWickCharGeo: THREE.CylinderGeometry | null = null;
 let cachedWickEmberGeo: THREE.SphereGeometry | null = null;
 let cachedFlameWispRibbonGeo: THREE.BufferGeometry | null = null;
-let cachedHaloCrossGeo: THREE.BufferGeometry | null = null;
+let cachedHaloSphereGeo: THREE.SphereGeometry | null = null;
 let cachedWickCottonMat: THREE.MeshStandardMaterial | null = null;
 let cachedWickCharMat: THREE.MeshStandardMaterial | null = null;
 let cachedWickEmberMat: THREE.MeshBasicMaterial | null = null;
-let cachedFlameHaloMat: THREE.MeshBasicMaterial | null = null;
+let cachedFlameHaloMat: THREE.ShaderMaterial | null = null;
 
 function getSharedFlameRigParts() {
   if (!cachedWickStalkGeo) {
@@ -586,28 +629,34 @@ function getSharedFlameRigParts() {
     cachedWickEmberGeo.translate(0, 0.019, 0);
   }
   if (!cachedFlameWispRibbonGeo) {
+    // 5 curved & subtly twisted overlapping flame tongue ribbons (no flat quad cross look)
     const ribbonParts: THREE.BufferGeometry[] = [];
-    for (let i = 0; i < 3; i++) {
-      const p = new THREE.PlaneGeometry(1.0, 1.54, 3, 8).toNonIndexed();
-      p.translate(0, 0.77, 0);
-      p.rotateY((i / 3) * Math.PI);
+    for (let i = 0; i < 5; i++) {
+      const p = new THREE.PlaneGeometry(1.0, 1.68, 4, 14).toNonIndexed();
+      const pos = p.getAttribute('position');
+      const angOffset = i * 1.37;
+      for (let k = 0; k < pos.count; k++) {
+        const yNorm = (pos.getY(k) + 0.84) / 1.68;
+        const sCurve = Math.sin(yNorm * Math.PI * 1.4 + angOffset) * 0.14 * yNorm;
+        const twist = yNorm * 0.42 * (i % 2 === 0 ? 1 : -1);
+        const x = pos.getX(k);
+        const z = pos.getZ(k);
+        pos.setXYZ(
+          k,
+          x * Math.cos(twist) - z * Math.sin(twist) + sCurve,
+          pos.getY(k) + 0.84,
+          x * Math.sin(twist) + z * Math.cos(twist) + Math.cos(yNorm * Math.PI + angOffset) * 0.09 * yNorm,
+        );
+      }
+      p.computeVertexNormals();
+      p.rotateY((i / 5) * Math.PI);
       ribbonParts.push(p);
     }
     cachedFlameWispRibbonGeo = mergeGeometries(ribbonParts, false)!;
     ribbonParts.forEach((p) => p.dispose());
   }
-  if (!cachedHaloCrossGeo) {
-    const haloParts: THREE.BufferGeometry[] = [];
-    for (let i = 0; i < 3; i++) {
-      const p = new THREE.PlaneGeometry(1.0, 1.0).toNonIndexed();
-      p.rotateY((i / 3) * Math.PI);
-      haloParts.push(p);
-    }
-    const flatDisc = new THREE.PlaneGeometry(0.85, 0.85).toNonIndexed();
-    flatDisc.rotateX(-Math.PI / 2);
-    haloParts.push(flatDisc);
-    cachedHaloCrossGeo = mergeGeometries(haloParts, false)!;
-    haloParts.forEach((p) => p.dispose());
+  if (!cachedHaloSphereGeo) {
+    cachedHaloSphereGeo = new THREE.SphereGeometry(0.5, 14, 10);
   }
   if (!cachedWickCottonMat) {
     cachedWickCottonMat = new THREE.MeshStandardMaterial({
@@ -629,14 +678,40 @@ function getSharedFlameRigParts() {
     cachedWickEmberMat = new THREE.MeshBasicMaterial({ color: 0xff6e18 });
   }
   if (!cachedFlameHaloMat) {
-    cachedFlameHaloMat = new THREE.MeshBasicMaterial({
-      map: getSharedFlameGlowTexture(),
-      color: 0xff8c20,
+    // Edge-free spherical Fresnel falloff glow (eliminates flat plane/box edges from every camera angle)
+    cachedFlameHaloMat = new THREE.ShaderMaterial({
+      uniforms: { uTime: SACRED_FLAME_UNIFORM_TIME },
       transparent: true,
-      opacity: 0.28,
-      blending: THREE.AdditiveBlending,
       depthWrite: false,
-      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      side: THREE.FrontSide,
+      vertexShader: `
+        varying vec3 vNormalV;
+        varying vec3 vViewV;
+        varying float vSeed;
+        void main() {
+          vec4 originW = modelMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+          vSeed = dot(originW.xz, vec2(1.73, 2.41));
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          vNormalV = normalize(normalMatrix * normal);
+          vViewV = normalize(-mv.xyz);
+          gl_Position = projectionMatrix * mv;
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        varying vec3 vNormalV;
+        varying vec3 vViewV;
+        varying float vSeed;
+        void main() {
+          float ndotv = clamp(dot(normalize(vNormalV), normalize(vViewV)), 0.0, 1.0);
+          float falloff = pow(ndotv, 3.6);
+          float pulse = 0.86 + 0.14 * sin(uTime * 8.4 + vSeed);
+          float alpha = falloff * 0.24 * pulse;
+          if (alpha < 0.008) discard;
+          gl_FragColor = vec4(vec3(1.0, 0.44, 0.06), alpha);
+        }
+      `,
     });
   }
   return {
@@ -644,7 +719,7 @@ function getSharedFlameRigParts() {
     wickCharGeo: cachedWickCharGeo,
     wickEmberGeo: cachedWickEmberGeo,
     wispRibbonGeo: cachedFlameWispRibbonGeo,
-    haloCrossGeo: cachedHaloCrossGeo,
+    haloSphereGeo: cachedHaloSphereGeo,
     wickCottonMat: cachedWickCottonMat,
     wickCharMat: cachedWickCharMat,
     wickEmberMat: cachedWickEmberMat,
@@ -664,8 +739,8 @@ export interface RealisticDiyoFireOptions {
 /**
  * Builds a realistic animated oil-lamp fire rig:
  * optional concave clearcoated molten ghee bath + braided charred cotton wick + glowing coal tip +
- * Fresnel-feathered multi-zone volumetric fire (blue oxygen collar, incandescent white core,
- * turbulent orange-crimson flame wisps, and soft Gaussian radial corona glow).
+ * turbulent multi-zone volumetric fire (blue oxygen collar, compact incandescent core,
+ * domain-warped FBM crimson-orange licking flame wisps, and edge-free spherical corona glow).
  */
 export function createRealisticDiyoFireRig(options: RealisticDiyoFireOptions = {}): THREE.Group {
   const {
@@ -717,7 +792,7 @@ export function createRealisticDiyoFireRig(options: RealisticDiyoFireOptions = {
   flameTongueGroup.userData.nonCollidable = true;
   flameTongueGroup.userData.noMerge = true;
 
-  const sx = flameRadius / 0.58;
+  const sx = flameRadius / 0.49;
   const sy = flameHeight / 1.48;
 
   const bodyMesh = new THREE.Mesh(teardropGeo, getFlameBodyShaderMat());
@@ -727,14 +802,14 @@ export function createRealisticDiyoFireRig(options: RealisticDiyoFireOptions = {
   bodyMesh.userData.noMerge = true;
 
   const coreMesh = new THREE.Mesh(teardropGeo, getFlameCoreShaderMat());
-  coreMesh.scale.set(sx * 0.44, sy * 0.50, sx * 0.44);
-  coreMesh.position.y = flameHeight * 0.04;
+  coreMesh.scale.set(sx * 0.36, sy * 0.44, sx * 0.36);
+  coreMesh.position.y = flameHeight * 0.03;
   coreMesh.renderOrder = 5;
   coreMesh.userData.nonCollidable = true;
   coreMesh.userData.noMerge = true;
 
   const wispMesh = new THREE.Mesh(parts.wispRibbonGeo, getFlameWispShaderMat());
-  wispMesh.scale.set(flameRadius * 2.15, flameHeight * 0.78, flameRadius * 2.15);
+  wispMesh.scale.set(flameRadius * 2.25, flameHeight * 0.72, flameRadius * 2.25);
   wispMesh.renderOrder = 5;
   wispMesh.userData.nonCollidable = true;
   wispMesh.userData.noMerge = true;
@@ -742,10 +817,10 @@ export function createRealisticDiyoFireRig(options: RealisticDiyoFireOptions = {
   flameTongueGroup.add(bodyMesh, coreMesh, wispMesh);
 
   if (haloScale > 0) {
-    const haloSize = Math.max(flameHeight * 1.9, flameRadius * 6.0) * haloScale;
-    const haloMesh = new THREE.Mesh(parts.haloCrossGeo, parts.haloMat);
-    haloMesh.scale.setScalar(haloSize);
-    haloMesh.position.y = flameHeight * 0.34;
+    const haloSize = Math.max(flameHeight * 1.45, flameRadius * 4.5) * haloScale;
+    const haloMesh = new THREE.Mesh(parts.haloSphereGeo, parts.haloMat);
+    haloMesh.scale.set(haloSize, haloSize * 1.15, haloSize);
+    haloMesh.position.y = flameHeight * 0.30;
     haloMesh.renderOrder = 6;
     haloMesh.userData.nonCollidable = true;
     haloMesh.userData.noMerge = true;
@@ -753,6 +828,433 @@ export function createRealisticDiyoFireRig(options: RealisticDiyoFireOptions = {
   }
 
   rig.add(flameTongueGroup);
+  return rig;
+}
+
+let cachedCauldronTongueGeo: THREE.BufferGeometry | null = null;
+let cachedCauldronTongueMat: THREE.ShaderMaterial | null = null;
+let cachedCauldronEmberMat: THREE.ShaderMaterial | null = null;
+let cachedCauldronSmokeMat: THREE.ShaderMaterial | null = null;
+let cachedBrassWickRingMat: THREE.MeshStandardMaterial | null = null;
+
+function getCauldronTongueGeo(): THREE.BufferGeometry {
+  if (cachedCauldronTongueGeo) return cachedCauldronTongueGeo;
+  // Curved organic flame-tongue ribbon (u in 0..1 across, v in 0..1 bottom-to-tip)
+  const geo = new THREE.PlaneGeometry(1.0, 1.0, 6, 16);
+  geo.translate(0, 0.5, 0);
+  const pos = geo.getAttribute('position');
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    // Natural candle/cauldron flame width envelope + gentle 3D S-cup curvature
+    const widthScale = Math.sin(Math.pow(y, 0.62) * Math.PI) * (1.0 - y * 0.35);
+    const cupZ = (1.0 - Math.min(1, Math.abs(x) * 2.0)) * 0.08 + Math.sin(y * Math.PI * 1.35) * 0.09;
+    pos.setX(i, x * Math.max(0.18, widthScale));
+    pos.setZ(i, cupZ);
+  }
+  geo.computeVertexNormals();
+  cachedCauldronTongueGeo = geo;
+  return cachedCauldronTongueGeo;
+}
+
+function getCauldronTongueShaderMat(): THREE.ShaderMaterial {
+  if (cachedCauldronTongueMat) return cachedCauldronTongueMat;
+  cachedCauldronTongueMat = new THREE.ShaderMaterial({
+    uniforms: { uTime: SACRED_FLAME_UNIFORM_TIME },
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.NormalBlending,
+    side: THREE.DoubleSide,
+    vertexShader: `
+      uniform float uTime;
+      varying vec2 vUv;
+      varying float vSeed;
+      varying float vLocalTilt;
+      void main() {
+        vUv = uv;
+        float h = clamp(uv.y, 0.0, 1.0);
+        // Derive unique per-tongue seed from model matrix orientation & position
+        vec4 originW = modelMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+        vec4 basisX = modelMatrix * vec4(1.0, 0.0, 0.0, 0.0);
+        float seed = dot(originW.xz, vec2(3.17, 5.41)) + dot(basisX.xz, vec2(7.3, 11.9));
+        vSeed = seed;
+        vLocalTilt = basisX.x;
+
+        vec3 p = position;
+        float gustA = sin(uTime * 6.4 + h * 5.8 + seed) * 0.24 * pow(h, 1.6);
+        float gustB = cos(uTime * 10.9 + h * 9.5 + seed * 1.7) * 0.11 * pow(h, 1.4);
+        float swayZ = sin(uTime * 5.3 + h * 4.9 + seed * 2.3) * 0.20 * pow(h, 1.6);
+        p.x += gustA + gustB;
+        p.z += swayZ;
+        // Dynamic tongue height flicker
+        p.y *= 1.0 + 0.18 * sin(uTime * 8.1 + seed) * h + 0.08 * cos(uTime * 13.7 + seed * 1.3) * h;
+
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      varying vec2 vUv;
+      varying float vSeed;
+      varying float vLocalTilt;
+      ${FLAME_SHADER_NOISE_GLSL}
+      void main() {
+        float h = clamp(vUv.y, 0.0, 1.0);
+        float centeredX = vUv.x * 2.0 - 1.0;
+
+        // Strong domain-warped turbulent advection producing realistic licking tongues & pinched detached wisps
+        vec2 warpCoord = vec2(vUv.x * 3.1 + vSeed, h * 3.6 - uTime * 4.4);
+        float warpA = flameFbm(warpCoord);
+        float warpB = flameFbm(warpCoord * 1.9 + vec2(4.2, -uTime * 3.1));
+
+        float curledX = centeredX + (warpA - 0.5) * 0.72 * smoothstep(0.08, 0.85, h);
+        float fbmMain = flameFbm(vec2(curledX * 2.6 + vSeed * 0.7, h * 4.5 - uTime * 6.6));
+        float fbmFine = flameFbm(vec2(curledX * 5.8 - warpB * 0.9 + vSeed * 1.4, h * 8.8 - uTime * 9.8));
+        float turb = fbmMain * 0.62 + fbmFine * 0.38;
+
+        // Tapered flame silhouette eroded into ragged multi-fork tips + occasional detached tip wisps
+        float halfWidth = mix(0.86, 0.14, pow(h, 0.68)) + (turb - 0.5) * 0.30 * h;
+        float distFromSpine = abs(curledX) / max(halfWidth, 0.08);
+        float edgeMask = smoothstep(1.0, 0.22, distFromSpine + (1.0 - turb) * 0.28);
+
+        // Pinched flame necking & detached tip flamelets
+        float tipCutoff = 0.66 + turb * 0.38;
+        float heightMask = smoothstep(0.0, 0.09, h) * smoothstep(tipCutoff + 0.14, tipCutoff - 0.34, h);
+        float detachedWisp = smoothstep(0.56, 0.82, turb) * smoothstep(0.98, 0.62, h) * smoothstep(0.45, 0.68, h) * (1.0 - smoothstep(0.25, 0.78, distFromSpine));
+        float bodyMask = max(edgeMask * heightMask, detachedWisp * 0.78);
+
+        float alpha = smoothstep(0.10, 0.68, bodyMask) * smoothstep(0.98, 0.70, abs(centeredX));
+        if (alpha < 0.025) discard;
+
+        // Physically motivated combustion color temperature ramp
+        vec3 deepRedTip = vec3(0.72, 0.05, 0.002);
+        vec3 vermilion = vec3(0.98, 0.24, 0.01);
+        vec3 richOrange = vec3(1.0, 0.48, 0.03);
+        vec3 moltenGold = vec3(1.0, 0.78, 0.16);
+        vec3 whiteHot = vec3(1.0, 0.96, 0.68);
+        vec3 oxyBlue = vec3(0.08, 0.36, 0.98);
+
+        float spineHeat = clamp((1.0 - distFromSpine * 0.82) * (1.0 - h * 0.78) + turb * 0.34 - 0.08, 0.0, 1.0);
+        vec3 col = mix(deepRedTip, vermilion, smoothstep(0.08, 0.34, spineHeat));
+        col = mix(col, richOrange, smoothstep(0.32, 0.58, spineHeat));
+        col = mix(col, moltenGold, smoothstep(0.56, 0.80, spineHeat));
+        col = mix(col, whiteHot, smoothstep(0.80, 0.98, spineHeat) * (1.0 - smoothstep(0.18, 0.44, h)));
+
+        // Subtle translucent sapphire vapor collar at bottom of oil wick
+        float blueRim = (1.0 - smoothstep(0.01, 0.13, h)) * smoothstep(0.25, 0.85, distFromSpine);
+        col = mix(col, oxyBlue, blueRim * 0.72);
+
+        gl_FragColor = vec4(col, clamp(alpha * 0.92, 0.0, 0.95));
+      }
+    `,
+  });
+  return cachedCauldronTongueMat;
+}
+
+function getCauldronEmberShaderMat(): THREE.ShaderMaterial {
+  if (cachedCauldronEmberMat) return cachedCauldronEmberMat;
+  cachedCauldronEmberMat = new THREE.ShaderMaterial({
+    uniforms: { uTime: SACRED_FLAME_UNIFORM_TIME },
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    vertexShader: `
+      uniform float uTime;
+      attribute vec4 aSparkData; // x=phase, y=speed, z=radius, w=size
+      varying float vLife;
+      varying float vTwinkle;
+      void main() {
+        float phase = aSparkData.x;
+        float speed = aSparkData.y;
+        float rad = aSparkData.z;
+        float life = fract(uTime * speed + phase);
+        vLife = life;
+        vTwinkle = 0.55 + 0.45 * sin(uTime * 19.0 + phase * 41.0);
+
+        float angle = phase * 6.28318 + life * 4.5 + sin(uTime * 2.4 + phase * 12.0) * 0.8;
+        float spread = rad * (0.28 + life * 1.15);
+        vec3 p = position;
+        p.x += cos(angle) * spread + sin(uTime * 3.1 + life * 5.0 + phase * 9.0) * 0.045;
+        p.z += sin(angle) * spread + cos(uTime * 2.7 + life * 4.5 + phase * 7.0) * 0.045;
+        p.y += pow(life, 0.85) * 0.92;
+
+        vec4 mvPos = modelViewMatrix * vec4(p, 1.0);
+        float fadeSize = sin(life * 3.14159);
+        gl_PointSize = clamp(aSparkData.w * fadeSize * (12.0 / max(1.0, -mvPos.z)), 1.5, 9.0);
+        gl_Position = projectionMatrix * mvPos;
+      }
+    `,
+    fragmentShader: `
+      varying float vLife;
+      varying float vTwinkle;
+      void main() {
+        vec2 c = gl_PointCoord * 2.0 - 1.0;
+        float r2 = dot(c, c);
+        if (r2 > 1.0) discard;
+        float glow = pow(1.0 - r2, 2.2);
+        float alpha = glow * sin(vLife * 3.14159) * vTwinkle;
+        vec3 col = mix(vec3(1.0, 0.82, 0.30), vec3(1.0, 0.26, 0.02), smoothstep(0.15, 0.85, vLife));
+        gl_FragColor = vec4(col, alpha);
+      }
+    `,
+  });
+  return cachedCauldronEmberMat;
+}
+
+function getCauldronSmokeShaderMat(): THREE.ShaderMaterial {
+  if (cachedCauldronSmokeMat) return cachedCauldronSmokeMat;
+  cachedCauldronSmokeMat = new THREE.ShaderMaterial({
+    uniforms: { uTime: SACRED_FLAME_UNIFORM_TIME },
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.NormalBlending,
+    vertexShader: `
+      uniform float uTime;
+      attribute vec4 aSmokeData; // x=phase, y=speed, z=radius, w=size
+      varying float vLife;
+      varying float vPhase;
+      void main() {
+        float phase = aSmokeData.x;
+        float life = fract(uTime * aSmokeData.y + phase);
+        vLife = life;
+        vPhase = phase;
+        float angle = phase * 6.28318 + life * 2.1;
+        float spread = aSmokeData.z * (0.4 + life * 1.9);
+        vec3 p = position;
+        p.x += cos(angle) * spread + sin(uTime * 1.4 + life * 3.0) * 0.08 * life;
+        p.z += sin(angle) * spread + cos(uTime * 1.1 + life * 2.8) * 0.08 * life;
+        p.y += 0.34 + life * 0.88;
+        vec4 mvPos = modelViewMatrix * vec4(p, 1.0);
+        gl_PointSize = clamp(aSmokeData.w * (0.6 + life * 1.4) * (14.0 / max(1.0, -mvPos.z)), 4.0, 32.0);
+        gl_Position = projectionMatrix * mvPos;
+      }
+    `,
+    fragmentShader: `
+      varying float vLife;
+      varying float vPhase;
+      void main() {
+        vec2 c = gl_PointCoord * 2.0 - 1.0;
+        float r2 = dot(c, c);
+        if (r2 > 1.0) discard;
+        float soft = pow(1.0 - r2, 2.4);
+        float env = smoothstep(0.0, 0.25, vLife) * (1.0 - smoothstep(0.45, 1.0, vLife));
+        float alpha = soft * env * 0.13;
+        if (alpha < 0.004) discard;
+        vec3 warmSmoke = mix(vec3(0.45, 0.26, 0.16), vec3(0.58, 0.56, 0.54), smoothstep(0.05, 0.55, vLife));
+        gl_FragColor = vec4(warmSmoke, alpha);
+      }
+    `,
+  });
+  return cachedCauldronSmokeMat;
+}
+
+export interface RealisticCauldronFireOptions {
+  flameRadius?: number;
+  flameHeight?: number;
+  includeGheeBowlRadius?: number;
+  haloScale?: number;
+  sparkCount?: number;
+}
+
+/**
+ * Builds a rich multi-tongue open cauldron fire rig (for Maha-Taila-Patra sacred oil cauldrons):
+ * concave molten oil bath + brass wick ring & braided charred cotton wicks +
+ * 8 asymmetrical overlapping turbulent FBM flame tongues (eliminating any artificial cone shell) +
+ * compact glowing ember heart + rising animated glowing spark embers + faint smoke wisps.
+ */
+export function createRealisticCauldronFireRig(
+  options: RealisticCauldronFireOptions = {},
+): THREE.Group {
+  const {
+    flameRadius = 0.165,
+    flameHeight = 0.48,
+    includeGheeBowlRadius = 0.38,
+    haloScale = 0.85,
+    sparkCount = 34,
+  } = options;
+
+  const rig = new THREE.Group();
+  rig.name = 'SacredCauldronFireRig';
+  rig.userData.nonCollidable = true;
+  rig.userData.noMerge = true;
+
+  const parts = getSharedFlameRigParts();
+
+  if (includeGheeBowlRadius > 0) {
+    const ghee = new THREE.Mesh(getConcaveGheeMeniscusGeo(), getRealisticMoltenGheeMat());
+    ghee.scale.set(includeGheeBowlRadius, 1.0, includeGheeBowlRadius);
+    ghee.userData.nonCollidable = true;
+    ghee.userData.noMerge = true;
+    rig.add(ghee);
+  }
+
+  // Brass wick holder ring + 3 braided charred cotton wicks emerging from the oil bath
+  if (!cachedBrassWickRingMat) {
+    cachedBrassWickRingMat = new THREE.MeshStandardMaterial({
+      color: 0x8a5a18,
+      roughness: 0.42,
+      metalness: 0.78,
+    });
+  }
+  const wickHolder = new THREE.Mesh(
+    new THREE.TorusGeometry(flameRadius * 0.48, 0.012, 8, 18),
+    cachedBrassWickRingMat,
+  );
+  wickHolder.rotation.x = Math.PI * 0.5;
+  wickHolder.position.y = 0.008;
+  wickHolder.userData.nonCollidable = true;
+  wickHolder.userData.noMerge = true;
+  rig.add(wickHolder);
+
+  for (let w = 0; w < 3; w++) {
+    const wa = (w / 3) * Math.PI * 2 + 0.3;
+    const wickGroup = new THREE.Group();
+    wickGroup.position.set(Math.cos(wa) * flameRadius * 0.22, 0.004, Math.sin(wa) * flameRadius * 0.22);
+    wickGroup.rotation.z = Math.cos(wa) * 0.22;
+    wickGroup.rotation.x = Math.sin(wa) * 0.22;
+    wickGroup.scale.setScalar(2.1);
+    wickGroup.userData.nonCollidable = true;
+    wickGroup.userData.noMerge = true;
+
+    const stalk = new THREE.Mesh(parts.wickStalkGeo, parts.wickCottonMat);
+    const charTip = new THREE.Mesh(parts.wickCharGeo, parts.wickCharMat);
+    const ember = new THREE.Mesh(parts.wickEmberGeo, parts.wickEmberMat);
+    stalk.userData.nonCollidable = true;
+    charTip.userData.nonCollidable = true;
+    ember.userData.nonCollidable = true;
+    wickGroup.add(stalk, charTip, ember);
+    rig.add(wickGroup);
+  }
+
+  const tongueGeo = getCauldronTongueGeo();
+  const tongueMat = getCauldronTongueShaderMat();
+  const fireCluster = new THREE.Group();
+  fireCluster.position.y = 0.012;
+  fireCluster.userData.nonCollidable = true;
+  fireCluster.userData.noMerge = true;
+
+  // 8 intersecting, varied-height, curved licking flame tongues forming an irregular roaring blaze
+  const tongueSpecs: Array<{
+    angle: number;
+    radOff: number;
+    width: number;
+    height: number;
+    tiltX: number;
+    tiltZ: number;
+  }> = [
+    { angle: 0.0, radOff: 0.0, width: flameRadius * 1.55, height: flameHeight * 1.06, tiltX: 0.03, tiltZ: -0.02 },
+    { angle: Math.PI * 0.52, radOff: 0.015, width: flameRadius * 1.48, height: flameHeight * 0.98, tiltX: -0.04, tiltZ: 0.03 },
+    { angle: 0.35, radOff: flameRadius * 0.36, width: flameRadius * 1.05, height: flameHeight * 0.84, tiltX: 0.08, tiltZ: 0.05 },
+    { angle: 1.42, radOff: flameRadius * 0.38, width: flameRadius * 0.98, height: flameHeight * 0.78, tiltX: -0.09, tiltZ: 0.04 },
+    { angle: 2.55, radOff: flameRadius * 0.34, width: flameRadius * 1.12, height: flameHeight * 0.90, tiltX: 0.06, tiltZ: -0.08 },
+    { angle: 3.68, radOff: flameRadius * 0.40, width: flameRadius * 0.94, height: flameHeight * 0.74, tiltX: -0.06, tiltZ: -0.09 },
+    { angle: 4.82, radOff: flameRadius * 0.32, width: flameRadius * 1.06, height: flameHeight * 0.86, tiltX: 0.07, tiltZ: 0.07 },
+    { angle: 5.75, radOff: flameRadius * 0.28, width: flameRadius * 0.88, height: flameHeight * 0.68, tiltX: -0.05, tiltZ: 0.06 },
+  ];
+
+  for (let i = 0; i < tongueSpecs.length; i++) {
+    const spec = tongueSpecs[i];
+    const tongue = new THREE.Mesh(tongueGeo, tongueMat);
+    tongue.position.set(
+      Math.cos(spec.angle) * spec.radOff,
+      0,
+      Math.sin(spec.angle) * spec.radOff,
+    );
+    tongue.rotation.set(spec.tiltX, spec.angle, spec.tiltZ);
+    tongue.scale.set(spec.width, spec.height, spec.width * 0.8);
+    tongue.renderOrder = 4 + (i % 2);
+    tongue.userData.nonCollidable = true;
+    tongue.userData.noMerge = true;
+    fireCluster.add(tongue);
+  }
+
+  // Tight incandescent heart inside the overlapping tongues (no wide milky shell)
+  const innerCore = new THREE.Mesh(getSacredTeardropFlameGeo(), getFlameCoreShaderMat());
+  const coreSX = (flameRadius * 0.46) / 0.49;
+  const coreSY = (flameHeight * 0.44) / 1.48;
+  innerCore.scale.set(coreSX, coreSY, coreSX);
+  innerCore.position.y = 0.01;
+  innerCore.renderOrder = 5;
+  innerCore.userData.nonCollidable = true;
+  innerCore.userData.noMerge = true;
+  fireCluster.add(innerCore);
+
+  // Subtle curved additive flame-lick ribbons inside center
+  const innerWisp = new THREE.Mesh(parts.wispRibbonGeo, getFlameWispShaderMat());
+  innerWisp.scale.set(flameRadius * 1.35, flameHeight * 0.56, flameRadius * 1.35);
+  innerWisp.renderOrder = 5;
+  innerWisp.userData.nonCollidable = true;
+  innerWisp.userData.noMerge = true;
+  fireCluster.add(innerWisp);
+
+  if (haloScale > 0) {
+    const haloSize = flameHeight * 1.15 * haloScale;
+    const haloMesh = new THREE.Mesh(parts.haloSphereGeo, parts.haloMat);
+    haloMesh.scale.set(haloSize, haloSize * 1.1, haloSize);
+    haloMesh.position.y = flameHeight * 0.28;
+    haloMesh.renderOrder = 6;
+    haloMesh.userData.nonCollidable = true;
+    haloMesh.userData.noMerge = true;
+    fireCluster.add(haloMesh);
+  }
+
+  // Rising animated glowing spark embers
+  if (sparkCount > 0) {
+    const sparkGeo = new THREE.BufferGeometry();
+    const sparkPos = new Float32Array(sparkCount * 3);
+    const sparkData = new Float32Array(sparkCount * 4);
+    for (let i = 0; i < sparkCount; i++) {
+      const seedA = (i * 0.61803398875) % 1;
+      const seedB = ((i * 0.38196601125) + 0.17) % 1;
+      sparkPos[i * 3] = (seedA - 0.5) * flameRadius * 0.75;
+      sparkPos[i * 3 + 1] = 0.05;
+      sparkPos[i * 3 + 2] = (seedB - 0.5) * flameRadius * 0.75;
+      sparkData[i * 4] = i / sparkCount; // phase
+      sparkData[i * 4 + 1] = 0.45 + (i % 5) * 0.14; // upward speed
+      sparkData[i * 4 + 2] = flameRadius * (0.45 + seedA * 0.85); // swirl radius
+      sparkData[i * 4 + 3] = 2.6 + (i % 4) * 1.1; // point size
+    }
+    sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPos, 3));
+    sparkGeo.setAttribute('aSparkData', new THREE.BufferAttribute(sparkData, 4));
+    sparkGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.55, 0), 1.4);
+
+    const sparks = new THREE.Points(sparkGeo, getCauldronEmberShaderMat());
+    sparks.name = 'CauldronEmberSparks';
+    sparks.renderOrder = 7;
+    sparks.frustumCulled = false;
+    sparks.userData.nonCollidable = true;
+    sparks.userData.noMerge = true;
+    fireCluster.add(sparks);
+  }
+
+  // Faint warm smoke / heat wisps drifting off the upper flame tips
+  const smokeCount = 12;
+  const smokeGeo = new THREE.BufferGeometry();
+  const smokePos = new Float32Array(smokeCount * 3);
+  const smokeData = new Float32Array(smokeCount * 4);
+  for (let i = 0; i < smokeCount; i++) {
+    const s = (i * 0.754877666) % 1;
+    smokePos[i * 3] = (s - 0.5) * flameRadius * 0.4;
+    smokePos[i * 3 + 1] = 0.0;
+    smokePos[i * 3 + 2] = (((i * 0.56984) % 1) - 0.5) * flameRadius * 0.4;
+    smokeData[i * 4] = i / smokeCount;
+    smokeData[i * 4 + 1] = 0.24 + (i % 3) * 0.07;
+    smokeData[i * 4 + 2] = flameRadius * 0.65;
+    smokeData[i * 4 + 3] = 10.0 + (i % 3) * 3.0;
+  }
+  smokeGeo.setAttribute('position', new THREE.BufferAttribute(smokePos, 3));
+  smokeGeo.setAttribute('aSmokeData', new THREE.BufferAttribute(smokeData, 4));
+  smokeGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.8, 0), 1.6);
+
+  const smoke = new THREE.Points(smokeGeo, getCauldronSmokeShaderMat());
+  smoke.name = 'CauldronHeatSmoke';
+  smoke.renderOrder = 3;
+  smoke.frustumCulled = false;
+  smoke.userData.nonCollidable = true;
+  smoke.userData.noMerge = true;
+  fireCluster.add(smoke);
+
+  rig.add(fireCluster);
   return rig;
 }
 

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { updateSacredFlameTime } from './janakiMandirCraft';
 import { mergeStaticMeshesByMaterial } from './meshOptimization';
 import {
   PASHUPATI_CHAUTARA_TREES,
@@ -7,6 +8,7 @@ import {
   PASHUPATI_SHIKHARA_POSITIONS,
 } from './pashupatinathData';
 import { PashupatinathPbrMaterials } from './pashupatinathTextures';
+import { buildDetailedDhungeDhara } from './pashupatinathDhungeDhara';
 
 export interface PashupatinathCourtyardBuild {
   group: THREE.Group;
@@ -623,48 +625,11 @@ export function buildPashupatinathCourtyard(
     group.add(ch);
   }
 
-  // Sunken Dhunge Dhara Basin with Carved Makara Spout (local -36, -16)
-  const dhara = new THREE.Group();
-  dhara.position.set(-36.0, c.courtyardY, -16.0);
-  const rimFrame = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.42, 5.6), mats.granitePlinthMat);
-  rimFrame.position.y = 0.21;
-  const basinPoolMat = new THREE.MeshStandardMaterial({
-    color: 0x1a6872,
-    roughness: 0.14,
-    metalness: 0.15,
-    transparent: true,
-    opacity: 0.88,
-  });
-  const basinWater = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 4.2), basinPoolMat);
-  basinWater.rotation.x = -Math.PI * 0.5;
-  basinWater.position.y = 0.43;
-  const makaraWall = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.45, 0.85), mats.dachiAppaBrickMat);
-  makaraWall.position.set(0, 0.95, -2.35);
-  const makaraSpout = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.26, 0.95), mats.gildedTrimMat);
-  makaraSpout.position.set(0, 1.15, -1.78);
-  const spoutStream = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.055, 0.085, 0.72, 8),
-    basinPoolMat,
-  );
-  spoutStream.position.set(0, 0.78, -1.32);
-  spoutStream.rotation.x = 0.22;
-  spoutStream.userData.noMerge = true;
-  spoutStream.userData.nonCollidable = true;
-  dhara.add(rimFrame, basinWater, makaraWall, makaraSpout, spoutStream);
-
-  // Brass & Terracotta Gagro water pots beside Dhunge Dhara
-  for (const [gx, gz] of [
-    [-2.1, 2.3],
-    [2.0, 2.2],
-  ] as Array<[number, number]>) {
-    const pot = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), mats.gildedCopperRoofMat);
-    pot.position.set(gx, 0.28, gz);
-    const neckRim = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.035, 6, 12), mats.gildedTrimMat);
-    neckRim.rotation.x = Math.PI * 0.5;
-    neckRim.position.set(gx, 0.54, gz);
-    dhara.add(pot, neckRim);
-  }
-  group.add(dhara);
+  // Detailed Multi-Tiered Sunken Dhunge Dhara Basin with Carved Makara Spout (local -36, -16)
+  const dharaBuilt = buildDetailedDhungeDhara(mats);
+  dharaBuilt.group.position.set(-36.0, c.courtyardY, -16.0);
+  beaconLights.push(...dharaBuilt.beaconLights);
+  group.add(dharaBuilt.group);
 
   // =========================================================================
   // 9. ANIMATED COURTYARD PIGEONS & TEMPLE MACAQUES
@@ -752,6 +717,8 @@ export function buildPashupatinathCourtyard(
   animController.userData.noMerge = true;
   animController.userData.onEnvironmentUpdate = (env: { elapsed: number; windSpeed?: number }) => {
     const t = env.elapsed;
+    updateSacredFlameTime(t);
+    dharaBuilt.update(t);
     const wind = Math.max(0.3, env.windSpeed ?? 0.6);
 
     for (let i = 0; i < trishulRibbons.length; i++) {

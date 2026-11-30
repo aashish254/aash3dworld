@@ -250,10 +250,11 @@ export function buildPashupatinathGatesAndFence(
     beaconLights.push(...stambhaBuilt.beaconLights);
   }
 
-  // Ornate Dark-and-Gold UNESCO Heritage Signboard near Paschim Dwar
+  // Ornate Dark-and-Gold UNESCO Heritage Signboard in open North-West Plaza space (clear of Deepstambha)
   const signGroup = new THREE.Group();
-  signGroup.position.set(-5.8, 0, -9.2);
-  signGroup.rotation.y = -Math.PI * 0.36;
+  signGroup.name = 'PashupatinathUnescoSignboard';
+  signGroup.position.set(-6.8, 0, -13.2);
+  signGroup.rotation.y = -Math.PI * 0.32;
   const signBase = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.35, 0.72), mats.granitePlinthMat);
   signBase.position.y = 0.175;
   for (const sx of [-1.55, 1.55]) {

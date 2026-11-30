@@ -100,6 +100,7 @@ import {
 } from './himalayaTrekData';
 import { SagarmathaTrekController, createSagarmathaTrekPeak } from './himalayaTrekPeak';
 import { REFLECTIVE_WATER_ENV_UNIFORMS, triggerWaterRipple } from './waterShader';
+import { updateSacredFlameTime } from './janakiMandirCraft';
 import { createPashupatinathComplex } from './pashupatinathComplex';
 import {
   PASHUPATI_COMPLEX,
@@ -5402,6 +5403,7 @@ export class WorldEngine {
 
     const profile = computeAtmosphereParticleProfile(this.weather, hour);
     const gust = 1 + 0.25 * Math.sin(elapsed * 0.34);
+    updateSacredFlameTime(elapsed);
     this.birdEnvState.elapsed = elapsed;
     this.birdEnvState.windX = profile.windDriftX * gust;
     this.birdEnvState.windZ = profile.windDriftZ * gust;

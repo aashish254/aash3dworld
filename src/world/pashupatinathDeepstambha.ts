@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createRealisticDiyoFireRig } from './janakiMandirCraft';
+import { createRealisticCauldronFireRig, createRealisticDiyoFireRig } from './janakiMandirCraft';
 import { mergeStaticMeshesByMaterial } from './meshOptimization';
 import { PashupatinathPbrMaterials } from './pashupatinathTextures';
 
@@ -654,9 +654,9 @@ export function buildDetailedStoneDeepstambha(
     const sideFlame = createRealisticDiyoFireRig({
       includeGheeBowlRadius: 0.082,
       includeWick: true,
-      flameRadius: 0.026,
-      flameHeight: 0.105,
-      haloScale: 0.48,
+      flameRadius: 0.025,
+      flameHeight: 0.125,
+      haloScale: 0.42,
       wickLeanZ: 0.05,
     });
     sideFlame.position.set(Math.cos(a) * 0.56, crownBaseY + 0.275, Math.sin(a) * 0.56);
@@ -742,7 +742,7 @@ export function buildDetailedStoneDeepstambha(
     const rimFlame = createRealisticDiyoFireRig({
       includeWick: true,
       flameRadius: 0.021,
-      flameHeight: 0.088,
+      flameHeight: 0.105,
       haloScale: 0.34,
       wickLeanZ: 0.08,
     });
@@ -769,14 +769,13 @@ export function buildDetailedStoneDeepstambha(
     staticGroup.add(cBell);
   }
 
-  // Central Sacred Akhanda Jyoti Reservoir & Volumetric Flame Rig
-  const mainFlame = createRealisticDiyoFireRig({
+  // Central Sacred Akhanda Jyoti Reservoir & Multi-Tongue Turbulent Cauldron Fire Rig
+  const mainFlame = createRealisticCauldronFireRig({
     includeGheeBowlRadius: 0.38,
-    includeWick: true,
-    flameRadius: 0.115,
-    flameHeight: 0.42,
-    haloScale: 1.05,
-    wickLeanZ: 0.03,
+    flameRadius: 0.165,
+    flameHeight: 0.48,
+    haloScale: 0.85,
+    sparkCount: 34,
   });
   mainFlame.position.y = cauldronY + 0.225;
   flameGroup.add(mainFlame);

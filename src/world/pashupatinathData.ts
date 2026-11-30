@@ -381,13 +381,19 @@ export function isPashupatinathWalkable(x: number, z: number): boolean {
   ) {
     return false;
   }
-  // Guardian Lions & Deepstambhas outside West Gate
+  // Guardian Lions & Deepstambhas & UNESCO Signboard outside West Gate
   for (const [gx, gz, rad] of [
     [c.minX - 2.42, c.westGateCenterZ - 3.16, 0.85],
     [c.minX - 2.42, c.westGateCenterZ + 3.16, 0.85],
     [c.minX - 4.5, c.westGateCenterZ - 7.0, 0.85],
     [c.minX - 4.5, c.westGateCenterZ + 7.0, 0.85],
-    [c.minX - 5.8, c.westGateCenterZ - 9.2, 1.35],
+    ...[-1.25, 0, 1.25].map(
+      (t): [number, number, number] => [
+        c.minX - 6.8 + Math.cos(-Math.PI * 0.32) * t,
+        c.westGateCenterZ - 13.2 - Math.sin(-Math.PI * 0.32) * t,
+        0.72,
+      ],
+    ),
   ] as Array<[number, number, number]>) {
     if (Math.hypot(x - gx, z - gz) <= rad) return false;
   }

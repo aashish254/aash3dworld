@@ -20,6 +20,8 @@ import {
 } from './worldLogic';
 import { ProceduralTextureSet } from './proceduralTextures';
 import { createPashupatinathComplex } from './pashupatinathComplex';
+import { getPashupatinathMaterials } from './pashupatinathTextures';
+import { buildDetailedDhungeDhara } from './pashupatinathDhungeDhara';
 
 test('Pashupatinath Temple Complex is relocated >= 160m from both Janaki Mandir and Lumbini', () => {
   const { toJanakiMeters, toLumbiniMeters } = getPashupatiSeparationMetrics(LANDMARKS);
@@ -309,7 +311,7 @@ test('Paschim Dwar western entrance gatehouse builds full 14m+ multi-tier silhou
   assert.equal(isPashupatinathWalkable(c.minX - 2.42, c.westGateCenterZ - 3.16), false, 'Left Simha Lion pedestal solid');
   assert.equal(isPashupatinathWalkable(c.minX - 2.42, c.westGateCenterZ + 3.16), false, 'Right Simha Lion pedestal solid');
 
-  // Flanking Stone Deepstambha Oil-Lamp Pillars
+  // Flanking Stone Deepstambha Oil-Lamp Pillars + Relocated UNESCO Signboard
   const stambhas: THREE.Object3D[] = [];
   westGate.traverse((obj) => {
     if (obj.name === 'StoneDeepstambha') stambhas.push(obj);
@@ -322,5 +324,78 @@ test('Paschim Dwar western entrance gatehouse builds full 14m+ multi-tier silhou
     assert.ok(sz.y >= 4.4, `Expected StoneDeepstambha height >= 4.4m, got ${sz.y.toFixed(2)}m`);
     assert.ok(sz.x >= 1.1 && sz.x <= 1.5, `Expected StoneDeepstambha width 1.1..1.5m, got ${sz.x.toFixed(2)}m`);
   }
+
+  // Verify North Deepstambha contains multi-tongue cauldron fire + rising spark embers
+  const northStambha = stambhas.find((st) => st.position.z < 0);
+  assert.ok(northStambha, 'Expected North StoneDeepstambha');
+  const cauldronRig = northStambha.getObjectByName('SacredCauldronFireRig');
+  assert.ok(cauldronRig, 'Expected SacredCauldronFireRig on StoneDeepstambha');
+  assert.ok(cauldronRig.getObjectByName('CauldronEmberSparks'), 'Expected rising ember sparks on cauldron fire');
+  assert.ok(cauldronRig.getObjectByName('CauldronHeatSmoke'), 'Expected subtle heat smoke wisps on cauldron fire');
+
+  // Verify relocated UNESCO Signboard sits cleanly clear of North Deepstambha & within West Plaza stone paving
+  const signboard = westGate.getObjectByName('PashupatinathUnescoSignboard');
+  assert.ok(signboard, 'Expected PashupatinathUnescoSignboard inside westGate');
+  const signWorldPos = new THREE.Vector3();
+  const northStambhaWorldPos = new THREE.Vector3();
+  signboard.getWorldPosition(signWorldPos);
+  northStambha.getWorldPosition(northStambhaWorldPos);
+  const centerSeparation = Math.hypot(
+    signWorldPos.x - northStambhaWorldPos.x,
+    signWorldPos.z - northStambhaWorldPos.z,
+  );
+  assert.ok(
+    centerSeparation >= 5.5,
+    `Expected UNESCO Signboard >= 5.5m clear of North Deepstambha, got ${centerSeparation.toFixed(2)}m`,
+  );
+  assert.equal(
+    isPashupatinathWalkable(c.centerX + signWorldPos.x, c.centerZ + signWorldPos.z),
+    false,
+    'Signboard plinth solid',
+  );
+  // Open paved gap between Deepstambha and Signboard must be freely walkable
+  assert.equal(
+    isPashupatinathWalkable(c.minX - 5.6, c.westGateCenterZ - 9.8),
+    true,
+    'Open West Plaza stone gap between North Deepstambha and relocated Signboard must be walkable',
+  );
 });
+
+test('Detailed Dhunge Dhara builds multi-tiered basin, shrine pavilion, Makara spout & animated water/ripples within collider footprint', () => {
+  const textures = {} as unknown as ProceduralTextureSet;
+  const mats = getPashupatinathMaterials(textures);
+  const dharaBuilt = buildDetailedDhungeDhara(mats);
+  dharaBuilt.group.updateMatrixWorld(true);
+
+  const box = new THREE.Box3().setFromObject(dharaBuilt.group);
+  const size = new THREE.Vector3();
+  box.getSize(size);
+
+  assert.ok(size.x >= 5.5 && size.x <= 5.85, `Expected Dhunge Dhara X width 5.5..5.85m, got ${size.x.toFixed(2)}m`);
+  assert.ok(size.z >= 5.5 && size.z <= 5.85, `Expected Dhunge Dhara Z depth 5.5..5.85m, got ${size.z.toFixed(2)}m`);
+  assert.ok(box.max.y >= 3.4, `Expected Dhunge Dhara shrine roof Gajur apex >= 3.4m, got ${box.max.y.toFixed(2)}m`);
+  assert.ok(dharaBuilt.beaconLights.length >= 1, 'Expected warm shrine PointLight in Dhunge Dhara');
+
+  // Exercise animated ripple & droplet update across multiple timestamps
+  const childCountBefore = dharaBuilt.group.children.length;
+  assert.ok(childCountBefore >= 40, `Expected rich multi-mesh Dhunge Dhara composition (>=40 nodes), got ${childCountBefore}`);
+  dharaBuilt.update(0.25);
+  dharaBuilt.update(1.75);
+  dharaBuilt.update(4.5);
+
+  // Verify mounted Dhunge Dhara inside full complex + solid basin vs walkable surrounding courtyard
+  const built = createPashupatinathComplex(textures);
+  const mounted = built.group.getObjectByName('PashupatiDhungeDhara');
+  assert.ok(mounted, 'Expected PashupatiDhungeDhara inside Pashupatinath courtyard');
+  const c = PASHUPATI_COMPLEX;
+  assert.equal(mounted.position.x, -36.0);
+  assert.equal(mounted.position.y, c.courtyardY);
+  assert.equal(mounted.position.z, -16.0);
+
+  // Complex-local (-36, -16) -> world (-64, 284) must block walk-through, while surrounding perimeter is walkable
+  assert.equal(isPashupatinathWalkable(c.centerX - 36.0, c.centerZ - 16.0), false, 'Dhunge Dhara center solid');
+  assert.equal(isPashupatinathWalkable(c.centerX - 36.0, c.centerZ - 16.0 + 3.4), true, 'Walkway in front of Dhunge Dhara open');
+  assert.equal(isPashupatinathWalkable(c.centerX - 36.0 + 3.4, c.centerZ - 16.0), true, 'Walkway east of Dhunge Dhara open');
+});
+
 
