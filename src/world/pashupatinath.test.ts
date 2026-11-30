@@ -25,6 +25,7 @@ import { getPashupatinathMaterials } from './pashupatinathTextures';
 import { buildDetailedDhungeDhara } from './pashupatinathDhungeDhara';
 import { buildDetailedShikharaShrine } from './pashupatinathShikhara';
 import { buildDetailedTrishulMonument } from './pashupatinathTrishul';
+import { buildDetailedGoldenNandiMonument } from './pashupatinathNandiCraft';
 import { buildPashupatinathWestGate } from './pashupatinathWestGate';
 import {
   buildDetailedCourtyardPigeons,
@@ -867,11 +868,9 @@ test('Ghanta Bell Pavilion, Pancha-Diyo Ghee-Lamp Racks & Courtyard Pigeons have
     'Expected nesting pigeon to rest elevated on an architectural ledge nest site',
   );
 
-  // 7. Brief 3D ground 'flight path' indicator appears on courtyard stones when nesting flock takes off, then fades cleanly
+  // 7. No glowing ground flight-path line/ribbon indicators are created when pigeons take off to nest
   const pathPoolGroup = flockBuilt.group.getObjectByName('PashupatiNestFlightPathPool');
-  assert.ok(pathPoolGroup, 'Expected PashupatiNestFlightPathPool group inside courtyard pigeons');
-  const slot0Group = flockBuilt.group.getObjectByName('PashupatiNestFlightPathIndicator_0');
-  assert.ok(slot0Group, 'Expected PashupatiNestFlightPathIndicator_0 inside flight path pool');
+  assert.equal(pathPoolGroup, undefined, 'Expected no PashupatiNestFlightPathPool ground line group');
 
   const launcherBird = groundedPigeons[5];
   triggerPigeonNesting(launcherBird.behavior, flockBuilt.nestSites[0], false);
@@ -883,36 +882,67 @@ test('Ghanta Bell Pavilion, Pancha-Diyo Ghee-Lamp Racks & Courtyard Pigeons have
     playerY: c.courtyardY,
     playerLocalZ: 25.0,
   });
-  assert.ok(
-    (flockBuilt.group.userData.activeFlightPathCount as number) >= 1,
-    'Expected active ground flight-path indicator count >= 1 on nesting takeoff',
-  );
-  assert.equal(slot0Group.visible, true, 'Expected ground flight-path indicator mesh group to be visible');
-  flockBuilt.group.updateMatrixWorld(true);
-  const ribbonBox = new THREE.Box3().setFromObject(slot0Group);
-  assert.ok(
-    ribbonBox.min.y >= c.courtyardY + 0.015 && ribbonBox.max.y <= c.courtyardY + 0.12,
-    `Expected flight-path indicator to hug courtyard ground cleanly (y=${ribbonBox.min.y.toFixed(3)}..${ribbonBox.max.y.toFixed(3)})`,
-  );
-
-  // Advance past the brief ~3.6s lifetime and verify the indicator fades cleanly out
-  for (let step = 1; step <= 85; step++) {
-    updateCourtyardPigeons(flockBuilt.pigeons, c.courtyardY, 12.0 + step * 0.05, {
-      dt: 0.05,
-      worldOriginX: c.centerX,
-      worldOriginZ: c.centerZ,
-      playerLocalX: 25.0,
-      playerY: c.courtyardY,
-      playerLocalZ: 25.0,
-    });
-  }
-  assert.equal(
-    flockBuilt.group.userData.activeFlightPathCount,
-    0,
-    'Expected ground flight-path indicator to fade away completely after brief display',
-  );
-  assert.equal(slot0Group.visible, false, 'Expected expired flight-path indicator group to hide');
+  assert.equal(launcherBird.behavior.state, 'nesting');
+  assert.equal(launcherBird.behavior.nestingPhase, 'inbound');
+  assert.equal(flockBuilt.group.getObjectByName('PashupatiNestFlightPathIndicator_0'), undefined);
 });
+
+test('Detailed Golden Nandi Bull builds anatomically sculpted statue, Padmapitha pedestal, ornaments & valid vertex buffers', () => {
+  const textures = {} as unknown as ProceduralTextureSet;
+  const mats = getPashupatinathMaterials(textures);
+  const flameMat = new THREE.MeshBasicMaterial({ color: 0xffd275 });
+  const nandi = buildDetailedGoldenNandiMonument(mats, flameMat);
+  nandi.updateMatrixWorld(true);
+
+  assert.equal(nandi.name, 'PashupatiGoldenNandiMonument');
+  const bull = nandi.getObjectByName('PashupatiNandiStatue');
+  assert.ok(bull, 'Expected PashupatiNandiStatue group inside Nandi monument');
+
+  const nBox = new THREE.Box3().setFromObject(nandi);
+  const nSize = new THREE.Vector3();
+  nBox.getSize(nSize);
+  assert.ok(nSize.x >= 5.4 && nSize.x <= 5.75, `Expected pedestal X span ~5.5m, got ${nSize.x.toFixed(2)}m`);
+  assert.ok(nSize.z >= 3.7 && nSize.z <= 4.05, `Expected pedestal Z span ~3.8m, got ${nSize.z.toFixed(2)}m`);
+  assert.ok(nBox.max.y >= 3.9, `Expected Nandi horn/finial apex >= 3.9m above pedestal base, got ${nBox.max.y.toFixed(2)}m`);
+
+  let bullMeshes = 0;
+  let totalMeshes = 0;
+  let usesGildedRoofGrid = false;
+  nandi.traverse((obj) => {
+    if (obj instanceof THREE.Mesh) {
+      totalMeshes++;
+      if (obj.material === mats.gildedCopperRoofMat) {
+        usesGildedRoofGrid = true;
+      }
+      const pos = obj.geometry.getAttribute('position');
+      assert.ok(pos && pos.count > 0, 'Every Nandi mesh must have valid positions');
+      for (let i = 0; i < pos.count; i++) {
+        assert.ok(Number.isFinite(pos.getX(i)) && Number.isFinite(pos.getY(i)) && Number.isFinite(pos.getZ(i)), 'Non-finite vertex position in Nandi');
+      }
+      const norm = obj.geometry.getAttribute('normal');
+      assert.ok(norm && norm.count === pos.count, 'Every Nandi mesh must have computed vertex normals');
+      for (let i = 0; i < norm.count; i++) {
+        assert.ok(Number.isFinite(norm.getX(i)) && Number.isFinite(norm.getY(i)) && Number.isFinite(norm.getZ(i)), 'Non-finite vertex normal in Nandi');
+      }
+    }
+  });
+  bull.traverse((obj) => {
+    if (obj instanceof THREE.Mesh) bullMeshes++;
+  });
+
+  assert.equal(usesGildedRoofGrid, false, 'Nandi sculpture must use dedicated cast-bronze PBR materials instead of repeating roof circle grid');
+  assert.ok(bullMeshes >= 80, `Expected ultra-detailed sculpted Nandi statue (>=80 meshes), got ${bullMeshes}`);
+  assert.ok(totalMeshes >= 150, `Expected full monument + Padmapitha pedestal + ornaments (>=150 meshes), got ${totalMeshes}`);
+
+  // Confirm mounted inside full Pashupatinath complex
+  const complex = createPashupatinathComplex(textures);
+  complex.group.updateMatrixWorld(true);
+  const mountedNandi = complex.group.getObjectByName('PashupatiGoldenNandiMonument');
+  assert.ok(mountedNandi, 'Expected PashupatiGoldenNandiMonument mounted in Pashupatinath complex');
+  const mBox = new THREE.Box3().setFromObject(mountedNandi);
+  assert.ok(mBox.max.y >= PASHUPATI_COMPLEX.courtyardY + 3.9, 'Mounted Nandi horn apex must reach >= courtyardY + 3.9m');
+});
+
 
 
 

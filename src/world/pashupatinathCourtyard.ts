@@ -12,6 +12,7 @@ import { PashupatinathPbrMaterials } from './pashupatinathTextures';
 import { buildDetailedDhungeDhara } from './pashupatinathDhungeDhara';
 import { buildDetailedShikharaShrine } from './pashupatinathShikhara';
 import { buildDetailedTrishulMonument } from './pashupatinathTrishul';
+import { buildDetailedGoldenNandiMonument } from './pashupatinathNandiCraft';
 import {
   buildDetailedCourtyardPigeons,
   buildDetailedGheeLampRack,
@@ -27,6 +28,7 @@ export interface PashupatinathCourtyardBuild {
   nandiHitTarget: THREE.Mesh;
   gheeLampHitTargets: THREE.Mesh[];
   toggleGheeLampRack: (idx: number) => boolean;
+  pigeonGroup: THREE.Group;
 }
 
 /**
@@ -95,117 +97,8 @@ export function buildPashupatinathCourtyard(
   // =========================================================================
   // 2. WESTERN-AXIS MONUMENTAL GOLDEN NANDI BULL & TWIN 6.5m DEEPSTAMBHAS
   // =========================================================================
-  const nandiGroup = new THREE.Group();
+  const nandiGroup = buildDetailedGoldenNandiMonument(mats, diyoFlameMat);
   nandiGroup.position.set(-19.5, c.courtyardY, 0);
-
-  // 5.5m x 3.8m stepped granite pedestal
-  const nStep1 = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.55, 3.8), mats.granitePlinthMat);
-  nStep1.position.y = 0.275;
-  nStep1.castShadow = true;
-  nStep1.receiveShadow = true;
-  const nStep2 = new THREE.Mesh(new THREE.BoxGeometry(4.85, 0.55, 3.25), mats.granitePlinthMat);
-  nStep2.position.y = 0.825;
-  nStep2.castShadow = true;
-  nStep2.receiveShadow = true;
-  const nStep3 = new THREE.Mesh(new THREE.BoxGeometry(4.25, 0.4, 2.75), mats.granitePlinthMat);
-  nStep3.position.y = 1.3;
-  nStep3.castShadow = true;
-  nStep3.receiveShadow = true;
-  nandiGroup.add(nStep1, nStep2, nStep3);
-
-  // Sacred crimson & marigold saddle cushion under Nandi
-  const cushion = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.16, 1.85), mats.crimsonClothMat);
-  cushion.position.y = 1.58;
-  nandiGroup.add(cushion);
-
-  // Brass perimeter guardrail posts & top bars
-  for (const px of [-2.45, -0.82, 0.82, 2.45]) {
-    for (const pz of [-1.62, 1.62]) {
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 1.05, 8), mats.gildedTrimMat);
-      post.position.set(px, 1.07, pz);
-      nandiGroup.add(post);
-    }
-  }
-  for (const pz of [-1.62, 1.62]) {
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(4.95, 0.06, 0.06), mats.gildedTrimMat);
-    rail.position.set(0, 1.55, pz);
-    nandiGroup.add(rail);
-  }
-  for (const px of [-2.45, 2.45]) {
-    const endRail = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 3.3), mats.gildedTrimMat);
-    endRail.position.set(px, 1.55, 0);
-    nandiGroup.add(endRail);
-  }
-
-  // Sculpted Gilded Bronze Kneeling Nandi Bull facing East (+X toward Shiva Lingam)
-  const bull = new THREE.Group();
-  bull.position.y = 1.66;
-
-  const torso = new THREE.Mesh(new THREE.SphereGeometry(1.05, 18, 14), mats.gildedCopperRoofMat);
-  torso.scale.set(1.58, 0.82, 0.86);
-  torso.position.set(-0.15, 0.72, 0);
-  torso.castShadow = true;
-  bull.add(torso);
-
-  const hump = new THREE.Mesh(new THREE.SphereGeometry(0.56, 14, 12), mats.gildedCopperRoofMat);
-  hump.scale.set(1.05, 1.22, 0.88);
-  hump.position.set(0.58, 1.38, 0);
-  hump.castShadow = true;
-  bull.add(hump);
-
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.64, 0.95, 14), mats.gildedCopperRoofMat);
-  neck.rotation.z = -0.58;
-  neck.position.set(1.12, 1.12, 0);
-  neck.castShadow = true;
-  bull.add(neck);
-
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.56, 0.52), mats.gildedCopperRoofMat);
-  head.position.set(1.56, 1.38, 0);
-  head.rotation.z = -0.22;
-  head.castShadow = true;
-  bull.add(head);
-
-  const snout = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.42, 10), mats.gildedCopperRoofMat);
-  snout.rotation.z = Math.PI * 0.42;
-  snout.position.set(1.96, 1.22, 0);
-  bull.add(snout);
-
-  // Curved Golden Horns & Ears
-  for (const sz of [-1, 1]) {
-    const hornCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(1.38, 1.62, sz * 0.22),
-      new THREE.Vector3(1.25, 1.98, sz * 0.42),
-      new THREE.Vector3(1.48, 2.24, sz * 0.34),
-    ]);
-    const horn = new THREE.Mesh(new THREE.TubeGeometry(hornCurve, 10, 0.068, 8, false), mats.gildedTrimMat);
-    horn.castShadow = true;
-    const ear = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.08, 0.32), mats.gildedCopperRoofMat);
-    ear.position.set(1.28, 1.48, sz * 0.38);
-    ear.rotation.z = 0.25;
-    bull.add(horn, ear);
-
-    // Folded kneeling forelegs & hindquarters
-    const foreLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.14, 0.92, 10), mats.gildedCopperRoofMat);
-    foreLeg.rotation.z = Math.PI * 0.46;
-    foreLeg.position.set(0.88, 0.16, sz * 0.62);
-    const hindLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.15, 1.05, 10), mats.gildedCopperRoofMat);
-    hindLeg.rotation.z = Math.PI * 0.48;
-    hindLeg.position.set(-0.95, 0.18, sz * 0.65);
-    bull.add(foreLeg, hindLeg);
-  }
-
-  // Ornate harness, tail, and fresh marigold collar garland
-  const saddleCloth = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.85, 1.72), mats.crimsonClothMat);
-  saddleCloth.position.set(-0.18, 0.82, 0);
-  const collarGarland = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.11, 8, 18), mats.marigoldMat);
-  collarGarland.rotation.y = Math.PI * 0.5;
-  collarGarland.rotation.x = 0.45;
-  collarGarland.position.set(1.15, 1.12, 0);
-  const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.04, 1.15, 8), mats.gildedTrimMat);
-  tail.rotation.z = 0.72;
-  tail.position.set(-1.68, 0.58, 0.32);
-  bull.add(saddleCloth, collarGarland, tail);
-  nandiGroup.add(bull);
 
   // Twin 6.5m Brass Deepstambha Oil-Lamp Pillars flanking Nandi (local -19.5, ±3.6)
   for (const sz of [-1, 1]) {
