@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { LANDMARKS } from '../data/portfolioData';
 import {
+  PASHUPATI_CHAUTARA_TREES,
   PASHUPATI_COMPLEX,
   PASHUPATI_INTERACTIVE_SPOTS,
   PASHUPATI_SHIKHARA_POSITIONS,
@@ -62,6 +63,16 @@ import {
   buildSanctumOctagonalPillar,
   getGarbhagrihaMaterials,
 } from './pashupatinathGarbhagrihaCraft';
+import {
+  BirdNestSoundEvent,
+  MonkeySoundEvent,
+  TreeSoundEvent,
+  buildDetailedChautaraTree,
+  buildDetailedCourtyardMonkeys,
+  buildHyperDetailedBirdNest,
+  updateCourtyardTreesSpatialAudio,
+} from './pashupatinathNatureCraft';
+import { soundEngine } from './soundEngine';
 
 test('Pashupatinath Temple Complex is relocated >= 160m from both Janaki Mandir and Lumbini', () => {
   const { toJanakiMeters, toLumbiniMeters } = getPashupatiSeparationMetrics(LANDMARKS);
@@ -1613,6 +1624,786 @@ test('Garbhagriha inner sanctum features sculpted Chaturmukha faces, scale-textu
 
   const floorMandala = buildSanctumFloorMandalaAndOfferings(PASHUPATI_COMPLEX.plinthDeckY, mats);
   assertNoZFightingOrNan(floorMandala, 'SanctumFloorMandala', 80, false);
+});
+
+test('Shikhara threshold Diyo lamps & ghee pools tone down lava glare, and Chautara trees & bird nests render hyper-detailed anatomy with zero Z-fighting', () => {
+  const textures = {} as unknown as ProceduralTextureSet;
+  const mats = getPashupatinathMaterials(textures);
+  const c = PASHUPATI_COMPLEX;
+
+  // 1. Shikhara threshold Diyo lamp sits safely forward/clear of wood doors & toned-down PointLight intensity
+  const shikhara = buildDetailedShikharaShrine(mats);
+  const localDiyo = shikhara.userData.thresholdDiyoLocalPos as THREE.Vector3;
+  assert.ok(localDiyo.z >= 1.70, `Threshold Diyo must sit forward clear of carved wooden door, got z=${localDiyo.z}`);
+
+  const complex = createPashupatinathComplex(textures);
+  const shikharaBeaconLights = complex.beaconLights.filter(
+    (l) => l.userData.intensityScale === 0.34 && l.distance <= 5.6,
+  );
+  assert.equal(shikharaBeaconLights.length, 8, 'Expected 8 toned-down Shikhara threshold Diyo beacon lights');
+
+  // 2. Hyper-detailed Chautara Trees (Rudraksha & Bel): bark fissures, multi-branch trunk, InstancedMesh foliage, zero Z-fighting
+  for (const spec of PASHUPATI_CHAUTARA_TREES) {
+    const built = buildDetailedChautaraTree(spec, mats);
+    built.group.updateMatrixWorld(true);
+    assert.ok(built.branchHangAnchors.length >= 2, `Expected branch hang anchors on ${spec.species} Chautara tree`);
+
+    let usesCarvedSalWood = false;
+    let leafCardCount = 0;
+    let fruitCount = 0;
+    let barkMeshVerts = 0;
+    const boxes: THREE.Box3[] = [];
+
+    built.group.traverse((obj) => {
+      if (obj instanceof THREE.InstancedMesh) {
+        if (obj.name.startsWith('PashupatiTreeLeaves_')) leafCardCount += obj.count;
+        else fruitCount += obj.count;
+      } else if (obj instanceof THREE.Mesh) {
+        if (obj.material === mats.carvedSalWoodMat) usesCarvedSalWood = true;
+        const pos = obj.geometry.getAttribute('position');
+        assert.ok(pos && pos.count > 0);
+        for (let i = 0; i < pos.count; i++) {
+          assert.ok(
+            Number.isFinite(pos.getX(i)) && Number.isFinite(pos.getY(i)) && Number.isFinite(pos.getZ(i)),
+            'Tree mesh vertex must be finite',
+          );
+        }
+        assert.ok(obj.scale.x > 0 && obj.scale.y > 0 && obj.scale.z > 0, 'Tree mesh scale must be positive');
+        if (pos.count > 1000) barkMeshVerts = Math.max(barkMeshVerts, pos.count);
+        if (obj.geometry instanceof THREE.BoxGeometry) {
+          boxes.push(new THREE.Box3().setFromObject(obj));
+        }
+      }
+    });
+
+    assert.equal(usesCarvedSalWood, false, 'Chautara tree must not reuse smooth door carvedSalWoodMat');
+    assert.ok(barkMeshVerts >= 1500, `Expected gnarled trunk + roots + multi-tier limbs >= 1500 verts, got ${barkMeshVerts}`);
+    assert.ok(leafCardCount >= 200, `Expected dense InstancedMesh botanical leaf cards (>=200), got ${leafCardCount}`);
+    assert.ok(fruitCount >= 12, `Expected Rudraksha/Bel fruits (>=12), got ${fruitCount}`);
+
+    // Verify soilBed sits cleanly above brickBase top with zero coplanar overlap
+    const eps = 1e-4;
+    for (let i = 0; i < boxes.length; i++) {
+      for (let j = i + 1; j < boxes.length; j++) {
+        const a = boxes[i];
+        const b = boxes[j];
+        const ox = Math.min(a.max.x, b.max.x) - Math.max(a.min.x, b.min.x);
+        const oz = Math.min(a.max.z, b.max.z) - Math.max(a.min.z, b.min.z);
+        const oy = Math.min(a.max.y, b.max.y) - Math.max(a.min.y, b.min.y);
+        if (ox > 0.01 && oz > 0.01 && oy > 0.01) {
+          assert.ok(Math.abs(a.max.y - b.max.y) > eps, `Chautara BoxGeometry coplanar top overlap at y=${a.max.y.toFixed(3)}`);
+        }
+      }
+    }
+    built.group.updateMatrixWorld(true);
+    const treeBox = new THREE.Box3().setFromObject(built.group);
+    assert.ok(
+      Number.isFinite(treeBox.min.x) && Number.isFinite(treeBox.max.y) && treeBox.max.y > 4.5,
+      `Expected finite tree bounding box > 4.5m tall, got maxY=${treeBox.max.y}`,
+    );
+    built.update(2.4, 1.3);
+  }
+
+  // 3. Hyper-detailed Bird Nest (replaces flat cardboard tray): woven twigs, straw, moss, feather down, ovoid eggs, perch & shrine plaque
+  const nest = buildHyperDetailedBirdNest('test-nest', 'Sanctuary Nest', 0, c.courtyardY, 0, 0.4, 0);
+  nest.updateMatrixWorld(true);
+  const nestBox = new THREE.Box3().setFromObject(nest);
+  assert.ok(Number.isFinite(nestBox.min.x) && Number.isFinite(nestBox.max.y));
+  let nestMeshes = 0;
+  let totalNestVerts = 0;
+  let latheCount = 0;
+  nest.traverse((obj) => {
+    if (obj instanceof THREE.Mesh) {
+      nestMeshes++;
+      const pos = obj.geometry.getAttribute('position');
+      assert.ok(pos && pos.count > 0);
+      totalNestVerts += pos.count;
+      if (obj.geometry instanceof THREE.LatheGeometry) latheCount++;
+      assert.ok(obj.scale.x > 0 && obj.scale.y > 0 && obj.scale.z > 0);
+      for (let i = 0; i < pos.count; i++) {
+        assert.ok(Number.isFinite(pos.getX(i)) && Number.isFinite(pos.getY(i)) && Number.isFinite(pos.getZ(i)));
+      }
+    }
+  });
+  assert.ok(nestMeshes >= 12, `Expected multi-material woven nest components (>=12 meshes), got ${nestMeshes}`);
+  assert.ok(totalNestVerts >= 5000, `Expected high-detail interwoven twig/straw/moss/egg geometry (>=5000 verts), got ${totalNestVerts}`);
+  assert.ok(latheCount >= 5, `Expected sculpted Lathe cradle, ovoid eggs, turned post & finial (>=5), got ${latheCount}`);
+});
+
+test('Articulated courtyard macaques eat bananas, randomly throw banana->branch hang OR peel->shoulder climb, return to eat, and trigger situational SFX', () => {
+  const textures = {} as unknown as ProceduralTextureSet;
+  const mats = getPashupatinathMaterials(textures);
+  const c = PASHUPATI_COMPLEX;
+
+  const chautaraBuilds = PASHUPATI_CHAUTARA_TREES.map((spec) => buildDetailedChautaraTree(spec, mats));
+  const monkeysBuilt = buildDetailedCourtyardMonkeys(c.courtyardY, chautaraBuilds);
+  assert.equal(monkeysBuilt.monkeys.length, 4, 'Expected 4 articulated courtyard macaques');
+
+  for (const mk of monkeysBuilt.monkeys) {
+    let partCount = 0;
+    mk.root.traverse((obj) => {
+      if (obj instanceof THREE.Mesh) {
+        partCount++;
+        const pos = obj.geometry.getAttribute('position');
+        assert.ok(pos && pos.count > 0);
+        assert.ok(obj.scale.x > 0 && obj.scale.y > 0 && obj.scale.z > 0);
+      }
+    });
+    assert.ok(partCount >= 28, `Expected articulated macaque anatomy (>=28 meshes), got ${partCount}`);
+    assert.equal(mk.phase, 'eating');
+    assert.equal(mk.handBanana.visible, true);
+  }
+
+  const m0 = monkeysBuilt.monkeys[0];
+  const sfxLog: MonkeySoundEvent[] = [];
+  const makeEnv = (
+    overrides: Parameters<typeof monkeysBuilt.update>[0] extends infer E
+      ? Partial<E> & { elapsed: number; playerLocalX: number }
+      : never,
+  ) => ({
+    dt: 0.05,
+    windSpeed: 0.7,
+    windX: 0.5,
+    windZ: 0.2,
+    sunColorHex: '#ffffff',
+    skyColorHex: '#87ceeb',
+    lanternIntensity: 0.2,
+    weather: 'clear',
+    playerY: c.courtyardY,
+    playerLocalZ: m0.spec.z,
+    playerForwardX: 0,
+    playerForwardZ: -1,
+    isPlaying: true,
+    ...overrides,
+  });
+
+  // A. When player is in the near Chautara area (~6m), monkey eats banana & emits eat_chatter
+  let t = 0;
+  for (let i = 0; i < 90; i++) {
+    t += 0.05;
+    monkeysBuilt.update(
+      makeEnv({
+        elapsed: t,
+        playerLocalX: m0.spec.x + 6.0,
+        randomFn: () => 0.9,
+        onMonkeySfx: (e) => sfxLog.push(e),
+      }),
+      c.courtyardY,
+    );
+  }
+  assert.equal(m0.phase, 'eating');
+  assert.equal(m0.handBanana.visible, true);
+  assert.ok(sfxLog.some((e) => e.monkeyId === m0.id && e.kind === 'eat_chatter'), 'Expected eat_chatter SFX while eating');
+
+  // B. Branch-hang random outcome (randomFn = 0.9 -> throws banana & leaps to tree branch!)
+  sfxLog.length = 0;
+  for (let i = 0; i < 55; i++) {
+    t += 0.05;
+    monkeysBuilt.update(
+      makeEnv({
+        elapsed: t,
+        playerLocalX: m0.spec.x + 1.8,
+        randomFn: () => 0.9,
+        onMonkeySfx: (e) => sfxLog.push(e),
+      }),
+      c.courtyardY,
+    );
+  }
+  assert.equal(m0.phase, 'hanging_branch', 'Expected monkey to hang on Chautara tree branch after throwing banana');
+  assert.equal(m0.handBanana.visible, false);
+  assert.ok(sfxLog.some((e) => e.monkeyId === m0.id && e.kind === 'screech_throw'), 'Expected screech_throw SFX');
+  assert.ok(sfxLog.some((e) => e.monkeyId === m0.id && e.kind === 'banana_splat'), 'Expected banana_splat SFX');
+  assert.ok(sfxLog.some((e) => e.monkeyId === m0.id && e.kind === 'branch_grab'), 'Expected branch_grab SFX');
+
+  // Move player away (> 6.2m) -> monkey climbs down from branch and goes back to eating banana
+  for (let i = 0; i < 65; i++) {
+    t += 0.05;
+    monkeysBuilt.update(
+      makeEnv({
+        elapsed: t,
+        playerLocalX: m0.spec.x + 10.5,
+        randomFn: () => 0.9,
+        onMonkeySfx: (e) => sfxLog.push(e),
+      }),
+      c.courtyardY,
+    );
+  }
+  assert.equal(m0.phase, 'eating');
+  assert.equal(m0.handBanana.visible, true);
+
+  // Advance cooldown cleanly
+  for (let i = 0; i < 80; i++) {
+    t += 0.05;
+    monkeysBuilt.update(
+      makeEnv({
+        elapsed: t,
+        playerLocalX: m0.spec.x + 10.5,
+      }),
+      c.courtyardY,
+    );
+  }
+
+  // C. Shoulder-climb random outcome (randomFn = 0.1 -> throws banana peel & leaps onto player shoulder!)
+  sfxLog.length = 0;
+  let px = m0.spec.x + 1.5;
+  for (let i = 0; i < 75; i++) {
+    t += 0.05;
+    monkeysBuilt.update(
+      makeEnv({
+        elapsed: t,
+        playerLocalX: px,
+        playerForwardX: 1,
+        playerForwardZ: 0,
+        playerBodyYaw: Math.PI * 0.5,
+        isFirstPerson: false,
+        randomFn: () => 0.1,
+        onMonkeySfx: (e) => sfxLog.push(e),
+      }),
+      c.courtyardY,
+    );
+  }
+  assert.equal(m0.phase, 'on_shoulder', 'Expected monkey to climb onto player shoulder after throwing peel');
+  assert.ok(sfxLog.some((e) => e.monkeyId === m0.id && e.kind === 'peel_splat'), 'Expected peel_splat SFX');
+  assert.ok(sfxLog.some((e) => e.monkeyId === m0.id && e.kind === 'shoulder_hop'), 'Expected shoulder_hop SFX');
+  assert.ok(sfxLog.some((e) => e.monkeyId === m0.id && e.kind === 'shoulder_chatter'), 'Expected shoulder_chatter SFX');
+
+  // Walk slightly while still inside near area -> monkey stays clinging smoothly to player shoulder!
+  px = m0.spec.x + 4.5;
+  monkeysBuilt.update(
+    makeEnv({
+      elapsed: t + 0.05,
+      playerLocalX: px,
+      playerForwardX: 1,
+      playerForwardZ: 0,
+      playerBodyYaw: Math.PI * 0.5,
+      isFirstPerson: false,
+      randomFn: () => 0.1,
+    }),
+    c.courtyardY,
+  );
+  assert.equal(m0.phase, 'on_shoulder');
+  assert.ok(
+    Math.hypot(m0.root.position.x - px, m0.root.position.z - m0.spec.z) < 0.8,
+    'Monkey perched on shoulder must track moving player shoulder anchor',
+  );
+
+  // Walk past near area (> 8.5m) -> monkey drops back from shoulder and returns to Chautara to eat banana again!
+  px = m0.spec.x + 11.0;
+  let sawFalling = false;
+  for (let i = 0; i < 40; i++) {
+    t += 0.05;
+    monkeysBuilt.update(
+      makeEnv({
+        elapsed: t,
+        playerLocalX: px,
+        playerForwardX: 1,
+        playerForwardZ: 0,
+        playerBodyYaw: Math.PI * 0.5,
+        isFirstPerson: false,
+        randomFn: () => 0.1,
+        onMonkeySfx: (e) => sfxLog.push(e),
+      }),
+      c.courtyardY,
+    );
+    if (m0.phase === 'falling_from_shoulder') sawFalling = true;
+  }
+  assert.ok(sawFalling, 'Expected monkey to transition through falling_from_shoulder when player leaves near area');
+  assert.equal(m0.phase, 'eating', 'Expected monkey to return cleanly to eating banana on Chautara');
+  assert.equal(m0.handBanana.visible, true);
+  assert.ok(sfxLog.some((e) => e.monkeyId === m0.id && e.kind === 'shoulder_drop'), 'Expected shoulder_drop SFX');
+
+  // D. Exercise SoundEngine situational monkey synthesizer with MockAudioContext
+  class FakeParam {
+    value = 0;
+    constructor(v = 0) {
+      this.value = v;
+    }
+    setValueAtTime(v: number) {
+      this.value = v;
+    }
+    linearRampToValueAtTime(v: number) {
+      this.value = v;
+    }
+    exponentialRampToValueAtTime(v: number) {
+      this.value = v;
+    }
+    setTargetAtTime(v: number) {
+      this.value = v;
+    }
+    cancelScheduledValues() {}
+  }
+  class FakeAudioNode {
+    connect(t: unknown) {
+      return t;
+    }
+    disconnect() {}
+  }
+  class FakeOsc extends FakeAudioNode {
+    type = 'sine';
+    frequency = new FakeParam(440);
+    onended: (() => void) | null = null;
+    start() {}
+    stop() {
+      this.onended?.();
+    }
+  }
+  class FakeBufSrc extends FakeAudioNode {
+    buffer: unknown = null;
+    loop = false;
+    onended: (() => void) | null = null;
+    start() {}
+    stop() {
+      this.onended?.();
+    }
+  }
+  class FakeFilt extends FakeAudioNode {
+    type = 'bandpass';
+    frequency = new FakeParam(800);
+    Q = new FakeParam(1);
+  }
+  class FakeGainNode extends FakeAudioNode {
+    gain = new FakeParam(1);
+  }
+  class FakePan extends FakeAudioNode {
+    pan = new FakeParam(0);
+    positionX = new FakeParam(0);
+    positionY = new FakeParam(0);
+    positionZ = new FakeParam(0);
+  }
+  class FakeAudioCtx {
+    currentTime = 1.0;
+    sampleRate = 48000;
+    state = 'running';
+    destination = new FakeAudioNode();
+    listener = {};
+    resume() {
+      return Promise.resolve();
+    }
+    close() {
+      return Promise.resolve();
+    }
+    createBuffer(_c: number, len: number) {
+      const d = new Float32Array(len);
+      return { length: len, getChannelData: () => d };
+    }
+    createBufferSource() {
+      return new FakeBufSrc();
+    }
+    createBiquadFilter() {
+      return new FakeFilt();
+    }
+    createGain() {
+      return new FakeGainNode();
+    }
+    createOscillator() {
+      return new FakeOsc();
+    }
+    createStereoPanner() {
+      return new FakePan();
+    }
+    createPanner() {
+      return new FakePan();
+    }
+  }
+
+  const prevWin = (globalThis as Record<string, unknown>).window;
+  (globalThis as Record<string, unknown>).window = { AudioContext: FakeAudioCtx };
+  try {
+    soundEngine.dispose();
+    soundEngine.setEnabled(true);
+    const beforeCount = soundEngine.getMonkeySfxStatus().count;
+    for (const kind of [
+      'eat_chatter',
+      'screech_throw',
+      'banana_splat',
+      'peel_splat',
+      'branch_grab',
+      'shoulder_hop',
+      'shoulder_chatter',
+      'shoulder_drop',
+    ] as const) {
+      soundEngine.playMonkeySound({
+        monkeyId: `test-${kind}`,
+        kind,
+        x: m0.spec.x,
+        y: m0.spec.y,
+        z: m0.spec.z,
+        pan: 0.2,
+        distanceGain: 0.9,
+      });
+    }
+    const status = soundEngine.getMonkeySfxStatus();
+    assert.equal(status.count, beforeCount + 8, 'Expected all 8 situational monkey SFX kinds to synthesize cleanly');
+    assert.equal(status.lastKind, 'shoulder_drop');
+  } finally {
+    soundEngine.dispose();
+    if (prevWin === undefined) delete (globalThis as Record<string, unknown>).window;
+    else (globalThis as Record<string, unknown>).window = prevWin;
+  }
+});
+
+test('Monkey eats banana at mouth, thrown banana/peel visibly land on courtyard ground, tree leaves & fruits attach to stems, Chautara nests sit in branches, and nest/tree spatial audio triggers', () => {
+  const textures = {} as unknown as ProceduralTextureSet;
+  const mats = getPashupatinathMaterials(textures);
+  const c = PASHUPATI_COMPLEX;
+
+  // 1. Tree leaf & fruit attachment integrity: 0 floating sky leaves or stemless fruits
+  const chautaraBuilds = PASHUPATI_CHAUTARA_TREES.map((spec) => buildDetailedChautaraTree(spec, mats));
+  for (const ct of chautaraBuilds) {
+    assert.ok(ct.twigCurvePoints.length >= 200, `Expected dense woody twig nodes on ${ct.treeId}`);
+    assert.ok(ct.leafAttachmentPoints.length >= 400, `Expected dense leaf attachments on ${ct.treeId}`);
+    assert.ok(ct.fruitAttachmentData.length >= 12, `Expected stemmed fruits on ${ct.treeId}`);
+    assert.ok(ct.branchNestAnchors.length >= 1, `Expected tree branch nest anchors on ${ct.treeId}`);
+
+    for (const lp of ct.leafAttachmentPoints) {
+      let minDist = Infinity;
+      for (const tp of ct.twigCurvePoints) {
+        const d = lp.distanceTo(tp);
+        if (d < minDist) minDist = d;
+      }
+      assert.ok(
+        minDist <= 0.055,
+        `Detected floating leaf attachment (${lp.x.toFixed(2)}, ${lp.y.toFixed(2)}, ${lp.z.toFixed(2)}) ${minDist.toFixed(3)}m from nearest twig`,
+      );
+    }
+
+    for (const fr of ct.fruitAttachmentData) {
+      const pedicelLen = fr.twigAnchor.distanceTo(fr.stemEnd);
+      const fruitGap = fr.stemEnd.distanceTo(fr.fruitPos);
+      assert.ok(pedicelLen >= 0.05 && pedicelLen <= 0.35, `Invalid pedicel length ${pedicelLen.toFixed(3)}`);
+      assert.ok(fruitGap <= 0.12, `Fruit center detached from calyx stem end by ${fruitGap.toFixed(3)}m`);
+    }
+  }
+
+  // 2. Chautara Bird Nests mount inside tree branches (no flat square platter on masonry)
+  const flockBuilt = buildDetailedCourtyardPigeons(c.courtyardY, chautaraBuilds);
+  const chautaraNests = flockBuilt.nestSites.filter((n) => n.id.startsWith('nest-chautara-'));
+  assert.equal(chautaraNests.length, 4, 'Expected 4 Chautara tree-branch nests');
+  for (const site of chautaraNests) {
+    assert.equal(site.branchMounted, true, `Expected ${site.id} to be branchMounted`);
+    assert.ok(
+      site.y >= c.courtyardY + 2.8,
+      `Expected Chautara nest ${site.id} mounted up in branches (>= ${c.courtyardY + 2.8}), got y=${site.y.toFixed(2)}`,
+    );
+  }
+  const branchNestMesh = buildHyperDetailedBirdNest('test-branch-nest', 'Branch Nest', 0, c.courtyardY + 3.6, 0, 0.5, 0, {
+    branchMounted: true,
+  });
+  assert.equal(branchNestMesh.userData.branchMounted, true);
+
+  // 3. Monkey brings banana pulp close to mouth (not held out to the side like a biceps curl)
+  const monkeysBuilt = buildDetailedCourtyardMonkeys(c.courtyardY, chautaraBuilds);
+  const m0 = monkeysBuilt.monkeys[0];
+  let minMouthDist = Infinity;
+  const mouthWorld = new THREE.Vector3();
+  const pulpWorld = new THREE.Vector3();
+  const pulpMarker = m0.handBanana.getObjectByName(`MonkeyBananaPulpTip_${m0.id}`);
+  assert.ok(pulpMarker, 'Expected MonkeyBananaPulpTip marker inside handBanana');
+
+  const monkeySfxLog: MonkeySoundEvent[] = [];
+  const treeSfxLog: TreeSoundEvent[] = [];
+  let t = 0;
+  for (let i = 0; i < 60; i++) {
+    t += 0.05;
+    monkeysBuilt.update(
+      {
+        elapsed: t,
+        dt: 0.05,
+        windSpeed: 0.8,
+        windX: 0.5,
+        windZ: 0.2,
+        sunColorHex: '#ffffff',
+        skyColorHex: '#87ceeb',
+        lanternIntensity: 0.2,
+        weather: 'clear',
+        worldOriginX: c.centerX,
+        worldOriginZ: c.centerZ,
+        playerLocalX: m0.spec.x + 6.0,
+        playerY: c.courtyardY,
+        playerLocalZ: m0.spec.z,
+        playerForwardX: -1,
+        playerForwardZ: 0,
+        isPlaying: true,
+        randomFn: () => 0.9,
+        onMonkeySfx: (evt) => monkeySfxLog.push(evt),
+      },
+      c.courtyardY,
+    );
+    monkeysBuilt.group.updateMatrixWorld(true);
+    m0.jawPivot.getWorldPosition(mouthWorld);
+    pulpMarker.getWorldPosition(pulpWorld);
+    const d = mouthWorld.distanceTo(pulpWorld);
+    if (d < minMouthDist) minMouthDist = d;
+  }
+  assert.ok(
+    minMouthDist < 0.14,
+    `Expected peeled banana pulp tip to reach monkey mouth (< 0.14m), got ${minMouthDist.toFixed(3)}m`,
+  );
+
+  // Also verify MonkeySoundEvent uses real world coordinates (fixed coordinate bug)
+  assert.ok(monkeySfxLog.length >= 1, 'Expected monkey SFX emitted when player stands nearby');
+  assert.ok(
+    Math.abs(monkeySfxLog[0].x - (c.centerX + m0.spec.x)) < 3.0,
+    `Expected world-space MonkeySoundEvent.x near ${c.centerX + m0.spec.x}, got ${monkeySfxLog[0].x}`,
+  );
+
+  // 4. Thrown banana lands cleanly on open courtyard flagstones outside Chautara masonry & persists > 12s
+  for (let i = 0; i < 55; i++) {
+    t += 0.05;
+    monkeysBuilt.update(
+      {
+        elapsed: t,
+        dt: 0.05,
+        windSpeed: 0.8,
+        windX: 0.5,
+        windZ: 0.2,
+        sunColorHex: '#ffffff',
+        skyColorHex: '#87ceeb',
+        lanternIntensity: 0.2,
+        weather: 'clear',
+        worldOriginX: c.centerX,
+        worldOriginZ: c.centerZ,
+        playerLocalX: m0.spec.x + 2.0,
+        playerY: c.courtyardY,
+        playerLocalZ: m0.spec.z,
+        playerForwardX: -1,
+        playerForwardZ: 0,
+        isPlaying: true,
+        randomFn: () => 0.9,
+        onTreeSfx: (evt) => treeSfxLog.push(evt),
+      },
+      c.courtyardY,
+    );
+  }
+  assert.equal(m0.projActive, 'banana');
+  assert.equal(m0.bananaProjectile.visible, true, 'Thrown banana must be visibly resting on courtyard ground');
+  assert.equal(m0.projShadow.visible, true, 'Thrown banana ground contact shadow must be visible');
+  assert.ok(
+    m0.bananaProjectile.position.y >= c.courtyardY + 0.04,
+    `Thrown banana must rest cleanly atop courtyard stones, got y=${m0.bananaProjectile.position.y.toFixed(3)}`,
+  );
+  const treeCenterDist = Math.hypot(
+    m0.bananaProjectile.position.x - (m0.spec.homeTreeX ?? -38),
+    m0.bananaProjectile.position.z - (m0.spec.homeTreeZ ?? 24),
+  );
+  assert.ok(
+    treeCenterDist >= (m0.spec.homeTreePlatformHalf ?? 2.65) + 0.5,
+    `Thrown banana must land outside Chautara masonry (dist=${treeCenterDist.toFixed(2)}m)`,
+  );
+
+  // Advance 14 seconds -> banana still remains visible on courtyard ground!
+  for (let i = 0; i < 280; i++) {
+    t += 0.05;
+    monkeysBuilt.update(
+      {
+        elapsed: t,
+        dt: 0.05,
+        windSpeed: 0.8,
+        windX: 0.5,
+        windZ: 0.2,
+        sunColorHex: '#ffffff',
+        skyColorHex: '#87ceeb',
+        lanternIntensity: 0.2,
+        weather: 'clear',
+        worldOriginX: c.centerX,
+        worldOriginZ: c.centerZ,
+        playerLocalX: m0.spec.x + 11.0,
+        playerY: c.courtyardY,
+        playerLocalZ: m0.spec.z,
+        isPlaying: true,
+        randomFn: () => 0.9,
+      },
+      c.courtyardY,
+    );
+  }
+  assert.equal(m0.projActive, 'banana', 'Thrown banana should still be visible on courtyard ground after 14s');
+  assert.equal(m0.bananaProjectile.visible, true);
+
+  // 5. Spatial Audio System: Bird Nest & Tree localized interactions trigger & synthesize cleanly
+  const nestSfxLog: BirdNestSoundEvent[] = [];
+  const nearNest = chautaraNests[0];
+  for (let i = 0; i < 120; i++) {
+    updateCourtyardPigeons(flockBuilt.pigeons, c.courtyardY, 20 + i * 0.05, {
+      dt: 0.05,
+      worldOriginX: c.centerX,
+      worldOriginZ: c.centerZ,
+      playerLocalX: nearNest.x + 2.0,
+      playerY: c.courtyardY,
+      playerLocalZ: nearNest.z,
+      playerForwardX: -1,
+      playerForwardZ: 0,
+      isPlaying: true,
+      onBirdNestSfx: (evt) => nestSfxLog.push(evt),
+    });
+  }
+  assert.ok(nestSfxLog.length >= 1, 'Expected localized BirdNestSoundEvent near Chautara tree nest');
+  assert.ok(
+    Math.abs(nestSfxLog[0].x - (c.centerX + nearNest.x)) < 1.0,
+    'Expected BirdNestSoundEvent world X to include complex origin',
+  );
+
+  const treeAmbientLog: TreeSoundEvent[] = [];
+  const tree0 = chautaraBuilds[0];
+  for (let i = 0; i < 150; i++) {
+    updateCourtyardTreesSpatialAudio(
+      chautaraBuilds,
+      {
+        elapsed: i * 0.05,
+        dt: 0.05,
+        windSpeed: 1.1,
+        windX: 0.7,
+        windZ: 0.3,
+        sunColorHex: '#ffffff',
+        skyColorHex: '#87ceeb',
+        lanternIntensity: 0.2,
+        weather: 'clear',
+        worldOriginX: c.centerX,
+        worldOriginZ: c.centerZ,
+        playerLocalX: tree0.localX + 3.0,
+        playerY: c.courtyardY,
+        playerLocalZ: tree0.localZ,
+        playerForwardX: -1,
+        playerForwardZ: 0,
+        isPlaying: true,
+        onTreeSfx: (evt) => treeAmbientLog.push(evt),
+      },
+      c.courtyardY,
+    );
+  }
+  assert.ok(
+    treeSfxLog.length >= 1 && treeAmbientLog.length >= 1,
+    'Expected both branch-interaction TreeSoundEvent and ambient canopy TreeSoundEvent',
+  );
+
+  // Verify soundEngine synthesizes BirdNestSoundEvent & TreeSoundEvent cleanly
+  class FakeParam2 {
+    value = 0;
+    constructor(v = 0) {
+      this.value = v;
+    }
+    setValueAtTime(v: number) {
+      this.value = v;
+    }
+    linearRampToValueAtTime(v: number) {
+      this.value = v;
+    }
+    exponentialRampToValueAtTime(v: number) {
+      this.value = v;
+    }
+    setTargetAtTime(v: number) {
+      this.value = v;
+    }
+    cancelScheduledValues() {}
+  }
+  class FakeNode2 {
+    connect(x: unknown) {
+      return x;
+    }
+    disconnect() {}
+  }
+  class FakeOsc2 extends FakeNode2 {
+    type = 'sine';
+    frequency = new FakeParam2(440);
+    onended: (() => void) | null = null;
+    start() {}
+    stop() {
+      this.onended?.();
+    }
+  }
+  class FakeBuf2 extends FakeNode2 {
+    buffer: unknown = null;
+    loop = false;
+    onended: (() => void) | null = null;
+    start() {}
+    stop() {
+      this.onended?.();
+    }
+  }
+  class FakeFilt2 extends FakeNode2 {
+    type = 'bandpass';
+    frequency = new FakeParam2(800);
+    Q = new FakeParam2(1);
+  }
+  class FakeGain2 extends FakeNode2 {
+    gain = new FakeParam2(1);
+  }
+  class FakePan2 extends FakeNode2 {
+    pan = new FakeParam2(0);
+    positionX = new FakeParam2(0);
+    positionY = new FakeParam2(0);
+    positionZ = new FakeParam2(0);
+  }
+  class FakeCtx2 {
+    currentTime = 1.0;
+    sampleRate = 48000;
+    state = 'running';
+    destination = new FakeNode2();
+    listener = {};
+    resume() {
+      return Promise.resolve();
+    }
+    close() {
+      return Promise.resolve();
+    }
+    createBuffer(_c: number, len: number) {
+      const d = new Float32Array(len);
+      return { length: len, getChannelData: () => d };
+    }
+    createBufferSource() {
+      return new FakeBuf2();
+    }
+    createBiquadFilter() {
+      return new FakeFilt2();
+    }
+    createGain() {
+      return new FakeGain2();
+    }
+    createOscillator() {
+      return new FakeOsc2();
+    }
+    createStereoPanner() {
+      return new FakePan2();
+    }
+    createPanner() {
+      return new FakePan2();
+    }
+  }
+  const prevWin = (globalThis as Record<string, unknown>).window;
+  (globalThis as Record<string, unknown>).window = { AudioContext: FakeCtx2 };
+  try {
+    soundEngine.dispose();
+    soundEngine.setEnabled(true);
+    for (const nk of ['nestling_chirp', 'brooding_coo', 'twig_settle', 'nest_flutter'] as const) {
+      soundEngine.playBirdNestSound({
+        nestId: `nest-${nk}`,
+        kind: nk,
+        x: c.centerX + nearNest.x,
+        y: nearNest.y,
+        z: c.centerZ + nearNest.z,
+        pan: 0.1,
+        distanceGain: 0.85,
+      });
+    }
+    for (const tk of ['canopy_breeze', 'branch_creak', 'fruit_rustle'] as const) {
+      soundEngine.playTreeInteractionSound({
+        treeId: tree0.treeId,
+        species: tree0.species,
+        kind: tk,
+        x: c.centerX + tree0.localX,
+        y: c.courtyardY + 4.4,
+        z: c.centerZ + tree0.localZ,
+        pan: -0.2,
+        distanceGain: 0.9,
+        windStrength: 1.0,
+      });
+    }
+    assert.equal(soundEngine.getBirdNestSfxStatus().count, 4);
+    assert.equal(soundEngine.getTreeSfxStatus().count, 3);
+  } finally {
+    soundEngine.dispose();
+    if (prevWin === undefined) delete (globalThis as Record<string, unknown>).window;
+    else (globalThis as Record<string, unknown>).window = prevWin;
+  }
 });
 
 

@@ -19,6 +19,11 @@ import type {
   PigeonSpatialCooTrigger,
   PigeonSpatialWingFlapTrigger,
 } from './pigeonBehavior';
+import type {
+  BirdNestSoundEvent,
+  MonkeySoundEvent,
+  TreeSoundEvent,
+} from './pashupatinathNatureCraft';
 
 export interface SpatialListenerPose {
   x: number;
@@ -137,6 +142,17 @@ class SoundEngine {
   private pigeonSpatialWingFlapCount = 0;
   private lastPigeonCooEmitterId: string | null = null;
   private lastPigeonWingFlapEmitterId: string | null = null;
+  private monkeySfxAtMs = new Map<string, number>();
+  private monkeySfxCount = 0;
+  private lastMonkeySfxKind: MonkeySoundEvent['kind'] | null = null;
+  private birdNestSfxAtMs = new Map<string, number>();
+  private birdNestSfxCount = 0;
+  private lastBirdNestSfxKind: BirdNestSoundEvent['kind'] | null = null;
+  private lastBirdNestId: string | null = null;
+  private treeSfxAtMs = new Map<string, number>();
+  private treeSfxCount = 0;
+  private lastTreeSfxKind: TreeSoundEvent['kind'] | null = null;
+  private lastTreeId: string | null = null;
 
   public isEnabled(): boolean {
     return this.enabled;
@@ -1749,6 +1765,483 @@ class SoundEngine {
     return true;
   }
 
+  public getMonkeySfxStatus(): { count: number; lastKind: MonkeySoundEvent['kind'] | null } {
+    return { count: this.monkeySfxCount, lastKind: this.lastMonkeySfxKind };
+  }
+
+  /**
+   * Situational spatial Rhesus macaque vocalizations & Foley SFX:
+   * - eat_chatter: soft curious "oo-oo" nibbling chirps while chewing banana
+   * - screech_throw: mischievous warning bark + aerodynamic fling whoosh
+   * - banana_splat / peel_splat: wet organic thud/slap on stone pavement
+   * - branch_grab: foliage rustle + woody bough snap/creak
+   * - shoulder_hop / shoulder_chatter / shoulder_drop: playful excited trills & soft coat/step thump
+   */
+  public playMonkeySound(evt: MonkeySoundEvent): boolean {
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const rateKey = `${evt.monkeyId}:${evt.kind}`;
+    const minCooldown =
+      evt.kind === 'eat_chatter' || evt.kind === 'shoulder_chatter' ? 1400 : 220;
+    const prevMs = this.monkeySfxAtMs.get(rateKey) ?? -Infinity;
+    if (now - prevMs < minCooldown) return false;
+    this.monkeySfxAtMs.set(rateKey, now);
+    this.monkeySfxCount++;
+    this.lastMonkeySfxKind = evt.kind;
+
+    const ctx = this.ensureContext();
+    if (!ctx) return false;
+
+    const bus: AudioNode = this.birdBusGain ?? ctx.destination;
+    const spatialTarget: SpatialEmitterPanGain = {
+      emitter: {
+        id: evt.monkeyId,
+        kind: 'bird-canopy',
+        label: 'Temple Macaque Emitter',
+        x: evt.x,
+        y: evt.y,
+        z: evt.z,
+        refDistance: 1.8,
+        maxDistance: 16.0,
+        baseWeight: 1,
+        speciesHint: 'bulbul',
+      },
+      distance: 2.2,
+      distanceGain: evt.distanceGain,
+      pan: evt.pan,
+      weight: 1,
+    };
+    const { out, cleanup } = this.createLocalizedOut(ctx, bus, spatialTarget);
+    const t = ctx.currentTime;
+    const gScale = Math.max(0.25, Math.min(1.15, evt.distanceGain));
+
+    const playVocalFormant = (
+      offset: number,
+      dur: number,
+      fStart: number,
+      fEnd: number,
+      formantHz: number,
+      peak: number,
+      vibHz = 0,
+    ) => {
+      const start = t + offset;
+      const osc = ctx.createOscillator();
+      const sub = ctx.createOscillator();
+      const filt = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(fStart, start);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(80, fEnd), start + dur);
+
+      sub.type = 'triangle';
+      sub.frequency.setValueAtTime(fStart * 0.5, start);
+      sub.frequency.exponentialRampToValueAtTime(Math.max(45, fEnd * 0.5), start + dur);
+
+      if (vibHz > 0) {
+        const lfo = ctx.createOscillator();
+        const depth = ctx.createGain();
+        lfo.type = 'sine';
+        lfo.frequency.value = vibHz;
+        depth.gain.value = fStart * 0.08;
+        lfo.connect(depth);
+        depth.connect(osc.frequency);
+        lfo.start(start);
+        lfo.stop(start + dur + 0.02);
+      }
+
+      filt.type = 'bandpass';
+      filt.frequency.setValueAtTime(formantHz, start);
+      filt.Q.value = 2.6;
+
+      gain.gain.setValueAtTime(0.0005, start);
+      gain.gain.linearRampToValueAtTime(peak * gScale, start + 0.022);
+      gain.gain.exponentialRampToValueAtTime(0.0004, start + dur);
+
+      osc.connect(filt);
+      sub.connect(filt);
+      filt.connect(gain);
+      gain.connect(out);
+      osc.start(start);
+      sub.start(start);
+      osc.stop(start + dur + 0.03);
+      sub.stop(start + dur + 0.03);
+      return osc;
+    };
+
+    const playNoiseBurst = (
+      offset: number,
+      dur: number,
+      filterType: BiquadFilterType,
+      fStart: number,
+      fEnd: number,
+      q: number,
+      peak: number,
+    ) => {
+      const start = t + offset;
+      const src = ctx.createBufferSource();
+      src.buffer = this.createPinkNoiseBuffer(ctx, dur + 0.04);
+      const filt = ctx.createBiquadFilter();
+      filt.type = filterType;
+      filt.frequency.setValueAtTime(fStart, start);
+      filt.frequency.exponentialRampToValueAtTime(Math.max(80, fEnd), start + dur);
+      filt.Q.value = q;
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.0006, start);
+      gain.gain.linearRampToValueAtTime(peak * gScale, start + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0004, start + dur);
+      src.connect(filt);
+      filt.connect(gain);
+      gain.connect(out);
+      src.start(start);
+      src.stop(start + dur + 0.03);
+      return src;
+    };
+
+    let lastNode: OscillatorNode | AudioBufferSourceNode | null = null;
+
+    if (evt.kind === 'eat_chatter') {
+      // Soft two-note curious oo-oo nibbling vocalization + subtle crunch
+      playVocalFormant(0.0, 0.11, 410, 520, 920, 0.026);
+      lastNode = playVocalFormant(0.14, 0.12, 460, 390, 880, 0.024);
+      playNoiseBurst(0.02, 0.06, 'bandpass', 2100, 1400, 1.5, 0.016);
+    } else if (evt.kind === 'screech_throw') {
+      // Energetic mischievous bark + airy throw whoosh
+      playVocalFormant(0.0, 0.13, 620, 1180, 1650, 0.042, 22);
+      playVocalFormant(0.14, 0.14, 980, 680, 1420, 0.034);
+      lastNode = playNoiseBurst(0.08, 0.18, 'bandpass', 950, 340, 1.1, 0.044);
+    } else if (evt.kind === 'banana_splat' || evt.kind === 'peel_splat') {
+      // Organic squishy slap + low stone contact thud
+      const slapFreq = evt.kind === 'peel_splat' ? 1650 : 1150;
+      playNoiseBurst(0.0, 0.11, 'bandpass', slapFreq, 380, 1.4, 0.052);
+      lastNode = playVocalFormant(0.0, 0.08, 175, 78, 320, 0.030);
+    } else if (evt.kind === 'branch_grab') {
+      // Leafy canopy rustle + wood bough flex creak
+      playNoiseBurst(0.0, 0.28, 'highpass', 1550, 850, 0.9, 0.055);
+      lastNode = playVocalFormant(0.06, 0.16, 290, 210, 620, 0.024);
+    } else if (evt.kind === 'shoulder_hop') {
+      // Excited joyful double trill as monkey hops onto shoulder
+      playVocalFormant(0.0, 0.09, 640, 920, 1480, 0.036, 18);
+      playVocalFormant(0.11, 0.12, 780, 1080, 1600, 0.038, 24);
+      lastNode = playNoiseBurst(0.01, 0.10, 'lowpass', 720, 260, 0.9, 0.026);
+    } else if (evt.kind === 'shoulder_chatter') {
+      // Gentle friendly chatter beside your ear
+      playVocalFormant(0.0, 0.08, 490, 620, 1050, 0.024);
+      lastNode = playVocalFormant(0.11, 0.09, 550, 460, 960, 0.022);
+    } else if (evt.kind === 'shoulder_drop') {
+      // Playful descending chirp + soft flagstone landing thump
+      playVocalFormant(0.0, 0.14, 790, 420, 1180, 0.034);
+      lastNode = playNoiseBurst(0.16, 0.12, 'lowpass', 620, 180, 1.0, 0.042);
+    }
+
+    if (lastNode) {
+      lastNode.onended = cleanup;
+    } else {
+      cleanup();
+    }
+    return true;
+  }
+
+  public getBirdNestSfxStatus(): {
+    count: number;
+    lastKind: BirdNestSoundEvent['kind'] | null;
+    lastNestId: string | null;
+  } {
+    return {
+      count: this.birdNestSfxCount,
+      lastKind: this.lastBirdNestSfxKind,
+      lastNestId: this.lastBirdNestId,
+    };
+  }
+
+  /**
+   * Localized 3D HRTF avian nest audio:
+   * - nestling_chirp: delicate high-pitched double/triple peep inside moss-and-twig bowl
+   * - brooding_coo: soft muted mother dove rumble inside branch fork
+   * - twig_settle: crisp layered dry twig rustle as bird lands & settles into cup
+   * - nest_flutter: soft airy feather & leaf flutter on departure from nest branch
+   */
+  public playBirdNestSound(evt: BirdNestSoundEvent): boolean {
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const key = `${evt.nestId}:${evt.kind}`;
+    const minCooldown =
+      evt.kind === 'nestling_chirp' || evt.kind === 'brooding_coo' ? 2200 : 320;
+    const prevMs = this.birdNestSfxAtMs.get(key) ?? -Infinity;
+    if (now - prevMs < minCooldown) return false;
+    this.birdNestSfxAtMs.set(key, now);
+    this.birdNestSfxCount++;
+    this.lastBirdNestSfxKind = evt.kind;
+    this.lastBirdNestId = evt.nestId;
+
+    const ctx = this.ensureContext();
+    if (!ctx) return false;
+
+    const bus: AudioNode = this.birdBusGain ?? ctx.destination;
+    const spatialTarget: SpatialEmitterPanGain = {
+      emitter: {
+        id: evt.nestId,
+        kind: 'bird-canopy',
+        label: 'Courtyard Bird Nest Emitter',
+        x: evt.x,
+        y: evt.y,
+        z: evt.z,
+        refDistance: 1.6,
+        maxDistance: 15.0,
+        baseWeight: 1,
+        speciesHint: 'dove',
+      },
+      distance: 2.0,
+      distanceGain: evt.distanceGain,
+      pan: evt.pan,
+      weight: 1,
+    };
+    const { out, cleanup } = this.createLocalizedOut(ctx, bus, spatialTarget);
+    const t = ctx.currentTime;
+    const gScale = Math.max(0.22, Math.min(1.15, evt.distanceGain));
+
+    let lastNode: OscillatorNode | AudioBufferSourceNode | null = null;
+
+    if (evt.kind === 'nestling_chirp') {
+      const notes = [0.0, 0.11, 0.24];
+      notes.forEach((off, idx) => {
+        const start = t + off;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        const baseF = 2450 + idx * 180;
+        osc.frequency.setValueAtTime(baseF, start);
+        osc.frequency.exponentialRampToValueAtTime(baseF * 1.32, start + 0.032);
+        osc.frequency.exponentialRampToValueAtTime(baseF * 0.92, start + 0.075);
+        gain.gain.setValueAtTime(0.0004, start);
+        gain.gain.linearRampToValueAtTime(0.024 * gScale, start + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.0004, start + 0.082);
+        osc.connect(gain);
+        gain.connect(out);
+        osc.start(start);
+        osc.stop(start + 0.095);
+        lastNode = osc;
+      });
+    } else if (evt.kind === 'brooding_coo') {
+      const syllables = [
+        { off: 0.0, dur: 0.24, f0: 430, f1: 375 },
+        { off: 0.29, dur: 0.34, f0: 460, f1: 350 },
+      ];
+      syllables.forEach((s) => {
+        const start = t + s.off;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(s.f0, start);
+        osc.frequency.exponentialRampToValueAtTime(s.f1, start + s.dur);
+        gain.gain.setValueAtTime(0.0004, start);
+        gain.gain.linearRampToValueAtTime(0.025 * gScale, start + 0.045);
+        gain.gain.exponentialRampToValueAtTime(0.0004, start + s.dur);
+        osc.connect(gain);
+        gain.connect(out);
+        osc.start(start);
+        osc.stop(start + s.dur + 0.03);
+        lastNode = osc;
+      });
+    } else if (evt.kind === 'twig_settle') {
+      [0.0, 0.07, 0.15].forEach((off, idx) => {
+        const start = t + off;
+        const src = ctx.createBufferSource();
+        src.buffer = this.createPinkNoiseBuffer(ctx, 0.14);
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(1750 + idx * 420, start);
+        bp.Q.value = 2.2;
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.0005, start);
+        gain.gain.linearRampToValueAtTime(0.036 * gScale, start + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.0004, start + 0.09);
+        src.connect(bp);
+        bp.connect(gain);
+        gain.connect(out);
+        src.start(start);
+        src.stop(start + 0.11);
+        lastNode = src;
+      });
+    } else {
+      // nest_flutter
+      const src = ctx.createBufferSource();
+      src.buffer = this.createPinkNoiseBuffer(ctx, 0.28);
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(1280, t);
+      bp.frequency.exponentialRampToValueAtTime(2150, t + 0.18);
+      bp.Q.value = 1.25;
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.0006, t);
+      gain.gain.linearRampToValueAtTime(0.042 * gScale, t + 0.028);
+      gain.gain.exponentialRampToValueAtTime(0.0004, t + 0.24);
+      src.connect(bp);
+      bp.connect(gain);
+      gain.connect(out);
+      src.start(t);
+      src.stop(t + 0.26);
+      lastNode = src;
+    }
+
+    if (lastNode) {
+      lastNode.onended = cleanup;
+    } else {
+      cleanup();
+    }
+    return true;
+  }
+
+  public getTreeSfxStatus(): {
+    count: number;
+    lastKind: TreeSoundEvent['kind'] | null;
+    lastTreeId: string | null;
+  } {
+    return {
+      count: this.treeSfxCount,
+      lastKind: this.lastTreeSfxKind,
+      lastTreeId: this.lastTreeId,
+    };
+  }
+
+  /**
+   * Localized 3D HRTF Chautara Sacred Tree acoustics:
+   * - canopy_breeze: shimmering wind sweep through layered compound leaflets
+   * - branch_creak: warm resonant hardwood bough flex under breeze or macaque weight
+   * - fruit_rustle: dense clustered leaf & pendulous Rudraksha/Bel fruit rattle
+   */
+  public playTreeInteractionSound(evt: TreeSoundEvent): boolean {
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const key = `${evt.treeId}:${evt.kind}`;
+    const minCooldown = evt.kind === 'canopy_breeze' ? 2400 : 350;
+    const prevMs = this.treeSfxAtMs.get(key) ?? -Infinity;
+    if (now - prevMs < minCooldown) return false;
+    this.treeSfxAtMs.set(key, now);
+    this.treeSfxCount++;
+    this.lastTreeSfxKind = evt.kind;
+    this.lastTreeId = evt.treeId;
+
+    const ctx = this.ensureContext();
+    if (!ctx) return false;
+
+    const bus: AudioNode = this.birdBusGain ?? ctx.destination;
+    const spatialTarget: SpatialEmitterPanGain = {
+      emitter: {
+        id: evt.treeId,
+        kind: 'leaf-rustle',
+        label: `Chautara ${evt.species} Canopy`,
+        x: evt.x,
+        y: evt.y,
+        z: evt.z,
+        refDistance: 2.5,
+        maxDistance: 18.0,
+        baseWeight: 1,
+        speciesHint: 'pipal-tree',
+      },
+      distance: 2.5,
+      distanceGain: evt.distanceGain,
+      pan: evt.pan,
+      weight: 1,
+    };
+    const { out, cleanup } = this.createLocalizedOut(ctx, bus, spatialTarget);
+    const t = ctx.currentTime;
+    const gScale = Math.max(0.2, Math.min(1.15, evt.distanceGain * (0.72 + evt.windStrength * 0.28)));
+
+    let lastNode: OscillatorNode | AudioBufferSourceNode | null = null;
+
+    if (evt.kind === 'canopy_breeze') {
+      const src = ctx.createBufferSource();
+      src.buffer = this.createPinkNoiseBuffer(ctx, 0.55);
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(1150, t);
+      bp.frequency.exponentialRampToValueAtTime(2200, t + 0.22);
+      bp.frequency.exponentialRampToValueAtTime(1320, t + 0.48);
+      bp.Q.value = 1.1;
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.0006, t);
+      gain.gain.linearRampToValueAtTime(0.036 * gScale, t + 0.12);
+      gain.gain.exponentialRampToValueAtTime(0.0004, t + 0.50);
+      src.connect(bp);
+      bp.connect(gain);
+      gain.connect(out);
+      src.start(t);
+      src.stop(t + 0.53);
+      lastNode = src;
+    } else if (evt.kind === 'branch_creak') {
+      const osc = ctx.createOscillator();
+      const filt = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(145, t);
+      osc.frequency.exponentialRampToValueAtTime(102, t + 0.24);
+      filt.type = 'bandpass';
+      filt.frequency.setValueAtTime(340, t);
+      filt.Q.value = 3.2;
+      gain.gain.setValueAtTime(0.0005, t);
+      gain.gain.linearRampToValueAtTime(0.026 * gScale, t + 0.045);
+      gain.gain.exponentialRampToValueAtTime(0.0004, t + 0.28);
+      osc.connect(filt);
+      filt.connect(gain);
+      gain.connect(out);
+      osc.start(t);
+      osc.stop(t + 0.31);
+      // Leafy follow-through
+      const src = ctx.createBufferSource();
+      src.buffer = this.createPinkNoiseBuffer(ctx, 0.26);
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.setValueAtTime(1500, t);
+      const rGain = ctx.createGain();
+      rGain.gain.setValueAtTime(0.0005, t);
+      rGain.gain.linearRampToValueAtTime(0.034 * gScale, t + 0.035);
+      rGain.gain.exponentialRampToValueAtTime(0.0004, t + 0.24);
+      src.connect(hp);
+      hp.connect(rGain);
+      rGain.connect(out);
+      src.start(t);
+      src.stop(t + 0.26);
+      lastNode = src;
+    } else {
+      // fruit_rustle
+      const src = ctx.createBufferSource();
+      src.buffer = this.createPinkNoiseBuffer(ctx, 0.34);
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.setValueAtTime(1650, t);
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.0006, t);
+      gain.gain.linearRampToValueAtTime(0.046 * gScale, t + 0.032);
+      gain.gain.exponentialRampToValueAtTime(0.0004, t + 0.30);
+      src.connect(hp);
+      hp.connect(gain);
+      gain.connect(out);
+      src.start(t);
+      src.stop(t + 0.32);
+
+      // Soft woody drupe/bel tap
+      const tapFreq = evt.species === 'bel' ? 320 : 620;
+      const tap = ctx.createOscillator();
+      const tapG = ctx.createGain();
+      tap.type = 'triangle';
+      tap.frequency.setValueAtTime(tapFreq, t + 0.04);
+      tap.frequency.exponentialRampToValueAtTime(tapFreq * 0.72, t + 0.10);
+      tapG.gain.setValueAtTime(0.0005, t + 0.04);
+      tapG.gain.linearRampToValueAtTime(0.018 * gScale, t + 0.05);
+      tapG.gain.exponentialRampToValueAtTime(0.0004, t + 0.11);
+      tap.connect(tapG);
+      tapG.connect(out);
+      tap.start(t + 0.04);
+      tap.stop(t + 0.12);
+      lastNode = src;
+    }
+
+    if (lastNode) {
+      lastNode.onended = cleanup;
+    } else {
+      cleanup();
+    }
+    return true;
+  }
+
   public playFootstep(surface: FootstepSurfaceKind = 'stone'): void {
     const now = performance.now();
     if (now - this.lastStepTime < 250) return;
@@ -2410,6 +2903,17 @@ class SoundEngine {
     this.ambientBirdChirpCount = 0;
     this.lastAmbientChirpHour = null;
     this.lastDawnMorningFactor = 0;
+    this.monkeySfxAtMs.clear();
+    this.monkeySfxCount = 0;
+    this.lastMonkeySfxKind = null;
+    this.birdNestSfxAtMs.clear();
+    this.birdNestSfxCount = 0;
+    this.lastBirdNestSfxKind = null;
+    this.lastBirdNestId = null;
+    this.treeSfxAtMs.clear();
+    this.treeSfxCount = 0;
+    this.lastTreeSfxKind = null;
+    this.lastTreeId = null;
     this.windStarted = false;
   }
 }

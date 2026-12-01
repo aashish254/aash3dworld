@@ -339,8 +339,8 @@ export function getRealisticMoltenGheeMat(): THREE.MeshPhysicalMaterial {
         float gEmRad = clamp(length(vGheeLocalXZ), 0.0, 1.0);
         float ePulse = 0.88 + 0.12 * sin(uGheeTime * 7.2 + vGheeSeed * 1.3);
         float innerGlow = (1.0 - smoothstep(0.0, 0.52, gEmRad)) * ePulse;
-        float rimCatch = smoothstep(0.86, 0.99, gEmRad) * 0.18;
-        totalEmissiveRadiance = vec3(1.0, 0.56, 0.09) * (0.28 + innerGlow * 1.45 + rimCatch);`,
+        float rimCatch = smoothstep(0.86, 0.99, gEmRad) * 0.14;
+        totalEmissiveRadiance = vec3(0.95, 0.50, 0.10) * (0.09 + innerGlow * 0.44 + rimCatch);`,
       );
   };
   cachedMoltenGheeMat = mat;
@@ -519,15 +519,15 @@ export function getFlameCoreShaderMat(): THREE.ShaderMaterial {
         float fresnel = pow(ndotv, 2.35);
         float vertMask = smoothstep(0.02, 0.14, h) * (1.0 - smoothstep(0.28, 0.78, h));
         float flicker = 0.84 + 0.16 * sin(uTime * 12.7 + vSeed) * cos(uTime * 7.3 + vSeed * 0.7);
-        float alpha = fresnel * vertMask * 0.62 * flicker;
+        float alpha = fresnel * vertMask * 0.50 * flicker;
         if (alpha < 0.01) discard;
 
         vec3 oxyBlue = vec3(0.14, 0.46, 1.0);
-        vec3 whiteHot = vec3(1.0, 0.95, 0.72);
-        vec3 amberGlow = vec3(1.0, 0.46, 0.05);
+        vec3 whiteHot = vec3(1.0, 0.94, 0.70);
+        vec3 amberGlow = vec3(1.0, 0.46, 0.06);
         vec3 col = mix(whiteHot, amberGlow, smoothstep(0.22, 0.75, h));
         col = mix(oxyBlue, col, smoothstep(0.05, 0.18, h));
-        gl_FragColor = vec4(col * 0.92, alpha);
+        gl_FragColor = vec4(col * 0.78, alpha);
       }
     `,
   });
@@ -705,11 +705,11 @@ function getSharedFlameRigParts() {
         varying float vSeed;
         void main() {
           float ndotv = clamp(dot(normalize(vNormalV), normalize(vViewV)), 0.0, 1.0);
-          float falloff = pow(ndotv, 3.6);
+          float falloff = pow(ndotv, 4.4);
           float pulse = 0.86 + 0.14 * sin(uTime * 8.4 + vSeed);
-          float alpha = falloff * 0.16 * pulse;
+          float alpha = falloff * 0.072 * pulse;
           if (alpha < 0.008) discard;
-          gl_FragColor = vec4(vec3(1.0, 0.44, 0.06), alpha);
+          gl_FragColor = vec4(vec3(1.0, 0.48, 0.10), alpha);
         }
       `,
     });

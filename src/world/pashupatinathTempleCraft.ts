@@ -934,7 +934,7 @@ export function buildDetailedTempleStairway(
     const topDiyo = buildSculptedPadmaDiyoLamp(mats, {
       scale: 0.96,
       flameHeight: 0.135,
-      haloScale: 0.90,
+      haloScale: 0.44,
     });
     topDiyo.position.set(sx, courtyardY + 2.05, 10.26);
     stairGroup.add(topDiyo);
@@ -1001,7 +1001,7 @@ export function buildDetailedTempleStairway(
     const frontDiyo = buildSculptedPadmaDiyoLamp(mats, {
       scale: 0.86,
       flameHeight: 0.125,
-      haloScale: 0.84,
+      haloScale: 0.42,
     });
     frontDiyo.position.set(sx, courtyardY + 0.682, newelZ + 0.56);
     stairGroup.add(bracketUnder, lampBracket, frontDiyo);

@@ -1988,7 +1988,7 @@ export function buildDetailedShikharaShrine(mats: PashupatinathPbrMaterials): TH
         flameHeight: 0.118,
         includeGheeBowlRadius: 0.064,
         includeWick: true,
-        haloScale: 0.92,
+        haloScale: 0.42,
         wickLeanZ: 0.04,
       });
       fireRig.position.y = 0.072;
@@ -1999,7 +1999,7 @@ export function buildDetailedShikharaShrine(mats: PashupatinathPbrMaterials): TH
 
       diyoGroup.add(chalice, waistCollar, lipRing, wickRing, fireRig);
       portal.add(diyoGroup);
-      shikhara.userData.thresholdDiyoLocalPos = new THREE.Vector3(0, 0.86, 1.375);
+      shikhara.userData.thresholdDiyoLocalPos = new THREE.Vector3(0, 1.06, 1.72);
     }
 
     shikhara.add(portal);

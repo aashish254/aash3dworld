@@ -1182,7 +1182,7 @@ export function buildSculptedPadmaDiyoLamp(
     includeHandle = true,
     flameHeight = 0.132,
     flameRadius = 0.026,
-    haloScale = 0.92,
+    haloScale = 0.46,
   } = options;
   const dc = getTempleDetailsSharedCache(mats);
   const gold = mats.castGoldSculptureMat;
@@ -2006,7 +2006,7 @@ export function buildDetailedGwakhapDiyoNiche(
     includeHandle: false,
     flameHeight: 0.142,
     flameRadius: 0.028,
-    haloScale: 0.88,
+    haloScale: 0.44,
   });
   diyoLamp.position.set(0, -0.408, 0.175);
   niche.add(diyoLamp);

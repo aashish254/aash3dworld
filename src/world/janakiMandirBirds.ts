@@ -15,6 +15,12 @@ import {
   sampleBirdFlightState,
 } from './worldLogic';
 
+import type {
+  BirdNestSoundEvent,
+  MonkeySoundEvent,
+  TreeSoundEvent,
+} from './pashupatinathNatureCraft';
+
 export type BirdSpeciesKind =
   | 'white_dove'
   | 'blue_rock_pigeon'
@@ -39,11 +45,16 @@ export interface BirdEnvironmentState {
   playerZ?: number;
   playerForwardX?: number;
   playerForwardZ?: number;
+  playerBodyYaw?: number;
+  isFirstPerson?: boolean;
   isPlaying?: boolean;
   onSpatialCoo?: (evt: PigeonSpatialCooTrigger) => void;
   onSpatialWingFlap?: (evt: PigeonSpatialWingFlapTrigger) => void;
   onProximityCoo?: (pan: number, distanceGain: number) => void;
   onFlyAway?: (pan: number, flockSize: number) => void;
+  onMonkeySfx?: (evt: MonkeySoundEvent) => void;
+  onBirdNestSfx?: (evt: BirdNestSoundEvent) => void;
+  onTreeSfx?: (evt: TreeSoundEvent) => void;
 }
 
 const _envSunColor = new THREE.Color();

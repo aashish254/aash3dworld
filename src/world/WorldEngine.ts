@@ -109,6 +109,7 @@ import {
   getPashupatinathSurfaceY,
   getPashupatinathWaterAt,
 } from './pashupatinathData';
+import type { ChautaraTreeBuild } from './pashupatinathNatureCraft';
 import { createBoudhanathComplex } from './boudhanathComplex';
 import {
   BOUDHA_COMPLEX,
@@ -397,6 +398,9 @@ export class WorldEngine {
   private pashupatiLingamHitTarget: THREE.Mesh | null = null;
   private pashupatiNandiHitTarget: THREE.Mesh | null = null;
   private pashupatiGheeLampHitTargets: THREE.Mesh[] = [];
+  private pashupatiTreeHitTargets: THREE.Mesh[] = [];
+  private pashupatiNestHitTargets: THREE.Mesh[] = [];
+  private pashupatiTreesById = new Map<string, ChautaraTreeBuild>();
   private pashupatiGheeRackLit: [boolean, boolean] = [true, true];
   private pashupatiAaratiHitTarget: THREE.Mesh | null = null;
   private pashupatiLingamOfferingFn: (() => void) | null = null;
@@ -573,6 +577,15 @@ export class WorldEngine {
     },
     onFlyAway: (pan, flockSize) => {
       soundEngine.playPigeonFlyAway(pan, flockSize);
+    },
+    onMonkeySfx: (evt) => {
+      soundEngine.playMonkeySound(evt);
+    },
+    onBirdNestSfx: (evt) => {
+      soundEngine.playBirdNestSound(evt);
+    },
+    onTreeSfx: (evt) => {
+      soundEngine.playTreeInteractionSound(evt);
     },
   };
 
@@ -1358,6 +1371,28 @@ export class WorldEngine {
             mesh.userData.nonCollidable = true;
             mesh.userData.pashupatiRackIndex = rIdx;
             this.pashupatiGheeLampHitTargets.push(mesh);
+          });
+        }
+        const treeHits = built.group.userData.pashupatiTreeHitTargets as THREE.Mesh[] | undefined;
+        if (Array.isArray(treeHits)) {
+          treeHits.forEach((mesh) => {
+            mesh.layers.set(2);
+            mesh.userData.nonCollidable = true;
+            this.pashupatiTreeHitTargets.push(mesh);
+          });
+        }
+        const nestHits = built.group.userData.pashupatiNestHitTargets as THREE.Mesh[] | undefined;
+        if (Array.isArray(nestHits)) {
+          nestHits.forEach((mesh) => {
+            mesh.layers.set(2);
+            mesh.userData.nonCollidable = true;
+            this.pashupatiNestHitTargets.push(mesh);
+          });
+        }
+        const chTrees = built.group.userData.chautaraTrees as ChautaraTreeBuild[] | undefined;
+        if (Array.isArray(chTrees)) {
+          chTrees.forEach((ct) => {
+            this.pashupatiTreesById.set(ct.treeId, ct);
           });
         }
         const aaratiHit = built.group.userData.aaratiHitTarget as THREE.Mesh | undefined;
@@ -4002,6 +4037,80 @@ export class WorldEngine {
           return;
         }
       }
+      if (this.pashupatiNestHitTargets.length > 0) {
+        const nestHits = this.raycaster.intersectObjects(this.pashupatiNestHitTargets, false);
+        if (nestHits.length > 0) {
+          const hitObj = nestHits[0].object;
+          const nestId = (hitObj.userData.pashupatiNestId as string | undefined) ?? 'nest';
+          const pt = nestHits[0].point;
+          const fwdX = -Math.sin(this.cameraYaw);
+          const fwdZ = -Math.cos(this.cameraYaw);
+          const dx = pt.x - this.playerPos.x;
+          const dz = pt.z - this.playerPos.z;
+          const dist = Math.hypot(dx, dz) || 1;
+          const pan = THREE.MathUtils.clamp((dx * -fwdZ + dz * fwdX) / dist, -1, 1);
+          soundEngine.playBirdNestSound({
+            nestId,
+            kind: 'nestling_chirp',
+            x: pt.x,
+            y: pt.y,
+            z: pt.z,
+            pan,
+            distanceGain: THREE.MathUtils.clamp(1 - dist / 18, 0.35, 1),
+          });
+          return;
+        }
+      }
+      if (this.pashupatiTreeHitTargets.length > 0) {
+        const treeHits = this.raycaster.intersectObjects(this.pashupatiTreeHitTargets, false);
+        if (treeHits.length > 0) {
+          const hitObj = treeHits[0].object;
+          const treeId = hitObj.userData.pashupatiTreeId as string | undefined;
+          const species =
+            (hitObj.userData.pashupatiTreeSpecies as 'rudraksha' | 'bel' | undefined) ?? 'rudraksha';
+          const pt = treeHits[0].point;
+          const tree = treeId ? this.pashupatiTreesById.get(treeId) : undefined;
+          if (tree) {
+            tree.rustlePulse = 1.45;
+          }
+          for (let li = 0; li < 10; li++) {
+            const ang = (li / 10) * Math.PI * 2 + Math.random() * 0.4;
+            const r = 0.4 + Math.random() * 1.4;
+            this.pushBurstParticle(
+              pt.x + Math.cos(ang) * r,
+              pt.y + (Math.random() - 0.3) * 0.8,
+              pt.z + Math.sin(ang) * r,
+              (Math.random() - 0.5) * 0.6,
+              -0.3 - Math.random() * 0.3,
+              (Math.random() - 0.5) * 0.6,
+              0.24 + Math.random() * 0.14,
+              0.56 + Math.random() * 0.14,
+              0.22 + Math.random() * 0.08,
+              22 + Math.random() * 8,
+              1.35 + Math.random() * 0.6,
+              2,
+            );
+          }
+          const fwdX = -Math.sin(this.cameraYaw);
+          const fwdZ = -Math.cos(this.cameraYaw);
+          const dx = pt.x - this.playerPos.x;
+          const dz = pt.z - this.playerPos.z;
+          const dist = Math.hypot(dx, dz) || 1;
+          const pan = THREE.MathUtils.clamp((dx * -fwdZ + dz * fwdX) / dist, -1, 1);
+          soundEngine.playTreeInteractionSound({
+            treeId: treeId ?? 'chautara-tree',
+            species,
+            kind: 'fruit_rustle',
+            x: pt.x,
+            y: pt.y,
+            z: pt.z,
+            pan,
+            distanceGain: THREE.MathUtils.clamp(1 - dist / 20, 0.35, 1),
+            windStrength: 1.25,
+          });
+          return;
+        }
+      }
       if (this.butterLampHitTargets.length > 0) {
         const lampHits = this.raycaster.intersectObjects(this.butterLampHitTargets, false);
         if (lampHits.length > 0) {
@@ -5459,6 +5568,8 @@ export class WorldEngine {
     this.birdEnvState.playerZ = this.playerPos.z;
     this.birdEnvState.playerForwardX = _camForward.x;
     this.birdEnvState.playerForwardZ = _camForward.z;
+    this.birdEnvState.playerBodyYaw = this.playerYaw;
+    this.birdEnvState.isFirstPerson = this.cameraMode === 'first-person';
     this.birdEnvState.isPlaying = this.gameState === 'playing';
 
     if (this.sakuraPetalsMat) {
@@ -5920,6 +6031,17 @@ export class WorldEngine {
       this.writeDataset('pigeonWingFlapCount', String(pigeonSpatial.wingFlapCount));
       this.writeDataset('lastPigeonCooEmitter', pigeonSpatial.lastCooEmitterId ?? 'none');
       this.writeDataset('lastPigeonWingFlapEmitter', pigeonSpatial.lastWingFlapEmitterId ?? 'none');
+      const monkeySfx = soundEngine.getMonkeySfxStatus();
+      const birdNestSfx = soundEngine.getBirdNestSfxStatus();
+      const treeSfx = soundEngine.getTreeSfxStatus();
+      this.writeDataset('monkeySfxCount', String(monkeySfx.count));
+      this.writeDataset('lastMonkeySfxKind', monkeySfx.lastKind ?? 'none');
+      this.writeDataset('birdNestSfxCount', String(birdNestSfx.count));
+      this.writeDataset('lastBirdNestSfxKind', birdNestSfx.lastKind ?? 'none');
+      this.writeDataset('lastBirdNestId', birdNestSfx.lastNestId ?? 'none');
+      this.writeDataset('treeSfxCount', String(treeSfx.count));
+      this.writeDataset('lastTreeSfxKind', treeSfx.lastKind ?? 'none');
+      this.writeDataset('lastTreeId', treeSfx.lastTreeId ?? 'none');
       this.writeDataset('inMeadow', meadowInfo.inMeadow ? 'true' : 'false');
       this.writeDataset('meadowZone', meadowInfo.zoneId ?? 'none');
       this.writeDataset('meadowDisp', this.meadowDisplacementStrength.toFixed(2));

@@ -14,6 +14,33 @@ import {
   buildSculptedPadmaDiyoLamp,
   getTempleDetailsSharedCache,
 } from './pashupatinathTempleDetails';
+import {
+  createAnimatedMilkPoolMaterial,
+  createAnimatedMilkStreamMaterial,
+  createAnimatedSpoutMilkMaterial,
+  createAnimatedYoniMilkTrenchMaterial,
+  createCobraEyeCorneaGeometry,
+  createCobraMouthPalateGeometry,
+  createCurvedCobraFangGeometry,
+  createFloatingRosePetalGeometry,
+  createForkedCobraTongueGeometry,
+  createMilkPoolMeniscusGeometry,
+  createMultiPetalMarigoldGeometry,
+  createRealisticBelLeafGeometry,
+  createRealisticCobraDiademGeometry,
+  createRealisticCobraHeadGeometry,
+  createRealisticCobraHoodGeometry,
+  createRealisticCobraHoodRimGeometry,
+  createRealisticCobraJawGeometry,
+  createRealisticJasmineBlossomGeometry,
+  createRealisticMilkStreamGeometry,
+  createRealisticNagaBellyMaterial,
+  createRealisticNagaEyeMaterial,
+  createRealisticNagaSilverMaterial,
+  createRealisticSerpentBodyGeometry,
+  createSplashCrownGeometry,
+  getRealisticBowlFloraMaterials,
+} from './pashupatinathGarbhagrihaRealism';
 import { PashupatinathPbrMaterials } from './pashupatinathTextures';
 
 export interface GarbhagrihaMaterials {
@@ -21,6 +48,9 @@ export interface GarbhagrihaMaterials {
   carvedFaceBasaltMat: THREE.MeshPhysicalMaterial;
   nagaScaleSilverMat: THREE.MeshStandardMaterial;
   nagaBellyGoldMat: THREE.MeshStandardMaterial;
+  nagaEyeRubyMat: THREE.MeshPhysicalMaterial;
+  nagaEyeAmberMat: THREE.MeshPhysicalMaterial;
+  nagaPalateMat: THREE.MeshPhysicalMaterial;
   cofferTimberMat: THREE.MeshStandardMaterial;
   sanctumMandalaFloorMat: THREE.MeshPhysicalMaterial;
   abhishekaWaterMat: THREE.MeshPhysicalMaterial;
@@ -235,111 +265,23 @@ export function getGarbhagrihaMaterials(mats: PashupatinathPbrMaterials): Garbha
       });
     }),
 
-    nagaScaleSilverMat: getCachedMaterial(mats, 'pashupati-garbha-naga-silver-mat-v2', () => {
-      const s = 256;
-      const [aCanvas, aCtx] = makeCanvas(s, s);
-      const [hCanvas, hCtx] = makeCanvas(s, s);
-      aCtx.fillStyle = '#626b78';
-      aCtx.fillRect(0, 0, s, s);
-      hCtx.fillStyle = '#383838';
-      hCtx.fillRect(0, 0, s, s);
+    nagaScaleSilverMat: createRealisticNagaSilverMaterial(mats),
 
-      const rows = 20;
-      const cols = 14;
-      const rowH = s / rows;
-      const colW = s / cols;
-      for (let r = 0; r <= rows; r++) {
-        const off = (r % 2) * (colW * 0.5);
-        for (let c = -1; c <= cols; c++) {
-          const cx = c * colW + off + colW * 0.5;
-          const cy = r * rowH + rowH * 0.5;
-          // Overlapping pointed cobra dorsal scales with oxidized crevice shading
-          const gradA = aCtx.createRadialGradient(cx, cy - rowH * 0.14, 1, cx, cy, colW * 0.56);
-          gradA.addColorStop(0, '#f3f6fb');
-          gradA.addColorStop(0.65, '#bcc7d6');
-          gradA.addColorStop(1, '#3d4654');
-          aCtx.fillStyle = gradA;
-          aCtx.beginPath();
-          aCtx.ellipse(cx, cy, colW * 0.50, rowH * 0.72, 0, 0, Math.PI * 2);
-          aCtx.fill();
+    nagaBellyGoldMat: createRealisticNagaBellyMaterial(mats),
 
-          const gradH = hCtx.createRadialGradient(cx, cy - rowH * 0.15, 1, cx, cy, colW * 0.56);
-          gradH.addColorStop(0, '#f4f4f4');
-          gradH.addColorStop(0.72, '#aaaaaa');
-          gradH.addColorStop(1, '#262626');
-          hCtx.fillStyle = gradH;
-          hCtx.beginPath();
-          hCtx.ellipse(cx, cy, colW * 0.48, rowH * 0.68, 0, 0, Math.PI * 2);
-          hCtx.fill();
-        }
-      }
+    nagaEyeRubyMat: createRealisticNagaEyeMaterial(mats, true),
 
-      const albedoTex = getCachedTexture('pashupati-garbha-naga-albedo-v2', () =>
-        buildTex(aCanvas, true, 3, 2),
-      );
-      const normalTex = getCachedTexture('pashupati-garbha-naga-normal-v2', () =>
-        buildTex(heightCanvasToNormal(hCanvas, 2.3), false, 3, 2),
-      );
-      return new THREE.MeshStandardMaterial({
-        map: albedoTex,
-        normalMap: normalTex,
-        normalScale: new THREE.Vector2(0.88, 0.88),
-        color: 0xdce4ee,
-        metalness: 0.88,
-        roughness: 0.28,
-        envMapIntensity: 0.86,
-        side: THREE.DoubleSide,
-      });
-    }),
+    nagaEyeAmberMat: createRealisticNagaEyeMaterial(mats, false),
 
-    nagaBellyGoldMat: getCachedMaterial(mats, 'pashupati-garbha-naga-belly-gold-mat-v2', () => {
-      const s = 256;
-      const [aCanvas, aCtx] = makeCanvas(s, s);
-      const [hCanvas, hCtx] = makeCanvas(s, s);
-      aCtx.fillStyle = '#d9bc72';
-      aCtx.fillRect(0, 0, s, s);
-      hCtx.fillStyle = '#808080';
-      hCtx.fillRect(0, 0, s, s);
-
-      // Soft warm ventral cobra scutes (delicate embossed sutures without harsh zebra stripes)
-      const ribs = 14;
-      const ribH = s / ribs;
-      for (let r = 0; r < ribs; r++) {
-        const y = r * ribH;
-        const gA = aCtx.createLinearGradient(0, y, 0, y + ribH);
-        gA.addColorStop(0, '#a68338');
-        gA.addColorStop(0.18, '#efd997');
-        gA.addColorStop(0.82, '#dcba65');
-        gA.addColorStop(1, '#997730');
-        aCtx.fillStyle = gA;
-        aCtx.fillRect(0, y, s, ribH);
-
-        const gH = hCtx.createLinearGradient(0, y, 0, y + ribH);
-        gH.addColorStop(0, '#5a5a5a');
-        gH.addColorStop(0.25, '#dcdcdc');
-        gH.addColorStop(0.80, '#c8c8c8');
-        gH.addColorStop(1, '#545454');
-        hCtx.fillStyle = gH;
-        hCtx.fillRect(0, y, s, ribH);
-      }
-
-      const albedoTex = getCachedTexture('pashupati-garbha-belly-albedo-v2', () =>
-        buildTex(aCanvas, true, 1, 1.5),
-      );
-      const normalTex = getCachedTexture('pashupati-garbha-belly-normal-v2', () =>
-        buildTex(heightCanvasToNormal(hCanvas, 0.95), false, 1, 1.5),
-      );
-      return new THREE.MeshStandardMaterial({
-        map: albedoTex,
-        normalMap: normalTex,
-        normalScale: new THREE.Vector2(0.38, 0.38),
-        color: 0xf4de9e,
-        metalness: 0.84,
-        roughness: 0.28,
-        envMapIntensity: 0.82,
-        side: THREE.DoubleSide,
-      });
-    }),
+    nagaPalateMat: getCachedMaterial(mats, 'pashupati-naga-mouth-palate-mat-v1', () =>
+      new THREE.MeshPhysicalMaterial({
+        color: 0x3b0c14,
+        roughness: 0.14,
+        metalness: 0.02,
+        clearcoat: 0.92,
+        clearcoatRoughness: 0.06,
+      }),
+    ),
 
     cofferTimberMat: getCachedMaterial(mats, 'pashupati-garbha-coffer-timber-mat', () => {
       const s = 512;
@@ -474,17 +416,20 @@ export function getGarbhagrihaMaterials(mats: PashupatinathPbrMaterials): Garbha
       }),
     ),
 
-    milkStreamMat: getCachedMaterial(mats, 'pashupati-garbha-milk-stream-mat', () =>
+    milkStreamMat: getCachedMaterial(mats, 'pashupati-garbha-milk-stream-mat-v2', () =>
       new THREE.MeshPhysicalMaterial({
-        color: 0xfafcff,
-        emissive: 0xe6efff,
-        emissiveIntensity: 0.18,
+        color: 0xfbf7ec,
+        emissive: 0xfff3d6,
+        emissiveIntensity: 0.05,
         transparent: true,
-        opacity: 0.92,
-        roughness: 0.06,
-        metalness: 0.02,
+        opacity: 0.90,
+        roughness: 0.03,
+        metalness: 0.01,
         clearcoat: 1.0,
-        clearcoatRoughness: 0.05,
+        clearcoatRoughness: 0.02,
+        sheen: 0.28,
+        sheenRoughness: 0.35,
+        sheenColor: new THREE.Color(0xfffaf0),
         ior: 1.35,
       }),
     ),
@@ -693,6 +638,8 @@ interface GarbhagrihaGeoCache {
   jaladhariWaterGeo: THREE.BufferGeometry;
   copperKundGeo: THREE.BufferGeometry;
   kundPourStreamGeo: THREE.BufferGeometry;
+  milkPoolGeo: THREE.BufferGeometry;
+  splashCrownGeo: THREE.BufferGeometry;
   lingamCoreGeo: THREE.BufferGeometry;
   rudrakshaBeadGeo: THREE.BufferGeometry;
   crescentMoonGeo: THREE.BufferGeometry;
@@ -701,6 +648,8 @@ interface GarbhagrihaGeoCache {
   cobraHoodRimGeo: THREE.BufferGeometry;
   cobraHeadGeo: THREE.BufferGeometry;
   cobraJawGeo: THREE.BufferGeometry;
+  cobraPalateGeo: THREE.BufferGeometry;
+  cobraEyeGeo: THREE.BufferGeometry;
   cobraFangGeo: THREE.BufferGeometry;
   cobraCrownGeo: THREE.BufferGeometry;
   cobraTongueGeo: THREE.BufferGeometry;
@@ -716,6 +665,12 @@ interface GarbhagrihaGeoCache {
   lotusPetalLargeGeo: THREE.BufferGeometry;
   lotusPetalMedGeo: THREE.BufferGeometry;
   marigoldLargeGeo: THREE.BufferGeometry;
+  marigoldSaffronGeo: THREE.BufferGeometry;
+  marigoldGoldGeo: THREE.BufferGeometry;
+  jasmineBlossomGeo: THREE.BufferGeometry;
+  rosePetalCrimsonGeo: THREE.BufferGeometry;
+  lotusPetalFloatGeo: THREE.BufferGeometry;
+  belLeafFloatGeo: THREE.BufferGeometry;
   jasmineBudGeo: THREE.BufferGeometry;
   jasmineStarLargeGeo: THREE.BufferGeometry;
   dhaturaCorollaGeo: THREE.BufferGeometry;
@@ -987,153 +942,6 @@ function createTaperedTubeGeometry(
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geo.setIndex(indices);
-  geo.computeVertexNormals();
-  return geo;
-}
-
-/**
- * Generates a solid closed volumetric 3D Cobra Hood (convex dorsal scale back +
- * cupped concave front throat + rounded lateral edges) OR its recessed ventral scute panel.
- */
-function createSculptedCobraHoodGeometry(isBellyShield: boolean): THREE.BufferGeometry {
-  if (isBellyShield) {
-    // Gently cupped recessed inner ventral scute throat shield (sits cleanly inside front hood concavity)
-    const vSegs = 22;
-    const uSegs = 16;
-    const height = 0.43;
-    const positions: number[] = [];
-    const uvs: number[] = [];
-    const indices: number[] = [];
-    for (let iv = 0; iv <= vSegs; iv++) {
-      const v = iv / vSegs;
-      const y = 0.02 + v * height;
-      const neckToFlare = Math.sin(Math.pow(v, 0.72) * Math.PI);
-      const halfW = 0.032 + 0.112 * Math.pow(Math.max(0, neckToFlare), 0.78);
-      const archForwardZ = Math.pow(v, 1.45) * 0.074;
-      for (let iu = 0; iu <= uSegs; iu++) {
-        const u = iu / uSegs;
-        const s = (u - 0.5) * 2;
-        const x = s * halfW;
-        const edgeCup = Math.pow(Math.abs(s), 1.8) * 0.034 * Math.sin(v * Math.PI);
-        const bulge = Math.cos(s * Math.PI * 0.5) * 0.011 * Math.sin(v * Math.PI);
-        const z = archForwardZ + edgeCup + bulge + 0.008;
-        positions.push(x, y, z);
-        uvs.push(u, v);
-      }
-    }
-    const stride = uSegs + 1;
-    for (let iv = 0; iv < vSegs; iv++) {
-      for (let iu = 0; iu < uSegs; iu++) {
-        const a = iv * stride + iu;
-        const b = a + 1;
-        const c = (iv + 1) * stride + iu + 1;
-        const d = (iv + 1) * stride + iu;
-        indices.push(a, b, c, a, c, d);
-      }
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-    geo.setIndex(indices);
-    geo.computeVertexNormals();
-    return geo;
-  }
-
-  // Solid closed 3D volumetric dorsal+ventral Cobra Hood tube cross-section
-  const vSegs = 28;
-  const thetaSegs = 32;
-  const height = 0.48;
-  const positions: number[] = [];
-  const uvs: number[] = [];
-  const indices: number[] = [];
-
-  for (let iv = 0; iv <= vSegs; iv++) {
-    const v = iv / vSegs; // 0 = neck junction .. 1 = cobra head crown
-    const y = v * height;
-    const neckToFlare = Math.sin(Math.pow(v, 0.72) * Math.PI);
-    const halfW = 0.044 + 0.148 * Math.pow(Math.max(0, neckToFlare), 0.78);
-    const archForwardZ = Math.pow(v, 1.45) * 0.075;
-    const halfThick = 0.036 * (1 - 0.55 * v) + 0.012 * Math.sin(v * Math.PI);
-
-    for (let it = 0; it <= thetaSegs; it++) {
-      const u = it / thetaSegs;
-      const theta = u * Math.PI * 2;
-      const s = Math.cos(theta); // -1 .. +1 across width
-      const dirZ = Math.sin(theta); // +1 front (+Z), -1 back (-Z)
-      const x = s * halfW;
-
-      const edgeCup = Math.pow(Math.abs(s), 1.8) * 0.042 * Math.sin(v * Math.PI);
-      const dorsalSpine = dirZ < 0 ? Math.exp(-Math.pow(s / 0.28, 2)) * 0.020 * Math.sin(v * Math.PI) : 0;
-      const zOffset =
-        dirZ > 0
-          ? dirZ * (0.008 * Math.sin(v * Math.PI) + 0.022 * (1 - v))
-          : dirZ * halfThick - dorsalSpine;
-      const z = archForwardZ + edgeCup + zOffset;
-
-      positions.push(x, y, z);
-      uvs.push(u * 2.0, v);
-    }
-  }
-
-  const stride = thetaSegs + 1;
-  for (let iv = 0; iv < vSegs; iv++) {
-    for (let it = 0; it < thetaSegs; it++) {
-      const a = iv * stride + it;
-      const b = a + 1;
-      const c = (iv + 1) * stride + it + 1;
-      const d = (iv + 1) * stride + it;
-      indices.push(a, c, b, a, d, c);
-    }
-  }
-
-  // Close top pole smoothly into cobra neck/head junction
-  const topRing = vSegs * stride;
-  const capIdx = positions.length / 3;
-  positions.push(0, height + 0.01, Math.pow(1, 1.45) * 0.075);
-  uvs.push(0.5, 1);
-  for (let it = 0; it < thetaSegs; it++) {
-    indices.push(topRing + it, capIdx, topRing + it + 1);
-  }
-
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  geo.setIndex(indices);
-  geo.computeVertexNormals();
-  return geo;
-}
-
-/**
- * Generates an anatomical venomous Cobra head (flared temporal shields, brow ridges,
- * eye sockets, nostrils, and slightly tapered upper snout).
- */
-function createSculptedCobraHeadGeometry(): THREE.BufferGeometry {
-  const geo = new THREE.SphereGeometry(0.088, 22, 16);
-  const p = geo.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    let x = p.getX(i);
-    let y = p.getY(i);
-    let z = p.getZ(i);
-    const zNorm = THREE.MathUtils.clamp(z / 0.088, -1, 1); // -1 back cranium .. +1 snout
-    const xAbs = Math.abs(x / 0.088);
-
-    // Broad triangular temporal jaws flaring behind eyes, tapering cleanly to rounded snout
-    const jawFlare = zNorm < 0.15 ? 1.18 - 0.16 * Math.abs(zNorm) : 1.18 - 0.56 * Math.pow(zNorm, 1.15);
-    const browRidge =
-      y > 0.010 && zNorm > -0.05 && zNorm < 0.62
-        ? 0.019 * Math.exp(-Math.pow((xAbs - 0.48) / 0.24, 2))
-        : 0;
-    const eyeHollow =
-      y > -0.01 && y < 0.025 && zNorm > 0.20 && zNorm < 0.56
-        ? -0.010 * Math.exp(-Math.pow((xAbs - 0.56) / 0.18, 2))
-        : 0;
-    const crownPlate = y > 0.032 ? -0.014 * (y - 0.032) * 3.0 : 0;
-
-    x *= 1.04 * jawFlare;
-    y = y * (y < 0 ? 0.36 : 0.72) + browRidge + eyeHollow + crownPlate;
-    z *= 1.54;
-    p.setXYZ(i, x, y, z);
-  }
   geo.computeVertexNormals();
   return geo;
 }
@@ -1411,21 +1219,10 @@ function getGarbhagrihaGeoCache(): GarbhagrihaGeoCache {
     36,
   );
 
-  // Continuous parabolic pouring milk-water stream spilling cleanly off Jaladhari tip (0, 0.582, -1.995) -> Kund (0, 0.242, -2.08)
-  const pourCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0, 0.584, -1.990),
-    new THREE.Vector3(0, 0.556, -2.032),
-    new THREE.Vector3(0, 0.425, -2.066),
-    new THREE.Vector3(0, 0.242, -2.080),
-  ]);
-  const kundPourStreamGeo = createTaperedTubeGeometry(
-    pourCurve,
-    24,
-    12,
-    (t) => THREE.MathUtils.lerp(0.024, 0.010, Math.pow(t, 0.65)),
-    true,
-    true,
-  );
+  // Continuous gravity-accelerated parabolic Panchamrit milk stream spilling into Copper Kund
+  const kundPourStreamGeo = createRealisticMilkStreamGeometry();
+  const milkPoolGeo = createMilkPoolMeniscusGeometry(0.344);
+  const splashCrownGeo = createSplashCrownGeometry();
 
   // 3. Continuous 48-seg Welded Shaligram Shiva Lingam Core (seamless dome!)
   const lingamPts: THREE.Vector2[] = [
@@ -1475,59 +1272,17 @@ function getGarbhagrihaGeoCache(): GarbhagrihaGeoCache {
   crescentMoonGeo.translate(0, 0, -0.013);
   crescentMoonGeo.computeVertexNormals();
 
-  // 4. Vasuki Naga Hoods, Rim Piping, Heads, Fangs & Ornate Lotus-Filigree Crowns
-  const cobraHoodGeo = createSculptedCobraHoodGeometry(false);
-  const cobraBellyShieldGeo = createSculptedCobraHoodGeometry(true);
-
-  const hoodRimCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-0.044, 0.0, 0.0),
-    new THREE.Vector3(-0.185, 0.18, 0.042),
-    new THREE.Vector3(-0.150, 0.34, 0.072),
-    new THREE.Vector3(-0.056, 0.47, 0.075),
-    new THREE.Vector3(0.056, 0.47, 0.075),
-    new THREE.Vector3(0.150, 0.34, 0.072),
-    new THREE.Vector3(0.185, 0.18, 0.042),
-    new THREE.Vector3(0.044, 0.0, 0.0),
-  ]);
-  const cobraHoodRimGeo = new THREE.TubeGeometry(hoodRimCurve, 32, 0.009, 8, false);
-
-  const cobraHeadGeo = createSculptedCobraHeadGeometry();
-  const cobraJawGeo = new THREE.SphereGeometry(0.068, 14, 10);
-  cobraJawGeo.scale(0.88, 0.25, 1.38);
-
-  const cobraFangGeo = new THREE.ConeGeometry(0.0045, 0.026, 6);
-  cobraFangGeo.rotateX(Math.PI);
-
-  // Sculpted Royal Cobra Lotus-Diadem Filigree Crown (no harsh unicorn spike!)
-  const cobraCrownGeo = weldLatheSeamNormals(
-    new THREE.LatheGeometry(
-      [
-        new THREE.Vector2(0.0, 0.0),
-        new THREE.Vector2(0.050, 0.0),
-        new THREE.Vector2(0.058, 0.022),
-        new THREE.Vector2(0.042, 0.044),
-        new THREE.Vector2(0.048, 0.060),
-        new THREE.Vector2(0.028, 0.082),
-        new THREE.Vector2(0.014, 0.098),
-        new THREE.Vector2(0.0, 0.106),
-      ],
-      20,
-    ),
-    20,
-  );
-  const tongueCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0, 0, 0),
-    new THREE.Vector3(0, -0.012, 0.045),
-    new THREE.Vector3(0, -0.026, 0.075),
-  ]);
-  const cobraTongueGeo = createTaperedTubeGeometry(
-    tongueCurve,
-    10,
-    6,
-    (t) => THREE.MathUtils.lerp(0.0045, 0.0018, t),
-    false,
-    true,
-  );
+  // 4. Anatomical Vasuki Naga Hoods, Filigree Rim, Sculpted Skull, Eyes, Fangs, Forked Tongue & Makuta Diadem
+  const cobraHoodGeo = createRealisticCobraHoodGeometry(false);
+  const cobraBellyShieldGeo = createRealisticCobraHoodGeometry(true);
+  const cobraHoodRimGeo = createRealisticCobraHoodRimGeometry();
+  const cobraHeadGeo = createRealisticCobraHeadGeometry();
+  const cobraJawGeo = createRealisticCobraJawGeometry();
+  const cobraPalateGeo = createCobraMouthPalateGeometry();
+  const cobraEyeGeo = createCobraEyeCorneaGeometry(0.0145);
+  const cobraFangGeo = createCurvedCobraFangGeometry();
+  const cobraCrownGeo = createRealisticCobraDiademGeometry();
+  const cobraTongueGeo = createForkedCobraTongueGeometry();
 
   // 5. Abhisheka Galantika Kalash, Chain Links & Translucent Teardrop
   const kalashVesselGeo = weldLatheSeamNormals(
@@ -1634,6 +1389,12 @@ function getGarbhagrihaGeoCache(): GarbhagrihaGeoCache {
   const lotusPetalLargeGeo = createCarvedLotusPetalGeometry(0.19, 0.24, 0.045);
   const lotusPetalMedGeo = createCarvedLotusPetalGeometry(0.13, 0.16, 0.034);
   const marigoldLargeGeo = createMarigoldFloretGeometry(0.066);
+  const marigoldSaffronGeo = createMultiPetalMarigoldGeometry(0.046, 'saffron');
+  const marigoldGoldGeo = createMultiPetalMarigoldGeometry(0.042, 'gold');
+  const jasmineBlossomGeo = createRealisticJasmineBlossomGeometry(0.034);
+  const rosePetalCrimsonGeo = createFloatingRosePetalGeometry(0.044, 0.054, 'crimson');
+  const lotusPetalFloatGeo = createFloatingRosePetalGeometry(0.048, 0.058, 'lotus-pink');
+  const belLeafFloatGeo = createRealisticBelLeafGeometry(0.050, 0.020);
   const jasmineBudGeo = new THREE.SphereGeometry(0.022, 10, 8);
   jasmineBudGeo.scale(0.82, 1.38, 0.82);
 
@@ -1819,6 +1580,8 @@ function getGarbhagrihaGeoCache(): GarbhagrihaGeoCache {
     jaladhariWaterGeo,
     copperKundGeo,
     kundPourStreamGeo,
+    milkPoolGeo,
+    splashCrownGeo,
     lingamCoreGeo,
     rudrakshaBeadGeo,
     crescentMoonGeo,
@@ -1827,6 +1590,8 @@ function getGarbhagrihaGeoCache(): GarbhagrihaGeoCache {
     cobraHoodRimGeo,
     cobraHeadGeo,
     cobraJawGeo,
+    cobraPalateGeo,
+    cobraEyeGeo,
     cobraFangGeo,
     cobraCrownGeo,
     cobraTongueGeo,
@@ -1842,6 +1607,12 @@ function getGarbhagrihaGeoCache(): GarbhagrihaGeoCache {
     lotusPetalLargeGeo,
     lotusPetalMedGeo,
     marigoldLargeGeo,
+    marigoldSaffronGeo,
+    marigoldGoldGeo,
+    jasmineBlossomGeo,
+    rosePetalCrimsonGeo,
+    lotusPetalFloatGeo,
+    belLeafFloatGeo,
     jasmineBudGeo,
     jasmineStarLargeGeo,
     dhaturaCorollaGeo,
@@ -1910,12 +1681,18 @@ export function buildDetailedChaturmukhaShivaLingamAssembly(mats: PashupatinathP
   kundDropletEndY: number;
   kundDroplet: THREE.Mesh;
   kundSplashRing: THREE.Mesh;
+  updateRealism: (elapsed: number) => void;
 } {
   const sanctumGroup = new THREE.Group();
   sanctumGroup.name = 'PashupatiChaturmukhaGarbhagriha';
   const gm = getGarbhagrihaMaterials(mats);
   const gc = getGarbhagrihaGeoCache();
   const dc = getTempleDetailsSharedCache(mats);
+  const floraMats = getRealisticBowlFloraMaterials(mats);
+  const milkPoolShader = createAnimatedMilkPoolMaterial();
+  const milkStreamShader = createAnimatedMilkStreamMaterial();
+  const spoutMilkShader = createAnimatedSpoutMilkMaterial();
+  const trenchMilkShader = createAnimatedYoniMilkTrenchMaterial();
   const gold = mats.castGoldSculptureMat;
   const silver = mats.castSilverSculptureMat;
   const repSilver = mats.repousseSilverMat;
@@ -1939,9 +1716,11 @@ export function buildDetailedChaturmukhaShivaLingamAssembly(mats: PashupatinathP
   const peethRim = new THREE.Mesh(new THREE.TorusGeometry(1.36, 0.085, 12, 42), gold);
   peethRim.rotation.x = Math.PI * 0.5;
   peethRim.position.y = 0.65;
-  const trenchWater = new THREE.Mesh(new THREE.RingGeometry(0.68, 1.12, 36), gm.abhishekaWaterMat);
+  const trenchWater = new THREE.Mesh(new THREE.RingGeometry(0.68, 1.12, 48), trenchMilkShader.material);
   trenchWater.rotation.x = -Math.PI * 0.5;
   trenchWater.position.y = 0.70;
+  trenchWater.userData.noMerge = true;
+  trenchWater.userData.noSpin = true;
   yoniGroup.add(peethBase, peethWaist, peethTray, peethRim, trenchWater);
 
   // Double-tier 24 lower cupped lotus petals seated flush along silver skirt + 24 upper golden lotus petals
@@ -1971,7 +1750,9 @@ export function buildDetailedChaturmukhaShivaLingamAssembly(mats: PashupatinathP
   const spoutChannel = new THREE.Mesh(gc.jaladhariSpoutGeo, gm.carvedFaceBasaltMat);
   spoutChannel.castShadow = true;
   const spoutRimBoth = new THREE.Mesh(gc.jaladhariRimGeo, gold);
-  const spoutWater = new THREE.Mesh(gc.jaladhariWaterGeo, gm.milkStreamMat);
+  const spoutWater = new THREE.Mesh(gc.jaladhariWaterGeo, spoutMilkShader.material);
+  spoutWater.userData.noMerge = true;
+  spoutWater.userData.noSpin = true;
   // Sculpted upturned golden under-lip scroll cradling the open spout tip beneath the pour stream
   const spoutUnderLip = new THREE.Mesh(new THREE.TorusGeometry(0.118, 0.020, 10, 20, Math.PI), gold);
   spoutUnderLip.rotation.z = Math.PI;
@@ -1987,8 +1768,10 @@ export function buildDetailedChaturmukhaShivaLingamAssembly(mats: PashupatinathP
   yoniGroup.add(spoutGroup);
 
   // Continuous Parabolic Flowing Panchamrit Milk-Water Stream pouring from Jaladhari Lip into Copper Kund
-  const pourStream = new THREE.Mesh(gc.kundPourStreamGeo, gm.milkStreamMat);
+  const pourStream = new THREE.Mesh(gc.kundPourStreamGeo, milkStreamShader.material);
   pourStream.castShadow = false;
+  pourStream.userData.noMerge = true;
+  pourStream.userData.noSpin = true;
   yoniGroup.add(pourStream);
 
   // Detailed Repoussé Hammered Tamra Copper Abhisheka Kund Collection Pot beneath Spout
@@ -2034,41 +1817,203 @@ export function buildDetailedChaturmukhaShivaLingamAssembly(mats: PashupatinathP
     kundGroup.add(lugBoss, handleRing);
   }
 
-  // Creamy Luminous Panchamrit Milk-Water Pool inside Copper Kund
-  const kundWater = new THREE.Mesh(new THREE.CircleGeometry(0.345, 32), gm.milkStreamMat);
-  kundWater.rotation.x = -Math.PI * 0.5;
+  // Creamy Luminous Panchamrit Milk-Water Pool inside Copper Kund (with meniscus, concentric ripples & foam)
+  const kundWater = new THREE.Mesh(gc.milkPoolGeo, milkPoolShader.material);
   kundWater.position.y = 0.242;
+  kundWater.receiveShadow = true;
+  kundWater.userData.noMerge = true;
+  kundWater.userData.noSpin = true;
   kundGroup.add(kundWater);
 
-  // Detailed Floating Multi-Petal Marigolds, Jasmine Stars & Bel Leaf inside Kund
-  for (let p = 0; p < 6; p++) {
-    const pa = (p / 6) * Math.PI * 2 + 0.35;
-    const pr = p % 2 === 0 ? 0.165 : 0.235;
-    const fl = new THREE.Mesh(
-      dc.marigoldFloretGeo,
-      p % 2 === 0 ? dc.saffronMarigoldMat : dc.goldMarigoldMat,
+  // Sculpted Splash Crown Collar at impact center (0, 0.242, 0) + 26 glossy 3D aeration foam pearls
+  const splashCrown = new THREE.Mesh(gc.splashCrownGeo, milkStreamShader.material);
+  splashCrown.position.y = 0.242;
+  splashCrown.userData.noMerge = true;
+  splashCrown.userData.noSpin = true;
+  kundGroup.add(splashCrown);
+
+  const foamGroup = new THREE.Group();
+  foamGroup.userData.noMerge = true;
+  foamGroup.userData.noSpin = true;
+  const bubbleBaseGeo = new THREE.SphereGeometry(1, 10, 8);
+  const bubbleAnimList: Array<{
+    mesh: THREE.Mesh;
+    baseAngle: number;
+    baseRadius: number;
+    phase: number;
+    speed: number;
+    baseScale: number;
+  }> = [];
+  for (let b = 0; b < 26; b++) {
+    const a = b * 2.39996 + 0.15;
+    const rad = 0.022 + Math.pow((b % 13) / 12, 1.35) * 0.082;
+    const bScale = 0.0026 + hash2d(b, 3, 401) * 0.0054;
+    const bubble = new THREE.Mesh(bubbleBaseGeo, floraMats.foamBubbleMat);
+    bubble.scale.set(bScale, bScale * 0.65, bScale);
+    bubble.position.set(Math.cos(a) * rad, 0.2425, Math.sin(a) * rad);
+    bubble.userData.noMerge = true;
+    bubble.userData.noSpin = true;
+    foamGroup.add(bubble);
+    bubbleAnimList.push({
+      mesh: bubble,
+      baseAngle: a,
+      baseRadius: rad,
+      phase: b * 0.63,
+      speed: 0.22 + (b % 5) * 0.05,
+      baseScale: bScale,
+    });
+  }
+  kundGroup.add(foamGroup);
+
+  // Lush Botanical Multi-Petal Sayapatri Marigolds, Layered Chameli Jasmine, Crimson-Rose Petals & Bel Patra Sprigs
+  const floatingFloraGroup = new THREE.Group();
+  floatingFloraGroup.userData.noMerge = true;
+  floatingFloraGroup.userData.noSpin = true;
+  const floraFloatList: Array<{
+    obj: THREE.Object3D;
+    baseY: number;
+    baseRotX: number;
+    baseRotZ: number;
+    phase: number;
+  }> = [];
+
+  const marigoldOfferings: Array<{
+    x: number;
+    z: number;
+    variant: 'saffron' | 'gold';
+    scale: number;
+    rotY: number;
+    tiltX: number;
+    tiltZ: number;
+  }> = [
+    { x: -0.185, z: 0.085, variant: 'saffron', scale: 1.08, rotY: 0.4, tiltX: 0.06, tiltZ: -0.05 },
+    { x: 0.175, z: 0.105, variant: 'gold', scale: 0.94, rotY: 1.8, tiltX: -0.04, tiltZ: 0.07 },
+    { x: -0.195, z: -0.125, variant: 'gold', scale: 1.12, rotY: 2.9, tiltX: 0.05, tiltZ: 0.04 },
+    { x: 0.015, z: -0.235, variant: 'saffron', scale: 0.98, rotY: 4.1, tiltX: -0.06, tiltZ: -0.03 },
+    { x: 0.215, z: -0.115, variant: 'saffron', scale: 0.86, rotY: 5.2, tiltX: 0.04, tiltZ: 0.06 },
+  ];
+  for (let m = 0; m < marigoldOfferings.length; m++) {
+    const spec = marigoldOfferings[m];
+    const mGrp = new THREE.Group();
+    const blossom = new THREE.Mesh(
+      spec.variant === 'saffron' ? gc.marigoldSaffronGeo : gc.marigoldGoldGeo,
+      floraMats.flowerVertexMat,
     );
-    fl.position.set(Math.cos(pa) * pr, 0.244, Math.sin(pa) * pr);
-    fl.scale.set(0.96, 0.58, 0.96);
-    fl.rotation.y = p * 1.1;
-    kundGroup.add(fl);
+    const calyx = new THREE.Mesh(gc.dhaturaCalyxGeo, dc.calyxMat);
+    calyx.scale.set(0.85, 0.35, 0.85);
+    calyx.position.y = -0.004;
+    mGrp.add(calyx, blossom);
+    mGrp.position.set(spec.x, 0.2435, spec.z);
+    mGrp.rotation.set(spec.tiltX, spec.rotY, spec.tiltZ);
+    mGrp.scale.setScalar(spec.scale);
+    floatingFloraGroup.add(mGrp);
+    floraFloatList.push({
+      obj: mGrp,
+      baseY: 0.2435,
+      baseRotX: spec.tiltX,
+      baseRotZ: spec.tiltZ,
+      phase: m * 1.25,
+    });
   }
-  for (const [jx, jz, ja] of [
-    [-0.14, 0.14, 0.4],
-    [0.18, -0.09, 1.3],
-    [-0.08, -0.22, 2.2],
-  ] as Array<[number, number, number]>) {
-    const jStar = new THREE.Mesh(gc.jasmineStarLargeGeo, gm.jasmineWhiteMat);
-    jStar.position.set(jx, 0.247, jz);
-    jStar.rotation.y = ja;
-    jStar.scale.setScalar(0.65);
-    kundGroup.add(jStar);
+
+  // 5 Crisp Layered 7+5-Petal Chameli Jasmine Blossoms with saffron-green throat & golden stamen center
+  const stamenGeo = new THREE.SphereGeometry(0.0052, 8, 6);
+  for (const [idx, [jx, jz, ja, jScale]] of (
+    [
+      [-0.105, 0.165, 0.5, 0.92],
+      [0.145, 0.015, 1.4, 0.85],
+      [-0.115, -0.205, 2.3, 0.96],
+      [0.135, -0.205, 3.1, 0.82],
+      [-0.255, -0.015, 0.9, 0.88],
+    ] as Array<[number, number, number, number]>
+  ).entries()) {
+    const jGrp = new THREE.Group();
+    const jFlower = new THREE.Mesh(gc.jasmineBlossomGeo, floraMats.flowerVertexMat);
+    const jEye = new THREE.Mesh(stamenGeo, dc.saffronMarigoldMat);
+    jEye.position.y = 0.0065;
+    jGrp.add(jFlower, jEye);
+    jGrp.position.set(jx, 0.244, jz);
+    jGrp.rotation.set(0.04 * (idx % 2 === 0 ? 1 : -1), ja, 0.03);
+    jGrp.scale.setScalar(jScale);
+    floatingFloraGroup.add(jGrp);
+    floraFloatList.push({
+      obj: jGrp,
+      baseY: 0.244,
+      baseRotX: jGrp.rotation.x,
+      baseRotZ: jGrp.rotation.z,
+      phase: idx * 1.4 + 0.5,
+    });
   }
-  const kundBel = new THREE.Mesh(dc.belLeafletGeo, dc.belPatraMat);
-  kundBel.position.set(0.11, 0.246, 0.15);
-  kundBel.rotation.y = -0.8;
-  kundBel.scale.setScalar(1.25);
-  kundGroup.add(kundBel);
+
+  // 9 Floating Curled Crimson-Rose & Blush-Pink Lotus Petals for authentic Abhisheka color richness
+  const floatingPetals: Array<[number, number, number, 'crimson' | 'lotus-pink', number]> = [
+    [-0.145, -0.025, 0.65, 'crimson', 1.0],
+    [0.095, 0.165, 2.1, 'crimson', 0.92],
+    [-0.065, -0.145, 4.0, 'lotus-pink', 1.05],
+    [0.245, 0.035, 1.3, 'crimson', 0.88],
+    [-0.245, 0.045, 3.4, 'lotus-pink', 0.94],
+    [0.085, -0.135, 5.1, 'crimson', 0.96],
+    [-0.165, -0.215, 0.2, 'crimson', 0.86],
+    [0.195, -0.185, 2.7, 'lotus-pink', 0.90],
+    [-0.025, 0.225, 1.85, 'crimson', 0.95],
+  ];
+  for (let p = 0; p < floatingPetals.length; p++) {
+    const [px, pz, pa, kind, sc] = floatingPetals[p];
+    const petalMesh = new THREE.Mesh(
+      kind === 'crimson' ? gc.rosePetalCrimsonGeo : gc.lotusPetalFloatGeo,
+      floraMats.flowerVertexMat,
+    );
+    petalMesh.position.set(px, 0.2428, pz);
+    petalMesh.rotation.set(0.03, pa, -0.03);
+    petalMesh.scale.setScalar(sc);
+    floatingFloraGroup.add(petalMesh);
+    floraFloatList.push({
+      obj: petalMesh,
+      baseY: 0.2428,
+      baseRotX: 0.03,
+      baseRotZ: -0.03,
+      phase: p * 0.88 + 0.2,
+    });
+  }
+
+  // 3 Authentic 3-Leaflet Veined Wet Bel Patra (Bilva) Sprigs floating gently on the milk
+  const belSprigSpecs: Array<[number, number, number, number]> = [
+    [0.115, 0.175, -0.75, 1.05],
+    [-0.145, -0.145, 1.85, 0.95],
+    [0.235, -0.045, 0.45, 0.92],
+  ];
+  for (let bs = 0; bs < belSprigSpecs.length; bs++) {
+    const [bx, bz, ba, bsc] = belSprigSpecs[bs];
+    const sprig = new THREE.Group();
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.0014, 0.0018, 0.024, 6), dc.calyxMat);
+    stem.rotation.x = Math.PI * 0.5;
+    stem.position.set(0, 0.0015, -0.011);
+    sprig.add(stem);
+    for (const [lx, lz, rotY, lsc] of [
+      [0, 0.0, 0, 1.06],
+      [-0.008, -0.003, 0.95, 0.82],
+      [0.008, -0.003, -0.95, 0.82],
+    ] as Array<[number, number, number, number]>) {
+      const lf = new THREE.Mesh(gc.belLeafFloatGeo, floraMats.wetBelPatraMat);
+      lf.position.set(lx, 0, lz);
+      lf.rotation.y = rotY;
+      lf.scale.setScalar(lsc);
+      sprig.add(lf);
+    }
+    sprig.position.set(bx, 0.2432, bz);
+    sprig.rotation.set(0.02, ba, -0.02);
+    sprig.scale.setScalar(bsc);
+    floatingFloraGroup.add(sprig);
+    floraFloatList.push({
+      obj: sprig,
+      baseY: 0.2432,
+      baseRotX: 0.02,
+      baseRotZ: -0.02,
+      phase: bs * 1.9 + 0.9,
+    });
+  }
+
+  kundGroup.add(floatingFloraGroup);
 
   yoniGroup.add(kundGroup);
   sanctumGroup.add(yoniGroup);
@@ -2273,12 +2218,12 @@ export function buildDetailedChaturmukhaShivaLingamAssembly(mats: PashupatinathP
   }
 
   // =========================================================================
-  // 5. TAPERED CLOSED 7-HOODED REPOUSSÉ SILVER & GOLD VASUKI NAGA CANOPY
+  // 5. ANATOMICAL 7-HOODED KEELED SILVER & ANTIQUE GOLD VASUKI NAGA CANOPY
   // =========================================================================
   const nagaGroup = new THREE.Group();
   nagaGroup.name = 'PashupatiVasukiNaga';
 
-  // Continuous coiled serpent body starting with a sharp tapered coiled tail on the Yoni ledge
+  // Continuous coiled serpent body with keeled dorsal spine ridge & tapered tail
   const bodyCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(-0.22, 0.755, -0.78),
     new THREE.Vector3(0.46, 0.77, -0.58),
@@ -2290,28 +2235,20 @@ export function buildDetailedChaturmukhaShivaLingamAssembly(mats: PashupatinathP
     new THREE.Vector3(0.52, 2.94, 0.0),
     new THREE.Vector3(0.18, 3.04, 0.0),
   ]);
-  const mainBodyGeo = createTaperedTubeGeometry(
-    bodyCurve,
-    64,
-    16,
-    (t) => {
-      // Smooth coiled tail tip (0.004) swelling organically up into muscular trunk (0.090)
-      if (t < 0.24) {
-        return THREE.MathUtils.lerp(0.004, 0.072, Math.pow(t / 0.24, 0.75));
-      }
-      if (t > 0.84) {
-        return THREE.MathUtils.lerp(0.090, 0.076, (t - 0.84) / 0.16);
-      }
-      return 0.072 + 0.018 * Math.sin(((t - 0.24) / 0.60) * Math.PI);
-    },
-    true,
-    true,
-  );
+  const mainBodyGeo = createRealisticSerpentBodyGeometry(bodyCurve, 96, 20, (t) => {
+    if (t < 0.24) {
+      return THREE.MathUtils.lerp(0.0035, 0.070, Math.pow(t / 0.24, 0.75));
+    }
+    if (t > 0.84) {
+      return THREE.MathUtils.lerp(0.088, 0.074, (t - 0.84) / 0.16);
+    }
+    return 0.070 + 0.018 * Math.sin(((t - 0.24) / 0.60) * Math.PI);
+  });
   const mainBody = new THREE.Mesh(mainBodyGeo, gm.nagaScaleSilverMat);
   mainBody.castShadow = true;
   nagaGroup.add(mainBody);
 
-  // Tapered soft-gold ribbed ventral belly ridge inset cleanly along inner arch
+  // Tapered antique-gold crescent scute ventral belly strip inset cleanly along inner arch
   const bellyCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(0.77, 1.30, 0.28),
     new THREE.Vector3(0.86, 1.94, 0.10),
@@ -2321,25 +2258,36 @@ export function buildDetailedChaturmukhaShivaLingamAssembly(mats: PashupatinathP
   ]);
   const bellyStripGeo = createTaperedTubeGeometry(
     bellyCurve,
-    36,
-    10,
-    (t) => 0.044 * Math.sin(t * Math.PI * 0.92 + 0.15),
+    42,
+    12,
+    (t) => 0.040 * Math.sin(t * Math.PI * 0.92 + 0.15),
     true,
     true,
   );
   const bellyStrip = new THREE.Mesh(bellyStripGeo, gm.nagaBellyGoldMat);
   nagaGroup.add(bellyStrip);
 
-  // Decorative sculpted gold collar cuff & hub flange concealing the 7-neck bifurcation
-  const collarHubSphere = new THREE.Mesh(new THREE.SphereGeometry(0.102, 16, 12), gm.nagaScaleSilverMat);
+  // Ornate Nepalese Lotus-Collar Hub concealing the 7-neck bifurcation (replaces flat donut)
+  const collarHubSphere = new THREE.Mesh(new THREE.SphereGeometry(0.094, 22, 16), gm.nagaScaleSilverMat);
   collarHubSphere.position.set(0.18, 3.03, 0);
-  const nagaCollar = new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.024, 10, 22), gold);
-  nagaCollar.position.set(0.19, 3.03, 0);
+  const nagaCollar = new THREE.Mesh(new THREE.TorusGeometry(0.092, 0.015, 10, 28), bronze);
+  nagaCollar.position.set(0.185, 3.03, 0);
   nagaCollar.rotation.y = Math.PI * 0.5;
   nagaCollar.rotation.x = 0.22;
   nagaGroup.add(collarHubSphere, nagaCollar);
+  for (let cp = 0; cp < 10; cp++) {
+    const ca = (cp / 10) * Math.PI * 2;
+    const collarPetal = new THREE.Mesh(gc.lotusPetalMedGeo, gold);
+    collarPetal.position.set(0.165, 3.03 + Math.cos(ca) * 0.088, Math.sin(ca) * 0.088);
+    collarPetal.rotation.order = 'YXZ';
+    collarPetal.rotation.y = -Math.PI * 0.5;
+    collarPetal.rotation.z = ca;
+    collarPetal.rotation.x = -0.35;
+    collarPetal.scale.setScalar(0.32);
+    nagaGroup.add(collarPetal);
+  }
 
-  // 7 Continuous Tapered Necks + Volumetric Solid 3D Cobra Hoods + Anatomical Cobra Heads & Lotus Diadems
+  // 7 Continuous Keeled Muscular Necks + Ribbed Cobra Hoods + Anatomical Skulls, Slit-Pupil Eyes, Fangs & Makuta Diadems
   const hoodHub = new THREE.Vector3(0.18, 3.03, 0);
   for (let h = -3; h <= 3; h++) {
     const fanAngle = h * 0.25;
@@ -2348,79 +2296,109 @@ export function buildDetailedChaturmukhaShivaLingamAssembly(mats: PashupatinathP
     const hoodY = 3.12 + Math.cos(fanAngle) * 0.12 - Math.abs(h) * 0.035;
     const hoodZ = Math.sin(fanAngle) * 0.62;
 
-    // Tapered muscular neck entering cleanly inside the closed hood throat (y = hoodY + 0.09)
+    // Tapered keeled serpent neck entering cleanly inside the lower hood throat
     const neckEnd = new THREE.Vector3(hoodX, hoodY + 0.09, hoodZ);
     const neckMid = new THREE.Vector3(
       (hoodHub.x + neckEnd.x) * 0.5 + 0.05,
       (hoodHub.y + neckEnd.y) * 0.5 - 0.02,
       neckEnd.z * 0.55,
     );
-    const neckGeo = createTaperedTubeGeometry(
+    const neckGeo = createRealisticSerpentBodyGeometry(
       new THREE.CatmullRomCurve3([hoodHub, neckMid, neckEnd]),
-      18,
-      12,
-      (t) => THREE.MathUtils.lerp(0.052, 0.039 * scaleH, t),
-      true,
-      true,
+      22,
+      14,
+      (t) => THREE.MathUtils.lerp(0.048, 0.036 * scaleH, t),
     );
     const neckTube = new THREE.Mesh(neckGeo, gm.nagaScaleSilverMat);
     nagaGroup.add(neckTube);
 
+    // Matching ventral scute strip curving up the underside of each fanning neck
+    const neckBellyGeo = createTaperedTubeGeometry(
+      new THREE.CatmullRomCurve3([
+        hoodHub.clone().add(new THREE.Vector3(-0.024, -0.012, 0)),
+        neckMid.clone().add(new THREE.Vector3(-0.024, -0.010, 0)),
+        neckEnd.clone().add(new THREE.Vector3(-0.018, 0.0, 0)),
+      ]),
+      14,
+      8,
+      (t) => THREE.MathUtils.lerp(0.020, 0.024 * scaleH, t),
+      true,
+      true,
+    );
+    const neckBelly = new THREE.Mesh(neckBellyGeo, gm.nagaBellyGoldMat);
+    nagaGroup.add(neckBelly);
+
     const singleHood = new THREE.Group();
     singleHood.position.set(hoodX, hoodY, hoodZ);
     singleHood.rotation.order = 'YXZ';
-    // Orient local +Z forward toward West (-X world) and fan radially around Y
     singleHood.rotation.y = -Math.PI * 0.5 - fanAngle * 0.48;
     singleHood.rotation.x = 0.22;
     singleHood.scale.setScalar(scaleH);
 
-    // Volumetric solid 3D dorsal hood + soft gilded ventral scute panel + gold edge rim piping
+    // Ribbed pear-profile 3D dorsal hood + scalloped ventral scute shield + delicate bronze-gold edge piping
     const dorsalHood = new THREE.Mesh(gc.cobraHoodGeo, gm.nagaScaleSilverMat);
     dorsalHood.castShadow = true;
     const bellyShield = new THREE.Mesh(gc.cobraBellyShieldGeo, gm.nagaBellyGoldMat);
-    const hoodRim = new THREE.Mesh(gc.cobraHoodRimGeo, gold);
+    const hoodRim = new THREE.Mesh(gc.cobraHoodRimGeo, bronze);
     singleHood.add(dorsalHood, bellyShield, hoodRim);
 
-    // Sculpted venomous cobra head overhanging the hood top + fangs + golden eyelid eyes + lotus diadem
+    // Articulated Cobra Skull Group so brow ridges, orbital sockets, slit eyes, palate, fangs, tongue & Makuta crown align cleanly
+    const headGroup = new THREE.Group();
+    headGroup.position.set(0, 0.47, 0.112);
+    headGroup.rotation.x = 0.34;
+
     const head = new THREE.Mesh(gc.cobraHeadGeo, gm.nagaScaleSilverMat);
-    head.position.set(0, 0.47, 0.115);
-    head.rotation.x = 0.34;
+    const palate = new THREE.Mesh(gc.cobraPalateGeo, gm.nagaPalateMat);
+    palate.position.set(0, -0.020, 0.036);
+
     const lowerJaw = new THREE.Mesh(gc.cobraJawGeo, gm.nagaBellyGoldMat);
-    lowerJaw.position.set(0, 0.422, 0.105);
-    lowerJaw.rotation.x = 0.42;
+    lowerJaw.position.set(0, -0.044, 0.008);
+    lowerJaw.rotation.x = 0.16;
 
     const crest = new THREE.Mesh(gc.cobraCrownGeo, gold);
-    crest.position.set(0, 0.515, 0.075);
+    crest.position.set(0, 0.046, -0.016);
+    crest.rotation.x = -0.16;
 
     const tongue = new THREE.Mesh(gc.cobraTongueGeo, gm.crimsonSilkMat);
-    tongue.position.set(0, 0.415, 0.205);
-    tongue.rotation.x = 0.35;
+    tongue.position.set(0, -0.024, 0.106);
+    tongue.rotation.x = 0.12;
 
-    for (const ex of [-0.048, 0.048]) {
-      const eyeRim = new THREE.Mesh(new THREE.TorusGeometry(0.017, 0.004, 6, 12), gold);
-      eyeRim.position.set(ex, 0.484, 0.155);
-      eyeRim.rotation.y = ex > 0 ? 0.55 : -0.55;
-      const eye = new THREE.Mesh(
-        new THREE.SphereGeometry(0.014, 8, 8),
-        h === 0 ? gm.rubyGemMat : gm.chandanPasteMat,
-      );
-      eye.position.set(ex, 0.484, 0.158);
+    const eyeMat = h === 0 ? gm.nagaEyeRubyMat : gm.nagaEyeAmberMat;
+    for (const sx of [-1, 1]) {
+      const eyeRim = new THREE.Mesh(new THREE.TorusGeometry(0.0155, 0.0032, 8, 16), bronze);
+      eyeRim.position.set(sx * 0.050, 0.005, 0.049);
+      eyeRim.rotation.y = sx * 0.62;
+      eyeRim.rotation.x = -0.10;
+
+      const eye = new THREE.Mesh(gc.cobraEyeGeo, eyeMat);
+      eye.position.set(sx * 0.052, 0.005, 0.051);
+      eye.rotation.y = sx * 0.62;
+      eye.rotation.x = -0.08;
+
       const fang = new THREE.Mesh(gc.cobraFangGeo, gm.jasmineWhiteMat);
-      fang.position.set(ex * 0.55, 0.440, 0.215);
-      fang.rotation.x = 0.25;
-      singleHood.add(eyeRim, eye, fang);
+      fang.position.set(sx * 0.022, -0.022, 0.104);
+      fang.rotation.x = -0.14;
+      headGroup.add(eyeRim, eye, fang);
     }
 
     if (h === 0) {
-      // Radiant Ruby Nagamani Jewel in filigree golden lotus bezel
-      const bezel = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.009, 8, 18), gold);
-      bezel.position.set(0, 0.525, 0.155);
-      const nagamani = new THREE.Mesh(new THREE.OctahedronGeometry(0.028, 2), gm.rubyGemMat);
-      nagamani.position.set(0, 0.525, 0.162);
-      singleHood.add(bezel, nagamani);
+      // Royal Ruby Nagamani Cabochon in filigree golden lotus collet on crown front
+      const bezel = new THREE.Mesh(new THREE.TorusGeometry(0.028, 0.0065, 8, 20), gold);
+      bezel.position.set(0, 0.072, 0.030);
+      bezel.rotation.x = -0.14;
+      const nagamani = new THREE.Mesh(new THREE.OctahedronGeometry(0.024, 2), gm.rubyGemMat);
+      nagamani.scale.set(0.95, 1.15, 0.72);
+      nagamani.position.set(0, 0.072, 0.033);
+      headGroup.add(bezel, nagamani);
+    } else {
+      const sideGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.013, 1), gm.emeraldGemMat);
+      sideGem.scale.set(0.9, 1.15, 0.7);
+      sideGem.position.set(0, 0.066, 0.024);
+      headGroup.add(sideGem);
     }
 
-    singleHood.add(head, lowerJaw, crest, tongue);
+    headGroup.add(head, palate, lowerJaw, crest, tongue);
+    singleHood.add(headGroup);
     nagaGroup.add(singleHood);
   }
   sanctumGroup.add(nagaGroup);
@@ -2569,6 +2547,36 @@ export function buildDetailedChaturmukhaShivaLingamAssembly(mats: PashupatinathP
   splashRing.userData.noSpin = true;
   sanctumGroup.add(splashRing);
 
+  const updateRealism = (elapsed: number) => {
+    milkPoolShader.uniforms.uTime.value = elapsed;
+    milkStreamShader.uniforms.uTime.value = elapsed;
+    spoutMilkShader.uniforms.uTime.value = elapsed;
+    trenchMilkShader.uniforms.uTime.value = elapsed;
+
+    const pulse = 1.0 + 0.08 * Math.sin(elapsed * 8.5);
+    splashCrown.scale.set(pulse, 0.92 + 0.22 * Math.sin(elapsed * 11.2), pulse);
+
+    for (let i = 0; i < bubbleAnimList.length; i++) {
+      const b = bubbleAnimList[i];
+      const ang = b.baseAngle + elapsed * b.speed;
+      const rad = b.baseRadius + Math.sin(elapsed * 1.4 + b.phase) * 0.006;
+      b.mesh.position.set(
+        Math.cos(ang) * rad,
+        0.2425 + Math.sin(elapsed * 3.8 + b.phase) * 0.0008,
+        Math.sin(ang) * rad,
+      );
+      const s = b.baseScale * (0.90 + 0.14 * Math.sin(elapsed * 2.6 + b.phase));
+      b.mesh.scale.set(s, s * 0.65, s);
+    }
+
+    for (let i = 0; i < floraFloatList.length; i++) {
+      const fl = floraFloatList[i];
+      fl.obj.position.y = fl.baseY + Math.sin(elapsed * 2.1 + fl.phase) * 0.0014;
+      fl.obj.rotation.x = fl.baseRotX + Math.sin(elapsed * 1.6 + fl.phase) * 0.022;
+      fl.obj.rotation.z = fl.baseRotZ + Math.cos(elapsed * 1.4 + fl.phase) * 0.022;
+    }
+  };
+
   return {
     sanctumGroup,
     kalashY,
@@ -2580,6 +2588,7 @@ export function buildDetailedChaturmukhaShivaLingamAssembly(mats: PashupatinathP
     kundDropletEndY,
     kundDroplet,
     kundSplashRing,
+    updateRealism,
   };
 }
 
@@ -3102,7 +3111,7 @@ export function buildInteriorPortalSconce(mats: PashupatinathPbrMaterials): THRE
     includeHandle: false,
     flameHeight: 0.145,
     flameRadius: 0.030,
-    haloScale: 1.0,
+    haloScale: 0.44,
   });
   lamp.position.set(0, 0.01, -0.22);
   lamp.rotation.y = Math.PI; // spout faces inward toward Garbhagriha
@@ -3186,7 +3195,7 @@ export function buildSanctumFloorMandalaAndOfferings(
       includeHandle: false,
       flameHeight: 0.14,
       flameRadius: 0.028,
-      haloScale: 1.0,
+      haloScale: 0.46,
     });
     topDiyo.position.y = 0.82;
     lampGrp.add(topDiyo);
@@ -3203,7 +3212,7 @@ export function buildSanctumFloorMandalaAndOfferings(
         flameHeight: 0.072,
         includeGheeBowlRadius: 0.032,
         includeWick: true,
-        haloScale: 0.52,
+        haloScale: 0.34,
       });
       miniFire.position.set(Math.cos(ka) * 0.165, 0.80, Math.sin(ka) * 0.165);
       lampGrp.add(arm, miniFire);

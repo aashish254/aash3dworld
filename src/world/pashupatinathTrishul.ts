@@ -1019,7 +1019,7 @@ export function buildDetailedTrishulMonument(
       flameHeight: 0.165,
       includeGheeBowlRadius: 0.088,
       includeWick: true,
-      haloScale: 0.78,
+      haloScale: 0.44,
       wickLeanZ: 0.05,
     });
     dFire.position.set(dx, 0.585, dz);
@@ -1027,11 +1027,11 @@ export function buildDetailedTrishulMonument(
   }
 
   // Warm flickering ritual light crowning the Trishul altar pedestal
-  const altarLight = new THREE.PointLight(0xffa640, 1.65, 9.5, 1.7);
-  altarLight.position.set(0, 1.35, 0);
+  const altarLight = new THREE.PointLight(0xffac52, 1.15, 9.5, 1.75);
+  altarLight.position.set(0, 1.48, 0);
   altarLight.userData.warmFlicker = true;
-  altarLight.userData.flickerAmp = 0.09;
-  altarLight.userData.intensityScale = 0.85;
+  altarLight.userData.flickerAmp = 0.08;
+  altarLight.userData.intensityScale = 0.52;
   beaconLights.push(altarLight);
 
   // Tier 4: Turned Padmapitha Lotus Altar Cushion with flat Kalash shelf (y = 1.19..1.52)

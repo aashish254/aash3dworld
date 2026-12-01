@@ -24,6 +24,7 @@ export interface PigeonNestSite {
   y: number;
   z: number;
   yaw: number;
+  branchMounted?: boolean;
 }
 
 export type PigeonForageSubState = 'walk' | 'peck' | 'pause';

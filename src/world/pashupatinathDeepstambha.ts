@@ -774,18 +774,18 @@ export function buildDetailedStoneDeepstambha(
     includeGheeBowlRadius: 0.38,
     flameRadius: 0.165,
     flameHeight: 0.48,
-    haloScale: 0.85,
+    haloScale: 0.48,
     sparkCount: 34,
   });
   mainFlame.position.y = cauldronY + 0.225;
   flameGroup.add(mainFlame);
 
   // Warm Flickering PointLight pooled cleanly by WorldEngine
-  const lampLight = new THREE.PointLight(0xffb44c, 2.1, 13, 1.6);
-  lampLight.position.set(0, cauldronY + 0.44, 0);
+  const lampLight = new THREE.PointLight(0xffb44c, 1.5, 13, 1.65);
+  lampLight.position.set(0, cauldronY + 0.62, 0);
   lampLight.userData.warmFlicker = true;
-  lampLight.userData.flickerAmp = 0.08;
-  lampLight.userData.intensityScale = 1.45;
+  lampLight.userData.flickerAmp = 0.07;
+  lampLight.userData.intensityScale = 0.95;
   root.add(lampLight);
   beaconLights.push(lampLight);
 
@@ -1417,11 +1417,11 @@ export function buildDetailedBrassDeepstambha(
   staticGroup.add(gajurBellyRing);
 
   // Warm Flickering PointLight
-  const dpLight = new THREE.PointLight(0xffb44c, 2.2, 14, 1.6);
-  dpLight.position.set(0, 4.8 * scaleY, 0);
+  const dpLight = new THREE.PointLight(0xffb44c, 1.6, 14, 1.65);
+  dpLight.position.set(0, 4.9 * scaleY, 0);
   dpLight.userData.warmFlicker = true;
-  dpLight.userData.flickerAmp = 0.08;
-  dpLight.userData.intensityScale = 1.6;
+  dpLight.userData.flickerAmp = 0.07;
+  dpLight.userData.intensityScale = 1.05;
   root.add(dpLight);
   beaconLights.push(dpLight);
 

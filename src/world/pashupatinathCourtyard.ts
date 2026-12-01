@@ -20,6 +20,12 @@ import {
   buildDetailedGhantaPavilion,
   updateCourtyardPigeons,
 } from './pashupatinathCourtyardCraft';
+import {
+  ChautaraTreeBuild,
+  buildDetailedChautaraTree,
+  buildDetailedCourtyardMonkeys,
+  updateCourtyardTreesSpatialAudio,
+} from './pashupatinathNatureCraft';
 
 export interface PashupatinathCourtyardBuild {
   group: THREE.Group;
@@ -30,6 +36,9 @@ export interface PashupatinathCourtyardBuild {
   gheeLampHitTargets: THREE.Mesh[];
   toggleGheeLampRack: (idx: number) => boolean;
   pigeonGroup: THREE.Group;
+  treeHitTargets: THREE.Mesh[];
+  nestHitTargets: THREE.Mesh[];
+  chautaraTrees: ChautaraTreeBuild[];
 }
 
 /**
@@ -180,11 +189,11 @@ export function buildPashupatinathCourtyard(
         .clone()
         .multiplyScalar(sc)
         .applyAxisAngle(new THREE.Vector3(0, 1, 0), shikhara.rotation.y);
-      const diyoLight = new THREE.PointLight(0xffa43c, 1.35, 6.5, 1.8);
+      const diyoLight = new THREE.PointLight(0xffac4e, 0.85, 5.5, 1.75);
       diyoLight.position.set(sx + worldOff.x, c.courtyardY + worldOff.y, sz + worldOff.z);
       diyoLight.userData.warmFlicker = true;
-      diyoLight.userData.flickerAmp = 0.09;
-      diyoLight.userData.intensityScale = 0.72;
+      diyoLight.userData.flickerAmp = 0.06;
+      diyoLight.userData.intensityScale = 0.34;
       group.add(diyoLight);
       beaconLights.push(diyoLight);
     }
@@ -215,11 +224,11 @@ export function buildPashupatinathCourtyard(
     rackBuilt.group.position.set(rackLx, c.courtyardY, rackLz);
     group.add(rackBuilt.group);
 
-    const rackLight = new THREE.PointLight(0xffaa44, 1.5, 12, 1.7);
-    rackLight.position.set(rackLx, c.courtyardY + 1.65, rackLz);
+    const rackLight = new THREE.PointLight(0xffad4c, 1.15, 10.5, 1.75);
+    rackLight.position.set(rackLx - 0.32, c.courtyardY + 1.65, rackLz);
     rackLight.userData.warmFlicker = true;
-    rackLight.userData.flickerAmp = 0.14;
-    rackLight.userData.intensityScale = 2.1;
+    rackLight.userData.flickerAmp = 0.09;
+    rackLight.userData.intensityScale = 0.92;
     group.add(rackLight);
     beaconLights.push(rackLight);
 
@@ -248,57 +257,19 @@ export function buildPashupatinathCourtyard(
         unlitPair.visible = !st.lit;
       }
     }
-    st.light.userData.intensityScale = st.lit ? 2.1 : 0;
+    st.light.userData.intensityScale = st.lit ? 0.92 : 0;
     return st.lit;
   };
 
   // =========================================================================
-  // 8. RUDRAKSHA & BEL TREES ON CHAUTARAS + SUNKEN DHUNGE DHARA WATER SPOUT
+  // 8. HYPER-DETAILED RUDRAKSHA & BEL CHAUTARA TREES + SUNKEN DHUNGE DHARA
   // =========================================================================
-  const treeFoliageMat = new THREE.MeshStandardMaterial({ color: 0x2c6b36, roughness: 0.78 });
+  const chautaraBuilds: ChautaraTreeBuild[] = [];
   for (const ct of PASHUPATI_CHAUTARA_TREES) {
-    const ch = new THREE.Group();
-    ch.position.set(ct.localX, c.courtyardY, ct.localZ);
-    const plat = new THREE.Mesh(
-      new THREE.BoxGeometry(ct.platformHalf * 2, 0.85, ct.platformHalf * 2),
-      mats.dachiAppaBrickMat,
-    );
-    plat.position.y = 0.425;
-    plat.castShadow = true;
-    plat.receiveShadow = true;
-    const cap = new THREE.Mesh(
-      new THREE.BoxGeometry(ct.platformHalf * 2 + 0.18, 0.14, ct.platformHalf * 2 + 0.18),
-      mats.sandstoneCopingMat,
-    );
-    cap.position.y = 0.9;
-    const trunk = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.24, 0.38, 4.2, 10),
-      mats.carvedSalWoodMat,
-    );
-    trunk.position.y = 2.9;
-    trunk.castShadow = true;
-    ch.add(plat, cap, trunk);
-
-    const canopyOffsets: Array<[number, number, number, number]> =
-      ct.species === 'rudraksha'
-        ? [
-            [0, 5.6, 0, 2.1],
-            [-1.3, 4.9, 0.9, 1.45],
-            [1.4, 5.1, -0.7, 1.55],
-            [0.4, 6.4, 0.5, 1.35],
-          ]
-        : [
-            [0, 5.4, 0, 1.85],
-            [-1.1, 4.8, -0.8, 1.3],
-            [1.2, 4.9, 0.9, 1.35],
-          ];
-    for (const [cx, cy, cz, cr] of canopyOffsets) {
-      const leafBall = new THREE.Mesh(new THREE.DodecahedronGeometry(cr, 1), treeFoliageMat);
-      leafBall.position.set(cx, cy, cz);
-      leafBall.castShadow = true;
-      ch.add(leafBall);
-    }
-    group.add(ch);
+    const treeBuilt = buildDetailedChautaraTree(ct, mats);
+    treeBuilt.group.position.y = c.courtyardY;
+    group.add(treeBuilt.group);
+    chautaraBuilds.push(treeBuilt);
   }
 
   // Detailed Multi-Tiered Sunken Dhunge Dhara Basin with Carved Makara Spout (local -36, -16)
@@ -308,41 +279,17 @@ export function buildPashupatinathCourtyard(
   group.add(dharaBuilt.group);
 
   // =========================================================================
-  // 9. ANIMATED SCULPTED COURTYARD PIGEONS, DOVES & TEMPLE MACAQUES
+  // 9. ANIMATED SCULPTED COURTYARD PIGEONS, TREE NESTS & TEMPLE MACAQUES
   // =========================================================================
-  const pigeonBuilt = buildDetailedCourtyardPigeons(c.courtyardY);
+  const pigeonBuilt = buildDetailedCourtyardPigeons(c.courtyardY, chautaraBuilds);
   const pigeons = pigeonBuilt.pigeons;
   group.add(pigeonBuilt.group);
 
-  // Temple Macaque Monkeys perched peacefully along eaves, Ghanta Pavilion & Chautara stone edges
-  const monkeyMat = new THREE.MeshStandardMaterial({ color: 0x8b6245, roughness: 0.82 });
-  const monkeys: Array<{ head: THREE.Mesh; tail: THREE.Mesh; phase: number }> = [];
-  const monkeySpots: Array<[number, number, number, number]> = [
-    [-25.0, c.courtyardY + 4.02, 16.0, 0.3],
-    [-38.0, c.courtyardY + 0.97, 22.0, -0.7],
-    [32.0, c.courtyardY + 0.97, 36.2, -1.8],
-    [32.0, c.courtyardY + 0.97, -36.2, 2.2],
-  ];
-  monkeySpots.forEach(([mx, my, mz, mRot], idx) => {
-    const mk = new THREE.Group();
-    mk.userData.noMerge = true;
-    mk.userData.nonCollidable = true;
-    mk.position.set(mx, my, mz);
-    mk.rotation.y = mRot;
-    const torsoM = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), monkeyMat);
-    torsoM.scale.set(0.85, 1.25, 0.85);
-    torsoM.position.y = 0.22;
-    const headM = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), monkeyMat);
-    headM.position.set(0, 0.52, 0.06);
-    const tailM = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.02, 0.58, 6), monkeyMat);
-    tailM.position.set(0, 0.25, -0.25);
-    tailM.rotation.x = -0.65;
-    mk.add(torsoM, headM, tailM);
-    group.add(mk);
-    monkeys.push({ head: headM, tail: tailM, phase: idx * 1.7 });
-  });
+  // Articulated Interactive Temple Macaques (eat banana -> random throw banana + branch hang OR throw peel + shoulder climb!)
+  const monkeysBuilt = buildDetailedCourtyardMonkeys(c.courtyardY, chautaraBuilds);
+  group.add(monkeysBuilt.group);
 
-  // Animator Driver for Courtyard (flames flicker, Trishul crimson ribbons, pigeons, monkeys)
+  // Animator Driver for Courtyard (flames flicker, Trishul ribbons, breeze foliage, pigeons, interactive monkeys)
   const animController = new THREE.Object3D();
   animController.userData.noMerge = true;
   animController.userData.onEnvironmentUpdate = (env: BirdEnvironmentState) => {
@@ -352,6 +299,9 @@ export function buildPashupatinathCourtyard(
     const wind = Math.max(0.3, env.windSpeed ?? 0.6);
 
     trishulBuilt.update(t, wind);
+    for (const ctBuilt of chautaraBuilds) {
+      ctBuilt.update(t, wind);
+    }
 
     for (const st of rackStates) {
       if (!st.lit) continue;
@@ -367,13 +317,16 @@ export function buildPashupatinathCourtyard(
       }
     }
 
+    const playerLocalX = typeof env.playerX === 'number' ? env.playerX - c.centerX : undefined;
+    const playerLocalZ = typeof env.playerZ === 'number' ? env.playerZ - c.centerZ : undefined;
+
     updateCourtyardPigeons(pigeons, c.courtyardY, t, {
       dt: env.dt,
       worldOriginX: c.centerX,
       worldOriginZ: c.centerZ,
-      playerLocalX: typeof env.playerX === 'number' ? env.playerX - c.centerX : undefined,
+      playerLocalX,
       playerY: env.playerY,
-      playerLocalZ: typeof env.playerZ === 'number' ? env.playerZ - c.centerZ : undefined,
+      playerLocalZ,
       playerForwardX: env.playerForwardX,
       playerForwardZ: env.playerForwardZ,
       isPlaying: env.isPlaying,
@@ -381,12 +334,18 @@ export function buildPashupatinathCourtyard(
       onSpatialWingFlap: env.onSpatialWingFlap,
       onProximityCoo: env.onProximityCoo,
       onFlyAway: env.onFlyAway,
+      onBirdNestSfx: env.onBirdNestSfx,
     });
 
-    for (const mk of monkeys) {
-      mk.head.rotation.y = Math.sin(t * 1.3 + mk.phase) * 0.45;
-      mk.tail.rotation.z = Math.sin(t * 2.0 + mk.phase) * 0.22;
-    }
+    const localEnv = {
+      ...env,
+      worldOriginX: c.centerX,
+      worldOriginZ: c.centerZ,
+      playerLocalX,
+      playerLocalZ,
+    };
+    monkeysBuilt.update(localEnv, c.courtyardY);
+    updateCourtyardTreesSpatialAudio(chautaraBuilds, localEnv, c.courtyardY);
   };
   group.add(animController);
   animatedNodes.push(animController);
@@ -402,5 +361,8 @@ export function buildPashupatinathCourtyard(
     gheeLampHitTargets,
     toggleGheeLampRack,
     pigeonGroup: pigeonBuilt.group,
+    treeHitTargets: chautaraBuilds.map((t) => t.hitTarget),
+    nestHitTargets: pigeonBuilt.nestHitTargets,
+    chautaraTrees: chautaraBuilds,
   };
 }

@@ -19,6 +19,11 @@ import {
   triggerPigeonNesting,
 } from './pigeonBehavior';
 import { PashupatinathPbrMaterials } from './pashupatinathTextures';
+import {
+  type BirdNestSoundEvent,
+  type ChautaraTreeBuild,
+  buildHyperDetailedBirdNest,
+} from './pashupatinathNatureCraft';
 
 /**
  * Creates a smooth concave bell-curved Newari tiered pagoda roof geometry
@@ -976,7 +981,7 @@ export function buildDetailedGheeLampRack(
         flameHeight: 0.132 + (Math.abs(w) % 2) * 0.012,
         includeGheeBowlRadius: 0.072,
         includeWick: true,
-        haloScale: 1.08,
+        haloScale: 0.44,
         wickLeanZ: w % 2 === 0 ? 0.05 : -0.05,
       });
       fireRig.position.set(cx, baseTop + 0.100, 0);
@@ -1163,6 +1168,7 @@ export interface CourtyardPigeonsUpdateContext {
   onSpatialWingFlap?: (evt: PigeonSpatialWingFlapTrigger) => void;
   onProximityCoo?: (pan: number, distanceGain: number) => void;
   onFlyAway?: (pan: number, flockSize: number) => void;
+  onBirdNestSfx?: (evt: BirdNestSoundEvent) => void;
 }
 
 const _foldLeftQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(1.08, 1.50, -0.18, 'YXZ'));
@@ -1218,10 +1224,18 @@ function createPigeonTailFanGeo(): THREE.ExtrudeGeometry {
   return geo;
 }
 
-export function getCourtyardPigeonNestSites(courtyardY: number): PigeonNestSite[] {
+export function getCourtyardPigeonNestSites(
+  courtyardY: number,
+  chautaraBuilds?: ReadonlyArray<ChautaraTreeBuild>,
+): PigeonNestSite[] {
   const tier2TopY = courtyardY + 1.215;
-  const chautaraTopY = courtyardY + 0.97;
   const cupSeatOffset = 0.045;
+
+  const swNestA = chautaraBuilds?.[0]?.branchNestAnchors[0];
+  const swNestB = chautaraBuilds?.[0]?.branchNestAnchors[1];
+  const neNest = chautaraBuilds?.[1]?.branchNestAnchors[0];
+  const seNest = chautaraBuilds?.[2]?.branchNestAnchors[0];
+
   return [
     {
       id: 'nest-pagoda-sw',
@@ -1230,6 +1244,7 @@ export function getCourtyardPigeonNestSites(courtyardY: number): PigeonNestSite[
       y: tier2TopY + cupSeatOffset,
       z: 6.2,
       yaw: -Math.PI * 0.5,
+      branchMounted: false,
     },
     {
       id: 'nest-pagoda-nw',
@@ -1238,169 +1253,85 @@ export function getCourtyardPigeonNestSites(courtyardY: number): PigeonNestSite[
       y: tier2TopY + cupSeatOffset,
       z: -6.2,
       yaw: -Math.PI * 0.5,
+      branchMounted: false,
     },
     {
       id: 'nest-chautara-sw-ne',
-      label: 'Rudraksha Chautara East Nest',
-      x: -36.25,
-      y: chautaraTopY + cupSeatOffset,
-      z: 22.25,
-      yaw: Math.PI * 0.25,
+      label: 'Rudraksha Canopy East Nest',
+      x: swNestA ? swNestA.pos.x : -36.55,
+      y: (swNestA ? courtyardY + swNestA.pos.y : courtyardY + 3.55) + cupSeatOffset,
+      z: swNestA ? swNestA.pos.z : 23.05,
+      yaw: swNestA ? swNestA.yaw : 0.7,
+      branchMounted: true,
     },
     {
       id: 'nest-chautara-sw-sw',
-      label: 'Rudraksha Chautara West Nest',
-      x: -39.75,
-      y: chautaraTopY + cupSeatOffset,
-      z: 25.75,
-      yaw: -Math.PI * 0.75,
+      label: 'Rudraksha Canopy West Nest',
+      x: swNestB ? swNestB.pos.x : -39.25,
+      y: (swNestB ? courtyardY + swNestB.pos.y : courtyardY + 3.85) + cupSeatOffset,
+      z: swNestB ? swNestB.pos.z : 24.95,
+      yaw: swNestB ? swNestB.yaw : -2.4,
+      branchMounted: true,
     },
     {
       id: 'nest-chautara-ne',
-      label: 'Bel Chautara North Nest',
-      x: 30.35,
-      y: chautaraTopY + cupSeatOffset,
-      z: -39.65,
-      yaw: -Math.PI * 0.75,
+      label: 'Bel Canopy North Nest',
+      x: neNest ? neNest.pos.x : 32.95,
+      y: (neNest ? courtyardY + neNest.pos.y : courtyardY + 3.65) + cupSeatOffset,
+      z: neNest ? neNest.pos.z : -37.2,
+      yaw: neNest ? neNest.yaw : -1.8,
+      branchMounted: true,
     },
     {
       id: 'nest-chautara-se',
-      label: 'Rudraksha Chautara South Nest',
-      x: 30.35,
-      y: chautaraTopY + cupSeatOffset,
-      z: 39.65,
-      yaw: Math.PI * 0.75,
+      label: 'Rudraksha Canopy South Nest',
+      x: seNest ? seNest.pos.x : 32.95,
+      y: (seNest ? courtyardY + seNest.pos.y : courtyardY + 3.65) + cupSeatOffset,
+      z: seNest ? seNest.pos.z : 37.2,
+      yaw: seNest ? seNest.yaw : 1.8,
+      branchMounted: true,
     },
   ];
 }
 
-function buildMarkedPigeonNestSitesGroup(nestSites: ReadonlyArray<PigeonNestSite>): THREE.Group {
+function buildMarkedPigeonNestSitesGroup(nestSites: ReadonlyArray<PigeonNestSite>): {
+  sitesGroup: THREE.Group;
+  nestHitTargets: THREE.Mesh[];
+} {
   const sitesGroup = new THREE.Group();
   sitesGroup.name = 'PashupatiMarkedPigeonNestSites';
   sitesGroup.userData.noMerge = true;
   sitesGroup.userData.nonCollidable = true;
-
-  const salTrayMat = new THREE.MeshStandardMaterial({ color: 0x6f4b32, roughness: 0.72 });
-  const brassStudMat = new THREE.MeshStandardMaterial({
-    color: 0xc99c42,
-    roughness: 0.34,
-    metalness: 0.82,
-  });
-  const crimsonMarkerMat = new THREE.MeshStandardMaterial({ color: 0x9c281e, roughness: 0.62 });
-  const ochreTrimMat = new THREE.MeshStandardMaterial({ color: 0xdca43b, roughness: 0.56 });
-  const darkTwigMat = new THREE.MeshStandardMaterial({ color: 0x5d432b, roughness: 0.92 });
-  const strawMat = new THREE.MeshStandardMaterial({ color: 0xb99655, roughness: 0.9 });
-  const eggMat = new THREE.MeshStandardMaterial({ color: 0xf4eee0, roughness: 0.42 });
-
-  const trayGeo = new THREE.BoxGeometry(0.52, 0.028, 0.48);
-  const rimFGeo = new THREE.BoxGeometry(0.54, 0.042, 0.032);
-  const rimSGeo = new THREE.BoxGeometry(0.032, 0.042, 0.46);
-  const studGeo = new THREE.SphereGeometry(0.012, 6, 5);
-
-  const twigOuterRingGeo = new THREE.TorusGeometry(0.145, 0.024, 7, 18);
-  twigOuterRingGeo.rotateX(Math.PI * 0.5);
-  const twigMidRingGeo = new THREE.TorusGeometry(0.118, 0.019, 6, 16);
-  twigMidRingGeo.rotateX(Math.PI * 0.5);
-  const strawPadGeo = new THREE.CylinderGeometry(0.115, 0.095, 0.026, 14);
-  const twigStickGeo = new THREE.CylinderGeometry(0.0055, 0.007, 0.24, 5);
-  twigStickGeo.rotateZ(Math.PI * 0.5);
-  const eggGeo = new THREE.SphereGeometry(0.017, 8, 6);
-  eggGeo.scale(0.82, 1.18, 0.82);
-
-  // Carved wooden sanctuary nest marker post + pennant plaque beside each nest cup
-  const markerPostGeo = new THREE.CylinderGeometry(0.016, 0.022, 0.34, 8);
-  const markerCapGeo = new THREE.ConeGeometry(0.028, 0.05, 8);
-  const markerBoardGeo = new THREE.BoxGeometry(0.14, 0.082, 0.018);
-  const markerBorderGeo = new THREE.BoxGeometry(0.155, 0.096, 0.012);
-  const perchBarGeo = new THREE.CylinderGeometry(0.010, 0.010, 0.22, 6);
-  perchBarGeo.rotateZ(Math.PI * 0.5);
+  const nestHitTargets: THREE.Mesh[] = [];
 
   const cupSeatOffset = 0.045;
+  const hitGeo = new THREE.SphereGeometry(0.45, 8, 6);
+  const hitMat = new THREE.MeshBasicMaterial({ visible: false });
   nestSites.forEach((site, idx) => {
-    const nestRoot = new THREE.Group();
-    nestRoot.name = `PigeonNestSite-${site.id}`;
-    nestRoot.userData.nestSiteId = site.id;
-    nestRoot.userData.nestLabel = site.label;
-    nestRoot.userData.noMerge = true;
-    nestRoot.userData.nonCollidable = true;
-    // Anchor base flush on the stone ledge (site.y - cupSeatOffset)
-    nestRoot.position.set(site.x, site.y - cupSeatOffset, site.z);
-    nestRoot.rotation.y = site.yaw;
-
-    // 1. Carved Sal-wood nesting shelf tray with corner brass studs
-    const tray = new THREE.Mesh(trayGeo, salTrayMat);
-    tray.position.y = 0.014;
-    tray.receiveShadow = true;
-    tray.castShadow = true;
-    nestRoot.add(tray);
-
-    for (const rz of [-0.225, 0.225]) {
-      const r = new THREE.Mesh(rimFGeo, salTrayMat);
-      r.position.set(0, 0.024, rz);
-      nestRoot.add(r);
-    }
-    for (const rx of [-0.245, 0.245]) {
-      const r = new THREE.Mesh(rimSGeo, salTrayMat);
-      r.position.set(rx, 0.024, 0);
-      nestRoot.add(r);
-    }
-    for (const [sx, sz] of [
-      [-0.22, -0.20],
-      [0.22, -0.20],
-      [-0.22, 0.20],
-      [0.22, 0.20],
-    ]) {
-      const stud = new THREE.Mesh(studGeo, brassStudMat);
-      stud.position.set(sx, 0.046, sz);
-      nestRoot.add(stud);
-    }
-
-    // 2. Woven twig & straw nest cup centered at (0, 0.028..0.068, 0)
-    const outerTwigs = new THREE.Mesh(twigOuterRingGeo, darkTwigMat);
-    outerTwigs.position.y = 0.048;
-    const midTwigs = new THREE.Mesh(twigMidRingGeo, strawMat);
-    midTwigs.position.y = 0.056;
-    const strawPad = new THREE.Mesh(strawPadGeo, strawMat);
-    strawPad.position.y = 0.038;
-    nestRoot.add(outerTwigs, midTwigs, strawPad);
-
-    for (let k = 0; k < 10; k++) {
-      const a = (k / 10) * Math.PI * 2 + idx * 0.45;
-      const stick = new THREE.Mesh(twigStickGeo, k % 2 === 0 ? darkTwigMat : strawMat);
-      stick.position.set(Math.cos(a) * 0.105, 0.046 + (k % 3) * 0.006, Math.sin(a) * 0.105);
-      stick.rotation.y = a + Math.PI * 0.42;
-      stick.rotation.x = 0.14;
-      nestRoot.add(stick);
-    }
-
-    // Two subtle speckled pigeon eggs nestled in the straw bowl
-    for (const [ex, ez, er] of [
-      [-0.022, 0.008, 0.22],
-      [0.020, -0.012, -0.18],
-    ]) {
-      const egg = new THREE.Mesh(eggGeo, eggMat);
-      egg.position.set(ex, 0.052, ez);
-      egg.rotation.set(0.35, er, er * 0.6);
-      nestRoot.add(egg);
-    }
-
-    // 3. Marked Sanctuary Roost Post & Crimson-Gold Plaque + Perch Bar at corner (-0.21, 0, -0.19)
-    const post = new THREE.Mesh(markerPostGeo, salTrayMat);
-    post.position.set(-0.21, 0.185, -0.19);
-    const finial = new THREE.Mesh(markerCapGeo, brassStudMat);
-    finial.position.set(-0.21, 0.375, -0.19);
-    const plaqueBorder = new THREE.Mesh(markerBorderGeo, ochreTrimMat);
-    plaqueBorder.position.set(-0.14, 0.27, -0.19);
-    const plaqueFace = new THREE.Mesh(markerBoardGeo, crimsonMarkerMat);
-    plaqueFace.position.set(-0.14, 0.27, -0.186);
-    const perchBar = new THREE.Mesh(perchBarGeo, salTrayMat);
-    perchBar.position.set(0.02, 0.068, 0.21);
-    nestRoot.add(post, finial, plaqueBorder, plaqueFace, perchBar);
+    const nestRoot = buildHyperDetailedBirdNest(
+      site.id,
+      site.label,
+      site.x,
+      site.y - cupSeatOffset,
+      site.z,
+      site.yaw,
+      idx,
+      { branchMounted: site.branchMounted },
+    );
+    const hitTarget = new THREE.Mesh(hitGeo, hitMat);
+    hitTarget.position.set(0, 0.06, 0);
+    hitTarget.userData.noMerge = true;
+    hitTarget.userData.nonCollidable = true;
+    hitTarget.userData.pashupatiNestId = site.id;
+    hitTarget.userData.pashupatiNestLabel = site.label;
+    hitTarget.userData.pashupatiNestPos = new THREE.Vector3(site.x, site.y, site.z);
+    nestRoot.add(hitTarget);
+    nestHitTargets.push(hitTarget);
 
     sitesGroup.add(nestRoot);
   });
 
-  return sitesGroup;
+  return { sitesGroup, nestHitTargets };
 }
 
 /**
@@ -1409,18 +1340,22 @@ function buildMarkedPigeonNestSitesGroup(nestSites: ReadonlyArray<PigeonNestSite
  * wings that unfold for takeoff/flight, sculpted Lathe torso, iridescent neck collar, fleshy cere + beak,
  * amber eyes, fanned tail, soft contact shadows, scattered temple grain, and marked 3D nesting sites.
  */
-export function buildDetailedCourtyardPigeons(courtyardY: number): {
+export function buildDetailedCourtyardPigeons(
+  courtyardY: number,
+  chautaraBuilds?: ReadonlyArray<ChautaraTreeBuild>,
+): {
   group: THREE.Group;
   pigeons: CourtyardPigeonController[];
   nestSites: PigeonNestSite[];
   flockCoordinator: PigeonFlockCoordinator;
+  nestHitTargets: THREE.Mesh[];
 } {
   const flockGroup = new THREE.Group();
   flockGroup.name = 'PashupatiCourtyardPigeons';
   flockGroup.userData.noMerge = true;
   flockGroup.userData.nonCollidable = true;
 
-  const nestSites = getCourtyardPigeonNestSites(courtyardY);
+  const nestSites = getCourtyardPigeonNestSites(courtyardY, chautaraBuilds);
   const flockCoordinator = new PigeonFlockCoordinator({
     flockStartleRadius: PIGEON_FLOCK_STARTLE_RADIUS,
     nestSites,
@@ -1429,7 +1364,7 @@ export function buildDetailedCourtyardPigeons(courtyardY: number): {
   flockGroup.userData.flockCoordinator = flockCoordinator;
   flockGroup.userData.nestSites = nestSites;
 
-  const nestSitesGroup = buildMarkedPigeonNestSitesGroup(nestSites);
+  const { sitesGroup: nestSitesGroup, nestHitTargets } = buildMarkedPigeonNestSitesGroup(nestSites);
   flockGroup.add(nestSitesGroup);
 
   // Shared anatomical avian geometries
@@ -1826,7 +1761,35 @@ export function buildDetailedCourtyardPigeons(courtyardY: number): {
     });
   }
 
-  return { group: flockGroup, pigeons, nestSites, flockCoordinator };
+  return { group: flockGroup, pigeons, nestSites, flockCoordinator, nestHitTargets };
+}
+
+const _nestAmbientCooldowns = new WeakMap<PigeonNestSite, number>();
+
+function computeNestSpatialPanAndGain(
+  siteX: number,
+  siteY: number,
+  siteZ: number,
+  px: number,
+  py: number,
+  pz: number,
+  fwdX: number,
+  fwdZ: number,
+  maxDist = 14.0,
+): { pan: number; distanceGain: number } {
+  const dx = siteX - px;
+  const dy = siteY - (py + 1.45);
+  const dz = siteZ - pz;
+  const dist = Math.hypot(dx, dy, dz);
+  if (dist < 0.08) return { pan: 0, distanceGain: 1 };
+  const fLen = Math.hypot(fwdX, fwdZ) || 1;
+  const fx = fwdX / fLen;
+  const fz = fwdZ / fLen;
+  const rx = -fz;
+  const rz = fx;
+  const pan = THREE.MathUtils.clamp((dx * rx + dz * rz) / dist, -1, 1);
+  const distanceGain = THREE.MathUtils.clamp(1 - dist / maxDist, 0.0, 1.0);
+  return { pan, distanceGain };
 }
 
 const _defaultNestCoordinatorCache = new Map<number, PigeonFlockCoordinator>();
@@ -1993,6 +1956,72 @@ export function updateCourtyardPigeons(
         pg.rightWingPivot.scale.set(sx, 1.0, sz);
       }
 
+      // Trigger localized nest twig_settle & nest_flutter sounds on nest phase transitions
+      const prevNestState = pg.root.userData._prevNestState as string | undefined;
+      const prevNestPhase = pg.root.userData._prevNestPhase as string | undefined;
+      const prevNestSiteId = pg.root.userData._prevNestSiteId as string | null | undefined;
+      const curNestPhase = b.state === 'nesting' ? b.nestingPhase : 'none';
+      if (ctx?.onBirdNestSfx) {
+        if (b.state === 'nesting' && b.nestSiteId && prevNestPhase === 'inbound' && curNestPhase === 'settled') {
+          const { pan, distanceGain } = hasPlayer
+            ? computeNestSpatialPanAndGain(
+                b.nestTargetX,
+                b.nestTargetY,
+                b.nestTargetZ,
+                px,
+                ctx?.playerY ?? courtyardY,
+                pz,
+                ctx?.playerForwardX ?? 0,
+                ctx?.playerForwardZ ?? -1,
+                16.0,
+              )
+            : { pan: 0, distanceGain: 0.7 };
+          if (distanceGain > 0.06) {
+            ctx.onBirdNestSfx({
+              nestId: b.nestSiteId,
+              kind: 'twig_settle',
+              x: originX + b.nestTargetX,
+              y: b.nestTargetY,
+              z: originZ + b.nestTargetZ,
+              pan,
+              distanceGain,
+            });
+          }
+        } else if (prevNestState === 'nesting' && b.state === 'returning' && prevNestSiteId) {
+          const prevSite = coordinator.nestSites.find((s) => s.id === prevNestSiteId);
+          const sx = prevSite?.x ?? b.nestTargetX;
+          const sy = prevSite?.y ?? b.nestTargetY;
+          const sz = prevSite?.z ?? b.nestTargetZ;
+          const { pan, distanceGain } = hasPlayer
+            ? computeNestSpatialPanAndGain(
+                sx,
+                sy,
+                sz,
+                px,
+                ctx?.playerY ?? courtyardY,
+                pz,
+                ctx?.playerForwardX ?? 0,
+                ctx?.playerForwardZ ?? -1,
+                16.0,
+              )
+            : { pan: 0, distanceGain: 0.7 };
+          if (distanceGain > 0.06) {
+            ctx.onBirdNestSfx({
+              nestId: prevNestSiteId,
+              kind: 'nest_flutter',
+              x: originX + sx,
+              y: sy,
+              z: originZ + sz,
+              pan,
+              distanceGain,
+            });
+          }
+        }
+      }
+      pg.root.userData._prevNestState = b.state;
+      pg.root.userData._prevNestPhase = curNestPhase;
+      pg.root.userData._prevNestSiteId = b.nestSiteId;
+
       if (pg.shadowMesh) {
         const altAboveFloor = Math.max(0, b.y - courtyardY);
         pg.shadowMesh.visible = altAboveFloor < 0.06 && b.pigeonState === 'pecking/idle';
@@ -2011,6 +2040,59 @@ export function updateCourtyardPigeons(
       const flap = Math.sin(t * 13.5 + pg.phase) * 0.62;
       pg.leftWingPivot.rotation.set(0, 0, flap);
       pg.rightWingPivot.rotation.set(0, 0, -flap);
+    }
+  }
+
+  // Ambient localized nestling chirps & brooding coos when player approaches any bird nest
+  if (ctx?.onBirdNestSfx && hasPlayer && ctx?.isPlaying !== false) {
+    const sites = coordinator.nestSites;
+    const py = ctx?.playerY ?? courtyardY;
+    const fx = ctx?.playerForwardX ?? 0;
+    const fz = ctx?.playerForwardZ ?? -1;
+    for (let sIdx = 0; sIdx < sites.length; sIdx++) {
+      const site = sites[sIdx];
+      const dist = Math.hypot(site.x - px, site.z - pz);
+      if (dist > 13.5) continue;
+      let cd = _nestAmbientCooldowns.get(site) ?? (1.2 + sIdx * 0.7);
+      cd -= dt;
+      if (cd <= 0) {
+        cd = 4.2 + ((Math.sin(t * 3.1 + sIdx * 1.9) * 0.5 + 0.5) * 3.2);
+        const { pan, distanceGain } = computeNestSpatialPanAndGain(
+          site.x,
+          site.y,
+          site.z,
+          px,
+          py,
+          pz,
+          fx,
+          fz,
+          14.5,
+        );
+        if (distanceGain > 0.1) {
+          const hasSettledBird = pigeons.some(
+            (pg) =>
+              pg.mode === 'peck' &&
+              pg.behavior.state === 'nesting' &&
+              pg.behavior.nestSiteId === site.id &&
+              pg.behavior.nestingPhase === 'settled',
+          );
+          const kind: BirdNestSoundEvent['kind'] = hasSettledBird
+            ? Math.sin(t + sIdx) > 0
+              ? 'brooding_coo'
+              : 'nestling_chirp'
+            : 'nestling_chirp';
+          ctx.onBirdNestSfx({
+            nestId: site.id,
+            kind,
+            x: originX + site.x,
+            y: site.y,
+            z: originZ + site.z,
+            pan,
+            distanceGain,
+          });
+        }
+      }
+      _nestAmbientCooldowns.set(site, cd);
     }
   }
 

@@ -879,6 +879,7 @@ export function buildPashupatinathMainPagoda(
     kundDropletEndY,
     kundDroplet,
     kundSplashRing,
+    updateRealism,
   } = buildDetailedChaturmukhaShivaLingamAssembly(mats);
   sanctumGroup.position.set(0, wallBaseY, 0);
   group.add(sanctumGroup);
@@ -992,6 +993,7 @@ export function buildPashupatinathMainPagoda(
     beamMat.uniforms.uPulse.value = offeringBoost;
     moteMat.uniforms.uTime.value = env.elapsed;
     moteMat.uniforms.uBoost.value = offeringBoost;
+    updateRealism(env.elapsed);
 
     const dropPhase = (env.elapsed * 0.62) % 1;
     droplet.position.y = THREE.MathUtils.lerp(dropletStartY, dropletEndY, dropPhase * dropPhase);
@@ -1027,19 +1029,19 @@ export function buildPashupatinathMainPagoda(
   };
   animatedNodes.push(droplet);
 
-  // Sanctum warm interior light + golden roof spotlight (balanced so silver portals stay crisp at night)
-  const sanctumLight = new THREE.PointLight(0xffb44c, 2.6, 20, 1.35);
+  // Sanctum warm interior light + golden roof spotlight (balanced so silver portals & brass sconces stay crisp at night)
+  const sanctumLight = new THREE.PointLight(0xffb44c, 1.85, 20, 1.45);
   sanctumLight.position.set(-0.6, wallBaseY + 4.1, 0);
   sanctumLight.userData.interiorSanctum = true;
   sanctumLight.userData.warmFlicker = true;
-  sanctumLight.userData.flickerAmp = 0.08;
-  sanctumLight.userData.intensityScale = 1.72;
+  sanctumLight.userData.flickerAmp = 0.07;
+  sanctumLight.userData.intensityScale = 1.15;
   group.add(sanctumLight);
   beaconLights.push(sanctumLight);
 
-  const westRoofLight = new THREE.PointLight(0xffcb6e, 1.5, 28, 1.5);
+  const westRoofLight = new THREE.PointLight(0xffcb6e, 1.25, 28, 1.5);
   westRoofLight.position.set(-10.5, 11.2, 0);
-  westRoofLight.userData.intensityScale = 0.90;
+  westRoofLight.userData.intensityScale = 0.72;
   group.add(westRoofLight);
   beaconLights.push(westRoofLight);
 
