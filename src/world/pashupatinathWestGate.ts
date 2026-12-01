@@ -1290,7 +1290,7 @@ export function buildOrnateCarvedTorana(mats: PashupatinathPbrMaterials): THREE.
   makeArchTube(innerRx, innerRy, 0.032, 0.145, mats.gildedTrimMat);
   for (const sx of [-1, 1]) {
     const colBase = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.055, 0.10), mats.agedBronzeMat);
-    colBase.position.set(sx * innerRx, baseY + 0.03, 0.145);
+    colBase.position.set(sx * innerRx, baseY + 0.042, 0.150);
     const colRing = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.011, 6, 12), mats.toranaGildedMat);
     colRing.rotation.x = Math.PI * 0.5;
     colRing.position.set(sx * innerRx, baseY + 0.075, 0.145);

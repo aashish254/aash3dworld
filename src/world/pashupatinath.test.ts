@@ -1291,6 +1291,29 @@ test('All 8 upgraded Pashupatinath Main Pagoda architectural & sculptural detail
   assertCleanGroup(makaraSolo, 'MakaraCorbel', 18);
   const purnaSolo = buildPurnaKalashPanchaRatna(mats);
   assertCleanGroup(purnaSolo, 'PurnaKalashPanchaRatna', 45);
+  purnaSolo.updateMatrixWorld(true);
+  const coconutMesh = purnaSolo.getObjectByName('PurnaKalashCoconut');
+  assert.ok(coconutMesh instanceof THREE.Mesh, 'Expected PurnaKalashCoconut mesh on Purna-Kalash');
+  const coconutMat = coconutMesh.material as THREE.MeshStandardMaterial;
+  assert.equal(coconutMat.metalness, 0, 'Sacred coconut must be non-metallic fibrous husk, not gold metal');
+  assert.ok(coconutMat.map instanceof THREE.Texture, 'Sacred coconut must bind procedural brown husk albedo texture');
+  assert.ok(coconutMat.bumpMap instanceof THREE.Texture, 'Sacred coconut must bind procedural coir fiber bump texture');
+  const coconutBox = new THREE.Box3().setFromObject(coconutMesh);
+  assert.ok(coconutBox.max.y > 0.85, `Expected coconut apex seated atop Kalash neck (max.y=${coconutBox.max.y.toFixed(3)})`);
+
+  let purnaMangoLeaves = 0;
+  let mangoLeafMatSample: THREE.MeshStandardMaterial | null = null;
+  purnaSolo.traverse((o) => {
+    if (o instanceof THREE.Mesh && o.name === 'PurnaKalashMangoLeaf') {
+      purnaMangoLeaves++;
+      mangoLeafMatSample = o.material as THREE.MeshStandardMaterial;
+    }
+  });
+  assert.equal(purnaMangoLeaves, 8, 'Expected 8 sculpted mango leaves ringing the Purna-Kalash mouth');
+  assert.ok(mangoLeafMatSample, 'Expected mango leaf material sample');
+  assert.ok((mangoLeafMatSample as THREE.MeshStandardMaterial).map instanceof THREE.Texture, 'Mango leaf must bind veined botanical albedo map');
+  assert.ok((mangoLeafMatSample as THREE.MeshStandardMaterial).bumpMap instanceof THREE.Texture, 'Mango leaf must bind veined botanical bump map');
+  assert.equal((mangoLeafMatSample as THREE.MeshStandardMaterial).side, THREE.DoubleSide, 'Mango leaf must render DoubleSide');
 
   // 4. Gwakhap Diyo Wall Niche
   const niche = buildGwakhapDiyoNiche(mats, diyoFlameStub);
@@ -1348,6 +1371,41 @@ test('All 8 upgraded Pashupatinath Main Pagoda architectural & sculptural detail
   const sanctumWalls = unmergedTemple.group.getObjectByName('PashupatiSanctumWalls');
   assert.ok(sanctumWalls, 'Expected PashupatiSanctumWalls group');
   assertCleanGroup(sanctumWalls, 'PashupatiSanctumWalls', 200, true);
+
+  // Verify lower horizontal Sal-wood cornice beams never collide with Ankhi Jhya golden torana crests
+  const corniceBoxes: THREE.Box3[] = [];
+  const windowToranaBoxes: THREE.Box3[] = [];
+  sanctumWalls.updateMatrixWorld(true);
+  sanctumWalls.traverse((obj) => {
+    if (obj instanceof THREE.Mesh && obj.geometry instanceof THREE.BoxGeometry && obj.material === mats.carvedSalWoodMat) {
+      const box = new THREE.Box3().setFromObject(obj);
+      const midY = (box.min.y + box.max.y) * 0.5;
+      if (Math.abs(midY - (PASHUPATI_COMPLEX.plinthDeckY + 4.32)) < 0.08 && box.max.y - box.min.y < 0.30) {
+        corniceBoxes.push(box);
+      }
+    }
+    if (obj.name === 'PashupatiAnkhiJhyaWindow') {
+      obj.traverse((wObj) => {
+        if (wObj instanceof THREE.Mesh && (wObj.material === mats.castGoldSculptureMat || wObj.material === mats.agedBronzeMat)) {
+          const wBox = new THREE.Box3().setFromObject(wObj);
+          if (wBox.max.y > PASHUPATI_COMPLEX.plinthDeckY + 4.12) {
+            windowToranaBoxes.push(wBox);
+          }
+        }
+      });
+    }
+  });
+  assert.ok(corniceBoxes.length >= 12, `Expected segmented lower wood cornices across 4 faces, got ${corniceBoxes.length}`);
+  assert.ok(windowToranaBoxes.length >= 16, `Expected Ankhi Jhya golden torana crest meshes across 8 windows, got ${windowToranaBoxes.length}`);
+  for (const cBox of corniceBoxes) {
+    for (const tBox of windowToranaBoxes) {
+      assert.equal(
+        cBox.intersectsBox(tBox),
+        false,
+        'Upper horizontal wood cornice must not intersect Ankhi Jhya golden torana crest',
+      );
+    }
+  }
 
   // Full Pagoda check: preserves 4 templeBells, 88 Kinkini rim bells, and >= 25.5m apex
   const temple = buildPashupatinathMainPagoda(mats);

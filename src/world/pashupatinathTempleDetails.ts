@@ -11,7 +11,7 @@ import {
   createSculptedTorsoGeometry,
   createTaperedLimbGeometry,
 } from './mayaDeviSculptureGeo';
-import { getCachedMaterial } from './meshOptimization';
+import { getCachedMaterial, getCachedTexture } from './meshOptimization';
 import { PashupatinathPbrMaterials } from './pashupatinathTextures';
 import { createNewariFlameGeo } from './pashupatinathWestGate';
 
@@ -71,13 +71,199 @@ export interface TempleDetailsSharedCache {
   diyoHandleGeo: THREE.BufferGeometry;
   diyoSpoutGeo: THREE.BufferGeometry;
   purnaKalashGeo: THREE.BufferGeometry;
+  coconutGeo: THREE.BufferGeometry;
   miniKalashGeo: THREE.BufferGeometry;
   // Shared botanical/ritual materials
   mangoLeafMat: THREE.MeshStandardMaterial;
+  coconutHuskMat: THREE.MeshStandardMaterial;
+  calyxMat: THREE.MeshStandardMaterial;
   saffronMarigoldMat: THREE.MeshStandardMaterial;
   goldMarigoldMat: THREE.MeshStandardMaterial;
   haldiPowderMat: THREE.MeshStandardMaterial;
   silkCordMat: THREE.MeshStandardMaterial;
+}
+
+function makeDetailCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
+  if (typeof document === 'undefined') {
+    const noop = () => {};
+    const fakeData = { data: new Uint8ClampedArray(w * h * 4) };
+    const fakeGrad = { addColorStop: noop };
+    const fakeCtx = {
+      fillStyle: '',
+      strokeStyle: '',
+      lineWidth: 1,
+      lineCap: 'round',
+      lineJoin: 'round',
+      globalAlpha: 1,
+      fillRect: noop,
+      strokeRect: noop,
+      clearRect: noop,
+      rect: noop,
+      clip: noop,
+      beginPath: noop,
+      arc: noop,
+      ellipse: noop,
+      moveTo: noop,
+      lineTo: noop,
+      quadraticCurveTo: noop,
+      bezierCurveTo: noop,
+      closePath: noop,
+      fill: noop,
+      stroke: noop,
+      translate: noop,
+      rotate: noop,
+      scale: noop,
+      setLineDash: noop,
+      save: noop,
+      restore: noop,
+      createLinearGradient: () => fakeGrad,
+      createRadialGradient: () => fakeGrad,
+      getImageData: () => fakeData,
+      createImageData: () => fakeData,
+      putImageData: noop,
+    } as unknown as CanvasRenderingContext2D;
+    return [{ width: w, height: h, getContext: () => fakeCtx } as unknown as HTMLCanvasElement, fakeCtx];
+  }
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  return [c, c.getContext('2d', { willReadFrequently: true })!];
+}
+
+function hashDetail2d(x: number, y: number, seed = 29): number {
+  const n = Math.sin(x * 127.1 + y * 311.7 + seed * 74.7) * 43758.5453123;
+  return n - Math.floor(n);
+}
+
+function buildDetailTex(
+  canvas: HTMLCanvasElement,
+  srgb: boolean,
+  repX = 1,
+  repY = 1,
+  clamp = false,
+): THREE.CanvasTexture {
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  tex.wrapS = clamp ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
+  tex.wrapT = clamp ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
+  tex.repeat.set(repX, repY);
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * Generates a double-sided sculpted arched mango leaf (Aamrapatra) with petiole,
+ * raised central midrib ridge, gentle lateral V-fold, organic margin wave, and 0..1 UVs.
+ */
+function createSculptedMangoLeafGeometry(): THREE.BufferGeometry {
+  const uSegs = 8;
+  const vSegs = 14;
+  const length = 0.098;
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+
+  for (let iv = 0; iv <= vSegs; iv++) {
+    const v = iv / vSegs;
+    let halfW: number;
+    if (v < 0.08) {
+      halfW = THREE.MathUtils.lerp(0.0020, 0.0036, v / 0.08);
+    } else {
+      const t = (v - 0.08) / 0.92;
+      halfW = 0.0034 * (1 - t) + 0.0215 * Math.pow(Math.sin(Math.pow(t, 0.72) * Math.PI), 0.88);
+    }
+
+    // Natural arch: lifts smoothly from Kalash neck then droops gracefully outward
+    const archY = Math.sin(v * Math.PI * 0.72) * 0.008 - Math.pow(v, 2.05) * 0.025;
+    const z = v * length;
+
+    for (let iu = 0; iu <= uSegs; iu++) {
+      const u = iu / uSegs;
+      const uNorm = (u - 0.5) * 2.0; // -1 .. +1
+      const x = uNorm * halfW;
+
+      const vFold = Math.abs(uNorm) * 0.0036 * (1 - 0.50 * v);
+      const midrib = Math.exp(-Math.pow(uNorm / 0.16, 2)) * 0.0022 * (1 - 0.65 * v);
+      const wave = Math.sin(v * Math.PI * 5.0) * 0.0010 * (uNorm * uNorm) * Math.sin(v * Math.PI);
+      const y = archY + vFold + midrib + wave;
+
+      positions.push(x, y, z);
+      uvs.push(u, v);
+    }
+  }
+
+  const stride = uSegs + 1;
+  for (let iv = 0; iv < vSegs; iv++) {
+    for (let iu = 0; iu < uSegs; iu++) {
+      const a = iv * stride + iu;
+      const b = a + 1;
+      const c = (iv + 1) * stride + iu + 1;
+      const d = (iv + 1) * stride + iu;
+      indices.push(a, c, b, a, d, c);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
+ * Generates an organic three-lobed sacred puja Coconut (Nariwal) seated cleanly
+ * inside the Purna-Kalash mouth (y: 0.465 .. 0.855) with pointed fibrous apex.
+ */
+function createSculptedCoconutGeometry(): THREE.BufferGeometry {
+  const latSegs = 28;
+  const lonSegs = 36;
+  const yBot = 0.465;
+  const yTop = 0.855;
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+
+  for (let iy = 0; iy <= latSegs; iy++) {
+    const v = iy / latSegs; // 0 = base in throat, 1 = pointed husk tip
+    const y = THREE.MathUtils.lerp(yBot, yTop, v);
+    // Asymmetric ovoid coconut profile: plump lower belly peaking around v=0.32, tapering smoothly to apex
+    const sinProfile = Math.sin(Math.pow(v, 0.78) * Math.PI);
+    const tipPinch = v > 0.76 ? 1.0 - 0.24 * Math.pow((v - 0.76) / 0.24, 1.4) : 1.0;
+    const baseR = 0.132 * Math.pow(Math.max(0, sinProfile), 0.74) * tipPinch;
+
+    for (let ix = 0; ix <= lonSegs; ix++) {
+      const u = ix / lonSegs;
+      const theta = u * Math.PI * 2;
+      // Subtle 3-ridge triangular coconut husk symmetry + organic fiber undulation
+      const lobeMask = Math.sin(v * Math.PI);
+      const triLobe = 1.0 + 0.042 * Math.cos(3.0 * theta + 0.2) * lobeMask;
+      const ridgeMicro = 1.0 + 0.012 * Math.sin(9.0 * theta + v * 3.1) * lobeMask;
+      const r = iy === 0 || iy === latSegs ? 0 : baseR * triLobe * ridgeMicro;
+
+      positions.push(Math.cos(theta) * r, y, Math.sin(theta) * r);
+      uvs.push(u, v);
+    }
+  }
+
+  const stride = lonSegs + 1;
+  for (let iy = 0; iy < latSegs; iy++) {
+    for (let ix = 0; ix < lonSegs; ix++) {
+      const a = iy * stride + ix;
+      const b = a + 1;
+      const c = (iy + 1) * stride + ix + 1;
+      const d = (iy + 1) * stride + ix;
+      indices.push(a, c, b, a, d, c);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
 }
 
 let cachedDetailsCache: TempleDetailsSharedCache | null = null;
@@ -114,23 +300,8 @@ export function getTempleDetailsSharedCache(
   ];
   const katoriGeo = weldLatheSeamNormals(new THREE.LatheGeometry(katoriPts, 20), 20);
 
-  // Pointed Mango leaf (Aamrapatra) with gentle natural arch
-  const leafShape = new THREE.Shape();
-  leafShape.moveTo(0, 0);
-  leafShape.quadraticCurveTo(0.022, 0.028, 0.009, 0.072);
-  leafShape.lineTo(0, 0.088);
-  leafShape.lineTo(-0.009, 0.072);
-  leafShape.quadraticCurveTo(-0.022, 0.028, 0, 0);
-  const mangoLeafGeo = new THREE.ExtrudeGeometry(leafShape, {
-    depth: 0.003,
-    bevelEnabled: true,
-    bevelThickness: 0.001,
-    bevelSize: 0.001,
-    bevelSegments: 1,
-    curveSegments: 8,
-  });
-  mangoLeafGeo.rotateX(Math.PI * 0.5);
-  mangoLeafGeo.computeVertexNormals();
+  // Sculpted arched & midribbed Mango leaf (Aamrapatra) with botanical UV mapping
+  const mangoLeafGeo = createSculptedMangoLeafGeometry();
 
   // Bilva (Bel Patra) obovate leaflet
   const belShape = new THREE.Shape();
@@ -198,7 +369,7 @@ export function getTempleDetailsSharedCache(
   diyoSpoutGeo.rotateX(Math.PI * 0.44);
   diyoSpoutGeo.computeVertexNormals();
 
-  // 3. Monumental 32-segment Purna-Kalash Vessel (replaces faceted 14-seg Gajur on N/E/S newels)
+  // 3. Monumental 32-segment Purna-Kalash Metallic Urn (ends cleanly at flared rim + shaded inner throat; coconut sits inside!)
   const purnaPts = [
     new THREE.Vector2(0.0, 0.0),
     new THREE.Vector2(0.195, 0.0),
@@ -210,17 +381,13 @@ export function getTempleDetailsSharedCache(
     new THREE.Vector2(0.142, 0.415),
     new THREE.Vector2(0.108, 0.465),
     new THREE.Vector2(0.168, 0.515),
-    new THREE.Vector2(0.182, 0.540),
-    new THREE.Vector2(0.148, 0.545),
-    new THREE.Vector2(0.105, 0.515),
-    new THREE.Vector2(0.125, 0.605),
-    new THREE.Vector2(0.088, 0.675),
-    new THREE.Vector2(0.104, 0.725),
-    new THREE.Vector2(0.048, 0.805),
-    new THREE.Vector2(0.022, 0.885),
-    new THREE.Vector2(0.0, 0.94),
+    new THREE.Vector2(0.184, 0.540),
+    new THREE.Vector2(0.152, 0.546),
+    new THREE.Vector2(0.104, 0.502),
+    new THREE.Vector2(0.0, 0.455),
   ];
   const purnaKalashGeo = weldLatheSeamNormals(new THREE.LatheGeometry(purnaPts, 32), 32);
+  const coconutGeo = createSculptedCoconutGeometry();
 
   // Miniature 24-segment turned Corner Pancha-Ratna Kalash Urn
   const miniPts = [
@@ -238,14 +405,200 @@ export function getTempleDetailsSharedCache(
   ];
   const miniKalashGeo = weldLatheSeamNormals(new THREE.LatheGeometry(miniPts, 24), 24);
 
-  const mangoLeafMat = getCachedMaterial(mats, 'pashupati-temple-mango-leaf-mat', () =>
+  // Botanical Veined Mango-Leaf Albedo + Bump/Roughness Textures
+  const mangoLeafAlbedo = getCachedTexture('pashupati-mango-leaf-albedo-v2', () => {
+    const w = 256;
+    const h = 512;
+    const [c, ctx] = makeDetailCanvas(w, h);
+    const grad = ctx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0.0, '#1a4c21');
+    grad.addColorStop(0.45, '#286c2c');
+    grad.addColorStop(0.85, '#3b8032');
+    grad.addColorStop(1.0, '#4d923a');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtle glossy lamina mottling
+    for (let i = 0; i < 180; i++) {
+      const rx = hashDetail2d(i, 3, 17) * w;
+      const ry = hashDetail2d(i, 11, 31) * h;
+      const rad = 8 + hashDetail2d(i, 19, 43) * 18;
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(84, 152, 58, 0.10)' : 'rgba(18, 52, 22, 0.12)';
+      ctx.beginPath();
+      ctx.arc(rx, ry, rad, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Lighter organic leaf margin rim
+    ctx.strokeStyle = 'rgba(122, 178, 72, 0.42)';
+    ctx.lineWidth = 10;
+    ctx.strokeRect(4, 4, w - 8, h - 8);
+
+    // 13 pairs of curved arcuate lateral veins branching from the central midrib
+    for (let p = 0; p < 13; p++) {
+      const t = 0.09 + (p / 13) * 0.81;
+      const yStart = (1 - t) * h; // UV v=0 at bottom of canvas
+      const yEnd = Math.max(12, yStart - 46 * (1 - t * 0.45));
+      for (const dir of [-1, 1]) {
+        // Dark vein shadow edge
+        ctx.strokeStyle = 'rgba(16, 48, 20, 0.34)';
+        ctx.lineWidth = 3.2 - t * 1.4;
+        ctx.beginPath();
+        ctx.moveTo(w * 0.5, yStart + 2);
+        ctx.quadraticCurveTo(w * 0.5 + dir * (w * 0.24), yStart - 12, w * 0.5 + dir * (w * 0.48), yEnd + 2);
+        ctx.stroke();
+
+        // Pale chartreuse lateral vein
+        ctx.strokeStyle = 'rgba(136, 194, 82, 0.72)';
+        ctx.lineWidth = 2.2 - t * 1.0;
+        ctx.beginPath();
+        ctx.moveTo(w * 0.5, yStart);
+        ctx.quadraticCurveTo(w * 0.5 + dir * (w * 0.24), yStart - 14, w * 0.5 + dir * (w * 0.48), yEnd);
+        ctx.stroke();
+      }
+    }
+
+    // Central midrib tapering smoothly from stem (bottom) to tip (top)
+    const midGrad = ctx.createLinearGradient(0, h, 0, 0);
+    midGrad.addColorStop(0.0, '#96cc62');
+    midGrad.addColorStop(0.65, '#82bb54');
+    midGrad.addColorStop(1.0, '#629c3f');
+    ctx.strokeStyle = midGrad;
+    ctx.lineWidth = 8.5;
+    ctx.beginPath();
+    ctx.moveTo(w * 0.5, h);
+    ctx.lineTo(w * 0.5, 4);
+    ctx.stroke();
+
+    return buildDetailTex(c, true, 1, 1, true);
+  });
+
+  const mangoLeafBump = getCachedTexture('pashupati-mango-leaf-bump-v2', () => {
+    const w = 256;
+    const h = 512;
+    const [c, ctx] = makeDetailCanvas(w, h);
+    ctx.fillStyle = '#686868';
+    ctx.fillRect(0, 0, w, h);
+    for (let p = 0; p < 13; p++) {
+      const t = 0.09 + (p / 13) * 0.81;
+      const yStart = (1 - t) * h;
+      const yEnd = Math.max(12, yStart - 46 * (1 - t * 0.45));
+      for (const dir of [-1, 1]) {
+        ctx.strokeStyle = '#b4b4b4';
+        ctx.lineWidth = 2.6 - t * 1.0;
+        ctx.beginPath();
+        ctx.moveTo(w * 0.5, yStart);
+        ctx.quadraticCurveTo(w * 0.5 + dir * (w * 0.24), yStart - 14, w * 0.5 + dir * (w * 0.48), yEnd);
+        ctx.stroke();
+      }
+    }
+    ctx.strokeStyle = '#ececec';
+    ctx.lineWidth = 8.0;
+    ctx.beginPath();
+    ctx.moveTo(w * 0.5, h);
+    ctx.lineTo(w * 0.5, 4);
+    ctx.stroke();
+    return buildDetailTex(c, false, 1, 1, true);
+  });
+
+  const mangoLeafMat = getCachedMaterial(mats, 'pashupati-temple-mango-leaf-mat-v2', () =>
     new THREE.MeshStandardMaterial({
-      color: 0x225d29,
-      roughness: 0.54,
-      metalness: 0.04,
+      color: 0xffffff,
+      map: mangoLeafAlbedo,
+      bumpMap: mangoLeafBump,
+      bumpScale: 0.008,
+      roughnessMap: mangoLeafBump,
+      roughness: 0.48,
+      metalness: 0.02,
       side: THREE.DoubleSide,
     }),
   );
+
+  // Fibrous Sacred Coconut (Nariwal) Husk Albedo + Bump/Roughness Textures
+  const coconutAlbedo = getCachedTexture('pashupati-coconut-husk-albedo-v2', () => {
+    const w = 256;
+    const h = 256;
+    const [c, ctx] = makeDetailCanvas(w, h);
+    const baseGrad = ctx.createLinearGradient(0, h, 0, 0);
+    baseGrad.addColorStop(0.0, '#422614');
+    baseGrad.addColorStop(0.42, '#5a361d');
+    baseGrad.addColorStop(0.78, '#4c2c17');
+    baseGrad.addColorStop(1.0, '#361d0d');
+    ctx.fillStyle = baseGrad;
+    ctx.fillRect(0, 0, w, h);
+
+    // Rich vertical & slightly braided coconut coir fiber striations
+    for (let i = 0; i < 620; i++) {
+      const fx = hashDetail2d(i, 7, 53) * w;
+      const fy = hashDetail2d(i, 17, 71) * h;
+      const flen = 18 + hashDetail2d(i, 23, 89) * 52;
+      const sway = (hashDetail2d(i, 31, 97) - 0.5) * 8;
+      const tone = hashDetail2d(i, 41, 103);
+      ctx.strokeStyle =
+        tone > 0.62
+          ? 'rgba(138, 92, 54, 0.36)'
+          : tone > 0.28
+            ? 'rgba(78, 46, 25, 0.42)'
+            : 'rgba(34, 17, 8, 0.48)';
+      ctx.lineWidth = 0.8 + hashDetail2d(i, 47, 113) * 1.4;
+      ctx.beginPath();
+      ctx.moveTo(fx, fy);
+      ctx.quadraticCurveTo(fx + sway, fy - flen * 0.5, fx + sway * 0.4, fy - flen);
+      ctx.stroke();
+    }
+
+    // Subtle dark fibrous tuft shading near pointed apex (top of canvas)
+    const apexShade = ctx.createLinearGradient(0, 0, 0, h * 0.24);
+    apexShade.addColorStop(0, 'rgba(32, 16, 8, 0.58)');
+    apexShade.addColorStop(1, 'rgba(32, 16, 8, 0.0)');
+    ctx.fillStyle = apexShade;
+    ctx.fillRect(0, 0, w, h * 0.24);
+
+    return buildDetailTex(c, true, 2, 1, false);
+  });
+
+  const coconutBump = getCachedTexture('pashupati-coconut-husk-bump-v2', () => {
+    const w = 256;
+    const h = 256;
+    const [c, ctx] = makeDetailCanvas(w, h);
+    ctx.fillStyle = '#707070';
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 680; i++) {
+      const fx = hashDetail2d(i, 7, 53) * w;
+      const fy = hashDetail2d(i, 17, 71) * h;
+      const flen = 18 + hashDetail2d(i, 23, 89) * 52;
+      const sway = (hashDetail2d(i, 31, 97) - 0.5) * 8;
+      const bright = hashDetail2d(i, 59, 131) > 0.45 ? '#c6c6c6' : '#303030';
+      ctx.strokeStyle = bright;
+      ctx.lineWidth = 1.0 + hashDetail2d(i, 47, 113) * 1.5;
+      ctx.beginPath();
+      ctx.moveTo(fx, fy);
+      ctx.quadraticCurveTo(fx + sway, fy - flen * 0.5, fx + sway * 0.4, fy - flen);
+      ctx.stroke();
+    }
+    return buildDetailTex(c, false, 2, 1, false);
+  });
+
+  const coconutHuskMat = getCachedMaterial(mats, 'pashupati-coconut-husk-mat-v2', () =>
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: coconutAlbedo,
+      bumpMap: coconutBump,
+      bumpScale: 0.022,
+      roughnessMap: coconutBump,
+      roughness: 0.92,
+      metalness: 0.0,
+    }),
+  );
+
+  const calyxMat = getCachedMaterial(mats, 'pashupati-temple-calyx-mat', () =>
+    new THREE.MeshStandardMaterial({
+      color: 0x26632c,
+      roughness: 0.72,
+      metalness: 0.02,
+    }),
+  );
+
   const saffronMarigoldMat = getCachedMaterial(mats, 'pashupati-temple-saffron-marigold-mat', () =>
     new THREE.MeshStandardMaterial({
       color: 0xea640d,
@@ -289,8 +642,11 @@ export function getTempleDetailsSharedCache(
     diyoHandleGeo,
     diyoSpoutGeo,
     purnaKalashGeo,
+    coconutGeo,
     miniKalashGeo,
     mangoLeafMat,
+    coconutHuskMat,
+    calyxMat,
     saffronMarigoldMat,
     goldMarigoldMat,
     haldiPowderMat,
@@ -330,10 +686,10 @@ export function buildDetailedStairwayPujaThali(
   for (let l = 0; l < 5; l++) {
     const la = (l / 5) * Math.PI * 2 + 0.35;
     const leaf = new THREE.Mesh(dc.mangoLeafGeo, dc.mangoLeafMat);
-    leaf.position.set(Math.cos(la) * 0.045, 0.012, Math.sin(la) * 0.045);
+    leaf.position.set(Math.cos(la) * 0.045, 0.015, Math.sin(la) * 0.045);
     leaf.rotation.order = 'YXZ';
     leaf.rotation.y = -la + Math.PI * 0.5;
-    leaf.rotation.x = -0.09;
+    leaf.rotation.x = -0.22;
     leaf.scale.setScalar(0.95);
     grp.add(leaf);
   }
@@ -372,7 +728,7 @@ export function buildDetailedStairwayPujaThali(
   ];
   for (let i = 0; i < blossomLayout.length; i++) {
     const [fx, fz, fy, sc, isSaffron] = blossomLayout[i];
-    const calyx = new THREE.Mesh(dc.calyxGeo, dc.mangoLeafMat);
+    const calyx = new THREE.Mesh(dc.calyxGeo, dc.calyxMat);
     calyx.position.set(fx, fy - 0.011, fz);
     calyx.scale.setScalar(sc);
     const bloom = new THREE.Mesh(
@@ -877,11 +1233,17 @@ export function buildPurnaKalashPanchaRatna(
     grp.add(petal);
   }
 
-  // 3. Smooth 32-Segment Welded Repoussé Purna-Kalash Urn + Belly Pearl Band + Mango Leaf Neck Crown
+  // 3. Smooth 32-Segment Welded Repoussé Purna-Kalash Urn + Belly Pearl Band + Sacred Coconut + Mango Leaf Crown
   const kalashY = 0.130;
   const kalash = new THREE.Mesh(dc.purnaKalashGeo, gold);
   kalash.position.y = kalashY;
   kalash.castShadow = true;
+
+  const coconut = new THREE.Mesh(dc.coconutGeo, dc.coconutHuskMat);
+  coconut.name = 'PurnaKalashCoconut';
+  coconut.position.y = kalashY;
+  coconut.castShadow = true;
+  coconut.receiveShadow = true;
 
   const bellyBand = new THREE.Mesh(new THREE.TorusGeometry(0.254, 0.015, 8, 28), bronze);
   bellyBand.rotation.x = Math.PI * 0.5;
@@ -895,18 +1257,19 @@ export function buildPurnaKalashPanchaRatna(
     grp.add(pearl);
   }
 
-  // Ring of 8 emerald mango leaves emerging cleanly over the Kalash neck rim
+  // Ring of 8 veined arched mango leaves emerging cleanly over the Kalash neck rim around the coconut
   for (let m = 0; m < 8; m++) {
     const ma = (m / 8) * Math.PI * 2;
     const leaf = new THREE.Mesh(dc.mangoLeafGeo, dc.mangoLeafMat);
-    leaf.scale.set(1.25, 1.25, 1.25);
-    leaf.position.set(Math.cos(ma) * 0.145, kalashY + 0.542, Math.sin(ma) * 0.145);
+    leaf.name = 'PurnaKalashMangoLeaf';
+    leaf.scale.setScalar(1.38);
+    leaf.position.set(Math.cos(ma) * 0.128, kalashY + 0.546, Math.sin(ma) * 0.128);
     leaf.rotation.order = 'YXZ';
     leaf.rotation.y = -ma + Math.PI * 0.5;
-    leaf.rotation.x = 0.36;
+    leaf.rotation.x = 0.08;
     grp.add(leaf);
   }
-  grp.add(kalash, bellyBand);
+  grp.add(kalash, coconut, bellyBand);
 
   // 4. Four Corner Pancha-Ratna Mini-Kalash Finials with Lotus Bases & Silk Tassels
   for (const cx of [-0.238, 0.238]) {
@@ -943,7 +1306,7 @@ export function buildPurnaKalashPanchaRatna(
     for (let b = 0; b < blossomCount; b++) {
       const t = (b + 0.5) / blossomCount;
       const pt = ng.garlandCurve.getPointAt(t);
-      const calyx = new THREE.Mesh(dc.calyxGeo, dc.mangoLeafMat);
+      const calyx = new THREE.Mesh(dc.calyxGeo, dc.calyxMat);
       calyx.position.set(pt.x, pt.y - 0.006, 0.242 + pt.z - 0.006);
       calyx.rotation.x = -Math.PI * 0.35;
       calyx.scale.setScalar(0.92);
@@ -964,7 +1327,7 @@ export function buildPurnaKalashPanchaRatna(
         accentLeaf.position.set(pt.x, pt.y - 0.012, 0.242 + pt.z + 0.012);
         accentLeaf.rotation.order = 'YXZ';
         accentLeaf.rotation.y = (b - 4) * 0.22;
-        accentLeaf.rotation.x = 0.42;
+        accentLeaf.rotation.x = 0.22;
         garlandFace.add(accentLeaf);
       }
     }
@@ -2612,19 +2975,40 @@ function evalDvarapalaDhotiSurface(v: number, theta: number, extraOut = 0): THRE
 
 /**
  * Generates a high-resolution classical Newari/Malla carved cast-gold Dvarapala head
- * with deeply sculpted eye sockets, carved almond eyelids (zero protruding eyeballs!),
- * noble arched brow ridges, aquiline nose with nostrils & philtrum, and carved bow lips.
+ * with smooth C1 cheek/jaw contours (zero horizontal fold creases), broad serene
+ * arched brows, lotus-petal meditative eyelids, crisp aquiline nose, and full sculpted lips.
  */
 function createCarvedDvarapalaHeadGeo(): THREE.BufferGeometry {
-  const latSegs = 56;
-  const lonSegs = 64;
+  const latSegs = 72;
+  const lonSegs = 80;
   const positions: number[] = [];
   const uvs: number[] = [];
   const indices: number[] = [];
 
+  const smoothstep = (e0: number, e1: number, x: number): number => {
+    const t = THREE.MathUtils.clamp((x - e0) / (e1 - e0), 0, 1);
+    return t * t * (3 - 2 * t);
+  };
+
   for (let iy = 0; iy <= latSegs; iy++) {
     const v = iy / latSegs; // 0 = neck base, 1 = crown top
     const y = -0.172 + v * 0.342; // [-0.172 .. +0.170]
+
+    // C1-smooth neck-to-jaw-to-cranium profile (no piecewise corner creases across cheeks!)
+    const nt = THREE.MathUtils.clamp(v / 0.18, 0, 1);
+    const trivali = Math.sin(nt * Math.PI * 2.0) * 0.0014 * (1 - smoothstep(0.10, 0.18, v));
+    const neckRx = THREE.MathUtils.lerp(0.068, 0.080, nt) + trivali;
+    const neckRz = THREE.MathUtils.lerp(0.066, 0.082, nt) + trivali;
+
+    const hv = THREE.MathUtils.clamp((v - 0.13) / 0.87, 0, 1);
+    const oval = Math.sin(Math.pow(hv, 0.80) * Math.PI);
+    const jawTaper = 0.78 + 0.22 * smoothstep(0.04, 0.52, hv);
+    const headRx = 0.123 * Math.pow(Math.max(0.0, oval), 0.72) * jawTaper + 0.005 * (1 - hv);
+    const headRz = 0.132 * Math.pow(Math.max(0.0, oval), 0.72) * jawTaper + 0.005 * (1 - hv);
+
+    const headBlend = smoothstep(0.11, 0.22, v);
+    const rx = THREE.MathUtils.lerp(neckRx, headRx, headBlend);
+    const rz = THREE.MathUtils.lerp(neckRz, headRz, headBlend);
 
     for (let ix = 0; ix <= lonSegs; ix++) {
       const u = ix / lonSegs;
@@ -2632,103 +3016,92 @@ function createCarvedDvarapalaHeadGeo(): THREE.BufferGeometry {
       const sinT = Math.sin(theta);
       const cosT = Math.cos(theta);
 
-      let rx: number;
-      let rz: number;
-      if (v < 0.16) {
-        const nt = v / 0.16;
-        const trivali = Math.sin(nt * Math.PI * 3.0) * 0.0022;
-        rx = THREE.MathUtils.lerp(0.068, 0.080, nt) + trivali;
-        rz = THREE.MathUtils.lerp(0.066, 0.082, nt) + trivali;
-      } else {
-        const hv = (v - 0.16) / 0.84;
-        const oval = Math.sin(Math.pow(hv, 0.76) * Math.PI);
-        const jawTaper = hv < 0.36 ? THREE.MathUtils.lerp(0.58, 0.97, hv / 0.36) : 1.0;
-        rx = 0.128 * Math.pow(Math.max(0.0, oval), 0.72) * jawTaper + 0.008 * (1 - hv);
-        rz = 0.136 * Math.pow(Math.max(0.0, oval), 0.72) * jawTaper + 0.008 * (1 - hv);
-      }
-
       let x = sinT * rx;
       let z = cosT * rz;
 
-      // Deeply carved facial relief on front hemisphere (no protruding separate eyeballs!)
-      if (cosT > 0.05 && v >= 0.15 && v <= 0.90) {
+      // Smooth classical Newari facial relief on front hemisphere (well-resolved relative to dv = 0.0139)
+      if (cosT > 0.04 && v >= 0.15 && v <= 0.90) {
         const frontMask = Math.pow(Math.max(0, cosT), 1.32);
+        const vMask = smoothstep(0.16, 0.22, v) * (1 - smoothstep(0.84, 0.91, v));
         const xAbs = Math.abs(sinT);
 
-        // Defined chin & jawline + mentolabial groove below lower lip
-        const chinWeight = Math.exp(-Math.pow((v - 0.232) / 0.055, 2)) * Math.exp(-Math.pow(xAbs / 0.25, 2));
-        const chinCleft = Math.exp(-Math.pow((v - 0.282) / 0.016, 2)) * Math.exp(-Math.pow(xAbs / 0.16, 2));
-        z += chinWeight * 0.024 * frontMask - chinCleft * 0.0075;
-
-        // Sculpted malar cheekbones
+        // Soft full malar cheeks (no sharp crease!)
         const cheekWeight =
-          Math.exp(-Math.pow((v - 0.450) / 0.095, 2)) *
-          Math.exp(-Math.pow((xAbs - 0.41) / 0.21, 2));
-        z += cheekWeight * 0.019;
-        x += Math.sign(sinT) * cheekWeight * 0.005;
+          Math.exp(-Math.pow((v - 0.470) / 0.092, 2)) *
+          Math.exp(-Math.pow((xAbs - 0.37) / 0.22, 2));
+        z += cheekWeight * 0.011 * vMask;
+        x += Math.sign(sinT) * cheekWeight * 0.003 * vMask;
 
-        // Deeply carved orbital eye socket hollows
+        // Gentle orbital plane & serene lotus-petal (Padmapalasha) sculpted eyelids
         const socketWeight =
-          Math.exp(-Math.pow((v - 0.568) / 0.050, 2)) *
-          Math.exp(-Math.pow((xAbs - 0.30) / 0.135, 2));
-        z -= socketWeight * 0.018;
+          Math.exp(-Math.pow((v - 0.562) / 0.056, 2)) *
+          Math.exp(-Math.pow((xAbs - 0.28) / 0.15, 2));
+        z -= socketWeight * 0.0095;
 
-        // Carved serene almond eyelids (Padmapalasha eyes) + engraved lid slit + carved iris relief
+        const eyeNormX = (xAbs - 0.28) / 0.11;
+        const eyeArch = Math.max(0, 1 - eyeNormX * eyeNormX);
         const upperLid =
-          Math.exp(-Math.pow((v - 0.574) / 0.014, 2)) *
-          Math.exp(-Math.pow((xAbs - 0.30) / 0.098, 2));
-        const eyeAperture =
-          Math.exp(-Math.pow((v - 0.556) / 0.012, 2)) *
-          Math.exp(-Math.pow((xAbs - 0.30) / 0.088, 2));
+          Math.exp(-Math.pow((v - (0.562 + 0.008 * eyeArch)) / 0.018, 2)) *
+          Math.exp(-Math.pow((xAbs - 0.28) / 0.102, 2));
+        const eyeDome =
+          Math.exp(-Math.pow((v - 0.553) / 0.020, 2)) *
+          Math.exp(-Math.pow((xAbs - 0.28) / 0.095, 2));
         const lowerLid =
-          Math.exp(-Math.pow((v - 0.536) / 0.011, 2)) *
-          Math.exp(-Math.pow((xAbs - 0.30) / 0.088, 2));
-        const lidSlit =
-          Math.exp(-Math.pow((v - 0.546) / 0.0055, 2)) *
-          Math.exp(-Math.pow((xAbs - 0.30) / 0.092, 2));
-        // Subtle carved gold cornea/iris ring inside aperture (flush metal relief, not white sphere!)
-        const carvedIris =
-          Math.exp(-Math.pow((v - 0.556) / 0.009, 2)) *
-          Math.exp(-Math.pow((xAbs - 0.30) / 0.032, 2));
-        z += upperLid * 0.0165 + eyeAperture * 0.0085 + lowerLid * 0.0115 - lidSlit * 0.0075 + carvedIris * 0.0045;
+          Math.exp(-Math.pow((v - 0.530) / 0.018, 2)) *
+          Math.exp(-Math.pow((xAbs - 0.28) / 0.092, 2));
+        const lidParting =
+          Math.exp(-Math.pow((v - (0.546 + 0.002 * eyeArch)) / 0.011, 2)) *
+          Math.exp(-Math.pow((xAbs - 0.28) / 0.092, 2));
+        z += upperLid * 0.010 + eyeDome * 0.008 + lowerLid * 0.0065 - lidParting * 0.0042;
 
-        // Noble arched Newari guardian brow ridge
-        const browY = 0.634 - 0.024 * Math.pow((xAbs - 0.28) / 0.24, 2);
+        // Noble arched Newari brow ridge flowing cleanly into the nasal bridge
+        const browY = 0.630 - 0.018 * Math.pow((xAbs - 0.26) / 0.24, 2);
         const browWeight =
-          Math.exp(-Math.pow((v - browY) / 0.015, 2)) *
-          Math.exp(-Math.pow((xAbs - 0.285) / 0.22, 2));
-        z += browWeight * 0.017;
+          Math.exp(-Math.pow((v - browY) / 0.020, 2)) *
+          Math.exp(-Math.pow((xAbs - 0.265) / 0.21, 2));
+        z += browWeight * 0.011;
 
-        // Crisp straight nasal bridge, rounded tip, nostril wings & philtrum
-        const noseBridge =
-          v >= 0.425 && v <= 0.640
-            ? Math.sin(((v - 0.425) / 0.215) * Math.PI * 0.85) * Math.exp(-Math.pow(xAbs / 0.072, 2))
-            : 0;
+        // Classical straight aquiline nasal bridge, rounded tip, nostril wings & soft philtrum
+        const bridgeMask = smoothstep(0.415, 0.468, v) * (1 - smoothstep(0.590, 0.642, v));
+        const noseBridge = bridgeMask * Math.exp(-Math.pow(xAbs / 0.078, 2));
         const noseTip =
-          Math.exp(-Math.pow((v - 0.438) / 0.030, 2)) * Math.exp(-Math.pow(xAbs / 0.090, 2));
+          Math.exp(-Math.pow((v - 0.442) / 0.032, 2)) * Math.exp(-Math.pow(xAbs / 0.088, 2));
         const nostrilFlare =
-          Math.exp(-Math.pow((v - 0.426) / 0.020, 2)) *
-          Math.exp(-Math.pow((xAbs - 0.114) / 0.048, 2));
+          Math.exp(-Math.pow((v - 0.432) / 0.022, 2)) *
+          Math.exp(-Math.pow((xAbs - 0.104) / 0.052, 2));
         const philtrum =
-          Math.exp(-Math.pow((v - 0.390) / 0.017, 2)) * Math.exp(-Math.pow(xAbs / 0.036, 2));
-        z += noseBridge * 0.027 + noseTip * 0.025 + nostrilFlare * 0.0125 - philtrum * 0.006;
+          Math.exp(-Math.pow((v - 0.394) / 0.020, 2)) * Math.exp(-Math.pow(xAbs / 0.042, 2));
+        z += noseBridge * 0.022 + noseTip * 0.023 + nostrilFlare * 0.0105 - philtrum * 0.0035;
 
-        // Sculpted cupid's bow upper lip, crisp smile parting crease & plump lower lip
-        const bowArch = 0.006 * Math.cos((xAbs / 0.14) * Math.PI);
+        // Full sculpted mouth mound, cupid's bow upper lip, serene parting line, rounded lower lip & chin
+        const mouthMound =
+          Math.exp(-Math.pow((v - 0.338) / 0.052, 2)) * Math.exp(-Math.pow(xAbs / 0.195, 2));
+        const bowArch = 0.004 * Math.cos(Math.min(1, xAbs / 0.12) * Math.PI);
         const upperLip =
-          Math.exp(-Math.pow((v - (0.358 + bowArch * 0.5)) / 0.015, 2)) *
-          Math.exp(-Math.pow(xAbs / 0.175, 2));
-        const smileCornerLift = 0.005 * Math.pow(Math.min(1, xAbs / 0.16), 2);
+          Math.exp(-Math.pow((v - (0.358 + bowArch * 0.5)) / 0.020, 2)) *
+          Math.exp(-Math.pow(xAbs / 0.145, 2));
+        const smileLift = 0.004 * Math.pow(Math.min(1, xAbs / 0.15), 2);
         const lipCrease =
-          Math.exp(-Math.pow((v - (0.338 + smileCornerLift)) / 0.0065, 2)) *
-          Math.exp(-Math.pow(xAbs / 0.162, 2));
+          Math.exp(-Math.pow((v - (0.338 + smileLift)) / 0.011, 2)) *
+          Math.exp(-Math.pow(xAbs / 0.140, 2));
         const lowerLip =
-          Math.exp(-Math.pow((v - 0.312) / 0.016, 2)) * Math.exp(-Math.pow(xAbs / 0.145, 2));
-        z += upperLip * 0.017 - lipCrease * 0.0125 + lowerLip * 0.0175;
+          Math.exp(-Math.pow((v - 0.314) / 0.021, 2)) * Math.exp(-Math.pow(xAbs / 0.122, 2));
+        const chinCleft =
+          Math.exp(-Math.pow((v - 0.282) / 0.020, 2)) * Math.exp(-Math.pow(xAbs / 0.145, 2));
+        const chinWeight =
+          Math.exp(-Math.pow((v - 0.236) / 0.048, 2)) * Math.exp(-Math.pow(xAbs / 0.21, 2));
+        z +=
+          (mouthMound * 0.0095 +
+            upperLip * 0.0115 -
+            lipCrease * 0.0068 +
+            lowerLip * 0.0125 -
+            chinCleft * 0.0055 +
+            chinWeight * 0.0175) *
+          vMask;
 
-        // Gentle forehead plane
-        const foreheadWeight = Math.exp(-Math.pow((v - 0.742) / 0.105, 2)) * frontMask;
-        z += foreheadWeight * 0.011;
+        // Smooth forehead plane
+        const foreheadWeight = Math.exp(-Math.pow((v - 0.722) / 0.11, 2)) * frontMask;
+        z += foreheadWeight * 0.009;
       }
 
       if (iy === latSegs) {

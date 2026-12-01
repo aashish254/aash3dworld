@@ -264,8 +264,9 @@ export function buildPashupatinathMainPagoda(
     // Stone base molding & Dachi-Appa brick piers strictly between silver jambs (2.21) and corner pilasters (6.85)
     const jambOuterX = c.sanctumDoorHalf + 0.46; // 2.21m
     const cornerInnerX = wallMidR - 0.49; // 6.85m (meets cornerPost inner face cleanly)
-    const pierSpan = cornerInnerX - jambOuterX - 0.004; // 4.636m (strictly clear of cornerPost & perp band)
-    const pierCenterU = jambOuterX + 0.002 + pierSpan * 0.5; // 4.53m
+    const pierSpan = cornerInnerX - jambOuterX - 0.008; // 4.632m (strictly clear of cornerPost & jambs)
+    const pierCenterU = jambOuterX + 0.004 + pierSpan * 0.5; // 4.53m
+    const wallTopCut = wallH - 0.30; // 6.95m (stops 2cm below cornerCap bottom so top faces never overlap)
 
     for (const sx of [-1, 1]) {
       const brickBaseBand = new THREE.Mesh(
@@ -276,10 +277,10 @@ export function buildPashupatinathMainPagoda(
       face.add(brickBaseBand);
 
       const pier = new THREE.Mesh(
-        new THREE.BoxGeometry(pierSpan, wallH - 0.34, c.sanctumWallThick),
+        new THREE.BoxGeometry(pierSpan, wallTopCut - 0.34, c.sanctumWallThick),
         mats.dachiAppaBrickMat,
       );
-      pier.position.set(sx * pierCenterU, wallBaseY + 0.34 + (wallH - 0.34) * 0.5, wallMidR);
+      pier.position.set(sx * pierCenterU, wallBaseY + 0.34 + (wallTopCut - 0.34) * 0.5, wallMidR);
       pier.castShadow = true;
       pier.receiveShadow = true;
       face.add(pier);
@@ -289,18 +290,18 @@ export function buildPashupatinathMainPagoda(
       ankhiWin.position.set(sx * 5.75, wallBaseY + 2.88, wallSideHalf + 0.02);
       face.add(ankhiWin);
 
-      // Recessed Gwakhap Wall Niche with Turned Brass Diyo Lamp
+      // Recessed Gwakhap Wall Niche with Turned Brass Diyo Lamp (clear of window & Dvarapala)
       const diyoNiche = buildGwakhapDiyoNiche(mats, diyoFlameMat);
-      diyoNiche.position.set(sx * 4.58, wallBaseY + 1.55, wallSideHalf + 0.02);
+      diyoNiche.position.set(sx * 4.22, wallBaseY + 1.55, wallSideHalf + 0.02);
       face.add(diyoNiche);
     }
 
-    // One carved Sal-wood square corner pilaster per corner (prevents duplicate overlapping corner boxes across sides!)
+    // One carved Sal-wood square corner pilaster per corner (stops cleanly beneath cornerCap)
     const cornerPost = new THREE.Mesh(
-      new THREE.BoxGeometry(0.98, wallH, 0.98),
+      new THREE.BoxGeometry(0.98, wallTopCut, 0.98),
       mats.carvedSalWoodMat,
     );
-    cornerPost.position.set(wallMidR, wallBaseY + wallH * 0.5, wallMidR);
+    cornerPost.position.set(wallMidR, wallBaseY + wallTopCut * 0.5, wallMidR);
     const cornerCap = new THREE.Mesh(
       new THREE.BoxGeometry(1.14, 0.28, 1.14),
       mats.carvedSalWoodMat,
@@ -308,28 +309,47 @@ export function buildPashupatinathMainPagoda(
     cornerCap.position.set(wallMidR, wallBaseY + wallH - 0.14, wallMidR);
     face.add(cornerPost, cornerCap);
 
-    // Upper Dachi Appa masonry header spanning full portal + jambs ([-2.208..+2.208]) cleanly above silver lintel
+    // Upper Dachi Appa masonry header spanning full portal + jambs ([-2.206..+2.206]) cleanly above silver lintel
     const lintelTopY = 4.18;
-    const headerBottomY = lintelTopY + 0.002;
-    const headerH = wallH - headerBottomY;
+    const headerBottomY = lintelTopY + 0.004;
+    const headerH = wallTopCut - headerBottomY;
     const header = new THREE.Mesh(
-      new THREE.BoxGeometry(jambOuterX * 2 - 0.004, headerH, c.sanctumWallThick),
+      new THREE.BoxGeometry(jambOuterX * 2 - 0.008, headerH, c.sanctumWallThick),
       mats.dachiAppaSootMat,
     );
     header.position.set(0, wallBaseY + headerBottomY + headerH * 0.5, wallMidR);
     header.castShadow = true;
     face.add(header);
 
-    // Multi-level horizontal carved Sal-wood cornices (mitered non-overlapping lengths across perpendicular faces)
+    // Horizontal carved Sal-wood cornices:
+    // Lower band (wallBaseY + 4.32) is cleanly interrupted around each Ankhi Jhya golden torana ([±4.92 .. ±6.58])
     const corniceLen = side % 2 === 0 ? wallSideHalf * 2 + 0.54 : wallSideHalf * 2 - 0.15;
-    for (const cy of [wallBaseY + 4.32, wallBaseY + 6.95]) {
-      const cornice = new THREE.Mesh(
-        new THREE.BoxGeometry(corniceLen, 0.26, 0.34),
-        mats.carvedSalWoodMat,
-      );
-      cornice.position.set(0, cy, wallSideHalf + 0.10);
-      face.add(cornice);
+    const halfCornice = corniceLen * 0.5;
+    const lowerCorniceCenter = new THREE.Mesh(
+      new THREE.BoxGeometry(9.84, 0.26, 0.34),
+      mats.carvedSalWoodMat,
+    );
+    lowerCorniceCenter.position.set(0, wallBaseY + 4.32, wallSideHalf + 0.10);
+    face.add(lowerCorniceCenter);
+
+    const outerCorniceSpan = halfCornice - 6.58;
+    if (outerCorniceSpan > 0.05) {
+      for (const sx of [-1, 1]) {
+        const lowerCorniceOuter = new THREE.Mesh(
+          new THREE.BoxGeometry(outerCorniceSpan, 0.26, 0.34),
+          mats.carvedSalWoodMat,
+        );
+        lowerCorniceOuter.position.set(sx * (6.58 + outerCorniceSpan * 0.5), wallBaseY + 4.32, wallSideHalf + 0.10);
+        face.add(lowerCorniceOuter);
+      }
     }
+
+    const upperCornice = new THREE.Mesh(
+      new THREE.BoxGeometry(corniceLen, 0.26, 0.34),
+      mats.carvedSalWoodMat,
+    );
+    upperCornice.position.set(0, wallBaseY + 6.95, wallSideHalf + 0.10);
+    face.add(upperCornice);
     // Carved wooden lotus dentils along upper cornice (clear of corner pilasters)
     for (let d = -11; d <= 11; d++) {
       const dentil = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 0.22), mats.carvedSalWoodMat);
@@ -341,7 +361,7 @@ export function buildPashupatinathMainPagoda(
     const jambH = 3.82;
     const lintelH = 0.36; // spans [3.82 .. 4.18], 1cm clear reveal below cornice bottom at 4.19
     const silverPortalTop = new THREE.Mesh(
-      new THREE.BoxGeometry(doorW + 0.96, lintelH, c.sanctumWallThick + 0.24),
+      new THREE.BoxGeometry(doorW + 0.92, lintelH, c.sanctumWallThick + 0.24),
       mats.castSilverSculptureMat,
     );
     silverPortalTop.position.set(0, wallBaseY + jambH + lintelH * 0.5, wallMidR);
@@ -362,17 +382,17 @@ export function buildPashupatinathMainPagoda(
       jamb.position.set(sx * (c.sanctumDoorHalf + 0.23), wallBaseY + jambH * 0.5, wallMidR);
       face.add(jamb);
 
-      // Carved silver jamb base plinth & lotus capital block (outside walkable |u| <= 1.75)
+      // Carved silver jamb base plinth & lotus capital block (clear of brick pier & jamb edges)
       const jambPlinth = new THREE.Mesh(
-        new THREE.BoxGeometry(0.50, 0.26, 0.10),
+        new THREE.BoxGeometry(0.44, 0.26, 0.08),
         mats.castSilverSculptureMat,
       );
-      jambPlinth.position.set(sx * (c.sanctumDoorHalf + 0.23), wallBaseY + 0.13, wallSideHalf + 0.13);
+      jambPlinth.position.set(sx * (c.sanctumDoorHalf + 0.23), wallBaseY + 0.13, wallSideHalf + 0.14);
       const jambCapital = new THREE.Mesh(
-        new THREE.BoxGeometry(0.50, 0.22, 0.10),
+        new THREE.BoxGeometry(0.44, 0.22, 0.08),
         mats.castSilverSculptureMat,
       );
-      jambCapital.position.set(sx * (c.sanctumDoorHalf + 0.23), wallBaseY + jambH - 0.11, wallSideHalf + 0.13);
+      jambCapital.position.set(sx * (c.sanctumDoorHalf + 0.23), wallBaseY + jambH - 0.11, wallSideHalf + 0.14);
       face.add(jambPlinth, jambCapital);
 
       // Inner gilded pilaster molding strip (outside walkable |u| <= 1.75)
@@ -428,7 +448,7 @@ export function buildPashupatinathMainPagoda(
         new THREE.BoxGeometry(0.065, innerPanelH - 0.006, 0.032),
         mats.castSilverSculptureMat,
       );
-      centerMullion.position.z = 0.049;
+      centerMullion.position.z = 0.052;
       leafGroup.add(centerMullion);
 
       for (const ry of [-innerPanelH / 6, innerPanelH / 6]) {
@@ -437,7 +457,7 @@ export function buildPashupatinathMainPagoda(
             new THREE.BoxGeometry(innerPanelW * 0.5 - 0.042, 0.065, 0.028),
             mats.castSilverSculptureMat,
           );
-          crossRail.position.set(cx, ry, 0.047);
+          crossRail.position.set(cx, ry, 0.050);
           leafGroup.add(crossRail);
         }
       }
