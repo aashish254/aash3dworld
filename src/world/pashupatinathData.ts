@@ -264,12 +264,12 @@ export function getPashupatinathSurfaceY(x: number, z: number): number | null {
   const ax = Math.abs(lx);
   const az = Math.abs(lz);
 
-  // Cardinal Stairways (width 4.6m -> |u| <= 2.3, climbing from 12.8m to 10.2m)
-  const inNSStair = ax <= 2.35 && az >= 10.2 && az <= 13.0;
-  const inEWStair = az <= 2.35 && ax >= 10.2 && ax <= 13.0;
+  // Cardinal Stairways (width 4.6m -> |u| <= 2.35, climbing smoothly from 13.05m to 10.2m)
+  const inNSStair = ax <= 2.35 && az >= 10.0 && az <= 13.1;
+  const inEWStair = az <= 2.35 && ax >= 10.0 && ax <= 13.1;
   if (inNSStair || inEWStair) {
     const dist = inNSStair ? az : ax;
-    const t = Math.max(0, Math.min(1, (13.0 - dist) / (13.0 - 10.2)));
+    const t = Math.max(0, Math.min(1, (13.05 - dist) / (13.05 - c.plinthDeckHalf)));
     return c.courtyardY + t * (c.plinthDeckY - c.courtyardY);
   }
 
@@ -413,8 +413,8 @@ export function isPashupatinathWalkable(x: number, z: number): boolean {
 
   // Stairway cheek walls (flanking each 4.6m stairway at |u| in [2.35..3.15])
   if (
-    (ax >= 2.35 && ax <= 3.15 && az >= 10.2 && az <= 13.0) ||
-    (az >= 2.35 && az <= 3.15 && ax >= 10.2 && ax <= 13.0)
+    (ax >= 2.35 && ax <= 3.15 && az >= 10.0 && az <= 13.1) ||
+    (az >= 2.35 && az <= 3.15 && ax >= 10.0 && ax <= 13.1)
   ) {
     return false;
   }
@@ -422,8 +422,8 @@ export function isPashupatinathWalkable(x: number, z: number): boolean {
   // Plinth outer sheer drop (prevent climbing sheer 1.8m plinth walls outside the 4 stairways)
   if (ax <= c.plinthOuterHalf + 0.35 && az <= c.plinthOuterHalf + 0.35) {
     const onStairCorridor =
-      (ax <= 2.35 && az >= 10.2) || (az <= 2.35 && ax >= 10.2);
-    const insideUpperDeck = ax <= c.plinthDeckHalf - 0.25 && az <= c.plinthDeckHalf - 0.25;
+      (ax <= 2.35 && az >= 9.75) || (az <= 2.35 && ax >= 9.75);
+    const insideUpperDeck = ax <= c.plinthDeckHalf - 0.15 && az <= c.plinthDeckHalf - 0.15;
     if (!onStairCorridor && !insideUpperDeck) {
       return false;
     }
@@ -444,10 +444,10 @@ export function isPashupatinathWalkable(x: number, z: number): boolean {
       return false;
     }
 
-    // Dvarapala door guardians flanking portals exteriorly
+    // Dvarapala door guardians flanking portals exteriorly (set wide at |u|=3.42 outside opened silver doors)
     if (
-      (ax >= 2.0 && ax <= 2.9 && az >= 7.6 && az <= 8.8) ||
-      (az >= 2.0 && az <= 2.9 && ax >= 7.6 && ax <= 8.8)
+      (ax >= 2.98 && ax <= 3.88 && az >= 7.72 && az <= 8.95) ||
+      (az >= 2.98 && az <= 3.88 && ax >= 7.72 && ax <= 8.95)
     ) {
       return false;
     }

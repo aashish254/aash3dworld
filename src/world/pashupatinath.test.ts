@@ -13,14 +13,17 @@ import {
   isPashupatinathWalkable,
 } from './pashupatinathData';
 import {
+  clampToWalkable,
   computeContextualWorldAction,
   getFootstepSurfaceKind,
   getRiverCenterX,
   getSurfaceHeightAt,
   isWalkablePosition,
 } from './worldLogic';
+import { StaticPhysicsWorld, sanitizeSceneGeometry } from './physicsBvh';
 import { ProceduralTextureSet } from './proceduralTextures';
 import { createPashupatinathComplex } from './pashupatinathComplex';
+import { buildPashupatinathMainPagoda } from './pashupatinathTemple';
 import { getPashupatinathMaterials } from './pashupatinathTextures';
 import { buildDetailedBrassDeepstambha } from './pashupatinathDeepstambha';
 import { buildDetailedDhungeDhara } from './pashupatinathDhungeDhara';
@@ -1043,6 +1046,134 @@ test('Twin 6.75m Brass Deepstambha pillars build multi-tiered Pitha plinth, flut
   assert.equal(usesRoofGrid, false, 'Brass Deepstambha must use smooth cast-brass/repoussé PBR materials instead of repeating roof grid');
   assert.ok(shaderMeshes >= 72, `Expected >= 72 volumetric shader flame meshes across 24 oil chalices, got ${shaderMeshes}`);
 });
+
+test('BVH + clampToWalkable allows seamless walking through Paschim Dwar, N/S gates, all 4 temple stairways, all 4 silver portals & full Pradakshina loop', () => {
+  const c = PASHUPATI_COMPLEX;
+  const textures = {} as unknown as ProceduralTextureSet;
+  const complex = createPashupatinathComplex(textures);
+  const scene = new THREE.Scene();
+  complex.group.position.set(c.centerX, 0, c.centerZ);
+  scene.add(complex.group);
+  scene.updateMatrixWorld(true);
+
+  const sanitation = sanitizeSceneGeometry(scene);
+  const physics = new StaticPhysicsWorld();
+  physics.setSanitizedBarriers(sanitation.sanitizedBarrierBoxes);
+  physics.buildFromScene(scene);
+
+  const walkSegment = (
+    startX: number,
+    startZ: number,
+    endX: number,
+    endZ: number,
+    label: string,
+  ): { x: number; y: number; z: number } => {
+    let x = startX;
+    let z = startZ;
+    let y = getSurfaceHeightAt(x, z);
+    const total = Math.hypot(endX - startX, endZ - startZ);
+    const steps = Math.max(10, Math.ceil(total / 0.14));
+    for (let i = 0; i < steps; i++) {
+      const rem = Math.hypot(endX - x, endZ - z);
+      if (rem < 0.05) break;
+      const stepLen = Math.min(0.16, rem);
+      const nx = x + ((endX - x) / rem) * stepLen;
+      const nz = z + ((endZ - z) / rem) * stepLen;
+      const clamped = clampToWalkable(x, z, nx, nz, y);
+      const resolved = physics.resolveHorizontalCollision(x, z, clamped.x, clamped.z, y, 1.75, 0.40, 0.26);
+      const bvhFloor = physics.sampleFloorHeight(resolved.x, resolved.z, y + 0.55);
+      const analyticY = getSurfaceHeightAt(resolved.x, resolved.z);
+      y = bvhFloor !== null ? Math.max(bvhFloor, analyticY) : analyticY;
+      const moved = Math.hypot(resolved.x - x, resolved.z - z);
+      assert.ok(moved > 0.01, `Blocked on "${label}" at (${x.toFixed(2)}, ${z.toFixed(2)}, y=${y.toFixed(2)}) -> target (${nx.toFixed(2)}, ${nz.toFixed(2)})`);
+      x = resolved.x;
+      z = resolved.z;
+    }
+    const finalDist = Math.hypot(endX - x, endZ - z);
+    assert.ok(finalDist < 0.25, `Did not reach destination for "${label}": ended at (${x.toFixed(2)}, ${z.toFixed(2)}), dist=${finalDist.toFixed(2)}`);
+    return { x, y, z };
+  };
+
+  // 1. Paschim Dwar gate entrance (center + off-axis)
+  walkSegment(-91.0, 300.0, -76.0, 300.0, 'Paschim Dwar center');
+  walkSegment(-88.0, 298.8, -76.0, 298.8, 'Paschim Dwar off-axis north');
+  walkSegment(-88.0, 301.2, -76.0, 301.2, 'Paschim Dwar off-axis south');
+
+  // 2. North & South perimeter gates
+  walkSegment(c.northGateCenterX, c.minZ - 5.0, c.northGateCenterX, c.minZ + 5.0, 'North Gate entry');
+  walkSegment(c.southGateCenterX, c.maxZ + 5.0, c.southGateCenterX, c.maxZ - 5.0, 'South Gate entry');
+
+  // 3. Climb all 4 cardinal stairways AND enter all 4 open silver doors into Pradakshina gallery
+  const westIn = walkSegment(c.centerX - 14.5, c.centerZ, c.centerX - 4.2, c.centerZ, 'West stairs -> West portal -> inside');
+  assert.ok(Math.abs(westIn.y - c.plinthDeckY) < 0.08, `Expected deck Y inside West portal, got ${westIn.y.toFixed(2)}`);
+
+  const eastIn = walkSegment(c.centerX + 14.5, c.centerZ, c.centerX + 4.2, c.centerZ, 'East stairs -> East portal -> inside');
+  assert.ok(Math.abs(eastIn.y - c.plinthDeckY) < 0.08, `Expected deck Y inside East portal, got ${eastIn.y.toFixed(2)}`);
+
+  const northIn = walkSegment(c.centerX, c.centerZ - 14.5, c.centerX, c.centerZ - 4.2, 'North stairs -> North portal -> inside');
+  assert.ok(Math.abs(northIn.y - c.plinthDeckY) < 0.08, `Expected deck Y inside North portal, got ${northIn.y.toFixed(2)}`);
+
+  const southIn = walkSegment(c.centerX, c.centerZ + 14.5, c.centerX, c.centerZ + 4.2, 'South stairs -> South portal -> inside');
+  assert.ok(Math.abs(southIn.y - c.plinthDeckY) < 0.08, `Expected deck Y inside South portal, got ${southIn.y.toFixed(2)}`);
+
+  // 4. Full Pradakshina circumambulation inside the temple around Garbhagriha
+  const waypoints: Array<[number, number]> = [
+    [-4.0, 0.0],
+    [-4.0, -4.0],
+    [0.0, -4.0],
+    [4.0, -4.0],
+    [4.0, 0.0],
+    [4.0, 4.0],
+    [0.0, 4.0],
+    [-4.0, 4.0],
+    [-4.0, 0.0],
+  ];
+  for (let i = 0; i < waypoints.length - 1; i++) {
+    const [ax, az] = waypoints[i];
+    const [bx, bz] = waypoints[i + 1];
+    walkSegment(c.centerX + ax, c.centerZ + az, c.centerX + bx, c.centerZ + bz, `Pradakshina leg ${i}`);
+  }
+});
+
+test('Main Pashupatinath Pagoda provides real THREE.Mesh cameraOccluders, smooth stair ramps, and authentic architectural detail without Z-fighting', () => {
+  const textures = {} as unknown as ProceduralTextureSet;
+  const mats = getPashupatinathMaterials(textures);
+  assert.ok(mats.castGoldSculptureMat instanceof THREE.MeshStandardMaterial);
+  assert.ok(mats.castSilverSculptureMat instanceof THREE.MeshStandardMaterial);
+
+  const temple = buildPashupatinathMainPagoda(mats);
+  temple.group.updateMatrixWorld(true);
+
+  // Every cameraOccluder must be an actual Mesh (non-recursive raycaster.intersectObjects ignores Groups!)
+  assert.ok(temple.cameraOccluders.length >= 2, `Expected >= 2 merged Mesh occluders, got ${temple.cameraOccluders.length}`);
+  for (const occ of temple.cameraOccluders) {
+    assert.ok(occ instanceof THREE.Mesh, `Expected cameraOccluder "${occ.name}" to be a THREE.Mesh for non-recursive raycasting`);
+  }
+
+  // Verify 4 invisible stair ramp colliders exist with upward-facing normals
+  for (let side = 0; side < 4; side++) {
+    const ramp = temple.group.getObjectByName(`PashupatiStairRamp_${side}`);
+    assert.ok(ramp instanceof THREE.Mesh, `Expected PashupatiStairRamp_${side}`);
+    assert.equal(ramp.userData.forceCollidable, true);
+    const norm = ramp.geometry.getAttribute('normal');
+    assert.ok(norm && norm.count === 4);
+    for (let i = 0; i < norm.count; i++) {
+      assert.ok(norm.getY(i) >= 0.72, `Stair ramp ${side} normal Y must be >= 0.72 walkable slope, got ${norm.getY(i)}`);
+    }
+  }
+
+  // Verify valid finite vertex buffers across all meshes in Main Pagoda
+  temple.group.traverse((obj) => {
+    if (obj instanceof THREE.Mesh) {
+      const pos = obj.geometry.getAttribute('position');
+      assert.ok(pos && pos.count > 0, 'Every temple mesh must have valid vertices');
+      for (let i = 0; i < pos.count; i++) {
+        assert.ok(Number.isFinite(pos.getX(i)) && Number.isFinite(pos.getY(i)) && Number.isFinite(pos.getZ(i)), 'Non-finite temple vertex');
+      }
+    }
+  });
+});
+
 
 
 

@@ -169,7 +169,7 @@ function buildUpperVerandaColumn(
 /**
  * Builds a LatheGeometry Nepali Golden Gajur pinnacle with lotus base, ribbed Kalash bulbs & spire finial.
  */
-function buildDetailedGoldenGajur(
+export function buildDetailedGoldenGajur(
   height: number,
   radius: number,
   goldMat: THREE.Material,
@@ -218,7 +218,7 @@ function toranaArchPoint(
 /**
  * Shared beveled Newari S-curved Jwala flame tongue geometry.
  */
-function createNewariFlameGeo(height = 0.14, width = 0.055, depth = 0.024): THREE.BufferGeometry {
+export function createNewariFlameGeo(height = 0.14, width = 0.055, depth = 0.024): THREE.BufferGeometry {
   const s = new THREE.Shape();
   s.moveTo(0, 0);
   s.bezierCurveTo(-width * 0.95, height * 0.22, -width * 0.20, height * 0.62, width * 0.12, height);
@@ -239,7 +239,7 @@ function createNewariFlameGeo(height = 0.14, width = 0.055, depth = 0.024): THRE
 /**
  * Shared sculpted rounded Newari lotus-petal geometry (replaces flat cone petals).
  */
-function createSculptedLotusPetalGeo(height = 0.11, width = 0.068, depth = 0.022): THREE.BufferGeometry {
+export function createSculptedLotusPetalGeo(height = 0.11, width = 0.068, depth = 0.022): THREE.BufferGeometry {
   const s = new THREE.Shape();
   s.moveTo(0, 0);
   s.bezierCurveTo(-width * 0.85, height * 0.22, -width * 0.72, height * 0.72, 0, height);
@@ -261,7 +261,7 @@ function createSculptedLotusPetalGeo(height = 0.11, width = 0.068, depth = 0.022
  * Builds a finely sculpted double-lotus pedestal (Padmapitha) with rounded cushion top
  * (eliminating flat horizontal mirror-glare cylinder caps).
  */
-function buildSculptedLotusPedestal(
+export function buildSculptedLotusPedestal(
   radiusX: number,
   height: number,
   goldMat: THREE.Material,
@@ -326,7 +326,7 @@ function buildSculptedLotusPedestal(
  * Helper to sculpt an articulated bent limb (upper arm -> elbow -> forearm -> wrist/hand)
  * using a continuous CatmullRomCurve3 tube with shoulder & wrist ornaments.
  */
-function addSculptedArm(
+export function addSculptedArm(
   parent: THREE.Group,
   shoulder: THREE.Vector3,
   elbow: THREE.Vector3,
@@ -1128,7 +1128,7 @@ function buildToranaMakara(
  * coiled Nagas, central multi-armed deity on sculpted lotus throne, attending deities,
  * continuous lahara vine scrollwork, instanced pearl collars, and apical Kalash finial.
  */
-function buildOrnateCarvedTorana(mats: PashupatinathPbrMaterials): THREE.Group {
+export function buildOrnateCarvedTorana(mats: PashupatinathPbrMaterials): THREE.Group {
   const torana = new THREE.Group();
   // Local orientation: faces +Z (when rotated -PI/2 around Y, faces -X west)
 
@@ -1685,7 +1685,7 @@ function buildDeityBasReliefShrine(
  * Builds the detailed Guardian Simha Stone Lion sitting on a 3-tier carved grey stone pedestal,
  * with sculpted curly mane, roaring jaws, planted paws, and subtle ceremonial crimson/gold accents.
  */
-function buildDetailedGateSimhaLion(mats: PashupatinathPbrMaterials): THREE.Group {
+export function buildDetailedGateSimhaLion(mats: PashupatinathPbrMaterials): THREE.Group {
   const lion = new THREE.Group();
 
   // 1. Ornate 3-tier Carved Newari Basalt Pedestal with Recessed Waist Medallions
@@ -2947,23 +2947,23 @@ export function buildPashupatinathWestGate(
   // =========================================================================
   // Left (North, -Z) and Right (South, +Z) solid gatehouse wings:
   // Total Z span: [-5.75 .. +5.75] (11.5m wide), X span: [-1.85 .. +1.85] (3.7m deep)
-  // Central open walkable doorway: Z in [-1.95 .. +1.95] (3.9m wide), Y in [0 .. 3.35m]
+  // Central open walkable doorway: Z in [-2.00 .. +2.00] (4.0m wide), Y in [0 .. 3.35m]
   for (const sz of [-1, 1] as const) {
     const wingWall = new THREE.Mesh(
       new THREE.BoxGeometry(3.65, 5.25, 3.80),
       mats.gateStuccoMat,
     );
-    wingWall.position.set(0, 2.625, sz * 3.85);
+    wingWall.position.set(0, 2.625, sz * 3.92);
     wingWall.castShadow = true;
     wingWall.receiveShadow = true;
     westGate.add(wingWall);
 
     // Granite/basalt stone foundation plinth band wrapping bottom of wing wall
     const plinthBand = new THREE.Mesh(
-      new THREE.BoxGeometry(3.76, 0.28, 3.90),
+      new THREE.BoxGeometry(3.76, 0.28, 3.88),
       mats.gateCapitalStoneMat,
     );
-    plinthBand.position.set(0, 0.14, sz * 3.85);
+    plinthBand.position.set(0, 0.14, sz * 3.92);
     westGate.add(plinthBand);
 
     // Inner passageway timber dado & recessed decorative frame (visible when walking through portal!)
@@ -2971,7 +2971,7 @@ export function buildPashupatinathWestGate(
       new THREE.BoxGeometry(3.55, 0.14, 0.08),
       mats.gateDarkWoodMat,
     );
-    innerDado.position.set(0, 1.35, sz * 1.94);
+    innerDado.position.set(0, 1.35, sz * 2.00);
     westGate.add(innerDado);
   }
 
@@ -3009,27 +3009,27 @@ export function buildPashupatinathWestGate(
         new THREE.BoxGeometry(0.24, 3.36, 0.24),
         mats.gateDarkWoodMat,
       );
-      outerJamb.position.set(fx, 1.68, sz * 2.02);
+      outerJamb.position.set(fx, 1.68, sz * 2.14);
 
       // Stepped carved stone jamb plinth
       const jambPlinth = new THREE.Mesh(
         new THREE.BoxGeometry(0.32, 0.30, 0.32),
         mats.gateCapitalStoneMat,
       );
-      jambPlinth.position.set(fx, 0.15, sz * 2.02);
+      jambPlinth.position.set(fx, 0.15, sz * 2.14);
 
-      // Inner slender carved wooden colonnette post supporting portal lintel
+      // Inner slender carved wooden colonnette post supporting portal lintel (outside walkable Z <= 1.85!)
       const innerPost = new THREE.Mesh(
         new THREE.CylinderGeometry(0.085, 0.10, 3.12, 10),
         mats.gateDarkWoodMat,
       );
-      innerPost.position.set(fx + (fx < 0 ? -0.10 : 0.10), 1.64, sz * 1.78);
+      innerPost.position.set(fx + (fx < 0 ? -0.10 : 0.10), 1.64, sz * 1.96);
 
       const postCap = new THREE.Mesh(
         new THREE.BoxGeometry(0.24, 0.16, 0.24),
         mats.gateDarkWoodMat,
       );
-      postCap.position.set(fx + (fx < 0 ? -0.10 : 0.10), 3.16, sz * 1.78);
+      postCap.position.set(fx + (fx < 0 ? -0.10 : 0.10), 3.16, sz * 1.96);
 
       westGate.add(outerJamb, jambPlinth, innerPost, postCap);
     }

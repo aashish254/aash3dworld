@@ -7,6 +7,8 @@ export interface PashupatinathPbrMaterials {
   dachiAppaSootMat: THREE.MeshStandardMaterial;
   gildedCopperRoofMat: THREE.MeshStandardMaterial;
   gildedTrimMat: THREE.MeshStandardMaterial;
+  castGoldSculptureMat: THREE.MeshStandardMaterial;
+  castSilverSculptureMat: THREE.MeshStandardMaterial;
   carvedSalWoodMat: THREE.MeshStandardMaterial;
   salLatticeMat: THREE.MeshStandardMaterial;
   graniteFlagstoneMat: THREE.MeshStandardMaterial;
@@ -263,43 +265,42 @@ export function getPashupatinathMaterials(textures: ProceduralTextureSet): Pashu
     return buildTex(c, false, 3, 2.4);
   });
 
-  // 2. Repoussé Gilded Copper (metalness: 0.92, roughness: 0.20)
-  const copperGoldAlbedo = getCachedTexture('pashupati-gold-copper-albedo', () => {
+  // 2. Repoussé Gilded Copper Standing-Seam Sheets (clean hammered gold without noisy circles)
+  const copperGoldAlbedo = getCachedTexture('pashupati-gold-copper-albedo-v2', () => {
     const s = 512;
     const [c, ctx] = makeCanvas(s, s);
-    const bg = ctx.createLinearGradient(0, 0, s, s);
-    bg.addColorStop(0, '#e8b944');
-    bg.addColorStop(0.5, '#f6cf5e');
-    bg.addColorStop(1, '#d39b28');
+    const bg = ctx.createLinearGradient(0, 0, 0, s);
+    bg.addColorStop(0, '#dba630');
+    bg.addColorStop(0.5, '#f4ca5c');
+    bg.addColorStop(1, '#c88d1c');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, s, s);
 
-    // Hammered repoussé sheet panels & raised vertical standing seams
+    // Subtle longitudinal brushed patina inside each copper bay
     const bays = 8;
     const bayW = s / bays;
     for (let b = 0; b < bays; b++) {
       const x = b * bayW;
-      ctx.fillStyle = 'rgba(130, 82, 12, 0.42)';
-      ctx.fillRect(x, 0, 4, s);
-      ctx.fillStyle = 'rgba(255, 240, 175, 0.52)';
-      ctx.fillRect(x + 4, 0, 3, s);
-      // Embossed lotus/mandala medallions down sheet center
-      for (let y = 32; y < s; y += 64) {
-        ctx.strokeStyle = 'rgba(155, 96, 16, 0.36)';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(x + bayW * 0.5, y, 14, 0, Math.PI * 2);
-        ctx.stroke();
-      }
+      const panGrad = ctx.createLinearGradient(x, 0, x + bayW, 0);
+      panGrad.addColorStop(0, 'rgba(138, 86, 12, 0.24)');
+      panGrad.addColorStop(0.22, 'rgba(255, 238, 172, 0.14)');
+      panGrad.addColorStop(0.78, 'rgba(255, 238, 172, 0.10)');
+      panGrad.addColorStop(1, 'rgba(138, 86, 12, 0.22)');
+      ctx.fillStyle = panGrad;
+      ctx.fillRect(x, 0, bayW, s);
+
+      // Raised vertical standing-seam rib
+      ctx.fillStyle = 'rgba(112, 68, 10, 0.50)';
+      ctx.fillRect(x, 0, 3, s);
+      ctx.fillStyle = 'rgba(255, 242, 185, 0.56)';
+      ctx.fillRect(x + 3, 0, 3, s);
     }
-    // Hammer dimples
-    for (let i = 0; i < 1400; i++) {
-      const px = hash2d(i, 3, 91) * s;
-      const py = hash2d(i, 7, 97) * s;
-      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,244,185,0.16)' : 'rgba(140,86,14,0.14)';
-      ctx.beginPath();
-      ctx.arc(px, py, 2.5, 0, Math.PI * 2);
-      ctx.fill();
+    // Delicate horizontal lap joints with subtle copper shadow
+    for (let y = 128; y < s; y += 128) {
+      ctx.fillStyle = 'rgba(110, 66, 10, 0.34)';
+      ctx.fillRect(0, y, s, 2.5);
+      ctx.fillStyle = 'rgba(255, 242, 185, 0.28)';
+      ctx.fillRect(0, y + 2.5, s, 1.5);
     }
     return buildTex(c, true, 4, 2);
   });
@@ -313,51 +314,51 @@ export function getPashupatinathMaterials(textures: ProceduralTextureSet): Pashu
     const bayW = s / bays;
     for (let b = 0; b < bays; b++) {
       const x = b * bayW;
-      ctx.fillStyle = '#efefef'; // raised vertical standing seam
+      ctx.fillStyle = '#dcdcdc'; // raised vertical standing seam
       ctx.fillRect(x, 0, 6, s);
-      for (let y = 32; y < s; y += 64) {
-        ctx.strokeStyle = '#c8c8c8';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(x + bayW * 0.5, y, 14, 0, Math.PI * 2);
-        ctx.stroke();
-      }
+    }
+    for (let y = 128; y < s; y += 128) {
+      ctx.fillStyle = '#a4a4a4';
+      ctx.fillRect(0, y, s, 3);
     }
     return c;
   })();
 
-  const copperGoldNormal = getCachedTexture('pashupati-gold-copper-normal', () =>
-    buildTex(heightCanvasToNormal(copperGoldHeight, 2.4), false, 4, 2),
+  const copperGoldNormal = getCachedTexture('pashupati-gold-copper-normal-v2', () =>
+    buildTex(heightCanvasToNormal(copperGoldHeight, 2.0), false, 4, 2),
   );
-  const copperGoldRough = getCachedTexture('pashupati-gold-copper-rough', () => {
+  const copperGoldRough = getCachedTexture('pashupati-gold-copper-rough-v2', () => {
     const s = 256;
     const [c, ctx] = makeCanvas(s, s);
-    ctx.fillStyle = '#383838'; // ~0.22 roughness base
+    ctx.fillStyle = '#444444'; // ~0.27 roughness base
     ctx.fillRect(0, 0, s, s);
-    for (let i = 0; i < 600; i++) {
-      const v = 36 + Math.round(hash2d(i, 5, 19) * 32);
+    for (let i = 0; i < 360; i++) {
+      const v = 58 + Math.round(hash2d(i, 5, 19) * 24);
       ctx.fillStyle = `rgb(${v},${v},${v})`;
-      ctx.fillRect(hash2d(i, 1, 29) * s, hash2d(i, 2, 37) * s, 4, 4);
+      ctx.fillRect(hash2d(i, 1, 29) * s, hash2d(i, 2, 37) * s, 6, 3);
     }
     return buildTex(c, false, 4, 2);
   });
 
-  // 3. Carved Aged Sal Wood (dark mahogany/ebony-brown Nepali timber)
-  const salWoodAlbedo = getCachedTexture('pashupati-sal-albedo', () => {
+  // 3. Carved Aged Sal Wood (warm oiled chestnut-mahogany Nepali timber with carved relief grain)
+  const salWoodAlbedo = getCachedTexture('pashupati-sal-albedo-v2', () => {
     const s = 512;
     const [c, ctx] = makeCanvas(s, s);
-    ctx.fillStyle = '#331d13';
+    ctx.fillStyle = '#633a24';
     ctx.fillRect(0, 0, s, s);
     for (let x = 0; x < s; x += 3) {
       const g = hash2d(x, 1, 47);
-      ctx.fillStyle = g > 0.5 ? 'rgba(66, 38, 24, 0.45)' : 'rgba(22, 12, 8, 0.45)';
+      ctx.fillStyle = g > 0.5 ? 'rgba(132, 82, 48, 0.44)' : 'rgba(46, 24, 14, 0.42)';
       ctx.fillRect(x, 0, 2, s);
     }
-    // Carved geometric border friezes
+    // Carved geometric border friezes & warm beveled edge highlight
     for (let y = 0; y < s; y += 64) {
-      ctx.strokeStyle = 'rgba(20, 10, 6, 0.55)';
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(34, 16, 10, 0.52)';
+      ctx.lineWidth = 2.5;
       ctx.strokeRect(4, y + 4, s - 8, 56);
+      ctx.strokeStyle = 'rgba(176, 118, 72, 0.25)';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(7, y + 7, s - 14, 50);
     }
     return buildTex(c, true, 2, 2);
   });
@@ -655,11 +656,11 @@ export function getPashupatinathMaterials(textures: ProceduralTextureSet): Pashu
     new THREE.MeshStandardMaterial({
       map: copperGoldAlbedo,
       normalMap: copperGoldNormal,
-      normalScale: new THREE.Vector2(0.62, 0.62),
+      normalScale: new THREE.Vector2(0.55, 0.55),
       roughnessMap: copperGoldRough,
       color: 0xf7cf6d,
       metalness: 0.90,
-      roughness: 0.96,
+      roughness: 1.0,
       side: THREE.DoubleSide,
     }),
   );
@@ -668,31 +669,51 @@ export function getPashupatinathMaterials(textures: ProceduralTextureSet): Pashu
     new THREE.MeshStandardMaterial({
       map: copperGoldAlbedo,
       normalMap: copperGoldNormal,
-      normalScale: new THREE.Vector2(0.42, 0.42),
+      normalScale: new THREE.Vector2(0.36, 0.36),
       color: 0xf7cf5c,
       metalness: 0.91,
+      roughness: 0.24,
+    }),
+  );
+
+  const castGoldSculptureMat = getCachedMaterial(textures, 'pashupati-cast-gold-sculpture-mat', () =>
+    new THREE.MeshStandardMaterial({
+      normalMap: textures.sandstoneNormal,
+      normalScale: new THREE.Vector2(0.08, 0.08),
+      color: 0xf5c852,
+      metalness: 0.90,
       roughness: 0.22,
     }),
   );
 
-  const carvedSalWoodMat = getCachedMaterial(textures, 'pashupati-sal-wood-mat', () =>
+  const castSilverSculptureMat = getCachedMaterial(textures, 'pashupati-cast-silver-sculpture-mat', () =>
+    new THREE.MeshStandardMaterial({
+      normalMap: textures.sandstoneNormal,
+      normalScale: new THREE.Vector2(0.08, 0.08),
+      color: 0xeef2f7,
+      metalness: 0.93,
+      roughness: 0.18,
+    }),
+  );
+
+  const carvedSalWoodMat = getCachedMaterial(textures, 'pashupati-sal-wood-mat-v2', () =>
     new THREE.MeshStandardMaterial({
       map: salWoodAlbedo,
       normalMap: salWoodNormal,
       normalScale: new THREE.Vector2(0.82, 0.82),
-      color: 0xc8a48c,
-      roughness: 0.55,
-      metalness: 0.05,
+      color: 0xdcb496,
+      roughness: 0.48,
+      metalness: 0.06,
     }),
   );
 
-  const salLatticeMat = getCachedMaterial(textures, 'pashupati-sal-lattice-mat', () =>
+  const salLatticeMat = getCachedMaterial(textures, 'pashupati-sal-lattice-mat-v2', () =>
     new THREE.MeshStandardMaterial({
       map: salWoodAlbedo,
       normalMap: salWoodNormal,
-      color: 0x9b745d,
-      roughness: 0.58,
-      metalness: 0.04,
+      color: 0xc29270,
+      roughness: 0.50,
+      metalness: 0.05,
     }),
   );
 
@@ -2777,6 +2798,8 @@ export function getPashupatinathMaterials(textures: ProceduralTextureSet): Pashu
     dachiAppaSootMat,
     gildedCopperRoofMat,
     gildedTrimMat,
+    castGoldSculptureMat,
+    castSilverSculptureMat,
     carvedSalWoodMat,
     salLatticeMat,
     graniteFlagstoneMat,

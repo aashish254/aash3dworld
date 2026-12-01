@@ -2080,12 +2080,15 @@ export function createCurbedRoads(
           ((baseZ > 175.0 && baseZ < 180.0) || (baseZ > 19.0 && baseZ < 24.5));
         const inBoudhaGate = isInBoudhaPrecinct(baseX, baseZ, 4.5);
         const inPumdikotGate = isInPumdikotPrecinct(baseX, baseZ, 3.0);
+        const inPashupatiWestPlaza =
+          baseX >= -100.5 && baseX <= -79.0 && baseZ >= 281.5 && baseZ <= 318.5;
         if (
           inChowk ||
           inLumbini ||
           atEastCorridorTJunction ||
           inBoudhaGate ||
           inPumdikotGate ||
+          inPashupatiWestPlaza ||
           rm.deckY <= -0.1
         ) {
           prevRingStart = -1;
