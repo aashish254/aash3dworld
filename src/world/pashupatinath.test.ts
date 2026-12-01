@@ -22,6 +22,7 @@ import {
 import { ProceduralTextureSet } from './proceduralTextures';
 import { createPashupatinathComplex } from './pashupatinathComplex';
 import { getPashupatinathMaterials } from './pashupatinathTextures';
+import { buildDetailedBrassDeepstambha } from './pashupatinathDeepstambha';
 import { buildDetailedDhungeDhara } from './pashupatinathDhungeDhara';
 import { buildDetailedShikharaShrine } from './pashupatinathShikhara';
 import { buildDetailedTrishulMonument } from './pashupatinathTrishul';
@@ -455,14 +456,26 @@ test('Dhunge Dhara has zero coplanar Z-fighting boxes, multi-part corner Lotus K
       const b = new THREE.Box3().setFromObject(obj);
       boxBounds.push({ min: b.min, max: b.max });
     }
-    if (obj instanceof THREE.Mesh && obj.material === mats.toranaGildedMat) {
+    if (
+      obj instanceof THREE.Mesh &&
+      (obj.material === mats.toranaGildedMat || obj.material === mats.gildedTrimMat)
+    ) {
       usesDrawerGridOnMakara = true;
+    }
+    if (obj instanceof THREE.Mesh) {
+      const pos = obj.geometry.getAttribute('position');
+      assert.ok(pos && pos.count > 0, 'Every Dhunge Dhara mesh must have valid positions');
+      for (let i = 0; i < pos.count; i++) {
+        assert.ok(Number.isFinite(pos.getX(i)) && Number.isFinite(pos.getY(i)) && Number.isFinite(pos.getZ(i)), 'Non-finite Dhunge Dhara vertex position');
+      }
+      const norm = obj.geometry.getAttribute('normal');
+      assert.ok(norm && norm.count === pos.count, 'Every Dhunge Dhara mesh must have vertex normals');
     }
   });
 
-  // 4 sculpted multi-part corner bollards + Makara group must exist with >= 15 parts each
-  assert.ok(multiPartGroups >= 5, `Expected >= 5 multi-part sculpted sub-groups (4 bollards + Makara), got ${multiPartGroups}`);
-  assert.equal(usesDrawerGridOnMakara, false, 'Dhunge Dhara must not apply panel-grid toranaGildedMat to Makara/sculptures');
+  // 4 sculpted multi-part corner bollards + Makara group + Gajur + 4 corner finials must exist with >= 15 parts each
+  assert.ok(multiPartGroups >= 6, `Expected >= 6 multi-part sculpted sub-groups (4 bollards + Makara + Gajur), got ${multiPartGroups}`);
+  assert.equal(usesDrawerGridOnMakara, false, 'Dhunge Dhara must not apply panel-grid toranaGildedMat or gildedTrimMat to sculptures/Gajur');
 
   // Verify no two BoxGeometry meshes share a coplanar horizontal top face with positive X/Z overlap
   const eps = 1e-4;
@@ -540,12 +553,20 @@ test('8 Pashupatinath Stone Shikhara shrines align in mirror-symmetric colonnade
   let makaraSpoutCount = 0;
   let diyoLampCount = 0;
   let diyoLampMeshCount = 0;
+  let makaraMinMeshes = Infinity;
   const boxBounds: Array<{ min: THREE.Vector3; max: THREE.Vector3 }> = [];
   shrine.traverse((obj) => {
     if (obj.name === 'SimhaGuardianLion') simhaCount++;
     if (obj.name === 'CornerLotusBollard') bollardCount++;
     if (obj.name === 'DvarapalaGuardian') dvarapalaCount++;
-    if (obj.name === 'CornerMakaraSpout') makaraSpoutCount++;
+    if (obj.name === 'CornerMakaraSpout') {
+      makaraSpoutCount++;
+      let mCount = 0;
+      obj.traverse((c) => {
+        if (c instanceof THREE.Mesh) mCount++;
+      });
+      makaraMinMeshes = Math.min(makaraMinMeshes, mCount);
+    }
     if (obj.name === 'ThresholdPadmaDiyoLamp') {
       diyoLampCount++;
       obj.traverse((child) => {
@@ -564,6 +585,7 @@ test('8 Pashupatinath Stone Shikhara shrines align in mirror-symmetric colonnade
   assert.equal(bollardCount, 4, 'Expected 4 non-clipping CornerLotusBollard plinth finials');
   assert.equal(dvarapalaCount, 8, 'Expected 8 sculpted Dvarapala doorway guardians (2 per cardinal portal)');
   assert.equal(makaraSpoutCount, 4, 'Expected 4 diagonal CornerMakaraSpout gargoyles');
+  assert.ok(makaraMinMeshes >= 28, `Expected richly sculpted CornerMakaraSpout (>=28 meshes each), got ${makaraMinMeshes}`);
   assert.equal(diyoLampCount, 1, 'Expected 1 ThresholdPadmaDiyoLamp chalice on front doorway threshold');
   assert.ok(diyoLampMeshCount >= 15, `Expected sculpted chalice + petals + fire rig meshes (>=15), got ${diyoLampMeshCount}`);
   assert.ok(shrine.userData.thresholdDiyoLocalPos instanceof THREE.Vector3, 'Expected thresholdDiyoLocalPos Vector3');
@@ -934,6 +956,42 @@ test('Detailed Golden Nandi Bull builds anatomically sculpted statue, Padmapitha
   assert.ok(bullMeshes >= 80, `Expected ultra-detailed sculpted Nandi statue (>=80 meshes), got ${bullMeshes}`);
   assert.ok(totalMeshes >= 150, `Expected full monument + Padmapitha pedestal + ornaments (>=150 meshes), got ${totalMeshes}`);
 
+  // Confirm all 8 brass guardrail posts sit flush on Tier 1 cornice and clear Tier 2 cornice (no wall collision / floating)
+  const tier2Cornice = nandi.getObjectByName('NandiTier2Cornice');
+  assert.ok(tier2Cornice, 'Expected NandiTier2Cornice');
+  const t2Box = new THREE.Box3().setFromObject(tier2Cornice);
+  for (let i = 0; i < 8; i++) {
+    const post = nandi.getObjectByName(`NandiGuardrailPost_${i}`);
+    assert.ok(post, `Expected NandiGuardrailPost_${i}`);
+    const pBox = new THREE.Box3().setFromObject(post);
+    assert.ok(Math.abs(pBox.min.y - 0.55) < 0.01, `Post ${i} base must sit flush at y=0.55, got ${pBox.min.y.toFixed(3)}`);
+    const overlapsX = pBox.max.x > t2Box.min.x + 0.001 && pBox.min.x < t2Box.max.x - 0.001;
+    const overlapsZ = pBox.max.z > t2Box.min.z + 0.001 && pBox.min.z < t2Box.max.z - 0.001;
+    assert.equal(overlapsX && overlapsZ, false, `Post ${i} must not collide with Tier 2 wall/cornice`);
+  }
+
+  // Confirm front ritual offerings sit completely inside Tier 3 deck bounds and diyo uses realistic shader fire
+  const tier3Deck = nandi.getObjectByName('NandiTier3Deck');
+  assert.ok(tier3Deck, 'Expected NandiTier3Deck');
+  const t3Box = new THREE.Box3().setFromObject(tier3Deck);
+  for (const offeringName of ['NandiDiyoBowl', 'NandiKalash', 'NandiPujaThali']) {
+    const offering = nandi.getObjectByName(offeringName);
+    assert.ok(offering, `Expected ${offeringName}`);
+    const oBox = new THREE.Box3().setFromObject(offering);
+    assert.ok(Math.abs(oBox.min.y - 1.50) < 0.01, `${offeringName} must rest on Tier 3 deck y=1.50, got ${oBox.min.y.toFixed(3)}`);
+    assert.ok(oBox.max.x <= t3Box.max.x - 0.005, `${offeringName} max.x (${oBox.max.x.toFixed(3)}) must not overhang Tier 3 deck (${t3Box.max.x.toFixed(3)})`);
+  }
+
+  const diyoRig = nandi.getObjectByName('NandiDiyoFireRig');
+  assert.ok(diyoRig, 'Expected NandiDiyoFireRig');
+  let shaderFlameCount = 0;
+  diyoRig.traverse((obj) => {
+    if (obj instanceof THREE.Mesh && obj.material instanceof THREE.ShaderMaterial) {
+      shaderFlameCount++;
+    }
+  });
+  assert.ok(shaderFlameCount >= 3, `Expected realistic multi-layer ShaderMaterial flame rig on Nandi diyo, got ${shaderFlameCount}`);
+
   // Confirm mounted inside full Pashupatinath complex
   const complex = createPashupatinathComplex(textures);
   complex.group.updateMatrixWorld(true);
@@ -941,6 +999,49 @@ test('Detailed Golden Nandi Bull builds anatomically sculpted statue, Padmapitha
   assert.ok(mountedNandi, 'Expected PashupatiGoldenNandiMonument mounted in Pashupatinath complex');
   const mBox = new THREE.Box3().setFromObject(mountedNandi);
   assert.ok(mBox.max.y >= PASHUPATI_COMPLEX.courtyardY + 3.9, 'Mounted Nandi horn apex must reach >= courtyardY + 3.9m');
+
+  let twinBrassCount = 0;
+  complex.group.traverse((obj) => {
+    if (obj.name === 'TwinBrassDeepstambha') twinBrassCount++;
+  });
+  assert.equal(twinBrassCount, 2, 'Expected 2 TwinBrassDeepstambha pillars flanking Nandi in complex');
+});
+
+test('Twin 6.75m Brass Deepstambha pillars build multi-tiered Pitha plinth, fluted brass shaft, 24 Padma-Diyo chalices & Golden Gajur without grid artifacts', () => {
+  const textures = {} as unknown as ProceduralTextureSet;
+  const mats = getPashupatinathMaterials(textures);
+  const dp = buildDetailedBrassDeepstambha(mats, 6.75);
+  dp.group.updateMatrixWorld(true);
+
+  assert.equal(dp.group.name, 'TwinBrassDeepstambha');
+  assert.ok(dp.beaconLights.length >= 1, 'Expected warm flickering PointLight on TwinBrassDeepstambha');
+
+  const dBox = new THREE.Box3().setFromObject(dp.group);
+  const dSize = new THREE.Vector3();
+  dBox.getSize(dSize);
+  assert.ok(dSize.x <= 1.44, `Expected Brass Deepstambha X span <= 1.44m, got ${dSize.x.toFixed(2)}m`);
+  assert.ok(dSize.z <= 1.44, `Expected Brass Deepstambha Z span <= 1.44m, got ${dSize.z.toFixed(2)}m`);
+  assert.ok(dBox.max.y >= 6.7, `Expected Brass Deepstambha Gajur apex >= 6.7m, got ${dBox.max.y.toFixed(2)}m`);
+
+  let shaderMeshes = 0;
+  let usesRoofGrid = false;
+  dp.group.traverse((obj) => {
+    if (obj instanceof THREE.Mesh) {
+      if (obj.material === mats.gildedTrimMat || obj.material === mats.gildedCopperRoofMat) {
+        usesRoofGrid = true;
+      }
+      if (obj.material instanceof THREE.ShaderMaterial) {
+        shaderMeshes++;
+      }
+      const pos = obj.geometry.getAttribute('position');
+      assert.ok(pos && pos.count > 0);
+      for (let i = 0; i < pos.count; i++) {
+        assert.ok(Number.isFinite(pos.getX(i)) && Number.isFinite(pos.getY(i)) && Number.isFinite(pos.getZ(i)), 'Non-finite Deepstambha vertex');
+      }
+    }
+  });
+  assert.equal(usesRoofGrid, false, 'Brass Deepstambha must use smooth cast-brass/repoussé PBR materials instead of repeating roof grid');
+  assert.ok(shaderMeshes >= 72, `Expected >= 72 volumetric shader flame meshes across 24 oil chalices, got ${shaderMeshes}`);
 });
 
 

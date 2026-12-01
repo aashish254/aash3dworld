@@ -57,6 +57,144 @@ function createMakaraEarFinGeo(): THREE.ExtrudeGeometry {
 }
 
 /**
+ * Generates a rectangular concave-flared Newari Jhingati clay-tile pagoda roof
+ * with upturned Kuna corner eaves and standing-seam tile rib corrugations.
+ */
+function createConcaveRectPagodaRoofGeo(
+  outerHalfX: number,
+  outerHalfZ: number,
+  topHalfX: number,
+  topHalfZ: number,
+  height: number,
+  cornerLift: number,
+  segsPerEdge = 24,
+  ringSegs = 8,
+): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+
+  for (let side = 0; side < 4; side++) {
+    const baseVertOffset = positions.length / 3;
+    const isZSide = side === 0 || side === 2;
+    const ribCycles = isZSide ? 14 : 6;
+
+    for (let r = 0; r <= ringSegs; r++) {
+      const v = r / ringSegs; // 0 = upper ridge saddle, 1 = outer eaves
+      const spanX = THREE.MathUtils.lerp(topHalfX, outerHalfX, v);
+      const spanZ = THREE.MathUtils.lerp(topHalfZ, outerHalfZ, v);
+      const bellY = height * (1 - Math.pow(v, 0.74));
+
+      for (let s = 0; s <= segsPerEdge; s++) {
+        const t = s / segsPerEdge;
+        const u = t * 2 - 1; // -1 .. +1
+        let wx = 0;
+        let wz = 0;
+        if (side === 0) {
+          wx = u * spanX;
+          wz = spanZ;
+        } else if (side === 1) {
+          wx = spanX;
+          wz = -u * spanZ;
+        } else if (side === 2) {
+          wx = -u * spanX;
+          wz = -spanZ;
+        } else {
+          wx = -spanX;
+          wz = u * spanZ;
+        }
+
+        const cornerFactor = Math.pow(Math.abs(u), 2.35) * Math.pow(v, 1.75);
+        const ribWave = Math.sin(t * Math.PI * ribCycles * 2) * 0.011 * v;
+        const wy = bellY + cornerFactor * cornerLift + ribWave;
+
+        positions.push(wx, wy, wz);
+        uvs.push(t * (isZSide ? 3.2 : 1.5), v * 1.4);
+      }
+    }
+
+    const rowStride = segsPerEdge + 1;
+    for (let r = 0; r < ringSegs; r++) {
+      for (let s = 0; s < segsPerEdge; s++) {
+        const a = baseVertOffset + r * rowStride + s;
+        const b = a + 1;
+        const c = a + rowStride;
+        const d = c + 1;
+        indices.push(a, c, b);
+        indices.push(b, c, d);
+      }
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
+ * Generates a curved underside timber/bronze fascia skirt bridging cleanly from a flat
+ * eave beam up to the upturned Kuna corners of createConcaveRectPagodaRoofGeo.
+ */
+function createConcaveRectEaveSkirtGeo(
+  outerHalfX: number,
+  outerHalfZ: number,
+  cornerLift: number,
+  baseDrop = 0.024,
+  segsPerEdge = 24,
+): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+
+  for (let side = 0; side < 4; side++) {
+    const baseVert = positions.length / 3;
+    for (let s = 0; s <= segsPerEdge; s++) {
+      const t = s / segsPerEdge;
+      const u = t * 2 - 1;
+      let wx = 0;
+      let wz = 0;
+      if (side === 0) {
+        wx = u * outerHalfX;
+        wz = outerHalfZ;
+      } else if (side === 1) {
+        wx = outerHalfX;
+        wz = -u * outerHalfZ;
+      } else if (side === 2) {
+        wx = -u * outerHalfX;
+        wz = -outerHalfZ;
+      } else {
+        wx = -outerHalfX;
+        wz = u * outerHalfZ;
+      }
+      const topY = Math.pow(Math.abs(u), 2.35) * cornerLift + 0.008;
+      positions.push(wx, topY, wz);
+      positions.push(wx, -baseDrop, wz);
+      uvs.push(t, 1);
+      uvs.push(t, 0);
+    }
+
+    for (let s = 0; s < segsPerEdge; s++) {
+      const a = baseVert + s * 2;
+      const b = a + 1;
+      const c = a + 2;
+      const d = a + 3;
+      indices.push(a, b, c);
+      indices.push(b, d, c);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
  * Builds an authentic, richly detailed traditional Nepali Dhunge Dhara (Hiti):
  * - Non-overlapping multi-tiered granite & Dachi Appa brick sunken basin with carved coping & front descent steps
  * - 4 sculpted multi-part Newari carved stone & gilded-bronze Lotus Kalash bollards at corners
@@ -84,7 +222,6 @@ export function buildDetailedDhungeDhara(mats: PashupatinathPbrMaterials): Dhung
   const woodMat = mats.carvedSalWoodMat;
   const latticeMat = mats.salLatticeMat;
   const tileMat = mats.jhingatiTileMat;
-  const goldMat = mats.gildedTrimMat;
   const bronzeMat = mats.agedBronzeMat;
   const copperMat = mats.gildedCopperRoofMat;
   const ivoryMat = mats.gateIvoryMat;
@@ -520,64 +657,345 @@ export function buildDetailedDhungeDhara(mats: PashupatinathPbrMaterials): Dhung
   timberBeam.castShadow = true;
   dhara.add(timberBeam);
 
-  // Detailed multi-part Newari Tundal roof struts supporting front & rear eaves cleanly between pilasters
+  // Detailed multi-part carved Newari Tundal roof struts supporting front eaves cleanly between pilasters
+  const tundalShape = new THREE.Shape();
+  tundalShape.moveTo(0, 0);
+  tundalShape.lineTo(0.085, 0.02);
+  tundalShape.quadraticCurveTo(0.11, 0.14, 0.21, 0.26);
+  tundalShape.lineTo(0.24, 0.30);
+  tundalShape.lineTo(0.12, 0.30);
+  tundalShape.quadraticCurveTo(0.05, 0.18, 0, 0.06);
+  tundalShape.closePath();
+  const tundalStrutGeo = new THREE.ExtrudeGeometry(tundalShape, {
+    depth: 0.068,
+    bevelEnabled: true,
+    bevelThickness: 0.006,
+    bevelSize: 0.006,
+    bevelSegments: 2,
+    curveSegments: 8,
+  });
+  tundalStrutGeo.translate(0, 0, -0.034);
+  tundalStrutGeo.rotateY(-Math.PI * 0.5);
+  tundalStrutGeo.computeVertexNormals();
+
+  const strutDropGeo = new THREE.LatheGeometry(
+    [
+      new THREE.Vector2(0.004, 0.0),
+      new THREE.Vector2(0.018, 0.015),
+      new THREE.Vector2(0.012, 0.038),
+      new THREE.Vector2(0.026, 0.062),
+      new THREE.Vector2(0.016, 0.088),
+      new THREE.Vector2(0.003, 0.105),
+    ],
+    12,
+  );
+
   for (const tx of [-0.82, -0.32, 0.32, 0.82]) {
     const strutGroup = new THREE.Group();
-    strutGroup.position.set(tx, shrineBaseY + 1.56, shrineWallZ + 0.44);
+    strutGroup.position.set(tx, shrineBaseY + 1.54, shrineWallZ + 0.42);
 
-    const wallCorbel = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.09, 0.08), woodMat);
-    wallCorbel.position.set(0, -0.02, -0.02);
+    const wallCorbel = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.085, 0.075), woodMat);
+    wallCorbel.position.set(0, 0.02, 0.01);
 
-    const strutArm = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.34, 0.09), woodMat);
-    strutArm.position.set(0, 0.12, 0.09);
-    strutArm.rotation.x = 0.54;
-    strutArm.castShadow = true;
+    const carvedStrut = new THREE.Mesh(tundalStrutGeo, woodMat);
+    carvedStrut.position.set(0, 0.02, 0.015);
+    carvedStrut.castShadow = true;
 
-    const eaveBracket = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.06, 0.12), woodMat);
-    eaveBracket.position.set(0, 0.24, 0.17);
+    const eaveBracket = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.05, 0.115), woodMat);
+    eaveBracket.position.set(0, 0.285, 0.205);
 
-    const pendant = new THREE.Mesh(new THREE.ConeGeometry(0.024, 0.065, 8), castGoldMat);
+    const bronzeBolster = new THREE.Mesh(new THREE.TorusGeometry(0.024, 0.007, 6, 12), bronzeMat);
+    bronzeBolster.rotation.y = Math.PI * 0.5;
+    bronzeBolster.position.set(0, 0.19, 0.15);
+
+    const pendant = new THREE.Mesh(strutDropGeo, castGoldMat);
     pendant.rotation.x = Math.PI;
-    pendant.position.set(0, 0.18, 0.19);
+    pendant.position.set(0, 0.275, 0.225);
 
-    strutGroup.add(wallCorbel, strutArm, eaveBracket, pendant);
+    strutGroup.add(wallCorbel, carvedStrut, eaveBracket, bronzeBolster, pendant);
     dhara.add(strutGroup);
   }
 
   // Underside exposed timber rafters supporting the overhanging Jhingati pagoda roof
-  for (const rx of [-1.20, -0.80, -0.40, 0, 0.40, 0.80, 1.20]) {
-    const rafter = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.045, 1.30), woodMat);
+  for (const rx of [-1.24, -0.84, -0.42, 0, 0.42, 0.84, 1.24]) {
+    const rafter = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.045, 1.28), woodMat);
     rafter.position.set(rx, shrineBaseY + 1.805, shrineWallZ);
     dhara.add(rafter);
   }
 
-  // Traditional Sloped Jhingati Clay-Tile Pagoda Roof capping the shrine wall + Golden Gajur finial
-  const roofEaveFascia = new THREE.Mesh(new THREE.BoxGeometry(3.10, 0.065, 1.32), woodMat);
+  // Layered Sal-wood eave fascia & molded bronze trim ring cleanly above rafters
+  const roofEaveFascia = new THREE.Mesh(new THREE.BoxGeometry(3.18, 0.052, 1.28), woodMat);
   roofEaveFascia.position.set(0, shrineBaseY + 1.855, shrineWallZ);
+  const fasciaMolding = new THREE.Mesh(new THREE.BoxGeometry(3.24, 0.024, 1.32), bronzeMat);
+  fasciaMolding.position.set(0, shrineBaseY + 1.893, shrineWallZ);
+  dhara.add(roofEaveFascia, fasciaMolding);
 
-  const roofGeo = new THREE.ConeGeometry(Math.SQRT1_2, 0.84, 4);
-  roofGeo.rotateY(Math.PI * 0.25);
-  const shrineRoof = new THREE.Mesh(roofGeo, tileMat);
-  shrineRoof.scale.set(3.15, 1.0, 1.36);
-  shrineRoof.position.set(0, shrineBaseY + 2.30, shrineWallZ);
+  // Concave Bell-Curved Jhingati Clay-Tile Pagoda Roof + 4 Cast-Bronze Hip Ridges
+  const roofBaseY = shrineBaseY + 1.905;
+  const roofOuterX = 1.62;
+  const roofOuterZ = 0.65;
+  const roofTopX = 0.34;
+  const roofTopZ = 0.14;
+  const roofHeight = 0.84;
+  const roofCornerLift = 0.13;
+
+  const concaveRoofGeo = createConcaveRectPagodaRoofGeo(
+    roofOuterX,
+    roofOuterZ,
+    roofTopX,
+    roofTopZ,
+    roofHeight,
+    roofCornerLift,
+    24,
+    8,
+  );
+  const shrineRoof = new THREE.Mesh(concaveRoofGeo, tileMat);
+  shrineRoof.position.set(0, roofBaseY, shrineWallZ);
   shrineRoof.castShadow = true;
+  shrineRoof.receiveShadow = true;
+  const eaveSkirtMat = woodMat.clone();
+  eaveSkirtMat.side = THREE.DoubleSide;
+  const eaveSkirt = new THREE.Mesh(
+    createConcaveRectEaveSkirtGeo(roofOuterX - 0.015, roofOuterZ - 0.015, roofCornerLift, 0.02, 24),
+    eaveSkirtMat,
+  );
+  eaveSkirt.position.set(0, roofBaseY, shrineWallZ);
+  dhara.add(shrineRoof, eaveSkirt);
 
-  const roofCap = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.08, 0.36), goldMat);
-  roofCap.position.set(0, shrineBaseY + 2.68, shrineWallZ);
-  const gajurBase = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.15, 0.12, 16), bronzeMat);
-  gajurBase.position.set(0, shrineBaseY + 2.77, shrineWallZ);
-  const gajurSpire = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.36, 16), castGoldMat);
-  gajurSpire.position.set(0, shrineBaseY + 3.00, shrineWallZ);
-  dhara.add(roofEaveFascia, shrineRoof, roofCap, gajurBase, gajurSpire);
+  // 4 Sweeping Cast-Bronze Hip Ridge Rib Moldings from upper ridge saddle to upturned Kuna corners
+  const hipCollarGeo = new THREE.SphereGeometry(0.022, 8, 6);
+  for (const sx of [-1, 1] as const) {
+    for (const sz of [-1, 1] as const) {
+      const hipPts: THREE.Vector3[] = [];
+      for (let s = 0; s <= 6; s++) {
+        const v = s / 6;
+        const hx = sx * THREE.MathUtils.lerp(roofTopX, roofOuterX, v);
+        const hz = sz * THREE.MathUtils.lerp(roofTopZ, roofOuterZ, v);
+        const hy = roofHeight * (1 - Math.pow(v, 0.74)) + Math.pow(v, 1.75) * roofCornerLift + 0.015;
+        hipPts.push(new THREE.Vector3(hx, hy, hz));
+      }
+      const hipCurve = new THREE.CatmullRomCurve3(hipPts);
+      const hipTube = new THREE.Mesh(new THREE.TubeGeometry(hipCurve, 18, 0.024, 8, false), bronzeMat);
+      hipTube.position.set(0, roofBaseY, shrineWallZ);
+      hipTube.castShadow = true;
+      dhara.add(hipTube);
 
-  // Gilded brass lotus corner tips at the 4 upturned eaves of the Jhingati roof
-  for (const cx of [-1.52, 1.52]) {
-    for (const cz of [shrineWallZ - 0.64, shrineWallZ + 0.64]) {
-      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.052, 0.15, 10), castGoldMat);
-      tip.position.set(cx, shrineBaseY + 1.94, cz);
-      dhara.add(tip);
+      // Decorative gilded bead collars along each hip rib
+      for (const frac of [0.35, 0.72]) {
+        const pt = hipCurve.getPoint(frac);
+        const bead = new THREE.Mesh(hipCollarGeo, castGoldMat);
+        bead.position.set(pt.x, roofBaseY + pt.y, shrineWallZ + pt.z);
+        dhara.add(bead);
+      }
     }
   }
+
+  // Terracotta semicircular Jhingati circular eave-tile end medallions along front & back eaves
+  const jhingatiCapGeo = new THREE.CylinderGeometry(0.030, 0.030, 0.032, 10);
+  jhingatiCapGeo.rotateX(Math.PI * 0.5);
+  for (const sz of [-1, 1] as const) {
+    for (let i = -6; i <= 6; i++) {
+      const u = i / 6.6;
+      const capX = u * (roofOuterX - 0.04);
+      const cLift = Math.pow(Math.abs(u), 2.35) * roofCornerLift;
+      const cap = new THREE.Mesh(jhingatiCapGeo, i % 2 === 0 ? tileMat : bronzeMat);
+      cap.position.set(capX, roofBaseY + cLift + 0.012, shrineWallZ + sz * (roofOuterZ - 0.005));
+      dhara.add(cap);
+    }
+  }
+
+  // 12 Suspended Bronze Kinkini Wind Bells hanging cleanly along the front & side overhanging eaves
+  const roofBellBodyGeo = new THREE.LatheGeometry(
+    [
+      new THREE.Vector2(0.004, 0.068),
+      new THREE.Vector2(0.016, 0.062),
+      new THREE.Vector2(0.022, 0.034),
+      new THREE.Vector2(0.032, 0.008),
+      new THREE.Vector2(0.036, 0.0),
+      new THREE.Vector2(0.026, 0.0),
+    ],
+    12,
+  );
+  const roofBellRingGeo = new THREE.TorusGeometry(0.010, 0.003, 6, 10);
+  const roofBellClapperGeo = new THREE.SphereGeometry(0.0085, 8, 6);
+
+  const addEaveBell = (bx: number, by: number, bz: number) => {
+    const bg = new THREE.Group();
+    bg.position.set(bx, by, bz);
+    const ring = new THREE.Mesh(roofBellRingGeo, castGoldMat);
+    ring.position.y = -0.008;
+    const bell = new THREE.Mesh(roofBellBodyGeo, bronzeMat);
+    bell.position.y = -0.078;
+    const clap = new THREE.Mesh(roofBellClapperGeo, castGoldMat);
+    clap.position.y = -0.080;
+    bg.add(ring, bell, clap);
+    dhara.add(bg);
+  };
+  for (let i = 0; i < 8; i++) {
+    const bx = THREE.MathUtils.lerp(-1.34, 1.34, i / 7);
+    addEaveBell(bx, roofBaseY - 0.038, shrineWallZ + 0.635);
+  }
+  for (const sx of [-1, 1] as const) {
+    for (const bzOffset of [-0.32, 0.32]) {
+      addEaveBell(sx * 1.56, roofBaseY - 0.038, shrineWallZ + bzOffset);
+    }
+  }
+
+  // 4 Multi-Part Sculpted Brass Lotus-Kalash & Scroll Acroteria Finials at the upturned roof corners
+  const cornerKalashGeo = new THREE.LatheGeometry(
+    [
+      new THREE.Vector2(0.004, 0.0),
+      new THREE.Vector2(0.056, 0.0),
+      new THREE.Vector2(0.042, 0.025),
+      new THREE.Vector2(0.068, 0.065),
+      new THREE.Vector2(0.058, 0.105),
+      new THREE.Vector2(0.026, 0.132),
+      new THREE.Vector2(0.044, 0.148),
+      new THREE.Vector2(0.016, 0.185),
+      new THREE.Vector2(0.003, 0.235),
+    ],
+    16,
+  );
+  const cornerPetalGeo = createLotusPetalGeo(0.036, 0.062, 0.009);
+  const cornerScrollCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0.01, -0.02),
+    new THREE.Vector3(0, 0.08, 0.03),
+    new THREE.Vector3(0, 0.14, 0.065),
+    new THREE.Vector3(0, 0.17, 0.015),
+  ]);
+  const cornerScrollTubeGeo = new THREE.TubeGeometry(cornerScrollCurve, 12, 0.012, 6, false);
+
+  for (const cx of [-1, 1] as const) {
+    for (const cz of [-1, 1] as const) {
+      const finialGroup = new THREE.Group();
+      finialGroup.position.set(
+        cx * (roofOuterX - 0.03),
+        roofBaseY + roofCornerLift + 0.01,
+        shrineWallZ + cz * (roofOuterZ - 0.03),
+      );
+      finialGroup.rotation.y = Math.atan2(cx, cz);
+
+      const saddleBase = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.074, 0.036, 12), bronzeMat);
+      saddleBase.position.y = 0.012;
+      const urn = new THREE.Mesh(cornerKalashGeo, castGoldMat);
+      urn.position.y = 0.026;
+      urn.castShadow = true;
+      const neckBand = new THREE.Mesh(new THREE.TorusGeometry(0.028, 0.006, 6, 14), bronzeMat);
+      neckBand.rotation.x = Math.PI * 0.5;
+      neckBand.position.y = 0.158;
+      const dragonScroll = new THREE.Mesh(cornerScrollTubeGeo, bronzeMat);
+      dragonScroll.position.set(0, 0.02, 0.015);
+
+      finialGroup.add(saddleBase, urn, neckBand, dragonScroll);
+      for (let p = 0; p < 6; p++) {
+        const pa = (p / 6) * Math.PI * 2;
+        const pet = new THREE.Mesh(cornerPetalGeo, p % 2 === 0 ? castGoldMat : bronzeMat);
+        pet.rotation.order = 'YXZ';
+        pet.rotation.y = Math.PI * 0.5 - pa;
+        pet.rotation.x = 0.52;
+        pet.position.set(Math.cos(pa) * 0.048, 0.032, Math.sin(pa) * 0.048);
+        finialGroup.add(pet);
+      }
+      dhara.add(finialGroup);
+    }
+  }
+
+  // Ornate Sculpted Cast-Bronze Dhuri Ridge Saddle + 16-Petal Padma Pedestal + Multi-Tier Golden Gajur
+  const ridgeBaseY = roofBaseY + roofHeight - 0.02;
+  const dhuriBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.078, 0.78, 12), bronzeMat);
+  dhuriBeam.rotation.z = Math.PI * 0.5;
+  dhuriBeam.position.set(0, ridgeBaseY + 0.02, shrineWallZ);
+  dhuriBeam.castShadow = true;
+  dhara.add(dhuriBeam);
+
+  for (const sx of [-1, 1] as const) {
+    const endCap = new THREE.Mesh(cornerKalashGeo, castGoldMat);
+    endCap.scale.setScalar(0.68);
+    endCap.position.set(sx * 0.40, ridgeBaseY + 0.025, shrineWallZ);
+    const endRing = new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.014, 8, 16), castGoldMat);
+    endRing.rotation.y = Math.PI * 0.5;
+    endRing.position.set(sx * 0.37, ridgeBaseY + 0.02, shrineWallZ);
+    dhara.add(endCap, endRing);
+  }
+
+  const gajurGroup = new THREE.Group();
+  gajurGroup.position.set(0, ridgeBaseY + 0.055, shrineWallZ);
+
+  const saddlePlinth = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.065, 16), bronzeMat);
+  saddlePlinth.position.y = 0.032;
+  const lotusCushion = new THREE.Mesh(
+    new THREE.LatheGeometry(
+      [
+        new THREE.Vector2(0.01, 0.0),
+        new THREE.Vector2(0.21, 0.0),
+        new THREE.Vector2(0.15, 0.045),
+        new THREE.Vector2(0.195, 0.088),
+        new THREE.Vector2(0.01, 0.088),
+      ],
+      24,
+    ),
+    bronzeMat,
+  );
+  lotusCushion.position.y = 0.065;
+  gajurGroup.add(saddlePlinth, lotusCushion);
+
+  const gajurPetalGeo = createLotusPetalGeo(0.052, 0.095, 0.013);
+  for (let p = 0; p < 16; p++) {
+    const pa = (p / 16) * Math.PI * 2;
+    const pet = new THREE.Mesh(gajurPetalGeo, p % 2 === 0 ? castGoldMat : bronzeMat);
+    pet.rotation.order = 'YXZ';
+    pet.rotation.y = Math.PI * 0.5 - pa;
+    pet.rotation.x = 0.44;
+    pet.position.set(Math.cos(pa) * 0.165, 0.112, Math.sin(pa) * 0.165);
+    gajurGroup.add(pet);
+  }
+
+  // Multi-Tier Lathe-Turned Nepali Golden Gajur (Amalaka -> Poorna-Kalash -> Chattra Parasol -> Spire)
+  const gajurSpireProfile: THREE.Vector2[] = [
+    new THREE.Vector2(0.01, 0.0),
+    new THREE.Vector2(0.155, 0.0),
+    new THREE.Vector2(0.125, 0.036),
+    new THREE.Vector2(0.162, 0.078), // Amalaka cushion
+    new THREE.Vector2(0.095, 0.118),
+    new THREE.Vector2(0.148, 0.185), // Kalash belly
+    new THREE.Vector2(0.136, 0.245),
+    new THREE.Vector2(0.062, 0.295),
+    new THREE.Vector2(0.145, 0.318), // Flared Chattra parasol disc
+    new THREE.Vector2(0.048, 0.345),
+    new THREE.Vector2(0.075, 0.388),
+    new THREE.Vector2(0.030, 0.455),
+    new THREE.Vector2(0.011, 0.545),
+    new THREE.Vector2(0.002, 0.620),
+  ];
+  const gajurSpire = new THREE.Mesh(new THREE.LatheGeometry(gajurSpireProfile, 28), castGoldMat);
+  gajurSpire.position.y = 0.148;
+  gajurSpire.castShadow = true;
+
+  const gajurBellyCollar = new THREE.Mesh(new THREE.TorusGeometry(0.150, 0.012, 8, 24), bronzeMat);
+  gajurBellyCollar.rotation.x = Math.PI * 0.5;
+  gajurBellyCollar.position.y = 0.355;
+
+  const gajurChattraRim = new THREE.Mesh(new THREE.TorusGeometry(0.144, 0.009, 6, 24), bronzeMat);
+  gajurChattraRim.rotation.x = Math.PI * 0.5;
+  gajurChattraRim.position.y = 0.466;
+  gajurGroup.add(gajurSpire, gajurBellyCollar, gajurChattraRim);
+
+  // 4 Delicate Hanging Kinkini Bells beneath the Gajur Chattra Parasol Rim
+  for (let b = 0; b < 4; b++) {
+    const ba = b * Math.PI * 0.5 + Math.PI * 0.25;
+    const bellG = new THREE.Group();
+    bellG.scale.setScalar(0.65);
+    bellG.position.set(Math.cos(ba) * 0.132, 0.458, Math.sin(ba) * 0.132);
+    const ring = new THREE.Mesh(roofBellRingGeo, castGoldMat);
+    ring.position.y = -0.008;
+    const bell = new THREE.Mesh(roofBellBodyGeo, bronzeMat);
+    bell.position.y = -0.078;
+    const clap = new THREE.Mesh(roofBellClapperGeo, castGoldMat);
+    clap.position.y = -0.080;
+    bellG.add(ring, bell, clap);
+    gajurGroup.add(bellG);
+  }
+  dhara.add(gajurGroup);
 
   // Subtle warm Shrine Niche PointLight pooled cleanly by WorldEngine
   const shrineLight = new THREE.PointLight(0xffb454, 1.4, 8, 1.6);

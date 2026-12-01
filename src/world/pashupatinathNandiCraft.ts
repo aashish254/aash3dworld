@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createRealisticDiyoFireRig } from './janakiMandirCraft';
 import {
   createCarvedLotusPetalGeometry,
   createMarigoldFloretGeometry,
@@ -1712,28 +1713,13 @@ function createDetailedMarigoldBlossomGeo(
   return geo;
 }
 
-/** Smooth teardrop oil-lamp flame profile (never a faceted low-poly cone). */
-function createSmoothTeardropFlameGeo(radius = 0.026, height = 0.105): THREE.BufferGeometry {
-  const pts: THREE.Vector2[] = [];
-  const segs = 12;
-  for (let i = 0; i <= segs; i++) {
-    const t = i / segs;
-    const y = t * height;
-    const r = radius * Math.sin(Math.pow(t, 0.52) * Math.PI) * (1 - t * 0.35);
-    pts.push(new THREE.Vector2(Math.max(0.0005, r), y));
-  }
-  const geo = new THREE.LatheGeometry(pts, 14);
-  geo.computeVertexNormals();
-  return geo;
-}
-
 /**
  * Builds the complete museum-grade, anatomically sculpted & richly embellished
  * Golden Nandi Bull monument on its carved 3-tier Newari granite & Padmapitha lotus pedestal.
  */
 export function buildDetailedGoldenNandiMonument(
   mats: PashupatinathPbrMaterials,
-  diyoFlameMat: THREE.Material,
+  _diyoFlameMat: THREE.Material,
 ): THREE.Group {
   const nandiGroup = new THREE.Group();
   nandiGroup.name = 'PashupatiGoldenNandiMonument';
@@ -1904,6 +1890,7 @@ export function buildDetailedGoldenNandiMonument(
   s2MidBand.position.y = 0.78;
 
   const s2Cornice = new THREE.Mesh(new THREE.BoxGeometry(4.90, 0.11, 3.30), mats.sandstoneCopingMat);
+  s2Cornice.name = 'NandiTier2Cornice';
   s2Cornice.position.y = 1.045;
   s2Cornice.castShadow = true;
   s2Cornice.receiveShadow = true;
@@ -1937,12 +1924,13 @@ export function buildDetailedGoldenNandiMonument(
   }
 
   // Tier 3 Basalt & Sandstone Padmapitha Throne Slab (y = 1.10 .. 1.50)
-  const s3Basalt = new THREE.Mesh(new THREE.BoxGeometry(4.22, 0.26, 2.72), mats.blackBasaltMat);
+  const s3Basalt = new THREE.Mesh(new THREE.BoxGeometry(4.52, 0.26, 2.88), mats.blackBasaltMat);
   s3Basalt.position.y = 1.23;
   s3Basalt.castShadow = true;
   s3Basalt.receiveShadow = true;
 
-  const s3Deck = new THREE.Mesh(new THREE.BoxGeometry(4.06, 0.14, 2.56), mats.sandstoneCopingMat);
+  const s3Deck = new THREE.Mesh(new THREE.BoxGeometry(4.36, 0.14, 2.72), mats.sandstoneCopingMat);
+  s3Deck.name = 'NandiTier3Deck';
   s3Deck.position.y = 1.43;
   s3Deck.castShadow = true;
   s3Deck.receiveShadow = true;
@@ -1998,18 +1986,18 @@ export function buildDetailedGoldenNandiMonument(
     return { x, z, nx: gx / gLen, nz: gz / gLen };
   };
 
-  const thronePetalCount = 38;
+  const thronePetalCount = 40;
   for (let i = 0; i < thronePetalCount; i++) {
-    const pt = sampleRoundedPerimeter(i / thronePetalCount, 1.72, 1.00);
+    const pt = sampleRoundedPerimeter(i / thronePetalCount, 1.785, 1.045);
     const pet = new THREE.Mesh(thronePetalGeo, nandiGiltBronzeMat);
-    pet.position.set(pt.x, 1.488, pt.z);
+    pet.position.set(pt.x, 1.502, pt.z);
     pet.rotation.order = 'YXZ';
     pet.rotation.y = Math.atan2(pt.nx, pt.nz);
-    pet.rotation.x = 0.62;
+    pet.rotation.x = 0.52;
     nandiGroup.add(pet);
   }
 
-  // Ornate Turned Lathe Brass Perimeter Guardrails with Real Cylindrical Rails & Collar Joinery
+  // Ornate Turned Lathe Brass Perimeter Guardrails seated cleanly on Tier 1 cornice (clear of Tier 2 wall)
   const balusterProfile = [
     new THREE.Vector2(0.0, 0.0),
     new THREE.Vector2(0.090, 0.0),
@@ -2033,11 +2021,13 @@ export function buildDetailedGoldenNandiMonument(
   const railFlangeGeo = new THREE.TorusGeometry(0.042, 0.014, 8, 14);
   applyUniformVertexColor(railFlangeGeo, NANDI_GOLD_DARK);
 
-  const postXs = [-2.45, -0.82, 0.82, 2.45];
-  const postZs = [-1.62, 1.62];
+  const postXs = [-2.585, -0.86, 0.86, 2.585];
+  const postZs = [-1.76, 1.76];
+  let postIdx = 0;
   for (const px of postXs) {
     for (const pz of postZs) {
       const post = new THREE.Mesh(balusterGeo, nandiGiltBronzeMat);
+      post.name = `NandiGuardrailPost_${postIdx++}`;
       post.position.set(px, 0.55, pz);
       post.castShadow = true;
       nandiGroup.add(post);
@@ -2047,19 +2037,19 @@ export function buildDetailedGoldenNandiMonument(
         collar.position.set(px, ry, pz);
         nandiGroup.add(collar);
 
-        if (px > -2.45) {
+        if (px > -2.55) {
           const fl = new THREE.Mesh(railFlangeGeo, nandiGiltBronzeMat);
           fl.rotation.y = Math.PI * 0.5;
           fl.position.set(px - 0.068, ry, pz);
           nandiGroup.add(fl);
         }
-        if (px < 2.45) {
+        if (px < 2.55) {
           const fr = new THREE.Mesh(railFlangeGeo, nandiGiltBronzeMat);
           fr.rotation.y = Math.PI * 0.5;
           fr.position.set(px + 0.068, ry, pz);
           nandiGroup.add(fr);
         }
-        if (Math.abs(px) > 2.40) {
+        if (Math.abs(px) > 2.50) {
           const fz = new THREE.Mesh(railFlangeGeo, nandiGiltBronzeMat);
           fz.position.set(px, ry, pz - Math.sign(pz) * 0.068);
           nandiGroup.add(fz);
@@ -2068,7 +2058,7 @@ export function buildDetailedGoldenNandiMonument(
     }
   }
 
-  const longRailGeo = new THREE.CylinderGeometry(0.028, 0.028, 4.90, 12);
+  const longRailGeo = new THREE.CylinderGeometry(0.028, 0.028, 5.17, 12);
   longRailGeo.rotateZ(Math.PI * 0.5);
   applyUniformVertexColor(longRailGeo, NANDI_GOLD_MID);
   for (const pz of postZs) {
@@ -2080,10 +2070,10 @@ export function buildDetailedGoldenNandiMonument(
     }
   }
 
-  const endRailGeo = new THREE.CylinderGeometry(0.028, 0.028, 3.24, 12);
+  const endRailGeo = new THREE.CylinderGeometry(0.028, 0.028, 3.52, 12);
   endRailGeo.rotateX(Math.PI * 0.5);
   applyUniformVertexColor(endRailGeo, NANDI_GOLD_MID);
-  for (const px of [-2.45, 2.45]) {
+  for (const px of [-2.585, 2.585]) {
     for (const ry of [1.14, 1.54]) {
       const endRail = new THREE.Mesh(endRailGeo, nandiGiltBronzeMat);
       endRail.position.set(px, ry, 0);
@@ -2921,9 +2911,9 @@ export function buildDetailedGoldenNandiMonument(
   nandiGroup.add(bull);
 
   // =========================================================================
-  // 4. SACRED RITUAL OFFERINGS ON FRONT EASTERN STONE PLINTH (Clear of Lotus Petals!)
+  // 4. SACRED RITUAL OFFERINGS ON FRONT EASTERN STONE PLINTH (Seated cleanly on s3Deck!)
   // =========================================================================
-  // Sculpted Turned Brass Panas / Sukunda Oil Lamp with Smooth Teardrop Flame
+  // Sculpted Turned Brass Panas / Sukunda Oil Lamp with Realistic Volumetric Ghee Fire Rig
   const diyoProfile = [
     new THREE.Vector2(0.0, 0.0),
     new THREE.Vector2(0.072, 0.0),
@@ -2941,19 +2931,21 @@ export function buildDetailedGoldenNandiMonument(
     THREE.MathUtils.clamp(0.32 - p.getY(i) * 1.4, 0.14, 0.55),
   );
   const diyoBowl = new THREE.Mesh(diyoBaseGeo, nandiBrightGoldMat);
-  diyoBowl.position.set(2.04, 1.50, 0);
+  diyoBowl.name = 'NandiDiyoBowl';
+  diyoBowl.position.set(1.99, 1.50, 0);
   diyoBowl.castShadow = true;
 
-  const gheePoolGeo = new THREE.CylinderGeometry(0.082, 0.082, 0.006, 18);
-  applyUniformVertexColor(gheePoolGeo, new THREE.Color(0xc87a12));
-  const gheePool = new THREE.Mesh(gheePoolGeo, nandiGiltBronzeMat);
-  gheePool.position.set(2.04, 1.573, 0);
-
-  const diyoFlame = new THREE.Mesh(createSmoothTeardropFlameGeo(0.024, 0.095), diyoFlameMat);
-  diyoFlame.position.set(2.04, 1.575, 0);
-  diyoFlame.userData.noMerge = true;
-  diyoFlame.userData.nonCollidable = true;
-  nandiGroup.add(diyoBowl, gheePool, diyoFlame);
+  const diyoFireRig = createRealisticDiyoFireRig({
+    flameRadius: 0.026,
+    flameHeight: 0.118,
+    includeGheeBowlRadius: 0.092,
+    includeWick: true,
+    haloScale: 1.0,
+    wickLeanZ: 0.05,
+  });
+  diyoFireRig.name = 'NandiDiyoFireRig';
+  diyoFireRig.position.set(1.99, 1.579, 0);
+  nandiGroup.add(diyoBowl, diyoFireRig);
 
   // Sacred Mangala Kalash Urn with Bel-Leaf & Marigold Topper
   const kalashProfile = [
@@ -2968,17 +2960,18 @@ export function buildDetailedGoldenNandiMonument(
   const kalashGeo = new THREE.LatheGeometry(kalashProfile, 20);
   applyUniformVertexColor(kalashGeo, NANDI_GOLD_BRIGHT);
   const kalash = new THREE.Mesh(kalashGeo, nandiBrightGoldMat);
-  kalash.position.set(2.02, 1.50, -0.60);
+  kalash.name = 'NandiKalash';
+  kalash.position.set(1.97, 1.50, -0.60);
   kalash.castShadow = true;
   nandiGroup.add(kalash);
 
   const kalashFlower = new THREE.Mesh(saffronMarigoldGeo, nandiMarigoldMat);
-  kalashFlower.position.set(2.02, 1.72, -0.60);
+  kalashFlower.position.set(1.97, 1.708, -0.60);
   kalashFlower.scale.setScalar(1.05);
   nandiGroup.add(kalashFlower);
   for (let kl = 0; kl < 4; kl++) {
     const klLeaf = new THREE.Mesh(belLeafGeo, mats.belLeafMat);
-    klLeaf.position.set(2.02, 1.70, -0.60);
+    klLeaf.position.set(1.97, 1.698, -0.60);
     klLeaf.rotation.order = 'YXZ';
     klLeaf.rotation.y = (kl / 4) * Math.PI * 2;
     klLeaf.rotation.x = 1.05;
@@ -2988,40 +2981,41 @@ export function buildDetailedGoldenNandiMonument(
   // Ornate Brass Puja Thali (Offering Plate) holding Lush Layered Marigolds & Bel Leaves
   const thaliProfile = [
     new THREE.Vector2(0.0, 0.0),
-    new THREE.Vector2(0.16, 0.0),
-    new THREE.Vector2(0.20, 0.018),
-    new THREE.Vector2(0.215, 0.032),
-    new THREE.Vector2(0.195, 0.034),
-    new THREE.Vector2(0.16, 0.014),
+    new THREE.Vector2(0.145, 0.0),
+    new THREE.Vector2(0.180, 0.017),
+    new THREE.Vector2(0.195, 0.031),
+    new THREE.Vector2(0.177, 0.033),
+    new THREE.Vector2(0.145, 0.014),
     new THREE.Vector2(0.0, 0.012),
   ];
   const thaliGeo = new THREE.LatheGeometry(thaliProfile, 24);
   applyUniformVertexColor(thaliGeo, NANDI_GOLD_BRIGHT);
   const pujaThali = new THREE.Mesh(thaliGeo, nandiBrightGoldMat);
-  pujaThali.position.set(2.04, 1.50, 0.62);
+  pujaThali.name = 'NandiPujaThali';
+  pujaThali.position.set(1.97, 1.50, 0.62);
   pujaThali.castShadow = true;
   nandiGroup.add(pujaThali);
 
   const offerOffsets: Array<[number, number, number, boolean]> = [
-    [0.0, 0.0, 1.15, true],
-    [0.08, 0.04, 0.95, false],
-    [-0.07, 0.06, 0.92, false],
-    [0.06, -0.07, 0.95, true],
-    [-0.07, -0.06, 0.90, false],
+    [0.0, 0.0, 1.10, true],
+    [0.072, 0.036, 0.92, false],
+    [-0.064, 0.054, 0.88, false],
+    [0.054, -0.064, 0.92, true],
+    [-0.064, -0.054, 0.86, false],
   ];
   for (const [ox, oz, sc, isSaffron] of offerOffsets) {
     const fl = new THREE.Mesh(
       isSaffron ? saffronMarigoldGeo : goldMarigoldGeo,
       nandiMarigoldMat,
     );
-    fl.position.set(2.04 + ox, 1.520, 0.62 + oz);
+    fl.position.set(1.97 + ox, 1.518, 0.62 + oz);
     fl.scale.setScalar(sc);
     nandiGroup.add(fl);
   }
   for (let tl = 0; tl < 4; tl++) {
     const ta = (tl / 4) * Math.PI * 2 + 0.4;
     const tLeaf = new THREE.Mesh(belLeafGeo, mats.belLeafMat);
-    tLeaf.position.set(2.04 + Math.cos(ta) * 0.06, 1.518, 0.62 + Math.sin(ta) * 0.06);
+    tLeaf.position.set(1.97 + Math.cos(ta) * 0.055, 1.516, 0.62 + Math.sin(ta) * 0.055);
     tLeaf.rotation.order = 'YXZ';
     tLeaf.rotation.y = ta;
     tLeaf.rotation.x = 1.45;

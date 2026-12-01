@@ -375,6 +375,15 @@ interface SharedShikharaGeometries {
   dvarapalaArmOuterLGeo: THREE.TubeGeometry;
   dvarapalaArmOuterRGeo: THREE.TubeGeometry;
   diyoChaliceGeo: THREE.LatheGeometry;
+  makaraChannelGeo: THREE.ExtrudeGeometry;
+  makaraWetBedGeo: THREE.ExtrudeGeometry;
+  makaraCorbelGeo: THREE.ExtrudeGeometry;
+  makaraHeadGeo: THREE.LatheGeometry;
+  makaraLowerJawGeo: THREE.ExtrudeGeometry;
+  makaraEarFinGeo: THREE.ExtrudeGeometry;
+  makaraCrestFinGeo: THREE.ExtrudeGeometry;
+  makaraTrunkGeo: THREE.TubeGeometry;
+  makaraTuskGeo: THREE.LatheGeometry;
 }
 
 let cachedGeos: SharedShikharaGeometries | null = null;
@@ -835,6 +844,155 @@ function getSharedShikharaGeometries(): SharedShikharaGeometries {
   );
   diyoChaliceGeo.computeVertexNormals();
 
+  // Carved stone Makara Pranali U-trough channel (extruded along +Z)
+  const troughShape = new THREE.Shape();
+  troughShape.moveTo(-0.072, -0.042);
+  troughShape.lineTo(0.072, -0.042);
+  troughShape.lineTo(0.082, 0.036);
+  troughShape.lineTo(0.052, 0.036);
+  troughShape.lineTo(0.042, -0.012);
+  troughShape.lineTo(-0.042, -0.012);
+  troughShape.lineTo(-0.052, 0.036);
+  troughShape.lineTo(-0.082, 0.036);
+  troughShape.closePath();
+  const makaraChannelGeo = new THREE.ExtrudeGeometry(troughShape, {
+    depth: 0.30,
+    bevelEnabled: true,
+    bevelThickness: 0.006,
+    bevelSize: 0.005,
+    bevelSegments: 2,
+  });
+  makaraChannelGeo.computeVertexNormals();
+
+  const wetBedShape = new THREE.Shape();
+  wetBedShape.moveTo(-0.040, -0.014);
+  wetBedShape.lineTo(0.040, -0.014);
+  wetBedShape.lineTo(0.038, 0.004);
+  wetBedShape.lineTo(-0.038, 0.004);
+  wetBedShape.closePath();
+  const makaraWetBedGeo = new THREE.ExtrudeGeometry(wetBedShape, {
+    depth: 0.31,
+    bevelEnabled: false,
+  });
+  makaraWetBedGeo.computeVertexNormals();
+
+  // Underside S-curved stone corbel bracket supporting the Pranali spout
+  const corbelShape = new THREE.Shape();
+  corbelShape.moveTo(0, 0);
+  corbelShape.lineTo(0.22, 0);
+  corbelShape.quadraticCurveTo(0.16, -0.048, 0.09, -0.045);
+  corbelShape.quadraticCurveTo(0.03, -0.042, 0, -0.095);
+  corbelShape.closePath();
+  const makaraCorbelGeo = new THREE.ExtrudeGeometry(corbelShape, {
+    depth: 0.056,
+    bevelEnabled: true,
+    bevelThickness: 0.005,
+    bevelSize: 0.005,
+    bevelSegments: 2,
+    curveSegments: 8,
+  });
+  makaraCorbelGeo.translate(0, 0, -0.028);
+  makaraCorbelGeo.rotateY(-Math.PI * 0.5);
+  makaraCorbelGeo.computeVertexNormals();
+
+  // Contoured anatomical Makara cranium & muzzle (oriented along +Z via rotateX)
+  const makaraHeadGeo = new THREE.LatheGeometry(
+    [
+      new THREE.Vector2(0.004, -0.085),
+      new THREE.Vector2(0.068, -0.068),
+      new THREE.Vector2(0.076, -0.028),
+      new THREE.Vector2(0.064, 0.018),
+      new THREE.Vector2(0.050, 0.062),
+      new THREE.Vector2(0.036, 0.092),
+      new THREE.Vector2(0.004, 0.105),
+    ],
+    18,
+  );
+  makaraHeadGeo.rotateX(Math.PI * 0.5);
+  makaraHeadGeo.computeVertexNormals();
+
+  // Open sculpted curved lower mandible jaw
+  const jawShape = new THREE.Shape();
+  jawShape.moveTo(-0.048, 0);
+  jawShape.lineTo(0.048, 0);
+  jawShape.lineTo(0.036, 0.095);
+  jawShape.quadraticCurveTo(0, 0.125, -0.036, 0.095);
+  jawShape.closePath();
+  const makaraLowerJawGeo = new THREE.ExtrudeGeometry(jawShape, {
+    depth: 0.020,
+    bevelEnabled: true,
+    bevelThickness: 0.005,
+    bevelSize: 0.005,
+    bevelSegments: 2,
+    curveSegments: 8,
+  });
+  makaraLowerJawGeo.rotateX(Math.PI * 0.5);
+  makaraLowerJawGeo.computeVertexNormals();
+
+  // Swept-back scrolled aquatic Makara ear-fin (sweeps gracefully along +X with sleek dorsal curve)
+  const earShape = new THREE.Shape();
+  earShape.moveTo(0, 0);
+  earShape.quadraticCurveTo(0.042, 0.008, 0.095, 0.032);
+  earShape.quadraticCurveTo(0.120, 0.055, 0.072, 0.068);
+  earShape.quadraticCurveTo(0.032, 0.052, 0.012, 0.030);
+  earShape.closePath();
+  const makaraEarFinGeo = new THREE.ExtrudeGeometry(earShape, {
+    depth: 0.014,
+    bevelEnabled: true,
+    bevelThickness: 0.004,
+    bevelSize: 0.004,
+    bevelSegments: 2,
+    curveSegments: 8,
+  });
+  makaraEarFinGeo.translate(0, 0, -0.007);
+  makaraEarFinGeo.computeVertexNormals();
+
+  // Dorsal cranial flame-crest fin behind the Makara proboscis
+  const crestShape = new THREE.Shape();
+  crestShape.moveTo(-0.048, 0);
+  crestShape.quadraticCurveTo(-0.025, 0.062, 0.015, 0.075);
+  crestShape.quadraticCurveTo(0.045, 0.052, 0.050, 0);
+  crestShape.closePath();
+  const makaraCrestFinGeo = new THREE.ExtrudeGeometry(crestShape, {
+    depth: 0.018,
+    bevelEnabled: true,
+    bevelThickness: 0.004,
+    bevelSize: 0.004,
+    bevelSegments: 2,
+    curveSegments: 8,
+  });
+  makaraCrestFinGeo.translate(0, 0, -0.009);
+  makaraCrestFinGeo.rotateY(Math.PI * 0.5);
+  makaraCrestFinGeo.computeVertexNormals();
+
+  // Sweeping S-curved proboscis trunk rising & curling back
+  const makaraTrunkGeo = new THREE.TubeGeometry(
+    new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0.018, 0.345),
+      new THREE.Vector3(0, 0.042, 0.415),
+      new THREE.Vector3(0, 0.095, 0.445),
+      new THREE.Vector3(0, 0.138, 0.405),
+      new THREE.Vector3(0, 0.115, 0.362),
+    ]),
+    20,
+    0.021,
+    10,
+    false,
+  );
+  makaraTrunkGeo.computeVertexNormals();
+
+  // Curved Makara fang / corner tusk
+  const makaraTuskGeo = new THREE.LatheGeometry(
+    [
+      new THREE.Vector2(0.009, 0.0),
+      new THREE.Vector2(0.007, 0.014),
+      new THREE.Vector2(0.004, 0.028),
+      new THREE.Vector2(0.001, 0.038),
+    ],
+    8,
+  );
+  makaraTuskGeo.computeVertexNormals();
+
   cachedGeos = {
     ghataCapitalGeo,
     kalashFinialGeo,
@@ -867,6 +1025,15 @@ function getSharedShikharaGeometries(): SharedShikharaGeometries {
     dvarapalaArmOuterLGeo,
     dvarapalaArmOuterRGeo,
     diyoChaliceGeo,
+    makaraChannelGeo,
+    makaraWetBedGeo,
+    makaraCorbelGeo,
+    makaraHeadGeo,
+    makaraLowerJawGeo,
+    makaraEarFinGeo,
+    makaraCrestFinGeo,
+    makaraTrunkGeo,
+    makaraTuskGeo,
   };
   return cachedGeos;
 }
@@ -1419,35 +1586,127 @@ function buildCornerLotusBollard(
 }
 
 /**
- * Multi-part diagonal stone Makara rainspout gargoyle (Pranali).
+ * Multi-part carved stone diagonal Makara rainspout gargoyle (Pranali):
+ * - Octagonal wall escutcheon & 10-petal lotus bezel + underside S-scroll corbel
+ * - Beveled stone U-trough channel with recessed dark wet basalt water bed & flared drip lip
+ * - Contoured Makara head with cranial flame-crest, lidded eyes, flared cheek scrolls,
+ *   open sculpted jaws with 4 curved corner fangs, swept-back aquatic ear-fins, and ringed S-curved trunk
  */
 function buildCornerMakaraSpout(
   carvedMat: THREE.Material,
   graniteMat: THREE.Material,
   basaltMat: THREE.Material,
+  geos: SharedShikharaGeometries,
 ): THREE.Group {
   const spout = new THREE.Group();
   spout.name = 'CornerMakaraSpout';
 
-  const channel = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.085, 0.32), graniteMat);
-  channel.position.set(0, 0, 0.14);
-  const snoutHead = new THREE.Mesh(new THREE.SphereGeometry(0.072, 10, 8), carvedMat);
-  snoutHead.scale.set(0.95, 0.85, 1.35);
-  snoutHead.position.set(0, 0.015, 0.29);
-  const curledTrunk = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.018, 8, 12, Math.PI * 1.25), carvedMat);
-  curledTrunk.rotation.y = Math.PI * 0.5;
-  curledTrunk.position.set(0, 0.045, 0.37);
-  const lowerJaw = new THREE.Mesh(new THREE.BoxGeometry(0.078, 0.025, 0.095), basaltMat);
-  lowerJaw.position.set(0, -0.032, 0.31);
-  spout.add(channel, snoutHead, curledTrunk, lowerJaw);
+  // 1. Wall Escutcheon Collar & 10-Petal Carved Lotus Bezel
+  const escutcheon = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.128, 0.045, 8), graniteMat);
+  escutcheon.rotation.x = Math.PI * 0.5;
+  escutcheon.rotation.z = Math.PI / 8;
+  escutcheon.position.set(0, 0.005, 0.032);
+  spout.add(escutcheon);
 
-  for (const ex of [-0.062, 0.062]) {
-    const earFin = new THREE.Mesh(new THREE.ConeGeometry(0.026, 0.062, 6), graniteMat);
-    earFin.rotation.z = ex < 0 ? 1.15 : -1.15;
-    earFin.position.set(ex, 0.045, 0.25);
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.013, 6, 6), basaltMat);
-    eye.position.set(ex * 0.85, 0.038, 0.31);
-    spout.add(earFin, eye);
+  for (let p = 0; p < 10; p++) {
+    const pa = (p / 10) * Math.PI * 2;
+    const petal = new THREE.Mesh(geos.lotusPetalGeo, p % 2 === 0 ? carvedMat : graniteMat);
+    petal.scale.setScalar(0.42);
+    petal.position.set(Math.cos(pa) * 0.088, 0.005 + Math.sin(pa) * 0.088, 0.056);
+    petal.rotation.z = pa - Math.PI * 0.5;
+    petal.rotation.x = 0.25;
+    spout.add(petal);
+  }
+
+  // 2. Sculpted Stone U-Trough Pranali Channel, Recessed Wet Bed, Drip Lip & Underside Corbel
+  const channel = new THREE.Mesh(geos.makaraChannelGeo, graniteMat);
+  channel.position.set(0, -0.006, 0.02);
+  channel.castShadow = true;
+
+  const wetBed = new THREE.Mesh(geos.makaraWetBedGeo, basaltMat);
+  wetBed.position.set(0, -0.006, 0.022);
+
+  const corbel = new THREE.Mesh(geos.makaraCorbelGeo, graniteMat);
+  corbel.position.set(0, -0.044, 0.04);
+
+  const dripLip = new THREE.Mesh(new THREE.CylinderGeometry(0.054, 0.042, 0.022, 12, 1, false, -Math.PI * 0.5, Math.PI), graniteMat);
+  dripLip.rotation.z = Math.PI;
+  dripLip.rotation.x = 0.22;
+  dripLip.position.set(0, -0.045, 0.36);
+  spout.add(channel, wetBed, corbel, dripLip);
+
+  // 3. Anatomical Sculpted Makara Head, Open Mandible Jaws, Fangs & Oral Throat
+  const head = new THREE.Mesh(geos.makaraHeadGeo, carvedMat);
+  head.scale.set(1.04, 0.88, 1.18);
+  head.position.set(0, 0.022, 0.285);
+  head.castShadow = true;
+
+  const crest = new THREE.Mesh(geos.makaraCrestFinGeo, graniteMat);
+  crest.position.set(0, 0.072, 0.275);
+
+  const lowerJaw = new THREE.Mesh(geos.makaraLowerJawGeo, graniteMat);
+  lowerJaw.position.set(0, -0.024, 0.295);
+  lowerJaw.rotation.x = 0.16;
+
+  const throatCavity = new THREE.Mesh(new THREE.SphereGeometry(0.040, 10, 8), basaltMat);
+  throatCavity.scale.set(0.82, 0.62, 1.15);
+  throatCavity.position.set(0, -0.006, 0.315);
+  spout.add(head, crest, lowerJaw, throatCavity);
+
+  // 4. Sweeping Ringed Proboscis Trunk & Curled Lotus-Bud Tip
+  const trunk = new THREE.Mesh(geos.makaraTrunkGeo, carvedMat);
+  trunk.castShadow = true;
+  spout.add(trunk);
+
+  const trunkCollarGeo = new THREE.TorusGeometry(0.023, 0.005, 6, 12);
+  for (const [ty, tz, rx] of [
+    [0.036, 0.395, 0.42],
+    [0.088, 0.440, 1.35],
+    [0.132, 0.412, 2.25],
+  ]) {
+    const collar = new THREE.Mesh(trunkCollarGeo, graniteMat);
+    collar.position.set(0, ty, tz);
+    collar.rotation.x = rx;
+    spout.add(collar);
+  }
+  const trunkTipBud = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), carvedMat);
+  trunkTipBud.position.set(0, 0.114, 0.360);
+  spout.add(trunkTipBud);
+
+  // 5. Bilateral Lidded Eyes, Cheek Scrolls, Scrolled Aquatic Ear-Fins & 4 Curved Corner Fangs
+  const browGeo = new THREE.TorusGeometry(0.021, 0.0065, 6, 10, Math.PI);
+  const eyeGeo = new THREE.SphereGeometry(0.013, 8, 8);
+  const cheekGeo = new THREE.SphereGeometry(0.026, 8, 6);
+
+  for (const sx of [-1, 1] as const) {
+    const brow = new THREE.Mesh(browGeo, graniteMat);
+    brow.position.set(sx * 0.056, 0.044, 0.305);
+    brow.rotation.y = sx * 0.48;
+    brow.rotation.z = sx * -0.18;
+
+    const eye = new THREE.Mesh(eyeGeo, basaltMat);
+    eye.position.set(sx * 0.054, 0.038, 0.308);
+
+    const cheek = new THREE.Mesh(cheekGeo, carvedMat);
+    cheek.scale.set(0.75, 0.85, 1.25);
+    cheek.position.set(sx * 0.064, 0.012, 0.258);
+
+    const earFin = new THREE.Mesh(geos.makaraEarFinGeo, graniteMat);
+    earFin.position.set(sx * 0.058, 0.040, 0.258);
+    earFin.rotation.order = 'YXZ';
+    earFin.rotation.y = sx > 0 ? Math.PI * 0.30 : Math.PI * 0.70;
+    earFin.rotation.x = -0.18;
+
+    const upperFang = new THREE.Mesh(geos.makaraTuskGeo, carvedMat);
+    upperFang.position.set(sx * 0.034, 0.002, 0.368);
+    upperFang.rotation.x = Math.PI - 0.18;
+
+    const lowerFang = new THREE.Mesh(geos.makaraTuskGeo, carvedMat);
+    lowerFang.scale.setScalar(0.85);
+    lowerFang.position.set(sx * 0.028, -0.028, 0.376);
+    lowerFang.rotation.x = 0.22;
+
+    spout.add(brow, eye, cheek, earFin, upperFang, lowerFang);
   }
 
   return spout;
@@ -1773,8 +2032,8 @@ export function buildDetailedShikharaShrine(mats: PashupatinathPbrMaterials): TH
   // 4 Diagonal Carved Stone Makara Gargoyle Rainspouts (Pranali) projecting cleanly from cornice corners
   for (const cx of [-1, 1] as const) {
     for (const cz of [-1, 1] as const) {
-      const spout = buildCornerMakaraSpout(carvedMat, graniteMat, basaltMat);
-      spout.position.set(cx * 1.38, 3.02, cz * 1.38);
+      const spout = buildCornerMakaraSpout(carvedMat, graniteMat, basaltMat, geos);
+      spout.position.set(cx * 1.50, 3.03, cz * 1.50);
       spout.rotation.y = Math.atan2(cx, cz);
       shikhara.add(spout);
     }

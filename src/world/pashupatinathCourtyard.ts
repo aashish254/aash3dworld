@@ -9,6 +9,7 @@ import {
   PASHUPATI_SHIKHARA_POSITIONS,
 } from './pashupatinathData';
 import { PashupatinathPbrMaterials } from './pashupatinathTextures';
+import { buildDetailedBrassDeepstambha } from './pashupatinathDeepstambha';
 import { buildDetailedDhungeDhara } from './pashupatinathDhungeDhara';
 import { buildDetailedShikharaShrine } from './pashupatinathShikhara';
 import { buildDetailedTrishulMonument } from './pashupatinathTrishul';
@@ -100,47 +101,12 @@ export function buildPashupatinathCourtyard(
   const nandiGroup = buildDetailedGoldenNandiMonument(mats, diyoFlameMat);
   nandiGroup.position.set(-19.5, c.courtyardY, 0);
 
-  // Twin 6.5m Brass Deepstambha Oil-Lamp Pillars flanking Nandi (local -19.5, ±3.6)
+  // Twin 6.75m Ultra-Detailed Brass Deepstambha Oil-Lamp Pillars flanking Nandi (local -19.5, ±3.6)
   for (const sz of [-1, 1]) {
-    const dpGroup = new THREE.Group();
-    dpGroup.position.set(0, 0, sz * 3.6);
-    const dpBase = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.72, 1.18), mats.granitePlinthMat);
-    dpBase.position.y = 0.36;
-    dpBase.castShadow = true;
-    const dpShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.24, 5.4, 12), mats.gildedTrimMat);
-    dpShaft.position.y = 3.42;
-    dpShaft.castShadow = true;
-    dpGroup.add(dpBase, dpShaft);
-
-    for (let ring = 0; ring < 4; ring++) {
-      const ry = 2.4 + ring * 0.95;
-      const rad = 0.54 - ring * 0.07;
-      const saucer = new THREE.Mesh(new THREE.TorusGeometry(rad, 0.045, 6, 16), mats.gildedTrimMat);
-      saucer.rotation.x = Math.PI * 0.5;
-      saucer.position.y = ry;
-      dpGroup.add(saucer);
-      for (let w = 0; w < 6; w++) {
-        const wa = (w / 6) * Math.PI * 2;
-        const flame = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.09, 5), diyoFlameMat);
-        flame.position.set(Math.cos(wa) * rad, ry + 0.07, Math.sin(wa) * rad);
-        flame.userData.noMerge = true;
-        flame.userData.nonCollidable = true;
-        dpGroup.add(flame);
-      }
-    }
-    const dpTop = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.72, 10), mats.gildedCopperRoofMat);
-    dpTop.position.y = 6.38;
-    dpGroup.add(dpTop);
-
-    const dpLight = new THREE.PointLight(0xffb44c, 2.2, 14, 1.6);
-    dpLight.position.set(-19.5, c.courtyardY + 4.8, sz * 3.6);
-    dpLight.userData.warmFlicker = true;
-    dpLight.userData.flickerAmp = 0.08;
-    dpLight.userData.intensityScale = 1.6;
-    group.add(dpLight);
-    beaconLights.push(dpLight);
-
-    nandiGroup.add(dpGroup);
+    const dpBuilt = buildDetailedBrassDeepstambha(mats, 6.75);
+    dpBuilt.group.position.set(0, 0, sz * 3.6);
+    beaconLights.push(...dpBuilt.beaconLights);
+    nandiGroup.add(dpBuilt.group);
   }
   group.add(nandiGroup);
 
