@@ -658,24 +658,41 @@ export function createCarvedLotusPetalGeometry(
 }
 
 /**
- * Generates a ruffled, multi-lobed marigold flower blossom geometry (replacing faceted dodecahedrons).
+ * Generates a velvety, multi-tiered ruffled Sayapatri marigold flower blossom dome
+ * (replaces faceted polyhedral puffs with plump concentric scalloped petal tiers).
  */
 export function createMarigoldFloretGeometry(radius = 0.044): THREE.BufferGeometry {
-  const geo = new THREE.IcosahedronGeometry(radius, 2);
+  const geo = new THREE.SphereGeometry(radius, 28, 16);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
     const y = pos.getY(i);
     const z = pos.getZ(i);
     const r = Math.hypot(x, y, z) || 1;
+    const ny = THREE.MathUtils.clamp(y / r, -1, 1); // -1 bottom calyx .. +1 crown apex
     const ang = Math.atan2(z, x);
-    const elev = Math.asin(THREE.MathUtils.clamp(y / r, -1, 1));
-    // Ruffled radial petal clusters
-    const ruffle =
-      1.0 +
-      0.22 * Math.sin(ang * 7.0 + elev * 3.0) +
-      0.14 * Math.cos(ang * 13.0 - elev * 5.0);
-    pos.setXYZ(i, x * ruffle, y * 0.72 * ruffle, z * ruffle);
+
+    // Three staggered concentric floral petal tiers (outer skirt, mid collar, inner pom-pom crown)
+    const tierPhase = ny > 0.58 ? 1.05 : ny > 0.12 ? 0.52 : 0.0;
+    const petalCount = ny > 0.62 ? 6.0 : 8.0;
+    const wave1 = Math.pow(0.5 + 0.5 * Math.cos(ang * petalCount + tierPhase), 0.7);
+    const wave2 = Math.pow(0.5 + 0.5 * Math.cos(ang * (petalCount * 2.0) - ny * 4.2), 0.8);
+
+    // Smooth concentric tier ridges along latitude so petals stack like a real marigold
+    const tierRidge = Math.max(0, Math.sin((ny * 0.5 + 0.5) * Math.PI * 3.0)) * 0.085;
+    const poleAtten = 1.0 - Math.pow(Math.max(0, ny), 3.0) * 0.72;
+    const calyxFlatten = ny < -0.35 ? 0.62 : 0.76;
+
+    const radialScale =
+      0.90 +
+      (0.16 * wave1 + 0.09 * wave2 + tierRidge) * poleAtten;
+
+    pos.setXYZ(
+      i,
+      x * radialScale,
+      y * calyxFlatten + Math.max(0, ny) * radius * 0.05 * wave1,
+      z * radialScale,
+    );
   }
   pos.needsUpdate = true;
   geo.computeVertexNormals();

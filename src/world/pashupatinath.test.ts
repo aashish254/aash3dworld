@@ -38,6 +38,20 @@ import {
   updateCourtyardPigeons,
 } from './pashupatinathCourtyardCraft';
 import { triggerPigeonNesting } from './pigeonBehavior';
+import {
+  buildCarvedAnkhiJhyaWindow,
+  buildCarvedTundalStrut,
+  buildDetailedTempleStairway,
+  buildGuardianPlinthElephant,
+  buildGwakhapDiyoNiche,
+  buildSculptedDvarapala,
+  createTempleStairSharedCache,
+} from './pashupatinathTempleCraft';
+import {
+  buildDetailedStairwayPujaThali,
+  buildPurnaKalashPanchaRatna,
+  buildSculptedNewelMakaraCorbel,
+} from './pashupatinathTempleDetails';
 
 test('Pashupatinath Temple Complex is relocated >= 160m from both Janaki Mandir and Lumbini', () => {
   const { toJanakiMeters, toLumbiniMeters } = getPashupatiSeparationMetrics(LANDMARKS);
@@ -1173,6 +1187,187 @@ test('Main Pashupatinath Pagoda provides real THREE.Mesh cameraOccluders, smooth
     }
   });
 });
+
+test('All 8 upgraded Pashupatinath Main Pagoda architectural & sculptural details have rich geometry, organic metal normals, shader flames & zero Z-fighting', () => {
+  const textures = {} as unknown as ProceduralTextureSet;
+  const mats = getPashupatinathMaterials(textures);
+
+  // Materials: castGoldSculptureMat & castSilverSculptureMat must use micro-hammered castMetalNormal (not masonry grid)
+  assert.ok(mats.castGoldSculptureMat.normalMap, 'castGoldSculptureMat must have a normalMap');
+  assert.ok(mats.castSilverSculptureMat.normalMap, 'castSilverSculptureMat must have a normalMap');
+  assert.equal(
+    mats.castGoldSculptureMat.normalMap,
+    mats.castSilverSculptureMat.normalMap,
+    'Cast gold & silver sculptures should share organic hammered castMetalNormal',
+  );
+  assert.notEqual(
+    mats.castGoldSculptureMat.normalMap,
+    mats.sandstoneCopingMat.normalMap,
+    'Cast gold sculpture must not use sandstone masonry normal map',
+  );
+
+  const assertCleanGroup = (grp: THREE.Object3D, label: string, minMeshes: number, checkCoplanarBoxes = true) => {
+    grp.updateMatrixWorld(true);
+    let meshCount = 0;
+    const boxBounds: THREE.Box3[] = [];
+    grp.traverse((obj) => {
+      if (obj instanceof THREE.Mesh) {
+        meshCount++;
+        const pos = obj.geometry.getAttribute('position');
+        const norm = obj.geometry.getAttribute('normal');
+        assert.ok(pos && pos.count > 0, `${label}: mesh missing positions`);
+        assert.ok(norm && norm.count === pos.count, `${label}: mesh missing vertex normals`);
+        for (let i = 0; i < pos.count; i++) {
+          assert.ok(
+            Number.isFinite(pos.getX(i)) && Number.isFinite(pos.getY(i)) && Number.isFinite(pos.getZ(i)),
+            `${label}: non-finite vertex position`,
+          );
+          assert.ok(
+            Number.isFinite(norm.getX(i)) && Number.isFinite(norm.getY(i)) && Number.isFinite(norm.getZ(i)),
+            `${label}: non-finite vertex normal`,
+          );
+        }
+        // Negative scale matrices flip FrontSide winding inside-out; mirrorGeometryX must be used instead
+        assert.ok(obj.scale.x > 0 && obj.scale.y > 0 && obj.scale.z > 0, `${label}: unexpected negative scale`);
+        if (
+          checkCoplanarBoxes &&
+          obj.geometry instanceof THREE.BoxGeometry &&
+          Math.abs(obj.rotation.x) < 1e-4 &&
+          Math.abs(obj.rotation.y) < 1e-4 &&
+          Math.abs(obj.rotation.z) < 1e-4
+        ) {
+          boxBounds.push(new THREE.Box3().setFromObject(obj));
+        }
+      }
+    });
+    assert.ok(meshCount >= minMeshes, `${label}: expected >= ${minMeshes} meshes, got ${meshCount}`);
+
+    if (checkCoplanarBoxes) {
+      const eps = 1e-4;
+      for (let i = 0; i < boxBounds.length; i++) {
+        for (let j = i + 1; j < boxBounds.length; j++) {
+          const a = boxBounds[i];
+          const b = boxBounds[j];
+          const overlapX = Math.min(a.max.x, b.max.x) - Math.max(a.min.x, b.min.x);
+          const overlapZ = Math.min(a.max.z, b.max.z) - Math.max(a.min.z, b.min.z);
+          const overlapY = Math.min(a.max.y, b.max.y) - Math.max(a.min.y, b.min.y);
+          if (overlapX > 0.01 && overlapZ > 0.01 && overlapY > 0.01) {
+            assert.ok(Math.abs(a.max.y - b.max.y) > eps, `${label}: coplanar top BoxGeometry overlap at y=${a.max.y.toFixed(3)}`);
+            assert.ok(
+              Math.abs(a.min.x - b.min.x) > eps && Math.abs(a.max.x - b.max.x) > eps,
+              `${label}: coplanar side-X BoxGeometry overlap at x=[${a.min.x.toFixed(3)}, ${a.max.x.toFixed(3)}]`,
+            );
+            assert.ok(
+              Math.abs(a.min.z - b.min.z) > eps && Math.abs(a.max.z - b.max.z) > eps,
+              `${label}: coplanar side-Z BoxGeometry overlap at z=[${a.min.z.toFixed(3)}, ${a.max.z.toFixed(3)}]`,
+            );
+          }
+        }
+      }
+    }
+    return meshCount;
+  };
+
+  // 1. Stairway Puja Thali (marigolds, leaves, katoris, RealisticDiyoFire shader)
+  const thali = buildDetailedStairwayPujaThali(mats);
+  assertCleanGroup(thali, 'StairwayPujaThali', 25);
+  let thaliShaders = 0;
+  thali.traverse((o) => {
+    if (o instanceof THREE.Mesh && o.material instanceof THREE.ShaderMaterial) thaliShaders++;
+  });
+  assert.ok(thaliShaders >= 3, `Expected realistic shader flame on Puja Thali diyo, got ${thaliShaders}`);
+
+  // 2 & 3. Stairway (Side 0 w/ Purna-Kalash Pancha-Ratna & Side 3 West w/ Simha, Makara corbels, outer non-clipping dadoes)
+  const diyoFlameStub = new THREE.MeshBasicMaterial({ color: 0xffd275 });
+  const stairCache = createTempleStairSharedCache();
+  const stairSide0 = buildDetailedTempleStairway(0, PASHUPATI_COMPLEX.courtyardY, PASHUPATI_COMPLEX.plinthDeckY, 9.65, mats, diyoFlameStub, stairCache);
+  const stairSide3 = buildDetailedTempleStairway(3, PASHUPATI_COMPLEX.courtyardY, PASHUPATI_COMPLEX.plinthDeckY, 9.65, mats, diyoFlameStub, stairCache);
+  assertCleanGroup(stairSide0, 'StairSide0', 180, false);
+  assertCleanGroup(stairSide3, 'StairSide3', 200, false);
+  assert.ok(stairSide0.getObjectByName('PashupatiNewelMakaraCorbel'), 'Expected Makara corbel on stair newel');
+  assert.ok(stairSide0.getObjectByName('PashupatiPurnaKalashPanchaRatna'), 'Expected Purna-Kalash Pancha-Ratna on N/E/S stair newel');
+  assert.ok(stairSide0.getObjectByName('PashupatiPadmaDiyo'), 'Expected Padma-Diyo oil lamp on stair');
+  const makaraSolo = buildSculptedNewelMakaraCorbel(mats);
+  assertCleanGroup(makaraSolo, 'MakaraCorbel', 18);
+  const purnaSolo = buildPurnaKalashPanchaRatna(mats);
+  assertCleanGroup(purnaSolo, 'PurnaKalashPanchaRatna', 45);
+
+  // 4. Gwakhap Diyo Wall Niche
+  const niche = buildGwakhapDiyoNiche(mats, diyoFlameStub);
+  assertCleanGroup(niche, 'GwakhapDiyoNiche', 30);
+  let nicheShaders = 0;
+  niche.traverse((o) => {
+    if (o instanceof THREE.Mesh && o.material instanceof THREE.ShaderMaterial) nicheShaders++;
+  });
+  assert.ok(nicheShaders >= 3, 'Expected realistic shader flame inside Gwakhap niche diyo');
+
+  // 5. Ankhi Jhya Lattice Window + Torana Crest
+  const win = buildCarvedAnkhiJhyaWindow(mats);
+  assertCleanGroup(win, 'AnkhiJhyaWindow', 45);
+
+  // 6. Tundal Carved Sal-Wood Roof Strut
+  const strut = buildCarvedTundalStrut(2.85, true, mats);
+  assertCleanGroup(strut, 'TundalStrut', 32);
+
+  // 7. Guardian Plinth Elephant
+  const elephant = buildGuardianPlinthElephant(mats);
+  assertCleanGroup(elephant, 'GuardianElephant', 55);
+
+  // 8. Repousse Silver & Gold Dvarapala Guardian (both sides)
+  const dvarapalaL = buildSculptedDvarapala(-1, mats);
+  const dvarapalaR = buildSculptedDvarapala(1, mats);
+  assertCleanGroup(dvarapalaL, 'Dvarapala(-1)', 60);
+  assertCleanGroup(dvarapalaR, 'Dvarapala(1)', 60);
+
+  // Full Pagoda check: preserves 4 templeBells, 88 Kinkini rim bells, and >= 25.5m apex
+  const temple = buildPashupatinathMainPagoda(mats);
+  temple.group.updateMatrixWorld(true);
+  assert.equal(temple.templeBells.length, 4, 'Expected 4 interactive corner courtyard bells');
+  const kinkini = temple.group.getObjectByName('PashupatiKinkiniBells');
+  assert.ok(kinkini, 'Expected PashupatiKinkiniBells group on pagoda eaves');
+  const tBox = new THREE.Box3().setFromObject(temple.group);
+  assert.ok(tBox.max.y - PASHUPATI_COMPLEX.courtyardY >= 25.5, 'Expected Main Pagoda Trishul apex >= 25.5m');
+
+  // Visual polish checks: bloom-safe silver roughness, mortar-free Elephant stone & front eyes, smooth marigolds
+  assert.ok(mats.repousseSilverMat.roughness >= 0.44, 'Repousse silver roughness prevents night bloom blowout');
+  assert.ok(mats.castSilverSculptureMat.roughness >= 0.38, 'Cast silver roughness prevents night bloom blowout');
+  assert.notEqual(
+    mats.sculptedElephantStoneMat.normalMap,
+    mats.graniteFlagstoneMat.normalMap,
+    'Guardian Elephant sculpted stone must not use mortar-grid flagstone normal map',
+  );
+
+  // Check Elephant uses sculptedElephantStoneMat, front-visible orbital eyes (z > 0.74), & forward Kalash cradle (z >= 1.08)
+  const elephantObj = elephant.getObjectByName('PashupatiGuardianElephant') ?? elephant;
+  let hasMortarGridOnAnimal = false;
+  let eyeGroups = 0;
+  let maxMeshZ = -Infinity;
+  elephantObj.traverse((o) => {
+    if (o instanceof THREE.Group && Math.abs(o.position.x) > 0.14 && Math.abs(o.position.x) < 0.20 && o.position.z > 0.72) {
+      eyeGroups++;
+    }
+    if (o instanceof THREE.Mesh) {
+      const m = o.material as THREE.MeshStandardMaterial;
+      if (o.position.y > 0.44 && m.normalMap === mats.graniteFlagstoneMat.normalMap) {
+        hasMortarGridOnAnimal = true;
+      }
+      maxMeshZ = Math.max(maxMeshZ, o.position.z);
+    }
+  });
+  assert.equal(hasMortarGridOnAnimal, false, 'Elephant sculpture body/head/legs must be mortar-free');
+  assert.equal(eyeGroups, 2, 'Expected bilateral front-visible orbital eye groups on Guardian Elephant');
+  assert.ok(maxMeshZ >= 1.08, `Expected Elephant held Kalash cradled forward at z >= 1.08, got ${maxMeshZ.toFixed(3)}`);
+
+  // Marigold geometry smoothness check (28x16 sphere > 400 vertices, not low-poly faceted dome)
+  const thaliMeshVerts: number[] = [];
+  thali.traverse((o) => {
+    if (o instanceof THREE.Mesh && o.geometry.getAttribute('position').count > 400) {
+      thaliMeshVerts.push(o.geometry.getAttribute('position').count);
+    }
+  });
+  assert.ok(thaliMeshVerts.length >= 11, 'Expected high-detail multi-tiered marigold blossoms on Puja Thali');
+});
+
 
 
 

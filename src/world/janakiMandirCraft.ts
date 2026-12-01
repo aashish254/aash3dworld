@@ -102,7 +102,7 @@ export function createAnimatedWaterStreamMaterial(
  * Welds vertex normals across the phi=0 / phi=2π seam of a LatheGeometry so
  * metallic and polished marble cylinders wrap reflections seamlessly with zero vertical crease.
  */
-function weldLatheSeamNormals(geo: THREE.LatheGeometry, radialSegs: number): THREE.LatheGeometry {
+export function weldLatheSeamNormals(geo: THREE.LatheGeometry, radialSegs: number): THREE.LatheGeometry {
   geo.computeVertexNormals();
   const norm = geo.getAttribute('normal');
   const pos = geo.getAttribute('position');

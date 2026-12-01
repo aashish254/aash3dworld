@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createRealisticDiyoFireRig } from './janakiMandirCraft';
+import { createMarigoldFloretGeometry } from './mayaDeviSculptureGeo';
 import { PashupatinathPbrMaterials } from './pashupatinathTextures';
 
 export interface TrishulMonumentBuild {
@@ -857,7 +858,7 @@ export function buildDetailedTrishulMonument(
   const outerBladeRightGeo = buildOuterProngBladeGeo(1);
   const nagaHoodGeo = buildSculptedCobraHoodGeo();
   const nagaSkullGeo = buildCobraSkullGeo();
-  const blossomGeo = new THREE.IcosahedronGeometry(0.042, 1);
+  const blossomGeo = createMarigoldFloretGeometry(0.042);
   const leafGeo = new THREE.ConeGeometry(0.022, 0.085, 4);
 
   // =========================================================================

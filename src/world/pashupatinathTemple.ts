@@ -340,7 +340,7 @@ export function buildPashupatinathMainPagoda(
 
     for (const sx of [-1, 1] as const) {
       const jamb = new THREE.Mesh(
-        new THREE.BoxGeometry(0.42, doorH, c.sanctumWallThick + 0.24),
+        new THREE.BoxGeometry(0.46, doorH, c.sanctumWallThick + 0.24),
         mats.repousseSilverMat,
       );
       jamb.position.set(sx * (c.sanctumDoorHalf + 0.21), wallBaseY + doorH * 0.5, wallMidR);
@@ -359,7 +359,7 @@ export function buildPashupatinathMainPagoda(
         new THREE.BoxGeometry(1.18, doorH - 0.34, 0.14),
         mats.repousseSilverMat,
       );
-      leaf.position.set(sx * (c.sanctumDoorHalf + 0.88), wallBaseY + (doorH - 0.34) * 0.5, wallSideHalf + 0.12);
+      leaf.position.set(sx * (c.sanctumDoorHalf + 0.88), wallBaseY + (doorH - 0.34) * 0.5, wallSideHalf + 0.15);
       leaf.rotation.y = sx * -0.06;
       face.add(leaf);
 
@@ -868,19 +868,19 @@ export function buildPashupatinathMainPagoda(
   };
   animatedNodes.push(droplet);
 
-  // Sanctum warm interior light + golden roof spotlight
-  const sanctumLight = new THREE.PointLight(0xffb44c, 3.2, 18, 1.4);
+  // Sanctum warm interior light + golden roof spotlight (balanced so silver portals stay crisp at night)
+  const sanctumLight = new THREE.PointLight(0xffb44c, 2.2, 18, 1.4);
   sanctumLight.position.set(0, wallBaseY + 4.4, 0);
   sanctumLight.userData.interiorSanctum = true;
   sanctumLight.userData.warmFlicker = true;
   sanctumLight.userData.flickerAmp = 0.08;
-  sanctumLight.userData.intensityScale = 2.4;
+  sanctumLight.userData.intensityScale = 1.45;
   group.add(sanctumLight);
   beaconLights.push(sanctumLight);
 
-  const westRoofLight = new THREE.PointLight(0xffcb6e, 2.0, 28, 1.5);
+  const westRoofLight = new THREE.PointLight(0xffcb6e, 1.5, 28, 1.5);
   westRoofLight.position.set(-10.5, 11.2, 0);
-  westRoofLight.userData.intensityScale = 1.3;
+  westRoofLight.userData.intensityScale = 0.90;
   group.add(westRoofLight);
   beaconLights.push(westRoofLight);
 
