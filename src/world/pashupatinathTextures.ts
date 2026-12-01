@@ -509,44 +509,48 @@ export function getPashupatinathMaterials(textures: ProceduralTextureSet): Pashu
     return buildTex(c, false, 16, 18);
   });
 
-  // 5. Repoussé Antique Newari Silver Plate (brushed patina, oxidized dark recesses, balanced night bloom)
-  const silverAlbedo = getCachedTexture('pashupati-silver-albedo-v2', () => {
+  // 5. Repoussé Antique Newari Silver Plate (brushed sterling patina, crisp recessed relief, subtle metallic sheen)
+  const silverAlbedo = getCachedTexture('pashupati-silver-albedo-v3', () => {
     const s = 512;
     const [c, ctx] = makeCanvas(s, s);
-    ctx.fillStyle = '#9ea7b6';
+    ctx.fillStyle = '#aeb7c6';
     ctx.fillRect(0, 0, s, s);
 
-    // Subtle brushed silver micro-grain so large silver leaves have hand-beaten depth
-    for (let i = 0; i < 900; i++) {
+    // Fine brushed sterling silver grain
+    for (let i = 0; i < 1100; i++) {
       const gx = hash2d(i, 7, 313) * s;
       const gy = hash2d(i, 13, 317) * s;
-      ctx.fillStyle = i % 2 === 0 ? 'rgba(195, 204, 218, 0.16)' : 'rgba(62, 68, 80, 0.14)';
-      ctx.fillRect(gx, gy, 10, 2);
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(222, 230, 242, 0.16)' : 'rgba(68, 76, 90, 0.12)';
+      ctx.fillRect(gx, gy, 12, 1.5);
     }
 
     // Ornate embossed grid + lotus rosettes + oxidized silver borders
-    const panelsX = 4;
-    const panelsY = 6;
+    const panelsX = 2;
+    const panelsY = 3;
     const pw = s / panelsX;
     const ph = s / panelsY;
     for (let py = 0; py < panelsY; py++) {
       for (let px = 0; px < panelsX; px++) {
         const x = px * pw;
         const y = py * ph;
-        ctx.strokeStyle = 'rgba(34, 38, 48, 0.78)';
-        ctx.lineWidth = 4;
-        ctx.strokeRect(x + 6, y + 6, pw - 12, ph - 12);
-        ctx.strokeStyle = 'rgba(202, 210, 224, 0.72)';
+        ctx.strokeStyle = 'rgba(42, 48, 60, 0.72)';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(x + 12, y + 12, pw - 24, ph - 24);
+        ctx.strokeStyle = 'rgba(226, 233, 244, 0.78)';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(x + 20, y + 20, pw - 40, ph - 40);
+        // Subtle filigree corner flourishes
+        ctx.strokeStyle = 'rgba(218, 226, 238, 0.55)';
         ctx.lineWidth = 2;
-        ctx.strokeRect(x + 11, y + 11, pw - 22, ph - 22);
+        ctx.strokeRect(x + 28, y + 28, pw - 56, ph - 56);
         // Central repoussé lotus medallion
-        ctx.fillStyle = 'rgba(48, 54, 66, 0.42)';
+        ctx.fillStyle = 'rgba(54, 62, 76, 0.34)';
         ctx.beginPath();
-        ctx.arc(x + pw * 0.5, y + ph * 0.5, 16, 0, Math.PI * 2);
+        ctx.arc(x + pw * 0.5, y + ph * 0.5, 28, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = '#bbc3d1';
+        ctx.fillStyle = '#d0d7e3';
         ctx.beginPath();
-        ctx.arc(x + pw * 0.5, y + ph * 0.5, 11, 0, Math.PI * 2);
+        ctx.arc(x + pw * 0.5, y + ph * 0.5, 19, 0, Math.PI * 2);
         ctx.fill();
       }
     }
@@ -556,30 +560,30 @@ export function getPashupatinathMaterials(textures: ProceduralTextureSet): Pashu
   const silverHeight = (() => {
     const s = 512;
     const [c, ctx] = makeCanvas(s, s);
-    ctx.fillStyle = '#707070';
+    ctx.fillStyle = '#747474';
     ctx.fillRect(0, 0, s, s);
-    const panelsX = 4;
-    const panelsY = 6;
+    const panelsX = 2;
+    const panelsY = 3;
     const pw = s / panelsX;
     const ph = s / panelsY;
     for (let py = 0; py < panelsY; py++) {
       for (let px = 0; px < panelsX; px++) {
         const x = px * pw;
         const y = py * ph;
-        ctx.strokeStyle = '#ececec';
-        ctx.lineWidth = 5;
-        ctx.strokeRect(x + 10, y + 10, pw - 20, ph - 20);
-        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#e8e8e8';
+        ctx.lineWidth = 7;
+        ctx.strokeRect(x + 18, y + 18, pw - 36, ph - 36);
+        ctx.fillStyle = '#f8f8f8';
         ctx.beginPath();
-        ctx.arc(x + pw * 0.5, y + ph * 0.5, 12, 0, Math.PI * 2);
+        ctx.arc(x + pw * 0.5, y + ph * 0.5, 20, 0, Math.PI * 2);
         ctx.fill();
       }
     }
     return c;
   })();
 
-  const silverNormal = getCachedTexture('pashupati-silver-normal', () =>
-    buildTex(heightCanvasToNormal(silverHeight, 2.8), false, 1, 1),
+  const silverNormal = getCachedTexture('pashupati-silver-normal-v3', () =>
+    buildTex(heightCanvasToNormal(silverHeight, 2.1), false, 1, 1),
   );
 
   // 6. Jhingati Clay Roof Tiles
@@ -746,14 +750,14 @@ export function getPashupatinathMaterials(textures: ProceduralTextureSet): Pashu
     }),
   );
 
-  const castSilverSculptureMat = getCachedMaterial(textures, 'pashupati-cast-silver-sculpture-mat-v3', () =>
+  const castSilverSculptureMat = getCachedMaterial(textures, 'pashupati-cast-silver-sculpture-mat-v4', () =>
     new THREE.MeshStandardMaterial({
       normalMap: castMetalNormal,
-      normalScale: new THREE.Vector2(0.20, 0.20),
-      color: 0xbac2cf,
-      metalness: 0.74,
-      roughness: 0.40,
-      envMapIntensity: 0.52,
+      normalScale: new THREE.Vector2(0.18, 0.18),
+      color: 0xc6cfd9,
+      metalness: 0.80,
+      roughness: 0.385,
+      envMapIntensity: 0.64,
     }),
   );
 
@@ -810,15 +814,15 @@ export function getPashupatinathMaterials(textures: ProceduralTextureSet): Pashu
     }),
   );
 
-  const repousseSilverMat = getCachedMaterial(textures, 'pashupati-silver-mat-v2', () =>
+  const repousseSilverMat = getCachedMaterial(textures, 'pashupati-silver-mat-v3', () =>
     new THREE.MeshStandardMaterial({
       map: silverAlbedo,
       normalMap: silverNormal,
-      normalScale: new THREE.Vector2(0.75, 0.75),
-      color: 0xb4bcc8,
-      metalness: 0.72,
-      roughness: 0.46,
-      envMapIntensity: 0.46,
+      normalScale: new THREE.Vector2(0.48, 0.48),
+      color: 0xc8d1de,
+      metalness: 0.80,
+      roughness: 0.445,
+      envMapIntensity: 0.68,
     }),
   );
 

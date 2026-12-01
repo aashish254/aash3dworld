@@ -149,6 +149,7 @@ function createCurvedPatakaGeometry(width: number): THREE.BufferGeometry {
  */
 export function buildPashupatinathMainPagoda(
   mats: PashupatinathPbrMaterials,
+  opts?: { skipMerge?: boolean },
 ): PashupatinathTempleBuild {
   const c = PASHUPATI_COMPLEX;
   const group = new THREE.Group();
@@ -260,19 +261,22 @@ export function buildPashupatinathMainPagoda(
     const face = new THREE.Group();
     face.rotation.y = (side * Math.PI) / 2;
 
-    // Stone base molding plinth course around sanctum exterior wall base
-    const pierLen = wallSideHalf - c.sanctumDoorHalf; // 6.05m
-    const pierCenterU = c.sanctumDoorHalf + pierLen * 0.5; // 4.775m
+    // Stone base molding & Dachi-Appa brick piers strictly between silver jambs (2.21) and corner pilasters (6.85)
+    const jambOuterX = c.sanctumDoorHalf + 0.46; // 2.21m
+    const cornerInnerX = wallMidR - 0.49; // 6.85m (meets cornerPost inner face cleanly)
+    const pierSpan = cornerInnerX - jambOuterX - 0.004; // 4.636m (strictly clear of cornerPost & perp band)
+    const pierCenterU = jambOuterX + 0.002 + pierSpan * 0.5; // 4.53m
+
     for (const sx of [-1, 1]) {
       const brickBaseBand = new THREE.Mesh(
-        new THREE.BoxGeometry(pierLen, 0.34, c.sanctumWallThick + 0.14),
+        new THREE.BoxGeometry(pierSpan, 0.34, c.sanctumWallThick + 0.06),
         mats.granitePlinthMat,
       );
       brickBaseBand.position.set(sx * pierCenterU, wallBaseY + 0.17, wallMidR);
       face.add(brickBaseBand);
 
       const pier = new THREE.Mesh(
-        new THREE.BoxGeometry(pierLen, wallH - 0.34, c.sanctumWallThick),
+        new THREE.BoxGeometry(pierSpan, wallH - 0.34, c.sanctumWallThick),
         mats.dachiAppaBrickMat,
       );
       pier.position.set(sx * pierCenterU, wallBaseY + 0.34 + (wallH - 0.34) * 0.5, wallMidR);
@@ -280,104 +284,223 @@ export function buildPashupatinathMainPagoda(
       pier.receiveShadow = true;
       face.add(pier);
 
-      // Carved Sal-wood corner pilaster with stepped plinth & bracket capital
-      const cornerPost = new THREE.Mesh(
-        new THREE.BoxGeometry(0.66, wallH, 0.98),
-        mats.carvedSalWoodMat,
-      );
-      cornerPost.position.set(sx * (wallSideHalf - 0.16), wallBaseY + wallH * 0.5, wallMidR);
-      const cornerCap = new THREE.Mesh(
-        new THREE.BoxGeometry(0.84, 0.28, 1.14),
-        mats.carvedSalWoodMat,
-      );
-      cornerCap.position.set(sx * (wallSideHalf - 0.16), wallBaseY + wallH - 0.14, wallMidR);
-      face.add(cornerPost, cornerCap);
-
       // Ornate Newari Ankhi Jhya / Tikijhya Lattice Window
       const ankhiWin = buildCarvedAnkhiJhyaWindow(mats);
-      ankhiWin.position.set(sx * 5.95, wallBaseY + 2.88, wallSideHalf + 0.01);
+      ankhiWin.position.set(sx * 5.75, wallBaseY + 2.88, wallSideHalf + 0.02);
       face.add(ankhiWin);
 
       // Recessed Gwakhap Wall Niche with Turned Brass Diyo Lamp
       const diyoNiche = buildGwakhapDiyoNiche(mats, diyoFlameMat);
-      diyoNiche.position.set(sx * 4.58, wallBaseY + 1.55, wallSideHalf + 0.01);
+      diyoNiche.position.set(sx * 4.58, wallBaseY + 1.55, wallSideHalf + 0.02);
       face.add(diyoNiche);
     }
 
-    // Upper Dachi Appa masonry header above doorway
-    const headerH = wallH - doorH;
+    // One carved Sal-wood square corner pilaster per corner (prevents duplicate overlapping corner boxes across sides!)
+    const cornerPost = new THREE.Mesh(
+      new THREE.BoxGeometry(0.98, wallH, 0.98),
+      mats.carvedSalWoodMat,
+    );
+    cornerPost.position.set(wallMidR, wallBaseY + wallH * 0.5, wallMidR);
+    const cornerCap = new THREE.Mesh(
+      new THREE.BoxGeometry(1.14, 0.28, 1.14),
+      mats.carvedSalWoodMat,
+    );
+    cornerCap.position.set(wallMidR, wallBaseY + wallH - 0.14, wallMidR);
+    face.add(cornerPost, cornerCap);
+
+    // Upper Dachi Appa masonry header spanning full portal + jambs ([-2.208..+2.208]) cleanly above silver lintel
+    const lintelTopY = 4.18;
+    const headerBottomY = lintelTopY + 0.002;
+    const headerH = wallH - headerBottomY;
     const header = new THREE.Mesh(
-      new THREE.BoxGeometry(doorW + 0.18, headerH, c.sanctumWallThick),
+      new THREE.BoxGeometry(jambOuterX * 2 - 0.004, headerH, c.sanctumWallThick),
       mats.dachiAppaSootMat,
     );
-    header.position.set(0, wallBaseY + doorH + headerH * 0.5, wallMidR);
+    header.position.set(0, wallBaseY + headerBottomY + headerH * 0.5, wallMidR);
     header.castShadow = true;
     face.add(header);
 
-    // Multi-level horizontal carved Sal-wood cornices & dentil frieze band
+    // Multi-level horizontal carved Sal-wood cornices (mitered non-overlapping lengths across perpendicular faces)
+    const corniceLen = side % 2 === 0 ? wallSideHalf * 2 + 0.54 : wallSideHalf * 2 - 0.15;
     for (const cy of [wallBaseY + 4.32, wallBaseY + 6.95]) {
       const cornice = new THREE.Mesh(
-        new THREE.BoxGeometry(wallSideHalf * 2 + 0.44, 0.26, 0.34),
+        new THREE.BoxGeometry(corniceLen, 0.26, 0.34),
         mats.carvedSalWoodMat,
       );
       cornice.position.set(0, cy, wallSideHalf + 0.10);
       face.add(cornice);
     }
-    // Carved wooden lotus dentils along upper cornice
-    for (let d = -12; d <= 12; d++) {
+    // Carved wooden lotus dentils along upper cornice (clear of corner pilasters)
+    for (let d = -11; d <= 11; d++) {
       const dentil = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 0.22), mats.carvedSalWoodMat);
       dentil.position.set(d * 0.62, wallBaseY + 6.76, wallSideHalf + 0.06);
       face.add(dentil);
     }
 
-    // Repoussé Silver Portal Frame + Open Flush Silver Double Doors + Knockers
+    // Repoussé Silver Portal Frame (non-overlapping jambs + stepped lintel below cornice)
+    const jambH = 3.82;
+    const lintelH = 0.36; // spans [3.82 .. 4.18], 1cm clear reveal below cornice bottom at 4.19
     const silverPortalTop = new THREE.Mesh(
-      new THREE.BoxGeometry(doorW + 0.96, 0.44, c.sanctumWallThick + 0.24),
-      mats.repousseSilverMat,
+      new THREE.BoxGeometry(doorW + 0.96, lintelH, c.sanctumWallThick + 0.24),
+      mats.castSilverSculptureMat,
     );
-    silverPortalTop.position.set(0, wallBaseY + doorH - 0.12, wallMidR);
+    silverPortalTop.position.set(0, wallBaseY + jambH + lintelH * 0.5, wallMidR);
     face.add(silverPortalTop);
+
+    const silverLintelMolding = new THREE.Mesh(
+      new THREE.BoxGeometry(doorW + 1.04, 0.075, 0.06),
+      mats.castGoldSculptureMat,
+    );
+    silverLintelMolding.position.set(0, wallBaseY + jambH + lintelH * 0.5, wallSideHalf + 0.14);
+    face.add(silverLintelMolding);
 
     for (const sx of [-1, 1] as const) {
       const jamb = new THREE.Mesh(
-        new THREE.BoxGeometry(0.46, doorH, c.sanctumWallThick + 0.24),
-        mats.repousseSilverMat,
+        new THREE.BoxGeometry(0.46, jambH, c.sanctumWallThick + 0.20),
+        mats.castSilverSculptureMat,
       );
-      jamb.position.set(sx * (c.sanctumDoorHalf + 0.21), wallBaseY + doorH * 0.5, wallMidR);
+      jamb.position.set(sx * (c.sanctumDoorHalf + 0.23), wallBaseY + jambH * 0.5, wallMidR);
       face.add(jamb);
 
-      // Inner silver pilaster molding strip (outside walkable |u| <= 1.75)
+      // Carved silver jamb base plinth & lotus capital block (outside walkable |u| <= 1.75)
+      const jambPlinth = new THREE.Mesh(
+        new THREE.BoxGeometry(0.50, 0.26, 0.10),
+        mats.castSilverSculptureMat,
+      );
+      jambPlinth.position.set(sx * (c.sanctumDoorHalf + 0.23), wallBaseY + 0.13, wallSideHalf + 0.13);
+      const jambCapital = new THREE.Mesh(
+        new THREE.BoxGeometry(0.50, 0.22, 0.10),
+        mats.castSilverSculptureMat,
+      );
+      jambCapital.position.set(sx * (c.sanctumDoorHalf + 0.23), wallBaseY + jambH - 0.11, wallSideHalf + 0.13);
+      face.add(jambPlinth, jambCapital);
+
+      // Inner gilded pilaster molding strip (outside walkable |u| <= 1.75)
       const jambBead = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.055, 0.065, doorH - 0.2, 8),
+        new THREE.CylinderGeometry(0.048, 0.056, jambH - 0.48, 10),
         mats.castGoldSculptureMat,
       );
-      jambBead.position.set(sx * (c.sanctumDoorHalf + 0.04), wallBaseY + doorH * 0.5, wallSideHalf + 0.12);
+      jambBead.position.set(sx * (c.sanctumDoorHalf + 0.05), wallBaseY + jambH * 0.5, wallSideHalf + 0.12);
       face.add(jambBead);
 
-      // Open silver double-leaf door folded back flush against flanking brick wall so portal & Dvarapalas stay wide open!
-      const leaf = new THREE.Mesh(
-        new THREE.BoxGeometry(1.18, doorH - 0.34, 0.14),
+      // 3D Sculpted Open Repoussé Silver Double-Leaf Door folded cleanly against flanking brick wall
+      const leafW = 1.04;
+      const leafH = 3.68;
+      const leafD = 0.09;
+      const leafCenterX = sx * (c.sanctumDoorHalf + 0.48 + leafW * 0.5); // ±2.75m -> spans [2.23..3.27]
+      const leafGroup = new THREE.Group();
+      leafGroup.position.set(leafCenterX, wallBaseY + 0.04 + leafH * 0.5, wallSideHalf + 0.14);
+      leafGroup.rotation.y = sx * 0.025; // slight outward fold away from wall (never clips into brick!)
+
+      // Solid cast-silver stile & rail perimeter frame (non-overlapping stiles + rails)
+      const stileW = 0.11;
+      const railH = 0.12;
+      const innerPanelW = leafW - stileW * 2;
+      const innerPanelH = leafH - railH * 2;
+
+      for (const lx of [-1, 1]) {
+        const stile = new THREE.Mesh(
+          new THREE.BoxGeometry(stileW, leafH, leafD),
+          mats.castSilverSculptureMat,
+        );
+        stile.position.x = lx * (leafW * 0.5 - stileW * 0.5);
+        leafGroup.add(stile);
+      }
+      for (const ly of [-1, 1]) {
+        const rail = new THREE.Mesh(
+          new THREE.BoxGeometry(innerPanelW - 0.002, railH, leafD),
+          mats.castSilverSculptureMat,
+        );
+        rail.position.y = ly * (leafH * 0.5 - railH * 0.5);
+        leafGroup.add(rail);
+      }
+
+      // Recessed embossed repoussé silver plate (inset inside frame, clean Z-offset, zero Z-fighting!)
+      const embossedPanel = new THREE.Mesh(
+        new THREE.BoxGeometry(innerPanelW - 0.004, innerPanelH - 0.004, 0.055),
         mats.repousseSilverMat,
       );
-      leaf.position.set(sx * (c.sanctumDoorHalf + 0.88), wallBaseY + (doorH - 0.34) * 0.5, wallSideHalf + 0.15);
-      leaf.rotation.y = sx * -0.06;
-      face.add(leaf);
+      embossedPanel.position.z = 0.006;
+      leafGroup.add(embossedPanel);
 
-      // Brass circular lion-ring door knocker facing courtyard
-      const knocker = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.03, 8, 14), mats.castGoldSculptureMat);
-      knocker.position.set(sx * (c.sanctumDoorHalf + 0.92), wallBaseY + 1.85, wallSideHalf + 0.21);
-      face.add(knocker);
+      // 3D raised silver vertical center mullion & horizontal cross-rails dividing door into 6 bays
+      const centerMullion = new THREE.Mesh(
+        new THREE.BoxGeometry(0.065, innerPanelH - 0.006, 0.032),
+        mats.castSilverSculptureMat,
+      );
+      centerMullion.position.z = 0.049;
+      leafGroup.add(centerMullion);
 
-      // Life-size Sculpted Repoussé Silver & Gold Dvarapala Guardian set wide at |u| = 3.42
+      for (const ry of [-innerPanelH / 6, innerPanelH / 6]) {
+        for (const cx of [-innerPanelW * 0.25 - 0.016, innerPanelW * 0.25 + 0.016]) {
+          const crossRail = new THREE.Mesh(
+            new THREE.BoxGeometry(innerPanelW * 0.5 - 0.042, 0.065, 0.028),
+            mats.castSilverSculptureMat,
+          );
+          crossRail.position.set(cx, ry, 0.047);
+          leafGroup.add(crossRail);
+        }
+      }
+
+      // Raised silver lotus bosses in the upper & lower bays
+      for (const bx of [-innerPanelW * 0.25, innerPanelW * 0.25]) {
+        for (const by of [-innerPanelH / 3, innerPanelH / 3]) {
+          const bossRim = new THREE.Mesh(
+            new THREE.TorusGeometry(0.085, 0.014, 8, 16),
+            mats.castSilverSculptureMat,
+          );
+          bossRim.position.set(bx, by, 0.042);
+          const bossDome = new THREE.Mesh(
+            new THREE.SphereGeometry(0.048, 12, 8),
+            mats.castSilverSculptureMat,
+          );
+          bossDome.scale.set(1, 1, 0.45);
+          bossDome.position.set(bx, by, 0.044);
+          leafGroup.add(bossRim, bossDome);
+        }
+      }
+
+      // Twin cast-silver hinge barrels connecting inner stile to jamb
+      for (const hy of [-1.25, 0, 1.25]) {
+        const hinge = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.032, 0.032, 0.16, 10),
+          mats.castGoldSculptureMat,
+        );
+        hinge.position.set(-sx * (leafW * 0.5 + 0.015), hy, 0.02);
+        leafGroup.add(hinge);
+      }
+
+      // Brass circular lion-ring door knocker mounted cleanly on a raised silver rosette plate
+      const knockerPlate = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.145, 0.165, 0.028, 16),
+        mats.castSilverSculptureMat,
+      );
+      knockerPlate.rotation.x = Math.PI * 0.5;
+      knockerPlate.position.set(0, -0.10, 0.048);
+      const knockerBoss = new THREE.Mesh(
+        new THREE.SphereGeometry(0.062, 10, 8),
+        mats.castGoldSculptureMat,
+      );
+      knockerBoss.scale.set(1, 1, 0.65);
+      knockerBoss.position.set(0, -0.10, 0.070);
+      const knocker = new THREE.Mesh(
+        new THREE.TorusGeometry(0.115, 0.024, 8, 16),
+        mats.castGoldSculptureMat,
+      );
+      knocker.position.set(0, -0.19, 0.078);
+      leafGroup.add(knockerPlate, knockerBoss, knocker);
+      face.add(leafGroup);
+
+      // Life-size Sculpted Repoussé Silver & Gold Dvarapala Guardian set cleanly clear of door leaves & niches
       const guard = buildSculptedDvarapala(sx, mats);
-      guard.position.set(sx * 3.42, wallBaseY, wallSideHalf + 0.56);
+      guard.position.set(sx * 3.55, wallBaseY, wallSideHalf + 0.62);
       face.add(guard);
     }
 
-    // Ornate Multi-Layered Newari Torana Tympanum over each silver portal
+    // Ornate Multi-Layered Newari Torana Tympanum seated cleanly above the lower cornice
     const torana = buildOrnateCarvedTorana(mats);
     torana.scale.set(1.04, 1.06, 1.04);
-    torana.position.set(0, wallBaseY + doorH + 0.12, wallSideHalf + 0.18);
+    torana.position.set(0, wallBaseY + 4.60, wallSideHalf + 0.22);
     face.add(torana);
 
     // Interior wall-mounted glowing brass Diyos flanking inside portal
@@ -894,11 +1017,15 @@ export function buildPashupatinathMainPagoda(
   group.add(lingamHitTarget);
 
   // Populate cameraOccluders with real merged THREE.Mesh objects so third-person interior occlusion raycaster hits walls & roofs!
-  mergeStaticMeshesByMaterial(group, {
-    preserveCustomShaderMaterials: true,
-    occluderSet: new Set<THREE.Object3D>([wallOccludersGroup, roofSection]),
-    cameraOccludersOut: cameraOccluders,
-  });
+  if (!opts?.skipMerge) {
+    mergeStaticMeshesByMaterial(group, {
+      preserveCustomShaderMaterials: true,
+      occluderSet: new Set<THREE.Object3D>([wallOccludersGroup, roofSection]),
+      cameraOccludersOut: cameraOccluders,
+    });
+  } else {
+    cameraOccluders.push(wallOccludersGroup, roofSection);
+  }
 
   return {
     group,

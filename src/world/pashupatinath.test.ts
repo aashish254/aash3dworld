@@ -1316,8 +1316,38 @@ test('All 8 upgraded Pashupatinath Main Pagoda architectural & sculptural detail
   // 8. Repousse Silver & Gold Dvarapala Guardian (both sides)
   const dvarapalaL = buildSculptedDvarapala(-1, mats);
   const dvarapalaR = buildSculptedDvarapala(1, mats);
-  assertCleanGroup(dvarapalaL, 'Dvarapala(-1)', 60);
-  assertCleanGroup(dvarapalaR, 'Dvarapala(1)', 60);
+  assertCleanGroup(dvarapalaL, 'Dvarapala(-1)', 120);
+  assertCleanGroup(dvarapalaR, 'Dvarapala(1)', 120);
+
+  // Carved Dvarapala facial features: NO cream-white eyeballs, high-resolution carved cast-gold head (>= 3000 verts)
+  for (const [label, dv] of [
+    ['Dvarapala(-1)', dvarapalaL],
+    ['Dvarapala(1)', dvarapalaR],
+  ] as const) {
+    let creamMeshes = 0;
+    let maxGoldHeadVerts = 0;
+    let hasBeveledPalm = false;
+    dv.traverse((o) => {
+      if (o instanceof THREE.Mesh) {
+        if (o.material === mats.creamPolychromeMat) creamMeshes++;
+        if (o.material === mats.castGoldSculptureMat) {
+          maxGoldHeadVerts = Math.max(maxGoldHeadVerts, o.geometry.getAttribute('position').count);
+        }
+        if (o.geometry instanceof THREE.ExtrudeGeometry && o.material === mats.castSilverSculptureMat) {
+          hasBeveledPalm = true;
+        }
+      }
+    });
+    assert.equal(creamMeshes, 0, `${label}: Dvarapala must use carved cast-gold facial features (zero creamPolychromeMat eyeball spheres)`);
+    assert.ok(maxGoldHeadVerts >= 3000, `${label}: Expected high-detail carved Dvarapala head >= 3000 verts, got ${maxGoldHeadVerts}`);
+    assert.ok(hasBeveledPalm, `${label}: Expected beveled ExtrudeGeometry Abhaya palm instead of raw BoxGeometry cube`);
+  }
+
+  // Verify zero coplanar BoxGeometry Z-fighting across all 4 sanctum walls, jambs, headers, corners, and silver doors
+  const unmergedTemple = buildPashupatinathMainPagoda(mats, { skipMerge: true });
+  const sanctumWalls = unmergedTemple.group.getObjectByName('PashupatiSanctumWalls');
+  assert.ok(sanctumWalls, 'Expected PashupatiSanctumWalls group');
+  assertCleanGroup(sanctumWalls, 'PashupatiSanctumWalls', 200, true);
 
   // Full Pagoda check: preserves 4 templeBells, 88 Kinkini rim bells, and >= 25.5m apex
   const temple = buildPashupatinathMainPagoda(mats);
@@ -1328,9 +1358,10 @@ test('All 8 upgraded Pashupatinath Main Pagoda architectural & sculptural detail
   const tBox = new THREE.Box3().setFromObject(temple.group);
   assert.ok(tBox.max.y - PASHUPATI_COMPLEX.courtyardY >= 25.5, 'Expected Main Pagoda Trishul apex >= 25.5m');
 
-  // Visual polish checks: bloom-safe silver roughness, mortar-free Elephant stone & front eyes, smooth marigolds
-  assert.ok(mats.repousseSilverMat.roughness >= 0.44, 'Repousse silver roughness prevents night bloom blowout');
-  assert.ok(mats.castSilverSculptureMat.roughness >= 0.38, 'Cast silver roughness prevents night bloom blowout');
+  // Visual polish checks: bloom-safe silver roughness & subtle sheen, mortar-free Elephant stone & front eyes, smooth marigolds
+  assert.ok(mats.repousseSilverMat.roughness >= 0.44 && mats.repousseSilverMat.roughness <= 0.48, 'Repousse silver roughness gives subtle sheen without night bloom blowout');
+  assert.ok(mats.repousseSilverMat.metalness >= 0.78, 'Repousse silver door metalness gives authentic metallic sheen');
+  assert.ok(mats.castSilverSculptureMat.roughness >= 0.38 && mats.castSilverSculptureMat.roughness <= 0.42, 'Cast silver roughness gives subtle sheen without night bloom blowout');
   assert.notEqual(
     mats.sculptedElephantStoneMat.normalMap,
     mats.graniteFlagstoneMat.normalMap,
