@@ -1,11 +1,12 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { weldLatheSeamNormals } from './janakiMandirCraft';
 import { mergeStaticMeshesByMaterial } from './meshOptimization';
 import { PASHUPATI_COMPLEX } from './pashupatinathData';
 import { PashupatinathPbrMaterials } from './pashupatinathTextures';
 import {
   buildCarvedAnkhiJhyaWindow,
   buildCarvedTundalStrut,
-  buildChaturmukhaShivaLingamAssembly,
   buildCornerGarudaFinial,
   buildDetailedTempleStairway,
   buildGwakhapDiyoNiche,
@@ -17,6 +18,14 @@ import {
   createTempleStairSharedCache,
   buildGuardianPlinthElephant,
 } from './pashupatinathTempleCraft';
+import {
+  buildCofferedSanctumCeiling,
+  buildDetailedChaturmukhaShivaLingamAssembly,
+  buildInteriorPortalSconce,
+  buildSanctuaryCornerGhantaBell,
+  buildSanctumFloorMandalaAndOfferings,
+  buildSanctumOctagonalPillar,
+} from './pashupatinathGarbhagrihaCraft';
 
 export interface PashupatinathTempleBuild {
   group: THREE.Group;
@@ -195,16 +204,8 @@ export function buildPashupatinathMainPagoda(
   addSegmentedPlinthRing(group, 10.2, 11.1, c.courtyardY, 1.20, 2.38, mats.granitePlinthMat, mats.gateCapitalStoneMat);
   addSegmentedPlinthRing(group, 11.1, 12.0, c.courtyardY, 0.60, 2.38, mats.granitePlinthMat, mats.gateCapitalStoneMat);
 
-  // Concentric inlaid brass mandala strips on interior floor
-  for (const r of [3.25, 5.4, 7.1]) {
-    const brassRing = new THREE.Mesh(
-      new THREE.RingGeometry(r - 0.055, r + 0.055, 56),
-      mats.castGoldSculptureMat,
-    );
-    brassRing.rotation.x = -Math.PI * 0.5;
-    brassRing.position.y = c.plinthDeckY + 0.008;
-    group.add(brassRing);
-  }
+  // Seamless honed slate interior mandala floor, inlaid brass lotus rings & grounded offerings
+  group.add(buildSanctumFloorMandalaAndOfferings(c.plinthDeckY, mats));
 
   // Four Wide Cardinal Ceremonial Granite Stairways + Smooth BVH Ramp Colliders
   const stairCache = createTempleStairSharedCache();
@@ -523,14 +524,11 @@ export function buildPashupatinathMainPagoda(
     torana.position.set(0, wallBaseY + 4.60, wallSideHalf + 0.22);
     face.add(torana);
 
-    // Interior wall-mounted glowing brass Diyos flanking inside portal
+    // Interior wall-mounted sculpted brass Padma-Diyo sconces with realistic shader flames
     for (const sx of [-1, 1]) {
-      const inDiyo = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.08, 0.10, 8), mats.castGoldSculptureMat);
-      inDiyo.position.set(sx * 2.48, wallBaseY + 1.85, wallMidR - 0.62);
-      const inFlame = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 8), diyoFlameMat);
-      inFlame.scale.set(0.8, 1.5, 0.8);
-      inFlame.position.set(sx * 2.48, wallBaseY + 1.98, wallMidR - 0.62);
-      face.add(inDiyo, inFlame);
+      const sconce = buildInteriorPortalSconce(mats);
+      sconce.position.set(sx * 2.48, wallBaseY + 1.92, wallMidR - 0.46);
+      face.add(sconce);
     }
 
     wallOccludersGroup.add(face);
@@ -577,13 +575,20 @@ export function buildPashupatinathMainPagoda(
     }
   }
 
-  // Under-eave timber cornice ring & projecting Dhalin rafter tails
-  const lowerEaveBeam = new THREE.Mesh(
-    new THREE.BoxGeometry(22.1, 0.24, 22.1),
-    mats.carvedSalWoodMat,
-  );
-  lowerEaveBeam.position.y = lowerRoofY - 0.05;
-  roofSection.add(lowerEaveBeam);
+  // Under-eave timber cornice perimeter ring (hollowed around central sanctum lantern vault!)
+  for (const [ex, ez, sx, sz] of [
+    [0, -8.125, 22.1, 5.85],
+    [0, 8.125, 22.1, 5.85],
+    [-8.125, 0, 5.85, 10.4],
+    [8.125, 0, 5.85, 10.4],
+  ] as Array<[number, number, number, number]>) {
+    const eaveBeam = new THREE.Mesh(
+      new THREE.BoxGeometry(sx, 0.24, sz),
+      mats.carvedSalWoodMat,
+    );
+    eaveBeam.position.set(ex, lowerRoofY - 0.05, ez);
+    roofSection.add(eaveBeam);
+  }
 
   // Upper Clerestory (10.2m x 10.2m, y: 13.7..16.75m) with warm ember backing, pilasters & carved Tikijhya gallery
   const upperStory = new THREE.Mesh(
@@ -702,25 +707,67 @@ export function buildPashupatinathMainPagoda(
       const u = -10.5 + (i / 13) * 21.0;
       const wx = u * cosA - 11.15 * sinA;
       const wz = u * sinA + 11.15 * cosA;
-      bellPositions.push({ x: wx, y: lowerRoofY - 0.22, z: wz, phase: i * 0.43 + side });
+      bellPositions.push({ x: wx, y: lowerRoofY - 0.16, z: wz, phase: i * 0.43 + side });
     }
     // 8 bells per upper edge = 32 -> Total = 88 bells
     for (let i = 0; i < 8; i++) {
       const u = -6.5 + (i / 7) * 13.0;
       const wx = u * cosA - 7.12 * sinA;
       const wz = u * sinA + 7.12 * cosA;
-      bellPositions.push({ x: wx, y: upperRoofY - 0.2, z: wz, phase: i * 0.57 + side });
+      bellPositions.push({ x: wx, y: upperRoofY - 0.15, z: wz, phase: i * 0.57 + side });
     }
   }
   const kinkiniProfile = [
-    new THREE.Vector2(0.005, 0.16),
-    new THREE.Vector2(0.055, 0.12),
-    new THREE.Vector2(0.092, 0.02),
+    new THREE.Vector2(0.0, 0.15),
+    new THREE.Vector2(0.048, 0.13),
+    new THREE.Vector2(0.064, 0.08),
+    new THREE.Vector2(0.088, 0.01),
     new THREE.Vector2(0.145, -0.14),
-    new THREE.Vector2(0.165, -0.18),
-    new THREE.Vector2(0.135, -0.18),
+    new THREE.Vector2(0.168, -0.175),
+    new THREE.Vector2(0.152, -0.188),
+    new THREE.Vector2(0.128, -0.175),
+    new THREE.Vector2(0.095, -0.08),
+    new THREE.Vector2(0.055, 0.04),
+    new THREE.Vector2(0.0, 0.07),
   ];
-  const kinkiniGeo = new THREE.LatheGeometry(kinkiniProfile, 10);
+  const bellShell = weldLatheSeamNormals(new THREE.LatheGeometry(kinkiniProfile, 24), 24).toNonIndexed();
+  const crownLoop = new THREE.TorusGeometry(0.022, 0.007, 8, 16);
+  crownLoop.translate(0, 0.168, 0);
+  const crownLoopNI = crownLoop.toNonIndexed();
+  const hangerStem = new THREE.CylinderGeometry(0.006, 0.006, 0.085, 8);
+  hangerStem.translate(0, 0.215, 0);
+  const hangerStemNI = hangerStem.toNonIndexed();
+  const shoulderRing = new THREE.TorusGeometry(0.062, 0.008, 8, 20);
+  shoulderRing.rotateX(Math.PI * 0.5);
+  shoulderRing.translate(0, 0.095, 0);
+  const shoulderRingNI = shoulderRing.toNonIndexed();
+  const clapperStem = new THREE.CylinderGeometry(0.005, 0.005, 0.24, 8);
+  clapperStem.translate(0, -0.11, 0);
+  const clapperStemNI = clapperStem.toNonIndexed();
+
+  // Traditional Nepalese Pipal-leaf wind-clapper vane hanging beneath each Kinkini bell
+  const pipalShape = new THREE.Shape();
+  pipalShape.moveTo(0, 0);
+  pipalShape.bezierCurveTo(0.045, -0.015, 0.052, -0.065, 0.020, -0.115);
+  pipalShape.lineTo(0, -0.165);
+  pipalShape.lineTo(-0.020, -0.115);
+  pipalShape.bezierCurveTo(-0.052, -0.065, -0.045, -0.015, 0, 0);
+  const pipalLeaf = new THREE.ExtrudeGeometry(pipalShape, {
+    depth: 0.008,
+    bevelEnabled: true,
+    bevelThickness: 0.003,
+    bevelSize: 0.003,
+    bevelSegments: 1,
+    curveSegments: 8,
+  });
+  pipalLeaf.translate(0, -0.21, -0.004);
+  pipalLeaf.computeVertexNormals();
+  const pipalLeafNI = pipalLeaf.toNonIndexed();
+
+  const kinkiniGeo = mergeGeometries(
+    [bellShell, crownLoopNI, hangerStemNI, shoulderRingNI, clapperStemNI, pipalLeafNI],
+    false,
+  )!;
   const kinkiniInst = new THREE.InstancedMesh(kinkiniGeo, mats.agedBronzeMat, bellPositions.length);
   kinkiniInst.name = 'PashupatiKinkiniBells';
   kinkiniInst.userData.noMerge = true;
@@ -793,107 +840,48 @@ export function buildPashupatinathMainPagoda(
   // =========================================================================
   // 4. WALKABLE INTERIOR SANCTUM (PRADAKSHINA GALLERY & GARBHAGRIHA)
   // =========================================================================
-  // 16 Carved Octagonal Sal-Wood Pillars on Stone Lotus Bases + Double Bracket Capitals
+  // 16 Carved Octagonal Sal-Wood Pillars with Lotus Bases & Newari Metha Bracket Capitals
   for (const px of [-5.25, -2.55, 2.55, 5.25]) {
     for (const pz of [-5.25, -2.55, 2.55, 5.25]) {
       if (Math.abs(px) < 3.0 && Math.abs(pz) < 3.0) continue; // keep center Garbhagriha clear
-      const pillar = new THREE.Group();
-      pillar.position.set(px, wallBaseY, pz);
-      const sqBase = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.20, 0.74), mats.granitePlinthMat);
-      sqBase.position.y = 0.10;
-      const lotusBase = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.32, 0.40, 0.26, 8),
-        mats.sandstoneCopingMat,
-      );
-      lotusBase.position.y = 0.33;
-      const shaft = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.24, 0.27, 5.56, 8),
-        mats.carvedSalWoodMat,
-      );
-      shaft.position.y = 3.24;
-      const neckBand = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.04, 6, 12), mats.castGoldSculptureMat);
-      neckBand.rotation.x = Math.PI * 0.5;
-      neckBand.position.y = 5.95;
-      const capital = new THREE.Mesh(
-        new THREE.BoxGeometry(0.76, 0.26, 0.76),
-        mats.carvedSalWoodMat,
-      );
-      capital.position.y = 6.18;
-      const bracketArm = new THREE.Mesh(
-        new THREE.BoxGeometry(1.18, 0.18, 0.34),
-        mats.carvedSalWoodMat,
-      );
-      bracketArm.position.y = 6.38;
-      pillar.add(sqBase, lotusBase, shaft, neckBand, capital, bracketArm);
-      group.add(pillar);
+      group.add(buildSanctumOctagonalPillar(px, pz, wallBaseY, mats));
     }
   }
 
-  // Coffered Dark-Timber Interior Ceiling & Mandala Skylight Frame (y = 8.45m)
-  for (const [cx, cz, sx, sz] of [
-    [0, -5.2, 13.6, 3.4],
-    [0, 5.2, 13.6, 3.4],
-    [-5.2, 0, 3.4, 7.0],
-    [5.2, 0, 3.4, 7.0],
-  ] as Array<[number, number, number, number]>) {
-    const coffer = new THREE.Mesh(new THREE.BoxGeometry(sx, 0.22, sz), mats.carvedSalWoodMat);
-    coffer.position.set(cx, wallBaseY + 6.45, cz);
-    roofSection.add(coffer);
-  }
-  const mandalaFrame = new THREE.Mesh(new THREE.TorusGeometry(3.55, 0.16, 8, 24), mats.castGoldSculptureMat);
-  mandalaFrame.rotation.x = Math.PI * 0.5;
-  mandalaFrame.position.set(0, wallBaseY + 6.42, 0);
-  roofSection.add(mandalaFrame);
+  // 3D Coffered Dark-Timber Interior Ceiling, Gilded Lotus Bosses & Ashtamangala Mandala Ring
+  roofSection.add(buildCofferedSanctumCeiling(wallBaseY, mats));
 
-  // 4 Interior Hanging Bronze Sanctuary Bells in Pradakshina corners
+  // 4 Interior Hanging Museum-Grade Bronze Sanctuary Bells in Pradakshina corners
   for (const [bx, bz] of [
     [-4.35, -4.35],
     [4.35, -4.35],
     [-4.35, 4.35],
     [4.35, 4.35],
   ] as Array<[number, number]>) {
-    const bellGroup = new THREE.Group();
-    bellGroup.position.set(bx, wallBaseY + 4.85, bz);
-    bellGroup.userData.noMerge = true;
-    const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.55, 6), mats.castGoldSculptureMat);
-    chain.position.y = 0.77;
-    bellGroup.add(chain);
-    const swingPivot = new THREE.Group();
-    const bellDome = new THREE.Mesh(kinkiniGeo, mats.agedBronzeMat);
-    bellDome.scale.setScalar(2.15);
-    bellDome.position.y = -0.18;
-    const clapperPivot = new THREE.Group();
-    clapperPivot.position.y = -0.40;
-    const clapper = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 8), mats.castGoldSculptureMat);
-    clapper.position.y = -0.14;
-    clapperPivot.add(clapper);
-    swingPivot.add(bellDome, clapperPivot);
-    bellGroup.add(swingPivot);
-    bellGroup.userData.bellSwingPivot = swingPivot;
-    bellGroup.userData.bellClapperPivot = clapperPivot;
+    const bellGroup = buildSanctuaryCornerGhantaBell(bx, bz, wallBaseY, mats);
     group.add(bellGroup);
     templeBells.push(bellGroup);
   }
 
-  // Waist-high Carved Sal-Wood & Turned-Brass Garbhagriha Railing
+  // Waist-high Carved Sal-Wood & Openwork Brass Garbhagriha Railing
   group.add(buildOpenworkGarbhagrihaRailing(c.railingHalf, wallBaseY, mats));
 
   // =========================================================================
   // 5. CHATURMUKHA SHIVA LINGAM, YONI-PEETH, VASUKI HOOD & ABHISHEKA KALASH
   // =========================================================================
-  const { sanctumGroup, kalashY } = buildChaturmukhaShivaLingamAssembly(mats);
+  const {
+    sanctumGroup,
+    dropletStartY,
+    dropletEndY,
+    droplet,
+    splashRing,
+    kundDropletStartY,
+    kundDropletEndY,
+    kundDroplet,
+    kundSplashRing,
+  } = buildDetailedChaturmukhaShivaLingamAssembly(mats);
   sanctumGroup.position.set(0, wallBaseY, 0);
   group.add(sanctumGroup);
-
-  // Animated dripping Abhisheka water droplet
-  const droplet = new THREE.Mesh(
-    new THREE.SphereGeometry(0.045, 8, 8),
-    new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.85 }),
-  );
-  droplet.position.y = kalashY - 0.48;
-  droplet.userData.noMerge = true;
-  droplet.userData.noSpin = true;
-  sanctumGroup.add(droplet);
 
   // Soft Edge-Faded Volumetric Golden Light Beam over Chaturmukha Lingam
   const beamMat = new THREE.ShaderMaterial({
@@ -1006,18 +994,46 @@ export function buildPashupatinathMainPagoda(
     moteMat.uniforms.uBoost.value = offeringBoost;
 
     const dropPhase = (env.elapsed * 0.62) % 1;
-    droplet.position.y = THREE.MathUtils.lerp(kalashY - 0.48, 2.86, dropPhase * dropPhase);
-    droplet.scale.setScalar(dropPhase > 0.92 ? 1.45 : 1.0);
+    droplet.position.y = THREE.MathUtils.lerp(dropletStartY, dropletEndY, dropPhase * dropPhase);
+    droplet.scale.set(
+      dropPhase < 0.14 ? 0.6 + dropPhase * 3.0 : 1.0,
+      dropPhase < 0.14 ? 1.45 : 1.05,
+      dropPhase < 0.14 ? 0.6 + dropPhase * 3.0 : 1.0,
+    );
+
+    const splashMat = splashRing.material as THREE.MeshPhysicalMaterial;
+    if (dropPhase > 0.88 || dropPhase < 0.28) {
+      const rp = dropPhase > 0.88 ? (dropPhase - 0.88) / 0.40 : (dropPhase + 0.12) / 0.40;
+      splashRing.visible = true;
+      splashRing.scale.setScalar(0.55 + rp * 2.1);
+      splashMat.opacity = Math.max(0, 0.72 * (1 - rp));
+    } else {
+      splashRing.visible = false;
+    }
+
+    // Animate secondary Abhisheka milk droplet falling from Jaladhari tip into Copper Kund
+    const kPhase = (env.elapsed * 0.92 + 0.35) % 1;
+    kundDroplet.position.y = THREE.MathUtils.lerp(kundDropletStartY, kundDropletEndY, kPhase * kPhase);
+    kundDroplet.position.z = THREE.MathUtils.lerp(-2.00, -2.08, kPhase);
+    const kSplashMat = kundSplashRing.material as THREE.MeshPhysicalMaterial;
+    if (kPhase > 0.82 || kPhase < 0.34) {
+      const krp = kPhase > 0.82 ? (kPhase - 0.82) / 0.52 : (kPhase + 0.18) / 0.52;
+      kundSplashRing.visible = true;
+      kundSplashRing.scale.setScalar(0.45 + krp * 1.9);
+      kSplashMat.opacity = Math.max(0, 0.78 * (1 - krp));
+    } else {
+      kundSplashRing.visible = false;
+    }
   };
   animatedNodes.push(droplet);
 
   // Sanctum warm interior light + golden roof spotlight (balanced so silver portals stay crisp at night)
-  const sanctumLight = new THREE.PointLight(0xffb44c, 2.2, 18, 1.4);
-  sanctumLight.position.set(0, wallBaseY + 4.4, 0);
+  const sanctumLight = new THREE.PointLight(0xffb44c, 2.6, 20, 1.35);
+  sanctumLight.position.set(-0.6, wallBaseY + 4.1, 0);
   sanctumLight.userData.interiorSanctum = true;
   sanctumLight.userData.warmFlicker = true;
   sanctumLight.userData.flickerAmp = 0.08;
-  sanctumLight.userData.intensityScale = 1.45;
+  sanctumLight.userData.intensityScale = 1.72;
   group.add(sanctumLight);
   beaconLights.push(sanctumLight);
 

@@ -659,10 +659,10 @@ export function createCarvedLotusPetalGeometry(
 
 /**
  * Generates a velvety, multi-tiered ruffled Sayapatri marigold flower blossom dome
- * (replaces faceted polyhedral puffs with plump concentric scalloped petal tiers).
+ * with 4 staggered concentric petal skirts, crimped floral margins, and a tufted center eye.
  */
 export function createMarigoldFloretGeometry(radius = 0.044): THREE.BufferGeometry {
-  const geo = new THREE.SphereGeometry(radius, 28, 16);
+  const geo = new THREE.SphereGeometry(radius, 32, 18);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
@@ -672,25 +672,31 @@ export function createMarigoldFloretGeometry(radius = 0.044): THREE.BufferGeomet
     const ny = THREE.MathUtils.clamp(y / r, -1, 1); // -1 bottom calyx .. +1 crown apex
     const ang = Math.atan2(z, x);
 
-    // Three staggered concentric floral petal tiers (outer skirt, mid collar, inner pom-pom crown)
-    const tierPhase = ny > 0.58 ? 1.05 : ny > 0.12 ? 0.52 : 0.0;
-    const petalCount = ny > 0.62 ? 6.0 : 8.0;
-    const wave1 = Math.pow(0.5 + 0.5 * Math.cos(ang * petalCount + tierPhase), 0.7);
-    const wave2 = Math.pow(0.5 + 0.5 * Math.cos(ang * (petalCount * 2.0) - ny * 4.2), 0.8);
+    // Four staggered concentric floral petal tiers (outer skirt, lower collar, upper collar, central tuft)
+    const tierIdx = ny > 0.68 ? 3 : ny > 0.30 ? 2 : ny > -0.10 ? 1 : 0;
+    const tierPhase = tierIdx * 0.48;
+    const petalCount = tierIdx >= 3 ? 7.0 : tierIdx === 2 ? 9.0 : 11.0;
 
-    // Smooth concentric tier ridges along latitude so petals stack like a real marigold
-    const tierRidge = Math.max(0, Math.sin((ny * 0.5 + 0.5) * Math.PI * 3.0)) * 0.085;
-    const poleAtten = 1.0 - Math.pow(Math.max(0, ny), 3.0) * 0.72;
-    const calyxFlatten = ny < -0.35 ? 0.62 : 0.76;
+    // Deeply scalloped ligulate petal lobes + fine inner floret crimping
+    const wave1 = Math.pow(0.5 + 0.5 * Math.cos(ang * petalCount + tierPhase), 0.58);
+    const wave2 = Math.pow(0.5 + 0.5 * Math.cos(ang * (petalCount * 2.0) - ny * 5.2), 0.72);
+
+    // Distinct overlapping concentric petal shelves along latitude
+    const shelfPhase = (ny * 0.5 + 0.5) * Math.PI * 4.2;
+    const tierShelf = Math.max(0, Math.sin(shelfPhase)) * 0.13;
+    const petalNotch = Math.max(0, -Math.sin(shelfPhase)) * 0.045;
+    const poleAtten = 1.0 - Math.pow(Math.max(0, ny), 2.8) * 0.65;
+    const calyxFlatten = ny < -0.32 ? 0.56 : 0.72;
+    const centerDimple = ny > 0.84 ? -radius * 0.06 * ((ny - 0.84) / 0.16) : 0;
 
     const radialScale =
-      0.90 +
-      (0.16 * wave1 + 0.09 * wave2 + tierRidge) * poleAtten;
+      0.86 +
+      (0.22 * wave1 + 0.11 * wave2 + tierShelf - petalNotch) * poleAtten;
 
     pos.setXYZ(
       i,
       x * radialScale,
-      y * calyxFlatten + Math.max(0, ny) * radius * 0.05 * wave1,
+      y * calyxFlatten + Math.max(0, ny) * radius * 0.08 * wave1 + centerDimple,
       z * radialScale,
     );
   }

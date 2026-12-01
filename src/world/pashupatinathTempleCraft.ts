@@ -19,6 +19,10 @@ import {
 } from './pashupatinathTempleDetails';
 import { PashupatinathPbrMaterials } from './pashupatinathTextures';
 import {
+  buildDetailedChaturmukhaShivaLingamAssembly,
+  buildDetailedGarbhagrihaRailing,
+} from './pashupatinathGarbhagrihaCraft';
+import {
   buildDetailedGateSimhaLion,
   buildDetailedGoldenGajur,
   buildOrnateCarvedTorana,
@@ -137,50 +141,220 @@ export function buildCarvedTundalStrut(
   return buildDetailedTundalStrut(strutLen, isLower, mats);
 }
 
+interface GarudaGeoCache {
+  perchGeo: THREE.BufferGeometry;
+  petalGeo: THREE.BufferGeometry;
+  torsoGeo: THREE.BufferGeometry;
+  headGeo: THREE.BufferGeometry;
+  upperBeakGeo: THREE.BufferGeometry;
+  lowerBeakGeo: THREE.BufferGeometry;
+  crestGeo: THREE.BufferGeometry;
+  wingBladeRightGeo: THREE.BufferGeometry;
+  wingBladeLeftGeo: THREE.BufferGeometry;
+  tailPlumeGeo: THREE.BufferGeometry;
+}
+
+let cachedGarudaGeo: GarudaGeoCache | null = null;
+
+function getGarudaGeoCache(): GarudaGeoCache {
+  if (cachedGarudaGeo) return cachedGarudaGeo;
+
+  const perchGeo = weldLatheSeamNormals(
+    new THREE.LatheGeometry(
+      [
+        new THREE.Vector2(0.0, 0.0),
+        new THREE.Vector2(0.11, 0.0),
+        new THREE.Vector2(0.145, 0.045),
+        new THREE.Vector2(0.125, 0.095),
+        new THREE.Vector2(0.195, 0.165),
+        new THREE.Vector2(0.215, 0.210),
+        new THREE.Vector2(0.165, 0.235),
+        new THREE.Vector2(0.0, 0.235),
+      ],
+      18,
+    ),
+    18,
+  );
+  const petalGeo = createSculptedLotusPetalGeo(0.095, 0.075, 0.024);
+
+  // Muscular arched eagle torso with pronounced breast keel
+  const torsoGeo = new THREE.SphereGeometry(0.18, 18, 14);
+  const tp = torsoGeo.attributes.position;
+  for (let i = 0; i < tp.count; i++) {
+    const x = tp.getX(i);
+    let y = tp.getY(i);
+    let z = tp.getZ(i);
+    const ny = y / 0.18;
+    const breastForward = ny > -0.35 ? (0.045 * Math.cos(ny * 1.4) * Math.max(0, z / 0.18)) : 0;
+    const waistTaper = ny < -0.25 ? 0.72 + 0.28 * (1 + ny) : 1.0;
+    y *= 1.38;
+    z = z * 1.05 + breastForward;
+    tp.setXYZ(i, x * 0.92 * waistTaper, y, z * waistTaper);
+  }
+  torsoGeo.computeVertexNormals();
+
+  // Sculpted Garuda raptor head with brow ridges & cheek crests
+  const headGeo = new THREE.SphereGeometry(0.115, 16, 12);
+  const hp = headGeo.attributes.position;
+  for (let i = 0; i < hp.count; i++) {
+    let x = hp.getX(i);
+    let y = hp.getY(i);
+    let z = hp.getZ(i);
+    const zN = z / 0.115;
+    const brow = y > 0.015 && zN > 0.15 ? 0.016 * Math.exp(-Math.pow((Math.abs(x) - 0.048) / 0.025, 2)) : 0;
+    x *= 0.94 * (zN > 0 ? 1 - 0.18 * zN : 1.06);
+    y = y * 0.96 + brow;
+    z *= 1.18;
+    hp.setXYZ(i, x, y, z);
+  }
+  headGeo.computeVertexNormals();
+
+  // Hooked eagle upper beak + lower bill
+  const beakCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0.015, 0),
+    new THREE.Vector3(0, 0.012, 0.085),
+    new THREE.Vector3(0, -0.015, 0.145),
+    new THREE.Vector3(0, -0.052, 0.158),
+  ]);
+  const upperBeakGeo = new THREE.TubeGeometry(beakCurve, 12, 0.026, 8, false);
+  const ubp = upperBeakGeo.attributes.position;
+  for (let i = 0; i < ubp.count; i++) {
+    const z = ubp.getZ(i);
+    const taper = THREE.MathUtils.clamp(1.0 - z / 0.175, 0.14, 1.0);
+    ubp.setX(i, ubp.getX(i) * taper * 0.85);
+  }
+  upperBeakGeo.computeVertexNormals();
+
+  const lowerBeakGeo = new THREE.ConeGeometry(0.022, 0.095, 8);
+  lowerBeakGeo.rotateX(Math.PI * 0.56);
+
+  // Tapered feathered blade (shared for wings & fanned tail plumes)
+  const featherShape = new THREE.Shape();
+  featherShape.moveTo(0, 0);
+  featherShape.bezierCurveTo(0.048, 0.14, 0.052, 0.34, 0.016, 0.48);
+  featherShape.quadraticCurveTo(0, 0.52, -0.014, 0.47);
+  featherShape.bezierCurveTo(-0.036, 0.32, -0.030, 0.12, 0, 0);
+  const wingBladeRightGeo = new THREE.ExtrudeGeometry(featherShape, {
+    depth: 0.016,
+    bevelEnabled: true,
+    bevelThickness: 0.005,
+    bevelSize: 0.004,
+    bevelSegments: 2,
+    curveSegments: 10,
+  });
+  wingBladeRightGeo.translate(0, 0, -0.008);
+  wingBladeRightGeo.computeVertexNormals();
+  const wingBladeLeftGeo = mirrorGeometryX(wingBladeRightGeo);
+
+  const tailPlumeGeo = wingBladeRightGeo.clone();
+  tailPlumeGeo.scale(0.85, 0.72, 1.0);
+
+  const crestGeo = createNewariFlameGeo(0.075, 0.24, 0.018);
+
+  cachedGarudaGeo = {
+    perchGeo,
+    petalGeo,
+    torsoGeo,
+    headGeo,
+    upperBeakGeo,
+    lowerBeakGeo,
+    crestGeo,
+    wingBladeRightGeo,
+    wingBladeLeftGeo,
+    tailPlumeGeo,
+  };
+  return cachedGarudaGeo;
+}
+
 /**
- * Corner Gilded Bird / Garuda Phoenix Finial perched on upturned Kuna Roof Corners.
+ * Corner Gilded Garuda Phoenix Finial perched on upturned Kuna Roof Corners,
+ * featuring lotus pedestal perch, feathered torso & gorget, hooked raptor beak,
+ * flame diadem crown, 7-feather arched wings, and curled tail plumage.
  */
 export function buildCornerGarudaFinial(scale: number, mats: PashupatinathPbrMaterials): THREE.Group {
   const bird = new THREE.Group();
   bird.scale.setScalar(scale);
   const gold = mats.castGoldSculptureMat;
+  const bronze = mats.agedBronzeMat;
+  const g = getGarudaGeoCache();
 
-  const baseBracket = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.10, 0.22, 8), gold);
-  baseBracket.position.y = 0.11;
-
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 10), gold);
-  body.scale.set(0.85, 1.35, 1.05);
-  body.position.set(0, 0.36, 0.04);
-
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), gold);
-  head.position.set(0, 0.60, 0.10);
-  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.16, 6), gold);
-  beak.rotation.x = Math.PI * 0.46;
-  beak.position.set(0, 0.58, 0.23);
-  const crest = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.20, 6), gold);
-  crest.rotation.x = -0.35;
-  crest.position.set(0, 0.72, 0.05);
-
-  const wingShape = new THREE.Shape();
-  wingShape.moveTo(0, 0);
-  wingShape.quadraticCurveTo(0.32, 0.28, 0.44, 0.42);
-  wingShape.quadraticCurveTo(0.24, 0.06, 0.10, -0.14);
-  wingShape.closePath();
-  const wingGeo = new THREE.ExtrudeGeometry(wingShape, { depth: 0.03, bevelEnabled: true, bevelSegments: 1, bevelSize: 0.008, bevelThickness: 0.008 });
-  const wingLeftGeo = mirrorGeometryX(wingGeo);
-  for (const sx of [-1, 1]) {
-    const wing = new THREE.Mesh(sx < 0 ? wingLeftGeo : wingGeo, gold);
-    wing.position.set(sx * 0.12, 0.36, -0.04);
-    wing.rotation.y = sx * -0.42;
-    bird.add(wing);
+  // 1. Stepped Padmapitha Lotus Perch Bracket wrapping roof corner tip
+  const perch = new THREE.Mesh(g.perchGeo, gold);
+  bird.add(perch);
+  for (let p = 0; p < 8; p++) {
+    const a = (p / 8) * Math.PI * 2;
+    const petal = new THREE.Mesh(g.petalGeo, p % 2 === 0 ? gold : bronze);
+    petal.position.set(Math.sin(a) * 0.195, 0.18, Math.cos(a) * 0.195);
+    petal.rotation.order = 'YXZ';
+    petal.rotation.y = a;
+    petal.rotation.x = 0.44;
+    bird.add(petal);
   }
 
-  // Upward curled tail plumes
-  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.10, 0.36, 6), gold);
-  tail.rotation.x = -0.95;
-  tail.position.set(0, 0.44, -0.18);
+  // 2. Sculpted Feathered Chest, Neck Armor & Shoulder Pauldrons
+  const body = new THREE.Mesh(g.torsoGeo, gold);
+  body.position.set(0, 0.39, 0.035);
+  const neckGorget = new THREE.Mesh(new THREE.TorusGeometry(0.108, 0.022, 8, 20), bronze);
+  neckGorget.rotation.x = Math.PI * 0.5;
+  neckGorget.position.set(0, 0.55, 0.065);
+  bird.add(body, neckGorget);
 
-  bird.add(baseBracket, body, head, beak, crest, tail);
+  // 3. Sculpted Eagle-Deity Head, Hooked Raptor Beak, Ruby Eyes & Flame Crown
+  const head = new THREE.Mesh(g.headGeo, gold);
+  head.position.set(0, 0.64, 0.095);
+  const upperBeak = new THREE.Mesh(g.upperBeakGeo, gold);
+  upperBeak.position.set(0, 0.635, 0.185);
+  const lowerBeak = new THREE.Mesh(g.lowerBeakGeo, bronze);
+  lowerBeak.position.set(0, 0.595, 0.215);
+  const crest = new THREE.Mesh(g.crestGeo, gold);
+  crest.position.set(0, 0.72, 0.075);
+  crest.rotation.x = -0.22;
+  const crownBand = new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.018, 8, 18), bronze);
+  crownBand.rotation.x = Math.PI * 0.5;
+  crownBand.position.set(0, 0.71, 0.095);
+
+  for (const sx of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 8), mats.sindoorMat);
+    eye.position.set(sx * 0.068, 0.655, 0.178);
+    const pauldron = new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 8), gold);
+    pauldron.scale.set(0.85, 1.15, 0.95);
+    pauldron.position.set(sx * 0.15, 0.49, 0.03);
+    bird.add(eye, pauldron);
+  }
+  bird.add(head, upperBeak, lowerBeak, crest, crownBand);
+
+  // 4. Multi-Tiered 7-Feather Arched Repoussé Wings (left & right positive-winding fans)
+  for (const sx of [-1, 1]) {
+    const wingGrp = new THREE.Group();
+    wingGrp.position.set(sx * 0.14, 0.45, -0.02);
+    wingGrp.rotation.order = 'YXZ';
+    wingGrp.rotation.y = sx * -0.45;
+    wingGrp.rotation.z = sx * -0.32;
+    const featherGeo = sx < 0 ? g.wingBladeLeftGeo : g.wingBladeRightGeo;
+    for (let f = 0; f < 7; f++) {
+      const t = f / 6;
+      const feather = new THREE.Mesh(featherGeo, f % 2 === 0 ? gold : bronze);
+      const fanRotZ = sx * (-0.12 - t * 0.98);
+      const fanPitch = -0.18 + t * 0.34;
+      const lenScale = 1.08 - Math.abs(t - 0.35) * 0.45;
+      feather.scale.set(0.95, lenScale, 1.0);
+      feather.rotation.set(fanPitch, 0, fanRotZ);
+      feather.position.set(sx * t * 0.04, t * 0.035, -t * 0.055);
+      wingGrp.add(feather);
+    }
+    bird.add(wingGrp);
+  }
+
+  // 5. Fanned 5-Plume Upward Tail Fan
+  for (let tf = -2; tf <= 2; tf++) {
+    const plume = new THREE.Mesh(g.tailPlumeGeo, Math.abs(tf) === 1 ? bronze : gold);
+    plume.position.set(tf * 0.036, 0.30, -0.14);
+    plume.rotation.order = 'YXZ';
+    plume.rotation.y = tf * 0.18;
+    plume.rotation.x = -0.68 - (2 - Math.abs(tf)) * 0.08;
+    bird.add(plume);
+  }
+
   return bird;
 }
 
@@ -298,67 +472,14 @@ export function buildHarmikaAndTripleGajur(
 }
 
 /**
- * Waist-high Carved Sal-Wood & Turned-Brass Garbhagriha Railing with Corner Lotus Finials.
+ * Waist-high Carved Sal-Wood & Openwork Turned-Brass Garbhagriha Railing with Padmapitha Purna-Kalash Finials.
  */
 export function buildOpenworkGarbhagrihaRailing(
   railR: number,
   wallBaseY: number,
   mats: PashupatinathPbrMaterials,
 ): THREE.Group {
-  const grp = new THREE.Group();
-  const wood = mats.carvedSalWoodMat;
-  const gold = mats.castGoldSculptureMat;
-
-  const balusterPts = [
-    new THREE.Vector2(0.065, 0),
-    new THREE.Vector2(0.072, 0.08),
-    new THREE.Vector2(0.042, 0.20),
-    new THREE.Vector2(0.068, 0.36),
-    new THREE.Vector2(0.038, 0.52),
-    new THREE.Vector2(0.065, 0.66),
-    new THREE.Vector2(0.052, 0.78),
-  ];
-  const balusterGeo = new THREE.LatheGeometry(balusterPts, 10);
-
-  for (let side = 0; side < 4; side++) {
-    const rFace = new THREE.Group();
-    rFace.rotation.y = (side * Math.PI) / 2;
-    const len = railR * 2 - 0.24;
-    const lowCurb = new THREE.Mesh(new THREE.BoxGeometry(len, 0.22, 0.22), wood);
-    lowCurb.position.set(0, wallBaseY + 0.11, railR);
-
-    const topRail = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, len, 10), gold);
-    topRail.rotation.z = Math.PI * 0.5;
-    topRail.position.set(0, wallBaseY + 1.02, railR);
-
-    const midRail = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, len, 8), gold);
-    midRail.rotation.z = Math.PI * 0.5;
-    midRail.position.set(0, wallBaseY + 0.62, railR);
-
-    rFace.add(lowCurb, topRail, midRail);
-
-    // 7 turned brass balusters along each side
-    for (let p = -3; p <= 3; p++) {
-      if (Math.abs(p) === 3) continue; // corners get heavy posts
-      const bal = new THREE.Mesh(balusterGeo, gold);
-      bal.position.set(p * 0.84, wallBaseY + 0.22, railR);
-      rFace.add(bal);
-    }
-    grp.add(rFace);
-  }
-
-  // 4 Heavy Corner Sal-Wood & Brass Finial Posts (avoiding corner overlap!)
-  for (const sx of [-1, 1]) {
-    for (const sz of [-1, 1]) {
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.12, 0.24), wood);
-      post.position.set(sx * railR, wallBaseY + 0.56, sz * railR);
-      const finial = new THREE.Mesh(new THREE.SphereGeometry(0.10, 10, 8), gold);
-      finial.scale.set(1, 1.4, 1);
-      finial.position.set(sx * railR, wallBaseY + 1.22, sz * railR);
-      grp.add(post, finial);
-    }
-  }
-  return grp;
+  return buildDetailedGarbhagrihaRailing(railR, wallBaseY, mats);
 }
 
 /**
@@ -368,244 +489,7 @@ export function buildChaturmukhaShivaLingamAssembly(mats: PashupatinathPbrMateri
   sanctumGroup: THREE.Group;
   kalashY: number;
 } {
-  const sanctumGroup = new THREE.Group();
-  const gold = mats.castGoldSculptureMat;
-  const silver = mats.castSilverSculptureMat;
-  const petalGeo = createSculptedLotusPetalGeo(0.22, 0.14, 0.036);
-
-  // 1. Tiered Hammered Silver & Cast-Gold Yoni-Peeth Pedestal
-  const peethBase = new THREE.Mesh(new THREE.CylinderGeometry(1.58, 1.82, 0.34, 24), silver);
-  peethBase.position.y = 0.17;
-  const peethWaist = new THREE.Mesh(new THREE.CylinderGeometry(1.36, 1.48, 0.20, 24), gold);
-  peethWaist.position.y = 0.44;
-  const peethRim = new THREE.Mesh(new THREE.TorusGeometry(1.38, 0.12, 10, 28), gold);
-  peethRim.rotation.x = Math.PI * 0.5;
-  peethRim.position.y = 0.58;
-  const peethTop = new THREE.Mesh(new THREE.CylinderGeometry(1.16, 1.32, 0.22, 24), silver);
-  peethTop.position.y = 0.64;
-
-  // Ring of 16 carved lotus petals around Yoni-Peeth waist
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * Math.PI * 2;
-    const petal = new THREE.Mesh(petalGeo, gold);
-    petal.position.set(Math.sin(a) * 1.44, 0.38, Math.cos(a) * 1.44);
-    petal.rotation.order = 'YXZ';
-    petal.rotation.y = a;
-    petal.rotation.x = 0.35;
-    sanctumGroup.add(petal);
-  }
-
-  // North-pointing Jaladhari Yoni Spout (-Z) with gilded rim channel
-  const spout = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.16, 1.05), silver);
-  spout.position.set(0, 0.56, -1.68);
-  const spoutRim = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.08, 1.08), gold);
-  spoutRim.position.set(0, 0.66, -1.69);
-  sanctumGroup.add(peethBase, peethWaist, peethRim, peethTop, spout, spoutRim);
-
-  // 2. Sacred Black Shaligram Chaturmukha Shiva Lingam + Braided Collar
-  const lingamCollar = new THREE.Mesh(new THREE.TorusGeometry(0.64, 0.08, 10, 24), gold);
-  lingamCollar.rotation.x = Math.PI * 0.5;
-  lingamCollar.position.y = 0.78;
-  const lingamShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.62, 1.62, 24), mats.blackBasaltMat);
-  lingamShaft.position.y = 1.52;
-  const lingamApex = new THREE.Mesh(
-    new THREE.SphereGeometry(0.56, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.5),
-    mats.blackBasaltMat,
-  );
-  lingamApex.position.y = 2.33;
-  // Crescent Moon (Chandra) resting on crown of Lingam
-  const moonCrescent = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.036, 8, 16, Math.PI * 1.15), silver);
-  moonCrescent.rotation.z = 0.45;
-  moonCrescent.position.set(-0.22, 2.58, 0.22);
-  sanctumGroup.add(lingamCollar, lingamShaft, lingamApex, moonCrescent);
-
-  // 3. Four Sculpted Cardinal Faces (Sadyojata W, Vamadeva N, Aghora S, Tatpurusha E)
-  const triPundraMat = new THREE.MeshStandardMaterial({
-    color: 0xf8fafc,
-    emissive: 0xf1f5f9,
-    emissiveIntensity: 0.25,
-    roughness: 0.48,
-  });
-  for (let side = 0; side < 4; side++) {
-    const face = new THREE.Group();
-    face.rotation.y = (side * Math.PI) / 2;
-    face.position.y = 1.64;
-
-    const headOval = new THREE.Mesh(new THREE.SphereGeometry(0.29, 16, 14), mats.blackBasaltMat);
-    headOval.scale.set(0.96, 1.18, 0.54);
-    headOval.position.z = 0.52;
-
-    // Ornate golden Mukuta diadem + central crest
-    const crownBand = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.038, 8, 16, Math.PI), gold);
-    crownBand.position.set(0, 0.22, 0.57);
-    const crownCrest = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.16, 6), gold);
-    crownCrest.position.set(0, 0.44, 0.58);
-
-    // Sculpted Eyes, Brows & Ear Ornaments
-    for (const sx of [-1, 1]) {
-      const eyeWhite = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 6), triPundraMat);
-      eyeWhite.scale.set(1.35, 0.65, 0.5);
-      eyeWhite.position.set(sx * 0.09, 0.06, 0.67);
-      const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.015, 6, 6), mats.blackBasaltMat);
-      pupil.position.set(sx * 0.09, 0.06, 0.684);
-      const earRing = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.014, 6, 12), gold);
-      earRing.rotation.y = Math.PI * 0.5;
-      earRing.position.set(sx * 0.26, -0.02, 0.53);
-      face.add(eyeWhite, pupil, earRing);
-    }
-
-    // 3 White Tripundra Vibhuti Ash Bands + Vertical Sindoor Third Eye
-    for (let t = 0; t < 3; t++) {
-      const line = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.02, 0.035), triPundraMat);
-      line.position.set(0, 0.125 + t * 0.032, 0.67);
-      face.add(line);
-    }
-    const thirdEye = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 8), mats.sindoorMat);
-    thirdEye.scale.set(0.85, 1.35, 0.6);
-    thirdEye.position.set(0, 0.155, 0.692);
-
-    const nose = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.11, 0.055), mats.blackBasaltMat);
-    nose.position.set(0, 0.02, 0.68);
-    const lips = new THREE.Mesh(new THREE.SphereGeometry(0.038, 8, 6), mats.sindoorMat);
-    lips.scale.set(1.35, 0.48, 0.5);
-    lips.position.set(0, -0.085, 0.665);
-
-    face.add(headOval, crownBand, crownCrest, thirdEye, nose, lips);
-    sanctumGroup.add(face);
-  }
-
-  // 4. Segmented Beaded Sayapatri Marigold Blossom Garlands & Trifoliate Bilva Leaves
-  const marigoldGoldMat = new THREE.MeshStandardMaterial({
-    color: 0xfbbf24,
-    emissive: 0x78350f,
-    emissiveIntensity: 0.14,
-    roughness: 0.68,
-  });
-  const blossomGeo = createMarigoldFloretGeometry(0.088);
-  for (const [gy, rad, count, tiltX, tiltZ] of [
-    [2.30, 0.61, 22, 0.06, -0.05],
-    [1.14, 0.66, 24, -0.04, 0.04],
-    [0.77, 1.16, 34, 0, 0],
-  ] as Array<[number, number, number, number, number]>) {
-    const garlandRing = new THREE.Group();
-    garlandRing.position.y = gy;
-    garlandRing.rotation.set(tiltX, 0, tiltZ);
-    for (let i = 0; i < count; i++) {
-      const a = (i / count) * Math.PI * 2;
-      const puff = new THREE.Mesh(blossomGeo, i % 3 === 0 ? marigoldGoldMat : mats.marigoldMat);
-      puff.position.set(Math.cos(a) * rad, Math.sin(a * 3) * 0.014, Math.sin(a) * rad);
-      puff.rotation.set(i * 0.7, a, i * 0.5);
-      puff.scale.set(1.05, 0.88, 1.05);
-      garlandRing.add(puff);
-    }
-    sanctumGroup.add(garlandRing);
-  }
-  const belLeafletGeo = new THREE.CircleGeometry(0.072, 7);
-  for (let b = 0; b < 10; b++) {
-    const a = (b / 10) * Math.PI * 2;
-    const belCluster = new THREE.Group();
-    belCluster.position.set(Math.cos(a) * 0.50, 2.38 + (b % 2) * 0.03, Math.sin(a) * 0.50);
-    belCluster.rotation.y = -a;
-    for (const [ox, oz, s] of [
-      [0, 0.055, 1.05],
-      [-0.052, -0.025, 0.86],
-      [0.052, -0.025, 0.86],
-    ]) {
-      const lf = new THREE.Mesh(belLeafletGeo, mats.belLeafMat);
-      lf.rotation.x = -Math.PI * 0.42;
-      lf.position.set(ox, 0, oz);
-      lf.scale.set(s * 0.82, s * 1.25, s);
-      belCluster.add(lf);
-    }
-    sanctumGroup.add(belCluster);
-  }
-
-  // 5. Sculpted 7-Hooded Repoussé Silver Vasuki Naga Canopy & Coiled Body
-  const coilCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0.45, 0.78, -0.58),
-    new THREE.Vector3(0.86, 0.82, 0.15),
-    new THREE.Vector3(0.68, 0.88, 0.65),
-    new THREE.Vector3(0.76, 1.10, 0.28),
-    new THREE.Vector3(0.94, 1.82, 0.06),
-    new THREE.Vector3(0.76, 2.66, 0.0),
-    new THREE.Vector3(0.24, 3.04, 0.0),
-  ]);
-  const cobraBody = new THREE.Mesh(new THREE.TubeGeometry(coilCurve, 32, 0.082, 10, false), silver);
-  sanctumGroup.add(cobraBody);
-
-  // Back dorsal ribbed hood backing shield + 7 individually sculpted fanned Naga heads
-  const hoodArray = new THREE.Group();
-  hoodArray.position.set(0.18, 3.08, 0);
-  hoodArray.rotation.z = 0.24;
-  for (let h = -3; h <= 3; h++) {
-    const fanAngle = h * 0.25;
-    const scaleH = 1.0 - Math.abs(h) * 0.095;
-    const singleHood = new THREE.Group();
-    singleHood.position.set(Math.abs(h) * 0.045, Math.cos(fanAngle) * 0.16 - 0.12, Math.sin(fanAngle) * 0.56);
-    singleHood.rotation.x = fanAngle * 0.72;
-    singleHood.scale.setScalar(scaleH);
-
-    // Flared cobra hood spoon + golden chest rib band + curved serpent head + crown jewel
-    const hoodFlare = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.055, 0.44, 10), silver);
-    hoodFlare.scale.set(0.42, 1.0, 1.15);
-    hoodFlare.position.y = 0.22;
-
-    const bellyPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.045, 0.40, 8), gold);
-    bellyPlate.scale.set(0.28, 1.0, 0.90);
-    bellyPlate.position.set(-0.022, 0.21, 0);
-
-    const snakeHead = new THREE.Mesh(new THREE.SphereGeometry(0.082, 10, 8), silver);
-    snakeHead.scale.set(1.38, 0.72, 0.92);
-    snakeHead.position.set(-0.065, 0.44, 0);
-
-    const mukutCrest = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.13, 6), gold);
-    mukutCrest.position.set(-0.02, 0.54, 0);
-
-    if (h === 0) {
-      const nagamani = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 8), mats.sindoorMat);
-      nagamani.position.set(-0.14, 0.46, 0);
-      singleHood.add(nagamani);
-    }
-    for (const ez of [-0.045, 0.045]) {
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.015, 6, 6), gold);
-      eye.position.set(-0.12, 0.45, ez);
-      singleHood.add(eye);
-    }
-
-    singleHood.add(hoodFlare, bellyPlate, snakeHead, mukutCrest);
-    hoodArray.add(singleHood);
-  }
-  sanctumGroup.add(hoodArray);
-
-  // 6. Suspended Silver & Gold Abhisheka Kalash
-  const kalashY = 4.68;
-  const kalashPts = [
-    new THREE.Vector2(0.01, -0.32),
-    new THREE.Vector2(0.09, -0.18),
-    new THREE.Vector2(0.32, 0.02),
-    new THREE.Vector2(0.28, 0.22),
-    new THREE.Vector2(0.14, 0.32),
-    new THREE.Vector2(0.24, 0.42),
-    new THREE.Vector2(0.18, 0.44),
-  ];
-  const kalashVessel = new THREE.Mesh(new THREE.LatheGeometry(kalashPts, 16), silver);
-  kalashVessel.position.y = kalashY;
-  const kalashRim = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.028, 6, 16), gold);
-  kalashRim.rotation.x = Math.PI * 0.5;
-  kalashRim.position.y = kalashY + 0.42;
-  const kalashTip = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.24, 10), gold);
-  kalashTip.rotation.x = Math.PI;
-  kalashTip.position.y = kalashY - 0.38;
-  sanctumGroup.add(kalashVessel, kalashRim, kalashTip);
-
-  for (const a of [0.78, 2.35, 3.92, 5.49]) {
-    const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 1.65, 6), gold);
-    chain.position.set(Math.cos(a) * 0.42, kalashY + 0.88, Math.sin(a) * 0.42);
-    chain.rotation.z = Math.cos(a) * -0.22;
-    chain.rotation.x = Math.sin(a) * 0.22;
-    sanctumGroup.add(chain);
-  }
-
+  const { sanctumGroup, kalashY } = buildDetailedChaturmukhaShivaLingamAssembly(mats);
   return { sanctumGroup, kalashY };
 }
 

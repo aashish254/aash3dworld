@@ -52,6 +52,16 @@ import {
   buildPurnaKalashPanchaRatna,
   buildSculptedNewelMakaraCorbel,
 } from './pashupatinathTempleDetails';
+import {
+  buildCofferedSanctumCeiling,
+  buildDetailedChaturmukhaShivaLingamAssembly,
+  buildDetailedGarbhagrihaRailing,
+  buildInteriorPortalSconce,
+  buildSanctuaryCornerGhantaBell,
+  buildSanctumFloorMandalaAndOfferings,
+  buildSanctumOctagonalPillar,
+  getGarbhagrihaMaterials,
+} from './pashupatinathGarbhagrihaCraft';
 
 test('Pashupatinath Temple Complex is relocated >= 160m from both Janaki Mandir and Lumbini', () => {
   const { toJanakiMeters, toLumbiniMeters } = getPashupatiSeparationMetrics(LANDMARKS);
@@ -1456,6 +1466,155 @@ test('All 8 upgraded Pashupatinath Main Pagoda architectural & sculptural detail
   });
   assert.ok(thaliMeshVerts.length >= 11, 'Expected high-detail multi-tiered marigold blossoms on Puja Thali');
 });
+
+test('Garbhagriha inner sanctum features sculpted Chaturmukha faces, scale-textured Vasuki Naga, articulated Kalash chains, non-piercing corner Ghanta bells & stripe-free coffered ceiling', () => {
+  const textures = {} as unknown as ProceduralTextureSet;
+  const mats = getPashupatinathMaterials(textures);
+  const gm = getGarbhagrihaMaterials(mats);
+
+  const assertNoZFightingOrNan = (grp: THREE.Object3D, label: string, minMeshes: number, checkBoxes = true) => {
+    grp.updateMatrixWorld(true);
+    let meshes = 0;
+    const boxes: THREE.Box3[] = [];
+    grp.traverse((obj) => {
+      if (obj instanceof THREE.Mesh) {
+        meshes++;
+        const pos = obj.geometry.getAttribute('position');
+        assert.ok(pos && pos.count > 0, `${label}: mesh missing positions`);
+        for (let i = 0; i < pos.count; i++) {
+          assert.ok(
+            Number.isFinite(pos.getX(i)) && Number.isFinite(pos.getY(i)) && Number.isFinite(pos.getZ(i)),
+            `${label}: non-finite vertex`,
+          );
+        }
+        assert.ok(obj.scale.x > 0 && obj.scale.y > 0 && obj.scale.z > 0, `${label}: negative scale`);
+        if (
+          checkBoxes &&
+          obj.geometry instanceof THREE.BoxGeometry &&
+          Math.abs(obj.rotation.x) < 1e-4 &&
+          Math.abs(obj.rotation.y) < 1e-4 &&
+          Math.abs(obj.rotation.z) < 1e-4
+        ) {
+          boxes.push(new THREE.Box3().setFromObject(obj));
+        }
+      }
+    });
+    assert.ok(meshes >= minMeshes, `${label}: expected >= ${minMeshes} meshes, got ${meshes}`);
+    if (checkBoxes) {
+      const eps = 1e-4;
+      for (let i = 0; i < boxes.length; i++) {
+        for (let j = i + 1; j < boxes.length; j++) {
+          const a = boxes[i];
+          const b = boxes[j];
+          const ox = Math.min(a.max.x, b.max.x) - Math.max(a.min.x, b.min.x);
+          const oz = Math.min(a.max.z, b.max.z) - Math.max(a.min.z, b.min.z);
+          const oy = Math.min(a.max.y, b.max.y) - Math.max(a.min.y, b.min.y);
+          if (ox > 0.01 && oz > 0.01 && oy > 0.01) {
+            assert.ok(Math.abs(a.max.y - b.max.y) > eps, `${label}: coplanar top BoxGeometry at y=${a.max.y.toFixed(3)}`);
+            assert.ok(
+              Math.abs(a.min.x - b.min.x) > eps && Math.abs(a.max.x - b.max.x) > eps,
+              `${label}: coplanar X BoxGeometry`,
+            );
+            assert.ok(
+              Math.abs(a.min.z - b.min.z) > eps && Math.abs(a.max.z - b.max.z) > eps,
+              `${label}: coplanar Z BoxGeometry`,
+            );
+          }
+        }
+      }
+    }
+  };
+
+  // 1. Chaturmukha Shiva Lingam + Yoni-Peeth + Vasuki Naga + Abhisheka Kalash
+  const lingamAsm = buildDetailedChaturmukhaShivaLingamAssembly(mats);
+  assertNoZFightingOrNan(lingamAsm.sanctumGroup, 'DetailedChaturmukhaLingam', 250, true);
+  assert.ok(lingamAsm.sanctumGroup.getObjectByName('PashupatiYoniPeeth'), 'Expected Yoni-Peeth group');
+  assert.ok(lingamAsm.sanctumGroup.getObjectByName('PashupatiVasukiNaga'), 'Expected Vasuki Naga group');
+  assert.ok(lingamAsm.sanctumGroup.getObjectByName('PashupatiAbhishekaKalash'), 'Expected Abhisheka Kalash');
+  assert.ok(lingamAsm.sanctumGroup.getObjectByName('PashupatiCopperKund'), 'Expected PashupatiCopperKund vessel');
+  assert.equal(lingamAsm.droplet.userData.noMerge, true);
+  assert.equal(lingamAsm.splashRing.userData.noMerge, true);
+  assert.equal(lingamAsm.kundDroplet.userData.noMerge, true);
+  assert.equal(lingamAsm.kundSplashRing.userData.noMerge, true);
+
+  // Verify smooth glossy black Shaligram Lingam (no carved facial reliefs) + bold Tripundra/Kumkum tilak + Vasuki scale normalMap
+  for (let s = 0; s < 4; s++) {
+    assert.equal(
+      lingamAsm.sanctumGroup.getObjectByName(`PashupatiChaturmukhaFace_${s}`),
+      undefined,
+      'Shiva Lingam black stone must not contain facial reliefs',
+    );
+  }
+  const shaligramLingam = lingamAsm.sanctumGroup.getObjectByName('PashupatiShaligramLingam') as THREE.Mesh | undefined;
+  assert.ok(shaligramLingam instanceof THREE.Mesh, 'Expected smooth PashupatiShaligramLingam core');
+  assert.ok(
+    shaligramLingam.geometry.getAttribute('position').count >= 900,
+    `Expected smooth 48-seg Shaligram Lingam >= 900 verts, got ${shaligramLingam.geometry.getAttribute('position').count}`,
+  );
+  const lingamTripundra = lingamAsm.sanctumGroup.getObjectByName('PashupatiLingamTripundra');
+  assert.ok(lingamTripundra && lingamTripundra.children.length === 5, 'Expected 3 Tripundra bars + rim + crimson bindi');
+  assert.ok(gm.nagaScaleSilverMat.normalMap, 'Vasuki Naga silver must carry scale normalMap');
+
+  // Verify high-res composite Kinkini bells (24-seg hollow bell + hanger + Pipal clapper)
+  const templeKinkiniCheck = buildPashupatinathMainPagoda(mats);
+  const kinkiniMesh = templeKinkiniCheck.group.getObjectByName('PashupatiKinkiniBells') as THREE.InstancedMesh | undefined;
+  assert.ok(kinkiniMesh instanceof THREE.InstancedMesh && kinkiniMesh.count === 88);
+  assert.ok(
+    kinkiniMesh.geometry.getAttribute('position').count >= 800,
+    `Expected high-res composite Kinkini bell >= 800 verts, got ${kinkiniMesh.geometry.getAttribute('position').count}`,
+  );
+
+  // 2. Sanctuary Corner Ghanta Bell: chain stops cleanly above swingPivot, clapper centered inside hollow cavity
+  const bell = buildSanctuaryCornerGhantaBell(-4.35, -4.35, PASHUPATI_COMPLEX.plinthDeckY, mats);
+  assertNoZFightingOrNan(bell, 'SanctuaryCornerBell', 35, true);
+  const swingPivot = bell.userData.bellSwingPivot as THREE.Group;
+  const clapperPivot = bell.userData.bellClapperPivot as THREE.Group;
+  assert.ok(swingPivot && clapperPivot, 'Corner bell must expose bellSwingPivot & bellClapperPivot');
+  bell.updateMatrixWorld(true);
+  let bellBodyVerts = 0;
+  let piercedChainLinks = 0;
+  bell.traverse((o) => {
+    if (o instanceof THREE.Mesh && o.parent === bell && o.geometry instanceof THREE.TorusGeometry) {
+      const box = new THREE.Box3().setFromObject(o);
+      if (box.min.y < swingPivot.getWorldPosition(new THREE.Vector3()).y - 0.02) {
+        piercedChainLinks++;
+      }
+    }
+    if (o instanceof THREE.Mesh && o.material === mats.agedBronzeMat) {
+      bellBodyVerts = Math.max(bellBodyVerts, o.geometry.getAttribute('position').count);
+    }
+  });
+  assert.equal(piercedChainLinks, 0, 'Bell suspension chain links must terminate cleanly above swingPivot');
+  assert.ok(bellBodyVerts >= 500, `Expected 36-seg Lathe bell body >= 500 verts, got ${bellBodyVerts}`);
+
+  // 3. Railing, Pillar, Coffered Ceiling, Portal Sconce & Floor Mandala
+  const railing = buildDetailedGarbhagrihaRailing(PASHUPATI_COMPLEX.railingHalf, PASHUPATI_COMPLEX.plinthDeckY, mats);
+  assertNoZFightingOrNan(railing, 'GarbhagrihaRailing', 80, true);
+
+  const pillar = buildSanctumOctagonalPillar(-5.25, -5.25, PASHUPATI_COMPLEX.plinthDeckY, mats);
+  assertNoZFightingOrNan(pillar, 'SanctumPillar', 10, true);
+
+  const ceiling = buildCofferedSanctumCeiling(PASHUPATI_COMPLEX.plinthDeckY, mats);
+  assertNoZFightingOrNan(ceiling, 'CofferedCeiling', 30, true);
+  // Ensure ceiling does not use striped carvedSalWoodMat
+  let stripedCeilingMeshes = 0;
+  ceiling.traverse((o) => {
+    if (o instanceof THREE.Mesh && o.material === mats.carvedSalWoodMat) stripedCeilingMeshes++;
+  });
+  assert.equal(stripedCeilingMeshes, 0, 'Coffered ceiling must use seamless cofferTimberMat without border stripes');
+
+  const sconce = buildInteriorPortalSconce(mats);
+  assertNoZFightingOrNan(sconce, 'InteriorPortalSconce', 15, true);
+  let sconceShaders = 0;
+  sconce.traverse((o) => {
+    if (o instanceof THREE.Mesh && o.material instanceof THREE.ShaderMaterial) sconceShaders++;
+  });
+  assert.ok(sconceShaders >= 3, `Expected realistic shader flame on interior sconce, got ${sconceShaders}`);
+
+  const floorMandala = buildSanctumFloorMandalaAndOfferings(PASHUPATI_COMPLEX.plinthDeckY, mats);
+  assertNoZFightingOrNan(floorMandala, 'SanctumFloorMandala', 80, false);
+});
+
 
 
 

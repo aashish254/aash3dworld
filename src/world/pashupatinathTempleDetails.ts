@@ -65,6 +65,7 @@ export interface TempleDetailsSharedCache {
   mangoLeafGeo: THREE.BufferGeometry;
   belLeafletGeo: THREE.BufferGeometry;
   marigoldFloretGeo: THREE.BufferGeometry;
+  jasmineStarGeo: THREE.BufferGeometry;
   calyxGeo: THREE.BufferGeometry;
   cuppedLotusPetalGeo: THREE.BufferGeometry;
   diyoChaliceGeo: THREE.BufferGeometry;
@@ -75,11 +76,14 @@ export interface TempleDetailsSharedCache {
   miniKalashGeo: THREE.BufferGeometry;
   // Shared botanical/ritual materials
   mangoLeafMat: THREE.MeshStandardMaterial;
+  belPatraMat: THREE.MeshStandardMaterial;
   coconutHuskMat: THREE.MeshStandardMaterial;
   calyxMat: THREE.MeshStandardMaterial;
   saffronMarigoldMat: THREE.MeshStandardMaterial;
   goldMarigoldMat: THREE.MeshStandardMaterial;
   haldiPowderMat: THREE.MeshStandardMaterial;
+  akshataRiceMat: THREE.MeshStandardMaterial;
+  jasminePetalMat: THREE.MeshStandardMaterial;
   silkCordMat: THREE.MeshStandardMaterial;
 }
 
@@ -213,6 +217,109 @@ function createSculptedMangoLeafGeometry(): THREE.BufferGeometry {
 }
 
 /**
+ * Generates an arched, spoon-cupped, midribbed obovate Bilva (Bel Patra) leaflet
+ * with petiole stem and clean [0..1] UV coordinates along +Z.
+ */
+function createSculptedBelLeafletGeometry(): THREE.BufferGeometry {
+  const uSegs = 8;
+  const vSegs = 12;
+  const length = 0.056;
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+
+  for (let iv = 0; iv <= vSegs; iv++) {
+    const v = iv / vSegs;
+    let halfW: number;
+    if (v < 0.08) {
+      halfW = THREE.MathUtils.lerp(0.0014, 0.0024, v / 0.08);
+    } else {
+      const t = (v - 0.08) / 0.92;
+      // Obovate Bel Patra taper: broader belly at v ~ 0.45 tapering smoothly to acuminate apex
+      halfW = 0.0022 * (1 - t) + 0.020 * Math.sin(Math.pow(t, 0.78) * Math.PI);
+    }
+
+    const archY = Math.sin(v * Math.PI * 0.85) * 0.0038 - Math.pow(v, 2.2) * 0.0045;
+    const z = v * length;
+
+    for (let iu = 0; iu <= uSegs; iu++) {
+      const u = iu / uSegs;
+      const uNorm = (u - 0.5) * 2.0;
+      const x = uNorm * halfW;
+      const cup = Math.abs(uNorm) * 0.0024 * Math.sin(v * Math.PI);
+      const midrib = Math.exp(-Math.pow(uNorm / 0.18, 2)) * 0.0016 * (1 - 0.55 * v);
+      const y = archY + cup + midrib;
+      positions.push(x, y, z);
+      uvs.push(u, v);
+    }
+  }
+
+  const stride = uSegs + 1;
+  for (let iv = 0; iv < vSegs; iv++) {
+    for (let iu = 0; iu < uSegs; iu++) {
+      const a = iv * stride + iu;
+      const b = a + 1;
+      const c = (iv + 1) * stride + iu + 1;
+      const d = (iv + 1) * stride + iu;
+      indices.push(a, c, b, a, d, c);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
+ * Generates an open 5-petal Chameli (Jasmine) star blossom geometry.
+ */
+function createJasmineStarGeometry(radius = 0.018): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+
+  for (let p = 0; p < 5; p++) {
+    const ang = (p / 5) * Math.PI * 2;
+    const cosA = Math.cos(ang);
+    const sinA = Math.sin(ang);
+    const perpX = -sinA;
+    const perpZ = cosA;
+
+    const baseIdx = positions.length / 3;
+    const segs = 4;
+    for (let s = 0; s <= segs; s++) {
+      const t = s / segs;
+      const len = t * radius;
+      const w = radius * 0.24 * Math.sin(Math.pow(t, 0.72) * Math.PI);
+      const cupY = 0.0028 * Math.sin(t * Math.PI * 0.85) - 0.0015 * t * t;
+      for (const side of [-1, 1]) {
+        const px = cosA * len + perpX * side * w;
+        const pz = sinA * len + perpZ * side * w;
+        positions.push(px, cupY + Math.abs(side) * 0.0012 * t, pz);
+        uvs.push(side * 0.5 + 0.5, t);
+      }
+    }
+    for (let s = 0; s < segs; s++) {
+      const a = baseIdx + s * 2;
+      const b = a + 1;
+      const c = a + 3;
+      const d = a + 2;
+      indices.push(a, c, b, a, d, c);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
  * Generates an organic three-lobed sacred puja Coconut (Nariwal) seated cleanly
  * inside the Purna-Kalash mouth (y: 0.465 .. 0.855) with pointed fibrous apex.
  */
@@ -303,26 +410,12 @@ export function getTempleDetailsSharedCache(
   // Sculpted arched & midribbed Mango leaf (Aamrapatra) with botanical UV mapping
   const mangoLeafGeo = createSculptedMangoLeafGeometry();
 
-  // Bilva (Bel Patra) obovate leaflet
-  const belShape = new THREE.Shape();
-  belShape.moveTo(0, 0);
-  belShape.bezierCurveTo(0.018, 0.012, 0.020, 0.036, 0.006, 0.048);
-  belShape.lineTo(0, 0.054);
-  belShape.lineTo(-0.006, 0.048);
-  belShape.bezierCurveTo(-0.020, 0.036, -0.018, 0.012, 0, 0);
-  const belLeafletGeo = new THREE.ExtrudeGeometry(belShape, {
-    depth: 0.0022,
-    bevelEnabled: true,
-    bevelThickness: 0.0008,
-    bevelSize: 0.0008,
-    bevelSegments: 1,
-    curveSegments: 8,
-  });
-  belLeafletGeo.rotateX(Math.PI * 0.5);
-  belLeafletGeo.computeVertexNormals();
+  // Botanically cupped, midribbed obovate Bilva (Bel Patra) leaflet
+  const belLeafletGeo = createSculptedBelLeafletGeometry();
 
   const marigoldFloretGeo = createMarigoldFloretGeometry(0.028);
-  const calyxGeo = new THREE.CylinderGeometry(0.015, 0.006, 0.012, 6);
+  const jasmineStarGeo = createJasmineStarGeometry(0.017);
+  const calyxGeo = new THREE.CylinderGeometry(0.015, 0.006, 0.012, 8);
   const cuppedLotusPetalGeo = createCarvedLotusPetalGeometry(0.115, 0.135, 0.036);
 
   // 2. Sculpted 28-segment Padma-Diyo Oil Chalice with stepped base & flared scalloped bowl
@@ -591,6 +684,63 @@ export function getTempleDetailsSharedCache(
     }),
   );
 
+  const belPatraMat = getCachedMaterial(mats, 'pashupati-temple-bel-patra-mat-v2', () =>
+    new THREE.MeshStandardMaterial({
+      color: 0xdff5d2,
+      map: mangoLeafAlbedo,
+      bumpMap: mangoLeafBump,
+      bumpScale: 0.006,
+      roughness: 0.36,
+      metalness: 0.02,
+      side: THREE.DoubleSide,
+    }),
+  );
+
+  // Procedural Marigold Petal Rib Texture (deep throat -> vibrant fluted petal crest)
+  const marigoldBump = getCachedTexture('pashupati-marigold-petal-bump-v2', () => {
+    const w = 128;
+    const h = 128;
+    const [c, ctx] = makeDetailCanvas(w, h);
+    ctx.fillStyle = '#787878';
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 42; i++) {
+      const x = (i / 42) * w;
+      ctx.strokeStyle = i % 2 === 0 ? '#dfdfdf' : '#3a3a3a';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x + (i % 3) - 1, h);
+      ctx.stroke();
+    }
+    return buildDetailTex(c, false, 3, 2, false);
+  });
+
+  const makeMarigoldAlbedo = (key: string, deep: string, mid: string, tip: string) =>
+    getCachedTexture(key, () => {
+      const w = 128;
+      const h = 128;
+      const [c, ctx] = makeDetailCanvas(w, h);
+      const grad = ctx.createLinearGradient(0, h, 0, 0);
+      grad.addColorStop(0.0, deep);
+      grad.addColorStop(0.55, mid);
+      grad.addColorStop(1.0, tip);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < 36; i++) {
+        const x = (i / 36) * w;
+        ctx.strokeStyle = i % 2 === 0 ? 'rgba(255, 240, 180, 0.24)' : 'rgba(110, 28, 0, 0.28)';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, h);
+        ctx.stroke();
+      }
+      return buildDetailTex(c, true, 3, 2, false);
+    });
+
+  const saffronMarigoldAlbedo = makeMarigoldAlbedo('pashupati-marigold-saffron-albedo-v2', '#9c2c04', '#e85d08', '#ff8c24');
+  const goldMarigoldAlbedo = makeMarigoldAlbedo('pashupati-marigold-gold-albedo-v2', '#b35c04', '#f29f12', '#ffd23f');
+
   const calyxMat = getCachedMaterial(mats, 'pashupati-temple-calyx-mat', () =>
     new THREE.MeshStandardMaterial({
       color: 0x26632c,
@@ -599,27 +749,74 @@ export function getTempleDetailsSharedCache(
     }),
   );
 
-  const saffronMarigoldMat = getCachedMaterial(mats, 'pashupati-temple-saffron-marigold-mat', () =>
+  const saffronMarigoldMat = getCachedMaterial(mats, 'pashupati-temple-saffron-marigold-mat-v2', () =>
     new THREE.MeshStandardMaterial({
-      color: 0xea640d,
+      color: 0xffffff,
+      map: saffronMarigoldAlbedo,
+      bumpMap: marigoldBump,
+      bumpScale: 0.010,
       emissive: 0x5c2204,
-      emissiveIntensity: 0.10,
-      roughness: 0.70,
+      emissiveIntensity: 0.08,
+      roughness: 0.66,
     }),
   );
-  const goldMarigoldMat = getCachedMaterial(mats, 'pashupati-temple-gold-marigold-mat', () =>
+  const goldMarigoldMat = getCachedMaterial(mats, 'pashupati-temple-gold-marigold-mat-v2', () =>
     new THREE.MeshStandardMaterial({
-      color: 0xf6aa1c,
+      color: 0xffffff,
+      map: goldMarigoldAlbedo,
+      bumpMap: marigoldBump,
+      bumpScale: 0.010,
       emissive: 0x613805,
-      emissiveIntensity: 0.10,
-      roughness: 0.68,
+      emissiveIntensity: 0.08,
+      roughness: 0.64,
     }),
   );
-  const haldiPowderMat = getCachedMaterial(mats, 'pashupati-temple-haldi-powder-mat', () =>
+
+  // Granular Powder Micro-Bump for Haldi / Akshata Rice
+  const powderGrainBump = getCachedTexture('pashupati-powder-grain-bump-v2', () => {
+    const w = 128;
+    const h = 128;
+    const [c, ctx] = makeDetailCanvas(w, h);
+    ctx.fillStyle = '#707070';
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 1200; i++) {
+      const gx = hashDetail2d(i, 3, 61) * w;
+      const gy = hashDetail2d(i, 9, 73) * h;
+      const r = 1.2 + hashDetail2d(i, 17, 89) * 2.2;
+      ctx.fillStyle = i % 2 === 0 ? '#dadada' : '#3a3a3a';
+      ctx.beginPath();
+      ctx.arc(gx, gy, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    return buildDetailTex(c, false, 2, 2, false);
+  });
+
+  const haldiPowderMat = getCachedMaterial(mats, 'pashupati-temple-haldi-powder-mat-v2', () =>
     new THREE.MeshStandardMaterial({
       color: 0xe69f14,
-      roughness: 0.92,
+      bumpMap: powderGrainBump,
+      bumpScale: 0.008,
+      roughness: 0.90,
       metalness: 0.0,
+    }),
+  );
+  const akshataRiceMat = getCachedMaterial(mats, 'pashupati-temple-akshata-rice-mat', () =>
+    new THREE.MeshStandardMaterial({
+      color: 0xf6f3ea,
+      bumpMap: powderGrainBump,
+      bumpScale: 0.014,
+      roughness: 0.58,
+      metalness: 0.02,
+    }),
+  );
+  const jasminePetalMat = getCachedMaterial(mats, 'pashupati-temple-jasmine-petal-mat', () =>
+    new THREE.MeshStandardMaterial({
+      color: 0xfcfbf7,
+      emissive: 0xfef3c7,
+      emissiveIntensity: 0.06,
+      roughness: 0.48,
+      metalness: 0.02,
+      side: THREE.DoubleSide,
     }),
   );
   const silkCordMat = getCachedMaterial(mats, 'pashupati-temple-garland-cord-mat', () =>
@@ -636,6 +833,7 @@ export function getTempleDetailsSharedCache(
     mangoLeafGeo,
     belLeafletGeo,
     marigoldFloretGeo,
+    jasmineStarGeo,
     calyxGeo,
     cuppedLotusPetalGeo,
     diyoChaliceGeo,
@@ -645,11 +843,14 @@ export function getTempleDetailsSharedCache(
     coconutGeo,
     miniKalashGeo,
     mangoLeafMat,
+    belPatraMat,
     coconutHuskMat,
     calyxMat,
     saffronMarigoldMat,
     goldMarigoldMat,
     haldiPowderMat,
+    akshataRiceMat,
+    jasminePetalMat,
     silkCordMat,
   };
   return cachedDetailsCache;
@@ -677,36 +878,42 @@ export function buildDetailedStairwayPujaThali(
   const plate = new THREE.Mesh(dc.thaliGeo, gold);
   plate.castShadow = true;
   plate.receiveShadow = true;
-  const innerRing = new THREE.Mesh(new THREE.TorusGeometry(0.118, 0.004, 6, 28), bronze);
+  const innerRing = new THREE.Mesh(new THREE.TorusGeometry(0.122, 0.0038, 8, 32), bronze);
   innerRing.rotation.x = Math.PI * 0.5;
   innerRing.position.y = 0.011;
   grp.add(plate, innerRing);
 
-  // 2. Five Fanned Mango Leaves (Aamrapatra) resting along dish perimeter
+  // 2. Five Fanned Mango Leaves (Aamrapatra) tucked flat along left-rear perimeter clear of bowls
   for (let l = 0; l < 5; l++) {
-    const la = (l / 5) * Math.PI * 2 + 0.35;
+    const la = Math.PI * 0.72 + (l / 4) * Math.PI * 0.82;
     const leaf = new THREE.Mesh(dc.mangoLeafGeo, dc.mangoLeafMat);
-    leaf.position.set(Math.cos(la) * 0.045, 0.015, Math.sin(la) * 0.045);
+    leaf.position.set(Math.cos(la) * 0.052, 0.0125, Math.sin(la) * 0.052);
     leaf.rotation.order = 'YXZ';
     leaf.rotation.y = -la + Math.PI * 0.5;
-    leaf.rotation.x = -0.22;
-    leaf.scale.setScalar(0.95);
+    leaf.rotation.x = -0.10;
+    leaf.scale.setScalar(0.84);
     grp.add(leaf);
   }
 
-  // 3. Auspicious 3-Leaflet Bilva (Bel Patra) Sprig tucked at upper-left side
+  // 3. Auspicious 3-Leaflet Bilva (Bel Patra) Sprig with shared stem seated atop left edge of floral bed
   const belGroup = new THREE.Group();
-  belGroup.position.set(-0.072, 0.016, 0.042);
-  belGroup.rotation.y = 0.65;
+  belGroup.position.set(-0.072, 0.030, 0.024);
+  belGroup.rotation.order = 'YXZ';
+  belGroup.rotation.y = 0.82;
+  belGroup.rotation.x = 0.16;
+  const belStem = new THREE.Mesh(new THREE.CylinderGeometry(0.0014, 0.0018, 0.022, 6), dc.calyxMat);
+  belStem.rotation.x = Math.PI * 0.5;
+  belStem.position.set(0, 0.001, -0.008);
+  belGroup.add(belStem);
   for (const [bx, bz, rotY, sc] of [
-    [0, 0.026, 0, 1.0],
-    [-0.022, -0.006, 0.85, 0.82],
-    [0.022, -0.006, -0.85, 0.82],
+    [0, 0.008, 0, 1.05],
+    [-0.016, 0.002, 0.88, 0.84],
+    [0.016, 0.002, -0.88, 0.84],
   ] as Array<[number, number, number, number]>) {
-    const lf = new THREE.Mesh(dc.belLeafletGeo, mats.belLeafMat);
+    const lf = new THREE.Mesh(dc.belLeafletGeo, dc.belPatraMat);
     lf.position.set(bx, 0, bz);
     lf.rotation.y = rotY;
-    lf.rotation.x = -0.10;
+    lf.rotation.x = -0.06;
     lf.scale.setScalar(sc);
     belGroup.add(lf);
   }
@@ -714,17 +921,17 @@ export function buildDetailedStairwayPujaThali(
 
   // 4. Lush Mound of 11 Ruffled Sayapatri Marigold Blossoms + Green Calyx Cups
   const blossomLayout: Array<[number, number, number, number, boolean]> = [
-    [-0.012, -0.012, 0.036, 1.05, true],
-    [0.028, -0.018, 0.032, 0.94, false],
-    [-0.048, 0.006, 0.030, 0.92, false],
-    [-0.016, 0.028, 0.031, 0.95, true],
-    [0.018, 0.024, 0.028, 0.88, false],
-    [-0.046, -0.042, 0.028, 0.88, true],
-    [-0.004, -0.052, 0.028, 0.90, false],
-    [0.046, -0.052, 0.027, 0.85, true],
-    [-0.076, -0.016, 0.026, 0.82, false],
-    [0.006, 0.062, 0.027, 0.86, true],
-    [-0.010, 0.004, 0.058, 0.98, false], // crown blossom atop mound
+    [-0.014, -0.014, 0.036, 1.04, true],
+    [0.020, -0.024, 0.032, 0.92, false],
+    [-0.048, 0.004, 0.030, 0.90, false],
+    [-0.018, 0.022, 0.031, 0.94, true],
+    [0.014, 0.016, 0.028, 0.86, false],
+    [-0.046, -0.042, 0.028, 0.86, true],
+    [-0.006, -0.054, 0.028, 0.88, false],
+    [0.034, -0.056, 0.027, 0.82, true],
+    [-0.078, -0.014, 0.026, 0.80, false],
+    [-0.008, 0.054, 0.026, 0.82, true],
+    [-0.014, -0.002, 0.056, 0.96, false],
   ];
   for (let i = 0; i < blossomLayout.length; i++) {
     const [fx, fz, fy, sc, isSaffron] = blossomLayout[i];
@@ -742,33 +949,70 @@ export function buildDetailedStairwayPujaThali(
     grp.add(calyx, bloom);
   }
 
-  // 5. Twin Turned Brass Katori Bowls holding Sindoor Vermilion & Haldi Turmeric Cones
+  // 5. Open 5-Petal White Chameli Jasmine Star Blossoms tucked around the floral cluster
+  for (const [jx, jy, jz, rotY] of [
+    [0.024, 0.044, -0.004, 0.3],
+    [-0.044, 0.038, -0.024, 1.1],
+    [-0.026, 0.042, 0.038, 2.0],
+    [0.008, 0.036, -0.044, 0.7],
+    [-0.062, 0.028, -0.058, 1.5],
+  ] as Array<[number, number, number, number]>) {
+    const star = new THREE.Mesh(dc.jasmineStarGeo, dc.jasminePetalMat);
+    star.position.set(jx, jy, jz);
+    star.rotation.y = rotY;
+    const stamen = new THREE.Mesh(new THREE.SphereGeometry(0.0032, 6, 6), dc.goldMarigoldMat);
+    stamen.position.set(jx, jy + 0.0025, jz);
+    grp.add(star, stamen);
+  }
+
+  // 6. Three Turned Brass Katori Bowls holding Sindoor Vermilion, Haldi Turmeric & Akshata Rice
   const katoriSpecs: Array<[number, number, THREE.Material]> = [
-    [0.078, -0.012, mats.sindoorMat],
-    [0.064, 0.058, dc.haldiPowderMat],
+    [0.088, -0.018, mats.sindoorMat],
+    [0.078, 0.054, dc.haldiPowderMat],
+    [0.018, 0.092, dc.akshataRiceMat],
   ];
   for (const [kx, kz, powderMat] of katoriSpecs) {
     const cup = new THREE.Mesh(dc.katoriGeo, bronze);
     cup.position.set(kx, 0.011, kz);
-    const mound = new THREE.Mesh(new THREE.ConeGeometry(0.024, 0.024, 12), powderMat);
-    mound.position.set(kx, 0.030, kz);
+    cup.scale.setScalar(0.92);
+    const mound = new THREE.Mesh(new THREE.ConeGeometry(0.021, 0.022, 16), powderMat);
+    mound.position.set(kx, 0.029, kz);
     grp.add(cup, mound);
   }
 
-  // 6. Miniature Turned Brass Kapur-Diyo Flame Lamp at Front Edge of Thali
-  const miniDiyoX = -0.052;
+  // 7. Miniature Spiral Carved Brass Shankha (Sacred Conch) resting at back-left rim
+  const shankha = new THREE.Mesh(
+    new THREE.LatheGeometry(
+      [
+        new THREE.Vector2(0.0, 0.0),
+        new THREE.Vector2(0.012, 0.008),
+        new THREE.Vector2(0.016, 0.024),
+        new THREE.Vector2(0.011, 0.042),
+        new THREE.Vector2(0.004, 0.056),
+        new THREE.Vector2(0.0, 0.062),
+      ],
+      14,
+    ),
+    dc.akshataRiceMat,
+  );
+  shankha.position.set(-0.082, 0.022, -0.062);
+  shankha.rotation.set(Math.PI * 0.48, 0.4, 0.55);
+  grp.add(shankha);
+
+  // 8. Miniature Turned Brass Kapur-Diyo Flame Lamp at Front Edge of Thali
+  const miniDiyoX = -0.054;
   const miniDiyoZ = 0.088;
   const miniDiyoBowl = new THREE.Mesh(dc.katoriGeo, gold);
-  miniDiyoBowl.scale.set(1.15, 1.05, 1.15);
+  miniDiyoBowl.scale.set(1.12, 1.04, 1.12);
   miniDiyoBowl.position.set(miniDiyoX, 0.011, miniDiyoZ);
   grp.add(miniDiyoBowl);
 
   const miniFlame = createRealisticDiyoFireRig({
     flameRadius: 0.012,
-    flameHeight: 0.052,
+    flameHeight: 0.054,
     includeGheeBowlRadius: 0.028,
     includeWick: true,
-    haloScale: 0.38,
+    haloScale: 0.42,
     wickLeanZ: 0.04,
   });
   miniFlame.position.set(miniDiyoX, 0.030, miniDiyoZ);
