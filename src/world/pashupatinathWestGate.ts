@@ -1413,7 +1413,7 @@ export function buildOrnateCarvedTorana(mats: PashupatinathPbrMaterials): THREE.
   for (let i = 1; i <= 15; i++) {
     const a = (0.08 + (i / 16) * 0.84) * Math.PI;
     if (Math.abs(a - Math.PI * 0.5) < 0.19 * Math.PI) continue;
-    const p = toranaArchPoint(a, archRx + 0.13, archRy + 0.10, baseY, 0.075);
+    const p = toranaArchPoint(a, archRx + 0.13, archRy + 0.10, baseY, 0.092);
     const flame = new THREE.Mesh(flameGeo, mats.gildedTrimMat);
     flame.scale.set(1.08, 1.15, 0.95);
     flame.position.copy(p);
@@ -1464,11 +1464,14 @@ export function buildOrnateCarvedTorana(mats: PashupatinathPbrMaterials): THREE.
 }
 
 /**
- * Builds the lower Newari cusped trefoil blind-arch niche seen at ground level in both side bays.
+ * Builds the richly carved Newari cusped trefoil blind-arch niche seen at ground level in both side bays,
+ * featuring dark Dachi-Appa brick alcove backing, diagonal Tikijhya latticework, turned side colonnettes,
+ * bronze Ashtamangala lotus medallion, sill Poorna-Kalash pitcher, and flush golden Gajur crown.
  */
 function buildTrefoilBlindNiche(mats: PashupatinathPbrMaterials): THREE.Group {
   const niche = new THREE.Group();
-  // Faces -X (width along Z = 1.28m, height along Y = 1.76m)
+  niche.name = 'PashupatiTrefoilBlindNiche';
+  // Faces -X (width along Z = 1.28m, height along Y = 1.88m)
 
   const upperIntersect = (
     x1: number,
@@ -1492,11 +1495,14 @@ function buildTrefoilBlindNiche(mats: PashupatinathPbrMaterials): THREE.Group {
     return p1y >= p2y ? [p1x, p1y] : [p2x, p2y];
   };
 
-  // Molded dark timber base sill with stepped plinth trim
-  const sill = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.12, 1.44), mats.gateDarkWoodMat);
-  sill.position.set(-0.02, 0.06, 0);
-  const subSill = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, 1.34), mats.gateDarkWoodMat);
-  subSill.position.set(-0.01, 0.15, 0);
+  // 1. Stepped dark timber sill + stone sub-plinth + bronze sill tray
+  const sill = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.11, 1.40), mats.gateDarkWoodMat);
+  sill.position.set(-0.015, 0.055, 0);
+  const subSill = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.07, 1.30), mats.gateDarkWoodMat);
+  subSill.position.set(-0.01, 0.145, 0);
+  const sillBrass = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.014, 0.94), mats.agedBronzeMat);
+  sillBrass.position.set(-0.04, 0.185, 0);
+  niche.add(sill, subSill, sillBrass);
 
   const stemH = 0.96;
   const outSideX = 0.32;
@@ -1513,7 +1519,7 @@ function buildTrefoilBlindNiche(mats: PashupatinathPbrMaterials): THREE.Group {
   const [inLX, inLY] = upperIntersect(-inSideX, stemH, inSideR, 0, inTopY, inTopR);
   const [inRX, inRY] = upperIntersect(inSideX, stemH, inSideR, 0, inTopY, inTopR);
 
-  // Recessed cream plaster back panel shaped cleanly inside the trefoil contour (zero poking corners!)
+  // 2. Recessed Dachi-Appa soot brick backing shaped cleanly inside the trefoil contour
   const backShape = new THREE.Shape();
   backShape.moveTo(-(outSideX + outSideR - 0.02), 0);
   backShape.lineTo(-(outSideX + outSideR - 0.02), stemH);
@@ -1524,13 +1530,13 @@ function buildTrefoilBlindNiche(mats: PashupatinathPbrMaterials): THREE.Group {
   backShape.closePath();
 
   const backPanel = new THREE.Mesh(
-    new THREE.ExtrudeGeometry(backShape, { depth: 0.06, bevelEnabled: false }),
-    mats.gateStuccoMat,
+    new THREE.ExtrudeGeometry(backShape, { depth: 0.055, bevelEnabled: false }),
+    mats.dachiAppaSootMat,
   );
   backPanel.rotation.y = -Math.PI * 0.5;
-  backPanel.position.set(0.05, 0.18, 0);
+  backPanel.position.set(0.055, 0.18, 0);
 
-  // Continuous seamless cusped Newari 3-lobed arch surround (exact mathematical cusp intersections)
+  // 3. Continuous seamless cusped Newari 3-lobed arch surround
   const frameShape = new THREE.Shape();
   frameShape.moveTo(-(outSideX + outSideR), 0);
   frameShape.lineTo(-(outSideX + outSideR), stemH);
@@ -1557,24 +1563,141 @@ function buildTrefoilBlindNiche(mats: PashupatinathPbrMaterials): THREE.Group {
   const archFrame = new THREE.Mesh(frameGeo, mats.gateDarkWoodMat);
   archFrame.rotation.y = -Math.PI * 0.5;
   archFrame.position.set(0.03, 0.18, 0);
+  niche.add(backPanel, archFrame);
 
-  // Two crisp small symmetrical dark ventilation triangles inside upper cream plaster (matching real photo)
-  for (const sz of [-0.21, 0.21]) {
-    const ventTri = new THREE.Mesh(
-      new THREE.ConeGeometry(0.05, 0.095, 3),
-      mats.gateDarkWoodMat,
-    );
-    ventTri.scale.set(0.32, 1.0, 1.0);
-    ventTri.rotation.y = Math.PI * 0.5;
-    ventTri.position.set(-0.02, 1.12, sz);
-    niche.add(ventTri);
+  // 4. Recessed Carved Diagonal Tikijhya Lattice Grille inside lower arched bay (replaces empty stucco + floating cones)
+  const latticeW = 0.90;
+  const latticeH = 0.88;
+  const latticeCenterY = 0.62;
+  const latticeTransom = new THREE.Mesh(
+    new THREE.BoxGeometry(0.045, 0.045, latticeW + 0.04),
+    mats.gateDarkWoodMat,
+  );
+  latticeTransom.position.set(-0.01, latticeCenterY + latticeH * 0.5, 0);
+  const latticeMidRail = new THREE.Mesh(
+    new THREE.BoxGeometry(0.038, 0.035, latticeW),
+    mats.gateDarkWoodMat,
+  );
+  latticeMidRail.position.set(-0.01, latticeCenterY, 0);
+  const latticeCenterMullion = new THREE.Mesh(
+    new THREE.BoxGeometry(0.042, latticeH, 0.042),
+    mats.gateDarkWoodMat,
+  );
+  latticeCenterMullion.position.set(-0.012, latticeCenterY, 0);
+  niche.add(latticeTransom, latticeMidRail, latticeCenterMullion);
+
+  // Clipped 45-degree crisscross diagonal wooden ribs strictly inside [-0.43..+0.43] x [0.20..1.04]
+  const hw = 0.43;
+  const hh = 0.42;
+  const latStep = 0.15;
+  for (const dir of [-1, 1] as const) {
+    for (let c = -(hw + hh); c <= hw + hh; c += latStep) {
+      const uFromYMin = (-hh - c) * dir;
+      const uFromYMax = (hh - c) * dir;
+      const u0 = Math.max(-hw, Math.min(uFromYMin, uFromYMax));
+      const u1 = Math.min(hw, Math.max(uFromYMin, uFromYMax));
+      if (u1 - u0 < 0.08) continue;
+      const uMid = (u0 + u1) * 0.5;
+      const yMid = dir * uMid + c;
+      const segLen = Math.max(0.04, (u1 - u0) * Math.SQRT2 - 0.015);
+      const bar = new THREE.Mesh(
+        new THREE.BoxGeometry(0.022, segLen, 0.020),
+        mats.salLatticeMat,
+      );
+      bar.position.set(-0.005, latticeCenterY + yMid, uMid);
+      bar.rotation.x = dir * Math.PI * 0.25;
+      niche.add(bar);
+    }
   }
 
-  // Carved apex Kalash finial above center trefoil lobe
-  const apexKnob = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.14, 8), mats.gateDarkWoodMat);
-  apexKnob.position.set(-0.03, 1.88, 0);
+  // 5. Turned Outer Ghata-Pallava Side Colonnettes flanking the trefoil surround
+  const sideColPts = [
+    new THREE.Vector2(0.0, 0.0),
+    new THREE.Vector2(0.042, 0.0),
+    new THREE.Vector2(0.045, 0.03),
+    new THREE.Vector2(0.030, 0.07),
+    new THREE.Vector2(0.046, 0.12),
+    new THREE.Vector2(0.028, 0.17),
+    new THREE.Vector2(0.026, 0.56),
+    new THREE.Vector2(0.042, 0.61),
+    new THREE.Vector2(0.026, 0.66),
+    new THREE.Vector2(0.026, 0.88),
+    new THREE.Vector2(0.048, 0.94),
+    new THREE.Vector2(0.044, 0.98),
+    new THREE.Vector2(0.0, 0.98),
+  ];
+  const sideColGeo = new THREE.LatheGeometry(sideColPts, 14);
+  sideColGeo.computeVertexNormals();
+  for (const sz of [-1, 1] as const) {
+    const colBase = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.055, 0.11), mats.gateCapitalStoneMat);
+    colBase.position.set(-0.048, 0.205, sz * 0.58);
+    const sideCol = new THREE.Mesh(sideColGeo, mats.gateDarkWoodMat);
+    sideCol.position.set(-0.048, 0.23, sz * 0.58);
+    const colBand = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.008, 6, 12), mats.agedBronzeMat);
+    colBand.rotation.x = Math.PI * 0.5;
+    colBand.position.set(-0.048, 0.68, sz * 0.58);
+    niche.add(colBase, sideCol, colBand);
+  }
 
-  niche.add(sill, subSill, backPanel, archFrame, apexKnob);
+  // 6. Sculpted Aged-Bronze & Cast-Gold Lotus Medallion in the Upper Circular Trefoil Lobe
+  const medY = 0.18 + outTopY - 0.04;
+  const medRing = new THREE.Mesh(new THREE.TorusGeometry(0.155, 0.018, 8, 22), mats.agedBronzeMat);
+  medRing.rotation.y = Math.PI * 0.5;
+  medRing.position.set(-0.004, medY, 0);
+  const medInnerRing = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.012, 8, 18), mats.gildedTrimMat);
+  medInnerRing.rotation.y = Math.PI * 0.5;
+  medInnerRing.position.set(-0.012, medY, 0);
+  const medBoss = new THREE.Mesh(new THREE.SphereGeometry(0.044, 12, 8), mats.gildedTrimMat);
+  medBoss.scale.set(0.55, 1, 1);
+  medBoss.position.set(-0.018, medY, 0);
+  niche.add(medRing, medInnerRing, medBoss);
+
+  const petalGeo = createSculptedLotusPetalGeo(0.058, 0.036, 0.014);
+  for (let p = 0; p < 8; p++) {
+    const a = (p / 8) * Math.PI * 2;
+    const pet = new THREE.Mesh(petalGeo, p % 2 === 0 ? mats.gildedTrimMat : mats.agedBronzeMat);
+    pet.position.set(-0.010, medY + Math.cos(a) * 0.072, Math.sin(a) * 0.072);
+    pet.rotation.order = 'YXZ';
+    pet.rotation.y = -Math.PI * 0.5;
+    pet.rotation.z = -a;
+    niche.add(pet);
+  }
+
+  // 7. Grounded Brass Poorna-Kalash Vessel centered on Niche Sill
+  const kalashPts = [
+    new THREE.Vector2(0.0, 0.0),
+    new THREE.Vector2(0.068, 0.0),
+    new THREE.Vector2(0.052, 0.028),
+    new THREE.Vector2(0.095, 0.095),
+    new THREE.Vector2(0.088, 0.145),
+    new THREE.Vector2(0.036, 0.185),
+    new THREE.Vector2(0.062, 0.215),
+    new THREE.Vector2(0.044, 0.235),
+    new THREE.Vector2(0.022, 0.285),
+    new THREE.Vector2(0.0, 0.305),
+  ];
+  const kalashGeo = new THREE.LatheGeometry(kalashPts, 16);
+  kalashGeo.computeVertexNormals();
+  const kalash = new THREE.Mesh(kalashGeo, mats.gildedTrimMat);
+  kalash.position.set(-0.055, 0.192, 0);
+  niche.add(kalash);
+
+  // 8. Carved Lotus Saddle + Flush Turned Golden Gajur Seated Directly on Apex Crown (zero air gap!)
+  const crownTopY = 0.18 + outTopY + outTopR; // 1.78
+  const apexSaddle = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.075, 0.095, 0.045, 12),
+    mats.gateDarkWoodMat,
+  );
+  apexSaddle.position.set(-0.025, crownTopY - 0.005, 0);
+  const apexGajur = buildDetailedGoldenGajur(
+    0.26,
+    0.070,
+    mats.toranaGildedMat,
+    mats.agedBronzeMat,
+  );
+  apexGajur.position.set(-0.025, crownTopY + 0.015, 0);
+  niche.add(apexSaddle, apexGajur);
+
   return niche;
 }
 
@@ -2520,7 +2643,7 @@ function buildOpenVerandaWing(
     new THREE.ExtrudeGeometry(sideSpandrel, { depth: 0.22, bevelEnabled: false }),
     mats.gateStuccoMat,
   );
-  sideArchMesh.position.set(-0.08, floorY + 2.02, sideSign * 5.32);
+  sideArchMesh.position.set(-0.08, floorY + 2.02, sideSign * 5.42 - 0.11);
   wing.add(sideArchMesh);
 
   // Balcony Balustrade Parapet on Front & Back (Y = 6.36 .. 7.21) — aligned proud piers + zero air gaps!
@@ -2562,7 +2685,7 @@ function buildOpenVerandaWing(
       );
       pier.position.set(bx, floorY + 0.5625, pz);
       const pierCap = new THREE.Mesh(
-        new THREE.BoxGeometry(0.40, 0.065, pw + 0.04),
+        new THREE.BoxGeometry(0.42, 0.065, pw + 0.04),
         mats.gateDarkWoodMat,
       );
       pierCap.position.set(bx, floorY + 0.985, pz);
@@ -2776,9 +2899,10 @@ function buildUpperCupolaAndTripleGajur(mats: PashupatinathPbrMaterials): THREE.
     );
     cupola.add(recess);
 
-    // 4 clean mitered outer border stiles (proud over backing so white backing never peeks outside)
+    // 4 clean mitered outer border stiles (vertical stiles span strictly between horizontal rails!)
     const barThick = 0.075;
     const frameDepth = 0.075;
+    const vertBarH = Math.max(0.1, winH - barThick * 2);
     const topBar = new THREE.Mesh(
       facingX
         ? new THREE.BoxGeometry(frameDepth, barThick, winW)
@@ -2795,8 +2919,8 @@ function buildUpperCupolaAndTripleGajur(mats: PashupatinathPbrMaterials): THREE.
     botBar.position.set(cx, cy - (winH - barThick) * 0.5, cz);
     const leftBar = new THREE.Mesh(
       facingX
-        ? new THREE.BoxGeometry(frameDepth, winH, barThick)
-        : new THREE.BoxGeometry(barThick, winH, frameDepth),
+        ? new THREE.BoxGeometry(frameDepth, vertBarH, barThick)
+        : new THREE.BoxGeometry(barThick, vertBarH, frameDepth),
       mats.gateDarkWoodMat,
     );
     leftBar.position.set(
@@ -2806,8 +2930,8 @@ function buildUpperCupolaAndTripleGajur(mats: PashupatinathPbrMaterials): THREE.
     );
     const rightBar = new THREE.Mesh(
       facingX
-        ? new THREE.BoxGeometry(frameDepth, winH, barThick)
-        : new THREE.BoxGeometry(barThick, winH, frameDepth),
+        ? new THREE.BoxGeometry(frameDepth, vertBarH, barThick)
+        : new THREE.BoxGeometry(barThick, vertBarH, frameDepth),
       mats.gateDarkWoodMat,
     );
     rightBar.position.set(
@@ -3103,7 +3227,7 @@ export function buildPashupatinathWestGate(
 
     // Central Recessed Carved Newari Tikijhya Blind Lattice Window + Gilded Torana Crown (Y = 1.66 .. 2.94)
     const winBacking = new THREE.Mesh(
-      new THREE.BoxGeometry(1.10, 1.04, 0.029),
+      new THREE.BoxGeometry(1.10, 1.00, 0.029),
       mats.salLatticeMat,
     );
     winBacking.position.set(0, 2.30, wallInnerZ + inDir * 0.0075);
@@ -3190,7 +3314,7 @@ export function buildPashupatinathWestGate(
   portalOverwall.castShadow = true;
   westGate.add(portalOverwall);
 
-  // Coffered Dark-Timber Passageway Ceiling & Carved Central Medallion (X inside ±1.78, Z in [-2.05 .. +2.05] -> watertight and non-coplanar)
+  // Coffered Dark-Timber Passageway Ceiling framing central Ashtamangala Lotus Mandala (zero center beam overlap!)
   const passageCeiling = new THREE.Mesh(
     new THREE.BoxGeometry(3.56, 0.14, 4.10),
     mats.gateDarkWoodMat,
@@ -3198,7 +3322,7 @@ export function buildPashupatinathWestGate(
   passageCeiling.position.set(0, 3.38, 0);
   westGate.add(passageCeiling);
 
-  for (let bx = -1.5; bx <= 1.5; bx += 0.75) {
+  for (const bx of [-1.50, -0.78, 0.78, 1.50]) {
     const beam = new THREE.Mesh(
       new THREE.BoxGeometry(0.16, 0.14, 3.96),
       mats.gateDarkWoodMat,
@@ -3206,11 +3330,59 @@ export function buildPashupatinathWestGate(
     beam.position.set(bx, 3.28, 0);
     westGate.add(beam);
   }
-  const ceilingLotus = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.42, 0.48, 0.05, 16),
+  for (const bz of [-0.78, 0.78]) {
+    const tieBeam = new THREE.Mesh(
+      new THREE.BoxGeometry(1.42, 0.12, 0.14),
+      mats.gateDarkWoodMat,
+    );
+    tieBeam.position.set(0, 3.29, bz);
+    westGate.add(tieBeam);
+  }
+
+  const ceilingLotus = new THREE.Group();
+  ceilingLotus.name = 'PaschimDwarCeilingMandala';
+  ceilingLotus.position.set(0, 3.31, 0);
+  const cOuterWoodRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.60, 0.044, 8, 28),
+    mats.gateDarkWoodMat,
+  );
+  cOuterWoodRing.rotation.x = Math.PI * 0.5;
+  const cBronzeRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.45, 0.024, 8, 24),
+    mats.agedBronzeMat,
+  );
+  cBronzeRing.rotation.x = Math.PI * 0.5;
+  cBronzeRing.position.y = -0.014;
+  const cGoldRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.25, 0.018, 8, 20),
     mats.gildedTrimMat,
   );
-  ceilingLotus.position.set(0, 3.29, 0);
+  cGoldRing.rotation.x = Math.PI * 0.5;
+  cGoldRing.position.y = -0.024;
+  const cBackDisc = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.58, 0.58, 0.024, 24),
+    mats.gateDarkWoodMat,
+  );
+  cBackDisc.position.y = 0.006;
+  const cBoss = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.14, 0.055, 0.065, 16),
+    mats.gildedTrimMat,
+  );
+  cBoss.position.y = -0.032;
+  ceilingLotus.add(cBackDisc, cOuterWoodRing, cBronzeRing, cGoldRing, cBoss);
+
+  const ceilingPetalGeo = new THREE.SphereGeometry(0.072, 8, 6);
+  ceilingPetalGeo.scale(0.68, 0.35, 1.58);
+  for (let p = 0; p < 12; p++) {
+    const a = (p / 12) * Math.PI * 2;
+    const petal = new THREE.Mesh(
+      ceilingPetalGeo,
+      p % 2 === 0 ? mats.gildedTrimMat : mats.agedBronzeMat,
+    );
+    petal.position.set(Math.sin(a) * 0.35, -0.018, Math.cos(a) * 0.35);
+    petal.rotation.y = a;
+    ceilingLotus.add(petal);
+  }
   westGate.add(ceilingLotus);
 
   // Carved Dark-Timber Portal Doorway Jambs & Inner Twin Colonnettes (West & East faces — clear of wingWall Z=±2.02!)
@@ -3387,7 +3559,7 @@ export function buildPashupatinathWestGate(
         new THREE.BoxGeometry(0.68, 0.16, 3.36),
         mats.gateDarkWoodMat,
       );
-      wingCap.position.set(fx + dir * 0.08, 6.12, sz * 4.18);
+      wingCap.position.set(fx + dir * 0.08, 6.11, sz * 4.18);
       westGate.add(wingFrieze, wingCap);
     }
 
@@ -3462,7 +3634,7 @@ export function buildPashupatinathWestGate(
   for (const fx of [-1.88, 1.88]) {
     for (const sz of [-1, 1]) {
       const pilaster = new THREE.Mesh(
-        new THREE.BoxGeometry(0.28, 3.18, 0.34),
+        new THREE.BoxGeometry(0.28, 3.16, 0.34),
         mats.gateStuccoMat,
       );
       pilaster.position.set(fx, 7.80, sz * 2.30);
@@ -3470,12 +3642,12 @@ export function buildPashupatinathWestGate(
         new THREE.BoxGeometry(0.36, 0.20, 0.44),
         mats.gateDarkWoodMat,
       );
-      pilCap.position.set(fx, 9.32, sz * 2.30);
+      pilCap.position.set(fx, 9.315, sz * 2.30);
       const pilBase = new THREE.Mesh(
         new THREE.BoxGeometry(0.34, 0.16, 0.42),
         mats.gateDarkWoodMat,
       );
-      pilBase.position.set(fx, 6.28, sz * 2.30);
+      pilBase.position.set(fx, 6.286, sz * 2.30);
       westGate.add(pilaster, pilCap, pilBase);
     }
   }

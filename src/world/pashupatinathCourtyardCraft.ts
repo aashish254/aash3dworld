@@ -609,7 +609,7 @@ export function buildDetailedGhantaPavilion(mats: PashupatinathPbrMaterials): {
       for (let i = 0; i < 8; i++) {
         const a = (i / 8) * Math.PI * 2;
         const sp = new THREE.Group();
-        sp.position.set(bx, 0.44, bz);
+        sp.position.set(bx, 0.44 + (i % 2) * 0.004, bz);
         sp.rotation.y = a;
         const pet = new THREE.Mesh(stoneShoePetalGeo, mats.sandstoneCopingMat);
         pet.position.set(0, 0, 0.23);
@@ -641,12 +641,12 @@ export function buildDetailedGhantaPavilion(mats: PashupatinathPbrMaterials): {
       const methaX = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.14, 0.32), mats.carvedSalWoodMat);
       methaX.position.set(bx, 3.67, bz);
       const methaZ = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.145, 0.82), mats.carvedSalWoodMat);
-      methaZ.position.set(bx, 3.672, bz);
+      methaZ.position.set(bx, 3.674, bz);
 
       const upperBolsterX = new THREE.Mesh(new THREE.BoxGeometry(1.10, 0.11, 0.30), mats.gildedTrimMat);
       upperBolsterX.position.set(bx, 3.79, bz);
       const upperBolsterZ = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.115, 1.10), mats.gildedTrimMat);
-      upperBolsterZ.position.set(bx, 3.792, bz);
+      upperBolsterZ.position.set(bx, 3.795, bz);
 
       pav.add(colPedestal, turnedShaft, capBlock, methaX, methaZ, upperBolsterX, upperBolsterZ);
     }
@@ -671,11 +671,11 @@ export function buildDetailedGhantaPavilion(mats: PashupatinathPbrMaterials): {
     }
   }
   for (const sx of [-2.1, 2.1]) {
-    const beamZ = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.245, 4.02), mats.carvedSalWoodMat);
-    beamZ.position.set(sx, 3.902, 0);
+    const beamZ = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.252, 4.02), mats.carvedSalWoodMat);
+    beamZ.position.set(sx, 3.906, 0);
     beamZ.castShadow = true;
-    const giltFrieze = new THREE.Mesh(new THREE.BoxGeometry(0.31, 0.058, 4.04), mats.gildedTrimMat);
-    giltFrieze.position.set(sx, 3.992, 0);
+    const giltFrieze = new THREE.Mesh(new THREE.BoxGeometry(0.31, 0.062, 4.04), mats.gildedTrimMat);
+    giltFrieze.position.set(sx, 3.996, 0);
     pav.add(beamZ, giltFrieze);
 
     const sgn = Math.sign(sx);
@@ -689,15 +689,15 @@ export function buildDetailedGhantaPavilion(mats: PashupatinathPbrMaterials): {
   // Orthogonal & Cross Ceiling Suspension Joists inside the open canopy
   const mainCrossX = new THREE.Mesh(new THREE.BoxGeometry(4.06, 0.22, 0.24), mats.carvedSalWoodMat);
   mainCrossX.position.set(0, 3.93, 0);
-  const mainCrossZ = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.225, 4.06), mats.carvedSalWoodMat);
-  mainCrossZ.position.set(0, 3.932, 0);
+  const mainCrossZ = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.232, 4.06), mats.carvedSalWoodMat);
+  mainCrossZ.position.set(0, 3.936, 0);
   pav.add(mainCrossX, mainCrossZ);
 
   for (const off of [-1.02, 1.02]) {
     const jx = new THREE.Mesh(new THREE.BoxGeometry(4.02, 0.13, 0.12), mats.carvedSalWoodMat);
     jx.position.set(0, 3.98, off);
-    const jz = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.135, 4.02), mats.carvedSalWoodMat);
-    jz.position.set(off, 3.982, 0);
+    const jz = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.142, 4.02), mats.carvedSalWoodMat);
+    jz.position.set(off, 3.986, 0);
     pav.add(jx, jz);
   }
 

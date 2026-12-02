@@ -70,12 +70,12 @@ export function buildPashupatinathCourtyard(
   courtyardSlab.receiveShadow = true;
   group.add(courtyardSlab);
 
-  // Western Approach Plaza (x local [-72..-54])
+  // Western Approach Plaza (x local [-72.25..-54.00], cleanly abutting courtyardSlab with zero coplanar overlap)
   const westPlazaSlab = new THREE.Mesh(
-    new THREE.BoxGeometry(18.5, 0.56, 36.0),
+    new THREE.BoxGeometry(18.25, 0.56, 36.0),
     mats.graniteFlagstoneMat,
   );
-  westPlazaSlab.position.set(-63.0, c.courtyardY - 0.28, 0);
+  westPlazaSlab.position.set(-63.125, c.courtyardY - 0.28, 0);
   westPlazaSlab.receiveShadow = true;
   group.add(westPlazaSlab);
 

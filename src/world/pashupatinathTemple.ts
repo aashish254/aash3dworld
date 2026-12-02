@@ -63,26 +63,35 @@ function addSegmentedPlinthRing(
   const ewCenterU = stairHalf + ewSpan * 0.5;
   const ewCenterX = innerHalf + ringDepth * 0.5;
 
-  const addSeg = (cx: number, cz: number, sx: number, sz: number) => {
+  const addSeg = (
+    cx: number,
+    cz: number,
+    sx: number,
+    sz: number,
+    trimRimX: number,
+  ) => {
     const bodyH = Math.max(0.1, height - 0.10);
     const slab = new THREE.Mesh(new THREE.BoxGeometry(sx, bodyH, sz), bodyMat);
     slab.position.set(cx, yBot + bodyH * 0.5, cz);
     slab.castShadow = true;
     slab.receiveShadow = true;
 
-    const rim = new THREE.Mesh(new THREE.BoxGeometry(sx + 0.04, 0.10, sz + 0.04), corniceMat);
+    const rim = new THREE.Mesh(
+      new THREE.BoxGeometry(Math.max(0.2, sx + trimRimX), 0.10, sz + 0.04),
+      corniceMat,
+    );
     rim.position.set(cx, yBot + height - 0.05, cz);
     rim.receiveShadow = true;
     parent.add(slab, rim);
   };
 
   for (const s of [-1, 1]) {
-    // North/South strips between corners
-    addSeg(-nsCenterU, s * nsCenterZ, nsSpan, ringDepth);
-    addSeg(nsCenterU, s * nsCenterZ, nsSpan, ringDepth);
+    // North/South strips between corners (rim trimmed -0.046 so E/W corner rim owns [-0.02..+0.02] cleanly)
+    addSeg(-nsCenterU, s * nsCenterZ, nsSpan, ringDepth, -0.046);
+    addSeg(nsCenterU, s * nsCenterZ, nsSpan, ringDepth, -0.046);
     // East/West strips covering corners cleanly without overlap
-    addSeg(s * ewCenterX, -ewCenterU, ringDepth, ewSpan);
-    addSeg(s * ewCenterX, ewCenterU, ringDepth, ewSpan);
+    addSeg(s * ewCenterX, -ewCenterU, ringDepth, ewSpan, 0.04);
+    addSeg(s * ewCenterX, ewCenterU, ringDepth, ewSpan, 0.04);
   }
 }
 

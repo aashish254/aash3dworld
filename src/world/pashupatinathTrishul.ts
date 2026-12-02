@@ -1805,13 +1805,13 @@ export function buildDetailedTrishulMonument(
     goldBorder.userData.nonCollidable = true;
 
     const clothFront = new THREE.Mesh(bannerGeo, silkMat);
-    clothFront.position.z = 0.004;
+    clothFront.position.set(0, -0.003, 0.009);
     clothFront.castShadow = true;
     clothFront.userData.noMerge = true;
     clothFront.userData.nonCollidable = true;
 
     const clothBack = new THREE.Mesh(bannerGeo, silkMat);
-    clothBack.position.z = -0.004;
+    clothBack.position.set(0, -0.003, -0.009);
     clothBack.userData.noMerge = true;
     clothBack.userData.nonCollidable = true;
 

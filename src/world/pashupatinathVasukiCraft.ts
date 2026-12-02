@@ -397,10 +397,10 @@ function buildVasukiWestPortal(mats: PashupatinathPbrMaterials): THREE.Group {
     silverJamb.castShadow = true;
 
     const jambFoot = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.16, 0.09), bronze);
-    jambFoot.position.set(sx * 0.90, floorY + 0.08, 0.23);
+    jambFoot.position.set(sx * 0.90, floorY + 0.092, 0.23);
 
     const jambCap = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.15, 0.10), gold);
-    jambCap.position.set(sx * 0.90, floorY + jambH - 0.075, 0.23);
+    jambCap.position.set(sx * 0.90, floorY + jambH - 0.090, 0.23);
 
     const innerColonnette = new THREE.Mesh(
       new THREE.CylinderGeometry(0.032, 0.038, jambH - 0.34, 10),
@@ -621,17 +621,17 @@ export function buildDetailedVasukiNathPagoda(
   }
 
   // West Ceremonial 2-Step Granite Entry Stairs + Low Cheek Curbs + Chandrasila Moonstone
-  for (const [stX, stTopY, stDepth] of [
-    [-5.58, 0.19, 0.38],
-    [-5.26, 0.375, 0.34],
-  ] as Array<[number, number, number]>) {
+  for (const [stX, stTopY, stDepth, stWidth] of [
+    [-5.58, 0.19, 0.38, 2.86],
+    [-5.26, 0.375, 0.34, 2.82],
+  ] as Array<[number, number, number, number]>) {
     const riserH = stTopY;
-    const stepBlock = new THREE.Mesh(new THREE.BoxGeometry(stDepth, riserH, 2.86), stone);
+    const stepBlock = new THREE.Mesh(new THREE.BoxGeometry(stDepth, riserH, stWidth), stone);
     stepBlock.position.set(stX, riserH * 0.5, 0);
     stepBlock.castShadow = true;
     stepBlock.receiveShadow = true;
 
-    const bullnose = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 2.86, 10), coping);
+    const bullnose = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, stWidth, 10), coping);
     bullnose.rotation.x = Math.PI * 0.5;
     bullnose.position.set(stX - stDepth * 0.5, stTopY - 0.022, 0);
 
@@ -668,11 +668,11 @@ export function buildDetailedVasukiNathPagoda(
 
   // Subtle Cardinal Granite Step Aprons on North, East & South Plinth Edges
   for (const [ax, az, rotY] of [
-    [0, -5.36, Math.PI],
-    [0, 5.36, 0],
-    [5.36, 0, Math.PI * 0.5],
+    [0, -5.38, Math.PI],
+    [0, 5.38, 0],
+    [5.38, 0, Math.PI * 0.5],
   ] as Array<[number, number, number]>) {
-    const apr = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.19, 0.36), stone);
+    const apr = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.185, 0.34), stone);
     apr.position.set(ax, 0.095, az);
     apr.rotation.y = rotY;
     apr.receiveShadow = true;
@@ -697,13 +697,13 @@ export function buildDetailedVasukiNathPagoda(
   sanctumCore.receiveShadow = true;
   group.add(sanctumBase, sanctumCap, sanctumCore);
 
-  // 4 Carved Corner Sal-Wood Pilasters (Thamba) + Molded Capitals
+  // 4 Carved Corner Sal-Wood Pilasters (Thamba) + Molded Capitals (fit cleanly between pilBase and pilCap)
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
       const pilBase = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.10, 0.44), basalt);
-      pilBase.position.set(sx * 2.64, deckY + 0.455, sz * 2.64);
-      const pilShaft = new THREE.Mesh(new THREE.BoxGeometry(0.38, 2.96, 0.38), wood);
-      pilShaft.position.set(sx * 2.64, deckY + 1.885, sz * 2.64);
+      pilBase.position.set(sx * 2.64, deckY + 0.46, sz * 2.64);
+      const pilShaft = new THREE.Mesh(new THREE.BoxGeometry(0.38, 2.86, 0.38), wood);
+      pilShaft.position.set(sx * 2.64, deckY + 1.93, sz * 2.64);
       pilShaft.castShadow = true;
       const pilCap = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.16, 0.46), wood);
       pilCap.position.set(sx * 2.64, deckY + 3.44, sz * 2.64);
@@ -796,8 +796,8 @@ export function buildDetailedVasukiNathPagoda(
   // Non-overlapping Veranda Perimeter Architrave Beam Ring (Nina, y: 3.88 .. 4.06)
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
-      const beamCorner = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.20, 0.36), wood);
-      beamCorner.position.set(sx * colR, deckY + colH + 0.08, sz * colR);
+      const beamCorner = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.19, 0.35), wood);
+      beamCorner.position.set(sx * colR, deckY + colH + 0.085, sz * colR);
       group.add(beamCorner);
     }
   }
@@ -813,22 +813,22 @@ export function buildDetailedVasukiNathPagoda(
     group.add(beamZ, beamX);
   }
 
-  // Enclosed Veranda Ceiling Coffer Planks & Lower Sanctum Attic Core (zero see-through sky gaps!)
-  for (const [cx, cz, sx, sz] of [
-    [0, -3.12, 7.16, 0.92],
-    [0, 3.12, 7.16, 0.92],
-    [-3.12, 0, 0.92, 5.36],
-    [3.12, 0, 0.92, 5.36],
-  ] as Array<[number, number, number, number]>) {
+  // Enclosed Veranda Ceiling Coffer Planks & Lower Sanctum Attic Core (zero coplanar crossing!)
+  for (const [cx, cz, sx, sz, syOff] of [
+    [0, -3.12, 7.16, 0.92, 0],
+    [0, 3.12, 7.16, 0.92, 0],
+    [-3.12, 0, 0.92, 5.32, -0.008],
+    [3.12, 0, 0.92, 5.32, -0.008],
+  ] as Array<[number, number, number, number, number]>) {
     const verandaCeiling = new THREE.Mesh(new THREE.BoxGeometry(sx, 0.12, sz), wood);
-    verandaCeiling.position.set(cx, deckY + colH + 0.18, cz);
+    verandaCeiling.position.set(cx, deckY + colH + 0.18 + syOff, cz);
     group.add(verandaCeiling);
   }
   for (const [fx, fz, fsx, fsz] of [
-    [0, -3.44, 6.96, 0.16],
-    [0, 3.44, 6.96, 0.16],
-    [-3.44, 0, 0.16, 6.72],
-    [3.44, 0, 0.16, 6.72],
+    [0, -3.42, 6.96, 0.16],
+    [0, 3.42, 6.96, 0.16],
+    [-3.42, 0, 0.16, 6.72],
+    [3.42, 0, 0.16, 6.72],
   ] as Array<[number, number, number, number]>) {
     const verandaFrieze = new THREE.Mesh(new THREE.BoxGeometry(fsx, 0.72, fsz), wood);
     verandaFrieze.position.set(fx, 4.40, fz);
@@ -840,8 +840,8 @@ export function buildDetailedVasukiNathPagoda(
   sanctumAtticBrick.position.y = 4.42;
   const sanctumAtticFrieze = new THREE.Mesh(new THREE.BoxGeometry(5.54, 0.16, 5.54), wood);
   sanctumAtticFrieze.position.y = 4.98;
-  const sanctumLanternCollar = new THREE.Mesh(new THREE.BoxGeometry(4.14, 0.58, 4.14), brick);
-  sanctumLanternCollar.position.y = 5.31;
+  const sanctumLanternCollar = new THREE.Mesh(new THREE.BoxGeometry(4.14, 0.56, 4.14), brick);
+  sanctumLanternCollar.position.y = 5.30;
   group.add(sanctumAtticBrick, sanctumAtticFrieze, sanctumLanternCollar);
 
   // Twin Sculpted Repoussé Silver & Gold Dvarapala Guardians flanking West Portal
@@ -965,7 +965,7 @@ export function buildDetailedVasukiNathPagoda(
 
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
-      const uPil = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.44, 0.24), wood);
+      const uPil = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.40, 0.24), wood);
       uPil.position.set(sx * 1.80, 6.32, sz * 1.80);
       group.add(uPil);
     }

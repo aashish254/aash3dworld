@@ -732,7 +732,7 @@ export function createTempleStairSharedCache(): TempleStairSharedCache {
   const riserRecessGeo = new THREE.BoxGeometry(0.82, 0.082, 0.018);
   const rosetteTorusGeo = new THREE.TorusGeometry(0.036, 0.011, 6, 12);
   const rosetteBossGeo = new THREE.SphereGeometry(0.024, 8, 6);
-  const sideRunnerGeo = new THREE.BoxGeometry(0.08, 0.012, 0.28);
+  const sideRunnerGeo = new THREE.BoxGeometry(0.08, 0.012, 0.24);
 
   // Sweeping S-curved Newari Makara-Sunda stone coping spine (local X -> +Z after -PI/2 Y rotation)
   const scrollShape = new THREE.Shape();
@@ -977,9 +977,15 @@ export function buildDetailedTempleStairway(
       treadsVisual.add(frame, recess, rosTorus, rosBoss);
     }
 
-    // Overhanging granite tread cap + rounded stone bullnose edge
+    // Overhanging granite tread cap (top step trimmed cleanly inside Z >= plinthDeckHalf + 0.005 so zero sanctumDeck Y Z-fighting!)
+    const isTopStep = s === stairSteps - 1;
     const treadCap = new THREE.Mesh(cache.treadCapGeo, mats.graniteFlagstoneMat);
-    treadCap.position.set(0, topY - 0.024, centerZ - 0.012);
+    if (isTopStep) {
+      treadCap.scale.set(1, 1, 0.80);
+      treadCap.position.set(0, topY - 0.024, frontZ - 0.140);
+    } else {
+      treadCap.position.set(0, topY - 0.024, centerZ - 0.012);
+    }
     treadCap.castShadow = true;
     treadCap.receiveShadow = true;
 
@@ -987,14 +993,14 @@ export function buildDetailedTempleStairway(
     bullnose.position.set(0, topY - 0.024, frontZ);
     bullnose.receiveShadow = true;
 
-    // Burnished inlaid brass nosing strip + twin side runner trim inlays (clear of nosing corners)
+    // Burnished inlaid brass nosing strip + twin side runner trim inlays (clear of nosing & bullnose edges)
     const nosing = new THREE.Mesh(cache.brassNosingGeo, gold);
     nosing.position.set(0, topY + 0.003, frontZ - 0.018);
     treadsVisual.add(treadCap, bullnose, nosing);
 
     for (const sx of [-2.22, 2.22]) {
       const runner = new THREE.Mesh(cache.sideRunnerGeo, bronze);
-      runner.position.set(sx, topY + 0.002, centerZ - 0.025);
+      runner.position.set(sx, topY + 0.002, isTopStep ? frontZ - 0.145 : centerZ - 0.005);
       treadsVisual.add(runner);
     }
 
@@ -1043,29 +1049,29 @@ export function buildDetailedTempleStairway(
   for (const sx of [-2.74, 2.74]) {
     const sideSign = Math.sign(sx);
 
-    // A. Tiered carved masonry cheek body (stops cleanly before newel waist & dadoes at z=12.65)
-    const baseBody = new THREE.Mesh(new THREE.BoxGeometry(0.70, 0.44, 2.50), stoneBody);
-    baseBody.position.set(sx, courtyardY + 0.22, 11.40);
+    // A. Tiered carved masonry cheek body (stops cleanly outside coreSlab >= 10.21 & before newel dadoes)
+    const baseBody = new THREE.Mesh(new THREE.BoxGeometry(0.70, 0.44, 2.43), stoneBody);
+    baseBody.position.set(sx, courtyardY + 0.22, 11.425);
     baseBody.castShadow = true;
     baseBody.receiveShadow = true;
 
-    const baseCap = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.08, 2.50), basalt);
-    baseCap.position.set(sx, courtyardY + 0.48, 11.40);
+    const baseCap = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.08, 2.44), basalt);
+    baseCap.position.set(sx, courtyardY + 0.48, 11.425);
 
-    const midBody = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.52, 2.16), stoneBody);
-    midBody.position.set(sx, courtyardY + 0.78, 11.25);
+    const midBody = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.52, 2.10), stoneBody);
+    midBody.position.set(sx, courtyardY + 0.78, 11.27);
     midBody.castShadow = true;
     midBody.receiveShadow = true;
 
-    const midCap = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.075, 2.22), basalt);
-    midCap.position.set(sx, courtyardY + 1.075, 11.25);
+    const midCap = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.075, 2.16), basalt);
+    midCap.position.set(sx, courtyardY + 1.075, 11.27);
 
-    const topBody = new THREE.Mesh(new THREE.BoxGeometry(0.60, 0.48, 1.08), stoneBody);
-    topBody.position.set(sx, courtyardY + 1.35, 10.71);
+    const topBody = new THREE.Mesh(new THREE.BoxGeometry(0.60, 0.48, 1.02), stoneBody);
+    topBody.position.set(sx, courtyardY + 1.35, 10.72);
     topBody.castShadow = true;
 
-    const topMold = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.07, 1.12), basalt);
-    topMold.position.set(sx, courtyardY + 1.62, 10.71);
+    const topMold = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.07, 1.06), basalt);
+    topMold.position.set(sx, courtyardY + 1.62, 10.72);
 
     stairGroup.add(baseBody, baseCap, midBody, midCap, topBody, topMold);
 
@@ -1074,7 +1080,7 @@ export function buildDetailedTempleStairway(
     const dadoSpecs: Array<[number, number, number, number, number]> = [
       [12.33, courtyardY + 0.22, 0.40, 0.19, 0.35],
       [11.72, courtyardY + 0.82, 0.84, 0.24, 0.31],
-      [10.71, courtyardY + 1.40, 0.64, 0.22, 0.30],
+      [10.72, courtyardY + 1.40, 0.64, 0.22, 0.30],
     ];
     for (const [dz, dy, lenZ, hY, halfW] of dadoSpecs) {
       const dado = buildCarvedBrickDadoPanel(lenZ, hY, sideSign, mats);
@@ -1082,15 +1088,15 @@ export function buildDetailedTempleStairway(
       stairGroup.add(dado);
     }
 
-    // Inner stair-side cheek trim: stepped basalt stringer rail stopping cleanly before newel dado
+    // Inner stair-side cheek trim: stepped basalt stringer rail tucked proud of midBody/topBody without grazing baseBody
     const stringerPitchAngle = Math.atan2(totalRise, zFrontStart - plinthDeckHalf);
-    const stringerLen = Math.hypot(totalRise, zFrontStart - plinthDeckHalf) * 0.72;
+    const stringerLen = Math.hypot(totalRise, zFrontStart - plinthDeckHalf) * 0.70;
     const innerStringer = new THREE.Mesh(
       new THREE.BoxGeometry(0.036, 0.11, stringerLen),
       basalt,
     );
     innerStringer.position.set(
-      sx - sideSign * 0.33,
+      sx - sideSign * 0.315,
       courtyardY + totalRise * 0.54 + 0.04,
       11.30,
     );
