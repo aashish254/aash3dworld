@@ -63,6 +63,7 @@ export interface MonkeyHomeSpec {
   branchHangY: number;
   branchHangZ: number;
   branchYaw: number;
+  branchRadius?: number;
   prefersTreeBranch: boolean;
   homeTreeId?: string;
   homeTreeSpecies?: 'rudraksha' | 'bel';
@@ -78,6 +79,12 @@ export interface ChautaraTreeSpec {
   platformHalf: number;
 }
 
+export interface ChautaraBranchHangSpec {
+  pos: THREE.Vector3;
+  yaw: number;
+  radius: number;
+}
+
 export interface ChautaraTreeBuild {
   treeId: string;
   species: 'rudraksha' | 'bel';
@@ -86,6 +93,7 @@ export interface ChautaraTreeBuild {
   crownCenterLocal: THREE.Vector3;
   group: THREE.Group;
   branchHangAnchors: THREE.Vector3[];
+  branchHangSpecs: ChautaraBranchHangSpec[];
   branchNestAnchors: Array<{ pos: THREE.Vector3; yaw: number }>;
   twigCurvePoints: THREE.Vector3[];
   leafAttachmentPoints: THREE.Vector3[];
@@ -736,6 +744,7 @@ export function buildDetailedChautaraTree(
 
   // Branch anchors for monkeys, forked nests, and 4-tier twig attachment samples
   const branchHangAnchors: THREE.Vector3[] = [];
+  const branchHangSpecs: ChautaraBranchHangSpec[] = [];
   const branchNestAnchors: Array<{ pos: THREE.Vector3; yaw: number }> = [];
   const twigCurvePoints: THREE.Vector3[] = [];
   const leafTwigNodes: Array<{ pos: THREE.Vector3; dir: THREE.Vector3; idx: number }> = [];
@@ -843,11 +852,62 @@ export function buildDetailedChautaraTree(
     const primaryPts = [p0, p1, p2, p3];
     woodParts.push(createCurvedTaperedBranchGeometry(primaryPts, 0.19, 0.068, 12, 7, true));
 
+    const primCurve = new THREE.CatmullRomCurve3(primaryPts);
+
     // Alternate sturdy limbs for monkey hang vs branch bird nests so they sit naturally on separate boughs
     if (isLowerBough) {
-      branchHangAnchors.push(
-        new THREE.Vector3(spec.localX + p2.x * 0.88, p2.y - 0.04, spec.localZ + p2.z * 0.88),
+      // Dedicated horizontal lateral monkey-swing limb (clear grip span in middle, twigs only at outer tip)
+      const h0 = primCurve.getPointAt(0.45);
+      const hangDirAngle = baseAngle + 0.54;
+      const hx = Math.cos(hangDirAngle);
+      const hz = Math.sin(hangDirAngle);
+      const hangY = h0.y + 0.14;
+      const h1 = new THREE.Vector3(h0.x + hx * 0.42, hangY, h0.z + hz * 0.42);
+      const h2 = new THREE.Vector3(h0.x + hx * 0.96, hangY, h0.z + hz * 0.96);
+      const h3 = new THREE.Vector3(h0.x + hx * 1.40, hangY + 0.14, h0.z + hz * 1.40);
+      const hangPts = [h0, h1, h2, h3];
+      const rStartHang = 0.072;
+      const rEndHang = 0.032;
+      woodParts.push(createCurvedTaperedBranchGeometry(hangPts, rStartHang, rEndHang, 12, 8, true));
+
+      const hangCurve = new THREE.CatmullRomCurve3(hangPts);
+      const gripT = 0.50;
+      const gripLocal = hangCurve.getPointAt(gripT);
+      const gripTan = hangCurve.getTangentAt(gripT).normalize();
+      const gripRadius = THREE.MathUtils.lerp(rStartHang, rEndHang, Math.pow(gripT, 0.82));
+
+      // Outward courtyard-facing horizontal normal perpendicular to branch tangent
+      let outX = -gripTan.z;
+      let outZ = gripTan.x;
+      if (outX * gripLocal.x + outZ * gripLocal.z < 0) {
+        outX = gripTan.z;
+        outZ = -gripTan.x;
+      }
+      const hangYaw = Math.atan2(outX, outZ);
+      const worldGripPos = new THREE.Vector3(
+        spec.localX + gripLocal.x,
+        gripLocal.y,
+        spec.localZ + gripLocal.z,
       );
+      branchHangAnchors.push(worldGripPos);
+      branchHangSpecs.push({
+        pos: worldGripPos.clone(),
+        yaw: hangYaw,
+        radius: gripRadius,
+      });
+
+      // Terminal foliage shoot only on the far outer tip (keeps center hanging span clean & visible!)
+      const tipOrigin = hangCurve.getPointAt(0.84);
+      const tipEnd = new THREE.Vector3(
+        h3.x + hx * 0.34,
+        h3.y + 0.24,
+        h3.z + hz * 0.34,
+      );
+      const tipMid = tipOrigin.clone().lerp(tipEnd, 0.5);
+      tipMid.y += 0.05;
+      const tipTwigPts = [tipOrigin, tipMid, tipEnd];
+      woodParts.push(createCurvedTaperedBranchGeometry(tipTwigPts, 0.020, 0.006, 5, 4, true));
+      registerTwigCurve(tipTwigPts, true, 0.020, 0.006);
     } else if (branchNestAnchors.length < 2) {
       // Nestled right inside the sturdy V-fork crotch above p1 where secondary limb splits off
       branchNestAnchors.push({
@@ -860,7 +920,6 @@ export function buildDetailedChautaraTree(
       });
     }
 
-    const primCurve = new THREE.CatmullRomCurve3(primaryPts);
     sproutTertiaryAndTwigs(primCurve, baseAngle, b * 17 + 1, 2);
 
     // Fork 2 secondary sub-branches from each primary limb
@@ -1109,6 +1168,7 @@ export function buildDetailedChautaraTree(
     crownCenterLocal,
     group: ch,
     branchHangAnchors,
+    branchHangSpecs,
     branchNestAnchors,
     twigCurvePoints,
     leafAttachmentPoints,
@@ -2049,27 +2109,76 @@ function buildMacaqueRig(
 
   headPivot.add(cranium, faceMask, cheekRuffL, cheekRuffR, browRidge, upperSnout, noseBridge, jawPivot);
 
-  // Articulated Forelimbs (Upper arm -> Elbow -> Forearm -> Pink Palm & Fingers)
+  // Articulated Forelimbs (Upper arm -> Elbow -> Forearm -> Pink Palm, Curled Fingers & Opposable Thumb)
   const makeArm = (side: -1 | 1) => {
+    const sideLabel = side < 0 ? 'Left' : 'Right';
     const sh = new THREE.Group();
     sh.position.set(side * 0.115, 0.23, 0.04);
-    const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.032, 0.12, 5, 8), m.furMat);
-    upper.position.y = -0.075;
+    const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.032, 0.138, 5, 8), m.furMat);
+    upper.position.y = -0.086;
     upper.castShadow = true;
 
     const el = new THREE.Group();
-    el.position.set(0, -0.155, 0);
-    const fore = new THREE.Mesh(new THREE.CapsuleGeometry(0.025, 0.12, 5, 8), m.furMat);
-    fore.position.y = -0.075;
+    el.position.set(0, -0.172, 0);
+    const fore = new THREE.Mesh(new THREE.CapsuleGeometry(0.025, 0.132, 5, 8), m.furMat);
+    fore.position.y = -0.084;
     fore.castShadow = true;
 
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 6), m.skinMat);
-    hand.scale.set(0.85, 1.25, 0.65);
-    hand.position.y = -0.155;
-    el.add(fore, hand);
+    const handGroup = new THREE.Group();
+    handGroup.position.set(0, -0.162, 0);
+
+    const palm = new THREE.Mesh(new THREE.SphereGeometry(0.021, 8, 6), m.skinMat);
+    palm.scale.set(1.05, 1.15, 0.56);
+    palm.position.set(0, -0.012, 0.002);
+    handGroup.add(palm);
+
+    // 4 sculpted 2-phalanx curled primate fingers curving toward +Z palm contact
+    for (let f = 0; f < 4; f++) {
+      const fx = (-0.0135 + f * 0.009) * (side < 0 ? 1 : -1);
+      const proxPivot = new THREE.Group();
+      proxPivot.position.set(fx, -0.028, 0.006);
+      proxPivot.rotation.x = -0.92;
+      const proxMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.0048, 0.016, 4, 6), m.skinMat);
+      proxMesh.position.y = -0.011;
+      proxPivot.add(proxMesh);
+
+      const distPivot = new THREE.Group();
+      distPivot.position.set(0, -0.022, 0);
+      distPivot.rotation.x = -0.84;
+      const distMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.0042, 0.014, 4, 6), m.skinMat);
+      distMesh.position.y = -0.009;
+      distPivot.add(distMesh);
+
+      if (f === 1) {
+        const fingerTipMarker = new THREE.Object3D();
+        fingerTipMarker.name = `Monkey${sideLabel}FingerTip_${spec.id}`;
+        fingerTipMarker.position.set(0, -0.018, 0);
+        distPivot.add(fingerTipMarker);
+      }
+
+      proxPivot.add(distPivot);
+      handGroup.add(proxPivot);
+    }
+
+    // Opposable macaque thumb on medial palm edge
+    const thumbPivot = new THREE.Group();
+    thumbPivot.position.set(-side * 0.018, -0.012, 0.007);
+    thumbPivot.rotation.set(-0.55, 0, side * 0.42);
+    const thumbMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.0048, 0.015, 4, 6), m.skinMat);
+    thumbMesh.position.y = -0.010;
+    thumbPivot.add(thumbMesh);
+    handGroup.add(thumbPivot);
+
+    // Inner palm skin contact marker used to lock hands onto branch bark
+    const gripMarker = new THREE.Object3D();
+    gripMarker.name = `Monkey${sideLabel}HandGrip_${spec.id}`;
+    gripMarker.position.set(0, -0.016, 0.012);
+    handGroup.add(gripMarker);
+
+    el.add(fore, handGroup);
     sh.add(upper, el);
     torsoGroup.add(sh);
-    return { sh, el, hand };
+    return { sh, el, hand: handGroup };
   };
   const armL = makeArm(-1);
   const armR = makeArm(1);
@@ -2078,7 +2187,7 @@ function buildMacaqueRig(
   const handBanana = buildBananaMesh(true);
   handBanana.name = `MonkeyHandBanana_${spec.id}`;
   handBanana.scale.setScalar(0.88);
-  handBanana.position.set(-0.008, -0.162, 0.024);
+  handBanana.position.set(-0.008, -0.174, 0.024);
   handBanana.rotation.set(0.32, -0.15, 0.18);
   const pulpTipMarker = new THREE.Object3D();
   pulpTipMarker.name = `MonkeyBananaPulpTip_${spec.id}`;
@@ -2197,12 +2306,13 @@ function poseMacaqueSittingEating(mk: CourtyardMonkeyController, t: number): voi
   const armBring = THREE.MathUtils.clamp(biteCycle * 0.5 + 0.5, 0, 1);
 
   mk.handBanana.visible = true;
+  mk.bodyPivot.rotation.set(0, 0, 0);
   mk.pelvisGroup.position.set(0, 0.11, 0);
   mk.torsoGroup.rotation.set(0.14, Math.sin(t * 1.1 + ph) * 0.06, 0);
 
   // Adduct right shoulder inward (-X, +Z) & flex elbow sharply so peeled banana pulp reaches the mouth directly
   mk.rightShoulder.rotation.set(-0.92 - armBring * 0.20, -0.22, -0.38);
-  mk.rightElbow.rotation.set(-1.42 - armBring * 0.32, 0.05, -0.28);
+  mk.rightElbow.rotation.set(-1.46 - armBring * 0.30, 0.05, -0.28);
   // Left hand rests lightly on knee/stone coping
   mk.leftShoulder.rotation.set(-0.35, -0.1, 0.18);
   mk.leftElbow.rotation.set(-0.45, 0, 0);
@@ -2226,6 +2336,8 @@ function poseMacaqueSittingEating(mk: CourtyardMonkeyController, t: number): voi
 
 function poseMacaqueThrowing(mk: CourtyardMonkeyController, u: number): void {
   const whip = Math.sin(Math.min(1, u * 1.25) * Math.PI);
+  mk.bodyPivot.rotation.set(0, 0, 0);
+  mk.pelvisGroup.position.set(0, 0.11, 0);
   mk.torsoGroup.rotation.set(-0.18 + u * 0.42, -0.35 + u * 0.65, 0);
   mk.headPivot.rotation.set(-0.1, 0.12, 0);
   mk.jawPivot.rotation.x = whip * 0.35; // screech mouth open!
@@ -2242,14 +2354,19 @@ function poseMacaqueThrowing(mk: CourtyardMonkeyController, u: number): void {
   mk.tailSeg2.rotation.set(0.35, 0, 0);
 }
 
-function poseMacaqueLeaping(mk: CourtyardMonkeyController, u: number): void {
+function poseMacaqueLeaping(mk: CourtyardMonkeyController, u: number, pelvisTargetY = 0.11): void {
   const stretch = Math.sin(u * Math.PI);
-  mk.pelvisGroup.position.set(0, 0.11, 0);
+  mk.bodyPivot.rotation.set(0, 0, 0);
+  mk.pelvisGroup.position.set(
+    0,
+    u > 0.65 ? THREE.MathUtils.lerp(0.11, pelvisTargetY, (u - 0.65) / 0.35) : 0.11,
+    0,
+  );
   mk.torsoGroup.rotation.set(0.45 * stretch, 0, 0);
   mk.headPivot.rotation.set(-0.28 * stretch, 0, 0);
   mk.jawPivot.rotation.x = 0.08;
-  mk.leftShoulder.rotation.set(-2.35 * stretch - 0.5, 0, 0.25);
-  mk.rightShoulder.rotation.set(-2.35 * stretch - 0.5, 0, -0.25);
+  mk.leftShoulder.rotation.set(-2.35 * stretch - 0.5, 0, 0.18 * (1 - u));
+  mk.rightShoulder.rotation.set(-2.35 * stretch - 0.5, 0, -0.18 * (1 - u));
   mk.leftElbow.rotation.set(-0.35, 0, 0);
   mk.rightElbow.rotation.set(-0.35, 0, 0);
   mk.leftHip.rotation.set(0.6 * stretch, -0.12, 0);
@@ -2263,21 +2380,27 @@ function poseMacaqueLeaping(mk: CourtyardMonkeyController, u: number): void {
 
 function poseMacaqueHangingBranch(mk: CourtyardMonkeyController, t: number): void {
   const ph = mk.phaseOffset;
-  const swing = Math.sin(t * 2.3 + ph) * 0.19;
+  const branchR = mk.spec.branchRadius ?? 0.050;
   mk.handBanana.visible = false;
-  // Hands lock upward at anchor (so root hangs directly below branch bough)
-  mk.pelvisGroup.position.set(0, -0.56, 0);
-  mk.torsoGroup.rotation.set(-0.08, Math.sin(t * 1.1 + ph) * 0.12, swing);
-  mk.headPivot.rotation.set(0.18, Math.sin(t * 1.6 + ph) * 0.35, -swing * 0.5);
+
+  // Pivot entire rig around bodyPivot X (the exact branch centerline) so gripping palms stay locked to bark!
+  const pendulumSwing = Math.sin(t * 2.2 + ph) * 0.14;
+  mk.bodyPivot.rotation.set(pendulumSwing, 0, 0);
+
+  // Solve pelvis offset directly from forearm FK so palm grip markers land on upper-front bark (R*0.96, R*0.48)
+  mk.torsoGroup.rotation.set(0, 0, 0);
+  mk.pelvisGroup.position.set(0, branchR * 0.96 - 0.624, branchR * 0.48 - 0.0337);
+
+  mk.headPivot.rotation.set(0.20, Math.sin(t * 1.6 + ph) * 0.34, 0);
   mk.jawPivot.rotation.x = 0.06 + Math.max(0, Math.sin(t * 3.1 + ph)) * 0.12;
 
-  // Both arms stretched straight overhead gripping branch bark
-  mk.leftShoulder.rotation.set(-2.95, 0.08, 0.18);
-  mk.rightShoulder.rotation.set(-2.95, -0.08, -0.18);
-  mk.leftElbow.rotation.set(-0.18, 0, 0);
-  mk.rightElbow.rotation.set(-0.18, 0, 0);
+  // Both arms reach straight up from front-below and hook elbows/curled fingers cleanly over top of branch
+  mk.leftShoulder.rotation.set(-2.88, 0, 0);
+  mk.rightShoulder.rotation.set(-2.88, 0, 0);
+  mk.leftElbow.rotation.set(-0.54, 0, 0);
+  mk.rightElbow.rotation.set(-0.54, 0, 0);
 
-  // Relaxed dangling knees kicking gently
+  // Relaxed dangling knees kicking gently in rhythm with pendulum swing
   mk.leftHip.rotation.set(0.22 + Math.sin(t * 2.5 + ph) * 0.16, -0.1, 0.08);
   mk.rightHip.rotation.set(0.22 - Math.sin(t * 2.5 + ph) * 0.16, 0.1, -0.08);
   mk.leftKnee.rotation.set(0.75 + Math.cos(t * 2.1 + ph) * 0.2, 0, 0);
@@ -2291,6 +2414,7 @@ function poseMacaqueHangingBranch(mk: CourtyardMonkeyController, t: number): voi
 function poseMacaqueOnShoulder(mk: CourtyardMonkeyController, t: number): void {
   const ph = mk.phaseOffset;
   mk.handBanana.visible = false;
+  mk.bodyPivot.rotation.set(0, 0, 0);
   mk.pelvisGroup.position.set(0, 0.09, 0);
   mk.torsoGroup.rotation.set(0.16, -0.12 + Math.sin(t * 1.9 + ph) * 0.08, Math.sin(t * 2.4) * 0.05);
   // Peeks eagerly forward & turns toward player's face occasionally
@@ -2379,10 +2503,38 @@ export function buildDetailedCourtyardMonkeys(
   group.userData.noMerge = true;
   group.userData.nonCollidable = true;
 
-  // Pull real tree branch-hang anchors from each Chautara tree
-  const tree0Anchor = chautaraBuilds[0]?.branchHangAnchors[0] ?? new THREE.Vector3(-38.0, 3.35, 22.4);
-  const tree1Anchor = chautaraBuilds[1]?.branchHangAnchors[0] ?? new THREE.Vector3(32.0, 3.35, -36.5);
-  const tree2Anchor = chautaraBuilds[2]?.branchHangAnchors[0] ?? new THREE.Vector3(32.0, 3.35, 36.5);
+  // Pick the horizontal branch-hang bough on each Chautara tree closest to the monkey's seated spot
+  const pickBranchSpec = (
+    tree: ChautaraTreeBuild | undefined,
+    seatX: number,
+    seatZ: number,
+    fallbackX: number,
+    fallbackZ: number,
+    fallbackYaw: number,
+  ): ChautaraBranchHangSpec => {
+    const specs = tree?.branchHangSpecs;
+    if (specs && specs.length > 0) {
+      let best = specs[0];
+      let bestD = Infinity;
+      for (const s of specs) {
+        const d = Math.hypot(s.pos.x - seatX, s.pos.z - seatZ);
+        if (d < bestD) {
+          bestD = d;
+          best = s;
+        }
+      }
+      return best;
+    }
+    return {
+      pos: new THREE.Vector3(fallbackX, 3.45, fallbackZ),
+      yaw: fallbackYaw,
+      radius: 0.050,
+    };
+  };
+
+  const tree0Hang = pickBranchSpec(chautaraBuilds[0], -38.15, 21.95, -38.0, 22.4, 0);
+  const tree1Hang = pickBranchSpec(chautaraBuilds[1], 32.0, -36.15, 32.0, -36.5, 0);
+  const tree2Hang = pickBranchSpec(chautaraBuilds[2], 32.0, 36.15, 32.0, 36.5, Math.PI);
 
   const monkeySpecs: MonkeyHomeSpec[] = [
     {
@@ -2391,10 +2543,11 @@ export function buildDetailedCourtyardMonkeys(
       y: courtyardY + 0.97,
       z: 21.95,
       yaw: Math.PI,
-      branchHangX: tree0Anchor.x,
-      branchHangY: courtyardY + tree0Anchor.y,
-      branchHangZ: tree0Anchor.z,
-      branchYaw: -0.45,
+      branchHangX: tree0Hang.pos.x,
+      branchHangY: courtyardY + tree0Hang.pos.y,
+      branchHangZ: tree0Hang.pos.z,
+      branchYaw: tree0Hang.yaw,
+      branchRadius: tree0Hang.radius,
       prefersTreeBranch: true,
       homeTreeId: chautaraBuilds[0]?.treeId ?? 'rudraksha-w-s',
       homeTreeSpecies: chautaraBuilds[0]?.species ?? 'rudraksha',
@@ -2408,10 +2561,11 @@ export function buildDetailedCourtyardMonkeys(
       y: courtyardY + 0.97,
       z: -36.15,
       yaw: 0,
-      branchHangX: tree1Anchor.x,
-      branchHangY: courtyardY + tree1Anchor.y,
-      branchHangZ: tree1Anchor.z,
-      branchYaw: 0.4,
+      branchHangX: tree1Hang.pos.x,
+      branchHangY: courtyardY + tree1Hang.pos.y,
+      branchHangZ: tree1Hang.pos.z,
+      branchYaw: tree1Hang.yaw,
+      branchRadius: tree1Hang.radius,
       prefersTreeBranch: true,
       homeTreeId: chautaraBuilds[1]?.treeId ?? 'bel-e-n',
       homeTreeSpecies: chautaraBuilds[1]?.species ?? 'bel',
@@ -2425,10 +2579,11 @@ export function buildDetailedCourtyardMonkeys(
       y: courtyardY + 0.97,
       z: 36.15,
       yaw: Math.PI,
-      branchHangX: tree2Anchor.x,
-      branchHangY: courtyardY + tree2Anchor.y,
-      branchHangZ: tree2Anchor.z,
-      branchYaw: -2.4,
+      branchHangX: tree2Hang.pos.x,
+      branchHangY: courtyardY + tree2Hang.pos.y,
+      branchHangZ: tree2Hang.pos.z,
+      branchYaw: tree2Hang.yaw,
+      branchRadius: tree2Hang.radius,
       prefersTreeBranch: true,
       homeTreeId: chautaraBuilds[2]?.treeId ?? 'rudraksha-e-s',
       homeTreeSpecies: chautaraBuilds[2]?.species ?? 'rudraksha',
@@ -2441,11 +2596,13 @@ export function buildDetailedCourtyardMonkeys(
       x: -25.0,
       y: courtyardY + 4.02,
       z: 16.0,
-      yaw: 0.3,
-      branchHangX: -25.0,
-      branchHangY: courtyardY + 3.65,
-      branchHangZ: 15.65,
-      branchYaw: 0.3,
+      yaw: 0,
+      // South coffered Sal-wood ceiling joist `jx` (0.13m x 0.12m running strictly along X at z=14+1.02)
+      branchHangX: -25.55,
+      branchHangY: courtyardY + 3.98,
+      branchHangZ: 15.02,
+      branchYaw: 0,
+      branchRadius: 0.062,
       prefersTreeBranch: false,
       homeTreePlatformHalf: 0.9,
     },
@@ -2692,7 +2849,7 @@ export function buildDetailedCourtyardMonkeys(
         mk.root.position.lerpVectors(mk.startPos, mk.targetPos, smooth);
         mk.root.position.y += Math.sin(u * Math.PI) * 0.65;
         mk.root.rotation.y = THREE.MathUtils.lerp(mk.startYaw, mk.targetYaw, smooth);
-        poseMacaqueLeaping(mk, u);
+        poseMacaqueLeaping(mk, u, (mk.spec.branchRadius ?? 0.05) * 0.96 - 0.624);
         if (mk.phaseTimer >= mk.phaseDuration) {
           mk.root.position.copy(mk.targetPos);
           mk.phase = 'hanging_branch';

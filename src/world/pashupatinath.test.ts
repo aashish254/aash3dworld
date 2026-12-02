@@ -2406,6 +2406,123 @@ test('Monkey eats banana at mouth, thrown banana/peel visibly land on courtyard 
   }
 });
 
+test('Hanging monkeys cleanly grip horizontal tree branches & Ghanta beam with both palms and curled fingers without passing through wood', () => {
+  const textures = {} as unknown as ProceduralTextureSet;
+  const mats = getPashupatinathMaterials(textures);
+  const c = PASHUPATI_COMPLEX;
+
+  const chautaraBuilds = PASHUPATI_CHAUTARA_TREES.map((spec) => buildDetailedChautaraTree(spec, mats));
+  for (const ct of chautaraBuilds) {
+    assert.ok(ct.branchHangSpecs.length >= 2, `Expected dedicated horizontal branchHangSpecs on ${ct.treeId}`);
+  }
+
+  const monkeysBuilt = buildDetailedCourtyardMonkeys(c.courtyardY, chautaraBuilds);
+
+  // Force all 4 monkeys into hanging_branch phase to inspect exact arm/palm/finger/head kinematics across a full swing
+  for (const mk of monkeysBuilt.monkeys) {
+    mk.phase = 'hanging_branch';
+    mk.phaseTimer = 0.5;
+  }
+
+  const leftGripPos = new THREE.Vector3();
+  const rightGripPos = new THREE.Vector3();
+  const leftTipPos = new THREE.Vector3();
+  const rightTipPos = new THREE.Vector3();
+  const headPos = new THREE.Vector3();
+  const bodyUp = new THREE.Vector3();
+
+  for (const swingTime of [0.0, 0.35, 0.72, 1.15, 1.65, 2.25]) {
+    monkeysBuilt.update(
+      {
+        elapsed: swingTime,
+        dt: 0.016,
+        windSpeed: 0.6,
+        windX: 0.4,
+        windZ: 0.1,
+        sunColorHex: '#ffffff',
+        skyColorHex: '#87ceeb',
+        lanternIntensity: 0.2,
+        weather: 'clear',
+        worldOriginX: c.centerX,
+        worldOriginZ: c.centerZ,
+        playerLocalX: monkeysBuilt.monkeys[0].spec.x + 1.5,
+        playerY: c.courtyardY,
+        playerLocalZ: monkeysBuilt.monkeys[0].spec.z,
+        playerForwardX: -1,
+        playerForwardZ: 0,
+        isPlaying: true,
+        randomFn: () => 0.9,
+      },
+      c.courtyardY,
+    );
+    monkeysBuilt.group.updateMatrixWorld(true);
+
+    for (const mk of monkeysBuilt.monkeys) {
+      assert.equal(mk.phase, 'hanging_branch');
+      const branchR = mk.spec.branchRadius ?? 0.05;
+      const axisOrigin = new THREE.Vector3(mk.spec.branchHangX, mk.spec.branchHangY, mk.spec.branchHangZ);
+      // Monkey local +X corresponds to branch centerline direction in world XZ
+      const branchAxis = new THREE.Vector3(Math.cos(mk.spec.branchYaw), 0, -Math.sin(mk.spec.branchYaw)).normalize();
+
+      const radialDistToBranchLine = (pt: THREE.Vector3) => {
+        const diff = pt.clone().sub(axisOrigin);
+        const axial = diff.dot(branchAxis);
+        const radialVec = diff.addScaledVector(branchAxis, -axial);
+        return { radial: radialVec.length(), axial };
+      };
+
+      const lGrip = mk.root.getObjectByName(`MonkeyLeftHandGrip_${mk.id}`);
+      const rGrip = mk.root.getObjectByName(`MonkeyRightHandGrip_${mk.id}`);
+      const lTip = mk.root.getObjectByName(`MonkeyLeftFingerTip_${mk.id}`);
+      const rTip = mk.root.getObjectByName(`MonkeyRightFingerTip_${mk.id}`);
+      assert.ok(lGrip && rGrip && lTip && rTip, `Expected palm & fingertip markers on ${mk.id}`);
+
+      lGrip.getWorldPosition(leftGripPos);
+      rGrip.getWorldPosition(rightGripPos);
+      lTip.getWorldPosition(leftTipPos);
+      rTip.getWorldPosition(rightTipPos);
+      mk.headPivot.getWorldPosition(headPos);
+
+      const lg = radialDistToBranchLine(leftGripPos);
+      const rg = radialDistToBranchLine(rightGripPos);
+      const lt = radialDistToBranchLine(leftTipPos);
+      const rt = radialDistToBranchLine(rightTipPos);
+
+      // Palms must sit flush against branch bark surface (neither floating in sky nor inside/through bark!)
+      assert.ok(
+        lg.radial >= branchR * 0.90 && lg.radial <= branchR + 0.025,
+        `${mk.id} left palm distance ${lg.radial.toFixed(4)}m out of bark wrap range [${(branchR * 0.9).toFixed(4)}, ${(branchR + 0.025).toFixed(4)}] at t=${swingTime}`,
+      );
+      assert.ok(
+        rg.radial >= branchR * 0.90 && rg.radial <= branchR + 0.025,
+        `${mk.id} right palm distance ${rg.radial.toFixed(4)}m out of bark wrap range [${(branchR * 0.9).toFixed(4)}, ${(branchR + 0.025).toFixed(4)}] at t=${swingTime}`,
+      );
+      // Curled fingertips must hook snugly over the bark crest without passing through underside
+      assert.ok(
+        lt.radial >= branchR * 0.85 && lt.radial <= branchR + 0.032,
+        `${mk.id} left fingertip distance ${lt.radial.toFixed(4)}m outside wrap envelope at t=${swingTime}`,
+      );
+      assert.ok(
+        rt.radial >= branchR * 0.85 && rt.radial <= branchR + 0.032,
+        `${mk.id} right fingertip distance ${rt.radial.toFixed(4)}m outside wrap envelope at t=${swingTime}`,
+      );
+
+      // Left & right hands must straddle symmetrically along the branch axis (~0.23m apart)
+      assert.ok(lg.axial < -0.09 && rg.axial > 0.09, `${mk.id} hands not straddling branch symmetrically: L=${lg.axial.toFixed(3)}, R=${rg.axial.toFixed(3)}`);
+
+      // Cranium apex must remain cleanly below the branch underside at all swing angles
+      bodyUp.set(0, 1, 0).applyQuaternion(mk.headPivot.getWorldQuaternion(new THREE.Quaternion()));
+      const craniumTopApprox = headPos.clone().addScaledVector(bodyUp, 0.128);
+      const craniumRadial = radialDistToBranchLine(craniumTopApprox).radial;
+      assert.ok(
+        craniumRadial >= branchR + 0.015,
+        `${mk.id} head/cranium clipped too close to branch (${craniumRadial.toFixed(4)}m < ${(branchR + 0.015).toFixed(4)}m) at t=${swingTime}`,
+      );
+    }
+  }
+});
+
+
 
 
 
