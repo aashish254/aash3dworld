@@ -833,11 +833,15 @@ export function buildDetailedDhungeDhara(mats: PashupatinathPbrMaterials): Dhung
   };
   for (let i = 0; i < 8; i++) {
     const bx = THREE.MathUtils.lerp(-1.34, 1.34, i / 7);
-    addEaveBell(bx, roofBaseY - 0.038, shrineWallZ + 0.635);
+    const uNorm = Math.min(1, Math.abs(bx) / roofOuterX);
+    const bellLift = Math.pow(uNorm, 2.35) * roofCornerLift;
+    addEaveBell(bx, roofBaseY + bellLift - 0.028, shrineWallZ + 0.635);
   }
   for (const sx of [-1, 1] as const) {
     for (const bzOffset of [-0.32, 0.32]) {
-      addEaveBell(sx * 1.56, roofBaseY - 0.038, shrineWallZ + bzOffset);
+      const uNormZ = Math.min(1, Math.abs(bzOffset) / roofOuterZ);
+      const bellLift = Math.max(Math.pow(0.95, 2.35) * roofCornerLift, Math.pow(uNormZ, 2.35) * roofCornerLift) * 0.65;
+      addEaveBell(sx * 1.56, roofBaseY + bellLift - 0.028, shrineWallZ + bzOffset);
     }
   }
 

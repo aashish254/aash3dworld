@@ -17,9 +17,9 @@ function buildGateBasaltColumn(
 ): THREE.Group {
   const col = new THREE.Group();
 
-  // 1. Stepped square stone plinth base
+  // 1. Stepped square stone plinth base with chamfered bevel molding & carved corner brackets
   const plinth1 = new THREE.Mesh(
-    new THREE.BoxGeometry(radius * 3.1, 0.22, radius * 3.1),
+    new THREE.BoxGeometry(radius * 3.15, 0.22, radius * 3.15),
     mats.gateCapitalStoneMat,
   );
   plinth1.position.y = 0.11;
@@ -27,34 +27,70 @@ function buildGateBasaltColumn(
   plinth1.receiveShadow = true;
 
   const plinth2 = new THREE.Mesh(
-    new THREE.BoxGeometry(radius * 2.65, 0.16, radius * 2.65),
+    new THREE.BoxGeometry(radius * 2.70, 0.16, radius * 2.70),
     mats.gateCapitalStoneMat,
   );
   plinth2.position.y = 0.30;
 
-  const baseTorus = new THREE.Mesh(
-    new THREE.TorusGeometry(radius * 1.12, radius * 0.18, 8, 16),
-    mats.gateCapitalStoneMat,
-  );
-  baseTorus.rotation.x = Math.PI * 0.5;
-  baseTorus.position.y = 0.43;
+  // Chamfered corner stone studs crowning plinth1 corners
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const cornerLeaf = new THREE.Mesh(
+        new THREE.BoxGeometry(radius * 0.34, 0.08, radius * 0.34),
+        mats.gateCapitalStoneMat,
+      );
+      cornerLeaf.rotation.y = Math.PI * 0.25;
+      cornerLeaf.position.set(sx * radius * 1.26, 0.255, sz * radius * 1.26);
+      col.add(cornerLeaf);
+    }
+  }
 
-  // 2. Tapered smooth dark-grey basalt shaft
+  // Continuous watertight LatheGeometry Attic/Newari carved stone column base (seats inside plinth2 @ 0.375 and rises into shaft @ 0.625 — zero air gaps!)
+  const baseProfile = [
+    new THREE.Vector2(0.0, 0.375),
+    new THREE.Vector2(radius * 1.28, 0.375),
+    new THREE.Vector2(radius * 1.32, 0.405),
+    new THREE.Vector2(radius * 1.32, 0.435),
+    new THREE.Vector2(radius * 1.18, 0.462),
+    new THREE.Vector2(radius * 1.05, 0.486),
+    new THREE.Vector2(radius * 1.02, 0.512),
+    new THREE.Vector2(radius * 1.14, 0.538),
+    new THREE.Vector2(radius * 1.14, 0.560),
+    new THREE.Vector2(radius * 1.03, 0.585),
+    new THREE.Vector2(radius * 0.99, 0.628),
+    new THREE.Vector2(0.0, 0.628),
+  ];
+  const baseCollarGeo = new THREE.LatheGeometry(baseProfile, 24);
+  baseCollarGeo.computeVertexNormals();
+  const baseTorus = new THREE.Mesh(baseCollarGeo, mats.gateCapitalStoneMat);
+  baseTorus.castShadow = true;
+  baseTorus.receiveShadow = true;
+
+  // 2. Tapered honed dark-basalt shaft with ornamental carved collar band (embedded 0.048m inside baseCollar)
   const capitalHeight = 0.72;
-  const baseHeight = 0.48;
+  const baseHeight = 0.58;
   const shaftHeight = Math.max(1.2, totalHeight - capitalHeight - baseHeight);
   const shaft = new THREE.Mesh(
-    new THREE.CylinderGeometry(radius * 0.88, radius, shaftHeight, 16),
+    new THREE.CylinderGeometry(radius * 0.88, radius, shaftHeight, 20),
     mats.gateBasaltShaftMat,
   );
   shaft.position.y = baseHeight + shaftHeight * 0.5;
   shaft.castShadow = true;
   shaft.receiveShadow = true;
 
+  // Carved ornamental lotus band ring around lower third of shaft
+  const lowerBand = new THREE.Mesh(
+    new THREE.TorusGeometry(radius * 0.96, radius * 0.065, 8, 20),
+    mats.gateCapitalStoneMat,
+  );
+  lowerBand.rotation.x = Math.PI * 0.5;
+  lowerBand.position.y = baseHeight + 0.34;
+  col.add(lowerBand);
+
   // Necking collar ring below capital
   const neckY = baseHeight + shaftHeight;
   const neckRing = new THREE.Mesh(
-    new THREE.TorusGeometry(radius * 0.94, radius * 0.12, 8, 16),
+    new THREE.TorusGeometry(radius * 0.94, radius * 0.12, 8, 18),
     mats.gateCapitalStoneMat,
   );
   neckRing.rotation.x = Math.PI * 0.5;
@@ -2630,11 +2666,21 @@ function buildSweepingGateMainRoof(mats: PashupatinathPbrMaterials): THREE.Group
   roofTop.receiveShadow = true;
   roof.add(roofTop);
 
-  // Dark Timber Under-Roof Soffit Plate (offset -0.07m below top sheet)
+  // Dark Timber Under-Roof Soffit Plate (offset -0.07m below top sheet, downward-facing normals)
   const soffitGeo = roofGeo.clone();
   const soffitPos = soffitGeo.attributes.position as THREE.BufferAttribute;
   for (let i = 0; i < soffitPos.count; i++) {
     soffitPos.setY(i, soffitPos.getY(i) - 0.07);
+  }
+  const soffitIdx = soffitGeo.getIndex();
+  if (soffitIdx) {
+    for (let i = 0; i < soffitIdx.count; i += 3) {
+      const b = soffitIdx.getX(i + 1);
+      const c = soffitIdx.getX(i + 2);
+      soffitIdx.setX(i + 1, c);
+      soffitIdx.setX(i + 2, b);
+    }
+    soffitIdx.needsUpdate = true;
   }
   soffitGeo.computeVertexNormals();
   const roofSoffit = new THREE.Mesh(soffitGeo, mats.gateDarkWoodMat);
@@ -2872,6 +2918,16 @@ function buildUpperCupolaAndTripleGajur(mats: PashupatinathPbrMaterials): THREE.
   for (let i = 0; i < cSoffitPos.count; i++) {
     cSoffitPos.setY(i, cSoffitPos.getY(i) - 0.065);
   }
+  const cSoffitIdx = capSoffitGeo.getIndex();
+  if (cSoffitIdx) {
+    for (let i = 0; i < cSoffitIdx.count; i += 3) {
+      const b = cSoffitIdx.getX(i + 1);
+      const c = cSoffitIdx.getX(i + 2);
+      cSoffitIdx.setX(i + 1, c);
+      cSoffitIdx.setX(i + 2, b);
+    }
+    cSoffitIdx.needsUpdate = true;
+  }
   capSoffitGeo.computeVertexNormals();
   const capSoffit = new THREE.Mesh(capSoffitGeo, mats.gateDarkWoodMat);
 
@@ -2946,9 +3002,12 @@ export function buildPashupatinathWestGate(
   // 1. GROUND-LEVEL MASONRY BAYS, INNER PASSAGEWAY & CARVED PORTAL DOORWAY
   // =========================================================================
   // Left (North, -Z) and Right (South, +Z) solid gatehouse wings:
-  // Total Z span: [-5.75 .. +5.75] (11.5m wide), X span: [-1.85 .. +1.85] (3.7m deep)
+  // Total Z span: [-5.75 .. +5.75] (11.5m wide), X span: [-1.825 .. +1.825] (3.65m deep)
   // Central open walkable doorway: Z in [-2.00 .. +2.00] (4.0m wide), Y in [0 .. 3.35m]
   for (const sz of [-1, 1] as const) {
+    const inDir = -sz; // points inward into central passageway (Z=0)
+    const wallInnerZ = sz * 2.02;
+
     const wingWall = new THREE.Mesh(
       new THREE.BoxGeometry(3.65, 5.25, 3.80),
       mats.gateStuccoMat,
@@ -2958,7 +3017,7 @@ export function buildPashupatinathWestGate(
     wingWall.receiveShadow = true;
     westGate.add(wingWall);
 
-    // Granite/basalt stone foundation plinth band wrapping bottom of wing wall
+    // Granite/basalt stone foundation plinth band wrapping bottom of wing wall (proud of wall face)
     const plinthBand = new THREE.Mesh(
       new THREE.BoxGeometry(3.76, 0.28, 3.88),
       mats.gateCapitalStoneMat,
@@ -2966,27 +3025,174 @@ export function buildPashupatinathWestGate(
     plinthBand.position.set(0, 0.14, sz * 3.92);
     westGate.add(plinthBand);
 
-    // Inner passageway timber dado & recessed decorative frame (visible when walking through portal!)
-    const innerDado = new THREE.Mesh(
-      new THREE.BoxGeometry(3.55, 0.14, 0.08),
+    // Molded bevel cap on inner passageway skirting (embedded 1.5cm into wingWall, proud face at wallInnerZ + inDir*0.06)
+    const skirtingCap = new THREE.Mesh(
+      new THREE.BoxGeometry(3.46, 0.055, 0.075),
+      mats.gateBasaltShaftMat,
+    );
+    skirtingCap.position.set(0, 0.305, wallInnerZ + inDir * 0.0225);
+    westGate.add(skirtingCap);
+
+    // Rich Newari Carved Sal-Wood & Dachi Appa Dado Wainscoting inside Passageway (Y = 0.33 .. 1.44)
+    const dadoBottomRail = new THREE.Mesh(
+      new THREE.BoxGeometry(3.44, 0.095, 0.058),
       mats.gateDarkWoodMat,
     );
-    innerDado.position.set(0, 1.35, sz * 2.00);
-    westGate.add(innerDado);
+    dadoBottomRail.position.set(0, 0.38, wallInnerZ + inDir * 0.017);
+
+    const dadoBelt = new THREE.Mesh(
+      new THREE.BoxGeometry(3.48, 0.13, 0.088),
+      mats.gateDarkWoodMat,
+    );
+    dadoBelt.position.set(0, 1.33, wallInnerZ + inDir * 0.028);
+
+    const dadoBeltCap = new THREE.Mesh(
+      new THREE.BoxGeometry(3.44, 0.05, 0.066),
+      mats.gateDarkWoodMat,
+    );
+    dadoBeltCap.position.set(0, 1.42, wallInnerZ + inDir * 0.019);
+    westGate.add(dadoBottomRail, dadoBelt, dadoBeltCap);
+
+    // 3 Framed Terracotta Brick Dado Panels + Cast Brass Lotus Rosettes per passageway wall
+    for (const dx of [-1.04, 0, 1.04]) {
+      const panelW = dx === 0 ? 0.96 : 0.94;
+      const brickPanel = new THREE.Mesh(
+        new THREE.BoxGeometry(panelW, 0.80, 0.030),
+        mats.dachiAppaBrickMat,
+      );
+      brickPanel.position.set(dx, 0.84, wallInnerZ + inDir * 0.009);
+
+      const rosetteRim = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.11, 0.13, 0.024, 12),
+        mats.gildedTrimMat,
+      );
+      rosetteRim.rotation.x = inDir > 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
+      rosetteRim.position.set(dx, 0.84, wallInnerZ + inDir * 0.028);
+
+      const rosetteBoss = new THREE.Mesh(
+        new THREE.SphereGeometry(0.055, 8, 6),
+        mats.agedBronzeMat,
+      );
+      rosetteBoss.scale.set(1, 1, 0.55);
+      rosetteBoss.position.set(dx, 0.84, wallInnerZ + inDir * 0.038);
+      westGate.add(brickPanel, rosetteRim, rosetteBoss);
+    }
+
+    // 4 Carved Vertical Dado Stiles + Outer Full-Height Carved Wall Pilasters framing ends of passageway wall
+    for (const sx of [-1.52, -0.52, 0.52, 1.52]) {
+      const stile = new THREE.Mesh(
+        new THREE.BoxGeometry(0.14, 0.86, 0.052),
+        mats.gateDarkWoodMat,
+      );
+      stile.position.set(sx, 0.84, wallInnerZ + inDir * 0.018);
+      westGate.add(stile);
+    }
+    for (const px of [-1.62, 1.62]) {
+      const pilaster = new THREE.Mesh(
+        new THREE.BoxGeometry(0.18, 2.92, 0.086),
+        mats.gateDarkWoodMat,
+      );
+      pilaster.position.set(px, 1.79, wallInnerZ + inDir * 0.025);
+      const pilCap = new THREE.Mesh(
+        new THREE.BoxGeometry(0.26, 0.14, 0.100),
+        mats.gateDarkWoodMat,
+      );
+      pilCap.position.set(px, 3.16, wallInnerZ + inDir * 0.038);
+      westGate.add(pilaster, pilCap);
+    }
+
+    // Central Recessed Carved Newari Tikijhya Blind Lattice Window + Gilded Torana Crown (Y = 1.66 .. 2.94)
+    const winBacking = new THREE.Mesh(
+      new THREE.BoxGeometry(1.10, 1.04, 0.029),
+      mats.salLatticeMat,
+    );
+    winBacking.position.set(0, 2.30, wallInnerZ + inDir * 0.0075);
+    const winOuterFrameTop = new THREE.Mesh(
+      new THREE.BoxGeometry(1.36, 0.11, 0.073),
+      mats.gateDarkWoodMat,
+    );
+    winOuterFrameTop.position.set(0, 2.86, wallInnerZ + inDir * 0.0255);
+    const winSill = new THREE.Mesh(
+      new THREE.BoxGeometry(1.42, 0.11, 0.089),
+      mats.gateDarkWoodMat,
+    );
+    winSill.position.set(0, 1.74, wallInnerZ + inDir * 0.0315);
+    westGate.add(winBacking, winOuterFrameTop, winSill);
+
+    for (const wx of [-0.60, -0.20, 0.20, 0.60]) {
+      const mullion = new THREE.Mesh(
+        new THREE.BoxGeometry(Math.abs(wx) > 0.5 ? 0.12 : 0.065, 1.04, 0.057),
+        mats.gateDarkWoodMat,
+      );
+      mullion.position.set(wx, 2.30, wallInnerZ + inDir * 0.0195);
+      westGate.add(mullion);
+    }
+    const winArchCrown = new THREE.Mesh(
+      new THREE.TorusGeometry(0.32, 0.026, 8, 16, Math.PI),
+      mats.gildedTrimMat,
+    );
+    winArchCrown.position.set(0, 2.90, wallInnerZ + inDir * 0.048);
+    const winKalash = new THREE.Mesh(
+      new THREE.ConeGeometry(0.055, 0.14, 8),
+      mats.gildedTrimMat,
+    );
+    winKalash.position.set(0, 3.24, wallInnerZ + inDir * 0.048);
+    westGate.add(winArchCrown, winKalash);
+
+    // Flanking Carved Brass Wall Medallions & Traditional Deepa Oil-Lamp Sconces (X = ±1.04, Y = 2.24)
+    for (const sx of [-1.04, 1.04]) {
+      const plaque = new THREE.Mesh(
+        new THREE.BoxGeometry(0.34, 0.44, 0.045),
+        mats.gateDarkWoodMat,
+      );
+      plaque.position.set(sx, 2.28, wallInnerZ + inDir * 0.0115);
+      const lotusRim = new THREE.Mesh(
+        new THREE.TorusGeometry(0.115, 0.018, 8, 16),
+        mats.gildedTrimMat,
+      );
+      lotusRim.position.set(sx, 2.32, wallInnerZ + inDir * 0.038);
+      const sconceArm = new THREE.Mesh(
+        new THREE.BoxGeometry(0.06, 0.06, 0.14),
+        mats.agedBronzeMat,
+      );
+      sconceArm.position.set(sx, 2.04, wallInnerZ + inDir * 0.066);
+      const diyoCup = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.065, 0.035, 0.05, 10),
+        mats.gildedTrimMat,
+      );
+      diyoCup.position.set(sx, 2.08, wallInnerZ + inDir * 0.13);
+      westGate.add(plaque, lotusRim, sconceArm, diyoCup);
+    }
+
+    // Overhead Carved Sal-Wood Frieze & Dentil Cornice meeting Passageway Beams (Y = 3.16 .. 3.30)
+    const wallTopFrieze = new THREE.Mesh(
+      new THREE.BoxGeometry(3.48, 0.11, 0.082),
+      mats.gateDarkWoodMat,
+    );
+    wallTopFrieze.position.set(0, 3.26, wallInnerZ + inDir * 0.025);
+    westGate.add(wallTopFrieze);
+    for (let di = -5; di <= 5; di++) {
+      const dentil = new THREE.Mesh(
+        new THREE.BoxGeometry(0.08, 0.09, 0.057),
+        mats.gateDarkWoodMat,
+      );
+      dentil.position.set(di * 0.28, 3.17, wallInnerZ + inDir * 0.0195);
+      westGate.add(dentil);
+    }
   }
 
-  // Central Portal Overhead Lintel Block (Y = 3.40 .. 5.25, Z in [-2.2 .. +2.2])
+  // Central Portal Overhead Lintel Block (Y = 3.40 .. 5.23, X inside ±1.80, Z in [-2.04 .. +2.04] — embeds cleanly into wingWall with zero hairline slit or coplanar faces)
   const portalOverwall = new THREE.Mesh(
-    new THREE.BoxGeometry(3.65, 1.85, 4.40),
+    new THREE.BoxGeometry(3.60, 1.83, 4.08),
     mats.gateStuccoMat,
   );
-  portalOverwall.position.set(0, 4.325, 0);
+  portalOverwall.position.set(0, 4.315, 0);
   portalOverwall.castShadow = true;
   westGate.add(portalOverwall);
 
-  // Coffered Dark-Timber Passageway Ceiling & Carved Threshold Stone Slab
+  // Coffered Dark-Timber Passageway Ceiling & Carved Central Medallion (X inside ±1.78, Z in [-2.05 .. +2.05] -> watertight and non-coplanar)
   const passageCeiling = new THREE.Mesh(
-    new THREE.BoxGeometry(3.65, 0.14, 4.05),
+    new THREE.BoxGeometry(3.56, 0.14, 4.10),
     mats.gateDarkWoodMat,
   );
   passageCeiling.position.set(0, 3.38, 0);
@@ -2994,52 +3200,59 @@ export function buildPashupatinathWestGate(
 
   for (let bx = -1.5; bx <= 1.5; bx += 0.75) {
     const beam = new THREE.Mesh(
-      new THREE.BoxGeometry(0.16, 0.14, 3.95),
+      new THREE.BoxGeometry(0.16, 0.14, 3.96),
       mats.gateDarkWoodMat,
     );
     beam.position.set(bx, 3.28, 0);
     westGate.add(beam);
   }
+  const ceilingLotus = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.42, 0.48, 0.05, 16),
+    mats.gildedTrimMat,
+  );
+  ceilingLotus.position.set(0, 3.29, 0);
+  westGate.add(ceilingLotus);
 
-  // Carved Dark-Timber Portal Doorway Jambs & Inner Twin Colonnettes (West & East faces!)
+  // Carved Dark-Timber Portal Doorway Jambs & Inner Twin Colonnettes (West & East faces — clear of wingWall Z=±2.02!)
   for (const fx of [-1.84, 1.84]) {
-    // Outer dark timber doorframe posts
+    const dir = fx < 0 ? -1 : 1;
+    // Outer dark timber doorframe posts overlapping proud across wingWall X=±1.825 (zero coplanar Z=±2.02 overlap!)
     for (const sz of [-1, 1]) {
       const outerJamb = new THREE.Mesh(
-        new THREE.BoxGeometry(0.24, 3.36, 0.24),
+        new THREE.BoxGeometry(0.18, 3.36, 0.26),
         mats.gateDarkWoodMat,
       );
-      outerJamb.position.set(fx, 1.68, sz * 2.14);
+      outerJamb.position.set(fx + dir * 0.06, 1.68, sz * 2.14);
 
-      // Stepped carved stone jamb plinth
+      // Stepped carved stone jamb plinth (Z spans 1.99..2.29, avoiding plinthBand Z=1.98 coplanarity)
       const jambPlinth = new THREE.Mesh(
-        new THREE.BoxGeometry(0.32, 0.30, 0.32),
+        new THREE.BoxGeometry(0.24, 0.30, 0.30),
         mats.gateCapitalStoneMat,
       );
-      jambPlinth.position.set(fx, 0.15, sz * 2.14);
+      jambPlinth.position.set(fx + dir * 0.06, 0.15, sz * 2.14);
 
       // Inner slender carved wooden colonnette post supporting portal lintel (outside walkable Z <= 1.85!)
       const innerPost = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.085, 0.10, 3.12, 10),
+        new THREE.CylinderGeometry(0.085, 0.10, 3.12, 16),
         mats.gateDarkWoodMat,
       );
-      innerPost.position.set(fx + (fx < 0 ? -0.10 : 0.10), 1.64, sz * 1.96);
+      innerPost.position.set(fx + dir * 0.10, 1.64, sz * 1.96);
 
       const postCap = new THREE.Mesh(
         new THREE.BoxGeometry(0.24, 0.16, 0.24),
         mats.gateDarkWoodMat,
       );
-      postCap.position.set(fx + (fx < 0 ? -0.10 : 0.10), 3.16, sz * 1.96);
+      postCap.position.set(fx + dir * 0.10, 3.16, sz * 1.96);
 
       westGate.add(outerJamb, jambPlinth, innerPost, postCap);
     }
 
-    // Horizontal dark-wood portal lintel beam
+    // Horizontal dark-wood portal lintel beam (embeds cleanly into X=±1.825 face)
     const doorLintel = new THREE.Mesh(
-      new THREE.BoxGeometry(0.32, 0.26, 4.28),
+      new THREE.BoxGeometry(0.26, 0.26, 4.24),
       mats.gateDarkWoodMat,
     );
-    doorLintel.position.set(fx, 3.32, 0);
+    doorLintel.position.set(fx + dir * 0.06, 3.32, 0);
     westGate.add(doorLintel);
   }
 
@@ -3121,7 +3334,7 @@ export function buildPashupatinathWestGate(
     // Guardian Simha Stone Lion sitting on 3-tier pedestal tucked against inner bay flank
     const simha = buildDetailedGateSimhaLion(mats);
     simha.rotation.y = -Math.PI * 0.5;
-    simha.position.set(-2.42, 0, sz * 3.16);
+    simha.position.set(-2.45, 0, sz * 3.16);
     westGate.add(simha);
 
     // East Courtyard-facing decorative blind trefoil niche on rear side bays

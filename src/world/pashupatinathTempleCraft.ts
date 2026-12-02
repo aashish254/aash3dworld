@@ -96,6 +96,207 @@ export function createConcavePagodaRoofGeometry(
 }
 
 /**
+ * Evaluates the exact surface Y (relative to roof group base) of a square
+ * concave pagoda roof created with `createConcavePagodaRoofGeometry` at
+ * `(uCoord, distFromCenter)` in any quadrant.
+ */
+export function sampleConcavePagodaRoofY(
+  uCoord: number,
+  distFromCenter: number,
+  outerHalf: number,
+  innerHalf: number,
+  height: number,
+  cornerLift: number,
+): number {
+  const v = THREE.MathUtils.clamp((distFromCenter - innerHalf) / Math.max(0.01, outerHalf - innerHalf), 0, 1);
+  const halfSpan = THREE.MathUtils.lerp(innerHalf, outerHalf, v);
+  const uNorm = THREE.MathUtils.clamp(Math.abs(uCoord) / Math.max(0.01, halfSpan), 0, 1);
+  const bellY = height * (1 - Math.pow(v, 0.72));
+  const cornerFactor = Math.pow(uNorm, 2.35) * Math.pow(v, 1.8);
+  return bellY + cornerFactor * cornerLift;
+}
+
+/**
+ * Generates a closed downward-facing timber ceiling soffit lining AND a watertight
+ * vertical/beveled outer eave fascia border matching `createConcavePagodaRoofGeometry`,
+ * sealing the perimeter eave and upturned corner wingtips completely with zero light gaps.
+ */
+export function createConcavePagodaSoffitAndFasciaGeometry(
+  outerHalf: number,
+  innerHalf: number,
+  height: number,
+  cornerLift: number,
+  soffitDrop = 0.065,
+  radialSegs = 24,
+): THREE.BufferGeometry {
+  const segsPerEdge = radialSegs;
+  const ringSegs = 10;
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+
+  for (let side = 0; side < 4; side++) {
+    const angle = (side * Math.PI) / 2;
+    const cosA = Math.cos(angle);
+    const sinA = Math.sin(angle);
+    const pushVert = (lx: number, wy: number, lz: number, uvX: number, uvY: number) => {
+      positions.push(lx * cosA - lz * sinA, wy, lx * sinA + lz * cosA);
+      uvs.push(uvX, uvY);
+    };
+
+    // 1. Downward-facing underside soffit ribs (r = 0 inner ridge -> ringSegs outer eave)
+    const soffitBaseOffset = positions.length / 3;
+    for (let r = 0; r <= ringSegs; r++) {
+      const v = r / ringSegs;
+      const halfSpan = THREE.MathUtils.lerp(innerHalf, outerHalf - 0.02, v);
+      const bellY = height * (1 - Math.pow(v, 0.72));
+      for (let s = 0; s <= segsPerEdge; s++) {
+        const u = (s / segsPerEdge) * 2 - 1;
+        const cornerFactor = Math.pow(Math.abs(u), 2.35) * Math.pow(v, 1.8);
+        const wy = bellY + cornerFactor * cornerLift - soffitDrop;
+        pushVert(u * halfSpan, wy, halfSpan, s / segsPerEdge, v);
+      }
+    }
+    const rowStride = segsPerEdge + 1;
+    for (let r = 0; r < ringSegs; r++) {
+      for (let s = 0; s < segsPerEdge; s++) {
+        const a = soffitBaseOffset + r * rowStride + s;
+        const b = a + 1;
+        const c = a + rowStride;
+        const d = c + 1;
+        // Outward downward-inward normals (-Y, -Z in local frame)
+        indices.push(a, b, c, b, d, c);
+      }
+    }
+
+    // 2. Closed vertical + underside beveled outer Eave Fascia Border at v = 1
+    // Rings: [0]=top tucked into roof eave, [1]=outer fascia bottom lip, [2]=inner soffit perimeter
+    const fasciaBaseOffset = positions.length / 3;
+    for (let s = 0; s <= segsPerEdge; s++) {
+      const u = (s / segsPerEdge) * 2 - 1;
+      const cLift = Math.pow(Math.abs(u), 2.35) * cornerLift;
+      const lxTop = u * (outerHalf - 0.003);
+      const lxInner = u * (outerHalf - 0.02);
+      pushVert(lxTop, cLift + 0.022, outerHalf - 0.003, s / segsPerEdge, 0.0);
+      pushVert(lxTop, cLift - soffitDrop - 0.018, outerHalf - 0.003, s / segsPerEdge, 0.5);
+      pushVert(lxInner, cLift - soffitDrop, outerHalf - 0.02, s / segsPerEdge, 1.0);
+    }
+    for (let s = 0; s < segsPerEdge; s++) {
+      const i0 = fasciaBaseOffset + s * 3;
+      const i1 = fasciaBaseOffset + (s + 1) * 3;
+      // Outer fascia face (+Z outward)
+      indices.push(i0, i0 + 1, i1, i0 + 1, i1 + 1, i1);
+      // Bottom fascia drip bevel (-Y downward)
+      indices.push(i0 + 1, i0 + 2, i1 + 1, i0 + 2, i1 + 2, i1 + 1);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
+ * Generates continuous curved Dhalin timber rafters spanning smoothly under a
+ * concave pagoda soffit from the supporting wall/hip valley out to the eave fascia,
+ * tracking exact roof curvature and corner uplift without floating outer stubs.
+ */
+export function createSlopedPagodaRaftersGeometry(params: {
+  outerHalf: number;
+  innerHalf: number;
+  height: number;
+  cornerLift: number;
+  soffitDrop: number;
+  wallZ: number;
+  rafterCountPerSide: number;
+  uMax: number;
+  rafterWidth: number;
+  rafterDepth: number;
+  longitudinalSegs?: number;
+}): THREE.BufferGeometry {
+  const {
+    outerHalf,
+    innerHalf,
+    height,
+    cornerLift,
+    soffitDrop,
+    wallZ,
+    rafterCountPerSide,
+    uMax,
+    rafterWidth,
+    rafterDepth,
+    longitudinalSegs = 6,
+  } = params;
+
+  const hw = rafterWidth * 0.5;
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+
+  for (let side = 0; side < 4; side++) {
+    const angle = (side * Math.PI) / 2;
+    const cosA = Math.cos(angle);
+    const sinA = Math.sin(angle);
+    const pushVert = (lx: number, wy: number, lz: number, uUv: number, vUv: number) => {
+      positions.push(lx * cosA - lz * sinA, wy, lx * sinA + lz * cosA);
+      uvs.push(uUv, vUv);
+    };
+
+    for (let i = 0; i < rafterCountPerSide; i++) {
+      const frac = rafterCountPerSide === 1 ? 0.5 : i / (rafterCountPerSide - 1);
+      const uCoord = THREE.MathUtils.lerp(-uMax, uMax, frac);
+      // Inner start clamps against either the support wall or the 45-deg diagonal hip beam
+      const zStart = Math.max(wallZ - 0.08, Math.abs(uCoord) + 0.16);
+      const zEnd = outerHalf - 0.06;
+      if (zEnd - zStart < 0.18) continue;
+
+      const baseIdx = positions.length / 3;
+      for (let k = 0; k <= longitudinalSegs; k++) {
+        const t = k / longitudinalSegs;
+        const z = THREE.MathUtils.lerp(zStart, zEnd, t);
+        const roofY = sampleConcavePagodaRoofY(uCoord, z, outerHalf, innerHalf, height, cornerLift);
+        const soffitY = roofY - soffitDrop;
+        const yTop = soffitY + 0.018;
+        const yBot = soffitY - rafterDepth;
+        // 4 corners around rafter cross section: 0=BL, 1=BR, 2=TR, 3=TL
+        pushVert(uCoord - hw, yBot, z, 0, t);
+        pushVert(uCoord + hw, yBot, z, 0.33, t);
+        pushVert(uCoord + hw, yTop, z, 0.66, t);
+        pushVert(uCoord - hw, yTop, z, 1, t);
+      }
+
+      for (let k = 0; k < longitudinalSegs; k++) {
+        const r0 = baseIdx + k * 4;
+        const r1 = baseIdx + (k + 1) * 4;
+        // Bottom face (-Y)
+        indices.push(r0 + 0, r0 + 1, r1 + 0, r0 + 1, r1 + 1, r1 + 0);
+        // Right face (+X)
+        indices.push(r0 + 1, r0 + 2, r1 + 1, r0 + 2, r1 + 2, r1 + 1);
+        // Top face (+Y)
+        indices.push(r0 + 2, r0 + 3, r1 + 2, r0 + 3, r1 + 3, r1 + 2);
+        // Left face (-X)
+        indices.push(r0 + 3, r0 + 0, r1 + 3, r0 + 0, r1 + 0, r1 + 3);
+      }
+      // End cap facing outer eave (+Z)
+      const endR = baseIdx + longitudinalSegs * 4;
+      indices.push(endR + 0, endR + 3, endR + 1, endR + 1, endR + 3, endR + 2);
+      // Inner cap facing wall (-Z)
+      indices.push(baseIdx + 0, baseIdx + 1, baseIdx + 3, baseIdx + 1, baseIdx + 2, baseIdx + 3);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
  * Authentic Newari Carved Sal-Wood Ankhi Jhya / Tikijhya Lattice Window
  * with projecting stepped lintels, lotus-bud corbels, diagonal wooden latticework & gilded Kalash crest.
  */

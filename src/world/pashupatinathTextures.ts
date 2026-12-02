@@ -838,12 +838,67 @@ export function getPashupatinathMaterials(textures: ProceduralTextureSet): Pashu
     }),
   );
 
-  const whitePlasterMat = getCachedMaterial(textures, 'pashupati-white-plaster-mat', () =>
+  const whitePlasterAlbedo = getCachedTexture('pashupati-white-plaster-albedo-v2', () => {
+    const s = 512;
+    const [c, ctx] = makeCanvas(s, s);
+    ctx.fillStyle = '#e6dfd0';
+    ctx.fillRect(0, 0, s, s);
+    // Seamlessly wrapped fine lime-wash trowel texture and subtle mineral flecks
+    for (let i = 0; i < 3200; i++) {
+      const px = hash2d(i, 11, 809) * s;
+      const py = hash2d(i, 19, 821) * s;
+      const rx = 3 + hash2d(i, 29, 827) * 14;
+      const ry = 1.5 + hash2d(i, 37, 839) * 5;
+      const rot = hash2d(i, 41, 853) * Math.PI;
+      const shade = i % 3 === 0 ? 'rgba(255,252,244,0.06)' : 'rgba(182,172,152,0.05)';
+      ctx.fillStyle = shade;
+      for (const ox of [-s, 0, s]) {
+        for (const oy of [-s, 0, s]) {
+          const x = px + ox;
+          const y = py + oy;
+          if (x < -rx * 2 || x > s + rx * 2 || y < -rx * 2 || y > s + rx * 2) continue;
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(rot);
+          ctx.fillRect(-rx * 0.5, -ry * 0.5, rx, ry);
+          ctx.restore();
+        }
+      }
+    }
+    return buildTex(c, true, 2, 2);
+  });
+
+  const whitePlasterNormal = getCachedTexture('pashupati-white-plaster-normal-v2', () => {
+    const s = 512;
+    const [c, ctx] = makeCanvas(s, s);
+    ctx.fillStyle = '#808080';
+    ctx.fillRect(0, 0, s, s);
+    for (let i = 0; i < 2600; i++) {
+      const px = hash2d(i, 13, 863) * s;
+      const py = hash2d(i, 23, 877) * s;
+      const rx = 2.5 + hash2d(i, 31, 881) * 9;
+      const ry = 1.2 + hash2d(i, 43, 887) * 4;
+      const g = i % 2 === 0 ? 136 : 118;
+      ctx.fillStyle = `rgba(${g},${g},${g},0.16)`;
+      for (const ox of [-s, 0, s]) {
+        for (const oy of [-s, 0, s]) {
+          const x = px + ox;
+          const y = py + oy;
+          if (x < -rx || x > s + rx || y < -rx || y > s + rx) continue;
+          ctx.fillRect(x - rx * 0.5, y - ry * 0.5, rx, ry);
+        }
+      }
+    }
+    return buildTex(heightCanvasToNormal(c, 0.55), false, 2, 2);
+  });
+
+  const whitePlasterMat = getCachedMaterial(textures, 'pashupati-white-plaster-mat-v2', () =>
     new THREE.MeshStandardMaterial({
-      normalMap: textures.sandstoneNormal,
-      normalScale: new THREE.Vector2(0.32, 0.32),
-      color: 0xe6e0d2,
-      roughness: 0.84,
+      map: whitePlasterAlbedo,
+      normalMap: whitePlasterNormal,
+      normalScale: new THREE.Vector2(0.28, 0.28),
+      color: 0xffffff,
+      roughness: 0.86,
       metalness: 0.02,
     }),
   );
@@ -890,12 +945,36 @@ export function getPashupatinathMaterials(textures: ProceduralTextureSet): Pashu
     }),
   );
 
-  const sandstoneCopingMat = getCachedMaterial(textures, 'pashupati-sandstone-coping-mat', () =>
+  const sandstoneCopingAlbedo = getCachedTexture('pashupati-sandstone-coping-albedo-v2', () => {
+    const s = 512;
+    const [c, ctx] = makeCanvas(s, s);
+    ctx.fillStyle = '#cbb896';
+    ctx.fillRect(0, 0, s, s);
+    for (let i = 0; i < 4200; i++) {
+      const px = hash2d(i, 7, 907) * s;
+      const py = hash2d(i, 17, 919) * s;
+      const r = 1 + hash2d(i, 29, 929) * 5;
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(232,216,184,0.09)' : 'rgba(138,118,86,0.09)';
+      for (const ox of [-s, 0, s]) {
+        for (const oy of [-s, 0, s]) {
+          const x = px + ox;
+          const y = py + oy;
+          if (x < -r || x > s + r || y < -r || y > s + r) continue;
+          ctx.fillRect(x, y, r, r * 0.75);
+        }
+      }
+    }
+    return buildTex(c, true, 2, 2);
+  });
+
+  const sandstoneCopingMat = getCachedMaterial(textures, 'pashupati-sandstone-coping-mat-v2', () =>
     new THREE.MeshStandardMaterial({
-      normalMap: textures.sandstoneNormal,
-      color: 0xd0be9e,
-      roughness: 0.78,
-      metalness: 0.02,
+      map: sandstoneCopingAlbedo,
+      normalMap: whitePlasterNormal,
+      normalScale: new THREE.Vector2(0.42, 0.42),
+      color: 0xffffff,
+      roughness: 0.76,
+      metalness: 0.03,
     }),
   );
 
@@ -965,46 +1044,69 @@ export function getPashupatinathMaterials(textures: ProceduralTextureSet): Pashu
   // =========================================================================
   // 9. PASCHIM DWAR ULTRA-DETAILED GATEHOUSE TEXTURES & MATERIALS
   // =========================================================================
-  const gateStuccoTex = getCachedTexture('pashupati-gate-stucco-albedo', () => {
+  const gateStuccoTex = getCachedTexture('pashupati-gate-stucco-albedo-v3', () => {
     const s = 512;
     const [c, ctx] = makeCanvas(s, s);
-    ctx.fillStyle = '#e7deb9';
+    ctx.fillStyle = '#e5dcc1';
     ctx.fillRect(0, 0, s, s);
-    for (let i = 0; i < 2400; i++) {
+    // Fine toroidally wrapped hand-troweled Nepali lime-plaster patina (zero clipped horizontal edges!)
+    for (let i = 0; i < 4800; i++) {
       const px = hash2d(i, 11, 301) * s;
       const py = hash2d(i, 17, 307) * s;
-      const r = 4 + hash2d(i, 23, 311) * 14;
-      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,250,235,0.08)' : 'rgba(165,148,108,0.08)';
-      ctx.beginPath();
-      ctx.arc(px, py, r, 0, Math.PI * 2);
-      ctx.fill();
+      const w = 2.5 + hash2d(i, 23, 311) * 11;
+      const h = 1.5 + hash2d(i, 31, 313) * 5;
+      const ang = hash2d(i, 43, 317) * Math.PI;
+      ctx.fillStyle =
+        i % 3 === 0
+          ? 'rgba(255,251,238,0.055)'
+          : i % 3 === 1
+            ? 'rgba(176,160,126,0.048)'
+            : 'rgba(148,132,102,0.035)';
+      for (const ox of [-s, 0, s]) {
+        for (const oy of [-s, 0, s]) {
+          const x = px + ox;
+          const y = py + oy;
+          if (x < -w || x > s + w || y < -w || y > s + w) continue;
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(ang);
+          ctx.fillRect(-w * 0.5, -h * 0.5, w, h);
+          ctx.restore();
+        }
+      }
     }
     return buildTex(c, true, 2, 2);
   });
 
-  const gateStuccoNormal = getCachedTexture('pashupati-gate-stucco-normal-v2', () => {
+  const gateStuccoNormal = getCachedTexture('pashupati-gate-stucco-normal-v3', () => {
     const s = 512;
     const [c, ctx] = makeCanvas(s, s);
     ctx.fillStyle = '#808080';
     ctx.fillRect(0, 0, s, s);
-    for (let i = 0; i < 1800; i++) {
+    for (let i = 0; i < 3600; i++) {
       const px = hash2d(i, 13, 401) * s;
       const py = hash2d(i, 19, 409) * s;
-      const r = 3 + hash2d(i, 29, 419) * 10;
-      const g = Math.round(120 + (i % 2 === 0 ? 12 : -12));
-      ctx.fillStyle = `rgba(${g},${g},${g},0.16)`;
-      ctx.beginPath();
-      ctx.arc(px, py, r, 0, Math.PI * 2);
-      ctx.fill();
+      const w = 2 + hash2d(i, 29, 419) * 8;
+      const h = 1.2 + hash2d(i, 37, 421) * 3.5;
+      const g = Math.round(124 + (i % 2 === 0 ? 11 : -11));
+      ctx.fillStyle = `rgba(${g},${g},${g},0.14)`;
+      for (const ox of [-s, 0, s]) {
+        for (const oy of [-s, 0, s]) {
+          const x = px + ox;
+          const y = py + oy;
+          if (x < -w || x > s + w || y < -w || y > s + w) continue;
+          ctx.fillRect(x - w * 0.5, y - h * 0.5, w, h);
+        }
+      }
     }
-    return buildTex(heightCanvasToNormal(c, 0.9), false, 2, 2);
+    return buildTex(heightCanvasToNormal(c, 0.72), false, 2, 2);
   });
 
-  const gateStuccoMat = getCachedMaterial(textures, 'pashupati-gate-stucco-mat-v2', () =>
+  const gateStuccoMat = getCachedMaterial(textures, 'pashupati-gate-stucco-mat-v3', () =>
     new THREE.MeshStandardMaterial({
       map: gateStuccoTex,
       normalMap: gateStuccoNormal,
-      normalScale: new THREE.Vector2(0.22, 0.22),
+      normalScale: new THREE.Vector2(0.24, 0.24),
       color: 0xffffff,
       roughness: 0.84,
       metalness: 0.02,
@@ -1069,25 +1171,25 @@ export function getPashupatinathMaterials(textures: ProceduralTextureSet): Pashu
     buildTex(heightCanvasToNormal(gateBasaltHeight, 0.75), false, 2, 2),
   );
 
-  const gateBasaltShaftMat = getCachedMaterial(textures, 'pashupati-gate-basalt-shaft-mat-v3', () =>
-    new THREE.MeshStandardMaterial({
-      map: gateBasaltAlbedo,
-      normalMap: gateBasaltNormal,
-      normalScale: new THREE.Vector2(0.18, 0.18),
-      color: 0xb0b6bf,
-      roughness: 0.62,
-      metalness: 0.04,
-    }),
-  );
-
-  const gateCapitalStoneMat = getCachedMaterial(textures, 'pashupati-gate-capital-stone-mat-v3', () =>
+  const gateBasaltShaftMat = getCachedMaterial(textures, 'pashupati-gate-basalt-shaft-mat-v4', () =>
     new THREE.MeshStandardMaterial({
       map: gateBasaltAlbedo,
       normalMap: gateBasaltNormal,
       normalScale: new THREE.Vector2(0.24, 0.24),
-      color: 0x7b828e,
-      roughness: 0.58,
-      metalness: 0.06,
+      color: 0xc2c8d2,
+      roughness: 0.44,
+      metalness: 0.08,
+    }),
+  );
+
+  const gateCapitalStoneMat = getCachedMaterial(textures, 'pashupati-gate-capital-stone-mat-v4', () =>
+    new THREE.MeshStandardMaterial({
+      map: gateBasaltAlbedo,
+      normalMap: gateBasaltNormal,
+      normalScale: new THREE.Vector2(0.32, 0.32),
+      color: 0x9ca3af,
+      roughness: 0.46,
+      metalness: 0.08,
     }),
   );
 

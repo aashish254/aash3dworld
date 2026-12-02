@@ -514,7 +514,7 @@ export function isPashupatinathWalkable(x: number, z: number): boolean {
     if (Math.hypot(x - st.x, z - st.z) <= 0.72) return false;
   }
 
-  // Bagmati Overlook Parapet Wall (x=25.8) & riverside Shiva mini-shrines (x=24.75) — openings stay clear at ±[31..41] and [-8.2..8.2]
+  // Bagmati Overlook Parapet Wall (x=25.8) — openings stay clear at ±[31..41] and [-8.2..8.2]
   if (Math.abs(x - (c.ghatTopX - 0.2)) <= 0.45) {
     if (
       (lz >= -60.2 && lz <= -41.0) ||
@@ -523,11 +523,6 @@ export function isPashupatinathWalkable(x: number, z: number): boolean {
       (lz >= 41.0 && lz <= 60.2)
     ) {
       return false;
-    }
-  }
-  if (Math.abs(x - (c.ghatTopX - 1.25)) <= 0.72) {
-    for (const gz of [-46.0, -21.0, 21.0, 46.0]) {
-      if (Math.abs(lz - gz) <= 0.72) return false;
     }
   }
 

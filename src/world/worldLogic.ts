@@ -317,11 +317,11 @@ export const OUTER_TEMPLE_ARTIFACT_SPOTS: OuterTempleArtifactSpot[] = [
   { x: -59.5, z: 144.5, kind: 'prayer-flags', rotY: 0.35, scale: 1.0 },
   { x: -68.5, z: 152.5, kind: 'offering-bowl', rotY: -0.2, scale: 1.05 },
   { x: -116.5, z: 152.5, kind: 'incense-stand', rotY: 0.25, scale: 1.0 },
-  // Pashupatinath Western Approach Plaza ritual artifacts (-98..-88, 289..313)
-  { x: -97.5, z: 289.5, kind: 'incense-stand', rotY: 0.3, scale: 1.05 },
-  { x: -93.0, z: 289.5, kind: 'offering-bowl', rotY: 0.0, scale: 1.05 },
+  // Pashupatinath Inner Courtyard ritual artifacts (twin incense cauldrons flanking inner Paschim Dwar walk; lotus Urli bowl before Dhunge Dhara) + outer prayer flags
+  { x: -72.5, z: 295.0, kind: 'incense-stand', rotY: 0.25, scale: 1.05 },
+  { x: -64.0, z: 292.2, kind: 'offering-bowl', rotY: 0.0, scale: 1.05 },
   { x: -97.5, z: 312.5, kind: 'prayer-flags', rotY: 0.5, scale: 1.0 },
-  { x: -95.0, z: 312.5, kind: 'incense-stand', rotY: -0.4, scale: 1.0 },
+  { x: -72.5, z: 305.0, kind: 'incense-stand', rotY: -0.25, scale: 1.05 },
   // Boudhanath Stupa & Kora Plaza outer gate aprons (-308, 302)
   { x: -314.5, z: 364.2, kind: 'offering-bowl', rotY: 0.35, scale: 1.05 },
   { x: -301.5, z: 364.2, kind: 'prayer-flags', rotY: -0.35, scale: 1.05 },

@@ -15,8 +15,11 @@ import {
   buildOrnateCarvedTorana,
   buildSculptedDvarapala,
   createConcavePagodaRoofGeometry,
+  createConcavePagodaSoffitAndFasciaGeometry,
+  createSlopedPagodaRaftersGeometry,
   createTempleStairSharedCache,
   buildGuardianPlinthElephant,
+  sampleConcavePagodaRoofY,
 } from './pashupatinathTempleCraft';
 import {
   buildCofferedSanctumCeiling,
@@ -543,14 +546,33 @@ export function buildPashupatinathMainPagoda(
 
   // Lower Pagoda Roof (y: 9.25 .. 13.85m, 22.4m eaves span -> half=11.2m)
   const lowerRoofY = 9.25;
+  const lowerOuterH = 11.2;
+  const lowerInnerH = 5.2;
+  const lowerRoofH = 4.6;
+  const lowerCornerLift = 0.72;
+  const lowerSoffitDrop = 0.085;
+
   const lowerRoof = new THREE.Mesh(
-    createConcavePagodaRoofGeometry(11.2, 5.2, 4.6, 0.72, 28),
+    createConcavePagodaRoofGeometry(lowerOuterH, lowerInnerH, lowerRoofH, lowerCornerLift, 28),
     mats.gildedCopperRoofMat,
   );
   lowerRoof.position.y = lowerRoofY;
   lowerRoof.castShadow = true;
   lowerRoof.receiveShadow = true;
-  roofSection.add(lowerRoof);
+
+  const lowerSoffit = new THREE.Mesh(
+    createConcavePagodaSoffitAndFasciaGeometry(
+      lowerOuterH,
+      lowerInnerH,
+      lowerRoofH,
+      lowerCornerLift,
+      lowerSoffitDrop,
+      28,
+    ),
+    mats.carvedSalWoodMat,
+  );
+  lowerSoffit.position.y = lowerRoofY;
+  roofSection.add(lowerRoof, lowerSoffit);
 
   // Raised gilded hip-ridge spine ribs along the 4 diagonal roof ridges + corner Garudas
   for (const sx of [-1, 1]) {
@@ -558,8 +580,8 @@ export function buildPashupatinathMainPagoda(
       const hipPts: THREE.Vector3[] = [];
       for (let i = 0; i <= 10; i++) {
         const v = i / 10;
-        const h = THREE.MathUtils.lerp(5.2, 11.2, v);
-        const y = lowerRoofY + 4.6 * (1 - Math.pow(v, 0.72)) + Math.pow(v, 1.8) * 0.72 + 0.04;
+        const h = THREE.MathUtils.lerp(lowerInnerH, lowerOuterH, v);
+        const y = lowerRoofY + lowerRoofH * (1 - Math.pow(v, 0.72)) + Math.pow(v, 1.8) * lowerCornerLift + 0.04;
         hipPts.push(new THREE.Vector3(sx * h, y, sz * h));
       }
       const hipRib = new THREE.Mesh(
@@ -569,18 +591,18 @@ export function buildPashupatinathMainPagoda(
       roofSection.add(hipRib);
 
       const garuda = buildCornerGarudaFinial(1.18, mats);
-      garuda.position.set(sx * 11.12, lowerRoofY + 0.68, sz * 11.12);
+      garuda.position.set(sx * 11.12, lowerRoofY + 0.71, sz * 11.12);
       garuda.rotation.y = Math.atan2(sx, sz);
       roofSection.add(garuda);
     }
   }
 
-  // Under-eave timber cornice perimeter ring (hollowed around central sanctum lantern vault!)
+  // Sanctum Top Collar & Enclosed Lower Attic Masonry/Timber Drum (stops strictly at wall perimeter ±7.75m, zero horizontal beam protrusion!)
   for (const [ex, ez, sx, sz] of [
-    [0, -8.125, 22.1, 5.85],
-    [0, 8.125, 22.1, 5.85],
-    [-8.125, 0, 5.85, 10.4],
-    [8.125, 0, 5.85, 10.4],
+    [0, -6.50, 15.6, 2.60],
+    [0, 6.50, 15.6, 2.60],
+    [-6.50, 0, 2.60, 10.4],
+    [6.50, 0, 2.60, 10.4],
   ] as Array<[number, number, number, number]>) {
     const eaveBeam = new THREE.Mesh(
       new THREE.BoxGeometry(sx, 0.24, sz),
@@ -589,8 +611,15 @@ export function buildPashupatinathMainPagoda(
     eaveBeam.position.set(ex, lowerRoofY - 0.05, ez);
     roofSection.add(eaveBeam);
   }
+  const lowerAtticBrick = new THREE.Mesh(new THREE.BoxGeometry(15.24, 2.04, 15.24), mats.dachiAppaBrickMat);
+  lowerAtticBrick.position.y = 10.35;
+  const lowerAtticFrieze = new THREE.Mesh(new THREE.BoxGeometry(15.48, 0.22, 15.48), mats.carvedSalWoodMat);
+  lowerAtticFrieze.position.y = 11.20;
+  const lowerLanternCollar = new THREE.Mesh(new THREE.BoxGeometry(10.60, 2.55, 10.60), mats.dachiAppaBrickMat);
+  lowerLanternCollar.position.y = 12.56;
+  roofSection.add(lowerAtticBrick, lowerAtticFrieze, lowerLanternCollar);
 
-  // Upper Clerestory (10.2m x 10.2m, y: 13.7..16.75m) with warm ember backing, pilasters & carved Tikijhya gallery
+  // Upper Clerestory (10.2m x 10.2m, y: 13.7..20.55m enclosed cleanly into upper roof)
   const upperStory = new THREE.Mesh(
     new THREE.BoxGeometry(10.0, 3.05, 10.0),
     mats.dachiAppaBrickMat,
@@ -599,6 +628,14 @@ export function buildPashupatinathMainPagoda(
   upperStory.castShadow = true;
   roofSection.add(upperStory);
 
+  const upperAtticBrick = new THREE.Mesh(new THREE.BoxGeometry(9.92, 1.38, 9.92), mats.dachiAppaBrickMat);
+  upperAtticBrick.position.y = 17.34;
+  const upperAtticFrieze = new THREE.Mesh(new THREE.BoxGeometry(10.16, 0.22, 10.16), mats.carvedSalWoodMat);
+  upperAtticFrieze.position.y = 17.84;
+  const upperLanternDrum = new THREE.Mesh(new THREE.BoxGeometry(5.10, 2.58, 5.10), mats.dachiAppaBrickMat);
+  upperLanternDrum.position.y = 19.28;
+  roofSection.add(upperAtticBrick, upperAtticFrieze, upperLanternDrum);
+
   const upperLattice = new THREE.Mesh(
     new THREE.BoxGeometry(10.35, 1.82, 10.35),
     mats.salLatticeMat,
@@ -606,7 +643,7 @@ export function buildPashupatinathMainPagoda(
   upperLattice.position.y = 15.10;
   roofSection.add(upperLattice);
 
-  for (const cy of [14.12, 16.08]) {
+  for (const cy of [14.12, 16.08, 16.68]) {
     const uCornice = new THREE.Mesh(new THREE.BoxGeometry(10.75, 0.22, 10.75), mats.carvedSalWoodMat);
     uCornice.position.y = cy;
     roofSection.add(uCornice);
@@ -634,21 +671,40 @@ export function buildPashupatinathMainPagoda(
 
   // Upper Pagoda Roof (y: 16.6 .. 20.6m, 14.4m eaves span -> half=7.2m)
   const upperRoofY = 16.6;
+  const upperOuterH = 7.2;
+  const upperInnerH = 2.2;
+  const upperRoofH = 4.0;
+  const upperCornerLift = 0.56;
+  const upperSoffitDrop = 0.075;
+
   const upperRoof = new THREE.Mesh(
-    createConcavePagodaRoofGeometry(7.2, 2.2, 4.0, 0.56, 24),
+    createConcavePagodaRoofGeometry(upperOuterH, upperInnerH, upperRoofH, upperCornerLift, 24),
     mats.gildedCopperRoofMat,
   );
   upperRoof.position.y = upperRoofY;
   upperRoof.castShadow = true;
-  roofSection.add(upperRoof);
+
+  const upperSoffit = new THREE.Mesh(
+    createConcavePagodaSoffitAndFasciaGeometry(
+      upperOuterH,
+      upperInnerH,
+      upperRoofH,
+      upperCornerLift,
+      upperSoffitDrop,
+      24,
+    ),
+    mats.carvedSalWoodMat,
+  );
+  upperSoffit.position.y = upperRoofY;
+  roofSection.add(upperRoof, upperSoffit);
 
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
       const hipPts: THREE.Vector3[] = [];
       for (let i = 0; i <= 8; i++) {
         const v = i / 8;
-        const h = THREE.MathUtils.lerp(2.2, 7.2, v);
-        const y = upperRoofY + 4.0 * (1 - Math.pow(v, 0.72)) + Math.pow(v, 1.8) * 0.56 + 0.04;
+        const h = THREE.MathUtils.lerp(upperInnerH, upperOuterH, v);
+        const y = upperRoofY + upperRoofH * (1 - Math.pow(v, 0.72)) + Math.pow(v, 1.8) * upperCornerLift + 0.04;
         hipPts.push(new THREE.Vector3(sx * h, y, sz * h));
       }
       const hipRib = new THREE.Mesh(
@@ -658,14 +714,49 @@ export function buildPashupatinathMainPagoda(
       roofSection.add(hipRib);
 
       const garuda = buildCornerGarudaFinial(0.92, mats);
-      garuda.position.set(sx * 7.12, upperRoofY + 0.52, sz * 7.12);
+      garuda.position.set(sx * 7.12, upperRoofY + 0.54, sz * 7.12);
       garuda.rotation.y = Math.atan2(sx, sz);
       roofSection.add(garuda);
     }
   }
 
+  // Continuous Sloped Dhalin Timber Rafters Spanning Sanctum Wall/Hip Valley to Eaves (Both Tiers)
+  const lowerRaftersMesh = new THREE.Mesh(
+    createSlopedPagodaRaftersGeometry({
+      outerHalf: lowerOuterH,
+      innerHalf: lowerInnerH,
+      height: lowerRoofH,
+      cornerLift: lowerCornerLift,
+      soffitDrop: lowerSoffitDrop,
+      wallZ: 7.72,
+      rafterCountPerSide: 14,
+      uMax: 10.1,
+      rafterWidth: 0.14,
+      rafterDepth: 0.16,
+    }),
+    mats.carvedSalWoodMat,
+  );
+  lowerRaftersMesh.position.y = lowerRoofY;
+
+  const upperRaftersMesh = new THREE.Mesh(
+    createSlopedPagodaRaftersGeometry({
+      outerHalf: upperOuterH,
+      innerHalf: upperInnerH,
+      height: upperRoofH,
+      cornerLift: upperCornerLift,
+      soffitDrop: upperSoffitDrop,
+      wallZ: 4.95,
+      rafterCountPerSide: 10,
+      uMax: 6.4,
+      rafterWidth: 0.12,
+      rafterDepth: 0.13,
+    }),
+    mats.carvedSalWoodMat,
+  );
+  upperRaftersMesh.position.y = upperRoofY;
+  roofSection.add(lowerRaftersMesh, upperRaftersMesh);
+
   // 48 Carved 45-deg Sal-Wood Tudal Struts with Deity Reliefs (32 lower roof + 16 upper roof)
-  // + Under-Eave Dhalin Rafter Beam Ends
   for (let side = 0; side < 4; side++) {
     const face = new THREE.Group();
     face.rotation.y = (side * Math.PI) / 2;
@@ -674,29 +765,22 @@ export function buildPashupatinathMainPagoda(
     for (let i = 0; i < 8; i++) {
       const u = -6.8 + (i / 7) * 13.6;
       const strut = buildCarvedTundalStrut(3.42, true, mats);
-      strut.position.set(u, 8.15, 8.95);
+      strut.position.set(u, 8.22, 8.95);
       strut.rotation.x = 0.72;
       face.add(strut);
-    }
-    // 14 under-eave Dhalin rafter tails per lower face
-    for (let i = 0; i < 14; i++) {
-      const u = -10.1 + (i / 13) * 20.2;
-      const rafter = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 0.48), mats.carvedSalWoodMat);
-      rafter.position.set(u, lowerRoofY - 0.16, 10.92);
-      face.add(rafter);
     }
     // 4 upper carved deity struts per face = 16 -> Total = 48 Tudal struts!
     for (let i = 0; i < 4; i++) {
       const u = -3.4 + (i / 3) * 6.8;
       const strut = buildCarvedTundalStrut(2.38, false, mats);
-      strut.position.set(u, 15.8, 5.95);
+      strut.position.set(u, 15.86, 5.95);
       strut.rotation.x = 0.72;
       face.add(strut);
     }
     roofSection.add(face);
   }
 
-  // Perimeter Swaying Bronze Wind Bells (Kinkini) along both eaves — Single InstancedMesh (88 bells)
+  // Perimeter Swaying Bronze Wind Bells (Kinkini) anchored cleanly along curved soffit eaves — Single InstancedMesh (88 bells)
   const bellPositions: Array<{ x: number; y: number; z: number; phase: number }> = [];
   for (let side = 0; side < 4; side++) {
     const ang = (side * Math.PI) / 2;
@@ -705,16 +789,26 @@ export function buildPashupatinathMainPagoda(
     // 14 bells per lower edge = 56
     for (let i = 0; i < 14; i++) {
       const u = -10.5 + (i / 13) * 21.0;
-      const wx = u * cosA - 11.15 * sinA;
-      const wz = u * sinA + 11.15 * cosA;
-      bellPositions.push({ x: wx, y: lowerRoofY - 0.16, z: wz, phase: i * 0.43 + side });
+      const dist = 11.08;
+      const wx = u * cosA - dist * sinA;
+      const wz = u * sinA + dist * cosA;
+      const localSoffitY =
+        lowerRoofY +
+        sampleConcavePagodaRoofY(u, dist, lowerOuterH, lowerInnerH, lowerRoofH, lowerCornerLift) -
+        lowerSoffitDrop;
+      bellPositions.push({ x: wx, y: localSoffitY - 0.195, z: wz, phase: i * 0.43 + side });
     }
     // 8 bells per upper edge = 32 -> Total = 88 bells
     for (let i = 0; i < 8; i++) {
       const u = -6.5 + (i / 7) * 13.0;
-      const wx = u * cosA - 7.12 * sinA;
-      const wz = u * sinA + 7.12 * cosA;
-      bellPositions.push({ x: wx, y: upperRoofY - 0.15, z: wz, phase: i * 0.57 + side });
+      const dist = 7.08;
+      const wx = u * cosA - dist * sinA;
+      const wz = u * sinA + dist * cosA;
+      const localSoffitY =
+        upperRoofY +
+        sampleConcavePagodaRoofY(u, dist, upperOuterH, upperInnerH, upperRoofH, upperCornerLift) -
+        upperSoffitDrop;
+      bellPositions.push({ x: wx, y: localSoffitY - 0.195, z: wz, phase: i * 0.57 + side });
     }
   }
   const kinkiniProfile = [

@@ -6,6 +6,10 @@ import {
   getPashupatiBagmatiBridgeDeckY,
 } from './pashupatinathData';
 import { PashupatinathPbrMaterials } from './pashupatinathTextures';
+import {
+  buildCarvedAnkhiJhyaWindow,
+  buildCarvedTundalStrut,
+} from './pashupatinathTempleCraft';
 
 export interface PashupatinathBagmatiBuild {
   group: THREE.Group;
@@ -64,35 +68,59 @@ export function buildPashupatinathBagmati(
   ] as Array<[number, number]>) {
     const segLen = zEnd - zStart;
     const zMid = (zStart + zEnd) * 0.5;
+    const baseCurb = new THREE.Mesh(
+      new THREE.BoxGeometry(0.58, 0.16, segLen + 0.04),
+      mats.granitePlinthMat,
+    );
+    baseCurb.position.set(ghatStartLocalX - 0.2, c.courtyardY + 0.08, zMid);
+    baseCurb.receiveShadow = true;
+
     const lowWall = new THREE.Mesh(
-      new THREE.BoxGeometry(0.45, 0.88, segLen),
+      new THREE.BoxGeometry(0.45, 0.78, segLen),
       mats.whitePlasterMat,
     );
-    lowWall.position.set(ghatStartLocalX - 0.2, c.courtyardY + 0.44, zMid);
+    lowWall.position.set(ghatStartLocalX - 0.2, c.courtyardY + 0.55, zMid);
     lowWall.castShadow = true;
     lowWall.receiveShadow = true;
-    group.add(lowWall);
+    group.add(baseCurb, lowWall);
+
+    // Recessed Dachi Appa brick dado pilasters along parapet bays
+    const pilasterCount = Math.max(2, Math.floor(segLen / 4.8) + 1);
+    for (let p = 0; p < pilasterCount; p++) {
+      const pz = zStart + 0.35 + (p / Math.max(1, pilasterCount - 1)) * (segLen - 0.7);
+      const pil = new THREE.Mesh(
+        new THREE.BoxGeometry(0.51, 0.76, 0.34),
+        mats.dachiAppaBrickMat,
+      );
+      pil.position.set(ghatStartLocalX - 0.2, c.courtyardY + 0.54, pz);
+      group.add(pil);
+    }
 
     const redCap = new THREE.Mesh(
-      new THREE.BoxGeometry(0.54, 0.14, segLen),
+      new THREE.BoxGeometry(0.58, 0.14, segLen + 0.06),
       mats.dachiAppaBrickMat,
     );
-    redCap.position.set(ghatStartLocalX - 0.2, c.courtyardY + 0.95, zMid);
+    redCap.position.set(ghatStartLocalX - 0.2, c.courtyardY + 1.01, zMid);
     group.add(redCap);
 
     const merlonCount = Math.floor(segLen / 1.45);
     for (let m = 0; m < merlonCount; m++) {
       const mz = zStart + 0.72 + m * 1.45;
       const merlon = new THREE.Mesh(
-        new THREE.BoxGeometry(0.48, 0.32, 0.56),
+        new THREE.BoxGeometry(0.46, 0.28, 0.56),
         mats.dachiAppaBrickMat,
       );
-      merlon.position.set(ghatStartLocalX - 0.2, c.courtyardY + 1.18, mz);
-      group.add(merlon);
+      merlon.position.set(ghatStartLocalX - 0.2, c.courtyardY + 1.22, mz);
+      const merlonCap = new THREE.Mesh(
+        new THREE.BoxGeometry(0.52, 0.06, 0.62),
+        mats.sandstoneCopingMat,
+      );
+      merlonCap.position.set(ghatStartLocalX - 0.2, c.courtyardY + 1.39, mz);
+      group.add(merlon, merlonCap);
     }
   }
 
-  // Ritual Ghat Stone Platforms on upper Aryaghat (North) & Surya Ghat (South) terrace + riverside Shiva Shrines
+  // Ritual Ghat Stone Platforms on upper Aryaghat (North) & Surya Ghat (South) terrace
   for (const gz of [-46.0, -21.0, 21.0, 46.0]) {
     const plat = new THREE.Mesh(
       new THREE.CylinderGeometry(1.32, 1.48, 0.44, 16),
@@ -101,47 +129,313 @@ export function buildPashupatinathBagmati(
     plat.position.set(ghatStartLocalX + 1.0, c.courtyardY - 0.22, gz);
     plat.receiveShadow = true;
     group.add(plat);
-
-    const miniShrine = new THREE.Mesh(
-      new THREE.BoxGeometry(1.12, 1.42, 1.12),
-      mats.sandstoneCopingMat,
-    );
-    miniShrine.position.set(ghatStartLocalX - 1.25, c.courtyardY + 0.71, gz);
-    miniShrine.castShadow = true;
-    const miniDome = new THREE.Mesh(
-      new THREE.ConeGeometry(0.84, 0.92, 4),
-      mats.sandstoneCopingMat,
-    );
-    miniDome.rotation.y = Math.PI * 0.25;
-    miniDome.position.set(ghatStartLocalX - 1.25, c.courtyardY + 1.88, gz);
-    miniDome.castShadow = true;
-    group.add(miniShrine, miniDome);
   }
 
-  // Newari Colonnaded Brick-and-Timber Pati / Sattal Resting Houses overlooking the ghats (local +49.5)
+  // Newari Colonnaded Brick-and-Timber Pati / Sattal Resting Houses overlooking the ghats (local +49.15)
+  // Positioned cleanly clear of riverside mini-shrines (X=52.75) with sealed masonry gables, wooden soffit & Tundal struts!
+  const roofSlope = -0.22;
+  const roofPivotY = 4.30;
+  const wallX = -2.18;
+  const roofSoffitAtX = (lx: number): number => roofPivotY - lx * Math.tan(roofSlope);
+
   for (const [pz, pLen] of [
-    [-28.0, 18.0],
-    [28.0, 18.0],
+    [-28.0, 17.6],
+    [28.0, 17.6],
   ] as Array<[number, number]>) {
     const pati = new THREE.Group();
-    pati.position.set(49.5, c.courtyardY, pz);
-    const pDeck = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.65, pLen), mats.granitePlinthMat);
-    pDeck.position.y = 0.325;
+    pati.position.set(49.15, c.courtyardY, pz);
+
+    // 1. Multi-stepped Granite & Dachi Appa Brick Newari Plinth (X: -2.55..+2.55 => local 46.60..51.70, clear of miniShrine 52.08!)
+    const pBaseCurb = new THREE.Mesh(
+      new THREE.BoxGeometry(5.20, 0.18, pLen + 0.28),
+      mats.granitePlinthMat,
+    );
+    pBaseCurb.position.y = 0.09;
+    pBaseCurb.receiveShadow = true;
+
+    const pBrickPlinth = new THREE.Mesh(
+      new THREE.BoxGeometry(4.96, 0.38, pLen),
+      mats.dachiAppaBrickMat,
+    );
+    pBrickPlinth.position.y = 0.37;
+    pBrickPlinth.receiveShadow = true;
+
+    const pDeck = new THREE.Mesh(
+      new THREE.BoxGeometry(5.10, 0.14, pLen + 0.14),
+      mats.granitePlinthMat,
+    );
+    pDeck.position.y = 0.63;
     pDeck.receiveShadow = true;
-    const backWall = new THREE.Mesh(new THREE.BoxGeometry(0.55, 3.6, pLen - 0.6), mats.whitePlasterMat);
-    backWall.position.set(-2.45, 2.45, 0);
-    backWall.castShadow = true;
-    for (let z = -pLen * 0.42; z <= pLen * 0.42 + 0.05; z += 3.0) {
-      const col = new THREE.Mesh(new THREE.BoxGeometry(0.24, 3.4, 0.24), mats.carvedSalWoodMat);
-      col.position.set(2.45, 2.35, z);
-      col.castShadow = true;
-      pati.add(col);
+    pati.add(pBaseCurb, pBrickPlinth, pDeck);
+
+    // Front eastern granite threshold steps descending onto courtyard flagstones
+    for (let st = 0; st < 2; st++) {
+      const step = new THREE.Mesh(
+        new THREE.BoxGeometry(0.36, 0.22, 4.6),
+        mats.granitePlinthMat,
+      );
+      step.position.set(2.74 + st * 0.34, 0.44 - st * 0.22, 0);
+      step.receiveShadow = true;
+      pati.add(step);
     }
-    const pRoof = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.28, pLen + 1.4), mats.jhingatiTileMat);
-    pRoof.position.set(0.15, 4.35, 0);
-    pRoof.rotation.z = -0.22;
+
+    // 2. Sealed Back Wall rising cleanly into roof soffit (~4.82m) with Dachi Appa Dado, Pilasters & Ankhi-Jhya Windows
+    const backWallTopY = roofSoffitAtX(wallX) + 0.08;
+    const backWallH = backWallTopY - 0.70;
+    const backWall = new THREE.Mesh(
+      new THREE.BoxGeometry(0.44, backWallH, pLen - 0.42),
+      mats.whitePlasterMat,
+    );
+    backWall.position.set(wallX, 0.70 + backWallH * 0.5, 0);
+    backWall.castShadow = true;
+    backWall.receiveShadow = true;
+
+    // Lower terracotta Dachi Appa brick dado + molded Sal-wood belt rail wrapping back wall cleanly
+    const backDado = new THREE.Mesh(
+      new THREE.BoxGeometry(0.50, 1.12, pLen - 0.34),
+      mats.dachiAppaBrickMat,
+    );
+    backDado.position.set(wallX, 1.26, 0);
+    const backBelt = new THREE.Mesh(
+      new THREE.BoxGeometry(0.56, 0.14, pLen - 0.36),
+      mats.carvedSalWoodMat,
+    );
+    backBelt.position.set(wallX, 1.86, 0);
+
+    // Top timber wall-plate beam directly under sloped soffit
+    const backWallPlate = new THREE.Mesh(
+      new THREE.BoxGeometry(0.54, 0.20, pLen - 0.36),
+      mats.carvedSalWoodMat,
+    );
+    backWallPlate.position.set(wallX, roofSoffitAtX(wallX) - 0.06, 0);
+    pati.add(backWall, backDado, backBelt, backWallPlate);
+
+    // 6 Carved Vertical Sal-Wood Pilasters + 3 Newari Ankhi-Jhya Lattice Windows along Back Wall
+    for (let pi = 0; pi < 6; pi++) {
+      const pilZ = -pLen * 0.45 + (pi / 5) * (pLen * 0.90);
+      const pil = new THREE.Mesh(
+        new THREE.BoxGeometry(0.54, backWallH - 0.08, 0.22),
+        mats.carvedSalWoodMat,
+      );
+      pil.position.set(wallX, 0.70 + (backWallH - 0.08) * 0.5, pilZ);
+      pati.add(pil);
+    }
+    for (const wz of [-5.2, 0, 5.2]) {
+      // Carved window mounted facing +X inside the Sattal colonnade + reverse lattice frame outside (-X)
+      const winIn = buildCarvedAnkhiJhyaWindow(mats);
+      winIn.scale.setScalar(0.84);
+      winIn.rotation.y = Math.PI * 0.5;
+      winIn.position.set(wallX + 0.23, 2.86, wz);
+      const winOut = buildCarvedAnkhiJhyaWindow(mats);
+      winOut.scale.setScalar(0.84);
+      winOut.rotation.y = -Math.PI * 0.5;
+      winOut.position.set(wallX - 0.23, 2.86, wz);
+      pati.add(winIn, winOut);
+    }
+
+    // 3. Sealed Sloped End-Gable Side Walls (North & South) closing the wedge profile cleanly with zero sky gaps!
+    const gableShape = new THREE.Shape();
+    gableShape.moveTo(wallX - 0.16, 0.70);
+    gableShape.lineTo(wallX - 0.16, roofSoffitAtX(wallX - 0.16) + 0.04);
+    gableShape.lineTo(2.15, roofSoffitAtX(2.15) + 0.04);
+    gableShape.lineTo(2.15, 0.70);
+    gableShape.closePath();
+    const gableGeo = new THREE.ExtrudeGeometry(gableShape, { depth: 0.34, bevelEnabled: false });
+
+    const sideDadoShape = new THREE.Shape();
+    sideDadoShape.moveTo(wallX - 0.19, 0.70);
+    sideDadoShape.lineTo(wallX - 0.19, 1.84);
+    sideDadoShape.lineTo(2.18, 1.84);
+    sideDadoShape.lineTo(2.18, 0.70);
+    sideDadoShape.closePath();
+    const sideDadoGeo = new THREE.ExtrudeGeometry(sideDadoShape, { depth: 0.40, bevelEnabled: false });
+
+    for (const sz of [-1, 1] as const) {
+      const endZ = sz * (pLen * 0.5 - 0.41);
+      const endWall = new THREE.Mesh(gableGeo, mats.whitePlasterMat);
+      endWall.position.set(0, 0, endZ - 0.17);
+      endWall.castShadow = true;
+      endWall.receiveShadow = true;
+
+      const endDado = new THREE.Mesh(sideDadoGeo, mats.dachiAppaBrickMat);
+      endDado.position.set(0, 0, endZ - 0.20);
+
+      const endBelt = new THREE.Mesh(
+        new THREE.BoxGeometry(4.46, 0.14, 0.44),
+        mats.carvedSalWoodMat,
+      );
+      endBelt.position.set(-0.02, 1.86, endZ);
+
+      // Sloped wooden barge-beam sealing top of gable wall into roof soffit
+      const gableBeam = new THREE.Mesh(
+        new THREE.BoxGeometry(4.56, 0.18, 0.44),
+        mats.carvedSalWoodMat,
+      );
+      gableBeam.position.set(-0.02, roofSoffitAtX(-0.02) - 0.04, endZ);
+      gableBeam.rotation.z = roofSlope;
+      pati.add(endWall, endDado, endBelt, gableBeam);
+    }
+
+    // 4. Ornate Carved Newari Timber Colonnade (7 Pillars w/ Stone Bases, Bracket Capitals, Front Beam & Tundal Struts)
+    const frontBeamX = 2.15;
+    const frontColTopY = roofSoffitAtX(frontBeamX) - 0.14;
+    for (let ci = 0; ci < 7; ci++) {
+      const cz = -pLen * 0.44 + (ci / 6) * (pLen * 0.88);
+      const cBase = new THREE.Mesh(
+        new THREE.BoxGeometry(0.40, 0.22, 0.40),
+        mats.granitePlinthMat,
+      );
+      cBase.position.set(frontBeamX, 0.81, cz);
+
+      const colH = frontColTopY - 1.06;
+      const cShaft = new THREE.Mesh(
+        new THREE.BoxGeometry(0.24, colH, 0.24),
+        mats.carvedSalWoodMat,
+      );
+      cShaft.position.set(frontBeamX, 0.92 + colH * 0.5, cz);
+      cShaft.castShadow = true;
+
+      const cCollar = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.15, 0.15, 0.18, 8),
+        mats.carvedSalWoodMat,
+      );
+      cCollar.position.set(frontBeamX, 0.92 + colH * 0.36, cz);
+
+      const cMetha = new THREE.Mesh(
+        new THREE.BoxGeometry(0.26, 0.14, 0.76),
+        mats.carvedSalWoodMat,
+      );
+      cMetha.position.set(frontBeamX, frontColTopY - 0.07, cz);
+      const cCap = new THREE.Mesh(
+        new THREE.BoxGeometry(0.36, 0.12, 0.36),
+        mats.carvedSalWoodMat,
+      );
+      cCap.position.set(frontBeamX, frontColTopY + 0.04, cz);
+      pati.add(cBase, cShaft, cCollar, cMetha, cCap);
+
+      // Sloped outward Newari Tundal support struts bracing overhanging front roof eave
+      if (ci > 0 && ci < 6) {
+        const strut = buildCarvedTundalStrut(1.12, false, mats);
+        strut.scale.setScalar(0.54);
+        strut.position.set(frontBeamX + 0.42, frontColTopY - 0.38, cz);
+        strut.rotation.order = 'YXZ';
+        strut.rotation.y = Math.PI * 0.5;
+        strut.rotation.x = 0.86;
+        pati.add(strut);
+      }
+    }
+
+    // Continuous longitudinal front architrave beam (Nina) + raised wooden Phalcha bench railings on side bays
+    const frontBeam = new THREE.Mesh(
+      new THREE.BoxGeometry(0.30, 0.22, pLen - 0.52),
+      mats.carvedSalWoodMat,
+    );
+    frontBeam.position.set(frontBeamX, frontColTopY + 0.12, 0);
+    pati.add(frontBeam);
+
+    for (const bz of [-5.8, 5.8]) {
+      const bench = new THREE.Mesh(
+        new THREE.BoxGeometry(0.62, 0.10, 4.8),
+        mats.carvedSalWoodMat,
+      );
+      bench.position.set(frontBeamX - 0.28, 1.12, bz);
+      const rail = new THREE.Mesh(
+        new THREE.BoxGeometry(0.14, 0.10, 4.8),
+        mats.carvedSalWoodMat,
+      );
+      rail.position.set(frontBeamX, 1.54, bz);
+      for (const legZ of [-2.0, 0, 2.0]) {
+        const bLeg = new THREE.Mesh(
+          new THREE.BoxGeometry(0.50, 0.42, 0.14),
+          mats.carvedSalWoodMat,
+        );
+        bLeg.position.set(frontBeamX - 0.28, 0.91, bz + legZ);
+        pati.add(bLeg);
+      }
+      pati.add(bench, rail);
+    }
+
+    // 5. Multi-Layered Sloped Timber Soffit, Exposed Dhalin Rafters, Jhingati Tile Roof & Ridge Crest Finials
+    const roofGroup = new THREE.Group();
+    roofGroup.position.set(0, roofPivotY, 0);
+    roofGroup.rotation.z = roofSlope;
+
+    const roofSpanX = 6.72;
+    const roofSpanZ = pLen + 1.16;
+
+    // Downward-facing Carved Sal-Wood Plank Soffit (NO brick underside!)
+    const pSoffit = new THREE.Mesh(
+      new THREE.BoxGeometry(roofSpanX - 0.08, 0.08, roofSpanZ - 0.08),
+      mats.carvedSalWoodMat,
+    );
+    pSoffit.position.y = -0.02;
+    roofGroup.add(pSoffit);
+
+    // 13 Exposed Sloped Timber Dhalin Rafters under the Soffit
+    for (let ri = 0; ri < 13; ri++) {
+      const rz = -roofSpanZ * 0.46 + (ri / 12) * (roofSpanZ * 0.92);
+      const rafter = new THREE.Mesh(
+        new THREE.BoxGeometry(roofSpanX - 0.16, 0.11, 0.11),
+        mats.carvedSalWoodMat,
+      );
+      rafter.position.set(0, -0.09, rz);
+      roofGroup.add(rafter);
+    }
+
+    // Carved wooden eave fascia trim framing all 4 edges
+    for (const fx of [-roofSpanX * 0.5, roofSpanX * 0.5]) {
+      const fBoard = new THREE.Mesh(
+        new THREE.BoxGeometry(0.10, 0.18, roofSpanZ + 0.06),
+        mats.carvedSalWoodMat,
+      );
+      fBoard.position.set(fx, 0.04, 0);
+      roofGroup.add(fBoard);
+    }
+    for (const fz of [-roofSpanZ * 0.5, roofSpanZ * 0.5]) {
+      const bBoard = new THREE.Mesh(
+        new THREE.BoxGeometry(roofSpanX + 0.06, 0.18, 0.10),
+        mats.carvedSalWoodMat,
+      );
+      bBoard.position.set(0, 0.04, fz);
+      roofGroup.add(bBoard);
+    }
+
+    // Top Clay Jhingati Roof Tile Slope + Raised Terracotta Tile Ribs + Ridge Coping + 3 Brass Finials
+    const pRoof = new THREE.Mesh(
+      new THREE.BoxGeometry(roofSpanX, 0.14, roofSpanZ),
+      mats.jhingatiTileMat,
+    );
+    pRoof.position.y = 0.08;
     pRoof.castShadow = true;
-    pati.add(pDeck, backWall, pRoof);
+    roofGroup.add(pRoof);
+
+    for (let ti = 0; ti < 15; ti++) {
+      const tz = -roofSpanZ * 0.46 + (ti / 14) * (roofSpanZ * 0.92);
+      const rib = new THREE.Mesh(
+        new THREE.BoxGeometry(roofSpanX - 0.10, 0.045, 0.08),
+        mats.dachiAppaBrickMat,
+      );
+      rib.position.set(0, 0.165, tz);
+      roofGroup.add(rib);
+    }
+
+    const ridgeBeam = new THREE.Mesh(
+      new THREE.BoxGeometry(0.28, 0.16, roofSpanZ + 0.06),
+      mats.dachiAppaBrickMat,
+    );
+    ridgeBeam.position.set(-roofSpanX * 0.48, 0.21, 0);
+    roofGroup.add(ridgeBeam);
+
+    for (const gz of [-6.0, 0, 6.0]) {
+      const finial = new THREE.Mesh(
+        new THREE.ConeGeometry(0.11, 0.38, 8),
+        mats.gildedTrimMat,
+      );
+      finial.position.set(-roofSpanX * 0.48, 0.44, gz);
+      roofGroup.add(finial);
+    }
+
+    pati.add(roofGroup);
     group.add(pati);
   }
 

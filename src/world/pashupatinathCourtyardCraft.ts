@@ -103,6 +103,205 @@ function buildConcavePagodaRoofGeo(
 }
 
 /**
+ * Samples local surface Y (relative to roof group origin) of a Ghanta roof tier.
+ */
+function sampleGhantaPagodaRoofY(
+  uCoord: number,
+  distFromCenter: number,
+  width: number,
+  topWidth: number,
+  height: number,
+  cornerLift: number,
+): number {
+  const halfB = width * 0.5;
+  const halfT = topWidth * 0.5;
+  const v = THREE.MathUtils.clamp((halfB - distFromCenter) / Math.max(0.01, halfB - halfT), 0, 1);
+  const half = THREE.MathUtils.lerp(halfB, halfT, v);
+  const edgeDist = THREE.MathUtils.clamp(Math.abs(uCoord) / Math.max(0.01, half), 0, 1);
+  const baseY = height * (1 - Math.pow(1 - v, 1.38));
+  const lift = Math.pow(edgeDist, 2.2) * cornerLift * (1 - v) * (1 - v * 0.5);
+  return baseY + lift;
+}
+
+/**
+ * Generates a downward-facing dark Sal-wood soffit shell + closed vertical/beveled
+ * eave fascia border matching `buildConcavePagodaRoofGeo` with zero open perimeter gaps.
+ */
+function buildConcavePagodaSoffitAndFasciaGeo(
+  width: number,
+  topWidth: number,
+  height: number,
+  cornerLift = 0.16,
+  soffitDrop = 0.055,
+  segsPerSide = 12,
+): THREE.BufferGeometry {
+  const halfB = width * 0.5;
+  const halfT = topWidth * 0.5;
+  const rings = 7;
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+
+  for (let s = 0; s < 4; s++) {
+    const pushSideVert = (uRatio: number, halfSpan: number, y: number, uvX: number, uvY: number) => {
+      let x = 0;
+      let z = 0;
+      const t = (uRatio + 1) * 0.5;
+      if (s === 0) {
+        x = THREE.MathUtils.lerp(-halfSpan, halfSpan, t);
+        z = halfSpan;
+      } else if (s === 1) {
+        x = halfSpan;
+        z = THREE.MathUtils.lerp(halfSpan, -halfSpan, t);
+      } else if (s === 2) {
+        x = THREE.MathUtils.lerp(halfSpan, -halfSpan, t);
+        z = -halfSpan;
+      } else {
+        x = -halfSpan;
+        z = THREE.MathUtils.lerp(-halfSpan, halfSpan, t);
+      }
+      positions.push(x, y, z);
+      uvs.push(uvX, uvY);
+    };
+
+    const soffitBase = positions.length / 3;
+    const rowStride = segsPerSide + 1;
+    for (let r = 0; r <= rings; r++) {
+      const v = r / rings;
+      const half = THREE.MathUtils.lerp(halfB - 0.018, halfT, v);
+      const baseY = height * (1 - Math.pow(1 - v, 1.38));
+      for (let i = 0; i <= segsPerSide; i++) {
+        const uRatio = (i / segsPerSide) * 2 - 1;
+        const lift = Math.pow(Math.abs(uRatio), 2.2) * cornerLift * (1 - v) * (1 - v * 0.5);
+        pushSideVert(uRatio, half, baseY + lift - soffitDrop, (i / segsPerSide) * 4.0, v * 2.4);
+      }
+    }
+    for (let r = 0; r < rings; r++) {
+      for (let i = 0; i < segsPerSide; i++) {
+        const a = soffitBase + r * rowStride + i;
+        const b = a + 1;
+        const c = a + rowStride + 1;
+        const d = a + rowStride;
+        // Downward-inward normals (-Y, -Z)
+        indices.push(a, c, b, a, d, c);
+      }
+    }
+
+    // Closed outer eave fascia border along r = 0 (top inside roof eave -> bottom lip -> soffit outer edge)
+    const fasciaBase = positions.length / 3;
+    for (let i = 0; i <= segsPerSide; i++) {
+      const uRatio = (i / segsPerSide) * 2 - 1;
+      const lift = Math.pow(Math.abs(uRatio), 2.2) * cornerLift;
+      const uvX = (i / segsPerSide) * 4.0;
+      pushSideVert(uRatio, halfB - 0.002, lift + 0.018, uvX, 0.0);
+      pushSideVert(uRatio, halfB - 0.002, lift - soffitDrop - 0.016, uvX, 0.5);
+      pushSideVert(uRatio, halfB - 0.018, lift - soffitDrop, uvX, 1.0);
+    }
+    for (let i = 0; i < segsPerSide; i++) {
+      const i0 = fasciaBase + i * 3;
+      const i1 = fasciaBase + (i + 1) * 3;
+      // Outer fascia face
+      indices.push(i0, i0 + 1, i1, i0 + 1, i1 + 1, i1);
+      // Bottom fascia drip bevel
+      indices.push(i0 + 1, i0 + 2, i1 + 1, i0 + 2, i1 + 2, i1 + 1);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
+ * Generates continuous curved Dhalin timber rafters under a Ghanta pagoda soffit
+ * anchored seamlessly from inner wall/hip valley out to the eave fascia.
+ */
+function buildSlopedGhantaRaftersGeo(params: {
+  width: number;
+  topWidth: number;
+  height: number;
+  cornerLift: number;
+  soffitDrop: number;
+  wallZ: number;
+  rafterCountPerSide: number;
+  uMax: number;
+  rafterWidth: number;
+  rafterDepth: number;
+}): THREE.BufferGeometry {
+  const {
+    width,
+    topWidth,
+    height,
+    cornerLift,
+    soffitDrop,
+    wallZ,
+    rafterCountPerSide,
+    uMax,
+    rafterWidth,
+    rafterDepth,
+  } = params;
+  const halfB = width * 0.5;
+  const hw = rafterWidth * 0.5;
+  const segs = 6;
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+
+  for (let side = 0; side < 4; side++) {
+    const angle = (side * Math.PI) / 2;
+    const cosA = Math.cos(angle);
+    const sinA = Math.sin(angle);
+    const pushVert = (lx: number, wy: number, lz: number, uUv: number, vUv: number) => {
+      positions.push(lx * cosA - lz * sinA, wy, lx * sinA + lz * cosA);
+      uvs.push(uUv, vUv);
+    };
+
+    for (let i = 0; i < rafterCountPerSide; i++) {
+      const frac = rafterCountPerSide === 1 ? 0.5 : i / (rafterCountPerSide - 1);
+      const uCoord = THREE.MathUtils.lerp(-uMax, uMax, frac);
+      const zStart = Math.max(wallZ - 0.06, Math.abs(uCoord) + 0.14);
+      const zEnd = halfB - 0.05;
+      if (zEnd - zStart < 0.16) continue;
+
+      const baseIdx = positions.length / 3;
+      for (let k = 0; k <= segs; k++) {
+        const t = k / segs;
+        const z = THREE.MathUtils.lerp(zStart, zEnd, t);
+        const roofY = sampleGhantaPagodaRoofY(uCoord, z, width, topWidth, height, cornerLift);
+        const soffitY = roofY - soffitDrop;
+        const yTop = soffitY + 0.015;
+        const yBot = soffitY - rafterDepth;
+        pushVert(uCoord - hw, yBot, z, 0, t);
+        pushVert(uCoord + hw, yBot, z, 0.33, t);
+        pushVert(uCoord + hw, yTop, z, 0.66, t);
+        pushVert(uCoord - hw, yTop, z, 1, t);
+      }
+      for (let k = 0; k < segs; k++) {
+        const r0 = baseIdx + k * 4;
+        const r1 = baseIdx + (k + 1) * 4;
+        indices.push(r0 + 0, r0 + 1, r1 + 0, r0 + 1, r1 + 1, r1 + 0);
+        indices.push(r0 + 1, r0 + 2, r1 + 1, r0 + 2, r1 + 2, r1 + 1);
+        indices.push(r0 + 2, r0 + 3, r1 + 2, r0 + 3, r1 + 3, r1 + 2);
+        indices.push(r0 + 3, r0 + 0, r1 + 3, r0 + 0, r1 + 0, r1 + 3);
+      }
+      const endR = baseIdx + segs * 4;
+      indices.push(endR + 0, endR + 3, endR + 1, endR + 1, endR + 3, endR + 2);
+      indices.push(baseIdx + 0, baseIdx + 1, baseIdx + 3, baseIdx + 1, baseIdx + 2, baseIdx + 3);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
  * Builds a traditional Nepali carved S-curved Newari roof strut (Tundal) via ExtrudeGeometry.
  */
 function buildNewariTundalStrutGeo(length: number): THREE.ExtrudeGeometry {
@@ -534,35 +733,44 @@ export function buildDetailedGhantaPavilion(mats: PashupatinathPbrMaterials): {
     }
   }
 
-  // 20 Radiating Exposed Timber Rafters (Dalin) beneath the eave overhang (clear of hip diagonals)
-  const rafterGeo = new THREE.BoxGeometry(0.08, 0.08, 1.18);
-  for (let side = 0; side < 4; side++) {
-    for (let i = -2; i <= 2; i++) {
-      const rPivot = new THREE.Group();
-      rPivot.rotation.y = side * (Math.PI * 0.5);
-      const rafter = new THREE.Mesh(rafterGeo, mats.carvedSalWoodMat);
-      rafter.position.set(i * 0.62, 4.14, 2.42);
-      rafter.rotation.x = 0.34;
-      rPivot.add(rafter);
-      pav.add(rPivot);
-    }
-  }
+  // 20 Radiating Continuous Sloped Timber Rafters (Dalin) under the lower eave overhang
+  const lowerRaftersMesh = new THREE.Mesh(
+    buildSlopedGhantaRaftersGeo({
+      width: 6.08,
+      topWidth: 1.96,
+      height: 1.18,
+      cornerLift: 0.18,
+      soffitDrop: 0.055,
+      wallZ: 1.02,
+      rafterCountPerSide: 5,
+      uMax: 1.88,
+      rafterWidth: 0.075,
+      rafterDepth: 0.075,
+    }),
+    mats.carvedSalWoodMat,
+  );
+  lowerRaftersMesh.position.y = 4.04;
+  pav.add(lowerRaftersMesh);
 
-  // 4. Concave Bell-Curved Newari Double-Tiered Roof, Corner Ribs, Kinkini Wind Bells & Gajur Spire
+  // 4. Concave Bell-Curved Newari Double-Tiered Roof, Downward Timber Soffits, Tundal Struts, Kinkini Wind Bells & Gajur Spire
   // Lower Jhingati Terracotta Roof (bottom eave y=4.04 so monkey at z=2.0, y=4.02 stays cleanly clear on the beam!)
-  const lowerRoofGeo = buildConcavePagodaRoofGeo(6.08, 1.96, 1.18, 0.18, 8);
+  const lowerRoofGeo = buildConcavePagodaRoofGeo(6.08, 1.96, 1.18, 0.18, 12);
   const lowerRoof = new THREE.Mesh(lowerRoofGeo, mats.jhingatiTileMat);
   lowerRoof.position.y = 4.04;
   lowerRoof.castShadow = true;
   lowerRoof.receiveShadow = true;
 
-  // Inner dark timber ceiling soffit cone backing under the Jhingati roof
-  const soffitGeo = buildConcavePagodaRoofGeo(5.96, 1.90, 1.14, 0.16, 6);
+  // Watertight downward-facing carved timber soffit + eave fascia border under the Jhingati roof
+  const soffitGeo = buildConcavePagodaSoffitAndFasciaGeo(6.08, 1.96, 1.18, 0.18, 0.055, 12);
   const soffit = new THREE.Mesh(soffitGeo, mats.carvedSalWoodMat);
-  soffit.position.y = 4.00;
-  pav.add(lowerRoof, soffit);
+  soffit.position.y = 4.04;
 
-  // 4 Curved Gilded Hip Ridge Ribs & Upturned Corner Finials
+  // Carved Sal-wood apex ceiling collar sealing the center lantern top around Harmika (y = 5.18)
+  const lowerApexCollar = new THREE.Mesh(new THREE.BoxGeometry(2.04, 0.10, 2.04), mats.carvedSalWoodMat);
+  lowerApexCollar.position.y = 5.18;
+  pav.add(lowerRoof, soffit, lowerApexCollar);
+
+  // 4 Curved Gilded Hip Ridge Ribs & Upturned Corner Finials (Lower Roof)
   for (let side = 0; side < 4; side++) {
     const hipGroup = new THREE.Group();
     hipGroup.rotation.y = side * (Math.PI * 0.5) + Math.PI * 0.25;
@@ -583,13 +791,15 @@ export function buildDetailedGhantaPavilion(mats: PashupatinathPbrMaterials): {
     pav.add(hipGroup);
   }
 
-  // 24 Hanging Brass Kinkini Wind Bells along Lower Roof Eaves (InstancedMesh)
+  // 24 Hanging Brass Kinkini Wind Bells with Hanger Stems Anchored Flush Along Curved Lower Roof Eaves
   const kinkiniProfile = [
     new THREE.Vector2(0.0, 0.0),
     new THREE.Vector2(0.036, 0.0),
     new THREE.Vector2(0.025, 0.055),
     new THREE.Vector2(0.015, 0.095),
-    new THREE.Vector2(0.0, 0.105),
+    new THREE.Vector2(0.005, 0.105),
+    new THREE.Vector2(0.005, 0.148),
+    new THREE.Vector2(0.0, 0.150),
   ];
   const kinkiniGeo = new THREE.LatheGeometry(kinkiniProfile, 10);
   const kinkiniInst = new THREE.InstancedMesh(kinkiniGeo, mats.gildedTrimMat, 24);
@@ -598,8 +808,8 @@ export function buildDetailedGhantaPavilion(mats: PashupatinathPbrMaterials): {
   for (let side = 0; side < 4; side++) {
     for (let i = 0; i < 6; i++) {
       const t = ((i + 0.5) / 6) * 2 - 1;
-      const dist = 2.98;
-      const edgeU = t * 2.65;
+      const dist = 2.94;
+      const edgeU = t * 2.55;
       let kx = 0;
       let kz = 0;
       if (side === 0) {
@@ -615,8 +825,9 @@ export function buildDetailedGhantaPavilion(mats: PashupatinathPbrMaterials): {
         kx = -dist;
         kz = edgeU;
       }
-      const edgeLift = Math.pow(Math.abs(t), 2.2) * 0.14;
-      dummy.position.set(kx, 3.92 + edgeLift, kz);
+      const localSoffitY =
+        4.04 + sampleGhantaPagodaRoofY(edgeU, dist, 6.08, 1.96, 1.18, 0.18) - 0.055;
+      dummy.position.set(kx, localSoffitY - 0.125, kz);
       dummy.updateMatrix();
       kinkiniInst.setMatrixAt(kIdx++, dummy.matrix);
     }
@@ -625,19 +836,115 @@ export function buildDetailedGhantaPavilion(mats: PashupatinathPbrMaterials): {
   kinkiniInst.computeBoundingSphere();
   pav.add(kinkiniInst);
 
-  // Upper Clerestory Harmika Lantern Box (y = 5.18 .. 5.66)
-  const harmikaBrick = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.44, 1.78), mats.dachiAppaBrickMat);
-  harmikaBrick.position.y = 5.40;
-  const harmikaTimber = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.12, 1.94), mats.carvedSalWoodMat);
-  harmikaTimber.position.y = 5.64;
-  pav.add(harmikaBrick, harmikaTimber);
+  // Ornate Upper Clerestory Harmika Lantern & Enclosed Attic Masonry Collar (y = 5.18 .. 6.40)
+  const harmikaBrick = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.50, 1.78), mats.dachiAppaBrickMat);
+  harmikaBrick.position.y = 5.43;
+  const harmikaTimber = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.11, 1.94), mats.carvedSalWoodMat);
+  harmikaTimber.position.y = 5.66;
 
-  // Upper Tier Gilded Copper Pagoda Canopy (y = 5.68 .. 6.42)
-  const upperRoofGeo = buildConcavePagodaRoofGeo(3.26, 0.56, 0.74, 0.12, 6);
+  // Enclosed stepped brick-and-timber upper attic rising cleanly into the upper roof cavity (zero air gap!)
+  const harmikaAtticBrick = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.48, 1.66), mats.dachiAppaBrickMat);
+  harmikaAtticBrick.position.y = 5.90;
+  const harmikaUpperCornice = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.09, 1.76), mats.carvedSalWoodMat);
+  harmikaUpperCornice.position.y = 6.09;
+  const harmikaLanternCollar = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.30, 1.06), mats.carvedSalWoodMat);
+  harmikaLanternCollar.position.y = 6.24;
+  const harmikaApexSeal = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.10, 0.68), mats.carvedSalWoodMat);
+  harmikaApexSeal.position.y = 6.37;
+  pav.add(
+    harmikaBrick,
+    harmikaTimber,
+    harmikaAtticBrick,
+    harmikaUpperCornice,
+    harmikaLanternCollar,
+    harmikaApexSeal,
+  );
+
+  // Corner carved Sal-wood pilasters & recessed wooden Tikijhya lattice window accents on all 4 Harmika faces
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const hPil = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.52, 0.14), mats.carvedSalWoodMat);
+      hPil.position.set(sx * 0.89, 5.44, sz * 0.89);
+      pav.add(hPil);
+    }
+  }
+  for (let side = 0; side < 4; side++) {
+    const hf = new THREE.Group();
+    hf.rotation.y = side * (Math.PI * 0.5);
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.34, 0.08), mats.carvedSalWoodMat);
+    frame.position.set(0, 5.43, 0.89);
+    const lattice = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.22, 0.10), mats.salLatticeMat);
+    lattice.position.set(0, 5.43, 0.895);
+    const giltCap = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.05, 0.11), mats.gildedTrimMat);
+    giltCap.position.set(0, 5.61, 0.90);
+    hf.add(frame, lattice, giltCap);
+    pav.add(hf);
+  }
+
+  // 8 Carved Newari Upper Tundal Support Struts + 12 Continuous Sloped Upper Dhalin Rafters
+  const upperTundalGeo = buildNewariTundalStrutGeo(0.76);
+  for (let side = 0; side < 4; side++) {
+    const uf = new THREE.Group();
+    uf.rotation.y = side * (Math.PI * 0.5);
+    for (const u of [-0.52, 0.52]) {
+      const strut = new THREE.Mesh(upperTundalGeo, mats.carvedSalWoodMat);
+      strut.position.set(u, 5.32, 0.86);
+      strut.rotation.x = 0.86;
+      strut.castShadow = true;
+      uf.add(strut);
+    }
+    pav.add(uf);
+  }
+
+  const upperRaftersMesh = new THREE.Mesh(
+    buildSlopedGhantaRaftersGeo({
+      width: 3.26,
+      topWidth: 0.56,
+      height: 0.74,
+      cornerLift: 0.12,
+      soffitDrop: 0.048,
+      wallZ: 0.84,
+      rafterCountPerSide: 3,
+      uMax: 0.76,
+      rafterWidth: 0.058,
+      rafterDepth: 0.058,
+    }),
+    mats.carvedSalWoodMat,
+  );
+  upperRaftersMesh.position.y = 5.68;
+  pav.add(upperRaftersMesh);
+
+  // Upper Tier Gilded Copper Pagoda Canopy + Downward Carved Timber Soffit & Closed Fascia (y = 5.68 .. 6.42)
+  const upperRoofGeo = buildConcavePagodaRoofGeo(3.26, 0.56, 0.74, 0.12, 10);
   const upperRoof = new THREE.Mesh(upperRoofGeo, mats.gildedCopperRoofMat);
   upperRoof.position.y = 5.68;
   upperRoof.castShadow = true;
-  pav.add(upperRoof);
+
+  const upperSoffitGeo = buildConcavePagodaSoffitAndFasciaGeo(3.26, 0.56, 0.74, 0.12, 0.048, 10);
+  const upperSoffit = new THREE.Mesh(upperSoffitGeo, mats.carvedSalWoodMat);
+  upperSoffit.position.y = 5.68;
+  pav.add(upperRoof, upperSoffit);
+
+  // 4 Upper Gilded Hip Ridge Ribs & Corner Buds
+  for (let side = 0; side < 4; side++) {
+    const hipGroup = new THREE.Group();
+    hipGroup.rotation.y = side * (Math.PI * 0.5) + Math.PI * 0.25;
+    const hipCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 6.42, 0.40),
+      new THREE.Vector3(0, 6.08, 1.15),
+      new THREE.Vector3(0, 5.82, 1.92),
+      new THREE.Vector3(0, 5.79, 2.24),
+      new THREE.Vector3(0, 5.88, 2.31),
+    ]);
+    const hipRib = new THREE.Mesh(
+      new THREE.TubeGeometry(hipCurve, 10, 0.028, 8, false),
+      mats.gildedTrimMat,
+    );
+    const tipBud = new THREE.Mesh(new THREE.SphereGeometry(0.046, 8, 6), mats.gildedTrimMat);
+    tipBud.position.set(0, 5.89, 2.31);
+    hipGroup.add(hipRib, tipBud);
+    pav.add(hipGroup);
+  }
 
   // Lotus Collar + Turned Multi-Tier Nepali Gajur Finial Spire (y = 6.40 .. 7.45)
   const gajurBase = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 0.10, 16), mats.agedBronzeMat);

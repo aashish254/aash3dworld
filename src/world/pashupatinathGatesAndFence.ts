@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeStaticMeshesByMaterial } from './meshOptimization';
 import { PASHUPATI_COMPLEX } from './pashupatinathData';
 import { buildDetailedStoneDeepstambha } from './pashupatinathDeepstambha';
+import { buildCarvedTundalStrut } from './pashupatinathTempleCraft';
 import { PashupatinathPbrMaterials } from './pashupatinathTextures';
 import { buildPashupatinathWestGate } from './pashupatinathWestGate';
 
@@ -11,33 +12,8 @@ export interface PashupatinathGatesBuild {
   templeBells: THREE.Group[];
 }
 
-function buildCornerPavilion(mats: PashupatinathPbrMaterials): THREE.Group {
-  const pav = new THREE.Group();
-  const base = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.15, 3.8), mats.dachiAppaBrickMat);
-  base.position.y = 0.175;
-  base.castShadow = true;
-  pav.add(base);
-
-  for (const sx of [-1.45, 1.45]) {
-    for (const sz of [-1.45, 1.45]) {
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.24, 2.75, 0.24), mats.carvedSalWoodMat);
-      post.position.set(sx, 2.12, sz);
-      post.castShadow = true;
-      pav.add(post);
-    }
-  }
-  const roof = new THREE.Mesh(new THREE.ConeGeometry(3.15, 1.55, 4), mats.jhingatiTileMat);
-  roof.rotation.y = Math.PI * 0.25;
-  roof.position.y = 4.25;
-  roof.castShadow = true;
-  const finial = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.75, 10), mats.gildedTrimMat);
-  finial.position.y = 5.35;
-  pav.add(roof, finial);
-  return pav;
-}
-
 /**
- * Builds the 108m x 124m Perimeter Fencing (matching Lumbini & Janaki), 4 Corner Pavilions,
+ * Builds the 108m x 124m Perimeter Fencing (matching Lumbini & Janaki),
  * Monumental Western Entrance Gatehouse (Paschim Dwar) with Guardian Lions, Torana, Jutta Ghar & UNESCO Signboard,
  * and North / South Arched Dachi Appa Portals.
  */
@@ -216,17 +192,7 @@ export function buildPashupatinathGatesAndFence(
   medTrishulInst.instanceMatrix.needsUpdate = true;
   group.add(medRingInst, medTrishulInst);
 
-  // 4 Corner Pavilions
-  for (const [cx, cz] of [
-    [-halfX, -halfZ],
-    [-halfX, halfZ],
-    [halfX, -halfZ],
-    [halfX, halfZ],
-  ] as Array<[number, number]>) {
-    const pav = buildCornerPavilion(mats);
-    pav.position.set(cx, c.courtyardY, cz);
-    group.add(pav);
-  }
+  // Corner fence junctions cleanly terminate with their white-plastered pagoda pillars (no overhanging corner pavilions)
 
   // Bagmati Overlook Red-and-White Crenellated Parapet is built cleanly in pashupatinathBagmati.ts
   // with aligned openings at Aryaghat/Surya Ghat stairs and the Aarati/Bridge terrace.
@@ -284,7 +250,37 @@ export function buildPashupatinathGatesAndFence(
       const post = new THREE.Mesh(new THREE.BoxGeometry(0.2, 2.55, 0.2), mats.carvedSalWoodMat);
       post.position.set(jx, 1.68, jz);
       post.castShadow = true;
-      jutta.add(post);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.14, 0.36), mats.carvedSalWoodMat);
+      cap.position.set(jx, 2.92, jz);
+      jutta.add(post, cap);
+    }
+  }
+  // Architrave tie-beams + carved wooden ceiling soffit + eave struts supporting Jutta Ghar roof
+  for (const sz of [-1.55, 1.55]) {
+    const bX = new THREE.Mesh(new THREE.BoxGeometry(5.06, 0.20, 0.24), mats.carvedSalWoodMat);
+    bX.position.set(0, 3.00, sz);
+    jutta.add(bX);
+  }
+  for (const sx of [-2.4, 0, 2.4]) {
+    const bZ = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.20, 3.30), mats.carvedSalWoodMat);
+    bZ.position.set(sx, 3.00, 0);
+    jutta.add(bZ);
+  }
+  const jCeilingPlate = new THREE.Mesh(new THREE.BoxGeometry(5.16, 0.10, 3.38), mats.carvedSalWoodMat);
+  jCeilingPlate.position.y = 3.06;
+  const jRoofUpperCollar = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.72, 1.8), mats.carvedSalWoodMat);
+  jRoofUpperCollar.position.y = 3.45;
+  const jSoffitBase = new THREE.Mesh(new THREE.BoxGeometry(6.90, 0.08, 5.10), mats.carvedSalWoodMat);
+  jSoffitBase.position.y = 2.86;
+  for (const jx of [-1.65, 0, 1.65]) {
+    for (const sz of [-1, 1]) {
+      const strut = buildCarvedTundalStrut(1.05, false, mats);
+      strut.scale.setScalar(0.58);
+      strut.position.set(jx, 2.66, sz * 1.98);
+      strut.rotation.order = 'YXZ';
+      strut.rotation.y = sz < 0 ? Math.PI : 0;
+      strut.rotation.x = 0.85;
+      jutta.add(strut);
     }
   }
   const jRack = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.35, 0.55), mats.salLatticeMat);
@@ -294,7 +290,7 @@ export function buildPashupatinathGatesAndFence(
   jRoof.rotation.y = Math.PI * 0.25;
   jRoof.position.y = 3.55;
   jRoof.castShadow = true;
-  jutta.add(jRack, jRoof);
+  jutta.add(jRack, jCeilingPlate, jRoofUpperCollar, jSoffitBase, jRoof);
   westGate.add(jutta);
 
   // =========================================================================
@@ -319,6 +315,31 @@ export function buildPashupatinathGatesAndFence(
     const header = new THREE.Mesh(new THREE.BoxGeometry(8.8, 1.45, 1.9), mats.dachiAppaBrickMat);
     header.position.y = 4.65;
     header.castShadow = true;
+
+    // Carved timber cornice frieze, sealed eave soffit, Dhalin rafters & Tundal struts carrying the overhanging roof
+    const nsCornice = new THREE.Mesh(new THREE.BoxGeometry(9.06, 0.22, 2.12), mats.carvedSalWoodMat);
+    nsCornice.position.y = 5.26;
+    const nsRoofCollar = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.96, 2.1), mats.dachiAppaBrickMat);
+    nsRoofCollar.position.y = 5.78;
+    const nsSoffitPlate = new THREE.Mesh(new THREE.BoxGeometry(9.72, 0.12, 4.86), mats.carvedSalWoodMat);
+    nsSoffitPlate.position.y = 5.22;
+    for (let i = -3; i <= 3; i++) {
+      for (const sz of [-1, 1]) {
+        const strut = buildCarvedTundalStrut(1.38, false, mats);
+        strut.scale.setScalar(0.62);
+        strut.position.set(i * 1.25, 4.78, sz * 1.62);
+        strut.rotation.order = 'YXZ';
+        strut.rotation.y = sz < 0 ? Math.PI : 0;
+        strut.rotation.x = 0.92;
+        nsGate.add(strut);
+      }
+    }
+    for (let r = -5; r <= 5; r++) {
+      const rafter = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 4.72), mats.carvedSalWoodMat);
+      rafter.position.set(r * 0.85, 5.15, 0);
+      nsGate.add(rafter);
+    }
+
     const nsRoof = new THREE.Mesh(new THREE.ConeGeometry(5.4, 1.65, 4), mats.jhingatiTileMat);
     nsRoof.scale.set(1.3, 1.0, 0.65);
     nsRoof.rotation.y = Math.PI * 0.25;
@@ -326,7 +347,7 @@ export function buildPashupatinathGatesAndFence(
     nsRoof.castShadow = true;
     const nsGajur = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.95, 10), mats.gildedTrimMat);
     nsGajur.position.y = 7.2;
-    nsGate.add(header, nsRoof, nsGajur);
+    nsGate.add(header, nsCornice, nsRoofCollar, nsSoffitPlate, nsRoof, nsGajur);
     group.add(nsGate);
   }
 

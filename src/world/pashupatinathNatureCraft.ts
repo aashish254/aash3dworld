@@ -253,70 +253,112 @@ const _natureMatCache = new Map<string, THREE.Material>();
 // ============================================================================
 
 function getTreeBarkMaterial(species: 'rudraksha' | 'bel'): THREE.MeshStandardMaterial {
-  const key = `pashupati-tree-bark-${species}-v1`;
+  const key = `pashupati-tree-bark-${species}-v2`;
   const found = _natureMatCache.get(key);
   if (found) return found as THREE.MeshStandardMaterial;
 
   let map: THREE.CanvasTexture | null = null;
   let normalMap: THREE.CanvasTexture | null = null;
 
-  const pair = makeCanvas(256, 512);
+  const pair = makeCanvas(512, 512);
   if (pair) {
     const [aC, aCtx] = pair;
-    const [hC, hCtx] = makeCanvas(256, 512)!;
-    aCtx.fillStyle = species === 'rudraksha' ? '#4f3f33' : '#6f6253';
-    aCtx.fillRect(0, 0, 256, 512);
+    const [hC, hCtx] = makeCanvas(512, 512)!;
+    aCtx.fillStyle = species === 'rudraksha' ? '#514135' : '#6f6354';
+    aCtx.fillRect(0, 0, 512, 512);
     hCtx.fillStyle = '#808080';
-    hCtx.fillRect(0, 0, 256, 512);
+    hCtx.fillRect(0, 0, 512, 512);
 
-    // Deep longitudinal bark ridges & organic fissures
-    for (let i = 0; i < 420; i++) {
-      const rx = hash2(i, 3, 21) * 256;
-      const ry = hash2(i, 7, 43) * 512;
-      const rw = 2 + hash2(i, 11, 61) * 6;
-      const rh = 24 + hash2(i, 17, 79) * 95;
-      const isFurrow = i % 3 === 0;
-      const tone = isFurrow
-        ? species === 'rudraksha'
-          ? 'rgba(30, 22, 16, 0.72)'
-          : 'rgba(54, 43, 33, 0.65)'
-        : species === 'rudraksha'
-          ? 'rgba(104, 86, 70, 0.42)'
-          : 'rgba(148, 134, 115, 0.44)';
-      aCtx.fillStyle = tone;
-      aCtx.beginPath();
-      aCtx.ellipse(rx, ry, rw * 0.5, rh * 0.5, (hash2(i, 19, 9) - 0.5) * 0.14, 0, Math.PI * 2);
-      aCtx.fill();
-
-      hCtx.fillStyle = isFurrow ? 'rgba(22, 22, 22, 0.78)' : 'rgba(220, 220, 220, 0.45)';
-      hCtx.beginPath();
-      hCtx.ellipse(rx, ry, rw * 0.5, rh * 0.5, 0, 0, Math.PI * 2);
-      hCtx.fill();
-    }
-
-    // Horizontal lenticels & lichen/moss patina patches
+    // Soft organic mottling first (avoids sharp polka-dot contrast)
     for (let i = 0; i < 160; i++) {
-      const lx = hash2(i, 31, 5) * 256;
-      const ly = hash2(i, 37, 13) * 512;
-      const lw = 5 + hash2(i, 41, 29) * 14;
-      aCtx.fillStyle =
-        i % 4 === 0
-          ? 'rgba(84, 106, 66, 0.34)'
-          : species === 'bel'
-            ? 'rgba(174, 164, 146, 0.32)'
-            : 'rgba(124, 112, 92, 0.25)';
-      aCtx.fillRect(lx, ly, lw, 2 + hash2(i, 43, 7) * 2);
+      const mx = hash2(i, 5, 17) * 512;
+      const my = hash2(i, 11, 29) * 512;
+      const rx = 18 + hash2(i, 13, 41) * 32;
+      const ry = 60 + hash2(i, 19, 53) * 110;
+      const tone =
+        i % 3 === 0
+          ? 'rgba(84, 102, 66, 0.14)'
+          : i % 2 === 0
+            ? species === 'rudraksha'
+              ? 'rgba(62, 50, 40, 0.22)'
+              : 'rgba(128, 116, 98, 0.22)'
+            : 'rgba(38, 30, 23, 0.20)';
+      for (const oy of [-512, 0, 512]) {
+        for (const ox of [-512, 0, 512]) {
+          if (mx + ox < -rx || mx + ox > 512 + rx || my + oy < -ry || my + oy > 512 + ry) continue;
+          aCtx.fillStyle = tone;
+          aCtx.beginPath();
+          aCtx.ellipse(mx + ox, my + oy, rx, ry, 0, 0, Math.PI * 2);
+          aCtx.fill();
+        }
+      }
     }
 
-    map = cachedCanvasTex(`${key}-albedo`, () => aC, true, 2, 2);
-    normalMap = cachedCanvasTex(`${key}-normal`, () => heightCanvasToNormal(hC, 2.3), false, 2, 2);
+    // Continuous interlocking longitudinal bark ridges & fine vertical fissures (wrapped across UV boundaries)
+    for (let i = 0; i < 560; i++) {
+      const x = hash2(i, 3, 21) * 512;
+      const y = hash2(i, 7, 43) * 512;
+      const len = 110 + hash2(i, 17, 79) * 240;
+      const wid = 1.4 + hash2(i, 11, 61) * 3.8;
+      const sway = (hash2(i, 23, 97) - 0.5) * 16;
+      const isFurrow = i % 2 === 0;
+
+      const alCol = isFurrow
+        ? species === 'rudraksha'
+          ? 'rgba(32, 24, 18, 0.52)'
+          : 'rgba(54, 44, 34, 0.48)'
+        : species === 'rudraksha'
+          ? 'rgba(116, 98, 80, 0.36)'
+          : 'rgba(156, 142, 122, 0.38)';
+      const htCol = isFurrow ? 'rgba(38, 38, 38, 0.62)' : 'rgba(205, 205, 205, 0.42)';
+
+      for (const oy of [-512, 0, 512]) {
+        for (const ox of [-512, 0, 512]) {
+          const sx = x + ox;
+          const sy = y + oy;
+          if (sx < -32 || sx > 544 || sy < -len || sy > 512 + len) continue;
+          aCtx.strokeStyle = alCol;
+          aCtx.lineWidth = wid;
+          aCtx.lineCap = 'round';
+          aCtx.beginPath();
+          aCtx.moveTo(sx, sy);
+          aCtx.quadraticCurveTo(sx + sway, sy + len * 0.5, sx + sway * 0.35, sy + len);
+          aCtx.stroke();
+
+          hCtx.strokeStyle = htCol;
+          hCtx.lineWidth = wid;
+          hCtx.lineCap = 'round';
+          hCtx.beginPath();
+          hCtx.moveTo(sx, sy);
+          hCtx.quadraticCurveTo(sx + sway, sy + len * 0.5, sx + sway * 0.35, sy + len);
+          hCtx.stroke();
+        }
+      }
+    }
+
+    // Subtle horizontal lenticel marks & micro-grain
+    for (let i = 0; i < 220; i++) {
+      const lx = hash2(i, 31, 5) * 512;
+      const ly = hash2(i, 37, 13) * 512;
+      const lw = 6 + hash2(i, 41, 29) * 16;
+      aCtx.fillStyle =
+        i % 5 === 0
+          ? 'rgba(84, 106, 66, 0.24)'
+          : species === 'bel'
+            ? 'rgba(164, 152, 132, 0.24)'
+            : 'rgba(118, 104, 86, 0.20)';
+      aCtx.fillRect(lx, ly, lw, 1.5);
+    }
+
+    map = cachedCanvasTex(`${key}-albedo`, () => aC, true, 3, 2);
+    normalMap = cachedCanvasTex(`${key}-normal`, () => heightCanvasToNormal(hC, 2.0), false, 3, 2);
   }
 
   const mat = new THREE.MeshStandardMaterial({
     map: map ?? undefined,
     normalMap: normalMap ?? undefined,
-    normalScale: new THREE.Vector2(1.05, 1.05),
-    color: species === 'rudraksha' ? 0xc2b2a4 : 0xd6cab9,
+    normalScale: new THREE.Vector2(0.95, 0.95),
+    color: species === 'rudraksha' ? 0xc8b9ab : 0xd9cebe,
     roughness: 0.92,
     metalness: 0.02,
   });
@@ -523,6 +565,27 @@ function getLeafSprigMaterial(species: 'rudraksha' | 'bel'): THREE.MeshStandardM
 // 2. HYPER-DETAILED COURTYARD CHAUTARA TREES (RUDRAKSHA & BEL)
 // ============================================================================
 
+function stitchTubeSeamNormals(
+  geo: THREE.BufferGeometry,
+  tubularSegments: number,
+  radialSegments: number,
+): void {
+  const norm = geo.getAttribute('normal');
+  if (!norm) return;
+  const stride = radialSegments + 1;
+  for (let i = 0; i <= tubularSegments; i++) {
+    const a = i * stride;
+    const b = a + radialSegments;
+    const nx = norm.getX(a) + norm.getX(b);
+    const ny = norm.getY(a) + norm.getY(b);
+    const nz = norm.getZ(a) + norm.getZ(b);
+    const len = Math.hypot(nx, ny, nz) || 1;
+    norm.setXYZ(a, nx / len, ny / len, nz / len);
+    norm.setXYZ(b, nx / len, ny / len, nz / len);
+  }
+  norm.needsUpdate = true;
+}
+
 function createCurvedTaperedBranchGeometry(
   points: THREE.Vector3[],
   radiusStart: number,
@@ -532,7 +595,6 @@ function createCurvedTaperedBranchGeometry(
   closeTip = true,
 ): THREE.BufferGeometry {
   const curve = new THREE.CatmullRomCurve3(points);
-  const frames = curve.computeFrenetFrames(tubularSegments, false);
   const positions: number[] = [];
   const normals: number[] = [];
   const uvs: number[] = [];
@@ -541,21 +603,32 @@ function createCurvedTaperedBranchGeometry(
   const P = new THREE.Vector3();
   const N = new THREE.Vector3();
   const v = new THREE.Vector3();
+  const prevTan = curve.getTangentAt(0).normalize();
+  const refAxis = Math.abs(prevTan.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+  const nVec = new THREE.Vector3().crossVectors(prevTan, refAxis).normalize();
+  const bVec = new THREE.Vector3().crossVectors(prevTan, nVec).normalize();
+  const tan = new THREE.Vector3();
+  const stepQuat = new THREE.Quaternion();
 
   for (let i = 0; i <= tubularSegments; i++) {
     const t = i / tubularSegments;
     curve.getPointAt(t, P);
-    const nVec = frames.normals[i];
-    const bVec = frames.binormals[i];
+    if (i > 0) {
+      curve.getTangentAt(t, tan).normalize();
+      stepQuat.setFromUnitVectors(prevTan, tan);
+      nVec.applyQuaternion(stepQuat).normalize();
+      bVec.crossVectors(tan, nVec).normalize();
+      prevTan.copy(tan);
+    }
     const rBase = THREE.MathUtils.lerp(radiusStart, radiusEnd, Math.pow(t, 0.82));
     for (let j = 0; j <= radialSegments; j++) {
       const ang = (j / radialSegments) * Math.PI * 2;
       const sin = Math.sin(ang);
-      const cos = -Math.cos(ang);
+      const cos = Math.cos(ang);
       const burl =
         1.0 +
-        0.09 * Math.sin(ang * 3 + t * 9.0) * (1 - t * 0.6) +
-        0.05 * Math.cos(ang * 5 - t * 14.0);
+        0.065 * Math.sin(ang * 3 + t * 8.0) * (1 - t * 0.6) +
+        0.035 * Math.cos(ang * 5 - t * 12.0);
       N.x = cos * nVec.x + sin * bVec.x;
       N.y = cos * nVec.y + sin * bVec.y;
       N.z = cos * nVec.z + sin * bVec.z;
@@ -573,7 +646,7 @@ function createCurvedTaperedBranchGeometry(
       const b = (radialSegments + 1) * (i + 1) + j;
       const c = (radialSegments + 1) * (i + 1) + (j + 1);
       const d = (radialSegments + 1) * i + (j + 1);
-      indices.push(a, b, d, b, c, d);
+      indices.push(a, d, b, b, d, c);
     }
   }
 
@@ -587,7 +660,7 @@ function createCurvedTaperedBranchGeometry(
     uvs.push(0.5, 2.6);
     const lastRing = (radialSegments + 1) * tubularSegments;
     for (let j = 0; j < radialSegments; j++) {
-      indices.push(lastRing + j, apexIdx, lastRing + j + 1);
+      indices.push(lastRing + j, lastRing + j + 1, apexIdx);
     }
   }
 
@@ -597,6 +670,108 @@ function createCurvedTaperedBranchGeometry(
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geo.setIndex(indices);
   geo.computeVertexNormals();
+  stitchTubeSeamNormals(geo, tubularSegments, radialSegments);
+  return geo;
+}
+
+/**
+ * Builds a single continuous high-resolution organic trunk with seamlessly fluted
+ * basal buttress ridges (zero flat-topped root sleeve shelves or seam creases).
+ */
+function createFlaredTreeTrunkGeometry(
+  points: THREE.Vector3[],
+  rootAngles: ReadonlyArray<number>,
+  radiusBase: number,
+  radiusTop: number,
+  tubularSegments = 26,
+  radialSegments = 30,
+): THREE.BufferGeometry {
+  const curve = new THREE.CatmullRomCurve3(points);
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+
+  const P = new THREE.Vector3();
+  const tan = new THREE.Vector3();
+  const rx = new THREE.Vector3();
+  const rz = new THREE.Vector3();
+  const N = new THREE.Vector3();
+  const v = new THREE.Vector3();
+
+  for (let i = 0; i <= tubularSegments; i++) {
+    const t = i / tubularSegments;
+    curve.getPointAt(t, P);
+    curve.getTangentAt(t, tan).normalize();
+
+    // Lock radial azimuth frame smoothly to world XZ (rx ≈ +X, rz ≈ +Z) so flutes match rootAngles cleanly
+    rx.set(1, 0, 0).addScaledVector(tan, -tan.x).normalize();
+    rz.crossVectors(rx, tan).normalize();
+
+    const coreR = THREE.MathUtils.lerp(radiusBase, radiusTop, Math.pow(t, 0.72));
+    const rootCollarWeight = Math.pow(Math.max(0, 1 - t / 0.56), 2.15);
+
+    for (let j = 0; j <= radialSegments; j++) {
+      const ang = (j / radialSegments) * Math.PI * 2;
+      const cos = Math.cos(ang);
+      const sin = Math.sin(ang);
+
+      let buttressLobe = 0;
+      for (let r = 0; r < rootAngles.length; r++) {
+        const ra = rootAngles[r] + (1 - Math.min(1, t * 2.2)) * 0.04;
+        const dAng = Math.atan2(Math.sin(ang - ra), Math.cos(ang - ra));
+        buttressLobe = Math.max(buttressLobe, Math.exp(-dAng * dAng * 7.2));
+      }
+
+      const barkFlute =
+        1.0 +
+        0.042 * Math.sin(ang * 4 + t * 5.0) +
+        0.025 * Math.cos(ang * 7 - t * 9.0);
+      const finalR =
+        coreR * barkFlute +
+        rootCollarWeight * (0.095 + 0.185 * buttressLobe);
+
+      N.x = cos * rx.x + sin * rz.x;
+      N.y = cos * rx.y + sin * rz.y;
+      N.z = cos * rx.z + sin * rz.z;
+      N.normalize();
+
+      v.copy(P).addScaledVector(N, finalR);
+      positions.push(v.x, v.y, v.z);
+      normals.push(N.x, N.y, N.z);
+      uvs.push(j / radialSegments, t * 2.8);
+    }
+  }
+
+  for (let i = 0; i < tubularSegments; i++) {
+    for (let j = 0; j < radialSegments; j++) {
+      const a = (radialSegments + 1) * i + j;
+      const b = (radialSegments + 1) * (i + 1) + j;
+      const c = (radialSegments + 1) * (i + 1) + (j + 1);
+      const d = (radialSegments + 1) * i + (j + 1);
+      indices.push(a, b, d, b, c, d);
+    }
+  }
+
+  // Smooth rounded crown dome cap at trunk apex
+  const endTan = curve.getTangentAt(1).normalize();
+  const apex = points[points.length - 1].clone().addScaledVector(endTan, radiusTop * 0.45);
+  const apexIdx = positions.length / 3;
+  positions.push(apex.x, apex.y, apex.z);
+  normals.push(endTan.x, endTan.y, endTan.z);
+  uvs.push(0.5, 2.9);
+  const lastRing = (radialSegments + 1) * tubularSegments;
+  for (let j = 0; j < radialSegments; j++) {
+    indices.push(lastRing + j, apexIdx, lastRing + j + 1);
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  stitchTubeSeamNormals(geo, tubularSegments, radialSegments);
   return geo;
 }
 
@@ -712,35 +887,40 @@ export function buildDetailedChautaraTree(
     ch.add(pebble);
   }
 
-  // 2. Anatomical Flared Roots, Gnarled Tapering Trunk & Multi-Tier Branches
+  // 2. Continuous Flared Trunk, Integrated Buttress Lobes, Snaking Roots & Multi-Tier Branches
   const barkMat = getTreeBarkMaterial(spec.species);
   const seed = Math.abs(spec.localX * 0.37 + spec.localZ * 0.71);
   const woodParts: THREE.BufferGeometry[] = [];
 
-  // 6 muscular buttress roots gripping from collar down into Chautara soil
+  const rootAngles: number[] = [];
   for (let r = 0; r < 6; r++) {
-    const ra = (r / 6) * Math.PI * 2 + seed * 0.5 + (hash2(r, 2, 19) - 0.5) * 0.28;
-    const rLen = 0.86 + hash2(r, 8, 29) * 0.24;
-    const rootPts = [
-      new THREE.Vector3(Math.cos(ra) * 0.18, 1.62, Math.sin(ra) * 0.18),
-      new THREE.Vector3(Math.cos(ra + 0.08) * 0.36, 1.18, Math.sin(ra + 0.08) * 0.36),
-      new THREE.Vector3(Math.cos(ra - 0.05) * (rLen * 0.72), 0.99, Math.sin(ra - 0.05) * (rLen * 0.72)),
-      new THREE.Vector3(Math.cos(ra + 0.06) * rLen, 0.88, Math.sin(ra + 0.06) * rLen),
-    ];
-    woodParts.push(createCurvedTaperedBranchGeometry(rootPts, 0.21, 0.06, 10, 7));
+    rootAngles.push((r / 6) * Math.PI * 2 + seed * 0.5 + (hash2(r, 2, 19) - 0.5) * 0.28);
   }
 
-  // Main gnarled organic trunk with subtle S-bend
+  // Continuous gnarled trunk sweeping smoothly down into 6 integrated fluted buttress flares (no cut collars!)
   const trunkTopY = spec.species === 'rudraksha' ? 3.45 : 3.25;
   const leanX = Math.sin(seed) * 0.18;
   const leanZ = Math.cos(seed) * 0.16;
   const trunkPts = [
-    new THREE.Vector3(0, 0.86, 0),
+    new THREE.Vector3(0, 0.80, 0),
     new THREE.Vector3(leanX * 0.35, 1.68, leanZ * 0.35),
     new THREE.Vector3(-leanX * 0.22, 2.52, leanZ * 0.55),
-    new THREE.Vector3(leanX * 0.45, trunkTopY, -leanZ * 0.25),
+    new THREE.Vector3(leanX * 0.45, trunkTopY + 0.12, -leanZ * 0.25),
   ];
-  woodParts.push(createCurvedTaperedBranchGeometry(trunkPts, 0.42, 0.24, 16, 10));
+  woodParts.push(createFlaredTreeTrunkGeometry(trunkPts, rootAngles, 0.39, 0.23, 26, 30));
+
+  // Extending ground-hugging roots emerging from strictly INSIDE the lower buttress ribs into the soil mound
+  for (let r = 0; r < rootAngles.length; r++) {
+    const ra = rootAngles[r];
+    const rLen = 0.88 + hash2(r, 8, 29) * 0.24;
+    const rootPts = [
+      new THREE.Vector3(Math.cos(ra) * 0.24, 1.18, Math.sin(ra) * 0.24),
+      new THREE.Vector3(Math.cos(ra + 0.06) * 0.46, 1.03, Math.sin(ra + 0.06) * 0.46),
+      new THREE.Vector3(Math.cos(ra - 0.05) * (rLen * 0.74), 0.94, Math.sin(ra - 0.05) * (rLen * 0.74)),
+      new THREE.Vector3(Math.cos(ra + 0.06) * rLen, 0.86, Math.sin(ra + 0.06) * rLen),
+    ];
+    woodParts.push(createCurvedTaperedBranchGeometry(rootPts, 0.125, 0.036, 14, 12, true));
+  }
 
   // Branch anchors for monkeys, forked nests, and 4-tier twig attachment samples
   const branchHangAnchors: THREE.Vector3[] = [];
@@ -769,12 +949,17 @@ export function buildDetailedChautaraTree(
 
   const sproutTertiaryAndTwigs = (
     branchCurve: THREE.CatmullRomCurve3,
+    parentRStart: number,
+    parentREnd: number,
     baseAngle: number,
     seedIdx: number,
     shootsCount: number,
   ) => {
     for (let sh = 0; sh < shootsCount; sh++) {
-      const startT = THREE.MathUtils.lerp(0.38, 0.96, sh / Math.max(1, shootsCount - 1));
+      const startT = THREE.MathUtils.lerp(0.38, 0.94, sh / Math.max(1, shootsCount - 1));
+      const parentR = THREE.MathUtils.lerp(parentRStart, parentREnd, Math.pow(startT, 0.82));
+      const terRStart = Math.min(0.036, Math.max(0.014, parentR * 0.78));
+      const terREnd = Math.min(0.011, terRStart * 0.42);
       const s0 = branchCurve.getPointAt(startT);
       const sTan = branchCurve.getTangentAt(startT).normalize();
       const sideSign = sh % 2 === 0 ? -1 : 1;
@@ -793,14 +978,16 @@ export function buildDetailedChautaraTree(
         s0.z + Math.sin(shYaw + sideSign * 0.14) * shLen,
       );
       const terPts = [s0, s1, s2];
-      woodParts.push(createCurvedTaperedBranchGeometry(terPts, 0.042, 0.013, 6, 5, true));
-      registerTwigCurve(terPts, false, 0.042, 0.013);
+      woodParts.push(createCurvedTaperedBranchGeometry(terPts, terRStart, terREnd, 6, 6, true));
+      registerTwigCurve(terPts, false, terRStart, terREnd);
 
       // Tier 4: Fine terminal woody twigs sprouting directly off the tertiary shoot
       const terCurve = new THREE.CatmullRomCurve3(terPts);
       const twigCount = 3;
       for (let tw = 0; tw < twigCount; tw++) {
-        const twT = 0.42 + (tw / (twigCount - 1)) * 0.55;
+        const twT = 0.42 + (tw / (twigCount - 1)) * 0.52;
+        const parentTerR = THREE.MathUtils.lerp(terRStart, terREnd, Math.pow(twT, 0.82));
+        const twigRStart = Math.min(0.013, Math.max(0.006, parentTerR * 0.80));
         const tOrigin = terCurve.getPointAt(twT);
         const twAngle = shYaw + (tw - 1) * (0.62 + hash2(seedIdx + sh, tw, 113) * 0.35);
         const twLen = 0.42 + hash2(seedIdx + sh, tw, 131) * 0.34;
@@ -816,8 +1003,8 @@ export function buildDetailedChautaraTree(
           tOrigin.z + Math.sin(twAngle + (tw - 1) * 0.12) * twLen,
         );
         const twigPts = [tOrigin, twMid, twEnd];
-        woodParts.push(createCurvedTaperedBranchGeometry(twigPts, 0.016, 0.0045, 5, 4, true));
-        registerTwigCurve(twigPts, true, 0.016, 0.0045);
+        woodParts.push(createCurvedTaperedBranchGeometry(twigPts, twigRStart, 0.004, 5, 5, true));
+        registerTwigCurve(twigPts, true, twigRStart, 0.004);
       }
     }
   };
@@ -850,7 +1037,9 @@ export function buildDetailedChautaraTree(
       p0.z + Math.sin(baseAngle + 0.12) * reach,
     );
     const primaryPts = [p0, p1, p2, p3];
-    woodParts.push(createCurvedTaperedBranchGeometry(primaryPts, 0.19, 0.068, 12, 7, true));
+    const primRStart = 0.175;
+    const primREnd = 0.068;
+    woodParts.push(createCurvedTaperedBranchGeometry(primaryPts, primRStart, primREnd, 14, 10, true));
 
     const primCurve = new THREE.CatmullRomCurve3(primaryPts);
 
@@ -868,7 +1057,7 @@ export function buildDetailedChautaraTree(
       const hangPts = [h0, h1, h2, h3];
       const rStartHang = 0.072;
       const rEndHang = 0.032;
-      woodParts.push(createCurvedTaperedBranchGeometry(hangPts, rStartHang, rEndHang, 12, 8, true));
+      woodParts.push(createCurvedTaperedBranchGeometry(hangPts, rStartHang, rEndHang, 14, 10, true));
 
       const hangCurve = new THREE.CatmullRomCurve3(hangPts);
       const gripT = 0.50;
@@ -906,7 +1095,7 @@ export function buildDetailedChautaraTree(
       const tipMid = tipOrigin.clone().lerp(tipEnd, 0.5);
       tipMid.y += 0.05;
       const tipTwigPts = [tipOrigin, tipMid, tipEnd];
-      woodParts.push(createCurvedTaperedBranchGeometry(tipTwigPts, 0.020, 0.006, 5, 4, true));
+      woodParts.push(createCurvedTaperedBranchGeometry(tipTwigPts, 0.020, 0.006, 5, 5, true));
       registerTwigCurve(tipTwigPts, true, 0.020, 0.006);
     } else if (branchNestAnchors.length < 2) {
       // Nestled right inside the sturdy V-fork crotch above p1 where secondary limb splits off
@@ -920,12 +1109,14 @@ export function buildDetailedChautaraTree(
       });
     }
 
-    sproutTertiaryAndTwigs(primCurve, baseAngle, b * 17 + 1, 2);
+    sproutTertiaryAndTwigs(primCurve, primRStart, primREnd, baseAngle, b * 17 + 1, 2);
 
-    // Fork 2 secondary sub-branches from each primary limb
+    // Fork 2 secondary sub-branches from each primary limb (subordinate start radius < parent bough)
     for (const forkSign of [-1, 1]) {
       const subAng = baseAngle + forkSign * (0.48 + hash2(b, forkSign + 2, 31) * 0.24);
       const subStart = forkSign < 0 ? p1 : p2;
+      const secRStart = forkSign < 0 ? 0.090 : 0.070;
+      const secREnd = 0.026;
       const subLen = 1.24 + hash2(b, forkSign + 5, 47) * 0.40;
       const subRise = 0.65 + hash2(b, forkSign + 9, 61) * 0.48;
       const sMid = new THREE.Vector3(
@@ -939,16 +1130,16 @@ export function buildDetailedChautaraTree(
         subStart.z + Math.sin(subAng + forkSign * 0.12) * subLen,
       );
       const secPts = [subStart, sMid, sEnd];
-      woodParts.push(createCurvedTaperedBranchGeometry(secPts, 0.092, 0.028, 8, 6, true));
+      woodParts.push(createCurvedTaperedBranchGeometry(secPts, secRStart, secREnd, 10, 8, true));
       const secCurve = new THREE.CatmullRomCurve3(secPts);
-      sproutTertiaryAndTwigs(secCurve, subAng, b * 31 + (forkSign + 3) * 7, 3);
+      sproutTertiaryAndTwigs(secCurve, secRStart, secREnd, subAng, b * 31 + (forkSign + 3) * 7, 3);
     }
   }
 
   // Central leader apical boughs + upper crown twigs
   for (let top = 0; top < 3; top++) {
     const ta = (top / 3) * Math.PI * 2 + 0.4 + seed;
-    const t0 = new THREE.Vector3(crownCenter.x, trunkTopY - 0.08, crownCenter.z);
+    const t0 = new THREE.Vector3(crownCenter.x, trunkTopY - 0.10, crownCenter.z);
     const t1 = new THREE.Vector3(
       t0.x + Math.cos(ta) * 0.55,
       trunkTopY + 1.25,
@@ -960,9 +1151,9 @@ export function buildDetailedChautaraTree(
       t0.z + Math.sin(ta + 0.25) * 1.15,
     );
     const topPts = [t0, t1, t2];
-    woodParts.push(createCurvedTaperedBranchGeometry(topPts, 0.145, 0.036, 10, 7, true));
+    woodParts.push(createCurvedTaperedBranchGeometry(topPts, 0.135, 0.036, 12, 8, true));
     const topCurve = new THREE.CatmullRomCurve3(topPts);
-    sproutTertiaryAndTwigs(topCurve, ta, 200 + top * 19, 3);
+    sproutTertiaryAndTwigs(topCurve, 0.135, 0.036, ta, 200 + top * 19, 3);
   }
 
   // 3. Sacred Rudraksha Sapphire Drupes or Bel Wood-Apple Fruits hung from real 3D woody pedicels

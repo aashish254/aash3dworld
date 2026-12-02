@@ -26,6 +26,7 @@ import {
   buildDetailedCourtyardMonkeys,
   updateCourtyardTreesSpatialAudio,
 } from './pashupatinathNatureCraft';
+import { buildDetailedVasukiNathPagoda } from './pashupatinathVasukiCraft';
 
 export interface PashupatinathCourtyardBuild {
   group: THREE.Group;
@@ -139,38 +140,10 @@ export function buildPashupatinathCourtyard(
   // =========================================================================
   // 4. NE 2-TIER VASUKI NATH PAGODA SHRINE (local +24, -24)
   // =========================================================================
-  const vasuki = new THREE.Group();
-  vasuki.position.set(24.0, c.courtyardY, -24.0);
-  const vPlinth = new THREE.Mesh(new THREE.BoxGeometry(10.4, 0.38, 10.4), mats.granitePlinthMat);
-  vPlinth.position.y = 0.19;
-  vPlinth.receiveShadow = true;
-  vPlinth.castShadow = true;
-  const vWalls = new THREE.Mesh(new THREE.BoxGeometry(5.6, 3.6, 5.6), mats.dachiAppaBrickMat);
-  vWalls.position.y = 2.18;
-  vWalls.castShadow = true;
-  const vWestDoor = new THREE.Mesh(new THREE.BoxGeometry(0.28, 2.35, 1.75), mats.repousseSilverMat);
-  vWestDoor.position.set(-2.82, 1.56, 0);
-  const vRoof1 = new THREE.Mesh(new THREE.ConeGeometry(5.6, 1.65, 4), mats.jhingatiTileMat);
-  vRoof1.rotation.y = Math.PI * 0.25;
-  vRoof1.position.y = 4.65;
-  vRoof1.castShadow = true;
-  const vUpper = new THREE.Mesh(new THREE.BoxGeometry(3.5, 1.9, 3.5), mats.dachiAppaBrickMat);
-  vUpper.position.y = 5.95;
-  const vRoof2 = new THREE.Mesh(new THREE.ConeGeometry(3.8, 1.45, 4), mats.gildedCopperRoofMat);
-  vRoof2.rotation.y = Math.PI * 0.25;
-  vRoof2.position.y = 7.4;
-  vRoof2.castShadow = true;
-  const vGajur = new THREE.Mesh(new THREE.ConeGeometry(0.28, 1.25, 10), mats.gildedTrimMat);
-  vGajur.position.y = 8.65;
-  // Five stone Naga serpent hoods guarding Vasuki entrance
-  for (let nh = -2; nh <= 2; nh++) {
-    const naga = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), mats.granitePlinthMat);
-    naga.scale.set(0.65, 1.45, 1.1);
-    naga.position.set(-3.1, 2.85 + (2 - Math.abs(nh)) * 0.12, nh * 0.26);
-    vasuki.add(naga);
-  }
-  vasuki.add(vPlinth, vWalls, vWestDoor, vRoof1, vUpper, vRoof2, vGajur);
-  group.add(vasuki);
+  const vasukiBuilt = buildDetailedVasukiNathPagoda(mats);
+  vasukiBuilt.group.position.set(24.0, c.courtyardY, -24.0);
+  beaconLights.push(...vasukiBuilt.beaconLights);
+  group.add(vasukiBuilt.group);
 
   // =========================================================================
   // 5. 8 DETAILED PANCHARATHA STONE SHIKHARA SHRINES (NORTH & SOUTH COLONNADES)
@@ -299,6 +272,7 @@ export function buildPashupatinathCourtyard(
     const wind = Math.max(0.3, env.windSpeed ?? 0.6);
 
     trishulBuilt.update(t, wind);
+    vasukiBuilt.update(t, wind);
     for (const ctBuilt of chautaraBuilds) {
       ctBuilt.update(t, wind);
     }

@@ -14,6 +14,7 @@ import {
   isPashupatinathWalkable,
 } from './pashupatinathData';
 import {
+  OUTER_TEMPLE_ARTIFACT_SPOTS,
   clampToWalkable,
   computeContextualWorldAction,
   getFootstepSurfaceKind,
@@ -32,12 +33,16 @@ import { buildDetailedShikharaShrine } from './pashupatinathShikhara';
 import { buildDetailedTrishulMonument } from './pashupatinathTrishul';
 import { buildDetailedGoldenNandiMonument } from './pashupatinathNandiCraft';
 import { buildPashupatinathWestGate } from './pashupatinathWestGate';
+import { buildPashupatinathBagmati } from './pashupatinathBagmati';
+import { buildPashupatinathGatesAndFence } from './pashupatinathGatesAndFence';
 import {
   buildDetailedCourtyardPigeons,
   buildDetailedGheeLampRack,
   buildDetailedGhantaPavilion,
   updateCourtyardPigeons,
 } from './pashupatinathCourtyardCraft';
+import { buildPashupatinathCourtyard } from './pashupatinathCourtyard';
+import { buildDetailedVasukiNathPagoda } from './pashupatinathVasukiCraft';
 import { triggerPigeonNesting } from './pigeonBehavior';
 import {
   buildCarvedAnkhiJhyaWindow,
@@ -2521,6 +2526,520 @@ test('Hanging monkeys cleanly grip horizontal tree branches & Ghanta beam with b
     }
   }
 });
+
+test('Chautara tree trunks flare smoothly into fluted buttress roots with continuous radii and outward-facing winding', () => {
+  const textures = {} as unknown as ProceduralTextureSet;
+  const mats = getPashupatinathMaterials(textures);
+
+  for (const spec of PASHUPATI_CHAUTARA_TREES) {
+    const built = buildDetailedChautaraTree(spec, mats);
+    let woodyMesh: THREE.Mesh | undefined;
+    built.group.traverse((obj) => {
+      if (obj instanceof THREE.Mesh && !(obj instanceof THREE.InstancedMesh)) {
+        const pos = obj.geometry.getAttribute('position');
+        if (pos && pos.count > 2000 && obj.material !== mats.dachiAppaBrickMat) {
+          woodyMesh = obj;
+        }
+      }
+    });
+    assert.ok(woodyMesh !== undefined, `Expected merged woody mesh on ${built.treeId}`);
+    const woodGeo = (woodyMesh as THREE.Mesh).geometry;
+    const pos = woodGeo.getAttribute('position');
+    const norm = woodGeo.getAttribute('normal');
+    assert.ok(pos && norm);
+
+    // 1. Verify trunk radial envelope transitions smoothly from buttress flare (y=1.20) to mid-trunk (y=2.50) with zero sudden ledge step
+    const sliceHeights = [1.20, 1.35, 1.50, 1.65, 1.80, 1.95, 2.15, 2.35, 2.50];
+    const sliceMaxR: number[] = [];
+    for (const sy of sliceHeights) {
+      let maxR = 0;
+      for (let i = 0; i < pos.count; i++) {
+        const y = pos.getY(i);
+        if (Math.abs(y - sy) <= 0.06) {
+          const r = Math.hypot(pos.getX(i), pos.getZ(i));
+          if (r > maxR) maxR = r;
+        }
+      }
+      sliceMaxR.push(maxR);
+    }
+    for (let k = 1; k < sliceMaxR.length; k++) {
+      const drop = sliceMaxR[k - 1] - sliceMaxR[k];
+      assert.ok(
+        drop >= -0.025 && drop <= 0.095,
+        `${built.treeId} non-continuous trunk profile between y=${sliceHeights[k - 1]} (${sliceMaxR[k - 1].toFixed(3)}m) and y=${sliceHeights[k]} (${sliceMaxR[k].toFixed(3)}m)`,
+      );
+    }
+
+    // 2. Verify geometric triangle winding on lower trunk barrel (1.25 <= y <= 2.45) points OUTWARD
+    const a = new THREE.Vector3();
+    const b = new THREE.Vector3();
+    const c = new THREE.Vector3();
+    const ab = new THREE.Vector3();
+    const ac = new THREE.Vector3();
+    const faceN = new THREE.Vector3();
+    let lowerTrunkTris = 0;
+    let inwardTris = 0;
+    for (let i = 0; i + 2 < pos.count; i += 3) {
+      a.fromBufferAttribute(pos, i);
+      b.fromBufferAttribute(pos, i + 1);
+      c.fromBufferAttribute(pos, i + 2);
+      const midY = (a.y + b.y + c.y) / 3;
+      const midR = Math.hypot((a.x + b.x + c.x) / 3, (a.z + b.z + c.z) / 3);
+      if (midY >= 1.25 && midY <= 2.45 && midR <= 0.72) {
+        lowerTrunkTris++;
+        ab.subVectors(b, a);
+        ac.subVectors(c, a);
+        faceN.crossVectors(ab, ac);
+        const radialDot = faceN.x * a.x + faceN.z * a.z;
+        if (radialDot <= 0) inwardTris++;
+      }
+    }
+    assert.ok(lowerTrunkTris >= 200, `Expected dense trunk triangles on ${built.treeId}, got ${lowerTrunkTris}`);
+    assert.equal(inwardTris, 0, `${built.treeId} had ${inwardTris} inward-facing trunk triangles`);
+  }
+});
+
+test('Vasuki Nath Pagoda Shrine builds a museum-grade double-tier Newari pagoda with 5-headed Naga, carved colonnade, portals, and animated Kinkini bells', () => {
+  const textures = {} as unknown as ProceduralTextureSet;
+  const mats = getPashupatinathMaterials(textures);
+  const vasuki = buildDetailedVasukiNathPagoda(mats);
+
+  assert.equal(vasuki.group.name, 'VasukiNathPagoda');
+  assert.ok(vasuki.beaconLights.length >= 2, 'Expected warm threshold and upper roof beacon lights');
+
+  vasuki.group.updateMatrixWorld(true);
+  const bbox = new THREE.Box3().setFromObject(vasuki.group);
+  const size = bbox.getSize(new THREE.Vector3());
+  assert.ok(size.x >= 10.6 && size.z >= 10.6, `Expected full ~10.88m roof overhang, got ${size.x.toFixed(2)}x${size.z.toFixed(2)}`);
+  assert.ok(size.y >= 10.5 && size.y <= 12.2, `Expected authentic double-tier Gajur summit height ~11.1m, got ${size.y.toFixed(2)}`);
+
+  const naga = vasuki.group.getObjectByName('VasukiFiveHeadedNagaSculpture');
+  assert.ok(naga, 'Expected sculpted 5-headed Vasuki Naga sculpture above West portal');
+  const nagaBbox = new THREE.Box3().setFromObject(naga);
+  const nagaSize = nagaBbox.getSize(new THREE.Vector3());
+  assert.ok(nagaSize.z >= 1.15 && nagaSize.y >= 0.72, `Expected broad 5-hood span, got ${nagaSize.x.toFixed(2)}x${nagaSize.y.toFixed(2)}x${nagaSize.z.toFixed(2)}`);
+
+  const westPortal = vasuki.group.getObjectByName('VasukiWestPortal');
+  assert.ok(westPortal, 'Expected 3D recessed repousse silver West portal');
+
+  let verandaCols = 0;
+  let dvarapalas = 0;
+  let ankhiWindows = 0;
+  let gwakhapNiches = 0;
+  let meshCount = 0;
+  let kinkiniInst: THREE.InstancedMesh | null = null;
+
+  vasuki.group.traverse((obj) => {
+    if (obj.name === 'VasukiVerandaColumn') verandaCols++;
+    if (obj.name === 'PashupatiDvarapala') dvarapalas++;
+    if (obj.name === 'PashupatiAnkhiJhyaWindow') ankhiWindows++;
+    if (obj.name === 'PashupatiGwakhapDiyoNiche') gwakhapNiches++;
+    if (obj.name === 'VasukiKinkiniBells' && obj instanceof THREE.InstancedMesh) {
+      kinkiniInst = obj;
+    }
+    if (obj instanceof THREE.Mesh) {
+      meshCount++;
+      const pos = obj.geometry.getAttribute('position');
+      assert.ok(pos && pos.count > 0, `Mesh ${obj.name || '(unnamed)'} has empty position buffer`);
+      for (let i = 0; i < pos.count; i++) {
+        assert.ok(
+          Number.isFinite(pos.getX(i)) && Number.isFinite(pos.getY(i)) && Number.isFinite(pos.getZ(i)),
+          'Vasuki mesh vertex coordinate must be finite',
+        );
+      }
+      const norm = obj.geometry.getAttribute('normal');
+      if (norm) {
+        for (let i = 0; i < norm.count; i++) {
+          assert.ok(
+            Number.isFinite(norm.getX(i)) && Number.isFinite(norm.getY(i)) && Number.isFinite(norm.getZ(i)),
+            'Vasuki mesh normal coordinate must be finite',
+          );
+        }
+      }
+    }
+  });
+
+  assert.equal(verandaCols, 12, 'Expected 12-column carved Sal-wood veranda colonnade');
+  assert.equal(dvarapalas, 2, 'Expected twin Dvarapala guardians flanking West portal');
+  assert.equal(ankhiWindows, 3, 'Expected AnkhiJhya carved lattice windows on N/E/S sanctum facades');
+  assert.equal(gwakhapNiches, 6, 'Expected twin Gwakhap oil-lamp niches on N/E/S sanctum facades');
+  assert.ok(meshCount >= 250, `Expected high-detail multi-component construction, got ${meshCount} meshes`);
+  assert.ok(kinkiniInst !== null, 'Expected instanced Kinkini wind-bells');
+  assert.equal((kinkiniInst as THREE.InstancedMesh).count, 64);
+  assert.equal((kinkiniInst as THREE.InstancedMesh).userData.noMerge, true);
+
+  // Verify wind-bell animation updates instance matrices cleanly without throwing
+  const beforeMat = new THREE.Matrix4();
+  const afterMat = new THREE.Matrix4();
+  (kinkiniInst as THREE.InstancedMesh).getMatrixAt(0, beforeMat);
+  vasuki.update(1.37, 1.1);
+  (kinkiniInst as THREE.InstancedMesh).getMatrixAt(0, afterMat);
+  assert.ok(!beforeMat.equals(afterMat), 'Expected Kinkini bell matrix to sway when update() runs');
+
+  const sanitizeReport = sanitizeSceneGeometry(vasuki.group);
+  assert.ok(sanitizeReport.scannedMeshes >= 250);
+
+  // Verify courtyard integration preserves animated Vasuki Kinkini bells & builds BVH cleanly
+  const courtyard = buildPashupatinathCourtyard(mats);
+  const courtyardKinkini = courtyard.group.getObjectByName('VasukiKinkiniBells');
+  assert.ok(courtyardKinkini instanceof THREE.InstancedMesh, 'Expected merged courtyard to retain VasukiKinkiniBells');
+  const bvhWorld = new StaticPhysicsWorld();
+  bvhWorld.buildFromScene(courtyard.group);
+  const bvhStats = bvhWorld.getStats();
+  assert.ok(bvhStats.wallTriangles > 0 && bvhStats.floorTriangles > 0, 'Expected courtyard BVH physics world to index Vasuki floor and wall triangles');
+});
+
+test('Twin incense cauldrons and lotus Urli offering bowl sit inside Pashupatinath Courtyard in open ritual spaces with full clearance', () => {
+  const c = PASHUPATI_COMPLEX;
+  const inPashupatiBowlsAndCensers = OUTER_TEMPLE_ARTIFACT_SPOTS.filter(
+    (s) =>
+      (s.kind === 'incense-stand' || s.kind === 'offering-bowl') &&
+      s.z >= c.minZ &&
+      s.z <= c.maxZ &&
+      s.x >= c.minX &&
+      s.x <= c.maxX,
+  );
+  assert.equal(inPashupatiBowlsAndCensers.length, 3, 'Expected both incense cauldrons and the Urli offering bowl inside Pashupatinath');
+  assert.equal(
+    inPashupatiBowlsAndCensers.filter((s) => s.kind === 'incense-stand').length,
+    2,
+    'Expected 2 bronze incense cauldrons inside Pashupatinath courtyard',
+  );
+  assert.equal(
+    inPashupatiBowlsAndCensers.filter((s) => s.kind === 'offering-bowl').length,
+    1,
+    'Expected 1 lotus-flame Urli offering bowl inside Pashupatinath courtyard',
+  );
+
+  // Confirm none are orphaned outside Paschim Dwar on the West approach apron
+  const outsideWestPashupati = OUTER_TEMPLE_ARTIFACT_SPOTS.filter(
+    (s) =>
+      (s.kind === 'incense-stand' || s.kind === 'offering-bowl') &&
+      s.x < c.minX &&
+      s.x > -120 &&
+      s.z >= c.minZ &&
+      s.z <= c.maxZ,
+  );
+  assert.equal(outsideWestPashupati.length, 0, 'Expected incense stands and Urli bowl moved inside Paschim Dwar');
+
+  for (const spot of inPashupatiBowlsAndCensers) {
+    // Cleanly inside perimeter walls on open flat flagstones
+    assert.ok(spot.x >= c.minX + 6 && spot.x <= c.maxX - 4, `Artifact ${spot.kind} too close to east/west fence: x=${spot.x}`);
+    assert.ok(Math.abs(getSurfaceHeightAt(spot.x, spot.z) - c.courtyardY) < 0.01, `Expected flush courtyard Y at (${spot.x}, ${spot.z})`);
+    assert.equal(isWalkablePosition(spot.x, spot.z), false, `Artifact footprint at (${spot.x}, ${spot.z}) blocks walking`);
+    // Verify generous 2m open walkable space in all 4 cardinal directions around each prop
+    for (const [dx, dz] of [
+      [2.0, 0],
+      [-2.0, 0],
+      [0, 2.0],
+      [0, -2.0],
+    ]) {
+      assert.equal(
+        isWalkablePosition(spot.x + dx, spot.z + dz),
+        true,
+        `Expected open walkable courtyard clearance around ${spot.kind} at (${spot.x + dx}, ${spot.z + dz})`,
+      );
+    }
+  }
+});
+
+test('Pagoda roofs, soffits, clerestory attics, sloped Dhalin rafters, and corner Kinkini bells are fully sealed with zero floating gaps', () => {
+  const textures = {} as unknown as ProceduralTextureSet;
+  const mats = getPashupatinathMaterials(textures);
+
+  const avgNormalY = (geo: THREE.BufferGeometry): number => {
+    const norm = geo.getAttribute('normal');
+    if (!norm || norm.count === 0) return 0;
+    let sumY = 0;
+    for (let i = 0; i < norm.count; i++) sumY += norm.getY(i);
+    return sumY / norm.count;
+  };
+
+  // 1. Vasuki Nath Pagoda: sealed downward soffits, continuous sloped rafters, zero-gap attic, and corner-lifting Kinkini bells
+  const vasuki = buildDetailedVasukiNathPagoda(mats);
+  vasuki.group.updateMatrixWorld(true);
+  const vasukiKinkini = vasuki.group.getObjectByName('VasukiKinkiniBells') as THREE.InstancedMesh;
+  assert.ok(vasukiKinkini instanceof THREE.InstancedMesh && vasukiKinkini.count === 64);
+
+  const vBellDummy = new THREE.Matrix4();
+  const vBellPos = new THREE.Vector3();
+  const vLowerY: number[] = [];
+  const vUpperY: number[] = [];
+  for (let i = 0; i < vasukiKinkini.count; i++) {
+    vasukiKinkini.getMatrixAt(i, vBellDummy);
+    vBellPos.setFromMatrixPosition(vBellDummy);
+    if (i < 40) vLowerY.push(vBellPos.y);
+    else vUpperY.push(vBellPos.y);
+  }
+  const vLowerLift = Math.max(...vLowerY) - Math.min(...vLowerY);
+  const vUpperLift = Math.max(...vUpperY) - Math.min(...vUpperY);
+  assert.ok(vLowerLift >= 0.25, `Expected Vasuki lower Kinkini bells to track corner uplift (>=0.25m), got ${vLowerLift.toFixed(3)}m`);
+  assert.ok(vUpperLift >= 0.16, `Expected Vasuki upper Kinkini bells to track corner uplift (>=0.16m), got ${vUpperLift.toFixed(3)}m`);
+
+  let vasukiDownwardWoodSoffits = 0;
+  let vasukiAtticSpanCovered = false;
+  vasuki.group.traverse((obj) => {
+    if (obj instanceof THREE.Mesh) {
+      if (obj.material === mats.carvedSalWoodMat && obj.geometry.getAttribute('position')?.count >= 400 && avgNormalY(obj.geometry) < -0.25) {
+        vasukiDownwardWoodSoffits++;
+      }
+      if (obj.geometry instanceof THREE.BoxGeometry) {
+        const box = new THREE.Box3().setFromObject(obj);
+        if (box.min.y <= 7.15 && box.max.y >= 7.85 && box.getSize(new THREE.Vector3()).x >= 3.2) {
+          vasukiAtticSpanCovered = true;
+        }
+      }
+    }
+  });
+  assert.ok(vasukiDownwardWoodSoffits >= 2, `Expected both Vasuki tiers to carry downward-facing timber soffits, got ${vasukiDownwardWoodSoffits}`);
+  assert.ok(vasukiAtticSpanCovered, 'Expected Vasuki upper clerestory attic masonry collar sealing uCore up to upper roof peak');
+
+  // 2. Ghanta Pavilion: enclosed upper Harmika attic, upper Tundal struts, continuous rafters, downward soffits, and curved corner bells
+  const ghanta = buildDetailedGhantaPavilion(mats);
+  ghanta.group.updateMatrixWorld(true);
+  const ghantaInst = ghanta.group.children.find((c) => c instanceof THREE.InstancedMesh) as THREE.InstancedMesh | undefined;
+  assert.ok(ghantaInst && ghantaInst.count === 24);
+  const gBellY: number[] = [];
+  for (let i = 0; i < ghantaInst.count; i++) {
+    ghantaInst.getMatrixAt(i, vBellDummy);
+    gBellY.push(vBellPos.setFromMatrixPosition(vBellDummy).y);
+  }
+  const gBellLift = Math.max(...gBellY) - Math.min(...gBellY);
+  assert.ok(gBellLift >= 0.07, `Expected Ghanta Kinkini bells to follow corner flare (>=0.07m), got ${gBellLift.toFixed(3)}m`);
+
+  let ghantaUpperAtticSealed = false;
+  let ghantaDownwardSoffits = 0;
+  ghanta.group.traverse((obj) => {
+    if (obj instanceof THREE.Mesh) {
+      if (obj.material === mats.carvedSalWoodMat && obj.geometry.getAttribute('position')?.count >= 300 && avgNormalY(obj.geometry) < -0.25) {
+        ghantaDownwardSoffits++;
+      }
+      if (obj.geometry instanceof THREE.BoxGeometry) {
+        const box = new THREE.Box3().setFromObject(obj);
+        if (box.min.y <= 5.75 && box.max.y >= 6.12 && box.getSize(new THREE.Vector3()).x >= 1.5) {
+          ghantaUpperAtticSealed = true;
+        }
+      }
+    }
+  });
+  assert.ok(ghantaDownwardSoffits >= 2, `Expected Ghanta lower and upper roofs to have downward-facing timber soffits, got ${ghantaDownwardSoffits}`);
+  assert.ok(ghantaUpperAtticSealed, 'Expected enclosed Harmika upper clerestory brick attic on Ghanta Pavilion');
+
+  // 3. Pashupatinath Main Pagoda: curved corner Kinkini bells + downward soffits + sealed upper & lower attics
+  const templeUnmerged = buildPashupatinathMainPagoda(mats, { skipMerge: true });
+  templeUnmerged.group.updateMatrixWorld(true);
+  const mainKinkini = templeUnmerged.group.getObjectByName('PashupatiKinkiniBells') as THREE.InstancedMesh;
+  assert.ok(mainKinkini instanceof THREE.InstancedMesh && mainKinkini.count === 88);
+  const mLowerY: number[] = [];
+  const mUpperY: number[] = [];
+  for (let i = 0; i < mainKinkini.count; i++) {
+    mainKinkini.getMatrixAt(i, vBellDummy);
+    vBellPos.setFromMatrixPosition(vBellDummy);
+    if (i < 56) mLowerY.push(vBellPos.y);
+    else mUpperY.push(vBellPos.y);
+  }
+  const mLowerLift = Math.max(...mLowerY) - Math.min(...mLowerY);
+  const mUpperLift = Math.max(...mUpperY) - Math.min(...mUpperY);
+  assert.ok(mLowerLift >= 0.35, `Expected Main Pagoda lower bells to follow corner uplift (>=0.35m), got ${mLowerLift.toFixed(3)}m`);
+  assert.ok(mUpperLift >= 0.22, `Expected Main Pagoda upper bells to follow corner uplift (>=0.22m), got ${mUpperLift.toFixed(3)}m`);
+
+  let mainDownwardSoffits = 0;
+  let mainLowerAtticSealed = false;
+  let mainUpperAtticSealed = false;
+  templeUnmerged.group.traverse((obj) => {
+    if (obj instanceof THREE.Mesh) {
+      if (obj.material === mats.carvedSalWoodMat && obj.geometry.getAttribute('position')?.count >= 400 && avgNormalY(obj.geometry) < -0.25) {
+        mainDownwardSoffits++;
+      }
+      if (obj.geometry instanceof THREE.BoxGeometry) {
+        const box = new THREE.Box3().setFromObject(obj);
+        if (box.min.y <= 9.5 && box.max.y >= 11.3 && box.getSize(new THREE.Vector3()).x >= 14.5) {
+          mainLowerAtticSealed = true;
+        }
+        if (box.min.y <= 16.8 && box.max.y >= 18.0 && box.getSize(new THREE.Vector3()).x >= 9.5) {
+          mainUpperAtticSealed = true;
+        }
+      }
+    }
+  });
+  assert.ok(mainDownwardSoffits >= 2, `Expected Main Pagoda lower & upper downward soffits, got ${mainDownwardSoffits}`);
+  assert.ok(mainLowerAtticSealed, 'Expected enclosed lower sanctum attic masonry collar on Main Pagoda');
+  assert.ok(mainUpperAtticSealed, 'Expected enclosed upper clerestory attic masonry collar on Main Pagoda');
+
+  // 4. Paschim Dwar West Gate: main and cupola timber soffits face downward (-Y) for single-sided gateDarkWoodMat
+  const westGate = buildPashupatinathWestGate(mats);
+  let westGateDownwardSoffits = 0;
+  westGate.group.traverse((obj) => {
+    if (obj instanceof THREE.Mesh && obj.material === mats.gateDarkWoodMat) {
+      const pos = obj.geometry.getAttribute('position');
+      if (pos && pos.count >= 30 && obj.geometry.getIndex() && avgNormalY(obj.geometry) < -0.5) {
+        westGateDownwardSoffits++;
+      }
+    }
+  });
+  assert.ok(westGateDownwardSoffits >= 2, `Expected Paschim Dwar main & cupola soffits to face downward (-Y), got ${westGateDownwardSoffits}`);
+
+  // 5. Dhunge Dhara: eave bells along curved roof corners rise smoothly above center eave bells
+  const dhara = buildDetailedDhungeDhara(mats);
+  const dharaBellY: number[] = [];
+  dhara.group.traverse((obj) => {
+    if (obj instanceof THREE.Mesh && obj.geometry instanceof THREE.LatheGeometry && obj.position.y > 1.8) {
+      dharaBellY.push(obj.position.y);
+    }
+  });
+  if (dharaBellY.length >= 4) {
+    assert.ok(
+      Math.max(...dharaBellY) - Math.min(...dharaBellY) >= 0.08,
+      'Expected Dhunge Dhara corner eave bells to rise cleanly with upturned corner flare',
+    );
+  }
+});
+
+test('Paschim Dwar passageway walls have zero coplanar Z-fighting, watertight column bases, and Bagmati Pati/mini-shrines are fully sealed and detailed', () => {
+  const textures = {} as unknown as ProceduralTextureSet;
+  const mats = getPashupatinathMaterials(textures);
+
+  // 1. Stucco, white plaster, and sandstone coping materials carry seamless canvas textures + normal maps
+  assert.ok(mats.gateStuccoMat.map instanceof THREE.CanvasTexture, 'Expected gateStuccoMat albedo map');
+  assert.ok(mats.gateStuccoMat.normalMap instanceof THREE.CanvasTexture, 'Expected gateStuccoMat normal map');
+  assert.ok(mats.whitePlasterMat.map instanceof THREE.CanvasTexture, 'Expected whitePlasterMat albedo map');
+  assert.ok(mats.whitePlasterMat.normalMap instanceof THREE.CanvasTexture, 'Expected whitePlasterMat normal map');
+  assert.ok(mats.sandstoneCopingMat.map instanceof THREE.CanvasTexture, 'Expected sandstoneCopingMat albedo map');
+
+  // 2. Paschim Dwar: verify column bases use continuous LatheGeometry (y=0.375..0.628 overlapping plinth2 & shaft) and zero coplanar BoxGeometry overlaps on passageway wall planes
+  const westGate = buildPashupatinathWestGate(mats);
+  westGate.group.updateMatrixWorld(true);
+
+  let latheColumnBases = 0;
+  let brickDadoPanels = 0;
+  let brassSconceCups = 0;
+  const groundBoxes: THREE.Box3[] = [];
+  westGate.group.traverse((obj) => {
+    if (!(obj instanceof THREE.Mesh)) return;
+    if (obj.geometry instanceof THREE.LatheGeometry && obj.material === mats.gateCapitalStoneMat) {
+      const bb = new THREE.Box3().setFromObject(obj);
+      if (bb.min.y >= 0.36 && bb.min.y <= 0.39 && bb.max.y >= 0.61 && bb.max.y <= 0.65) {
+        latheColumnBases++;
+      }
+    }
+    if (obj.material === mats.dachiAppaBrickMat && obj.position.y < 1.2 && Math.abs(obj.position.z) < 2.05) {
+      brickDadoPanels++;
+    }
+    if (
+      obj.parent === westGate.group &&
+      obj.geometry instanceof THREE.CylinderGeometry &&
+      obj.material === mats.gildedTrimMat &&
+      Math.abs(obj.position.y - 2.08) < 0.05 &&
+      Math.abs(Math.abs(obj.position.z) - 1.89) < 0.05
+    ) {
+      brassSconceCups++;
+    }
+    if (obj.geometry instanceof THREE.BoxGeometry) {
+      const box = new THREE.Box3().setFromObject(obj);
+      if (box.min.y < 5.3) groundBoxes.push(box);
+    }
+  });
+  assert.equal(latheColumnBases, 8, 'Expected all 8 Paschim Dwar basalt columns to have watertight LatheGeometry stone bases');
+  assert.equal(brickDadoPanels, 6, 'Expected 3 recessed Dachi Appa dado panels per inner passageway wall');
+  assert.equal(brassSconceCups, 4, 'Expected 2 Deepa brass oil-lamp sconces per inner passageway wall');
+
+  // Assert no two distinct ground-tier BoxGeometries share a coplanar Z=±2.02 or X=±1.825 face with intersecting 2D overlap
+  const eps = 1e-4;
+  for (let i = 0; i < groundBoxes.length; i++) {
+    for (let j = i + 1; j < groundBoxes.length; j++) {
+      const a = groundBoxes[i];
+      const b = groundBoxes[j];
+      const ox = Math.min(a.max.x, b.max.x) - Math.max(a.min.x, b.min.x);
+      const oy = Math.min(a.max.y, b.max.y) - Math.max(a.min.y, b.min.y);
+      const oz = Math.min(a.max.z, b.max.z) - Math.max(a.min.z, b.min.z);
+      if (ox > 0.01 && oy > 0.01) {
+        assert.ok(
+          Math.abs(a.min.z - b.min.z) > eps &&
+            Math.abs(a.max.z - b.max.z) > eps &&
+            Math.abs(a.min.z - b.max.z) > eps &&
+            Math.abs(a.max.z - b.min.z) > eps,
+          `Detected coplanar Z-face overlap between boxes [${a.min.toArray()}] and [${b.min.toArray()}]`,
+        );
+      }
+      if (oz > 0.01 && oy > 0.01) {
+        assert.ok(
+          Math.abs(a.min.x - b.min.x) > eps &&
+            Math.abs(a.max.x - b.max.x) > eps &&
+            Math.abs(a.min.x - b.max.x) > eps &&
+            Math.abs(a.max.x - b.min.x) > eps,
+          `Detected coplanar X-face overlap between boxes [${a.min.toArray()}] and [${b.min.toArray()}]`,
+        );
+      }
+    }
+  }
+
+  // 3. Bagmati Precinct: Pati sealed walls/gables reach roof, wooden soffit & rafters present, and riverside mini-shrines are removed
+  const bagmati = buildPashupatinathBagmati(mats);
+  bagmati.group.updateMatrixWorld(true);
+
+  let whitePlasterPeakY = 0;
+  let jhingatiMinY = Infinity;
+  let carvedWoodCount = 0;
+  let sandstoneMaxY = 0;
+  bagmati.group.traverse((obj) => {
+    if (!(obj instanceof THREE.Mesh)) return;
+    const bb = new THREE.Box3().setFromObject(obj);
+    if (obj.material === mats.whitePlasterMat) {
+      whitePlasterPeakY = Math.max(whitePlasterPeakY, bb.max.y);
+    }
+    if (obj.material === mats.jhingatiTileMat) {
+      jhingatiMinY = Math.min(jhingatiMinY, bb.min.y);
+    }
+    if (obj.material === mats.carvedSalWoodMat) {
+      carvedWoodCount++;
+    }
+    if (obj.material === mats.sandstoneCopingMat) {
+      sandstoneMaxY = Math.max(sandstoneMaxY, bb.max.y);
+    }
+  });
+  assert.ok(
+    whitePlasterPeakY >= PASHUPATI_COMPLEX.courtyardY + 4.7,
+    `Expected sealed Bagmati Pati back & gable walls to reach roof soffit (~4.8m above courtyard), got ${(whitePlasterPeakY - PASHUPATI_COMPLEX.courtyardY).toFixed(2)}m`,
+  );
+  assert.ok(carvedWoodCount >= 1, 'Expected carved Sal-wood colonnade pillars, rafters, soffits, and Ankhi-Jhya windows on Bagmati Pati');
+  assert.ok(
+    sandstoneMaxY < PASHUPATI_COMPLEX.courtyardY + 1.6,
+    `Expected riverside mini-shrines removed (sandstone parapet caps stay below +1.6m), got ${(sandstoneMaxY - PASHUPATI_COMPLEX.courtyardY).toFixed(2)}m`,
+  );
+  assert.ok(jhingatiMinY > PASHUPATI_COMPLEX.courtyardY + 3.0, 'Expected Jhingati tile roofs elevated cleanly over Pati colonnades');
+
+  // Verify former riverside mini-shrine locations (world X = 24.75, Z = centerZ ± 21 / ± 46) are open & walkable
+  for (const gz of [-46.0, -21.0, 21.0, 46.0]) {
+    assert.equal(
+      isWalkablePosition(PASHUPATI_COMPLEX.ghatTopX - 1.25, PASHUPATI_COMPLEX.centerZ + gz),
+      true,
+      `Expected former riverside mini-shrine location at gz=${gz} to be open and walkable`,
+    );
+  }
+
+  // 4. Perimeter Corners: verify the 4 overhanging corner pavilions at (±54, ±62) are completely removed
+  const gatesAndFence = buildPashupatinathGatesAndFence(mats);
+  gatesAndFence.group.updateMatrixWorld(true);
+  let cornerPavilionWoodVertices = 0;
+  gatesAndFence.group.traverse((obj) => {
+    if (obj instanceof THREE.Mesh && obj.material === mats.carvedSalWoodMat) {
+      const pos = obj.geometry.getAttribute('position');
+      if (!pos) return;
+      const v = new THREE.Vector3();
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i).applyMatrix4(obj.matrixWorld);
+        if (Math.abs(Math.abs(v.x) - 54.0) < 3.0 && Math.abs(Math.abs(v.z) - 62.0) < 3.0) {
+          cornerPavilionWoodVertices++;
+        }
+      }
+    }
+  });
+  assert.equal(cornerPavilionWoodVertices, 0, 'Expected all 4 perimeter corner pavilions removed cleanly');
+});
+
+
+
+
 
 
 
