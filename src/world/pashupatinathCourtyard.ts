@@ -9,6 +9,7 @@ import {
   PASHUPATI_SHIKHARA_POSITIONS,
 } from './pashupatinathData';
 import { PashupatinathPbrMaterials } from './pashupatinathTextures';
+import { createUvScaledBox } from './pashupatinathFenceCraft';
 import { buildDetailedBrassDeepstambha } from './pashupatinathDeepstambha';
 import { buildDetailedDhungeDhara } from './pashupatinathDhungeDhara';
 import { buildDetailedShikharaShrine } from './pashupatinathShikhara';
@@ -91,17 +92,18 @@ export function buildPashupatinathCourtyard(
   }
 
   // Western ceremonial granite-and-crimson ritual runner from Paschim Dwar to Main Pagoda stairs
+  // UV-scaled and offset on X, Y, and Z so borders and pavers seat flush with zero coplanar Z-fighting
   const axialBorder = new THREE.Mesh(
-    new THREE.BoxGeometry(40.0, 0.04, 5.4),
+    createUvScaledBox(42.7, 0.014, 5.2, 1.8, 1.8),
     mats.granitePlinthMat,
   );
-  axialBorder.position.set(-34.0, c.courtyardY + 0.015, 0);
+  axialBorder.position.set(-34.45, c.courtyardY + 0.005, 0);
   axialBorder.receiveShadow = true;
   const axialCarpet = new THREE.Mesh(
-    new THREE.BoxGeometry(40.0, 0.05, 4.1),
+    createUvScaledBox(42.1, 0.012, 4.0, 2.4, 2.4),
     mats.dachiAppaBrickMat,
   );
-  axialCarpet.position.set(-34.0, c.courtyardY + 0.025, 0);
+  axialCarpet.position.set(-34.45, c.courtyardY + 0.016, 0);
   axialCarpet.receiveShadow = true;
   group.add(axialBorder, axialCarpet);
 

@@ -7,6 +7,7 @@ import { PUMDIKOT_COMPLEX, getPumdikot108LingamPlacements } from './pumdikotData
 import { PumdikotPbrMaterials, getPumdikotMaterials } from './pumdikotTextures';
 import { buildPumdikotShivaSculpt } from './pumdikotShivaSculpt';
 import { buildDetailedPumdikotFence } from './pumdikotFenceCraft';
+import { buildDetailedPumdikotEntranceGate } from './pumdikotGateCraft';
 import {
   createCornerKinkiniBellGeo,
   createPillarKalashGajurGeo,
@@ -359,145 +360,19 @@ export function createPumdikotComplex(
   const templeBells: THREE.Group[] = [];
 
   // =========================================================================
-  // 1. OUTER 96m x 120m ULTRA-DETAILED PERIMETER FENCE & CRIMSON ENTRANCE GATE
+  // 1. OUTER 96m x 120m ULTRA-DETAILED PERIMETER FENCE & GRAND TEMPLE GATEWAY
   // =========================================================================
   const fenceGroup = buildDetailedPumdikotFence(c.halfX, c.halfZ, c.southGateOpenHalfX, mats);
-  const gateGajurGeo = createPillarKalashGajurGeo();
-
-  // Grand Crimson-Painted Wrought-Iron Double Entrance Gate + Ornate Gate Piers + Heritage Signboard
-  const gateGroup = new THREE.Group();
-  gateGroup.position.set(0, 0, c.southGateLocalZ);
-  for (const sx of [-1, 1]) {
-    const px = sx * (c.southGateOpenHalfX + 0.58);
-    const pierPlinth = new THREE.Mesh(
-      new THREE.BoxGeometry(1.36, 0.34, 1.36),
-      mats.blackBasaltMat,
-    );
-    pierPlinth.position.set(px, 0.17, 0);
-    pierPlinth.receiveShadow = true;
-    const pier = new THREE.Mesh(
-      new THREE.BoxGeometry(1.18, 4.65, 1.18),
-      mats.dachiAppaBrickMat,
-    );
-    pier.position.set(px, 2.32, 0);
-    pier.castShadow = true;
-    const pierCollar = new THREE.Mesh(
-      new THREE.BoxGeometry(1.28, 0.14, 1.28),
-      mats.graniteCurbMat,
-    );
-    pierCollar.position.set(px, 0.40, 0);
-    const pierNeck = new THREE.Mesh(
-      new THREE.BoxGeometry(1.30, 0.16, 1.30),
-      mats.carvedTimberMat,
-    );
-    pierNeck.position.set(px, 4.54, 0);
-    const pierCap = new THREE.Mesh(
-      new THREE.BoxGeometry(1.38, 0.24, 1.38),
-      mats.whitePlasterMat,
-    );
-    pierCap.position.set(px, 4.72, 0);
-    const pierRoof = new THREE.Mesh(
-      createSquareConcavePagodaCapGeo(0.84, 0.16, 0.46, 0.08, 8),
-      mats.copperMat,
-    );
-    pierRoof.position.set(px, 4.84, 0);
-    const pierFinial = new THREE.Mesh(gateGajurGeo, mats.goldMat);
-    pierFinial.scale.setScalar(1.85);
-    pierFinial.position.set(px, 5.29, 0);
-
-    const sideShoulderWall = new THREE.Mesh(
-      new THREE.BoxGeometry(0.18, 2.46, 1.06),
-      mats.dachiAppaBrickMat,
-    );
-    sideShoulderWall.position.set(px + sx * 0.61, 1.23, 0);
-    sideShoulderWall.castShadow = true;
-    sideShoulderWall.receiveShadow = true;
-    const sideShoulderPlinth = new THREE.Mesh(
-      new THREE.BoxGeometry(0.18, 0.32, 1.24),
-      mats.blackBasaltMat,
-    );
-    sideShoulderPlinth.position.set(px + sx * 0.61, 0.16, 0);
-
-    gateGroup.add(
-      pierPlinth,
-      pierCollar,
-      pierNeck,
-      pierRoof,
-      sideShoulderWall,
-      sideShoulderPlinth,
-    );
-
-    // Open Crimson-Painted Wrought-Iron Gate Leaf swung inward (~72 deg)
-    const leafPivot = new THREE.Group();
-    leafPivot.position.set(sx * c.southGateOpenHalfX, 0.28, -0.1);
-    leafPivot.rotation.y = sx * 1.24;
-    const leafWidth = 2.95;
-    const bottomFrame = new THREE.Mesh(
-      new THREE.BoxGeometry(leafWidth, 0.14, 0.1),
-      mats.crimsonGateMat,
-    );
-    bottomFrame.position.set(-sx * leafWidth * 0.5, 0.22, 0);
-    const topFrame = new THREE.Mesh(
-      new THREE.BoxGeometry(leafWidth, 0.14, 0.1),
-      mats.crimsonGateMat,
-    );
-    topFrame.position.set(-sx * leafWidth * 0.5, 2.55, 0);
-    for (let k = 0; k <= 8; k++) {
-      const bar = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.032, 0.032, 2.48, 6),
-        mats.crimsonGateMat,
-      );
-      bar.position.set(-sx * (0.16 + (k / 8) * (leafWidth - 0.32)), 1.4, 0);
-      const spear = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.22, 6), mats.goldMat);
-      spear.position.set(bar.position.x, 2.75, 0);
-      leafPivot.add(bar, spear);
-    }
-    const leafCrest = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.045, 6, 16), mats.goldMat);
-    leafCrest.position.set(-sx * leafWidth * 0.5, 1.42, 0);
-    leafPivot.add(bottomFrame, topFrame, leafCrest);
-    leafPivot.userData.nonCollidable = true;
-
-    gateGroup.add(pier, pierCap, pierFinial, leafPivot);
-
-    const gateLamp = new THREE.PointLight(0xffb44c, 1.9, 18, 1.5);
-    gateLamp.position.set(sx * (c.southGateOpenHalfX + 0.58), 4.2, 1.1);
-    gateLamp.userData.intensityScale = 1.45;
-    gateGroup.add(gateLamp);
-    beaconLights.push(gateLamp);
-  }
-
-  // Overhead Heritage Signboard Arch spanning across the Crimson Gate Piers
-  const lintelBeam = new THREE.Mesh(
-    new THREE.BoxGeometry((c.southGateOpenHalfX + 0.9) * 2, 0.42, 0.72),
-    mats.crimsonGateMat,
+  const gateGroup = buildDetailedPumdikotEntranceGate(
+    mats,
+    {
+      southGateLocalZ: c.southGateLocalZ,
+      southGateOpenHalfX: c.southGateOpenHalfX,
+    },
+    beaconLights,
+    animatedNodes,
   );
-  lintelBeam.position.set(0, 4.78, 0);
-  lintelBeam.userData.nonCollidable = true;
-  const signBoardBacking = new THREE.Mesh(
-    new THREE.BoxGeometry(6.6, 2.08, 0.24),
-    mats.crimsonGateMat,
-  );
-  signBoardBacking.position.set(0, 5.85, 0);
-  signBoardBacking.userData.nonCollidable = true;
-  const signFront = new THREE.Mesh(new THREE.PlaneGeometry(6.3, 1.88), mats.signboardMat);
-  signFront.position.set(0, 5.85, 0.14);
-  signFront.userData.nonCollidable = true;
-  const signBack = new THREE.Mesh(new THREE.PlaneGeometry(6.3, 1.88), mats.signboardMat);
-  signBack.rotation.y = Math.PI;
-  signBack.position.set(0, 5.85, -0.14);
-  signBack.userData.nonCollidable = true;
-  gateGroup.add(lintelBeam, signBoardBacking, signFront, signBack);
-
-  // Smooth South Approach Stone Apron outside gate (lz in [60 .. 65.5])
-  const gateApron = new THREE.Mesh(
-    new THREE.BoxGeometry(9.8, 0.28, 5.6),
-    mats.graniteCurbMat,
-  );
-  gateApron.position.set(0, 0.12, c.southGateLocalZ + 2.75);
-  gateApron.rotation.x = 0.048;
-  gateApron.receiveShadow = true;
-  gateApron.userData.nonCollidable = true;
-  fenceGroup.add(gateGroup, gateApron);
+  fenceGroup.add(gateGroup);
   group.add(fenceGroup);
 
   // =========================================================================

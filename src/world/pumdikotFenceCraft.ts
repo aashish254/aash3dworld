@@ -514,7 +514,7 @@ export function buildDetailedPumdikotFence(
         const bx = sx * bellOff * cosP + sz * bellOff * sinP;
         const bz = -sx * bellOff * sinP + sz * bellOff * cosP;
         dummy.rotation.set(0, 0, 0);
-        dummy.position.set(p.x + bx, 2.577, p.z + bz);
+        dummy.position.set(p.x + bx, 2.622, p.z + bz);
         dummy.updateMatrix();
         kinkiniInst.setMatrixAt(kIdx++, dummy.matrix);
       }

@@ -52,9 +52,9 @@ export const PASHUPATI_COMPLEX = {
 
   // Pandra Shivalaya East-Bank Terrace & Sleshmantak Forest across the real Bagmati River
   eastBankMinX: 41.5,
-  eastBankMaxX: 62.0,
-  eastBankMinZ: 238.0,
-  eastBankMaxZ: 362.0,
+  eastBankMaxX: 64.5,
+  eastBankMinZ: 264.0,
+  eastBankMaxZ: 336.0,
   eastBankY: 0.42,
   sleshmantakMaxX: 90.0,
 } as const;
@@ -186,13 +186,15 @@ export function carvePashupatinathGround(x: number, z: number, currentY: number)
 
   // Clean Bagmati River channel & ghat bed across the Pashupati reach (plus 14m north/south smooth transitions)
   if (x > c.maxX && x < c.eastBankMinX && z >= c.minZ - 14 && z <= c.maxZ + 14) {
+    const eastShoreTop =
+      z >= c.eastBankMinZ - 2 && z <= c.eastBankMaxZ + 2 ? 0.18 : 0.25;
     let channelTarget = -1.65;
     if (x < 29.8) {
       const t = Math.max(0, Math.min(1, (x - c.maxX) / (29.8 - c.maxX)));
       channelTarget = 0.18 - t * 1.83;
     } else if (x > 38.2) {
       const t = Math.max(0, Math.min(1, (c.eastBankMinX - x) / (c.eastBankMinX - 38.2)));
-      channelTarget = 0.18 - t * 1.83;
+      channelTarget = eastShoreTop - t * (eastShoreTop + 1.65);
     }
     if (z < c.minZ) {
       const bz = Math.max(0, Math.min(1, (z - (c.minZ - 14)) / 14));
@@ -205,7 +207,7 @@ export function carvePashupatinathGround(x: number, z: number, currentY: number)
     return channelTarget;
   }
 
-  // East Bank Pandra Shivalaya Terrace (x: 41.5..62) carved flat beneath 0.42m stonework
+  // East Bank Pandra Shivalaya Terrace (x: 41.5..64.5, z: 264..336) carved flat beneath 0.42m stonework
   if (x >= c.eastBankMinX && x <= c.eastBankMaxX + 2 && z >= c.eastBankMinZ - 2 && z <= c.eastBankMaxZ + 2) {
     return 0.18;
   }
@@ -526,8 +528,57 @@ export function isPashupatinathWalkable(x: number, z: number): boolean {
     }
   }
 
+  // East Bank Heritage Perimeter Fence enclosing Pandra Shivalaya precinct
+  const ebFenceMinX = c.eastBankMinX + 0.65; // 42.15
+  const ebFenceMaxX = c.eastBankMaxX - 0.30; // 64.20
+  const ebFenceMinZ = c.eastBankMinZ + 0.30; // 264.30
+  const ebFenceMaxZ = c.eastBankMaxZ - 0.30; // 335.70
+  if (
+    Math.abs(z - ebFenceMinZ) <= 0.65 &&
+    x >= ebFenceMinX - 0.5 &&
+    x <= ebFenceMaxX + 0.5
+  ) {
+    return false;
+  }
+  if (
+    Math.abs(z - ebFenceMaxZ) <= 0.65 &&
+    x >= ebFenceMinX - 0.5 &&
+    x <= ebFenceMaxX + 0.5
+  ) {
+    return false;
+  }
+  if (
+    Math.abs(x - ebFenceMaxX) <= 0.65 &&
+    z >= ebFenceMinZ - 0.5 &&
+    z <= ebFenceMaxZ + 0.5 &&
+    Math.abs(z - c.bridgeCenterZ) > 2.15
+  ) {
+    return false;
+  }
+  if (
+    Math.abs(x - ebFenceMinX) <= 0.65 &&
+    z >= ebFenceMinZ - 0.5 &&
+    z <= ebFenceMaxZ + 0.5
+  ) {
+    const inBridgeOpening = Math.abs(z - c.bridgeCenterZ) <= 3.70;
+    const inNorthGhatOpening = Math.abs(z - (c.centerZ - 18.0)) <= 2.90;
+    const inSouthGhatOpening = Math.abs(z - (c.centerZ + 18.0)) <= 2.90;
+    if (!inBridgeOpening && !inNorthGhatOpening && !inSouthGhatOpening) {
+      return false;
+    }
+  }
+
+  // East Bank Sacred Tulsi/Bel Garden Planters in North & South flank bays (local z = ±30.4)
+  for (const pz of [c.centerZ - 30.4, c.centerZ + 30.4]) {
+    if (Math.abs(z - pz) <= 1.55) {
+      if ((x >= 45.7 && x <= 49.9) || (x >= 52.8 && x <= 61.3)) {
+        return false;
+      }
+    }
+  }
+
   // East Bank Pandra Shivalaya 15 symmetrical stone shrines (6 front, 6 middle, 3 upper rear centered on bridge axis)
-  if (x >= 44 && x <= 63) {
+  if (x >= 44 && x <= 64) {
     const shivalayaCoords: ReadonlyArray<[number, number]> = [
       [48.0, 274], [48.0, 282], [48.0, 290], [48.0, 310], [48.0, 318], [48.0, 326],
       [54.3, 274], [54.3, 282], [54.3, 290], [54.3, 310], [54.3, 318], [54.3, 326],

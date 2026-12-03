@@ -28,7 +28,10 @@ import { createAnimatedRiver } from './mountainAndTerrain';
 import { createPashupatinathComplex } from './pashupatinathComplex';
 import { buildPashupatinathMainPagoda } from './pashupatinathTemple';
 import { getPashupatinathMaterials } from './pashupatinathTextures';
-import { buildDetailedBrassDeepstambha } from './pashupatinathDeepstambha';
+import {
+  buildDetailedBrassDeepstambha,
+  buildDetailedStoneDeepstambha,
+} from './pashupatinathDeepstambha';
 import { buildDetailedDhungeDhara } from './pashupatinathDhungeDhara';
 import { buildDetailedShikharaShrine } from './pashupatinathShikhara';
 import { buildDetailedTrishulMonument } from './pashupatinathTrishul';
@@ -52,7 +55,10 @@ import {
   buildPandraShivalayaRow,
 } from './pashupatinathPandraShivalaya';
 import { buildPashupatinathGatesAndFence } from './pashupatinathGatesAndFence';
-import { buildDetailedPerimeterFence } from './pashupatinathFenceCraft';
+import {
+  buildDetailedPerimeterFence,
+  buildEastBankPerimeterFence,
+} from './pashupatinathFenceCraft';
 import { buildDetailedNorthSouthGate } from './pashupatinathNsGateCraft';
 import {
   buildDetailedCourtyardPigeons,
@@ -178,9 +184,13 @@ test('West Plaza spawn, Paschim Dwar, Courtyard, 4 Cardinal Stairways, Pradakshi
     assert.equal(isWalkablePosition(bx, c.bridgeCenterZ), true, `Bridge deck x=${bx} walkable`);
     assert.equal(getPashupatinathWaterAt(bx, c.bridgeCenterZ), null, 'Bridge deck must not register as wading in water');
   }
-  for (const ez of [246, c.centerZ, 354]) {
+  for (const ez of [268, c.centerZ, 332]) {
     assert.equal(isWalkablePosition(46, ez), true, `East bank promenade z=${ez} walkable`);
     assert.equal(getSurfaceHeightAt(46, ez), c.eastBankY, `East bank z=${ez} at eastBankY`);
+  }
+  for (const grassZ of [246, 354]) {
+    const sy = getSurfaceHeightAt(46, grassZ);
+    assert.ok(Math.abs(sy - 0.25) < 0.02, `Reclaimed East Bank flank z=${grassZ} should return to forest grass 0.25m, got ${sy}`);
   }
   assert.equal(isWalkablePosition(74, c.centerZ), true, 'Sleshmantak Forest walkable');
 
@@ -3793,6 +3803,38 @@ test('Bagmati Bridge, 4 Aarati Candelabras, 15 Pandra Shivalaya Shikhara Shrines
   assert.ok(shivalayaMaxLocalHeight >= 5.0 && shivalayaMaxLocalHeight <= 5.6, `Expected realistic ~5.28m Pandra Shivalaya height, got ${shivalayaMaxLocalHeight.toFixed(2)}m`);
   assert.ok(eastGhat.children.length >= 30, 'Expected detailed East Bank stepped ghat, buttresses, bollards & walkways');
 
+  // 3b. Hyper-realistic East Bank Botanical Garden Planters (zero coarse DodecahedronGeometry blobs)
+  const gardenBeds = eastGhat.getObjectByName('EastBankBotanicalGardenBeds');
+  assert.ok(gardenBeds, 'Expected EastBankBotanicalGardenBeds group inside East Bank Ghat');
+  let planterDodecahedra = 0;
+  let planterInstancedLayers = 0;
+  let planterLeafBoughInstances = 0;
+  let planterBarkMeshes = 0;
+  let planterRootMoundVerts = 0;
+  gardenBeds.traverse((obj) => {
+    if (obj instanceof THREE.InstancedMesh) {
+      planterInstancedLayers++;
+      assert.ok(obj.boundingSphere !== null, `Expected computeBoundingSphere() on ${obj.name}`);
+      if (obj.name === 'PlanterShrubLeafBoughs') planterLeafBoughInstances = obj.count;
+      return;
+    }
+    if (obj instanceof THREE.Mesh) {
+      if (obj.geometry instanceof THREE.DodecahedronGeometry) planterDodecahedra++;
+      if (obj.userData.nonCollidable && obj.geometry instanceof THREE.BufferGeometry) {
+        const matName = (obj.material as THREE.MeshStandardMaterial).map?.name ?? '';
+        // Woody skeleton casts shadows & humus root mounds do not
+        if (obj.castShadow) planterBarkMeshes++;
+        else planterRootMoundVerts += obj.geometry.getAttribute('position')?.count ?? 0;
+        void matName;
+      }
+    }
+  });
+  assert.equal(planterDodecahedra, 0, 'Expected ZERO coarse DodecahedronGeometry foliage blobs in EastBankBotanicalGardenBeds');
+  assert.ok(planterBarkMeshes >= 1, 'Expected merged multi-order woody branch skeleton in EastBankBotanicalGardenBeds');
+  assert.ok(planterRootMoundVerts >= 600, `Expected sculpted humus root mounds in planters, got ${planterRootMoundVerts} verts`);
+  assert.ok(planterInstancedLayers >= 8, `Expected >=8 instanced botanical layers (boughs, ferns, marigold foliage, flowers, pebbles), got ${planterInstancedLayers}`);
+  assert.ok(planterLeafBoughInstances >= 600, `Expected >=600 multi-shoot 3D botanical leaf bough instances across planters, got ${planterLeafBoughInstances}`);
+
   // 4. Multi-branch Sleshmantak Forest InstancedMesh check
   const forest = buildDetailedSleshmantakForest(pMats);
   let forestInstanced = 0;
@@ -4027,6 +4069,141 @@ test('Bagmati Bridge & Apron have zero coplanar Z-fighting, candelabras stay sta
   }
   assert.ok(ex >= 69.8, `Expected smooth walk up 10-step East Bank Ghat (maxStepUp=0.26), stopped at local x=${ex.toFixed(3)}`);
   assert.ok(Math.abs(ey - c.eastBankY) <= 0.03, `Expected arrival on East Bank terrace y=${c.eastBankY}, got ${ey.toFixed(3)}`);
+});
+
+test('East Bank compaction + heritage perimeter fence, Deepstambha waist mandalas, and courtyard axial runner stay clean & non-coplanar', () => {
+  const textures = {} as unknown as ProceduralTextureSet;
+  const mats = getPashupatinathMaterials(textures);
+  const c = PASHUPATI_COMPLEX;
+
+  // 1. Compacted East Bank extent & heritage perimeter fence walkability + zero coplanar boxes
+  assert.ok(c.eastBankMaxZ - c.eastBankMinZ <= 74, `Expected compacted East Bank <= 74m long, got ${c.eastBankMaxZ - c.eastBankMinZ}`);
+  assert.equal(isWalkablePosition(52.0, c.eastBankMinZ + 0.3), false, 'East Bank North fence blocks crossing');
+  assert.equal(isWalkablePosition(52.0, c.eastBankMaxZ - 0.3), false, 'East Bank South fence blocks crossing');
+  assert.equal(isWalkablePosition(c.eastBankMaxX - 0.3, c.centerZ - 16.0), false, 'East Bank East forest fence wall blocks crossing');
+  assert.equal(isWalkablePosition(c.eastBankMaxX - 0.3, c.centerZ), true, 'East Bank Sleshmantak Forest gate remains open');
+  assert.equal(isWalkablePosition(c.eastBankMinX + 0.15, c.centerZ - 28.0), false, 'East Bank Riverfront parapet blocks crossing');
+  assert.equal(isWalkablePosition(c.eastBankMinX + 0.15, c.centerZ), true, 'East Bank Bridge landing remains open');
+  assert.equal(isWalkablePosition(c.eastBankMinX + 0.15, c.centerZ - 18.0), true, 'East Bank North Ghat stair opening remains open');
+  assert.equal(isWalkablePosition(c.eastBankMinX + 0.15, c.centerZ + 18.0), true, 'East Bank South Ghat stair opening remains open');
+
+  const eastFence = buildEastBankPerimeterFence(mats);
+  eastFence.updateMatrixWorld(true);
+  const eastFenceBoxes: Array<{ min: THREE.Vector3; max: THREE.Vector3 }> = [];
+  let eastFenceRailInstances = 0;
+  eastFence.traverse((o) => {
+    if (o instanceof THREE.InstancedMesh) {
+      eastFenceRailInstances += o.count;
+      return;
+    }
+    if (o instanceof THREE.Mesh && o.geometry instanceof THREE.BoxGeometry) {
+      eastFenceBoxes.push({ min: new THREE.Box3().setFromObject(o).min, max: new THREE.Box3().setFromObject(o).max });
+    }
+  });
+  assert.ok(eastFenceRailInstances >= 120, `Expected instanced wrought-iron spears & crossbars on East Bank fence, got ${eastFenceRailInstances}`);
+  const eps = 1e-4;
+  for (let i = 0; i < eastFenceBoxes.length; i++) {
+    for (let j = i + 1; j < eastFenceBoxes.length; j++) {
+      const a = eastFenceBoxes[i];
+      const b = eastFenceBoxes[j];
+      const ox = Math.min(a.max.x, b.max.x) - Math.max(a.min.x, b.min.x);
+      const oy = Math.min(a.max.y, b.max.y) - Math.max(a.min.y, b.min.y);
+      const oz = Math.min(a.max.z, b.max.z) - Math.max(a.min.z, b.min.z);
+      if (ox > 0.01 && oz > 0.01 && oy > 0.01) {
+        assert.ok(
+          Math.abs(a.max.y - b.max.y) > eps &&
+            Math.abs(a.min.x - b.min.x) > eps &&
+            Math.abs(a.max.x - b.max.x) > eps &&
+            Math.abs(a.min.z - b.min.z) > eps &&
+            Math.abs(a.max.z - b.max.z) > eps,
+          'Detected coplanar Z-fighting box pair in EastBankPerimeterFence',
+        );
+      }
+    }
+  }
+
+  // 2. Both Brass & Stone Deepstambha waist mandala petals: non-black materials, strictly inside outer ring & in front of backing plate
+  for (const [label, built, faceY, backPlateFrontZ, outerMaxRadius] of [
+    ['BrassDeepstambha', buildDetailedBrassDeepstambha(mats, 5.2), 0.455, 0.411, 0.125],
+    ['StoneDeepstambha', buildDetailedStoneDeepstambha(mats, 4.35), 0.48, 0.431, 0.133],
+  ] as const) {
+    built.group.updateMatrixWorld(true);
+    let ringOrPetalVerts = 0;
+    let blackMedallionVerts = 0;
+    const v = new THREE.Vector3();
+    built.group.traverse((obj) => {
+      if (!(obj instanceof THREE.Mesh)) return;
+      const pos = obj.geometry.getAttribute('position');
+      if (!pos) return;
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i).applyMatrix4(obj.matrixWorld);
+        const dy = v.y - faceY;
+        if (Math.abs(dy) > 0.14) continue;
+        const absX = Math.abs(v.x);
+        const absZ = Math.abs(v.z);
+        const faceDist = Math.max(absX, absZ);
+        const tangent = absX > absZ ? absZ : absX;
+        if (tangent > 0.14 || faceDist < backPlateFrontZ - 0.006 || faceDist > backPlateFrontZ + 0.04) continue;
+        const radialFromMedallionCenter = Math.hypot(dy, tangent);
+        if (obj.material === mats.gateCapitalStoneMat && faceDist > backPlateFrontZ + 0.001) {
+          blackMedallionVerts++;
+        }
+        if (
+          obj.material !== mats.gateCapitalStoneMat &&
+          obj.material !== mats.deepstambhaCarvedStoneMat &&
+          faceDist > backPlateFrontZ + 0.001
+        ) {
+          ringOrPetalVerts++;
+          assert.ok(
+            radialFromMedallionCenter <= outerMaxRadius,
+            `${label} medallion geometry poked past outer ring (${radialFromMedallionCenter.toFixed(4)}m > ${outerMaxRadius}m)`,
+          );
+        }
+      }
+    });
+    assert.ok(ringOrPetalVerts >= 400, `Expected richly sculpted waist mandala petal & ring vertices on ${label}, got ${ringOrPetalVerts}`);
+    assert.equal(blackMedallionVerts, 0, `Expected zero black stoneCarveMat mandala petals on ${label}, got ${blackMedallionVerts}`);
+  }
+
+  // 3. Courtyard axial runner border & brick carpet have strictly non-coplanar faces
+  const courtyard = buildPashupatinathCourtyard(mats);
+  courtyard.group.updateMatrixWorld(true);
+  let borderMinX = Infinity;
+  let borderMaxX = -Infinity;
+  let borderMaxY = -Infinity;
+  let borderMaxZ = -Infinity;
+  let carpetMinX = Infinity;
+  let carpetMaxX = -Infinity;
+  let carpetMinY = Infinity;
+  let carpetMaxY = -Infinity;
+  let carpetMaxZ = -Infinity;
+  const cv = new THREE.Vector3();
+  courtyard.group.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    const pos = o.geometry.getAttribute('position');
+    if (!pos) return;
+    for (let i = 0; i < pos.count; i++) {
+      cv.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld);
+      if (cv.x < -55.9 || cv.x > -13.05 || cv.y < c.courtyardY - 0.005 || cv.y > c.courtyardY + 0.032) continue;
+      if (o.material === mats.granitePlinthMat && Math.abs(Math.abs(cv.z) - 2.6) < 0.02) {
+        borderMinX = Math.min(borderMinX, cv.x);
+        borderMaxX = Math.max(borderMaxX, cv.x);
+        borderMaxY = Math.max(borderMaxY, cv.y);
+        borderMaxZ = Math.max(borderMaxZ, Math.abs(cv.z));
+      }
+      if (o.material === mats.dachiAppaBrickMat && Math.abs(Math.abs(cv.z) - 2.0) < 0.02) {
+        carpetMinX = Math.min(carpetMinX, cv.x);
+        carpetMaxX = Math.max(carpetMaxX, cv.x);
+        carpetMinY = Math.min(carpetMinY, cv.y);
+        carpetMaxY = Math.max(carpetMaxY, cv.y);
+        carpetMaxZ = Math.max(carpetMaxZ, Math.abs(cv.z));
+      }
+    }
+  });
+  assert.ok(Number.isFinite(borderMaxY) && Number.isFinite(carpetMaxY), 'Expected axialBorder and axialCarpet vertices in courtyard');
+  assert.ok(carpetMaxY > borderMaxY + 0.005 && carpetMinY > c.courtyardY + 0.005, 'Axial carpet top/bottom sit strictly above axial border without coplanar Z-fighting');
+  assert.ok(carpetMinX > borderMinX + 0.1 && carpetMaxX < borderMaxX - 0.1, 'Axial carpet inset cleanly on X');
+  assert.ok(carpetMaxZ < borderMaxZ - 0.2, 'Axial carpet inset cleanly on Z');
 });
 
 

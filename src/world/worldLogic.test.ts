@@ -3355,6 +3355,158 @@ test('Ambient bird chirping is subtle, organic, and strictly restricted to dawn 
   }
 });
 
+test('Watertight pagoda caps seal underside corner eaves and Pumdikot grand entrance gate builds richly with clear portal passage', async () => {
+  const THREE = await import('three');
+  const { createSquareConcavePagodaCapGeo } = await import('./pashupatinathFenceCraft');
+  const { createRectangularConcavePagodaRoofGeo } = await import('./pumdikotGateCraft');
+  const { createPumdikotComplex } = await import('./pumdikotComplex');
+  const { PUMDIKOT_COMPLEX, isPumdikotWalkable } = await import('./pumdikotData');
+  const { StaticPhysicsWorld } = await import('./physicsBvh');
+
+  // 1. Square pagoda fence cap: outer perimeter must have solid top + underside bottom vertices matching upturned cornerLift
+  const sqOuter = 0.43;
+  const sqCornerLift = 0.06;
+  const sqGeo = createSquareConcavePagodaCapGeo(sqOuter, 0.088, 0.34, sqCornerLift, 6);
+  const sqPos = sqGeo.getAttribute('position');
+  const sqNorm = sqGeo.getAttribute('normal');
+  let sqCornerTop = 0;
+  let sqCornerBot = 0;
+  let sqDownwardOuterSoffit = 0;
+  for (let i = 0; i < sqPos.count; i++) {
+    const x = sqPos.getX(i);
+    const y = sqPos.getY(i);
+    const z = sqPos.getZ(i);
+    const ny = sqNorm.getY(i);
+    if (Math.abs(x) >= sqOuter - 0.01 && Math.abs(z) >= sqOuter - 0.01) {
+      if (y >= sqCornerLift + 0.025) sqCornerTop++;
+      if (y >= sqCornerLift - 0.012 && y <= sqCornerLift + 0.012) sqCornerBot++;
+    }
+    if ((Math.abs(x) >= sqOuter * 0.8 || Math.abs(z) >= sqOuter * 0.8) && ny < -0.5) {
+      sqDownwardOuterSoffit++;
+    }
+  }
+  assert.ok(sqCornerTop >= 4, `Expected upturned top corner vertices, got ${sqCornerTop}`);
+  assert.ok(sqCornerBot >= 4, `Expected upturned underside soffit corner vertices, got ${sqCornerBot}`);
+  assert.ok(sqDownwardOuterSoffit >= 16, `Expected downward-facing outer soffit normals sealing underside, got ${sqDownwardOuterSoffit}`);
+
+  // 2. Rectangular gate canopy roof: watertight top, outer fascia rim, and downward-facing contoured soffit
+  const rectX = 3.62;
+  const rectZ = 1.18;
+  const rectLift = 0.15;
+  const rectGeo = createRectangularConcavePagodaRoofGeo(rectX, rectZ, 2.75, 0.18, 0.92, rectLift, 16, 6);
+  const rectPos = rectGeo.getAttribute('position');
+  const rectNorm = rectGeo.getAttribute('normal');
+  let rectCornerBot = 0;
+  let rectDownwardOuter = 0;
+  for (let i = 0; i < rectPos.count; i++) {
+    const x = rectPos.getX(i);
+    const y = rectPos.getY(i);
+    const z = rectPos.getZ(i);
+    const ny = rectNorm.getY(i);
+    if (Math.abs(x) >= rectX - 0.01 && Math.abs(z) >= rectZ - 0.01) {
+      if (y >= rectLift - 0.015 && y <= rectLift + 0.015) rectCornerBot++;
+    }
+    if ((Math.abs(x) >= rectX * 0.85 || Math.abs(z) >= rectZ * 0.85) && ny < -0.5) {
+      rectDownwardOuter++;
+    }
+  }
+  assert.ok(rectCornerBot >= 4, `Expected rectangular canopy corner soffit vertices at cornerLift, got ${rectCornerBot}`);
+  assert.ok(rectDownwardOuter >= 20, `Expected downward-facing outer soffit normals on gate canopy, got ${rectDownwardOuter}`);
+
+  // 3. Pumdikot entrance gate & unobstructed walkable entrance portal
+  const tex = new THREE.DataTexture(new Uint8Array([200, 180, 160, 255]), 1, 1, THREE.RGBAFormat);
+  tex.needsUpdate = true;
+  const mockTextures = new Proxy(
+    {
+      createSignTexture: () => tex,
+      janaki: new Proxy({}, { get: () => tex }),
+      lumbini: new Proxy({}, { get: () => tex }),
+    },
+    { get: (target, prop) => (prop in target ? (target as Record<string | symbol, unknown>)[prop] : tex) },
+  ) as unknown as import('./proceduralTextures').ProceduralTextureSet;
+
+  const pumdikot = createPumdikotComplex(mockTextures, true);
+  const gateNode = pumdikot.group.getObjectByName('PumdikotGrandEntranceGate');
+  assert.ok(gateNode, 'Expected PumdikotGrandEntranceGate inside Pumdikot complex');
+
+  const swayingGateBell = pumdikot.animatedNodes.find(
+    (n) => n.userData?.noMerge === true && n.userData?.nonCollidable === true && typeof n.userData?.onEnvironmentUpdate === 'function',
+  );
+  assert.ok(swayingGateBell, 'Expected gently swaying non-collidable ceremonial gate bell');
+  assert.ok(pumdikot.beaconLights.length >= 6, 'Expected warm accent lighting on grand entrance gate and shrine');
+
+  // Walkability check straight through the south gate opening
+  for (const lz of [64.0, PUMDIKOT_COMPLEX.southGateLocalZ, 56.0]) {
+    assert.equal(isPumdikotWalkable(0, lz), true, `Expected Pumdikot south gate portal at lz=${lz} to be walkable`);
+  }
+
+  const pScene = new THREE.Scene();
+  pScene.add(pumdikot.group);
+  pScene.updateMatrixWorld(true);
+  const pBvh = new StaticPhysicsWorld();
+  pBvh.buildFromScene(pScene, new Set(), { excludeSnapCategories: true });
+
+  const portalWalk = pBvh.resolveHorizontalCollision(0, 64.5, 0, 54.5, 0.25, 1.75, 0.4, 0.26);
+  assert.ok(
+    portalWalk.z <= 55.2,
+    `Expected unobstructed grounded walk straight through PumdikotGrandEntranceGate, stopped at z=${portalWalk.z.toFixed(2)}`,
+  );
+
+  // 4. Verify unmerged gate leaf swing stays strictly behind z = -0.48m (zero inner-niche clipping)
+  const { buildDetailedPumdikotEntranceGate } = await import('./pumdikotGateCraft');
+  const { getPumdikotMaterials } = await import('./pumdikotTextures');
+  const mats = getPumdikotMaterials(mockTextures);
+  const isolatedLights: import('three').PointLight[] = [];
+  const isolatedAnim: import('three').Object3D[] = [];
+  const isolatedGate = buildDetailedPumdikotEntranceGate(
+    mats,
+    { southGateLocalZ: PUMDIKOT_COMPLEX.southGateLocalZ, southGateOpenHalfX: PUMDIKOT_COMPLEX.southGateOpenHalfX },
+    isolatedLights,
+    isolatedAnim,
+  );
+  isolatedGate.updateMatrixWorld(true);
+  const leafBoxes = isolatedGate.children.filter((ch) => Math.abs(ch.rotation.y) > 1.0 && Math.abs(ch.position.z + 0.56) < 0.05);
+  assert.equal(leafBoxes.length, 2, 'Expected 2 swung open entrance gate leaves hinged at z=-0.56');
+  for (const leaf of leafBoxes) {
+    const lb = new THREE.Box3().setFromObject(leaf);
+    // In world coordinates relative to southGateLocalZ (60.0), leaf stays cleanly north of 60 - 0.44 = 59.56
+    assert.ok(
+      lb.max.z <= PUMDIKOT_COMPLEX.southGateLocalZ - 0.44,
+      `Expected swung gate leaf to clear inner niches (z <= ${PUMDIKOT_COMPLEX.southGateLocalZ - 0.44}), got max.z=${lb.max.z.toFixed(3)}`,
+    );
+  }
+
+  // 5. Verify zero ground/curb/pedestal collisions across approach apron, cheek curbs, lions, kalashes & lanterns
+  const apronObj = isolatedGate.getObjectByName('PumdikotGateApproachApron');
+  assert.ok(apronObj, 'Expected PumdikotGateApproachApron mesh');
+  const apronBox = new THREE.Box3().setFromObject(apronObj);
+  assert.ok(apronBox.max.y <= 0.29 && apronBox.max.y >= 0.28, `Expected flush apron top <= 0.29, got ${apronBox.max.y.toFixed(3)}`);
+
+  for (const side of ['West', 'East']) {
+    const curbObj = isolatedGate.getObjectByName(`PumdikotGateCheekCurb${side}`);
+    const lionObj = isolatedGate.getObjectByName(`PumdikotGateGuardianLion${side}`);
+    const kalashObj = isolatedGate.getObjectByName(`PumdikotGateKalash${side}`);
+    const lanternObj = isolatedGate.getObjectByName(`PumdikotGateLanternPlinth${side}`);
+    assert.ok(curbObj && lionObj && kalashObj && lanternObj, `Expected ${side} approach elements`);
+
+    const curbBox = new THREE.Box3().setFromObject(curbObj);
+    const lionBox = new THREE.Box3().setFromObject(lionObj);
+    const kalashBox = new THREE.Box3().setFromObject(kalashObj);
+    const lanternBox = new THREE.Box3().setFromObject(lanternObj);
+
+    assert.equal(apronBox.intersectsBox(curbBox), false, `${side} cheek curb must not intersect approach apron`);
+    assert.equal(apronBox.intersectsBox(lionBox), false, `${side} lion pedestal must not intersect approach apron`);
+    assert.equal(apronBox.intersectsBox(kalashBox), false, `${side} kalash pedestal must not intersect approach apron`);
+    assert.equal(apronBox.intersectsBox(lanternBox), false, `${side} lantern plinth must not intersect approach apron`);
+    assert.equal(curbBox.intersectsBox(lionBox), false, `${side} cheek curb must not collide with guardian lion pedestal`);
+    assert.equal(curbBox.intersectsBox(kalashBox), false, `${side} cheek curb must not collide with kalash pedestal`);
+    assert.equal(curbBox.intersectsBox(lanternBox), false, `${side} cheek curb must not collide with lantern plinth`);
+    assert.equal(lionBox.intersectsBox(kalashBox), false, `${side} lion pedestal must stay separated from kalash`);
+    assert.ok(Math.abs(lionBox.min.y) < 0.02, `Expected ${side} lion pedestal grounded at y=0, got min.y=${lionBox.min.y.toFixed(3)}`);
+  }
+});
+
+
 
 
 

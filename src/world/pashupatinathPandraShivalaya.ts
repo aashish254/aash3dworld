@@ -8,6 +8,7 @@ import {
   makeWorldScaledBox,
 } from './pashupatinathBagmatiBridgeCraft';
 import { buildSculptedPadmaDiyoLamp } from './pashupatinathTempleDetails';
+import { buildEastBankBotanicalPlanters } from './pashupatinathPlanterBotany';
 
 // =============================================================================
 // 1. ULTRA-DETAILED EAST BANK GHAT STEPS, TERRACE & PROCESSIONAL WALKWAYS
@@ -49,19 +50,20 @@ export function buildDetailedEastBankGhatAndTerrace(
   topSlabMain.position.set(ebMinX + notchX + (terraceW - notchX) * 0.5, c.eastBankY - 0.05, midZ);
   topSlabMain.receiveShadow = true;
 
-  const sideBandLen = 62.0 - c.bridgeHalfZ; // 59.25m on North & South
+  const sideBandNorthLen = -c.bridgeHalfZ - ebMinZ;
+  const sideBandSouthLen = ebMaxZ - c.bridgeHalfZ;
   const topSlabNorth = new THREE.Mesh(
-    makeWorldScaledBox(notchX, 0.10, sideBandLen, 1.4, 1.8),
+    makeWorldScaledBox(notchX, 0.10, sideBandNorthLen, 1.4, 1.8),
     mats.graniteFlagstoneMat,
   );
-  topSlabNorth.position.set(ebMinX + notchX * 0.5, c.eastBankY - 0.05, -c.bridgeHalfZ - sideBandLen * 0.5);
+  topSlabNorth.position.set(ebMinX + notchX * 0.5, c.eastBankY - 0.05, ebMinZ + sideBandNorthLen * 0.5);
   topSlabNorth.receiveShadow = true;
 
   const topSlabSouth = new THREE.Mesh(
-    makeWorldScaledBox(notchX, 0.10, sideBandLen, 1.4, 1.8),
+    makeWorldScaledBox(notchX, 0.10, sideBandSouthLen, 1.4, 1.8),
     mats.graniteFlagstoneMat,
   );
-  topSlabSouth.position.set(ebMinX + notchX * 0.5, c.eastBankY - 0.05, c.bridgeHalfZ + sideBandLen * 0.5);
+  topSlabSouth.position.set(ebMinX + notchX * 0.5, c.eastBankY - 0.05, c.bridgeHalfZ + sideBandSouthLen * 0.5);
   topSlabSouth.receiveShadow = true;
 
   g.add(foundation, topSlabMain, topSlabNorth, topSlabSouth);
@@ -83,51 +85,54 @@ export function buildDetailedEastBankGhatAndTerrace(
     g.add(curbLip);
   }
 
-  // Processional Granite & Basalt-Inlaid Walkways across East Terrace (start past notchX = 69.92, zero Z-fighting!)
+  // Processional Granite & Basalt-Inlaid Walkways across East Terrace (disjoint X/Z segments, zero Z-fighting!)
   const pathThickness = 0.008;
   const pathCenterY = c.eastBankY + pathThickness * 0.5;
-  const axisPathLen = 16.7 - notchX;
-  const axisPathMidX = ebMinX + notchX + axisPathLen * 0.5;
-  const mainAxisPath = new THREE.Mesh(
-    makeWorldScaledBox(axisPathLen, pathThickness, 3.8, 1.4, 1.4),
-    pMats.carvedStoneWarmMat,
-  );
-  mainAxisPath.position.set(axisPathMidX, pathCenterY, 0);
-  mainAxisPath.receiveShadow = true;
-  mainAxisPath.userData.nonCollidable = true;
-  g.add(mainAxisPath);
+  const addWalkway = (x0: number, x1: number, z0: number, z1: number, mat: THREE.Material = pMats.carvedStoneWarmMat) => {
+    const w = x1 - x0;
+    const d = z1 - z0;
+    const mesh = new THREE.Mesh(makeWorldScaledBox(w, pathThickness, d, 1.4, 1.4), mat);
+    mesh.position.set((x0 + x1) * 0.5, pathCenterY, (z0 + z1) * 0.5);
+    mesh.receiveShadow = true;
+    mesh.userData.nonCollidable = true;
+    g.add(mesh);
+  };
+
+  // Bridge axial stone path (stopping cleanly before rear axial shrine, resuming behind it through East Sleshmantak gate)
+  const axisWestEnd = 86.85;
+  addWalkway(ebMinX + notchX, axisWestEnd, -1.90, 1.90);
+  addWalkway(89.75, ebMaxX, -1.90, 1.90);
 
   // Basalt edge runners flanking bridge axis path
-  for (const bz of [-1.96, 1.96]) {
-    const border = new THREE.Mesh(
-      makeWorldScaledBox(axisPathLen, pathThickness, 0.12, 1.0, 1.0),
-      mats.blackBasaltMat,
-    );
-    border.position.set(axisPathMidX, pathCenterY, bz);
-    border.userData.nonCollidable = true;
-    g.add(border);
+  addWalkway(ebMinX + notchX, axisWestEnd, -2.02, -1.90, mats.blackBasaltMat);
+  addWalkway(ebMinX + notchX, axisWestEnd, 1.90, 2.02, mats.blackBasaltMat);
+
+  // North-South processional avenues between Shivalaya rows & behind rear shrines (meeting perimeter walks cleanly at ±33.2)
+  for (const [ax0, ax1, gapHalf] of [
+    [71.60, 73.20, 2.02],
+    [78.40, 79.90, 2.02],
+    [90.20, 91.40, 1.90],
+  ] as Array<[number, number, number]>) {
+    addWalkway(ax0, ax1, -33.20, -gapHalf);
+    addWalkway(ax0, ax1, gapHalf, 33.20);
   }
 
-  // Cross processional avenues between Shivalaya rows (at x=72.4, x=79.15)
-  for (const [axX, axW] of [
-    [72.4, 1.6],
-    [79.15, 1.5],
-  ] as Array<[number, number]>) {
-    for (const [z0, z1] of [
-      [-36.0, -2.02],
-      [2.02, 36.0],
-    ] as Array<[number, number]>) {
-      const len = z1 - z0;
-      const avenue = new THREE.Mesh(
-        makeWorldScaledBox(axW, pathThickness, len, 1.4, 1.4),
-        pMats.carvedStoneWarmMat,
-      );
-      avenue.position.set(axX, pathCenterY, (z0 + z1) * 0.5);
-      avenue.receiveShadow = true;
-      avenue.userData.nonCollidable = true;
-      g.add(avenue);
-    }
-  }
+  // North & South East-West Perimeter Promenade Walkways inside fence (z in [-34.6..-33.2] and [+33.2..+34.6])
+  addWalkway(70.60, 91.40, -34.60, -33.20);
+  addWalkway(70.60, 91.40, 33.20, 34.60);
+
+  // East Ghat Stair Access Aprons bridging riverfront openings to West Avenue
+  addWalkway(ebMinX + notchX, 71.60, -20.40, -15.60);
+  addWalkway(ebMinX + notchX, 71.60, 15.60, 20.40);
+
+  // 4 Brick-Curbed Botanical Sacred Jasmine, Hibiscus, Fern & Sayapatri Marigold Garden Beds
+  const planterSectors = [
+    { x0: 73.80, x1: 77.80, z0: -32.00, z1: -28.80 },
+    { x0: 80.80, x1: 89.20, z0: -32.00, z1: -28.80 },
+    { x0: 73.80, x1: 77.80, z0: 28.80, z1: 32.00 },
+    { x0: 80.80, x1: 89.20, z0: 28.80, z1: 32.00 },
+  ] as const;
+  g.add(buildEastBankBotanicalPlanters(planterSectors, c.eastBankY, mats, pMats));
 
   // 2. Stepped 10-Tier Chiseled Granite East Bank Ghat Descending into Bagmati River (x = 38.7 .. 41.5 -> local 66.7 .. 69.5)
   //    10 steps across 1.10m drop = 0.11m per step (0.28m tread -> 2-step reach = 0.22m < 0.26m maxStepUp)
@@ -209,7 +214,7 @@ export function buildDetailedEastBankGhatAndTerrace(
   }
 
   // Stepped Masonry Cheek Buttresses Dividing the East Ghat along North & South Reaches
-  for (const bz of [-48, -36, -24, -12, 12, 24, 36, 48]) {
+  for (const bz of [-35.8, -24, -12, 12, 24, 35.8]) {
     const tierCount = 5; // 2 steps per tier (0.56m)
     const tierW = eastSpanW / tierCount;
     for (let k = 0; k < tierCount; k++) {

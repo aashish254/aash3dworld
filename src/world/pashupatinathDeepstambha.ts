@@ -115,7 +115,7 @@ export function buildDetailedStoneDeepstambha(
   const capitalLeafLowGeo = createLotusPetalGeometry(0.115, 0.21, 0.024, 0.007);
   const capitalLeafHighGeo = createLotusPetalGeometry(0.125, 0.24, 0.025, 0.007);
   const cauldronPetalGeo = createLotusPetalGeometry(0.115, 0.19, 0.022, 0.006);
-  const mandalaPetalGeo = createLotusPetalGeometry(0.052, 0.105, 0.016, 0.004);
+  const mandalaPetalGeo = createLotusPetalGeometry(0.040, 0.058, 0.010, 0.0025);
   const miniKalashGeo = createCarvedMiniKalashGeo(0.068, 0.22);
   const cornerScrollGeo = createCornerScrollVoluteGeo(1.0);
   const kinkiniBellBodyGeo = new THREE.LatheGeometry(
@@ -198,9 +198,9 @@ export function buildDetailedStoneDeepstambha(
   const frameBarHGeo = new THREE.BoxGeometry(0.56, 0.045, 0.045);
   const frameBarVGeo = new THREE.BoxGeometry(0.045, 0.30, 0.045);
   const waistBackGeo = new THREE.BoxGeometry(0.50, 0.26, 0.018);
-  const mandalaOuterRingGeo = new THREE.TorusGeometry(0.115, 0.018, 8, 20);
-  const mandalaInnerRingGeo = new THREE.TorusGeometry(0.046, 0.011, 8, 16);
-  const mandalaBossGeo = new THREE.SphereGeometry(0.032, 10, 8);
+  const mandalaOuterRingGeo = new THREE.TorusGeometry(0.115, 0.016, 10, 24);
+  const mandalaInnerRingGeo = new THREE.TorusGeometry(0.046, 0.010, 10, 18);
+  const mandalaBossGeo = new THREE.SphereGeometry(0.032, 14, 10);
 
   for (let i = 0; i < 4; i++) {
     const faceGroup = new THREE.Group();
@@ -209,31 +209,35 @@ export function buildDetailedStoneDeepstambha(
 
     const backPlate = new THREE.Mesh(waistBackGeo, stoneReliefMat);
     backPlate.position.z = 0.422;
-    const topBar = new THREE.Mesh(frameBarHGeo, stoneCarveMat);
+    const topBar = new THREE.Mesh(frameBarHGeo, stoneBaseMat);
     topBar.position.set(0, 0.145, 0.432);
-    const botBar = new THREE.Mesh(frameBarHGeo, stoneCarveMat);
+    const botBar = new THREE.Mesh(frameBarHGeo, stoneBaseMat);
     botBar.position.set(0, -0.145, 0.432);
-    const leftBar = new THREE.Mesh(frameBarVGeo, stoneCarveMat);
+    const leftBar = new THREE.Mesh(frameBarVGeo, stoneBaseMat);
     leftBar.position.set(-0.265, 0, 0.432);
-    const rightBar = new THREE.Mesh(frameBarVGeo, stoneCarveMat);
+    const rightBar = new THREE.Mesh(frameBarVGeo, stoneBaseMat);
     rightBar.position.set(0.265, 0, 0.432);
 
-    const outerRing = new THREE.Mesh(mandalaOuterRingGeo, stoneCarveMat);
-    outerRing.position.z = 0.436;
-    const innerRing = new THREE.Mesh(mandalaInnerRingGeo, stoneCarveMat);
-    innerRing.position.z = 0.442;
-    const boss = new THREE.Mesh(mandalaBossGeo, stoneCarveMat);
-    boss.scale.set(1, 1, 0.55);
+    const outerRing = new THREE.Mesh(mandalaOuterRingGeo, mats.granitePlinthMat);
+    outerRing.position.z = 0.440;
+    const innerRing = new THREE.Mesh(mandalaInnerRingGeo, mats.granitePlinthMat);
+    innerRing.position.z = 0.446;
+    const boss = new THREE.Mesh(mandalaBossGeo, stoneBaseMat);
+    boss.scale.set(1, 1, 0.52);
     boss.position.z = 0.445;
 
     faceGroup.add(backPlate, topBar, botBar, leftBar, rightBar, outerRing, innerRing, boss);
 
     for (let p = 0; p < 8; p++) {
       const pa = (p / 8) * Math.PI * 2;
-      const mp = new THREE.Mesh(mandalaPetalGeo, stoneCarveMat);
-      mp.position.set(Math.cos(pa) * 0.038, Math.sin(pa) * 0.038, 0.438);
+      const mp = new THREE.Mesh(
+        mandalaPetalGeo,
+        p % 2 === 0 ? mats.granitePlinthMat : stoneBaseMat,
+      );
+      mp.position.set(Math.cos(pa) * 0.050, Math.sin(pa) * 0.050, 0.441);
+      mp.rotation.order = 'ZYX';
       mp.rotation.z = pa - Math.PI * 0.5;
-      mp.rotation.x = 0.14;
+      mp.rotation.x = -0.04;
       faceGroup.add(mp);
     }
     staticGroup.add(faceGroup);
@@ -846,7 +850,7 @@ export function buildDetailedBrassDeepstambha(
   const plinthPetalDownGeo = createLotusPetalGeometry(0.10, 0.14, 0.020, 0.006);
   const capitalLeafLowGeo = createLotusPetalGeometry(0.105, 0.19, 0.022, 0.006);
   const capitalLeafHighGeo = createLotusPetalGeometry(0.115, 0.22, 0.024, 0.006);
-  const mandalaPetalGeo = createLotusPetalGeometry(0.048, 0.095, 0.015, 0.004);
+  const mandalaPetalGeo = createLotusPetalGeometry(0.036, 0.052, 0.009, 0.0025);
   const miniKalashGeo = createCarvedMiniKalashGeo(0.062, 0.20);
   const cornerScrollGeo = createCornerScrollVoluteGeo(0.95);
 
@@ -922,13 +926,13 @@ export function buildDetailedBrassDeepstambha(
     }
   }
 
-  // 4 Cardinal Stone Mandala Relief Panels
+  // 4 Cardinal Stone & Panchadhatu Brass Mandala Relief Panels
   const frameBarHGeo = new THREE.BoxGeometry(0.52, 0.042, 0.042);
   const frameBarVGeo = new THREE.BoxGeometry(0.042, 0.28, 0.042);
   const waistBackGeo = new THREE.BoxGeometry(0.46, 0.24, 0.018);
-  const mandalaOuterRingGeo = new THREE.TorusGeometry(0.105, 0.016, 8, 20);
-  const mandalaInnerRingGeo = new THREE.TorusGeometry(0.042, 0.010, 8, 16);
-  const mandalaBossGeo = new THREE.SphereGeometry(0.028, 10, 8);
+  const mandalaOuterRingGeo = new THREE.TorusGeometry(0.108, 0.015, 10, 24);
+  const mandalaInnerRingGeo = new THREE.TorusGeometry(0.044, 0.009, 10, 18);
+  const mandalaBossGeo = new THREE.SphereGeometry(0.031, 14, 10);
 
   for (let i = 0; i < 4; i++) {
     const faceGroup = new THREE.Group();
@@ -937,30 +941,34 @@ export function buildDetailedBrassDeepstambha(
 
     const backPlate = new THREE.Mesh(waistBackGeo, stoneReliefMat);
     backPlate.position.z = 0.402;
-    const topBar = new THREE.Mesh(frameBarHGeo, stoneCarveMat);
+    const topBar = new THREE.Mesh(frameBarHGeo, stoneBaseMat);
     topBar.position.set(0, 0.135, 0.412);
-    const botBar = new THREE.Mesh(frameBarHGeo, stoneCarveMat);
+    const botBar = new THREE.Mesh(frameBarHGeo, stoneBaseMat);
     botBar.position.set(0, -0.135, 0.412);
-    const leftBar = new THREE.Mesh(frameBarVGeo, stoneCarveMat);
+    const leftBar = new THREE.Mesh(frameBarVGeo, stoneBaseMat);
     leftBar.position.set(-0.245, 0, 0.412);
-    const rightBar = new THREE.Mesh(frameBarVGeo, stoneCarveMat);
+    const rightBar = new THREE.Mesh(frameBarVGeo, stoneBaseMat);
     rightBar.position.set(0.245, 0, 0.412);
 
     const outerRing = new THREE.Mesh(mandalaOuterRingGeo, bronzeMat);
-    outerRing.position.z = 0.416;
+    outerRing.position.z = 0.421;
     const innerRing = new THREE.Mesh(mandalaInnerRingGeo, castBrassMat);
-    innerRing.position.z = 0.422;
+    innerRing.position.z = 0.427;
     const boss = new THREE.Mesh(mandalaBossGeo, polishedGoldMat);
-    boss.scale.set(1, 1, 0.55);
-    boss.position.z = 0.425;
+    boss.scale.set(1, 1, 0.52);
+    boss.position.z = 0.426;
 
     faceGroup.add(backPlate, topBar, botBar, leftBar, rightBar, outerRing, innerRing, boss);
     for (let p = 0; p < 8; p++) {
       const pa = (p / 8) * Math.PI * 2;
-      const mp = new THREE.Mesh(mandalaPetalGeo, stoneCarveMat);
-      mp.position.set(Math.cos(pa) * 0.034, Math.sin(pa) * 0.034, 0.418);
+      const mp = new THREE.Mesh(
+        mandalaPetalGeo,
+        p % 2 === 0 ? castBrassMat : bronzeMat,
+      );
+      mp.position.set(Math.cos(pa) * 0.047, Math.sin(pa) * 0.047, 0.420);
+      mp.rotation.order = 'ZYX';
       mp.rotation.z = pa - Math.PI * 0.5;
-      mp.rotation.x = 0.14;
+      mp.rotation.x = -0.04;
       faceGroup.add(mp);
     }
     staticGroup.add(faceGroup);

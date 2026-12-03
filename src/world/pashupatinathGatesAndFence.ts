@@ -3,7 +3,10 @@ import { mergeStaticMeshesByMaterial } from './meshOptimization';
 import { PASHUPATI_COMPLEX } from './pashupatinathData';
 import { buildDetailedStoneDeepstambha } from './pashupatinathDeepstambha';
 import { buildCarvedTundalStrut } from './pashupatinathTempleCraft';
-import { buildDetailedPerimeterFence } from './pashupatinathFenceCraft';
+import {
+  buildDetailedPerimeterFence,
+  buildEastBankPerimeterFence,
+} from './pashupatinathFenceCraft';
 import {
   buildDetailedJuttaGharRoof,
   buildDetailedNorthSouthGate,
@@ -38,9 +41,12 @@ export function buildPashupatinathGatesAndFence(
   const halfZ = 62.0;
 
   // =========================================================================
-  // 1. ULTRA-DETAILED NEPALI HERITAGE PERIMETER FENCE (West, North, South)
+  // 1. ULTRA-DETAILED NEPALI HERITAGE PERIMETER FENCE (West, North, South & East Bank)
   // =========================================================================
-  group.add(buildDetailedPerimeterFence(halfX, halfZ, c.courtyardY, mats));
+  group.add(
+    buildDetailedPerimeterFence(halfX, halfZ, c.courtyardY, mats),
+    buildEastBankPerimeterFence(mats),
+  );
 
   // Bagmati Overlook Red-and-White Crenellated Parapet is built cleanly in pashupatinathBagmati.ts
   // with aligned openings at Aryaghat/Surya Ghat stairs and the Aarati/Bridge terrace.

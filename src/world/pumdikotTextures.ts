@@ -35,6 +35,10 @@ export interface PumdikotPbrMaterials {
   saffronClothMat: THREE.MeshStandardMaterial;
   marigoldMat: THREE.MeshStandardMaterial;
   belLeafMat: THREE.MeshStandardMaterial;
+  honedSandstoneMat: THREE.MeshStandardMaterial;
+  nicheBackstoneMat: THREE.MeshStandardMaterial;
+  burnishedGoldMat: THREE.MeshStandardMaterial;
+  ivoryMat: THREE.MeshStandardMaterial;
 }
 
 function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
@@ -304,32 +308,98 @@ function buildRibbedDomeTexture(): THREE.CanvasTexture {
 }
 
 function buildSignboardTexture(): THREE.CanvasTexture {
-  return getCachedTexture('pumdikot-signboard-map', () => {
+  return getCachedTexture('pumdikot-signboard-map-v2', () => {
     const [c, ctx] = makeCanvas(1024, 320);
     const grad = ctx.createLinearGradient(0, 0, 0, 320);
-    grad.addColorStop(0, '#7f1d1d');
-    grad.addColorStop(1, '#450a0a');
+    grad.addColorStop(0, '#681214');
+    grad.addColorStop(0.5, '#510c0e');
+    grad.addColorStop(1, '#3b0709');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 1024, 320);
 
-    ctx.strokeStyle = '#fbbf24';
-    ctx.lineWidth = 10;
-    ctx.strokeRect(14, 14, 996, 292);
-    ctx.lineWidth = 3;
-    ctx.strokeRect(28, 28, 968, 264);
+    // Subtle diagonal brocade texture
+    ctx.strokeStyle = 'rgba(251, 191, 36, 0.045)';
+    ctx.lineWidth = 2;
+    for (let x = -320; x < 1280; x += 28) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x + 320, 320);
+      ctx.stroke();
+    }
 
-    ctx.fillStyle = '#fde68a';
+    // Triple layered gold filigree frame
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 10;
+    ctx.strokeRect(12, 12, 1000, 296);
+    ctx.strokeStyle = '#fde68a';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(24, 24, 976, 272);
+    ctx.strokeStyle = 'rgba(251, 191, 36, 0.55)';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(34, 34, 956, 252);
+
+    // Ornate corner lotus rosettes & Newari corner scroll brackets
+    for (const [cx, cy, sx, sy] of [
+      [54, 54, 1, 1],
+      [970, 54, -1, 1],
+      [54, 266, 1, -1],
+      [970, 266, -1, -1],
+    ]) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(sx, sy);
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 2.5;
+      for (let p = 0; p < 8; p++) {
+        const a = (p / 8) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.ellipse(Math.cos(a) * 10, Math.sin(a) * 10, 7, 3.2, a, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#fde68a';
+      ctx.beginPath();
+      ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Flanking sacred Om & Trishul heraldic motifs
+    ctx.fillStyle = '#fbbf24';
     ctx.textAlign = 'center';
+    ctx.font = 'bold 54px Georgia, serif';
+    ctx.fillText('ॐ', 112, 168);
+    ctx.fillText('ॐ', 912, 168);
+
+    // Golden embossed typography
+    ctx.fillStyle = '#fde68a';
     ctx.font = 'bold 46px Georgia, serif';
-    ctx.fillText('PUMDIKOT MAHADEV TEMPLE', 512, 112);
+    ctx.fillText('PUMDIKOT MAHADEV TEMPLE', 512, 108);
+
+    // Ornamental divider line with central diamond
+    ctx.strokeStyle = 'rgba(253, 230, 138, 0.72)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(220, 130);
+    ctx.lineTo(486, 130);
+    ctx.moveTo(538, 130);
+    ctx.lineTo(804, 130);
+    ctx.stroke();
+    ctx.fillStyle = '#fbbf24';
+    ctx.beginPath();
+    ctx.moveTo(512, 121);
+    ctx.lineTo(524, 130);
+    ctx.lineTo(512, 139);
+    ctx.lineTo(500, 130);
+    ctx.closePath();
+    ctx.fill();
 
     ctx.fillStyle = '#fef3c7';
-    ctx.font = '600 30px Georgia, serif';
-    ctx.fillText('108 ft Lord Shiva Sanctuary · Pokhara, Nepal', 512, 174);
+    ctx.font = '600 28px Georgia, serif';
+    ctx.fillText('108 ft Lord Shiva Sanctuary · Pokhara, Nepal', 512, 178);
 
-    ctx.fillStyle = '#fca5a5';
-    ctx.font = '24px Georgia, serif';
-    ctx.fillText('Om Namah Shivaya · Shivakunda · Garbhagriha · 108 Shiva Lingams', 512, 236);
+    ctx.fillStyle = '#fed7aa';
+    ctx.font = '23px Georgia, serif';
+    ctx.fillText('Om Namah Shivaya · Shivakunda · Garbhagriha · 108 Shiva Lingams', 512, 238);
 
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -559,9 +629,11 @@ export function getPumdikotMaterials(textures: ProceduralTextureSet): PumdikotPb
     ),
     copperMat: getCachedMaterial(textures, 'pumdikot-copper', () =>
       new THREE.MeshStandardMaterial({
-        color: 0xc2653b,
-        roughness: 0.3,
-        metalness: 0.84,
+        normalMap: textures.agedBronzeNormal,
+        normalScale: new THREE.Vector2(0.36, 0.36),
+        color: 0xc86b40,
+        roughness: 0.28,
+        metalness: 0.85,
       }),
     ),
     shivaBlueMat: getCachedMaterial(textures, 'pumdikot-shiva-blue', () =>
@@ -584,11 +656,11 @@ export function getPumdikotMaterials(textures: ProceduralTextureSet): PumdikotPb
     ),
     silverMoonMat: getCachedMaterial(textures, 'pumdikot-silver-moon', () =>
       new THREE.MeshStandardMaterial({
-        color: 0xeef2f7,
-        emissive: 0x94a3b8,
-        emissiveIntensity: 0.32,
-        roughness: 0.16,
-        metalness: 0.92,
+        color: 0xe6edf5,
+        emissive: 0x64748b,
+        emissiveIntensity: 0.14,
+        roughness: 0.18,
+        metalness: 0.94,
       }),
     ),
     tigerPeltMat: getCachedMaterial(textures, 'pumdikot-tiger-pelt', () =>
@@ -694,6 +766,41 @@ export function getPumdikotMaterials(textures: ProceduralTextureSet): PumdikotPb
       new THREE.MeshStandardMaterial({
         color: 0x166534,
         roughness: 0.62,
+      }),
+    ),
+    honedSandstoneMat: getCachedMaterial(textures, 'pumdikot-honed-sandstone', () =>
+      new THREE.MeshStandardMaterial({
+        map: textures.sandstoneMap,
+        normalMap: textures.sandstoneNormal,
+        normalScale: new THREE.Vector2(0.32, 0.32),
+        color: 0xb6a995,
+        roughness: 0.72,
+        metalness: 0.04,
+      }),
+    ),
+    nicheBackstoneMat: getCachedMaterial(textures, 'pumdikot-niche-backstone', () =>
+      new THREE.MeshStandardMaterial({
+        normalMap: textures.sandstoneNormal,
+        normalScale: new THREE.Vector2(0.22, 0.22),
+        color: 0x3b2c25,
+        roughness: 0.88,
+        metalness: 0.02,
+      }),
+    ),
+    burnishedGoldMat: getCachedMaterial(textures, 'pumdikot-burnished-gold', () =>
+      new THREE.MeshStandardMaterial({
+        normalMap: textures.agedBronzeNormal,
+        normalScale: new THREE.Vector2(0.14, 0.14),
+        color: 0xf7ca54,
+        roughness: 0.20,
+        metalness: 0.93,
+      }),
+    ),
+    ivoryMat: getCachedMaterial(textures, 'pumdikot-ivory', () =>
+      new THREE.MeshStandardMaterial({
+        color: 0xdfd4bd,
+        roughness: 0.58,
+        metalness: 0.02,
       }),
     ),
   };

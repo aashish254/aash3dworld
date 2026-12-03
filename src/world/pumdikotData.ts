@@ -294,9 +294,9 @@ export function getPumdikotSurfaceY(x: number, z: number, refY = 0): number | nu
     return null;
   }
 
-  // Outer South Gate approach ramp outside fence (lz in [60.0 .. 65.5])
+  // Outer South Gate approach ramp outside fence (lz in [60.0 .. 65.5], |lx| <= 3.22)
   if (lz > c.southGateLocalZ) {
-    if (Math.abs(lx) <= c.southGateOpenHalfX + 1.6) {
+    if (Math.abs(lx) <= 3.22) {
       const t = Math.max(0, Math.min(1, 1 - (lz - c.southGateLocalZ) / 5.5));
       return c.groundY + (c.plazaY - c.groundY) * t;
     }

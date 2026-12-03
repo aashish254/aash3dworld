@@ -1409,6 +1409,7 @@ export function buildAshtamangalaRosetteMedallion(
     const petal = new THREE.Mesh(dc.cuppedLotusPetalGeo, p % 2 === 0 ? gold : bronze);
     petal.scale.setScalar(0.40 * radiusScale);
     petal.position.set(Math.cos(a) * 0.032 * radiusScale, Math.sin(a) * 0.032 * radiusScale, 0.008 * radiusScale);
+    petal.rotation.order = 'ZYX';
     petal.rotation.z = a - Math.PI * 0.5;
     petal.rotation.x = -0.22;
     ros.add(petal);

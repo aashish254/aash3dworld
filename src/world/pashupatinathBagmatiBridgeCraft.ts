@@ -702,7 +702,7 @@ function prepGeoForMerge(raw: THREE.BufferGeometry): THREE.BufferGeometry {
   return g;
 }
 
-interface FloralBlossomGeoCache {
+export interface FloralBlossomGeoCache {
   marigoldHeadGeo: THREE.BufferGeometry;
   makhamaliHeadGeo: THREE.BufferGeometry;
   belLeafPairGeo: THREE.BufferGeometry;
@@ -710,7 +710,7 @@ interface FloralBlossomGeoCache {
 
 let cachedFloralGeos: FloralBlossomGeoCache | null = null;
 
-function getFloralBlossomGeos(): FloralBlossomGeoCache {
+export function getFloralBlossomGeos(): FloralBlossomGeoCache {
   if (cachedFloralGeos) return cachedFloralGeos;
 
   // 1. Multi-whorl ruffled Sayapatri Marigold flower head (24 overlapping angled petals + fluffy core)
@@ -2821,7 +2821,7 @@ export function buildDetailedSleshmantakForest(
   const mergedCrownGeo = mergeGeometries(crownParts, false)!;
   for (const g of crownParts) g.dispose();
 
-  const treeCount = 56;
+  const treeCount = 68;
   const trunkInst = new THREE.InstancedMesh(mergedWoodGeo, pMats.sleshmantakBarkMat, treeCount);
   const canopyInst = new THREE.InstancedMesh(mergedCrownGeo, pMats.sleshmantakCanopyMat, treeCount);
   trunkInst.castShadow = true;
@@ -2845,8 +2845,17 @@ export function buildDetailedSleshmantakForest(
     const h1 = Math.abs(Math.sin(i * 12.9898 + 4.1414) * 43758.5453) % 1;
     const h2 = Math.abs(Math.sin(i * 78.233 + 1.732) * 24634.6345) % 1;
     const h3 = Math.abs(Math.sin(i * 39.17 + 7.21) * 19453.21) % 1;
-    const tx = (c.eastBankMaxX - cx) + 4.2 + h1 * 24.5;
-    const tz = -54.0 + h2 * 108.0;
+    let tx: number;
+    let tz: number;
+    if (i < 56) {
+      tx = (c.eastBankMaxX - cx) + 4.2 + h1 * 24.5;
+      tz = -54.0 + h2 * 108.0;
+    } else {
+      // Reclaimed grassy North & South East-Bank grounds outside the 72m fenced terrace
+      const northSide = i % 2 === 0;
+      tx = (c.eastBankMinX - cx) + 2.5 + h1 * 20.5;
+      tz = northSide ? -56.0 + h2 * 15.5 : 40.5 + h2 * 15.5;
+    }
     const sc = 0.84 + h3 * 0.68;
 
     dummy.position.set(tx, 0.25, tz);
@@ -2864,18 +2873,41 @@ export function buildDetailedSleshmantakForest(
   canopyInst.computeBoundingSphere();
   forestGroup.add(trunkInst, canopyInst);
 
-  // Understory Himalayan Woodland Shrubs along forest border behind Pandra Shivalaya
+  // Understory Himalayan Woodland Shrubs along forest border behind Pandra Shivalaya & reclaimed N/S flanks
   const shrubParts: THREE.BufferGeometry[] = [];
-  for (let s = 0; s < 4; s++) {
-    const sa = (s / 4) * Math.PI * 2 + 0.4;
-    const lobe = createOrganicFoliageLobeGeo(0.68 - s * 0.04, s * 2.1 + 1.1);
-    lobe.translate(Math.cos(sa) * 0.45, 0.42 + (s % 2) * 0.20, Math.sin(sa) * 0.45);
+  // Inner branching woody base visible between lower foliage openings
+  for (let w = 0; w < 5; w++) {
+    const wa = (w / 5) * Math.PI * 2 + 0.3;
+    const stem = createOrganicBranchGeo(
+      [
+        new THREE.Vector3(0, -0.05, 0),
+        new THREE.Vector3(Math.cos(wa) * 0.22, 0.28, Math.sin(wa) * 0.22),
+        new THREE.Vector3(Math.cos(wa + 0.14) * 0.48, 0.56, Math.sin(wa + 0.14) * 0.48),
+      ],
+      0.045,
+      0.015,
+      4,
+      5,
+    );
+    shrubParts.push(stem);
+  }
+  // 14 Multi-tier asymmetric organic foliage tufts forming realistic layered woodland shrubs
+  for (let s = 0; s < 14; s++) {
+    const golden = s * 2.3999632 + 0.4;
+    const tier = s < 6 ? 0 : s < 11 ? 1 : 2;
+    const ringR = tier === 0 ? 0.54 + (s % 2) * 0.14 : tier === 1 ? 0.34 + (s % 3) * 0.08 : 0.16;
+    const tierY = tier === 0 ? 0.34 + (s % 3) * 0.09 : tier === 1 ? 0.62 + (s % 2) * 0.12 : 0.86 + (s % 2) * 0.08;
+    const rad = tier === 0 ? 0.38 : tier === 1 ? 0.34 : 0.28;
+    const lobe = createOrganicFoliageLobeGeo(rad, s * 2.37 + 1.1);
+    lobe.scale(1.18, 0.84, 1.08);
+    lobe.rotateY(golden);
+    lobe.translate(Math.cos(golden) * ringR, tierY, Math.sin(golden) * ringR);
     shrubParts.push(lobe);
   }
   const shrubGeo = mergeGeometries(shrubParts, false)!;
   for (const g of shrubParts) g.dispose();
 
-  const shrubCount = 38;
+  const shrubCount = 50;
   const shrubInst = new THREE.InstancedMesh(shrubGeo, pMats.sleshmantakUnderstoryMat, shrubCount);
   shrubInst.castShadow = true;
   shrubInst.receiveShadow = true;
@@ -2884,8 +2916,16 @@ export function buildDetailedSleshmantakForest(
     const h1 = Math.abs(Math.sin(i * 41.23 + 9.17) * 31451.73) % 1;
     const h2 = Math.abs(Math.sin(i * 19.87 + 3.41) * 51234.19) % 1;
     const h3 = Math.abs(Math.sin(i * 63.11 + 5.13) * 17329.43) % 1;
-    const sx = (c.eastBankMaxX - cx) + 1.8 + h1 * 18.0;
-    const sz = -52.0 + h2 * 104.0;
+    let sx: number;
+    let sz: number;
+    if (i < 38) {
+      sx = (c.eastBankMaxX - cx) + 1.8 + h1 * 18.0;
+      sz = -52.0 + h2 * 104.0;
+    } else {
+      const northSide = i % 2 === 0;
+      sx = (c.eastBankMinX - cx) + 2.0 + h1 * 21.0;
+      sz = northSide ? -54.0 + h2 * 14.5 : 39.5 + h2 * 14.5;
+    }
     const sc = 0.8 + h3 * 0.7;
     dummy.position.set(sx, 0.24, sz);
     dummy.scale.set(sc * 1.15, sc * 0.85, sc * 1.15);

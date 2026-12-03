@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { weldLatheSeamNormals } from './janakiMandirCraft';
+import { PASHUPATI_COMPLEX } from './pashupatinathData';
 import { PashupatinathPbrMaterials } from './pashupatinathTextures';
 
 interface FenceBaySpec {
@@ -52,7 +53,8 @@ export function createUvScaledBox(
 
 /**
  * Watertight 4-sided concave-flared Newari Jhingati pagoda roof cap for perimeter pillars
- * with Kuna swept corner eaves, subtle standing tile ribs, a closed ridge cap, and flat soffit.
+ * with Kuna swept corner eaves, standing tile ribs, a closed ridge cap, solid fascia thickness,
+ * and a contoured underside soffit that seals cleanly all the way to the upturned corner tips.
  */
 export function createSquareConcavePagodaCapGeo(
   outerHalf = 0.41,
@@ -67,37 +69,34 @@ export function createSquareConcavePagodaCapGeo(
 
   const uSegs = 12;
   const ringSegs = 7;
+  const eaveThickness = Math.max(0.024, Math.min(0.09, outerHalf * 0.075));
+  const innerBotHalf = Math.min(outerHalf * 0.58, Math.max(innerHalf * 1.15, outerHalf * 0.45));
 
-  const evalY = (sNorm: number, v: number): number => {
-    const bell = height * (1 - Math.pow(v, 0.72));
+  const evalTopY = (sNorm: number, v: number): number => {
+    const bell = eaveThickness + (height - eaveThickness) * (1 - Math.pow(v, 0.72));
     const lift = Math.pow(Math.abs(sNorm), 2.2) * Math.pow(v, 1.75) * cornerLift;
     return bell + lift;
   };
+  const evalRib = (i: number, v: number): number =>
+    Math.abs(Math.sin((i / uSegs) * Math.PI * ribCount)) * 0.008 * v;
+
+  const sidePoint = (side: number, s: number, h: number): [number, number] => {
+    if (side === 0) return [s * h, h];
+    if (side === 1) return [-s * h, -h];
+    if (side === 2) return [h, -s * h];
+    return [-h, s * h];
+  };
 
   for (let side = 0; side < 4; side++) {
+    // 1. Upper sloped & ribbed roof skin
     const baseOffset = positions.length / 3;
     for (let r = 0; r <= ringSegs; r++) {
       const v = r / ringSegs;
       const h = THREE.MathUtils.lerp(innerHalf, outerHalf, v);
       for (let i = 0; i <= uSegs; i++) {
         const s = (i / uSegs) * 2 - 1;
-        let x: number;
-        let z: number;
-        if (side === 0) {
-          x = s * h;
-          z = h;
-        } else if (side === 1) {
-          x = -s * h;
-          z = -h;
-        } else if (side === 2) {
-          x = h;
-          z = -s * h;
-        } else {
-          x = -h;
-          z = s * h;
-        }
-        const rib = Math.sin((i / uSegs) * Math.PI * ribCount) * 0.008 * v;
-        positions.push(x, evalY(s, v) + rib, z);
+        const [x, z] = sidePoint(side, s, h);
+        positions.push(x, evalTopY(s, v) + evalRib(i, v), z);
         uvs.push(i / uSegs, v * 1.4);
       }
     }
@@ -112,6 +111,53 @@ export function createSquareConcavePagodaCapGeo(
         indices.push(a, c, b, b, c, d);
       }
     }
+
+    // 2. Contoured underside soffit sweeping from inner seat (y=0) up to outer fascia bottom
+    const botOffset = positions.length / 3;
+    for (let r = 0; r <= ringSegs; r++) {
+      const v = r / ringSegs;
+      const h = THREE.MathUtils.lerp(innerBotHalf, outerHalf, v);
+      for (let i = 0; i <= uSegs; i++) {
+        const s = (i / uSegs) * 2 - 1;
+        const [x, z] = sidePoint(side, s, h);
+        const outerBotY = evalTopY(s, 1) + evalRib(i, 1) - eaveThickness;
+        positions.push(x, outerBotY * Math.pow(v, 1.45), z);
+        uvs.push(i / uSegs, v);
+      }
+    }
+
+    for (let r = 0; r < ringSegs; r++) {
+      for (let i = 0; i < uSegs; i++) {
+        const a = botOffset + r * rowStride + i;
+        const b = a + 1;
+        const c = a + rowStride;
+        const d = c + 1;
+        indices.push(a, b, c, b, d, c);
+      }
+    }
+
+    // 3. Solid outer fascia rim closing top & bottom eave edges cleanly
+    const rimTopStart = positions.length / 3;
+    for (let i = 0; i <= uSegs; i++) {
+      const s = (i / uSegs) * 2 - 1;
+      const [x, z] = sidePoint(side, s, outerHalf);
+      positions.push(x, evalTopY(s, 1) + evalRib(i, 1), z);
+      uvs.push(i / uSegs, 1);
+    }
+    const rimBotStart = positions.length / 3;
+    for (let i = 0; i <= uSegs; i++) {
+      const s = (i / uSegs) * 2 - 1;
+      const [x, z] = sidePoint(side, s, outerHalf);
+      positions.push(x, evalTopY(s, 1) + evalRib(i, 1) - eaveThickness, z);
+      uvs.push(i / uSegs, 0);
+    }
+    for (let i = 0; i < uSegs; i++) {
+      const t0 = rimTopStart + i;
+      const t1 = t0 + 1;
+      const b0 = rimBotStart + i;
+      const b1 = b0 + 1;
+      indices.push(t0, b0, t1, t1, b0, b1);
+    }
   }
 
   // Closed flat ridge cap at y = height (supporting Kalash Gajur)
@@ -125,13 +171,13 @@ export function createSquareConcavePagodaCapGeo(
   uvs.push(0, 0, 1, 0, 1, 1, 0, 1);
   indices.push(capOff, capOff + 2, capOff + 1, capOff, capOff + 3, capOff + 2);
 
-  // Closed underside soffit closing all eaves down to y = 0
+  // Closed flat center soffit seat at y = 0 (meeting pilWoodPlate cleanly)
   const botOff = positions.length / 3;
   positions.push(
-    -outerHalf, 0, -outerHalf,
-    outerHalf, 0, -outerHalf,
-    outerHalf, 0, outerHalf,
-    -outerHalf, 0, outerHalf,
+    -innerBotHalf, 0, -innerBotHalf,
+    innerBotHalf, 0, -innerBotHalf,
+    innerBotHalf, 0, innerBotHalf,
+    -innerBotHalf, 0, innerBotHalf,
   );
   uvs.push(0, 0, 1, 0, 1, 1, 0, 1);
   indices.push(botOff, botOff + 1, botOff + 2, botOff, botOff + 2, botOff + 3);
@@ -284,14 +330,33 @@ export function createDamaruGeo(): THREE.BufferGeometry {
  *   Kinkini corner bells, Lathe-turned gold Kalash Gajurs, sandstone corner quoins, frieze scrollwork,
  *   halberd spearhead pickets, and central cast-bronze & gold Trishul-Damaru Dharma-Chakra medallions.
  */
-export function buildDetailedPerimeterFence(
-  halfX: number,
-  halfZ: number,
+interface FenceRunSpec {
+  x1: number;
+  z1: number;
+  x2: number;
+  z2: number;
+  spans: Array<[number, number]>;
+  isHorizontalZ: boolean;
+}
+
+interface FenceGateLinkSpec {
+  cx: number;
+  cz: number;
+  len: number;
+  rotY: number;
+  picketX: number;
+  picketZ: number;
+}
+
+function buildHeritagePerimeterFence(
+  runs: FenceRunSpec[],
+  gateLinks: FenceGateLinkSpec[],
   courtyardY: number,
   mats: PashupatinathPbrMaterials,
+  name: string,
 ): THREE.Group {
   const group = new THREE.Group();
-  group.name = 'PashupatinathDetailedPerimeterFence';
+  group.name = name;
 
   const bays: FenceBaySpec[] = [];
   const pillarMap = new Map<string, FencePillarSpec>();
@@ -313,36 +378,27 @@ export function buildDetailedPerimeterFence(
     pillarMap.set(key, { x, z, rotY, isCorner, isTerminal });
   };
 
-  const addFenceRun = (
-    x1: number,
-    z1: number,
-    x2: number,
-    z2: number,
-    gapMin: number,
-    gapMax: number,
-    isHorizontalZ: boolean,
-  ) => {
-    const totalLen = Math.hypot(x2 - x1, z2 - z1);
-    const dirX = (x2 - x1) / totalLen;
-    const dirZ = (z2 - z1) / totalLen;
-    const rotY = isHorizontalZ ? 0 : -Math.PI * 0.5;
+  for (const run of runs) {
+    const totalLen = Math.hypot(run.x2 - run.x1, run.z2 - run.z1);
+    const dirX = (run.x2 - run.x1) / totalLen;
+    const dirZ = (run.z2 - run.z1) / totalLen;
+    const rotY = run.isHorizontalZ ? 0 : -Math.PI * 0.5;
 
-    const spanParts: Array<[number, number]> = [
-      [0, gapMin],
-      [gapMax, totalLen],
-    ];
-    for (const [s0, s1] of spanParts) {
+    for (const [s0, s1] of run.spans) {
       const span = s1 - s0;
       if (span < 1.2) continue;
 
       const bayCount = Math.max(1, Math.round(span / 4.25));
       for (let b = 0; b <= bayCount; b++) {
         const d = s0 + (b / bayCount) * span;
-        const px = x1 + dirX * d;
-        const pz = z1 + dirZ * d;
-        const atOuterEnd = b === 0 && Math.abs(d) < 0.01 || b === bayCount && Math.abs(d - totalLen) < 0.01;
+        const px = run.x1 + dirX * d;
+        const pz = run.z1 + dirZ * d;
+        const atOuterEnd =
+          (b === 0 && Math.abs(d) < 0.01) ||
+          (b === bayCount && Math.abs(d - totalLen) < 0.01);
         const atGateEnd =
-          (Math.abs(d - gapMin) < 0.01) || (Math.abs(d - gapMax) < 0.01);
+          (b === 0 && s0 > 0.01) ||
+          (b === bayCount && s1 < totalLen - 0.01);
         registerPillar(px, pz, rotY, atOuterEnd, atGateEnd);
 
         if (b < bayCount) {
@@ -350,22 +406,15 @@ export function buildDetailedPerimeterFence(
           const b1 = s0 + ((b + 1) / bayCount) * span;
           const bMid = (b0 + b1) * 0.5;
           bays.push({
-            cx: x1 + dirX * bMid,
-            cz: z1 + dirZ * bMid,
+            cx: run.x1 + dirX * bMid,
+            cz: run.z1 + dirZ * bMid,
             len: b1 - b0,
             rotY,
           });
         }
       }
     }
-  };
-
-  // West boundary (x = -54, z: -62..+62, gatehouse plinth spans z=[-5.86..+5.86] -> clear gap [-6.38..+6.38])
-  addFenceRun(-halfX, -halfZ, -halfX, halfZ, 55.62, 68.38, false);
-  // North boundary (z = -62, x: -54..+54, gatehouse plinth spans x=[-4.48..+4.48] -> clear gap [-4.96..+4.96])
-  addFenceRun(-halfX, -halfZ, halfX, -halfZ, 49.04, 58.96, true);
-  // South boundary (z = +62, x: -54..+54, gatehouse plinth spans x=[-4.48..+4.48] -> clear gap [-4.96..+4.96])
-  addFenceRun(-halfX, halfZ, halfX, halfZ, 49.04, 58.96, true);
+  }
 
   const pillars = Array.from(pillarMap.values());
 
@@ -406,8 +455,8 @@ export function buildDetailedPerimeterFence(
       curbGeo: createUvScaledBox(curbLen, 0.13, 0.56, 1.0, 0.6),
       brickWallGeo: createUvScaledBox(wallLen, 0.48, 0.42, 0.9, 0.6),
       sootPanelGeo: createUvScaledBox(panelLen, 0.30, 0.028, 0.8, 0.6),
-      copingLowerGeo: createUvScaledBox(wallLen, 0.085, 0.52, 1.0, 0.5),
-      copingUpperGeo: createUvScaledBox(wallLen, 0.055, 0.46, 1.0, 0.5),
+      copingLowerGeo: createUvScaledBox(wallLen, 0.085, 0.48, 1.0, 0.5),
+      copingUpperGeo: createUvScaledBox(wallLen, 0.055, 0.44, 1.0, 0.5),
       sillIronGeo: new THREE.BoxGeometry(wallLen, 0.042, 0.10),
       railLowerGeo: new THREE.BoxGeometry(ironLen, 0.044, 0.058),
       railMidGeo: new THREE.BoxGeometry(ironLen, 0.038, 0.052),
@@ -522,12 +571,12 @@ export function buildDetailedPerimeterFence(
     wall.receiveShadow = true;
 
     const coping1 = new THREE.Mesh(
-      createUvScaledBox(len, 0.085, 0.52, 1.0, 0.5),
+      createUvScaledBox(len, 0.085, 0.48, 1.0, 0.5),
       mats.sandstoneCopingMat,
     );
     coping1.position.y = 0.6525;
     const coping2 = new THREE.Mesh(
-      createUvScaledBox(len, 0.055, 0.46, 1.0, 0.5),
+      createUvScaledBox(len, 0.055, 0.44, 1.0, 0.5),
       mats.granitePlinthMat,
     );
     coping2.position.y = 0.7225;
@@ -565,13 +614,8 @@ export function buildDetailedPerimeterFence(
     linkFriezeRings.push({ x: picketX, z: picketZ, y: courtyardY + 2.235, rotY });
   };
 
-  for (const sz of [-1, 1]) {
-    addGateLinkConnector(-halfX, sz * 6.125, 0.48, -Math.PI * 0.5, -halfX, sz * 6.038);
-  }
-  for (const gz of [-halfZ, halfZ]) {
-    for (const sx of [-1, 1]) {
-      addGateLinkConnector(sx * 4.725, gz, 0.43, 0, sx * 4.634, gz);
-    }
+  for (const gl of gateLinks) {
+    addGateLinkConnector(gl.cx, gl.cz, gl.len, gl.rotY, gl.picketX, gl.picketZ);
   }
 
   // =========================================================================
@@ -1145,4 +1189,108 @@ export function buildDetailedPerimeterFence(
   }
 
   return group;
+}
+
+export function buildDetailedPerimeterFence(
+  halfX: number,
+  halfZ: number,
+  courtyardY: number,
+  mats: PashupatinathPbrMaterials,
+): THREE.Group {
+  const runs: FenceRunSpec[] = [
+    // West boundary (x = -54, z: -62..+62, gatehouse plinth spans z=[-5.86..+5.86] -> clear gap [-6.38..+6.38])
+    { x1: -halfX, z1: -halfZ, x2: -halfX, z2: halfZ, spans: [[0, 55.62], [68.38, halfZ * 2]], isHorizontalZ: false },
+    // North boundary (z = -62, x: -54..+54, gatehouse plinth spans x=[-4.48..+4.48] -> clear gap [-4.96..+4.96])
+    { x1: -halfX, z1: -halfZ, x2: halfX, z2: -halfZ, spans: [[0, 49.04], [58.96, halfX * 2]], isHorizontalZ: true },
+    // South boundary (z = +62, x: -54..+54, gatehouse plinth spans x=[-4.48..+4.48] -> clear gap [-4.96..+4.96])
+    { x1: -halfX, z1: halfZ, x2: halfX, z2: halfZ, spans: [[0, 49.04], [58.96, halfX * 2]], isHorizontalZ: true },
+  ];
+
+  const gateLinks: FenceGateLinkSpec[] = [
+    ...[-1, 1].map((sz) => ({
+      cx: -halfX,
+      cz: sz * 6.125,
+      len: 0.48,
+      rotY: -Math.PI * 0.5,
+      picketX: -halfX,
+      picketZ: sz * 6.038,
+    })),
+    ...[-halfZ, halfZ].flatMap((gz) =>
+      [-1, 1].map((sx) => ({
+        cx: sx * 4.725,
+        cz: gz,
+        len: 0.43,
+        rotY: 0,
+        picketX: sx * 4.634,
+        picketZ: gz,
+      })),
+    ),
+  ];
+
+  return buildHeritagePerimeterFence(
+    runs,
+    gateLinks,
+    courtyardY,
+    mats,
+    'PashupatinathDetailedPerimeterFence',
+  );
+}
+
+/**
+ * Builds matching Nepali heritage brick-and-iron perimeter fencing around the East Bank
+ * Pandra Shivalaya precinct (North, South, East Sleshmantak border with central forest gate,
+ * and Bagmati riverfront overlook with bridge & ghat stair openings).
+ */
+export function buildEastBankPerimeterFence(
+  mats: PashupatinathPbrMaterials,
+): THREE.Group {
+  const c = PASHUPATI_COMPLEX;
+  const fMinX = c.eastBankMinX - c.centerX + 0.65; // 70.15
+  const fMaxX = c.eastBankMaxX - c.centerX - 0.30; // 92.20
+  const fMinZ = c.eastBankMinZ - c.centerZ + 0.30; // -35.70
+  const fMaxZ = c.eastBankMaxZ - c.centerZ - 0.30; // +35.70
+  const spanX = fMaxX - fMinX; // 22.05
+  const spanZ = fMaxZ - fMinZ; // 71.40
+  const midZ = spanZ * 0.5; // 35.70
+
+  const runs: FenceRunSpec[] = [
+    // North boundary
+    { x1: fMinX, z1: fMinZ, x2: fMaxX, z2: fMinZ, spans: [[0, spanX]], isHorizontalZ: true },
+    // South boundary
+    { x1: fMinX, z1: fMaxZ, x2: fMaxX, z2: fMaxZ, spans: [[0, spanX]], isHorizontalZ: true },
+    // East Sleshmantak Forest boundary (central forest portal at z in [-2.35..+2.35])
+    {
+      x1: fMaxX,
+      z1: fMinZ,
+      x2: fMaxX,
+      z2: fMaxZ,
+      spans: [
+        [0, midZ - 2.35],
+        [midZ + 2.35, spanZ],
+      ],
+      isHorizontalZ: false,
+    },
+    // West Bagmati Riverfront overlook (open at bridge landing [-3.80..+3.80] and ghat stairs [-21..-15] & [+15..+21])
+    {
+      x1: fMinX,
+      z1: fMinZ,
+      x2: fMinX,
+      z2: fMaxZ,
+      spans: [
+        [0, midZ - 21.0],
+        [midZ - 15.0, midZ - 3.80],
+        [midZ + 3.80, midZ + 15.0],
+        [midZ + 21.0, spanZ],
+      ],
+      isHorizontalZ: false,
+    },
+  ];
+
+  return buildHeritagePerimeterFence(
+    runs,
+    [],
+    c.eastBankY,
+    mats,
+    'PashupatinathEastBankPerimeterFence',
+  );
 }

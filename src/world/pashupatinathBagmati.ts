@@ -24,6 +24,7 @@ import {
   buildDetailedEastBankGhatAndTerrace,
   buildPandraShivalayaRow,
 } from './pashupatinathPandraShivalaya';
+import { updatePlanterBotanyTime } from './pashupatinathPlanterBotany';
 
 export interface PashupatinathBagmatiBuild {
   group: THREE.Group;
@@ -158,6 +159,7 @@ export function buildPashupatinathBagmati(
   riverAnim.userData.onEnvironmentUpdate = (env: { elapsed: number }) => {
     const t = env.elapsed;
     updateSacredFlameTime(t);
+    updatePlanterBotanyTime(t);
     aaratiPulse = Math.max(0, aaratiPulse - 0.008);
 
     for (let i = 0; i < floatingDiyas.length; i++) {
