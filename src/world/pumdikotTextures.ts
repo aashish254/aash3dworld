@@ -39,6 +39,10 @@ export interface PumdikotPbrMaterials {
   nicheBackstoneMat: THREE.MeshStandardMaterial;
   burnishedGoldMat: THREE.MeshStandardMaterial;
   ivoryMat: THREE.MeshStandardMaterial;
+  dressedGraniteMat: THREE.MeshStandardMaterial;
+  agedBronzeMat: THREE.MeshStandardMaterial;
+  cowBronzeMat: THREE.MeshStandardMaterial;
+  terracottaUrnMat: THREE.MeshStandardMaterial;
 }
 
 function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
@@ -480,8 +484,95 @@ function buildKailashMuralTexture(): THREE.CanvasTexture {
   });
 }
 
+function buildDressedGraniteTextures(): {
+  map: THREE.CanvasTexture;
+  normal: THREE.CanvasTexture;
+  rough: THREE.CanvasTexture;
+} {
+  const map = getCachedTexture('pumdikot-dressed-granite-map', () => {
+    const [c, ctx] = makeCanvas(512, 512);
+    ctx.fillStyle = '#4f555e';
+    ctx.fillRect(0, 0, 512, 512);
+    const cols = 4;
+    const rows = 4;
+    const cw = 512 / cols;
+    const rh = 512 / rows;
+    for (let r = 0; r < rows; r++) {
+      const stagger = (r % 2) * (cw * 0.5);
+      for (let col = -1; col <= cols; col++) {
+        const x = col * cw + stagger;
+        const y = r * rh;
+        const n = hash2d(col + 10, r + 10, 41) - 0.5;
+        const v = Math.round(92 + n * 18);
+        ctx.fillStyle = `rgb(${v - 4},${v},${v + 7})`;
+        ctx.fillRect(x + 3, y + 3, cw - 6, rh - 6);
+        ctx.strokeStyle = 'rgba(230,236,245,0.14)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x + 4, y + 4, cw - 8, rh - 8);
+      }
+    }
+    for (let i = 0; i < 3600; i++) {
+      const sx = hash2d(i, 3, 61) * 512;
+      const sy = hash2d(i, 7, 67) * 512;
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.06)' : 'rgba(18,22,28,0.09)';
+      ctx.fillRect(sx, sy, 2, 2);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.anisotropy = 8;
+    return tex;
+  });
+
+  const normal = getCachedTexture('pumdikot-dressed-granite-normal', () => {
+    const [hc, hCtx] = makeCanvas(512, 512);
+    hCtx.fillStyle = '#707070';
+    hCtx.fillRect(0, 0, 512, 512);
+    const cw = 512 / 4;
+    const rh = 512 / 4;
+    for (let r = 0; r < 4; r++) {
+      const stagger = (r % 2) * (cw * 0.5);
+      for (let col = -1; col <= 4; col++) {
+        const x = col * cw + stagger;
+        const y = r * rh;
+        hCtx.fillStyle = '#d4d4d4';
+        hCtx.fillRect(x + 3.5, y + 3.5, cw - 7, rh - 7);
+      }
+    }
+    const tex = new THREE.CanvasTexture(heightCanvasToNormal(hc, 2.0));
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.anisotropy = 8;
+    return tex;
+  });
+
+  const rough = getCachedTexture('pumdikot-dressed-granite-rough', () => {
+    const [c, ctx] = makeCanvas(512, 512);
+    ctx.fillStyle = '#b4b4b4';
+    ctx.fillRect(0, 0, 512, 512);
+    const cw = 512 / 4;
+    const rh = 512 / 4;
+    for (let r = 0; r < 4; r++) {
+      const stagger = (r % 2) * (cw * 0.5);
+      for (let col = -1; col <= 4; col++) {
+        const x = col * cw + stagger;
+        const y = r * rh;
+        const v = Math.round(132 + hash2d(col + 5, r + 5, 83) * 28);
+        ctx.fillStyle = `rgb(${v},${v},${v})`;
+        ctx.fillRect(x + 3, y + 3, cw - 6, rh - 6);
+      }
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.anisotropy = 8;
+    return tex;
+  });
+
+  return { map, normal, rough };
+}
+
 export function getPumdikotMaterials(textures: ProceduralTextureSet): PumdikotPbrMaterials {
   const diamond = buildDiamondPlazaTextures();
+  const dressedGranite = buildDressedGraniteTextures();
   const mosaic = buildBlueMosaicTextures();
   const domeTex = buildRibbedDomeTexture();
   const signTex = buildSignboardTexture();
@@ -497,6 +588,9 @@ export function getPumdikotMaterials(textures: ProceduralTextureSet): PumdikotPb
         roughnessMap: diamond.rough,
         roughness: 0.92,
         metalness: 0.04,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
       }),
     ),
     blushRotundaMat: getCachedMaterial(textures, 'pumdikot-blush-rotunda', () =>
@@ -801,6 +895,45 @@ export function getPumdikotMaterials(textures: ProceduralTextureSet): PumdikotPb
         color: 0xdfd4bd,
         roughness: 0.58,
         metalness: 0.02,
+      }),
+    ),
+    dressedGraniteMat: getCachedMaterial(textures, 'pumdikot-dressed-granite', () =>
+      new THREE.MeshStandardMaterial({
+        map: dressedGranite.map,
+        normalMap: dressedGranite.normal,
+        normalScale: new THREE.Vector2(0.52, 0.52),
+        roughnessMap: dressedGranite.rough,
+        roughness: 0.78,
+        metalness: 0.05,
+      }),
+    ),
+    agedBronzeMat: getCachedMaterial(textures, 'pumdikot-aged-bronze', () =>
+      new THREE.MeshStandardMaterial({
+        normalMap: textures.agedBronzeNormal,
+        normalScale: new THREE.Vector2(0.32, 0.32),
+        color: 0x7c5c2b,
+        roughness: 0.34,
+        metalness: 0.86,
+      }),
+    ),
+    cowBronzeMat: getCachedMaterial(textures, 'pumdikot-cow-bronze', () =>
+      new THREE.MeshStandardMaterial({
+        normalMap: textures.agedBronzeNormal,
+        normalScale: new THREE.Vector2(0.46, 0.46),
+        roughnessMap: textures.sandstoneRough,
+        color: 0x753e16,
+        roughness: 0.24,
+        metalness: 0.87,
+      }),
+    ),
+    terracottaUrnMat: getCachedMaterial(textures, 'pumdikot-terracotta-urn', () =>
+      new THREE.MeshStandardMaterial({
+        normalMap: textures.sandstoneNormal,
+        normalScale: new THREE.Vector2(0.42, 0.42),
+        roughnessMap: textures.sandstoneRough,
+        color: 0xa44a32,
+        roughness: 0.74,
+        metalness: 0.03,
       }),
     ),
   };

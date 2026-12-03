@@ -230,8 +230,8 @@ export const LUMBINI_PUSHKARINI_POND = {
 };
 
 export const ROAD_PATHS: Array<Array<[number, number]>> = [
-  [[0, 6], [-24, -10], [-48, -24]],
-  [[-48, -24], [-78, -10], [-108, 4]],
+  [[0, 6], [-24, -10], [-48, -19.2]],
+  [[-48, -19.2], [-78, -10], [-108, 4]],
   [[-108, 4], [-116, -42], [-112, -84]],
   [[0, 6], [11, -10], [22.5, -24]],
   [[37.5, -24], [58, -26], [78, -28]],
@@ -253,8 +253,8 @@ export const ROAD_PATHS: Array<Array<[number, number]>> = [
   [[-92.0, 300.0], [-132.0, 296.0], [-172.0, 298.0], [-212.0, 301.0], [-245.0, 302.0]],
   [[-308.0, 178.5], [-308.0, 208.0], [-308.0, 239.0]],
   [[-212.0, 301.0], [-228.0, 336.0], [-244.0, 368.0], [-276.0, 376.0], [-302.0, 375.0], [-308.0, 371.0], [-308.0, 366.0]],
-  // Pumdikot Mahadev South Crimson Gate Approach Spur (-50, -28)
-  [[-48, -24], [-49.5, -25.0], [-50, -28]],
+  // Pumdikot Mahadev South Crimson Gate Approach Spur meeting the outer gate apron toe (-50, -22.55)
+  [[-48, -19.2], [-49.2, -20.8], [-50, -22.55]],
   // North Himalayan Trailhead Approach Spur connecting Spawn Vista directly to Sagarmatha Trek Gate (8, -328)
   [[0, 6], [4, -55], [6, -135], [8, -235], [8, -326]],
 ];

@@ -5,7 +5,9 @@ import {
   createMarigoldFloretGeometry,
 } from './mayaDeviSculptureGeo';
 import { getCachedMaterial, getCachedTexture } from './meshOptimization';
+import { createUvScaledBox } from './pashupatinathFenceCraft';
 import { PashupatinathPbrMaterials } from './pashupatinathTextures';
+import type { PumdikotPbrMaterials } from './pumdikotTextures';
 
 const _cTmp = new THREE.Color();
 const _vA = new THREE.Vector3();
@@ -13,14 +15,22 @@ const _vB = new THREE.Vector3();
 const _vC = new THREE.Vector3();
 const _up = new THREE.Vector3(0, 1, 0);
 
-// Authentic gilded brass & oxidized bronze cavity palette for Pashupatinath Nandi
-const NANDI_GOLD_DARK = new THREE.Color(0x5c380a);
-const NANDI_GOLD_MID = new THREE.Color(0xc88e22);
-const NANDI_GOLD_BRIGHT = new THREE.Color(0xf6cf62);
+// Authentic gilded brass & oxidized bronze cavity palette for Pashupatinath Nandi (swapped cleanly for Pumdikot copy)
+const PASHUPATI_GOLD_DARK = new THREE.Color(0x5c380a);
+const PASHUPATI_GOLD_MID = new THREE.Color(0xc88e22);
+const PASHUPATI_GOLD_BRIGHT = new THREE.Color(0xf6cf62);
 
-const NANDI_PATINA_DARK = new THREE.Color(0x211509);
-const NANDI_PATINA_MID = new THREE.Color(0x4a2f15);
-const NANDI_PATINA_CREST = new THREE.Color(0x825a27);
+const PASHUPATI_PATINA_DARK = new THREE.Color(0x211509);
+const PASHUPATI_PATINA_MID = new THREE.Color(0x4a2f15);
+const PASHUPATI_PATINA_CREST = new THREE.Color(0x825a27);
+
+let NANDI_GOLD_DARK = PASHUPATI_GOLD_DARK;
+let NANDI_GOLD_MID = PASHUPATI_GOLD_MID;
+let NANDI_GOLD_BRIGHT = PASHUPATI_GOLD_BRIGHT;
+
+let NANDI_PATINA_DARK = PASHUPATI_PATINA_DARK;
+let NANDI_PATINA_MID = PASHUPATI_PATINA_MID;
+let NANDI_PATINA_CREST = PASHUPATI_PATINA_CREST;
 
 function hash2(x: number, y: number, seed = 41): number {
   const n = Math.sin(x * 127.1 + y * 311.7 + seed * 74.7) * 43758.5453123;
@@ -1713,6 +1723,33 @@ function createDetailedMarigoldBlossomGeo(
   return geo;
 }
 
+interface NandiMonumentTheme {
+  name: string;
+  matPrefix: string;
+  bullDark: THREE.Color;
+  bullMid: THREE.Color;
+  bullBright: THREE.Color;
+  patinaDark: THREE.Color;
+  patinaMid: THREE.Color;
+  patinaCrest: THREE.Color;
+  giltRoughness: number;
+  giltMetalness: number;
+  brightRoughness: number;
+  brightMetalness: number;
+  useWorldScaledPedestalUvs: boolean;
+  customRailMat?: THREE.Material;
+  mats: {
+    blackBasaltMat: THREE.Material;
+    granitePlinthMat: THREE.Material;
+    tier2WallMat: THREE.Material;
+    sandstoneCopingMat: THREE.Material;
+    repousseSilverMat: THREE.Material;
+    sindoorMat: THREE.Material;
+    crimsonTrimMat: THREE.Material;
+    belLeafMat: THREE.Material;
+  };
+}
+
 /**
  * Builds the complete museum-grade, anatomically sculpted & richly embellished
  * Golden Nandi Bull monument on its carved 3-tier Newari granite & Padmapitha lotus pedestal.
@@ -1721,91 +1758,179 @@ export function buildDetailedGoldenNandiMonument(
   mats: PashupatinathPbrMaterials,
   _diyoFlameMat: THREE.Material,
 ): THREE.Group {
-  const nandiGroup = new THREE.Group();
-  nandiGroup.name = 'PashupatiGoldenNandiMonument';
-
-  const { normalMap, roughnessMap } = getNandiCastBronzeTextures();
-
-  // Dedicated singleton PBR materials for Nandi sculpture (merged automatically by meshOptimization)
-  const nandiGiltBronzeMat = getCachedMaterial(null, 'pashupati-nandi-gilt-bronze', () => {
-    return new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      vertexColors: true,
-      roughness: 0.28,
-      metalness: 0.78,
-      normalMap,
-      normalScale: new THREE.Vector2(0.36, 0.36),
-      roughnessMap,
-    });
+  return buildNandiMonumentCore({
+    name: 'PashupatiGoldenNandiMonument',
+    matPrefix: 'pashupati-nandi',
+    bullDark: PASHUPATI_GOLD_DARK,
+    bullMid: PASHUPATI_GOLD_MID,
+    bullBright: PASHUPATI_GOLD_BRIGHT,
+    patinaDark: PASHUPATI_PATINA_DARK,
+    patinaMid: PASHUPATI_PATINA_MID,
+    patinaCrest: PASHUPATI_PATINA_CREST,
+    giltRoughness: 0.28,
+    giltMetalness: 0.78,
+    brightRoughness: 0.22,
+    brightMetalness: 0.84,
+    useWorldScaledPedestalUvs: false,
+    mats: {
+      blackBasaltMat: mats.blackBasaltMat,
+      granitePlinthMat: mats.granitePlinthMat,
+      tier2WallMat: mats.granitePlinthMat,
+      sandstoneCopingMat: mats.sandstoneCopingMat,
+      repousseSilverMat: mats.repousseSilverMat,
+      sindoorMat: mats.sindoorMat,
+      crimsonTrimMat: mats.crimsonTrimMat,
+      belLeafMat: mats.belLeafMat,
+    },
   });
+}
 
-  const nandiBrightGoldMat = getCachedMaterial(null, 'pashupati-nandi-bright-gold', () => {
-    return new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      vertexColors: true,
-      roughness: 0.22,
-      metalness: 0.84,
-      normalMap,
-      normalScale: new THREE.Vector2(0.24, 0.24),
-      roughnessMap,
-    });
+/**
+ * Copies the full museum-grade Pashupatinath Nandi monument and carved 3-tier Newari pedestal
+ * into Pumdikot using Pumdikot's dark hammered copper-bronze, dark basalt/brick/granite pedestal,
+ * and brushed stainless steel perimeter guardrails (non-golden palette).
+ */
+export function buildPumdikotBronzeNandiMonument(
+  mats: PumdikotPbrMaterials,
+): THREE.Group {
+  return buildNandiMonumentCore({
+    name: 'PumdikotBronzeNandiMonument',
+    matPrefix: 'pumdikot-nandi',
+    bullDark: new THREE.Color(0x261105),
+    bullMid: new THREE.Color(0x7d4214),
+    bullBright: new THREE.Color(0xb86d24),
+    patinaDark: new THREE.Color(0x150903),
+    patinaMid: new THREE.Color(0x381c09),
+    patinaCrest: new THREE.Color(0x5c3312),
+    giltRoughness: 0.24,
+    giltMetalness: 0.86,
+    brightRoughness: 0.20,
+    brightMetalness: 0.89,
+    useWorldScaledPedestalUvs: true,
+    customRailMat: mats.stainlessRailMat,
+    mats: {
+      blackBasaltMat: mats.blackBasaltMat,
+      granitePlinthMat: mats.dressedGraniteMat,
+      tier2WallMat: mats.dachiAppaBrickMat,
+      sandstoneCopingMat: mats.dressedGraniteMat,
+      repousseSilverMat: mats.silverMoonMat,
+      sindoorMat: mats.crimsonGateMat,
+      crimsonTrimMat: mats.crimsonGateMat,
+      belLeafMat: mats.belLeafMat,
+    },
   });
+}
 
-  const nandiPatinaMat = getCachedMaterial(null, 'pashupati-nandi-patina-bronze', () => {
-    return new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      vertexColors: true,
-      roughness: 0.50,
-      metalness: 0.44,
-      normalMap,
-      normalScale: new THREE.Vector2(0.30, 0.30),
+function buildNandiMonumentCore(theme: NandiMonumentTheme): THREE.Group {
+  const prevPalette = [
+    NANDI_GOLD_DARK,
+    NANDI_GOLD_MID,
+    NANDI_GOLD_BRIGHT,
+    NANDI_PATINA_DARK,
+    NANDI_PATINA_MID,
+    NANDI_PATINA_CREST,
+  ];
+  NANDI_GOLD_DARK = theme.bullDark;
+  NANDI_GOLD_MID = theme.bullMid;
+  NANDI_GOLD_BRIGHT = theme.bullBright;
+  NANDI_PATINA_DARK = theme.patinaDark;
+  NANDI_PATINA_MID = theme.patinaMid;
+  NANDI_PATINA_CREST = theme.patinaCrest;
+
+  try {
+    const mats = theme.mats;
+    const nandiGroup = new THREE.Group();
+    nandiGroup.name = theme.name;
+
+    const { normalMap, roughnessMap } = getNandiCastBronzeTextures();
+
+    const makePedBox = (w: number, h: number, d: number) =>
+      theme.useWorldScaledPedestalUvs
+        ? createUvScaledBox(w, h, d, 1.0, 0.35)
+        : new THREE.BoxGeometry(w, h, d);
+
+    // Dedicated singleton PBR materials for Nandi sculpture (merged automatically by meshOptimization)
+    const nandiGiltBronzeMat = getCachedMaterial(null, `${theme.matPrefix}-gilt-bronze`, () => {
+      return new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        vertexColors: true,
+        roughness: theme.giltRoughness,
+        metalness: theme.giltMetalness,
+        normalMap,
+        normalScale: new THREE.Vector2(0.36, 0.36),
+        roughnessMap,
+      });
     });
-  });
 
-  const nandiBrocadeMat = getCachedMaterial(null, 'pashupati-nandi-crimson-brocade', () => {
-    return new THREE.MeshStandardMaterial({
-      color: 0x861916,
-      vertexColors: true,
-      roughness: 0.76,
-      metalness: 0.06,
+    const nandiBrightGoldMat = getCachedMaterial(null, `${theme.matPrefix}-bright-gold`, () => {
+      return new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        vertexColors: true,
+        roughness: theme.brightRoughness,
+        metalness: theme.brightMetalness,
+        normalMap,
+        normalScale: new THREE.Vector2(0.24, 0.24),
+        roughnessMap,
+      });
     });
-  });
 
-  const nandiMarigoldMat = getCachedMaterial(null, 'pashupati-nandi-marigold-petal', () => {
-    return new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      vertexColors: true,
-      roughness: 0.68,
-      metalness: 0.02,
+    const nandiPatinaMat = getCachedMaterial(null, `${theme.matPrefix}-patina-bronze`, () => {
+      return new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        vertexColors: true,
+        roughness: 0.50,
+        metalness: 0.44,
+        normalMap,
+        normalScale: new THREE.Vector2(0.30, 0.30),
+      });
     });
-  });
 
-  const nandiCalyxMat = getCachedMaterial(null, 'pashupati-nandi-bel-calyx', () => {
-    return new THREE.MeshStandardMaterial({
-      color: 0x2f6a29,
-      roughness: 0.66,
-      metalness: 0.03,
+    const nandiBrocadeMat = getCachedMaterial(null, `${theme.matPrefix}-crimson-brocade`, () => {
+      return new THREE.MeshStandardMaterial({
+        color: 0x861916,
+        vertexColors: true,
+        roughness: 0.76,
+        metalness: 0.06,
+      });
     });
-  });
 
-  // =========================================================================
-  // 1. CARVED 3-TIER NEWARI GRANITE, BASALT & PADMAPITHA LOTUS PEDESTAL (5.5m x 3.8m)
-  // =========================================================================
-  const s1Base = new THREE.Mesh(new THREE.BoxGeometry(5.50, 0.12, 3.80), mats.blackBasaltMat);
-  s1Base.position.y = 0.06;
-  s1Base.castShadow = true;
-  s1Base.receiveShadow = true;
+    const nandiMarigoldMat = getCachedMaterial(null, `${theme.matPrefix}-marigold-petal`, () => {
+      return new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        vertexColors: true,
+        roughness: 0.68,
+        metalness: 0.02,
+      });
+    });
 
-  const s1Body = new THREE.Mesh(new THREE.BoxGeometry(5.34, 0.34, 3.64), mats.granitePlinthMat);
-  s1Body.position.y = 0.29;
-  s1Body.castShadow = true;
-  s1Body.receiveShadow = true;
+    const nandiCalyxMat = getCachedMaterial(null, `${theme.matPrefix}-bel-calyx`, () => {
+      return new THREE.MeshStandardMaterial({
+        color: 0x2f6a29,
+        roughness: 0.66,
+        metalness: 0.03,
+      });
+    });
 
-  const s1Cornice = new THREE.Mesh(new THREE.BoxGeometry(5.44, 0.09, 3.74), mats.sandstoneCopingMat);
-  s1Cornice.position.y = 0.505;
-  s1Cornice.castShadow = true;
-  s1Cornice.receiveShadow = true;
-  nandiGroup.add(s1Base, s1Body, s1Cornice);
+    const nandiRailMat = theme.customRailMat ?? nandiGiltBronzeMat;
+
+    // =========================================================================
+    // 1. CARVED 3-TIER NEWARI GRANITE, BASALT & PADMAPITHA LOTUS PEDESTAL (5.5m x 3.8m)
+    // =========================================================================
+    const s1Base = new THREE.Mesh(makePedBox(5.50, 0.12, 3.80), mats.blackBasaltMat);
+    s1Base.position.y = 0.06;
+    s1Base.castShadow = true;
+    s1Base.receiveShadow = true;
+
+    const s1Body = new THREE.Mesh(makePedBox(5.34, 0.34, 3.64), mats.granitePlinthMat);
+    s1Body.position.y = 0.29;
+    s1Body.castShadow = true;
+    s1Body.receiveShadow = true;
+
+    const s1Cornice = new THREE.Mesh(makePedBox(5.44, 0.09, 3.74), mats.sandstoneCopingMat);
+    s1Cornice.position.y = 0.505;
+    s1Cornice.castShadow = true;
+    s1Cornice.receiveShadow = true;
+    nandiGroup.add(s1Base, s1Body, s1Cornice);
 
   // Tier 1 corner pilasters
   for (const cx of [-2.62, 2.62]) {
@@ -1877,19 +2002,19 @@ export function buildDetailedGoldenNandiMonument(
   }
 
   // Tier 2 Carved Stone Plinth Molding, Recessed Relief Corbels & Overhanging Cornice (NO spiky white teeth!)
-  const s2BaseMolding = new THREE.Mesh(new THREE.BoxGeometry(4.86, 0.075, 3.26), mats.sandstoneCopingMat);
+  const s2BaseMolding = new THREE.Mesh(makePedBox(4.86, 0.075, 3.26), mats.sandstoneCopingMat);
   s2BaseMolding.position.y = 0.587;
   s2BaseMolding.receiveShadow = true;
 
-  const s2Core = new THREE.Mesh(new THREE.BoxGeometry(4.74, 0.36, 3.14), mats.granitePlinthMat);
+  const s2Core = new THREE.Mesh(makePedBox(4.74, 0.36, 3.14), mats.tier2WallMat);
   s2Core.position.y = 0.805;
   s2Core.castShadow = true;
   s2Core.receiveShadow = true;
 
-  const s2MidBand = new THREE.Mesh(new THREE.BoxGeometry(4.80, 0.055, 3.20), mats.blackBasaltMat);
+  const s2MidBand = new THREE.Mesh(makePedBox(4.80, 0.055, 3.20), mats.blackBasaltMat);
   s2MidBand.position.y = 0.78;
 
-  const s2Cornice = new THREE.Mesh(new THREE.BoxGeometry(4.90, 0.11, 3.30), mats.sandstoneCopingMat);
+  const s2Cornice = new THREE.Mesh(makePedBox(4.90, 0.11, 3.30), mats.sandstoneCopingMat);
   s2Cornice.name = 'NandiTier2Cornice';
   s2Cornice.position.y = 1.045;
   s2Cornice.castShadow = true;
@@ -1924,12 +2049,12 @@ export function buildDetailedGoldenNandiMonument(
   }
 
   // Tier 3 Basalt & Sandstone Padmapitha Throne Slab (y = 1.10 .. 1.50)
-  const s3Basalt = new THREE.Mesh(new THREE.BoxGeometry(4.52, 0.26, 2.88), mats.blackBasaltMat);
+  const s3Basalt = new THREE.Mesh(makePedBox(4.52, 0.26, 2.88), mats.blackBasaltMat);
   s3Basalt.position.y = 1.23;
   s3Basalt.castShadow = true;
   s3Basalt.receiveShadow = true;
 
-  const s3Deck = new THREE.Mesh(new THREE.BoxGeometry(4.36, 0.14, 2.72), mats.sandstoneCopingMat);
+  const s3Deck = new THREE.Mesh(makePedBox(4.36, 0.14, 2.72), mats.sandstoneCopingMat);
   s3Deck.name = 'NandiTier3Deck';
   s3Deck.position.y = 1.43;
   s3Deck.castShadow = true;
@@ -2014,43 +2139,43 @@ export function buildDetailedGoldenNandiMonument(
   ];
   const balusterGeo = new THREE.LatheGeometry(balusterProfile, 16);
   balusterGeo.computeVertexNormals();
-  applyUniformVertexColor(balusterGeo, NANDI_GOLD_MID);
+  if (!theme.customRailMat) applyUniformVertexColor(balusterGeo, NANDI_GOLD_MID);
 
   const railCollarGeo = new THREE.CylinderGeometry(0.068, 0.068, 0.088, 14);
-  applyUniformVertexColor(railCollarGeo, NANDI_GOLD_MID);
+  if (!theme.customRailMat) applyUniformVertexColor(railCollarGeo, NANDI_GOLD_MID);
   const railFlangeGeo = new THREE.TorusGeometry(0.042, 0.014, 8, 14);
-  applyUniformVertexColor(railFlangeGeo, NANDI_GOLD_DARK);
+  if (!theme.customRailMat) applyUniformVertexColor(railFlangeGeo, NANDI_GOLD_DARK);
 
   const postXs = [-2.585, -0.86, 0.86, 2.585];
   const postZs = [-1.76, 1.76];
   let postIdx = 0;
   for (const px of postXs) {
     for (const pz of postZs) {
-      const post = new THREE.Mesh(balusterGeo, nandiGiltBronzeMat);
+      const post = new THREE.Mesh(balusterGeo, nandiRailMat);
       post.name = `NandiGuardrailPost_${postIdx++}`;
       post.position.set(px, 0.55, pz);
       post.castShadow = true;
       nandiGroup.add(post);
 
       for (const ry of [1.14, 1.54]) {
-        const collar = new THREE.Mesh(railCollarGeo, nandiGiltBronzeMat);
+        const collar = new THREE.Mesh(railCollarGeo, nandiRailMat);
         collar.position.set(px, ry, pz);
         nandiGroup.add(collar);
 
         if (px > -2.55) {
-          const fl = new THREE.Mesh(railFlangeGeo, nandiGiltBronzeMat);
+          const fl = new THREE.Mesh(railFlangeGeo, nandiRailMat);
           fl.rotation.y = Math.PI * 0.5;
           fl.position.set(px - 0.068, ry, pz);
           nandiGroup.add(fl);
         }
         if (px < 2.55) {
-          const fr = new THREE.Mesh(railFlangeGeo, nandiGiltBronzeMat);
+          const fr = new THREE.Mesh(railFlangeGeo, nandiRailMat);
           fr.rotation.y = Math.PI * 0.5;
           fr.position.set(px + 0.068, ry, pz);
           nandiGroup.add(fr);
         }
         if (Math.abs(px) > 2.50) {
-          const fz = new THREE.Mesh(railFlangeGeo, nandiGiltBronzeMat);
+          const fz = new THREE.Mesh(railFlangeGeo, nandiRailMat);
           fz.position.set(px, ry, pz - Math.sign(pz) * 0.068);
           nandiGroup.add(fz);
         }
@@ -2060,10 +2185,10 @@ export function buildDetailedGoldenNandiMonument(
 
   const longRailGeo = new THREE.CylinderGeometry(0.028, 0.028, 5.17, 12);
   longRailGeo.rotateZ(Math.PI * 0.5);
-  applyUniformVertexColor(longRailGeo, NANDI_GOLD_MID);
+  if (!theme.customRailMat) applyUniformVertexColor(longRailGeo, NANDI_GOLD_MID);
   for (const pz of postZs) {
     for (const ry of [1.14, 1.54]) {
-      const rail = new THREE.Mesh(longRailGeo, nandiGiltBronzeMat);
+      const rail = new THREE.Mesh(longRailGeo, nandiRailMat);
       rail.position.set(0, ry, pz);
       rail.castShadow = true;
       nandiGroup.add(rail);
@@ -2072,10 +2197,10 @@ export function buildDetailedGoldenNandiMonument(
 
   const endRailGeo = new THREE.CylinderGeometry(0.028, 0.028, 3.52, 12);
   endRailGeo.rotateX(Math.PI * 0.5);
-  applyUniformVertexColor(endRailGeo, NANDI_GOLD_MID);
+  if (!theme.customRailMat) applyUniformVertexColor(endRailGeo, NANDI_GOLD_MID);
   for (const px of [-2.585, 2.585]) {
     for (const ry of [1.14, 1.54]) {
-      const endRail = new THREE.Mesh(endRailGeo, nandiGiltBronzeMat);
+      const endRail = new THREE.Mesh(endRailGeo, nandiRailMat);
       endRail.position.set(px, ry, 0);
       endRail.castShadow = true;
       nandiGroup.add(endRail);
@@ -3023,4 +3148,14 @@ export function buildDetailedGoldenNandiMonument(
   }
 
   return nandiGroup;
+  } finally {
+    [
+      NANDI_GOLD_DARK,
+      NANDI_GOLD_MID,
+      NANDI_GOLD_BRIGHT,
+      NANDI_PATINA_DARK,
+      NANDI_PATINA_MID,
+      NANDI_PATINA_CREST,
+    ] = prevPalette;
+  }
 }

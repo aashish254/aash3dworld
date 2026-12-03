@@ -9,10 +9,18 @@ import { buildPumdikotShivaSculpt } from './pumdikotShivaSculpt';
 import { buildDetailedPumdikotFence } from './pumdikotFenceCraft';
 import { buildDetailedPumdikotEntranceGate } from './pumdikotGateCraft';
 import {
-  createCornerKinkiniBellGeo,
-  createPillarKalashGajurGeo,
-  createSquareConcavePagodaCapGeo,
-} from './pashupatinathFenceCraft';
+  buildPumdikotDetailedBalustrades,
+  buildPumdikotDetailedBenches,
+  buildPumdikotDetailedDeepstambha,
+  buildPumdikotDetailedGaneshPagoda,
+  buildPumdikotDetailedKalashClusters,
+  buildPumdikotDetailedPlanters,
+  buildPumdikotShivakundaShrineAndCurb,
+} from './pumdikotCraft';
+import { buildPumdikotBronzeNandiMonument } from './pashupatinathNandiCraft';
+import { getFloralBlossomGeos } from './pashupatinathBagmatiBridgeCraft';
+import { updatePlanterBotanyTime } from './pashupatinathPlanterBotany';
+import { createUvScaledBox } from './pashupatinathFenceCraft';
 
 function createHangingBronzeBell(
   mats: PumdikotPbrMaterials,
@@ -73,266 +81,7 @@ function createHangingBronzeBell(
   return bellRoot;
 }
 
-function buildBrassNandiBull(mats: PumdikotPbrMaterials): THREE.Group {
-  const nandi = new THREE.Group();
 
-  // Polished granite stepped plinth + stainless safety rail around Nandi
-  const plinth1 = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.36, 5.2), mats.graniteCurbMat);
-  plinth1.position.y = 0.18;
-  plinth1.receiveShadow = true;
-  plinth1.castShadow = true;
-  const plinth2 = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.34, 4.5), mats.dachiAppaBrickMat);
-  plinth2.position.y = 0.52;
-  plinth2.castShadow = true;
-  const capSlab = new THREE.Mesh(new THREE.BoxGeometry(3.36, 0.12, 4.66), mats.graniteCurbMat);
-  capSlab.position.y = 0.74;
-  capSlab.receiveShadow = true;
-  nandi.add(plinth1, plinth2, capSlab);
-
-  // Stainless steel safety rail posts & bars around plinth perimeter
-  const rx = 1.72;
-  const rz = 2.38;
-  for (const sx of [-1, 1]) {
-    for (const sz of [-1, 0, 1]) {
-      const post = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.038, 0.038, 0.85, 8),
-        mats.stainlessRailMat,
-      );
-      post.position.set(sx * rx, 1.15, sz * rz);
-      nandi.add(post);
-    }
-    const sideBar = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.032, 0.032, rz * 2, 8),
-      mats.stainlessRailMat,
-    );
-    sideBar.rotation.x = Math.PI * 0.5;
-    sideBar.position.set(sx * rx, 1.52, 0);
-    nandi.add(sideBar);
-  }
-  for (const sz of [-1, 1]) {
-    const endBar = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.032, 0.032, rx * 2, 8),
-      mats.stainlessRailMat,
-    );
-    endBar.rotation.z = Math.PI * 0.5;
-    endBar.position.set(0, 1.52, sz * rz);
-    nandi.add(endBar);
-  }
-
-  // Monumental Brass Kneeling Nandi Bull (local +Z = forward, rotated PI in courtyard to face North)
-  const bull = new THREE.Group();
-  bull.position.y = 0.8;
-
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.76, 1.65, 8, 18), mats.polishedBrassMat);
-  torso.rotation.x = Math.PI * 0.5;
-  torso.scale.set(1.06, 1.0, 0.94);
-  torso.position.set(0, 0.78, -0.15);
-  torso.castShadow = true;
-
-  const haunch = new THREE.Mesh(new THREE.SphereGeometry(0.78, 16, 12), mats.polishedBrassMat);
-  haunch.scale.set(1.04, 0.92, 1.15);
-  haunch.position.set(0, 0.74, -0.95);
-  haunch.castShadow = true;
-
-  const hump = new THREE.Mesh(new THREE.SphereGeometry(0.56, 14, 12), mats.polishedBrassMat);
-  hump.scale.set(0.86, 1.25, 1.05);
-  hump.position.set(0, 1.48, 0.62);
-  hump.castShadow = true;
-
-  const chest = new THREE.Mesh(new THREE.SphereGeometry(0.66, 16, 12), mats.polishedBrassMat);
-  chest.scale.set(0.95, 1.08, 1.1);
-  chest.position.set(0, 0.96, 0.92);
-  chest.castShadow = true;
-
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.56, 0.85, 16), mats.polishedBrassMat);
-  neck.position.set(0, 1.38, 1.28);
-  neck.rotation.x = 0.55;
-
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.58, 0.95), mats.polishedBrassMat);
-  head.position.set(0, 1.68, 1.72);
-  head.rotation.x = 0.22;
-  head.castShadow = true;
-
-  const snout = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.42, 12), mats.polishedBrassMat);
-  snout.rotation.x = Math.PI * 0.5 + 0.22;
-  snout.position.set(0, 1.56, 2.2);
-
-  // Curved Horns, Ears & Garland Collar
-  for (const sx of [-1, 1]) {
-    const hornCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(sx * 0.24, 1.92, 1.46),
-      new THREE.Vector3(sx * 0.5, 2.24, 1.5),
-      new THREE.Vector3(sx * 0.44, 2.58, 1.65),
-    ]);
-    const horn = new THREE.Mesh(new THREE.TubeGeometry(hornCurve, 10, 0.068, 8, false), mats.polishedBrassMat);
-    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.36, 8), mats.polishedBrassMat);
-    ear.position.set(sx * 0.48, 1.76, 1.42);
-    ear.rotation.z = -sx * 1.15;
-    const foreleg = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.72, 6, 10), mats.polishedBrassMat);
-    foreleg.rotation.x = Math.PI * 0.48;
-    foreleg.position.set(sx * 0.58, 0.24, 0.92);
-    const hindleg = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 0.85, 6, 10), mats.polishedBrassMat);
-    hindleg.rotation.x = Math.PI * 0.48;
-    hindleg.position.set(sx * 0.68, 0.26, -0.78);
-    bull.add(horn, ear, foreleg, hindleg);
-  }
-
-  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.09, 8, 18), mats.goldMat);
-  collar.position.set(0, 1.24, 1.16);
-  collar.rotation.x = Math.PI * 0.35;
-
-  const saddle = new THREE.Mesh(new THREE.CylinderGeometry(0.81, 0.81, 0.92, 16, 1, true, -0.9, 1.8), mats.goldMat);
-  saddle.rotation.z = Math.PI * 0.5;
-  saddle.rotation.y = Math.PI * 0.5;
-  saddle.position.set(0, 0.84, -0.15);
-
-  const tailCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0, 1.05, -1.68),
-    new THREE.Vector3(0.32, 0.78, -1.78),
-    new THREE.Vector3(0.52, 0.35, -1.55),
-  ]);
-  const tail = new THREE.Mesh(new THREE.TubeGeometry(tailCurve, 10, 0.06, 8, false), mats.polishedBrassMat);
-
-  bull.add(torso, haunch, hump, chest, neck, head, snout, collar, saddle, tail);
-  nandi.add(bull);
-  return nandi;
-}
-
-function buildGaneshStonePagoda(
-  mats: PumdikotPbrMaterials,
-  bellOut: THREE.Group[],
-  beaconLights: THREE.PointLight[],
-): THREE.Group {
-  const pagoda = new THREE.Group();
-
-  // Stepped grey granite plinth (6.9m x 6.9m)
-  const p1 = new THREE.Mesh(new THREE.BoxGeometry(6.9, 0.28, 6.9), mats.greyPagodaStoneMat);
-  p1.position.y = 0.14;
-  p1.receiveShadow = true;
-  p1.castShadow = true;
-  const p2 = new THREE.Mesh(new THREE.BoxGeometry(6.1, 0.28, 6.1), mats.greyPagodaStoneMat);
-  p2.position.y = 0.42;
-  p2.receiveShadow = true;
-  // West-facing stone approach steps (in Ganesh local +Z before rotation)
-  const step1 = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.26, 0.85), mats.greyPagodaStoneMat);
-  step1.position.set(0, 0.13, 3.85);
-  step1.userData.nonCollidable = true;
-  const step2 = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.26, 0.75), mats.greyPagodaStoneMat);
-  step2.position.set(0, 0.39, 3.5);
-  step2.userData.nonCollidable = true;
-  pagoda.add(p1, p2, step1, step2);
-
-  const deckY = 0.56;
-  // Inner carved stone sanctum walls (open front +Z alcove)
-  const backWall = new THREE.Mesh(new THREE.BoxGeometry(3.5, 2.75, 0.45), mats.greyPagodaStoneMat);
-  backWall.position.set(0, deckY + 1.375, -1.55);
-  backWall.castShadow = true;
-  pagoda.add(backWall);
-  for (const sx of [-1, 1]) {
-    const sideWall = new THREE.Mesh(new THREE.BoxGeometry(0.45, 2.75, 3.5), mats.greyPagodaStoneMat);
-    sideWall.position.set(sx * 1.55, deckY + 1.375, 0);
-    sideWall.castShadow = true;
-    pagoda.add(sideWall);
-  }
-  // 4 Outer corner carved stone-and-timber pillars
-  for (const sx of [-2.4, 2.4]) {
-    for (const sz of [-2.4, 2.4]) {
-      const col = new THREE.Mesh(new THREE.BoxGeometry(0.32, 2.75, 0.32), mats.carvedTimberMat);
-      col.position.set(sx, deckY + 1.375, sz);
-      col.castShadow = true;
-      pagoda.add(col);
-    }
-  }
-
-  // Golden Ganesh Murti inside the stone shrine
-  const ganesh = new THREE.Group();
-  ganesh.position.set(0, deckY, -0.35);
-  const gSeat = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.78, 0.45, 16), mats.greyPagodaStoneMat);
-  gSeat.position.y = 0.22;
-  const gBody = new THREE.Mesh(new THREE.SphereGeometry(0.48, 14, 12), mats.goldMat);
-  gBody.scale.set(1.12, 1.0, 0.95);
-  gBody.position.y = 0.85;
-  const gHead = new THREE.Mesh(new THREE.SphereGeometry(0.34, 14, 12), mats.goldMat);
-  gHead.position.set(0, 1.44, 0.04);
-  const gTrunkCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0, 1.38, 0.32),
-    new THREE.Vector3(0.06, 1.15, 0.46),
-    new THREE.Vector3(0.22, 1.02, 0.36),
-  ]);
-  const gTrunk = new THREE.Mesh(new THREE.TubeGeometry(gTrunkCurve, 10, 0.08, 8, false), mats.goldMat);
-  const gCrown = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.48, 8), mats.goldMat);
-  gCrown.position.set(0, 1.92, 0.02);
-  for (const sx of [-1, 1]) {
-    const ear = new THREE.Mesh(new THREE.CircleGeometry(0.26, 10), mats.goldMat);
-    ear.material = mats.goldMat.clone();
-    ear.material.side = THREE.DoubleSide;
-    ear.position.set(sx * 0.34, 1.42, 0.02);
-    ear.rotation.y = sx * 0.45;
-    ganesh.add(ear);
-  }
-  ganesh.add(gSeat, gBody, gHead, gTrunk, gCrown);
-  pagoda.add(ganesh);
-
-  // Two-tier sloped Nepali carved-timber & concave flared Jhingati pagoda roofs + Lathe Gajur pinnacle
-  const ganeshBellGeo = createCornerKinkiniBellGeo();
-  const roof1 = new THREE.Mesh(
-    createSquareConcavePagodaCapGeo(3.15, 1.30, 1.25, 0.28, 12),
-    mats.carvedTimberMat,
-  );
-  roof1.position.y = deckY + 2.75;
-  roof1.castShadow = true;
-  roof1.userData.nonCollidable = true;
-  const midCore = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.25, 2.8), mats.dachiAppaBrickMat);
-  midCore.position.y = deckY + 4.45;
-  midCore.userData.nonCollidable = true;
-  const roof2 = new THREE.Mesh(
-    createSquareConcavePagodaCapGeo(2.25, 0.36, 1.15, 0.22, 10),
-    mats.carvedTimberMat,
-  );
-  roof2.position.y = deckY + 4.92;
-  roof2.castShadow = true;
-  roof2.userData.nonCollidable = true;
-  const gajur = new THREE.Mesh(createPillarKalashGajurGeo(), mats.goldMat);
-  gajur.scale.setScalar(2.15);
-  gajur.position.y = deckY + 6.06;
-  for (const sx of [-1, 1]) {
-    for (const sz of [-1, 1]) {
-      const bell1 = new THREE.Mesh(ganeshBellGeo, mats.polishedBrassMat);
-      bell1.scale.setScalar(1.25);
-      bell1.position.set(sx * 2.82, deckY + 2.647, sz * 2.82);
-      const bell2 = new THREE.Mesh(ganeshBellGeo, mats.polishedBrassMat);
-      bell2.position.set(sx * 2.02, deckY + 4.837, sz * 2.02);
-      pagoda.add(bell1, bell2);
-    }
-  }
-  pagoda.add(roof1, midCore, roof2, gajur);
-
-  // Twin Hanging Bronze Bells on front portico eave + flickering ghee lamps
-  for (const sx of [-1.2, 1.2]) {
-    const bell = createHangingBronzeBell(mats, 0.72);
-    bell.position.set(sx, deckY + 2.7, 2.35);
-    pagoda.add(bell);
-    bellOut.push(bell);
-
-    const lampStand = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.18, 0.75, 10), mats.polishedBrassMat);
-    lampStand.position.set(sx * 1.9, deckY + 0.38, 2.45);
-    const flame = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), mats.warmLampMat);
-    flame.scale.set(0.8, 1.55, 0.8);
-    flame.position.set(sx * 1.9, deckY + 0.84, 2.45);
-    flame.userData.nonCollidable = true;
-    pagoda.add(lampStand, flame);
-  }
-
-  const shrineLight = new THREE.PointLight(0xffb44c, 1.9, 14, 1.6);
-  shrineLight.position.set(0, deckY + 1.85, 0.8);
-  shrineLight.userData.intensityScale = 1.4;
-  shrineLight.userData.warmFlicker = true;
-  shrineLight.userData.flickerAmp = 0.1;
-  pagoda.add(shrineLight);
-  beaconLights.push(shrineLight);
-
-  return pagoda;
-}
 
 /**
  * Builds the complete monumental 96m x 120m Pumdikot Mahadev Temple Complex (Pokhara, Nepal):
@@ -379,23 +128,91 @@ export function createPumdikotComplex(
   // 2. DIAMOND-PATTERNED GRAND PLAZA & INNER POLYGONAL BALUSTRADE
   // =========================================================================
   const plazaGroup = new THREE.Group();
-  const plazaBase = new THREE.Mesh(
-    new THREE.BoxGeometry(c.halfX * 2 - 1.2, 0.264, c.halfZ * 2 - 1.2),
-    mats.graniteCurbMat,
-  );
-  plazaBase.position.y = 0.132;
-  plazaBase.receiveShadow = true;
-  plazaBase.userData.nonCollidable = true;
+  const outerX = c.halfX - 0.12; // 47.88m -> tucks cleanly beneath fence masonry (47.79m), zero grass gap
+  const outerZ = c.halfZ - 0.12; // 59.88m
+  const innerX = c.halfX - 1.20; // 46.80m
+  const innerZ = c.halfZ - 1.20; // 58.80m
+  const pondMinX = c.pondLocalX - (c.pondWaterHalf + 0.01); // -4.86m
+  const pondMaxX = c.pondLocalX + (c.pondWaterHalf + 0.01); // +4.86m
+  const pondMinZ = c.pondLocalZ - (c.pondWaterHalf + 0.01); // +15.14m
+  const pondMaxZ = c.pondLocalZ + (c.pondWaterHalf + 0.01); // +24.86m
 
-  const diamondFloor = new THREE.Mesh(
-    new THREE.PlaneGeometry(c.halfX * 2 - 2.4, c.halfZ * 2 - 2.4),
-    mats.diamondPlazaMat,
-  );
-  diamondFloor.rotation.x = -Math.PI * 0.5;
-  diamondFloor.position.y = c.plazaY + 0.004;
-  diamondFloor.receiveShadow = true;
-  diamondFloor.userData.nonCollidable = true;
-  plazaGroup.add(plazaBase, diamondFloor);
+  // 4 disjoint solid basalt sub-base slabs framing the Shivakunda opening & reaching under fence wall
+  const subBaseRects: Array<[number, number, number, number]> = [
+    [-outerX, outerX, -outerZ, pondMinZ],
+    [-outerX, outerX, pondMaxZ, outerZ],
+    [-outerX, pondMinX, pondMinZ, pondMaxZ],
+    [pondMaxX, outerX, pondMinZ, pondMaxZ],
+  ];
+  for (const [x0, x1, z0, z1] of subBaseRects) {
+    const w = x1 - x0;
+    const d = z1 - z0;
+    const sub = new THREE.Mesh(
+      createUvScaledBox(w, 0.22, d, 1.2, 0.3),
+      mats.blackBasaltMat,
+    );
+    sub.position.set((x0 + x1) * 0.5, 0.11, (z0 + z1) * 0.5);
+    sub.receiveShadow = true;
+    sub.userData.nonCollidable = true;
+    plazaGroup.add(sub);
+  }
+
+  // Dressed ashlar granite perimeter walkway border (1.08m wide, flush at y = 0.280, zero stretched cobbles)
+  const borderRects: Array<[number, number, number, number]> = [
+    [-outerX, -innerX, -outerZ, outerZ],
+    [innerX, outerX, -outerZ, outerZ],
+    [-innerX, innerX, -outerZ, -innerZ],
+    [-innerX, -3.22, innerZ, outerZ],
+    [3.22, innerX, innerZ, outerZ],
+  ];
+  for (const [x0, x1, z0, z1] of borderRects) {
+    const w = x1 - x0;
+    const d = z1 - z0;
+    const borderSlab = new THREE.Mesh(
+      createUvScaledBox(w, 0.06, d, 1.35, 0.25),
+      mats.dressedGraniteMat,
+    );
+    borderSlab.position.set((x0 + x1) * 0.5, c.plazaY - 0.03, (z0 + z1) * 0.5);
+    borderSlab.receiveShadow = true;
+    borderSlab.userData.nonCollidable = true;
+    plazaGroup.add(borderSlab);
+  }
+
+  // 5 disjoint solid diamond-marble plaza slabs with seamlessly aligned world-space UVs, open Shivakunda basin, & continuous South Gate threshold
+  const diamondRects: Array<[number, number, number, number]> = [
+    [-innerX, innerX, -innerZ, pondMinZ],
+    [-innerX, innerX, pondMaxZ, innerZ],
+    [-innerX, pondMinX, pondMinZ, pondMaxZ],
+    [pondMaxX, innerX, pondMinZ, pondMaxZ],
+    [-3.22, 3.22, innerZ, c.southGateLocalZ],
+  ];
+  const fullW = innerX * 2;
+  const fullD = innerZ * 2;
+  for (const [x0, x1, z0, z1] of diamondRects) {
+    const w = x1 - x0;
+    const d = z1 - z0;
+    const cx = (x0 + x1) * 0.5;
+    const cz = (z0 + z1) * 0.5;
+    const slabGeo = new THREE.BoxGeometry(w, 0.062, d);
+    const pos = slabGeo.getAttribute('position');
+    const norm = slabGeo.getAttribute('normal');
+    const uv = slabGeo.getAttribute('uv');
+    for (let i = 0; i < pos.count; i++) {
+      if (Math.abs(norm.getY(i)) > 0.5) {
+        const wx = cx + pos.getX(i);
+        const wz = cz + pos.getZ(i);
+        uv.setXY(i, (wx + innerX) / fullW, 1 - (wz + innerZ) / fullD);
+      } else {
+        uv.setXY(i, (pos.getX(i) + pos.getZ(i)) * 0.15, pos.getY(i));
+      }
+    }
+    uv.needsUpdate = true;
+    const slabMesh = new THREE.Mesh(slabGeo, mats.diamondPlazaMat);
+    slabMesh.position.set(cx, c.plazaY - 0.029, cz);
+    slabMesh.receiveShadow = true;
+    slabMesh.userData.nonCollidable = true;
+    plazaGroup.add(slabMesh);
+  }
 
   // Inner Octagonal / Polygonal View Plaza White Stone Balustrades
   const hx = c.innerPlazaHalfX;
@@ -413,80 +230,10 @@ export function createPumdikotComplex(
     [-hx, minZ + ch, -hx + ch, minZ],
     [hx - ch, minZ, hx, minZ + ch],
   ];
-  const balPostMap = new Map<string, { x: number; z: number; lamp: boolean }>();
-  for (const [x1, z1, x2, z2] of balSegments) {
-    const len = Math.hypot(x2 - x1, z2 - z1);
-    const rotY = Math.atan2(x2 - x1, z2 - z1) - Math.PI * 0.5;
-    const midX = (x1 + x2) * 0.5;
-    const midZ = (z1 + z2) * 0.5;
-    const trimLen = Math.max(0.25, len - 0.24);
-    const curb = new THREE.Mesh(
-      new THREE.BoxGeometry(trimLen, 0.24, 0.34),
-      mats.whitePlasterMat,
-    );
-    curb.position.set(midX, c.plazaY + 0.12, midZ);
-    curb.rotation.y = rotY;
-    const topRail = new THREE.Mesh(
-      new THREE.BoxGeometry(trimLen, 0.12, 0.38),
-      mats.whitePlasterMat,
-    );
-    topRail.position.set(midX, c.plazaY + 0.96, midZ);
-    topRail.rotation.y = rotY;
-    topRail.castShadow = true;
-    plazaGroup.add(curb, topRail);
-
-    const steps = Math.max(2, Math.round(len / 1.4));
-    for (let s = 0; s <= steps; s++) {
-      const t = s / steps;
-      const px = x1 + (x2 - x1) * t;
-      const pz = z1 + (z2 - z1) * t;
-      const key = `${Math.round(px * 20)},${Math.round(pz * 20)}`;
-      const isLamp = s === 0 || s === steps || s % 4 === 0;
-      const existing = balPostMap.get(key);
-      if (existing) {
-        existing.lamp = existing.lamp || isLamp;
-      } else {
-        balPostMap.set(key, { x: px, z: pz, lamp: isLamp });
-      }
-    }
-  }
-  const balPostPts = Array.from(balPostMap.values());
-  const balusterInst = new THREE.InstancedMesh(
-    new THREE.CylinderGeometry(0.08, 0.11, 0.68, 8),
-    mats.whitePlasterMat,
-    balPostPts.length,
-  );
-  const balLampPts = balPostPts.filter((p) => p.lamp);
-  const balLampPillarInst = new THREE.InstancedMesh(
-    new THREE.BoxGeometry(0.32, 1.15, 0.32),
-    mats.whitePlasterMat,
-    balLampPts.length,
-  );
-  const balLampGlobeInst = new THREE.InstancedMesh(
-    new THREE.SphereGeometry(0.14, 8, 8),
-    mats.warmLampMat,
-    balLampPts.length,
-  );
-  const dummy = new THREE.Object3D();
-  balPostPts.forEach((p, idx) => {
-    dummy.position.set(p.x, c.plazaY + 0.56, p.z);
-    dummy.rotation.set(0, 0, 0);
-    dummy.updateMatrix();
-    balusterInst.setMatrixAt(idx, dummy.matrix);
-  });
-  balLampPts.forEach((p, idx) => {
-    dummy.position.set(p.x, c.plazaY + 0.58, p.z);
-    dummy.updateMatrix();
-    balLampPillarInst.setMatrixAt(idx, dummy.matrix);
-    dummy.position.set(p.x, c.plazaY + 1.28, p.z);
-    dummy.updateMatrix();
-    balLampGlobeInst.setMatrixAt(idx, dummy.matrix);
-  });
-  balusterInst.computeBoundingSphere();
-  balLampPillarInst.computeBoundingSphere();
-  balLampGlobeInst.computeBoundingSphere();
-  plazaGroup.add(balusterInst, balLampPillarInst, balLampGlobeInst);
+  plazaGroup.add(buildPumdikotDetailedBalustrades(balSegments, c.plazaY, mats));
   group.add(plazaGroup);
+
+  const dummy = new THREE.Object3D();
 
   // =========================================================================
   // 3. SUNKEN BLUE SACRED POND (SHIVAKUNDA) & CENTRAL SHIVA LINGAM
@@ -494,113 +241,7 @@ export function createPumdikotComplex(
   const pondGroup = new THREE.Group();
   pondGroup.position.set(c.pondLocalX, 0, c.pondLocalZ);
 
-  // Granite outer curb + stepped turquoise mosaic tank walls & tiled floor (clean corner trims)
-  for (const sx of [-1, 1]) {
-    const curbEW = new THREE.Mesh(
-      new THREE.BoxGeometry(0.95, 0.24, c.pondOuterHalf * 2),
-      mats.graniteCurbMat,
-    );
-    curbEW.position.set(sx * (c.pondWaterHalf + 0.48), c.plazaY + 0.12, 0);
-    const tileWallEW = new THREE.Mesh(
-      new THREE.BoxGeometry(0.24, 1.25, c.pondWaterHalf * 2),
-      mats.blueMosaicMat,
-    );
-    tileWallEW.position.set(sx * (c.pondWaterHalf + 0.08), c.plazaY - 0.56, 0);
-    pondGroup.add(curbEW, tileWallEW);
-  }
-  for (const sz of [-1, 1]) {
-    const curbNS = new THREE.Mesh(
-      new THREE.BoxGeometry((c.pondWaterHalf + 0.004) * 2, 0.24, 0.95),
-      mats.graniteCurbMat,
-    );
-    curbNS.position.set(0, c.plazaY + 0.12, sz * (c.pondWaterHalf + 0.48));
-    const tileWallNS = new THREE.Mesh(
-      new THREE.BoxGeometry((c.pondWaterHalf - 0.042) * 2, 1.25, 0.24),
-      mats.blueMosaicMat,
-    );
-    tileWallNS.position.set(0, c.plazaY - 0.56, sz * (c.pondWaterHalf + 0.08));
-    pondGroup.add(curbNS, tileWallNS);
-  }
-
-  // Stepped ceramic tile shelf & pond floor
-  const stepShelf = new THREE.Mesh(
-    new THREE.BoxGeometry(c.pondWaterHalf * 2, 0.35, c.pondWaterHalf * 2),
-    mats.blueMosaicMat,
-  );
-  stepShelf.position.y = c.pondFloorY - 0.18;
-  const innerStep = new THREE.Mesh(
-    new THREE.BoxGeometry(c.pondWaterHalf * 1.85, 0.28, c.pondWaterHalf * 1.85),
-    mats.blueMosaicMat,
-  );
-  innerStep.position.y = c.pondFloorY + 0.02;
-  pondGroup.add(stepShelf, innerStep);
-
-  // Stainless steel tubular perimeter guardrail (matches photo!)
-  const sr = c.pondRailHalf - 0.2;
-  for (const sx of [-1, 1]) {
-    for (let s = -2; s <= 2; s++) {
-      const p1 = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.04, 0.04, 1.05, 8),
-        mats.stainlessRailMat,
-      );
-      p1.position.set(sx * sr, c.plazaY + 0.52, (s / 2) * sr);
-      pondGroup.add(p1);
-    }
-    for (const ry of [0.58, 1.02]) {
-      const bar = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.036, 0.036, sr * 2, 8),
-        mats.stainlessRailMat,
-      );
-      bar.rotation.x = Math.PI * 0.5;
-      bar.position.set(sx * sr, c.plazaY + ry, 0);
-      pondGroup.add(bar);
-    }
-  }
-  for (const sz of [-1, 1]) {
-    for (let s = -1; s <= 1; s++) {
-      const p1 = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.04, 0.04, 1.05, 8),
-        mats.stainlessRailMat,
-      );
-      p1.position.set((s / 2) * sr, c.plazaY + 0.52, sz * sr);
-      pondGroup.add(p1);
-    }
-    for (const ry of [0.58, 1.02]) {
-      const bar = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.036, 0.036, sr * 2, 8),
-        mats.stainlessRailMat,
-      );
-      bar.rotation.z = Math.PI * 0.5;
-      bar.position.set(0, c.plazaY + ry, sz * sr);
-      pondGroup.add(bar);
-    }
-  }
-
-  // Central blue-tiled circular pedestal & carved black Shiva Lingam rising from Shivakunda
-  const centerPed = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.38, 1.56, 1.08, 24),
-    mats.blueMosaicMat,
-  );
-  centerPed.position.y = c.pondFloorY + 0.45;
-  const yoniBase = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.95, 1.12, 0.34, 24),
-    mats.blackBasaltMat,
-  );
-  yoniBase.position.y = c.pondWaterY + 0.25;
-  const yoniRim = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.12, 0.92, 0.26, 24),
-    mats.blackBasaltMat,
-  );
-  yoniRim.position.y = c.pondWaterY + 0.54;
-  const yoniSpout = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.22, 0.88), mats.blackBasaltMat);
-  yoniSpout.position.set(0, c.pondWaterY + 0.54, 1.12);
-  const centralLingam = new THREE.Mesh(
-    new THREE.CapsuleGeometry(0.42, 0.88, 10, 18),
-    mats.blackBasaltMat,
-  );
-  centralLingam.position.y = c.pondWaterY + 1.06;
-  centralLingam.castShadow = true;
-  pondGroup.add(centerPed, yoniBase, yoniRim, yoniSpout, centralLingam);
+  pondGroup.add(buildPumdikotShivakundaShrineAndCurb(c, mats));
 
   // Rippling translucent turquoise Shivakunda water + floating marigold blossoms
   const pondWaterMat = new THREE.MeshPhysicalMaterial({
@@ -630,9 +271,9 @@ export function createPumdikotComplex(
   pondWater.userData.nonCollidable = true;
   pondGroup.add(pondWater);
 
-  // Floating marigold flowers on Shivakunda surface (InstancedMesh + gentle bobbing)
+  // Floating marigold blossoms on Shivakunda surface (InstancedMesh + gentle bobbing)
   const marigoldFloatInst = new THREE.InstancedMesh(
-    new THREE.DodecahedronGeometry(0.11, 0),
+    getFloralBlossomGeos().marigoldHeadGeo,
     mats.marigoldMat,
     24,
   );
@@ -645,7 +286,7 @@ export function createPumdikotComplex(
     const rad = 1.9 + ((i * 7) % 24) * 0.1;
     marigoldPos.push([Math.cos(a) * rad, Math.sin(a) * rad]);
     dummy.position.set(Math.cos(a) * rad, c.pondWaterY + 0.02, Math.sin(a) * rad);
-    dummy.scale.set(1.2, 0.55, 1.2);
+    dummy.scale.set(1.6, 1.0, 1.6);
     dummy.updateMatrix();
     marigoldFloatInst.setMatrixAt(i, dummy.matrix);
   }
@@ -659,7 +300,7 @@ export function createPumdikotComplex(
         bz + Math.cos(env.elapsed * 0.55 + i) * 0.08,
       );
       dummy.rotation.set(0, env.elapsed * 0.2 + i, 0);
-      dummy.scale.set(1.2, 0.55, 1.2);
+      dummy.scale.set(1.6, 1.0, 1.6);
       dummy.updateMatrix();
       marigoldFloatInst.setMatrixAt(i, dummy.matrix);
     }
@@ -682,9 +323,9 @@ export function createPumdikotComplex(
   // =========================================================================
   // 4. BRASS NANDI BULL, GOLDEN TRISHUL & HANGING BELL, SIDE GANESH PAGODA
   // =========================================================================
-  const nandiMonument = buildBrassNandiBull(mats);
+  const nandiMonument = buildPumdikotBronzeNandiMonument(mats);
   nandiMonument.position.set(c.nandiLocalX, c.plazaY, c.nandiLocalZ);
-  nandiMonument.rotation.y = Math.PI; // facing North (-Z) toward rotunda & Shiva
+  nandiMonument.rotation.y = Math.PI * 0.5; // local +X faces North (-Z) toward rotunda & Shiva
   group.add(nandiMonument);
 
   // Ceremonial Golden Trishul & Damaru Monument + Silk Ribbons
@@ -756,7 +397,12 @@ export function createPumdikotComplex(
   group.add(nandiBellHitTarget);
 
   // Side Stone Pagoda Shrine (Sumeru / Ganesh Mandir) on right side of plaza
-  const ganeshShrine = buildGaneshStonePagoda(mats, templeBells, beaconLights);
+  const ganeshShrine = buildPumdikotDetailedGaneshPagoda(
+    mats,
+    templeBells,
+    beaconLights,
+    createHangingBronzeBell,
+  );
   ganeshShrine.position.set(c.ganeshLocalX, c.plazaY, c.ganeshLocalZ);
   ganeshShrine.rotation.y = -Math.PI * 0.5; // face West toward central plaza axis
   group.add(ganeshShrine);
@@ -773,22 +419,9 @@ export function createPumdikotComplex(
     [-24, -44, 0],
     [24, -44, 0],
   ];
-  for (const [bx, bz, rot] of benchCoords) {
-    const bGroup = new THREE.Group();
-    bGroup.position.set(bx, c.plazaY, bz);
-    bGroup.rotation.y = rot;
-    const seat = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.14, 0.68), mats.graniteCurbMat);
-    seat.position.y = 0.48;
-    seat.castShadow = true;
-    const legL = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.44, 0.58), mats.graniteCurbMat);
-    legL.position.set(-0.92, 0.22, 0);
-    const legR = legL.clone();
-    legR.position.x = 0.92;
-    bGroup.add(seat, legL, legR);
-    group.add(bGroup);
-  }
+  group.add(buildPumdikotDetailedBenches(benchCoords, c.plazaY, mats));
 
-  // Brass Deepstambha Lamp Posts + Ornamental Flower Planters
+  // Ultra-Detailed Brass Deepstambha Lamp Pillars + Botanical Terracotta & Stone Planters
   const deepstambhaSpots: Array<[number, number]> = [
     [-8.5, 48.0],
     [8.5, 48.0],
@@ -799,32 +432,22 @@ export function createPumdikotComplex(
     [-16.0, -39.0],
     [16.0, -39.0],
   ];
-  for (const [dx, dz] of deepstambhaSpots) {
-    const lamp = new THREE.Group();
-    lamp.position.set(dx, c.plazaY, dz);
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.56, 0.42, 10), mats.graniteCurbMat);
-    base.position.y = 0.21;
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.18, 2.55, 10), mats.polishedBrassMat);
-    shaft.position.y = 1.65;
-    shaft.castShadow = true;
-    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.16, 0.24, 12), mats.goldMat);
-    bowl.position.y = 2.98;
-    const flame = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), mats.warmLampMat);
-    flame.scale.set(0.85, 1.5, 0.85);
-    flame.position.y = 3.24;
-    flame.userData.nonCollidable = true;
-    lamp.add(base, shaft, bowl, flame);
-    group.add(lamp);
-  }
+  const deepstambhaGroup = buildPumdikotDetailedDeepstambha(
+    deepstambhaSpots,
+    c.plazaY,
+    mats,
+    beaconLights,
+  );
+  group.add(deepstambhaGroup);
 
-  // Key warm courtyard PointLights (kept focused so dynamic pool stays lightweight)
+  // Key warm courtyard PointLight (kept focused so dynamic pool stays lightweight)
   const plazaCenterLight = new THREE.PointLight(0xffcb6e, 2.4, 34, 1.4);
   plazaCenterLight.position.set(0, 6.2, 12);
   plazaCenterLight.userData.intensityScale = 1.4;
   group.add(plazaCenterLight);
   beaconLights.push(plazaCenterLight);
 
-  // Ornamental Planters + Stacked Copper Kalash Vessels
+  // Ornamental Botanical Planters + Breeze Animation Driver
   const planterSpots: Array<[number, number]> = [
     [-6.0, 56.0],
     [6.0, 56.0],
@@ -835,35 +458,31 @@ export function createPumdikotComplex(
     [-6.2, -1.6],
     [6.2, -1.6],
   ];
-  for (const [px, pz] of planterSpots) {
-    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.52, 0.56, 12), mats.dachiAppaBrickMat);
-    pot.position.set(px, c.plazaY + 0.28, pz);
-    const shrub = new THREE.Mesh(new THREE.DodecahedronGeometry(0.62, 1), mats.belLeafMat);
-    shrub.position.set(px, c.plazaY + 0.82, pz);
-    shrub.userData.nonCollidable = true;
-    const bloom1 = new THREE.Mesh(new THREE.SphereGeometry(0.16, 6, 6), mats.marigoldMat);
-    bloom1.position.set(px + 0.24, c.plazaY + 1.12, pz + 0.16);
-    const bloom2 = new THREE.Mesh(new THREE.SphereGeometry(0.15, 6, 6), mats.crimsonGateMat);
-    bloom2.position.set(px - 0.22, c.plazaY + 1.06, pz - 0.18);
-    group.add(pot, shrub, bloom1, bloom2);
-  }
+  const plantersGroup = buildPumdikotDetailedPlanters(planterSpots, c.plazaY, mats);
+  group.add(plantersGroup);
 
-  // Stacked Copper Water Vessels (Kalash) near Portico & Ganesh Shrine
-  for (const [kx, kz] of [
-    [-5.6, -2.8],
-    [5.6, -2.8],
-    [20.8, 12.2],
-  ]) {
-    for (let tier = 0; tier < 2; tier++) {
-      const pot = new THREE.Mesh(
-        new THREE.SphereGeometry(0.28 - tier * 0.06, 12, 10),
-        mats.copperMat,
-      );
-      pot.scale.set(1.0, 0.88, 1.0);
-      pot.position.set(kx, c.plazaY + 0.24 + tier * 0.42, kz);
-      group.add(pot);
-    }
-  }
+  const botanyWindDriver = new THREE.Object3D();
+  botanyWindDriver.name = 'PumdikotPlanterBotanyWindDriver';
+  botanyWindDriver.userData.noMerge = true;
+  botanyWindDriver.userData.nonCollidable = true;
+  botanyWindDriver.userData.onEnvironmentUpdate = (env: { elapsed: number }) => {
+    updatePlanterBotanyTime(env.elapsed);
+  };
+  animatedNodes.push(botanyWindDriver);
+  group.add(botanyWindDriver);
+
+  // Stacked Hammered-Copper Water Vessels (Gagri & Kalash) near Portico & Ganesh Shrine
+  group.add(
+    buildPumdikotDetailedKalashClusters(
+      [
+        [-5.6, -2.8],
+        [5.6, -2.8],
+        [20.8, 12.2],
+      ],
+      c.plazaY,
+      mats,
+    ),
+  );
 
   // =========================================================================
   // 5. TWO-TIER BLUSH-PINK ROTUNDA, EMERALD PORTICO & WALKABLE GARBHAGRIHA
@@ -962,7 +581,7 @@ export function createPumdikotComplex(
     new THREE.BoxGeometry(c.porticoHalfX * 2, 0.24, 4.6),
     mats.garbhagrihaFloorMat,
   );
-  porticoFloor.position.set(0, c.garbhagrihaY - 0.12, 0);
+  porticoFloor.position.set(0, c.garbhagrihaY - 0.123, 0);
   porticoFloor.receiveShadow = true;
   porticoFloor.userData.nonCollidable = true;
   porticoGroup.add(porticoFloor);
@@ -1309,7 +928,8 @@ export function createPumdikotComplex(
         new THREE.BoxGeometry(0.62, 0.42, 3.8),
         mats.whitePlasterMat,
       );
-      step.position.set(sx * ux, uy - 0.21, -8.7);
+      const stepTopOffset = s === upperSteps - 1 ? 0.214 : 0.21;
+      step.position.set(sx * ux, uy - stepTopOffset, -8.7);
       step.castShadow = true;
       step.receiveShadow = true;
       step.userData.nonCollidable = true;

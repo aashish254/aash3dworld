@@ -267,6 +267,13 @@ export function carvePumdikotGround(x: number, z: number, baseH: number): number
   const c = PUMDIKOT_COMPLEX;
   const lx = x - c.centerX;
   const lz = z - c.centerZ;
+  const pondX = Math.max(0, Math.abs(lx - c.pondLocalX) - (c.pondWaterHalf - 0.35));
+  const pondZ = Math.max(0, Math.abs(lz - c.pondLocalZ) - (c.pondWaterHalf - 0.35));
+  const pondDist = Math.hypot(pondX, pondZ);
+  if (pondDist < 0.75) {
+    const carve = 1 - smoothstep(0, 0.75, pondDist);
+    return -1.15 * carve;
+  }
   const outX = Math.max(0, Math.abs(lx) - (c.halfX + 6.0));
   const outZ = Math.max(0, Math.abs(lz) - (c.halfZ + 6.0));
   const dist = Math.hypot(outX, outZ);
@@ -358,8 +365,8 @@ export function getPumdikotSurfaceY(x: number, z: number, refY = 0): number | nu
     return c.pondFloorY;
   }
 
-  // Main Diamond-Tiled Plaza
-  if (Math.abs(lx) <= c.halfX - 1.2 && lz >= -c.halfZ + 1.2 && lz <= c.southGateLocalZ) {
+  // Main Diamond-Tiled Plaza & Dressed Granite Perimeter Border up to Inner Fence Face
+  if (Math.abs(lx) <= c.halfX - 0.28 && lz >= -c.halfZ + 0.28 && lz <= c.southGateLocalZ) {
     return c.plazaY;
   }
 

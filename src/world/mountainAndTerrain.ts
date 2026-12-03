@@ -31,6 +31,7 @@ import {
   isInBoudhaPrecinct,
 } from './boudhanathData';
 import {
+  PUMDIKOT_COMPLEX,
   isInPumdikotHardSurface,
   isInPumdikotPrecinct,
 } from './pumdikotData';
@@ -803,12 +804,16 @@ export function createDioramaTerrain(textures: ProceduralTextureSet): THREE.Mesh
       (x >= 41.5 && x <= 62.5 && z >= 236.0 && z <= 364.0);
     const inBoudhaClear = isInBoudhaPrecinct(x, z, 2.5);
     const inPumdikotClear = isInPumdikotPrecinct(x, z, 2.5);
+    const underPumdikotShivakunda =
+      Math.abs(x - (PUMDIKOT_COMPLEX.centerX + PUMDIKOT_COMPLEX.pondLocalX)) <= PUMDIKOT_COMPLEX.pondWaterHalf - 0.15 &&
+      Math.abs(z - (PUMDIKOT_COMPLEX.centerZ + PUMDIKOT_COMPLEX.pondLocalZ)) <= PUMDIKOT_COMPLEX.pondWaterHalf - 0.15;
 
     const inWaterBasin =
       underPeaceCanal ||
       inSurroundingPond ||
       underPushkariniBasin ||
-      underGangaSagarBasin;
+      underGangaSagarBasin ||
+      underPumdikotShivakunda;
     const isStructuralClear =
       inWaterBasin ||
       onBridgePier ||
@@ -830,7 +835,9 @@ export function createDioramaTerrain(textures: ProceduralTextureSet): THREE.Mesh
       pondMaskCache[i] = inWaterBasin ? 2 : 1;
     }
 
-    if (inBoudhaClear || inPumdikotClear) {
+    if (underPumdikotShivakunda) {
+      y = -1.15;
+    } else if (inBoudhaClear || inPumdikotClear) {
       // Preserve carved flat Boudhanath Kora & Pumdikot View Plazas
     } else if (underPashupatiAryaghat) {
       // Preserve smooth carved Bagmati river channel & 14m transitions from carvePashupatinathGround
@@ -2025,6 +2032,13 @@ export function createCurbedRoads(
         ) + 0.028;
       if (isInLumbiniSurroundingPond(p.x, p.z) || isOnLumbiniSacredBridge(p.x, p.z)) {
         deckY = -0.55;
+      }
+      if (
+        Math.abs(p.x - PUMDIKOT_COMPLEX.centerX) <= 3.6 &&
+        p.z >= PUMDIKOT_COMPLEX.centerZ + PUMDIKOT_COMPLEX.southGateLocalZ - 0.5 &&
+        p.z < PUMDIKOT_COMPLEX.centerZ + PUMDIKOT_COMPLEX.southGateLocalZ + 5.48
+      ) {
+        deckY = Math.min(deckY, 0.025);
       }
       const skirtY = deckY - 0.26;
 
