@@ -117,6 +117,7 @@ function addInstancedFromBucket(
     inst.setMatrixAt(i, matrices[i]);
   }
   inst.instanceMatrix.needsUpdate = true;
+  inst.computeBoundingSphere();
   parent.add(inst);
 }
 

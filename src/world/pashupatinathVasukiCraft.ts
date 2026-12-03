@@ -748,8 +748,8 @@ export function buildDetailedVasukiNathPagoda(
       face.add(lowerString);
 
       const ankhi = buildCarvedAnkhiJhyaWindow(mats);
-      ankhi.scale.setScalar(0.72);
-      ankhi.position.set(0, deckY + 1.60, 2.735);
+      ankhi.scale.setScalar(0.68);
+      ankhi.position.set(0, deckY + 1.48, 2.735);
       face.add(ankhi);
 
       for (const sx of [-1, 1]) {
@@ -824,13 +824,13 @@ export function buildDetailedVasukiNathPagoda(
     verandaCeiling.position.set(cx, deckY + colH + 0.18 + syOff, cz);
     group.add(verandaCeiling);
   }
-  for (const [fx, fz, fsx, fsz] of [
-    [0, -3.42, 6.96, 0.16],
-    [0, 3.42, 6.96, 0.16],
-    [-3.42, 0, 0.16, 6.72],
-    [3.42, 0, 0.16, 6.72],
-  ] as Array<[number, number, number, number]>) {
-    const verandaFrieze = new THREE.Mesh(new THREE.BoxGeometry(fsx, 0.72, fsz), wood);
+  for (const [fx, fz, fsx, fsz, fh] of [
+    [0, -3.42, 6.96, 0.16, 0.72],
+    [0, 3.42, 6.96, 0.16, 0.72],
+    [-3.42, 0, 0.16, 6.64, 0.704],
+    [3.42, 0, 0.16, 6.64, 0.704],
+  ] as Array<[number, number, number, number, number]>) {
+    const verandaFrieze = new THREE.Mesh(new THREE.BoxGeometry(fsx, fh, fsz), wood);
     verandaFrieze.position.set(fx, 4.40, fz);
     group.add(verandaFrieze);
   }

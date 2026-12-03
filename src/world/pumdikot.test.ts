@@ -265,6 +265,31 @@ test('createPumdikotComplex constructs monumental 96m x 120m complex with Layer-
     assert.ok(outwardCount > 10, `Bell must have outward exterior normals (got ${outwardCount})`);
     assert.ok(inwardCount > 10, `Bell must have inward interior cavity normals (got ${inwardCount})`);
   }
+
+  const fence = result.group.getObjectByName('PumdikotDetailedPerimeterFence');
+  assert.ok(fence, 'Expected PumdikotDetailedPerimeterFence');
+  const fenceInsts: THREE.InstancedMesh[] = [];
+  fence.traverse((obj) => {
+    if ((obj as THREE.InstancedMesh).isInstancedMesh) {
+      fenceInsts.push(obj as THREE.InstancedMesh);
+    }
+  });
+  assert.ok(fenceInsts.length >= 25, `Expected ornate multi-part Pumdikot fence InstancedMeshes, got ${fenceInsts.length}`);
+  for (const inst of fenceInsts) {
+    assert.ok(inst.boundingSphere && inst.boundingSphere.radius > 10, 'Every Pumdikot fence InstancedMesh must have computed boundingSphere');
+  }
+
+  const pillarInst = fenceInsts.find((inst) => inst.count >= 80 && inst.count <= 130);
+  assert.ok(pillarInst, 'Expected main Pumdikot perimeter pillar InstancedMesh');
+  const mat4 = new THREE.Matrix4();
+  const pos = new THREE.Vector3();
+  for (let i = 0; i < pillarInst.count; i++) {
+    pillarInst.getMatrixAt(i, mat4);
+    pos.setFromMatrixPosition(mat4);
+    if (Math.abs(pos.z - PUMDIKOT_COMPLEX.halfZ) < 0.2) {
+      assert.ok(Math.abs(pos.x) >= 5.0, `South fence pillar at x=${pos.x.toFixed(2)} clips South gatehouse piers`);
+    }
+  }
 });
 
 test('Interactive terracotta Gagri pots have closed inner cavities with outward exterior and inward interior normals', async () => {

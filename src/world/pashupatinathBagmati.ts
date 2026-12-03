@@ -378,6 +378,9 @@ export function buildPashupatinathBagmati(
   trunkInst.instanceMatrix.needsUpdate = true;
   canopyInst.instanceMatrix.needsUpdate = true;
   upperCanopyInst.instanceMatrix.needsUpdate = true;
+  trunkInst.computeBoundingSphere();
+  canopyInst.computeBoundingSphere();
+  upperCanopyInst.computeBoundingSphere();
   group.add(trunkInst, canopyInst, upperCanopyInst);
 
   // Animator Driver for floating Bagmati Diyas & Aarati Ritual Pulse

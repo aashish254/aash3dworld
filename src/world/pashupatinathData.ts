@@ -517,10 +517,10 @@ export function isPashupatinathWalkable(x: number, z: number): boolean {
   // Bagmati Overlook Parapet Wall (x=25.8) — openings stay clear at ±[31..41] and [-8.2..8.2]
   if (Math.abs(x - (c.ghatTopX - 0.2)) <= 0.45) {
     if (
-      (lz >= -60.2 && lz <= -41.0) ||
+      (lz >= -62.0 && lz <= -41.0) ||
       (lz >= -31.0 && lz <= -8.2) ||
       (lz >= 8.2 && lz <= 31.0) ||
-      (lz >= 41.0 && lz <= 60.2)
+      (lz >= 41.0 && lz <= 62.0)
     ) {
       return false;
     }

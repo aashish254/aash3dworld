@@ -6,6 +6,12 @@ import { applyRealisticWaterShader, REFLECTIVE_WATER_ENV_UNIFORMS } from './wate
 import { PUMDIKOT_COMPLEX, getPumdikot108LingamPlacements } from './pumdikotData';
 import { PumdikotPbrMaterials, getPumdikotMaterials } from './pumdikotTextures';
 import { buildPumdikotShivaSculpt } from './pumdikotShivaSculpt';
+import { buildDetailedPumdikotFence } from './pumdikotFenceCraft';
+import {
+  createCornerKinkiniBellGeo,
+  createPillarKalashGajurGeo,
+  createSquareConcavePagodaCapGeo,
+} from './pashupatinathFenceCraft';
 
 function createHangingBronzeBell(
   mats: PumdikotPbrMaterials,
@@ -266,22 +272,38 @@ function buildGaneshStonePagoda(
   ganesh.add(gSeat, gBody, gHead, gTrunk, gCrown);
   pagoda.add(ganesh);
 
-  // Two-tier sloped Nepali carved-timber & grey-slate pagoda roofs + Gajur pinnacle
-  const roof1 = new THREE.Mesh(new THREE.ConeGeometry(4.45, 1.75, 4), mats.carvedTimberMat);
-  roof1.rotation.y = Math.PI * 0.25;
-  roof1.position.y = deckY + 3.45;
+  // Two-tier sloped Nepali carved-timber & concave flared Jhingati pagoda roofs + Lathe Gajur pinnacle
+  const ganeshBellGeo = createCornerKinkiniBellGeo();
+  const roof1 = new THREE.Mesh(
+    createSquareConcavePagodaCapGeo(3.15, 1.30, 1.25, 0.28, 12),
+    mats.carvedTimberMat,
+  );
+  roof1.position.y = deckY + 2.75;
   roof1.castShadow = true;
   roof1.userData.nonCollidable = true;
   const midCore = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.25, 2.8), mats.dachiAppaBrickMat);
   midCore.position.y = deckY + 4.45;
   midCore.userData.nonCollidable = true;
-  const roof2 = new THREE.Mesh(new THREE.ConeGeometry(3.05, 1.55, 4), mats.carvedTimberMat);
-  roof2.rotation.y = Math.PI * 0.25;
-  roof2.position.y = deckY + 5.55;
+  const roof2 = new THREE.Mesh(
+    createSquareConcavePagodaCapGeo(2.25, 0.36, 1.15, 0.22, 10),
+    mats.carvedTimberMat,
+  );
+  roof2.position.y = deckY + 4.92;
   roof2.castShadow = true;
   roof2.userData.nonCollidable = true;
-  const gajur = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.95, 10), mats.goldMat);
-  gajur.position.y = deckY + 6.75;
+  const gajur = new THREE.Mesh(createPillarKalashGajurGeo(), mats.goldMat);
+  gajur.scale.setScalar(2.15);
+  gajur.position.y = deckY + 6.06;
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const bell1 = new THREE.Mesh(ganeshBellGeo, mats.polishedBrassMat);
+      bell1.scale.setScalar(1.25);
+      bell1.position.set(sx * 2.82, deckY + 2.647, sz * 2.82);
+      const bell2 = new THREE.Mesh(ganeshBellGeo, mats.polishedBrassMat);
+      bell2.position.set(sx * 2.02, deckY + 4.837, sz * 2.02);
+      pagoda.add(bell1, bell2);
+    }
+  }
   pagoda.add(roof1, midCore, roof2, gajur);
 
   // Twin Hanging Bronze Bells on front portico eave + flickering ghee lamps
@@ -337,181 +359,73 @@ export function createPumdikotComplex(
   const templeBells: THREE.Group[] = [];
 
   // =========================================================================
-  // 1. OUTER 96m x 120m PERIMETER FENCE (Instanced) & CRIMSON ENTRANCE GATE
+  // 1. OUTER 96m x 120m ULTRA-DETAILED PERIMETER FENCE & CRIMSON ENTRANCE GATE
   // =========================================================================
-  const fenceGroup = new THREE.Group();
-  const pillarCoords: Array<{ x: number; z: number }> = [];
-  const wallRuns: Array<{ x: number; z: number; len: number; rotY: number }> = [];
-  const picketCoords: Array<{ x: number; z: number; rotY: number }> = [];
-  const medallionCoords: Array<{ x: number; z: number; rotY: number }> = [];
+  const fenceGroup = buildDetailedPumdikotFence(c.halfX, c.halfZ, c.southGateOpenHalfX, mats);
+  const gateGajurGeo = createPillarKalashGajurGeo();
 
-  const addFenceEdge = (
-    x1: number,
-    z1: number,
-    x2: number,
-    z2: number,
-    gapMin: number,
-    gapMax: number,
-    horizontal: boolean,
-  ) => {
-    const totalLen = Math.hypot(x2 - x1, z2 - z1);
-    const dx = (x2 - x1) / totalLen;
-    const dz = (z2 - z1) / totalLen;
-    const rotY = horizontal ? 0 : Math.PI * 0.5;
-    const spans: Array<[number, number]> =
-      gapMax > gapMin
-        ? [
-            [0, gapMin],
-            [gapMax, totalLen],
-          ]
-        : [[0, totalLen]];
-    for (const [s0, s1] of spans) {
-      const span = s1 - s0;
-      if (span < 1.0) continue;
-      const mid = (s0 + s1) * 0.5;
-      wallRuns.push({ x: x1 + dx * mid, z: z1 + dz * mid, len: span, rotY });
-      const bays = Math.max(1, Math.round(span / 4.5));
-      for (let b = 0; b <= bays; b++) {
-        const d = s0 + (b / bays) * span;
-        pillarCoords.push({ x: x1 + dx * d, z: z1 + dz * d });
-        if (b < bays) {
-          const b0 = d;
-          const b1 = s0 + ((b + 1) / bays) * span;
-          medallionCoords.push({
-            x: x1 + dx * (b0 + b1) * 0.5,
-            z: z1 + dz * (b0 + b1) * 0.5,
-            rotY,
-          });
-          const pickets = 11;
-          for (let p = 1; p < pickets; p++) {
-            const pd = b0 + (p / pickets) * (b1 - b0);
-            picketCoords.push({ x: x1 + dx * pd, z: z1 + dz * pd, rotY });
-          }
-        }
-      }
-    }
-  };
-
-  // South border has a 6.8m central entrance gap; North, West, East continuous
-  const southGapStart = c.halfX - c.southGateOpenHalfX;
-  const southGapEnd = c.halfX + c.southGateOpenHalfX;
-  addFenceEdge(-c.halfX, c.halfZ, c.halfX, c.halfZ, southGapStart, southGapEnd, true);
-  addFenceEdge(-c.halfX, -c.halfZ, c.halfX, -c.halfZ, -1, -1, true);
-  addFenceEdge(-c.halfX, -c.halfZ, -c.halfX, c.halfZ, -1, -1, false);
-  addFenceEdge(c.halfX, -c.halfZ, c.halfX, c.halfZ, -1, -1, false);
-
-  for (const w of wallRuns) {
-    const dwarf = new THREE.Mesh(
-      new THREE.BoxGeometry(w.len, 0.72, 0.36),
-      mats.dachiAppaBrickMat,
-    );
-    dwarf.position.set(w.x, 0.36, w.z);
-    dwarf.rotation.y = w.rotY;
-    dwarf.castShadow = true;
-    dwarf.receiveShadow = true;
-    const coping = new THREE.Mesh(
-      new THREE.BoxGeometry(w.len + 0.08, 0.1, 0.44),
-      mats.whitePlasterMat,
-    );
-    coping.position.set(w.x, 0.76, w.z);
-    coping.rotation.y = w.rotY;
-    const topBar = new THREE.Mesh(
-      new THREE.BoxGeometry(w.len, 0.06, 0.06),
-      mats.wroughtIronMat,
-    );
-    topBar.position.set(w.x, 2.05, w.z);
-    topBar.rotation.y = w.rotY;
-    const midBar = new THREE.Mesh(
-      new THREE.BoxGeometry(w.len, 0.05, 0.05),
-      mats.wroughtIronMat,
-    );
-    midBar.position.set(w.x, 1.38, w.z);
-    midBar.rotation.y = w.rotY;
-    fenceGroup.add(dwarf, coping, topBar, midBar);
-  }
-
-  const dummy = new THREE.Object3D();
-  const pillarInst = new THREE.InstancedMesh(
-    new THREE.BoxGeometry(0.48, 2.25, 0.48),
-    mats.whitePlasterMat,
-    pillarCoords.length,
-  );
-  pillarInst.castShadow = true;
-  pillarInst.receiveShadow = true;
-  const finialInst = new THREE.InstancedMesh(
-    new THREE.ConeGeometry(0.13, 0.48, 6),
-    mats.goldMat,
-    pillarCoords.length,
-  );
-  pillarCoords.forEach((p, idx) => {
-    dummy.position.set(p.x, 1.125, p.z);
-    dummy.rotation.set(0, 0, 0);
-    dummy.updateMatrix();
-    pillarInst.setMatrixAt(idx, dummy.matrix);
-    dummy.position.set(p.x, 2.48, p.z);
-    dummy.updateMatrix();
-    finialInst.setMatrixAt(idx, dummy.matrix);
-  });
-  pillarInst.computeBoundingSphere();
-  finialInst.computeBoundingSphere();
-  fenceGroup.add(pillarInst, finialInst);
-
-  const picketInst = new THREE.InstancedMesh(
-    new THREE.CylinderGeometry(0.026, 0.026, 1.38, 6),
-    mats.wroughtIronMat,
-    picketCoords.length,
-  );
-  picketCoords.forEach((p, idx) => {
-    dummy.position.set(p.x, 1.48, p.z);
-    dummy.rotation.set(0, p.rotY, 0);
-    dummy.updateMatrix();
-    picketInst.setMatrixAt(idx, dummy.matrix);
-  });
-  picketInst.computeBoundingSphere();
-  fenceGroup.add(picketInst);
-
-  // Gilded circular Trishul & Damaru medallions centered in every fence bay
-  const medallionInst = new THREE.InstancedMesh(
-    new THREE.TorusGeometry(0.28, 0.042, 6, 16),
-    mats.goldMat,
-    medallionCoords.length,
-  );
-  const medBossInst = new THREE.InstancedMesh(
-    new THREE.OctahedronGeometry(0.11, 0),
-    mats.goldMat,
-    medallionCoords.length,
-  );
-  medallionCoords.forEach((m, idx) => {
-    dummy.position.set(m.x, 1.42, m.z);
-    dummy.rotation.set(0, m.rotY, 0);
-    dummy.updateMatrix();
-    medallionInst.setMatrixAt(idx, dummy.matrix);
-    medBossInst.setMatrixAt(idx, dummy.matrix);
-  });
-  medallionInst.computeBoundingSphere();
-  medBossInst.computeBoundingSphere();
-  fenceGroup.add(medallionInst, medBossInst);
-
-  // Grand Crimson-Painted Wrought-Iron Double Entrance Gate + Gate Piers + Heritage Signboard
+  // Grand Crimson-Painted Wrought-Iron Double Entrance Gate + Ornate Gate Piers + Heritage Signboard
   const gateGroup = new THREE.Group();
   gateGroup.position.set(0, 0, c.southGateLocalZ);
   for (const sx of [-1, 1]) {
+    const px = sx * (c.southGateOpenHalfX + 0.58);
+    const pierPlinth = new THREE.Mesh(
+      new THREE.BoxGeometry(1.36, 0.34, 1.36),
+      mats.blackBasaltMat,
+    );
+    pierPlinth.position.set(px, 0.17, 0);
+    pierPlinth.receiveShadow = true;
     const pier = new THREE.Mesh(
       new THREE.BoxGeometry(1.18, 4.65, 1.18),
       mats.dachiAppaBrickMat,
     );
-    pier.position.set(sx * (c.southGateOpenHalfX + 0.58), 2.32, 0);
+    pier.position.set(px, 2.32, 0);
     pier.castShadow = true;
+    const pierCollar = new THREE.Mesh(
+      new THREE.BoxGeometry(1.28, 0.14, 1.28),
+      mats.graniteCurbMat,
+    );
+    pierCollar.position.set(px, 0.40, 0);
+    const pierNeck = new THREE.Mesh(
+      new THREE.BoxGeometry(1.30, 0.16, 1.30),
+      mats.carvedTimberMat,
+    );
+    pierNeck.position.set(px, 4.54, 0);
     const pierCap = new THREE.Mesh(
       new THREE.BoxGeometry(1.38, 0.24, 1.38),
       mats.whitePlasterMat,
     );
-    pierCap.position.set(sx * (c.southGateOpenHalfX + 0.58), 4.72, 0);
-    const pierFinial = new THREE.Mesh(
-      new THREE.ConeGeometry(0.24, 0.85, 8),
-      mats.goldMat,
+    pierCap.position.set(px, 4.72, 0);
+    const pierRoof = new THREE.Mesh(
+      createSquareConcavePagodaCapGeo(0.84, 0.16, 0.46, 0.08, 8),
+      mats.copperMat,
     );
-    pierFinial.position.set(sx * (c.southGateOpenHalfX + 0.58), 5.25, 0);
+    pierRoof.position.set(px, 4.84, 0);
+    const pierFinial = new THREE.Mesh(gateGajurGeo, mats.goldMat);
+    pierFinial.scale.setScalar(1.85);
+    pierFinial.position.set(px, 5.29, 0);
+
+    const sideShoulderWall = new THREE.Mesh(
+      new THREE.BoxGeometry(0.18, 2.46, 1.06),
+      mats.dachiAppaBrickMat,
+    );
+    sideShoulderWall.position.set(px + sx * 0.61, 1.23, 0);
+    sideShoulderWall.castShadow = true;
+    sideShoulderWall.receiveShadow = true;
+    const sideShoulderPlinth = new THREE.Mesh(
+      new THREE.BoxGeometry(0.18, 0.32, 1.24),
+      mats.blackBasaltMat,
+    );
+    sideShoulderPlinth.position.set(px + sx * 0.61, 0.16, 0);
+
+    gateGroup.add(
+      pierPlinth,
+      pierCollar,
+      pierNeck,
+      pierRoof,
+      sideShoulderWall,
+      sideShoulderPlinth,
+    );
 
     // Open Crimson-Painted Wrought-Iron Gate Leaf swung inward (~72 deg)
     const leafPivot = new THREE.Group();
@@ -591,10 +505,10 @@ export function createPumdikotComplex(
   // =========================================================================
   const plazaGroup = new THREE.Group();
   const plazaBase = new THREE.Mesh(
-    new THREE.BoxGeometry(c.halfX * 2 - 1.2, 0.28, c.halfZ * 2 - 1.2),
+    new THREE.BoxGeometry(c.halfX * 2 - 1.2, 0.264, c.halfZ * 2 - 1.2),
     mats.graniteCurbMat,
   );
-  plazaBase.position.y = 0.14;
+  plazaBase.position.y = 0.132;
   plazaBase.receiveShadow = true;
   plazaBase.userData.nonCollidable = true;
 
@@ -624,20 +538,21 @@ export function createPumdikotComplex(
     [-hx, minZ + ch, -hx + ch, minZ],
     [hx - ch, minZ, hx, minZ + ch],
   ];
-  const balPostPts: Array<{ x: number; z: number; lamp: boolean }> = [];
+  const balPostMap = new Map<string, { x: number; z: number; lamp: boolean }>();
   for (const [x1, z1, x2, z2] of balSegments) {
     const len = Math.hypot(x2 - x1, z2 - z1);
     const rotY = Math.atan2(x2 - x1, z2 - z1) - Math.PI * 0.5;
     const midX = (x1 + x2) * 0.5;
     const midZ = (z1 + z2) * 0.5;
+    const trimLen = Math.max(0.25, len - 0.24);
     const curb = new THREE.Mesh(
-      new THREE.BoxGeometry(len, 0.24, 0.34),
+      new THREE.BoxGeometry(trimLen, 0.24, 0.34),
       mats.whitePlasterMat,
     );
     curb.position.set(midX, c.plazaY + 0.12, midZ);
     curb.rotation.y = rotY;
     const topRail = new THREE.Mesh(
-      new THREE.BoxGeometry(len, 0.12, 0.38),
+      new THREE.BoxGeometry(trimLen, 0.12, 0.38),
       mats.whitePlasterMat,
     );
     topRail.position.set(midX, c.plazaY + 0.96, midZ);
@@ -648,13 +563,19 @@ export function createPumdikotComplex(
     const steps = Math.max(2, Math.round(len / 1.4));
     for (let s = 0; s <= steps; s++) {
       const t = s / steps;
-      balPostPts.push({
-        x: x1 + (x2 - x1) * t,
-        z: z1 + (z2 - z1) * t,
-        lamp: s === 0 || s === steps || s % 4 === 0,
-      });
+      const px = x1 + (x2 - x1) * t;
+      const pz = z1 + (z2 - z1) * t;
+      const key = `${Math.round(px * 20)},${Math.round(pz * 20)}`;
+      const isLamp = s === 0 || s === steps || s % 4 === 0;
+      const existing = balPostMap.get(key);
+      if (existing) {
+        existing.lamp = existing.lamp || isLamp;
+      } else {
+        balPostMap.set(key, { x: px, z: pz, lamp: isLamp });
+      }
     }
   }
+  const balPostPts = Array.from(balPostMap.values());
   const balusterInst = new THREE.InstancedMesh(
     new THREE.CylinderGeometry(0.08, 0.11, 0.68, 8),
     mats.whitePlasterMat,
@@ -671,6 +592,7 @@ export function createPumdikotComplex(
     mats.warmLampMat,
     balLampPts.length,
   );
+  const dummy = new THREE.Object3D();
   balPostPts.forEach((p, idx) => {
     dummy.position.set(p.x, c.plazaY + 0.56, p.z);
     dummy.rotation.set(0, 0, 0);
@@ -697,7 +619,7 @@ export function createPumdikotComplex(
   const pondGroup = new THREE.Group();
   pondGroup.position.set(c.pondLocalX, 0, c.pondLocalZ);
 
-  // Granite outer curb + stepped turquoise mosaic tank walls & tiled floor
+  // Granite outer curb + stepped turquoise mosaic tank walls & tiled floor (clean corner trims)
   for (const sx of [-1, 1]) {
     const curbEW = new THREE.Mesh(
       new THREE.BoxGeometry(0.95, 0.24, c.pondOuterHalf * 2),
@@ -713,12 +635,12 @@ export function createPumdikotComplex(
   }
   for (const sz of [-1, 1]) {
     const curbNS = new THREE.Mesh(
-      new THREE.BoxGeometry(c.pondOuterHalf * 2, 0.24, 0.95),
+      new THREE.BoxGeometry((c.pondWaterHalf + 0.004) * 2, 0.24, 0.95),
       mats.graniteCurbMat,
     );
     curbNS.position.set(0, c.plazaY + 0.12, sz * (c.pondWaterHalf + 0.48));
     const tileWallNS = new THREE.Mesh(
-      new THREE.BoxGeometry(c.pondWaterHalf * 2, 1.25, 0.24),
+      new THREE.BoxGeometry((c.pondWaterHalf - 0.042) * 2, 1.25, 0.24),
       mats.blueMosaicMat,
     );
     tileWallNS.position.set(0, c.plazaY - 0.56, sz * (c.pondWaterHalf + 0.08));
@@ -1099,8 +1021,9 @@ export function createPumdikotComplex(
   for (let i = 0; i < wallSegs; i++) {
     const a = startA + (i + 0.5) * arcStep;
     const segLen = 2 * wallMidR * Math.sin(arcStep * 0.5) + 0.22;
+    const odd = i % 2 === 1;
     const seg = new THREE.Mesh(
-      new THREE.BoxGeometry(segLen, wallH, wallThick),
+      new THREE.BoxGeometry(segLen, wallH - (odd ? 0.004 : 0), wallThick - (odd ? 0.006 : 0)),
       mats.blushRotundaMat,
     );
     seg.position.set(Math.sin(a) * wallMidR, wallCenterY, Math.cos(a) * wallMidR);
@@ -1128,9 +1051,9 @@ export function createPumdikotComplex(
         mats.skylightGlassMat,
       );
       winGlass.position.set(
-        Math.sin(a) * (c.rotundaOuterR + 0.05),
+        Math.sin(a) * (c.rotundaOuterR + 0.062),
         wallCenterY + 0.25,
-        Math.cos(a) * (c.rotundaOuterR + 0.05),
+        Math.cos(a) * (c.rotundaOuterR + 0.062),
       );
       winGlass.rotation.y = a;
       const winFrame = new THREE.Mesh(
@@ -1555,14 +1478,15 @@ export function createPumdikotComplex(
   upperDeck.userData.nonCollidable = true;
   cameraOccluders.push(upperDeck);
 
+  const balDeckMinZ = c.rotundaCenterLocalZ + Math.sqrt(c.upperTerraceOuterR * c.upperTerraceOuterR - c.balconyHalfX * c.balconyHalfX) - 0.2;
   const frontBalconyDeck = new THREE.Mesh(
-    new THREE.BoxGeometry(c.balconyHalfX * 2, 0.42, c.balconyMaxZ - c.balconyMinZ),
+    new THREE.BoxGeometry(c.balconyHalfX * 2, 0.412, c.balconyMaxZ - balDeckMinZ),
     mats.whitePlasterMat,
   );
   frontBalconyDeck.position.set(
     0,
-    c.upperTerraceY - 0.21,
-    (c.balconyMinZ + c.balconyMaxZ) * 0.5,
+    c.upperTerraceY - 0.214,
+    (balDeckMinZ + c.balconyMaxZ) * 0.5,
   );
   frontBalconyDeck.receiveShadow = true;
   frontBalconyDeck.userData.nonCollidable = true;

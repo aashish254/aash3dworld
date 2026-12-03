@@ -2971,6 +2971,7 @@ export function buildEternalPeaceFlame(
     petalInst.setMatrixAt(i, _m4);
   }
   petalInst.instanceMatrix.needsUpdate = true;
+  petalInst.computeBoundingSphere();
   g.add(petalInst);
 
   // Dark basalt ash & glowing ember coal bed inside bowl
@@ -3000,6 +3001,7 @@ export function buildEternalPeaceFlame(
     emberInst.setMatrixAt(e, _m4);
   }
   emberInst.instanceMatrix.needsUpdate = true;
+  emberInst.computeBoundingSphere();
   g.add(emberInst);
 
   // 3. Realistic animated volumetric multi-tongue Peace Flame GLSL shader + rising sparks

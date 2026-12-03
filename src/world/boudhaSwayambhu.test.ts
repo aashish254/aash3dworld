@@ -154,4 +154,35 @@ test('3D builder createBoudhanathComplex assembles full geometry & interactive h
   assert.equal(boudhaRes.group.userData.boudhaKoraBrassInst.count, 108);
   assert.equal(typeof boudhaRes.group.userData.triggerBoudhaKoraWave, 'function');
   assert.equal(typeof boudhaRes.group.userData.triggerGompaBlessing, 'function');
+
+  const fence = boudhaRes.group.getObjectByName('BoudhanathDetailedPerimeterFence');
+  assert.ok(fence, 'Expected BoudhanathDetailedPerimeterFence');
+  const fenceInsts: THREE.InstancedMesh[] = [];
+  fence.traverse((obj) => {
+    if ((obj as THREE.InstancedMesh).isInstancedMesh) {
+      fenceInsts.push(obj as THREE.InstancedMesh);
+    }
+  });
+  assert.ok(fenceInsts.length >= 25, `Expected ornate multi-part instanced fence meshes, got ${fenceInsts.length}`);
+  for (const inst of fenceInsts) {
+    assert.ok(inst.boundingSphere && inst.boundingSphere.radius > 10, 'Every fence InstancedMesh must have computed boundingSphere');
+  }
+
+  // Verify terminal fence pillars clear South/North/East gatehouse piers & bands
+  const pillarInst = fenceInsts.find((inst) => inst.count >= 80 && inst.count <= 130);
+  assert.ok(pillarInst, 'Expected main perimeter pillar InstancedMesh');
+  const mat4 = new THREE.Matrix4();
+  const pos = new THREE.Vector3();
+  const hs = BOUDHA_COMPLEX.halfSize;
+  for (let i = 0; i < pillarInst.count; i++) {
+    pillarInst.getMatrixAt(i, mat4);
+    pos.setFromMatrixPosition(mat4);
+    if (Math.abs(pos.z - hs) < 0.2) {
+      assert.ok(Math.abs(pos.x) >= 5.5, `South fence pillar at x=${pos.x.toFixed(2)} clips South gatehouse`);
+    }
+    if (Math.abs(pos.z + hs) < 0.2 || Math.abs(pos.x - hs) < 0.2) {
+      const gateDist = Math.abs(pos.z + hs) < 0.2 ? Math.abs(pos.x) : Math.abs(pos.z);
+      assert.ok(gateDist >= 5.0, `North/East fence pillar at dist=${gateDist.toFixed(2)} clips gatehouse`);
+    }
+  }
 });

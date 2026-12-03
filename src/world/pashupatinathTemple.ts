@@ -883,6 +883,8 @@ export function buildPashupatinathMainPagoda(
     kinkiniInst.setMatrixAt(i, kDummy.matrix);
   }
   kinkiniInst.instanceMatrix.needsUpdate = true;
+  kinkiniInst.computeBoundingSphere();
+  kinkiniInst.frustumCulled = false;
   kinkiniInst.userData.onEnvironmentUpdate = (env: { elapsed: number; windSpeed: number }) => {
     const amp = 0.08 + Math.min(0.18, env.windSpeed * 0.09);
     for (let i = 0; i < bellPositions.length; i++) {

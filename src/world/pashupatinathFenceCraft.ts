@@ -17,7 +17,7 @@ interface FencePillarSpec {
   isTerminal: boolean;
 }
 
-function createUvScaledBox(
+export function createUvScaledBox(
   w: number,
   h: number,
   d: number,
@@ -54,7 +54,7 @@ function createUvScaledBox(
  * Watertight 4-sided concave-flared Newari Jhingati pagoda roof cap for perimeter pillars
  * with Kuna swept corner eaves, subtle standing tile ribs, a closed ridge cap, and flat soffit.
  */
-function createSquareConcavePagodaCapGeo(
+export function createSquareConcavePagodaCapGeo(
   outerHalf = 0.41,
   innerHalf = 0.085,
   height = 0.34,
@@ -147,7 +147,7 @@ function createSquareConcavePagodaCapGeo(
 /**
  * Watertight 16-segment turned golden Kalash-Chaitya pillar finial.
  */
-function createPillarKalashGajurGeo(): THREE.BufferGeometry {
+export function createPillarKalashGajurGeo(): THREE.BufferGeometry {
   const pts: THREE.Vector2[] = [
     new THREE.Vector2(0.0, 0.0),
     new THREE.Vector2(0.088, 0.0),
@@ -175,7 +175,7 @@ function createPillarKalashGajurGeo(): THREE.BufferGeometry {
 /**
  * Cast-bronze hanging corner Kinkini bell drop under each pillar's pagoda eaves.
  */
-function createCornerKinkiniBellGeo(): THREE.BufferGeometry {
+export function createCornerKinkiniBellGeo(): THREE.BufferGeometry {
   const pts: THREE.Vector2[] = [
     new THREE.Vector2(0.0, 0.085),
     new THREE.Vector2(0.008, 0.082),
@@ -196,7 +196,7 @@ function createCornerKinkiniBellGeo(): THREE.BufferGeometry {
 /**
  * Turned bronze baluster waist collar encircling vertical iron pickets.
  */
-function createPicketBronzeCollarGeo(): THREE.BufferGeometry {
+export function createPicketBronzeCollarGeo(): THREE.BufferGeometry {
   const pts: THREE.Vector2[] = [
     new THREE.Vector2(0.016, -0.055),
     new THREE.Vector2(0.030, -0.042),
@@ -214,7 +214,7 @@ function createPicketBronzeCollarGeo(): THREE.BufferGeometry {
 /**
  * Leaf-shaped halberd spearhead finial crowning wrought-iron pickets.
  */
-function createSpearheadFinialGeo(tall = true): THREE.BufferGeometry {
+export function createSpearheadFinialGeo(tall = true): THREE.BufferGeometry {
   const s = tall ? 1.0 : 0.68;
   const shape = new THREE.Shape();
   shape.moveTo(0, 0);
@@ -239,7 +239,7 @@ function createSpearheadFinialGeo(tall = true): THREE.BufferGeometry {
 /**
  * Continuous forged S-scroll side prong pair for central bay Trishul crests.
  */
-function createTrishulSideProngGeo(): THREE.BufferGeometry {
+export function createTrishulSideProngGeo(): THREE.BufferGeometry {
   const curve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(-0.125, 0.21, 0),
     new THREE.Vector3(-0.145, 0.07, 0),
@@ -255,7 +255,7 @@ function createTrishulSideProngGeo(): THREE.BufferGeometry {
 /**
  * Watertight hourglass Damaru drum geometry tied at the waist of each bay medallion Trishul.
  */
-function createDamaruGeo(): THREE.BufferGeometry {
+export function createDamaruGeo(): THREE.BufferGeometry {
   const pts: THREE.Vector2[] = [
     new THREE.Vector2(0.0, -0.068),
     new THREE.Vector2(0.048, -0.068),
@@ -491,6 +491,89 @@ export function buildDetailedPerimeterFence(
     group.add(bayGroup);
   }
 
+  // Gate-link connector bays closing the reveal between terminal fence pillars and gatehouse shoulders
+  const linkPickets: Array<{ x: number; z: number; rotY: number; tall: boolean }> = [];
+  const linkFriezeRings: Array<{ x: number; z: number; y: number; rotY: number }> = [];
+  const addGateLinkConnector = (
+    cx: number,
+    cz: number,
+    len: number,
+    rotY: number,
+    picketX: number,
+    picketZ: number,
+  ) => {
+    const link = new THREE.Group();
+    link.position.set(cx, courtyardY, cz);
+    link.rotation.y = rotY;
+
+    const curb = new THREE.Mesh(
+      createUvScaledBox(len, 0.13, 0.56, 1.0, 0.6),
+      mats.blackBasaltMat,
+    );
+    curb.position.y = 0.065;
+    curb.receiveShadow = true;
+
+    const wall = new THREE.Mesh(
+      createUvScaledBox(len, 0.48, 0.42, 0.9, 0.6),
+      mats.dachiAppaBrickMat,
+    );
+    wall.position.y = 0.37;
+    wall.castShadow = true;
+    wall.receiveShadow = true;
+
+    const coping1 = new THREE.Mesh(
+      createUvScaledBox(len, 0.085, 0.52, 1.0, 0.5),
+      mats.sandstoneCopingMat,
+    );
+    coping1.position.y = 0.6525;
+    const coping2 = new THREE.Mesh(
+      createUvScaledBox(len, 0.055, 0.46, 1.0, 0.5),
+      mats.granitePlinthMat,
+    );
+    coping2.position.y = 0.7225;
+
+    const sillBar = new THREE.Mesh(
+      new THREE.BoxGeometry(len, 0.042, 0.10),
+      mats.wroughtIronMat,
+    );
+    sillBar.position.y = 0.771;
+
+    const railLow = new THREE.Mesh(new THREE.BoxGeometry(len, 0.044, 0.058), mats.wroughtIronMat);
+    railLow.position.y = 0.88;
+    const railFriezeLow = new THREE.Mesh(new THREE.BoxGeometry(len, 0.038, 0.052), mats.wroughtIronMat);
+    railFriezeLow.position.y = 1.09;
+    const railFriezeHigh = new THREE.Mesh(new THREE.BoxGeometry(len, 0.038, 0.052), mats.wroughtIronMat);
+    railFriezeHigh.position.y = 2.13;
+    const railTop = new THREE.Mesh(new THREE.BoxGeometry(len, 0.048, 0.064), mats.wroughtIronMat);
+    railTop.position.y = 2.34;
+
+    link.add(
+      curb,
+      wall,
+      coping1,
+      coping2,
+      sillBar,
+      railLow,
+      railFriezeLow,
+      railFriezeHigh,
+      railTop,
+    );
+    group.add(link);
+
+    linkPickets.push({ x: picketX, z: picketZ, rotY, tall: true });
+    linkFriezeRings.push({ x: picketX, z: picketZ, y: courtyardY + 0.985, rotY });
+    linkFriezeRings.push({ x: picketX, z: picketZ, y: courtyardY + 2.235, rotY });
+  };
+
+  for (const sz of [-1, 1]) {
+    addGateLinkConnector(-halfX, sz * 6.125, 0.48, -Math.PI * 0.5, -halfX, sz * 6.038);
+  }
+  for (const gz of [-halfZ, halfZ]) {
+    for (const sx of [-1, 1]) {
+      addGateLinkConnector(sx * 4.725, gz, 0.43, 0, sx * 4.634, gz);
+    }
+  }
+
   // =========================================================================
   // 2. INSTANCED ULTRA-DETAILED HERITAGE PAGODA PILLARS (Deduped)
   // =========================================================================
@@ -648,7 +731,7 @@ export function buildDetailedPerimeterFence(
 
     // 4 Corner Sandstone Quoin Strips & 4 Corner Hanging Bronze Kinkini Bells
     const qOff = 0.205 * scaleXZ;
-    const bellOff = 0.365 * scaleXZ;
+    const bellOff = 0.378 * scaleXZ;
     for (const sx of [-1, 1]) {
       for (const sz of [-1, 1]) {
         dummy.scale.set(1, 1, 1);
@@ -662,7 +745,7 @@ export function buildDetailedPerimeterFence(
         const bx = sx * bellOff * Math.cos(p.rotY) + sz * bellOff * Math.sin(p.rotY);
         const bz = -sx * bellOff * Math.sin(p.rotY) + sz * bellOff * Math.cos(p.rotY);
         dummy.rotation.set(0, 0, 0);
-        dummy.position.set(p.x + bx, courtyardY + 2.615, p.z + bz);
+        dummy.position.set(p.x + bx, courtyardY + 2.577, p.z + bz);
         dummy.updateMatrix();
         kinkiniInst.setMatrixAt(kIdx++, dummy.matrix);
       }
@@ -736,6 +819,7 @@ export function buildDetailedPerimeterFence(
     plaqueBossInst,
   ]) {
     inst.instanceMatrix.needsUpdate = true;
+    inst.computeBoundingSphere();
     group.add(inst);
   }
 
@@ -744,9 +828,13 @@ export function buildDetailedPerimeterFence(
   // =========================================================================
   const bayCount = bays.length;
   const picketsPerBaySide = 4; // 4 left + 4 right + 2 short center stanchions = 10 positions
-  const picketTallPositions: Array<{ x: number; z: number; rotY: number; tall: boolean }> = [];
+  const picketTallPositions: Array<{ x: number; z: number; rotY: number; tall: boolean }> = [
+    ...linkPickets,
+  ];
   const centerStanchions: Array<{ x: number; z: number; rotY: number }> = [];
-  const friezeRingPositions: Array<{ x: number; z: number; y: number; rotY: number }> = [];
+  const friezeRingPositions: Array<{ x: number; z: number; y: number; rotY: number }> = [
+    ...linkFriezeRings,
+  ];
 
   for (const bay of bays) {
     const halfClear = (bay.len - 0.54) * 0.5;
@@ -854,9 +942,14 @@ export function buildDetailedPerimeterFence(
     bayCount,
   );
 
-  // 3C. Top & Bottom Forged Scrollwork Frieze Rings + Cast-Bronze Rosette Bosses
+  // 3C. Top & Bottom Forged Scrollwork Frieze Rings + Vertical Iron Spindles + Cast-Bronze Rosette Bosses
   const friezeRingInst = new THREE.InstancedMesh(
     new THREE.TorusGeometry(0.084, 0.014, 6, 16),
+    mats.wroughtIronMat,
+    friezeRingPositions.length,
+  );
+  const friezePinInst = new THREE.InstancedMesh(
+    new THREE.CylinderGeometry(0.008, 0.008, 0.21, 6),
     mats.wroughtIronMat,
     friezeRingPositions.length,
   );
@@ -872,6 +965,7 @@ export function buildDetailedPerimeterFence(
     dummy.position.set(fr.x, fr.y, fr.z);
     dummy.updateMatrix();
     friezeRingInst.setMatrixAt(i, dummy.matrix);
+    friezePinInst.setMatrixAt(i, dummy.matrix);
     friezeBossInst.setMatrixAt(i, dummy.matrix);
   }
 
@@ -892,8 +986,13 @@ export function buildDetailedPerimeterFence(
     bayCount,
   );
   const medTrishulShaftInst = new THREE.InstancedMesh(
-    new THREE.CylinderGeometry(0.014, 0.018, 0.56, 8),
+    new THREE.CylinderGeometry(0.014, 0.018, 0.70, 8),
     mats.castGoldSculptureMat,
+    bayCount,
+  );
+  const medCrossBarInst = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(0.70, 0.018, 0.018),
+    mats.agedBronzeMat,
     bayCount,
   );
   const medTrishulProngsInst = new THREE.InstancedMesh(
@@ -916,9 +1015,9 @@ export function buildDetailedPerimeterFence(
     mats.crimsonTrimMat,
     bayCount,
   );
-  // 4 diagonal wrought-iron scroll anchor struts tying medallion ring to top/bottom rails (4 * bayCount)
+  // 4 radial diagonal wrought-iron anchor struts tying outer ring (r=0.35) cleanly into top/bottom rails
   const diagStrutInst = new THREE.InstancedMesh(
-    new THREE.BoxGeometry(0.022, 0.28, 0.022),
+    new THREE.BoxGeometry(0.022, 0.42, 0.022),
     mats.wroughtIronMat,
     bayCount * 4,
   );
@@ -956,6 +1055,7 @@ export function buildDetailedPerimeterFence(
     medGoldRingInst.setMatrixAt(i, dummy.matrix);
     medInnerBronzeInst.setMatrixAt(i, dummy.matrix);
     medTrishulShaftInst.setMatrixAt(i, dummy.matrix);
+    medCrossBarInst.setMatrixAt(i, dummy.matrix);
     medRubyBossInst.setMatrixAt(i, dummy.matrix);
 
     dummy.position.set(b.cx, medY + 0.035, b.cz);
@@ -971,20 +1071,20 @@ export function buildDetailedPerimeterFence(
     dummy.updateMatrix();
     medDamaruInst.setMatrixAt(i, dummy.matrix);
 
-    // 4 Diagonal anchor struts connecting outer ring (r=0.35) cleanly to top & bottom frieze rails
+    // 4 Radial diagonal anchor struts connecting outer ring (r=0.35) cleanly into top & bottom frieze rails (y=medY±0.52)
     const cosR = Math.cos(b.rotY);
     const sinR = Math.sin(b.rotY);
     for (const sx of [-1, 1]) {
       for (const sy of [-1, 1]) {
-        const localX = sx * 0.31;
-        const localY = medY + sy * 0.34;
+        const localX = sx * 0.38;
+        const localY = medY + sy * 0.38;
         dummy.scale.set(1, 1, 1);
         const q = new THREE.Quaternion()
           .setFromAxisAngle(new THREE.Vector3(0, 1, 0), b.rotY)
           .multiply(
             new THREE.Quaternion().setFromAxisAngle(
               new THREE.Vector3(0, 0, 1),
-              sx * sy * 0.72,
+              -sx * sy * Math.PI * 0.25,
             ),
           );
         dummy.quaternion.copy(q);
@@ -1025,11 +1125,13 @@ export function buildDetailedPerimeterFence(
     highStanchionInst,
     crownSpearInst,
     friezeRingInst,
+    friezePinInst,
     friezeBossInst,
     medOuterIronInst,
     medGoldRingInst,
     medInnerBronzeInst,
     medTrishulShaftInst,
+    medCrossBarInst,
     medTrishulProngsInst,
     medTrishulTipInst,
     medDamaruInst,
@@ -1038,6 +1140,7 @@ export function buildDetailedPerimeterFence(
     medPetalInst,
   ]) {
     inst.instanceMatrix.needsUpdate = true;
+    inst.computeBoundingSphere();
     group.add(inst);
   }
 

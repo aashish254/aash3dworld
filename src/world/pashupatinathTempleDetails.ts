@@ -1937,10 +1937,10 @@ export function buildDetailedGwakhapDiyoNiche(
 
   // 2. Stepped Jambs + Turned Ghata-Pallava Colonnettes
   for (const sx of [-1, 1] as const) {
-    const jamb = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.93, 0.20), wood);
-    jamb.position.set(sx * 0.36, 0.045, 0.08);
-    const innerReveal = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.90, 0.14), wood);
-    innerReveal.position.set(sx * 0.275, 0.045, 0.07);
+    const jamb = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.94, 0.20), wood);
+    jamb.position.set(sx * 0.36, 0.050, 0.08);
+    const innerReveal = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.91, 0.14), wood);
+    innerReveal.position.set(sx * 0.275, 0.050, 0.07);
     const col = new THREE.Mesh(wg.nicheColonnetteGeo, wood);
     col.position.set(sx * 0.31, -0.415, 0.16);
     col.castShadow = true;
@@ -1968,16 +1968,16 @@ export function buildDetailedGwakhapDiyoNiche(
 
   // 4. Stepped Projecting Double Lintel Cornice + 7 Carved Wooden Dentils + Finial
   // Placed strictly above cusped Torana arch (max y ~ 0.425) with clean visual relief!
-  const lintel1 = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.085, 0.24), wood);
-  lintel1.position.set(0, 0.545, 0.10);
+  const lintel1 = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.085, 0.25), wood);
+  lintel1.position.set(0, 0.560, 0.108);
   const lintel2 = new THREE.Mesh(new THREE.BoxGeometry(1.10, 0.08, 0.30), wood);
-  lintel2.position.set(0, 0.625, 0.13);
+  lintel2.position.set(0, 0.640, 0.13);
   niche.add(lintel1, lintel2);
 
   const dentilGeo = new THREE.BoxGeometry(0.052, 0.050, 0.08);
   for (let d = -3; d <= 3; d++) {
     const dentil = new THREE.Mesh(dentilGeo, d % 2 === 0 ? gold : wood);
-    dentil.position.set(d * 0.125, 0.478, 0.175);
+    dentil.position.set(d * 0.125, 0.498, 0.175);
     niche.add(dentil);
   }
 
@@ -2011,7 +2011,7 @@ export function buildDetailedGwakhapDiyoNiche(
   kirtiBoss.position.set(0, 0.34, 0.148);
   const crestSpire = new THREE.Mesh(dc.miniKalashGeo, gold);
   crestSpire.scale.setScalar(0.56);
-  crestSpire.position.set(0, 0.665, 0.14);
+  crestSpire.position.set(0, 0.680, 0.14);
   niche.add(kirtiBoss, crestSpire);
 
   // 6. Sculpted 28-segment Brass Padma-Diyo Oil Lamp with Realistic Shader Flame

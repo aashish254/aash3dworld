@@ -63,6 +63,7 @@ interface PatiSharedGeos {
   bollardDrumGeo: THREE.BufferGeometry;
   parapetMerlonCapGeo: THREE.BufferGeometry;
   parapetKalashGeo: THREE.BufferGeometry;
+  parapetCuspedArchGeo: THREE.BufferGeometry;
 }
 
 let cachedPatiGeos: PatiSharedGeos | null = null;
@@ -183,6 +184,37 @@ function getPatiSharedGeos(): PatiSharedGeos {
   ];
   const parapetKalashGeo = weldLatheSeamNormals(new THREE.LatheGeometry(pKalashPts, 14), 14);
 
+  // 8. Extruded Carved Newari Cusped Blind-Arch Frame for Recessed Parapet Dado Bays
+  const archOuter = new THREE.Shape();
+  archOuter.moveTo(-0.36, -0.185);
+  archOuter.lineTo(0.36, -0.185);
+  archOuter.lineTo(0.36, 0.09);
+  archOuter.quadraticCurveTo(0.22, 0.185, 0, 0.185);
+  archOuter.quadraticCurveTo(-0.22, 0.185, -0.36, 0.09);
+  archOuter.closePath();
+
+  const archHole = new THREE.Path();
+  archHole.moveTo(-0.28, -0.155);
+  archHole.lineTo(0.28, -0.155);
+  archHole.lineTo(0.28, -0.01);
+  archHole.quadraticCurveTo(0.27, 0.072, 0.13, 0.058);
+  archHole.quadraticCurveTo(0.11, 0.140, 0, 0.146);
+  archHole.quadraticCurveTo(-0.11, 0.140, -0.13, 0.058);
+  archHole.quadraticCurveTo(-0.27, 0.072, -0.28, -0.01);
+  archHole.closePath();
+  archOuter.holes.push(archHole);
+
+  const parapetCuspedArchGeo = new THREE.ExtrudeGeometry(archOuter, {
+    depth: 0.030,
+    bevelEnabled: true,
+    bevelThickness: 0.005,
+    bevelSize: 0.005,
+    bevelSegments: 1,
+    curveSegments: 6,
+  });
+  parapetCuspedArchGeo.translate(0, 0, -0.015);
+  parapetCuspedArchGeo.computeVertexNormals();
+
   cachedPatiGeos = {
     colShaftGeo,
     methaWingGeo,
@@ -192,6 +224,7 @@ function getPatiSharedGeos(): PatiSharedGeos {
     bollardDrumGeo,
     parapetMerlonCapGeo,
     parapetKalashGeo,
+    parapetCuspedArchGeo,
   };
   return cachedPatiGeos;
 }
@@ -970,7 +1003,7 @@ export function buildDetailedBagmatiPatiSattal(
     const bz = -roofSpanZ * 0.46 + (bi / (bellCount - 1)) * (roofSpanZ * 0.92);
     const bell = new THREE.Mesh(geos.kinkiniBellGeo, mats.agedBronzeMat);
     bell.rotation.z = -roofSlope; // hang plumb vertically under sloped eave
-    bell.position.set(roofSpanX * 0.5 - 0.10, -0.18, bz);
+    bell.position.set(roofSpanX * 0.5 - 0.10, -0.212, bz);
     roofGroup.add(bell);
   }
 
@@ -1043,9 +1076,14 @@ export function buildDetailedBagmatiPatiSattal(
 }
 
 /**
- * Builds the Bagmati Overlook Crenellated Newari Parapet Wall with chamfered granite curb,
- * recessed Dachi Appa brick dado panels, white plaster piers, turned balusters, beveled sandstone
- * caps (strictly < courtyardY + 1.6m), brass Kalash finials, and warm river-facing Diyo alcoves.
+ * Builds the ultra-detailed Bagmati Overlook Crenellated Newari Parapet Wall with:
+ * - Multi-stepped granite & black-basalt plinths with stone ashlar joint ribs
+ * - Molded Dachi-Appa brick & carved Sal-wood cornered structural piers aligned at segment ends
+ * - Deep 3D recessed dado bays divided into twin extruded Newari cusped blind arches with
+ *   Tikijhya diagonal lattice filigree, gilded lotus bosses, and finial crests on both faces
+ * - Continuous carved Sal-wood lotus dentil corbels supporting stepped sandstone drip coping
+ * - Pagoda-capped crenellated brick merlons with hanging Kinkini bells & golden Kalash finials
+ * - Mid-bay carved balustrade posts & openwork granite baluster + wrought-iron Mandala panels
  */
 export function buildDetailedBagmatiOverlookParapet(
   ghatStartLocalX: number,
@@ -1056,140 +1094,439 @@ export function buildDetailedBagmatiOverlookParapet(
   const parapet = new THREE.Group();
   const wallX = ghatStartLocalX - 0.2;
 
+  const dentilGeo = new THREE.BoxGeometry(0.54, 0.046, 0.075);
+  const ashlarRibGeo = new THREE.BoxGeometry(0.635, 0.088, 0.055);
+  const pierCornerTrimGeo = new THREE.BoxGeometry(0.052, 0.62, 0.052);
+  const merlonCornerStileGeo = new THREE.BoxGeometry(0.042, 0.24, 0.042);
+  const merlonPlaqueGeo = new THREE.BoxGeometry(0.024, 0.16, 0.22);
+  const rosetteRingGeo = new THREE.TorusGeometry(0.072, 0.011, 6, 12);
+  const smallRosetteRingGeo = new THREE.TorusGeometry(0.052, 0.009, 6, 12);
+  const bossGeo = new THREE.SphereGeometry(0.028, 8, 6);
+  const smallBossGeo = new THREE.SphereGeometry(0.022, 8, 6);
+  const archCrestGeo = new THREE.ConeGeometry(0.020, 0.052, 8);
+  const balRingGeo = new THREE.TorusGeometry(0.050, 0.008, 6, 12);
+  const dharmaRingGeo = new THREE.TorusGeometry(0.086, 0.011, 6, 14);
+  const ironSpearGeo = new THREE.BoxGeometry(0.022, 0.204, 0.022);
+  const midCollarGeo = new THREE.TorusGeometry(0.106, 0.013, 6, 12);
+
   for (const [zStart, zEnd] of [
-    [-60.2, -41.0],
+    [-61.75, -41.0],
     [-31.0, -8.2],
     [8.2, 31.0],
-    [41.0, 60.2],
+    [41.0, 61.75],
   ] as Array<[number, number]>) {
     const segLen = zEnd - zStart;
     const zMid = (zStart + zEnd) * 0.5;
 
-    // 1. Stepped Granite Base Curb + Chamfered Plinth Trim
-    const baseCurb = new THREE.Mesh(
-      createUvScaledBox(0.62, 0.14, segLen + 0.08, 1.2, 1.0),
+    // 1. Multi-Stepped Granite & Black-Basalt Plinth Base (y = 0.00 .. 0.25)
+    const basePlinth = new THREE.Mesh(
+      createUvScaledBox(0.62, 0.10, segLen + 0.04, 1.2, 1.0),
       mats.granitePlinthMat,
     );
-    baseCurb.position.set(wallX, courtyardY + 0.07, zMid);
-    baseCurb.receiveShadow = true;
+    basePlinth.position.set(wallX, courtyardY + 0.05, zMid);
+    basePlinth.receiveShadow = true;
 
-    const midCurb = new THREE.Mesh(
-      createUvScaledBox(0.54, 0.08, segLen + 0.04, 1.2, 1.0),
+    const basaltMolding = new THREE.Mesh(
+      createUvScaledBox(0.56, 0.07, segLen + 0.02, 1.2, 1.0),
+      mats.blackBasaltMat,
+    );
+    basaltMolding.position.set(wallX, courtyardY + 0.135, zMid);
+    basaltMolding.receiveShadow = true;
+
+    const upperPlinth = new THREE.Mesh(
+      createUvScaledBox(0.50, 0.08, segLen, 1.2, 1.0),
       mats.granitePlinthMat,
     );
-    midCurb.position.set(wallX, courtyardY + 0.18, zMid);
+    upperPlinth.position.set(wallX, courtyardY + 0.21, zMid);
+    upperPlinth.receiveShadow = true;
 
-    // 2. White Lime-Plaster Wall Core + Dachi Appa Brick Dado & Recessed Panels
+    // 2. Recessed Cream-Plaster Core + Terracotta Dado Bands + Stepped Coping (y = 0.25 .. 1.14)
     const lowWall = new THREE.Mesh(
-      createUvScaledBox(0.42, 0.48, segLen, 1.3, 1.0),
+      createUvScaledBox(0.32, 0.65, segLen - 0.04, 1.2, 1.0),
       mats.whitePlasterMat,
     );
-    lowWall.position.set(wallX, courtyardY + 0.72, zMid);
+    lowWall.position.set(wallX, courtyardY + 0.575, zMid);
     lowWall.castShadow = true;
     lowWall.receiveShadow = true;
 
     const brickBaseDado = new THREE.Mesh(
-      createUvScaledBox(0.48, 0.28, segLen + 0.02, 1.0, 0.8),
+      createUvScaledBox(0.44, 0.16, segLen - 0.02, 1.0, 0.8),
       mats.dachiAppaBrickMat,
     );
-    brickBaseDado.position.set(wallX, courtyardY + 0.36, zMid);
+    brickBaseDado.position.set(wallX, courtyardY + 0.33, zMid);
 
-    const redCap = new THREE.Mesh(
-      createUvScaledBox(0.54, 0.11, segLen + 0.06, 1.0, 0.6),
+    const basaltSill = new THREE.Mesh(
+      createUvScaledBox(0.46, 0.04, segLen - 0.01, 1.0, 0.6),
+      mats.blackBasaltMat,
+    );
+    basaltSill.position.set(wallX, courtyardY + 0.43, zMid);
+
+    const sootFrieze = new THREE.Mesh(
+      createUvScaledBox(0.45, 0.085, segLen, 1.0, 0.6),
+      mats.dachiAppaSootMat,
+    );
+    sootFrieze.position.set(wallX, courtyardY + 0.9425, zMid);
+
+    const redNeck = new THREE.Mesh(
+      createUvScaledBox(0.51, 0.045, segLen + 0.02, 1.0, 0.6),
       mats.dachiAppaBrickMat,
     );
-    redCap.position.set(wallX, courtyardY + 1.015, zMid);
+    redNeck.position.set(wallX, courtyardY + 1.0075, zMid);
 
-    // Chamfered Sandstone Drip Coping (< courtyardY + 1.6m!)
+    // Chamfered Sandstone Drip Coping (< courtyardY + 1.6m) + Upper Basalt Rail Plinth
     const sandstoneCoping = new THREE.Mesh(
-      createUvScaledBox(0.60, 0.07, segLen + 0.10, 1.2, 0.8),
+      createUvScaledBox(0.60, 0.07, segLen + 0.06, 1.2, 0.8),
       mats.sandstoneCopingMat,
     );
-    sandstoneCoping.position.set(wallX, courtyardY + 1.105, zMid);
+    sandstoneCoping.position.set(wallX, courtyardY + 1.065, zMid);
+    sandstoneCoping.castShadow = true;
     sandstoneCoping.receiveShadow = true;
 
-    parapet.add(baseCurb, midCurb, lowWall, brickBaseDado, redCap, sandstoneCoping);
+    const topPlinthRail = new THREE.Mesh(
+      createUvScaledBox(0.48, 0.04, segLen + 0.01, 1.0, 0.6),
+      mats.blackBasaltMat,
+    );
+    topPlinthRail.position.set(wallX, courtyardY + 1.12, zMid);
 
-    // 3. Molded Brick Pilasters + Recessed Dado Bays + River-facing Diyo Lamp Niches
-    const pilasterCount = Math.max(3, Math.floor(segLen / 4.2) + 1);
-    for (let p = 0; p < pilasterCount; p++) {
-      const pz = zStart + 0.36 + (p / Math.max(1, pilasterCount - 1)) * (segLen - 0.72);
-      const pil = new THREE.Mesh(
-        createUvScaledBox(0.50, 0.72, 0.34, 0.8, 0.8),
+    parapet.add(
+      basePlinth,
+      basaltMolding,
+      upperPlinth,
+      lowWall,
+      brickBaseDado,
+      basaltSill,
+      sootFrieze,
+      redNeck,
+      sandstoneCoping,
+      topPlinthRail,
+    );
+
+    // Continuous carved Sal-wood lotus dentil corbels & granite ashlar block ribs
+    const dentilCount = Math.floor(segLen / 0.30);
+    for (let di = 0; di <= dentilCount; di++) {
+      const dz = zStart + 0.16 + (di / Math.max(1, dentilCount)) * (segLen - 0.32);
+      const dentil = new THREE.Mesh(dentilGeo, mats.carvedSalWoodMat);
+      dentil.position.set(wallX, courtyardY + 0.99, dz);
+      parapet.add(dentil);
+
+      if (di % 3 === 0) {
+        const rib = new THREE.Mesh(ashlarRibGeo, mats.blackBasaltMat);
+        rib.position.set(wallX, courtyardY + 0.052, dz);
+        parapet.add(rib);
+      }
+    }
+
+    // 3. Structural Piers (anchored cleanly at both ends) + Deep Recessed Cusped-Arch Dado Bays
+    const firstZ = zStart + 0.30;
+    const lastZ = zEnd - 0.30;
+    const bayCount = Math.max(4, Math.round((lastZ - firstZ) / 2.25));
+    const pierPitch = (lastZ - firstZ) / bayCount;
+    const bayClear = pierPitch - 0.38;
+    const subBayW = (bayClear - 0.12) * 0.5;
+    const archScaleZ = Math.max(0.75, (subBayW - 0.06) / 0.72);
+
+    const bayTopRailGeo = createUvScaledBox(0.41, 0.045, bayClear - 0.02, 0.8, 0.6);
+    const bayMullionGeo = createUvScaledBox(0.42, 0.40, 0.12, 0.8, 0.8);
+    const subSootPlateGeo = createUvScaledBox(0.024, 0.385, subBayW - 0.04, 0.8, 0.8);
+    const subSpan = pierPitch * 0.5 - 0.285;
+    const subBotRailGeo = createUvScaledBox(0.15, 0.044, subSpan, 0.6, 0.6);
+    const subTopRailGeo = createUvScaledBox(0.17, 0.052, subSpan, 0.6, 0.6);
+    const subCapStripGeo = createUvScaledBox(0.12, 0.024, subSpan, 0.6, 0.6);
+
+    const archDiagSpanZ = Math.max(0.24, (subBayW - 0.16) * 0.78);
+    const archDiagLen = Math.hypot(archDiagSpanZ, 0.22);
+    const archDiagAng = Math.atan2(archDiagSpanZ, 0.22);
+    const archLatticeBarGeo = new THREE.BoxGeometry(0.016, archDiagLen, 0.018);
+
+    const scrollSpanZ = Math.max(0.24, subSpan * 0.44);
+    const scrollLen = Math.hypot(scrollSpanZ, 0.210);
+    const scrollAng = Math.atan2(scrollSpanZ, 0.210);
+    const scrollBarGeo = new THREE.BoxGeometry(0.018, scrollLen, 0.018);
+
+    for (let p = 0; p <= bayCount; p++) {
+      const pz = firstZ + p * pierPitch;
+
+      // Stepped lower pier shoe, brick pier shaft, Sal-wood corner stiles & basalt capital
+      const pierShoe = new THREE.Mesh(
+        createUvScaledBox(0.54, 0.08, 0.44, 0.8, 0.8),
+        mats.blackBasaltMat,
+      );
+      pierShoe.position.set(wallX, courtyardY + 0.29, pz);
+
+      const pierShaft = new THREE.Mesh(
+        createUvScaledBox(0.48, 0.642, 0.38, 0.8, 0.8),
         mats.dachiAppaBrickMat,
       );
-      pil.position.set(wallX, courtyardY + 0.59, pz);
-      parapet.add(pil);
+      pierShaft.position.set(wallX, courtyardY + 0.651, pz);
+      pierShaft.castShadow = true;
 
-      // Recessed brick frame & glowing brass Diyo bowl on river-facing side of alternating piers
-      if (p % 2 === 1) {
-        const lampShelf = new THREE.Mesh(
-          new THREE.BoxGeometry(0.14, 0.05, 0.24),
-          mats.granitePlinthMat,
-        );
-        lampShelf.position.set(wallX + 0.28, courtyardY + 0.62, pz);
-        const wallDiyo = buildSculptedPadmaDiyoLamp(mats, {
-          scale: 0.56,
-          includeHandle: false,
-          flameHeight: 0.09,
-          flameRadius: 0.018,
-          haloScale: 0.30,
-        });
-        wallDiyo.position.set(wallX + 0.31, courtyardY + 0.65, pz);
-        parapet.add(lampShelf, wallDiyo);
+      const pierCapBand = new THREE.Mesh(
+        createUvScaledBox(0.52, 0.054, 0.42, 0.8, 0.6),
+        mats.blackBasaltMat,
+      );
+      pierCapBand.position.set(wallX, courtyardY + 0.999, pz);
+      parapet.add(pierShoe, pierShaft, pierCapBand);
+
+      for (const sx of [-1, 1] as const) {
+        for (const sz of [-1, 1] as const) {
+          const trim = new THREE.Mesh(pierCornerTrimGeo, mats.carvedSalWoodMat);
+          trim.position.set(wallX + sx * 0.222, courtyardY + 0.651, pz + sz * 0.172);
+          parapet.add(trim);
+        }
       }
 
-      if (p < pilasterCount - 1) {
-        const nextPz = zStart + 0.36 + ((p + 1) / Math.max(1, pilasterCount - 1)) * (segLen - 0.72);
-        const bayMidZ = (pz + nextPz) * 0.5;
-        const bayW = nextPz - pz - 0.68;
-        if (bayW > 0.5) {
-          const recessedPanel = new THREE.Mesh(
-            createUvScaledBox(0.45, 0.34, bayW, 0.9, 0.9),
-            mats.dachiAppaSootMat,
+      // Alternating glowing Diyo corbels (p % 3 === 1) & Ashtamangala Rosette Medallions on BOTH faces
+      for (const dir of [-1, 1] as const) {
+        const rotY = dir > 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
+        if (p % 3 === 1) {
+          const lampShelf = new THREE.Mesh(
+            new THREE.BoxGeometry(0.09, 0.045, 0.22),
+            mats.blackBasaltMat,
           );
-          recessedPanel.position.set(wallX, courtyardY + 0.71, bayMidZ);
-          parapet.add(recessedPanel);
+          lampShelf.position.set(wallX + dir * 0.255, courtyardY + 0.59, pz);
+
+          const archHood = new THREE.Mesh(
+            new THREE.BoxGeometry(0.04, 0.04, 0.26),
+            mats.carvedSalWoodMat,
+          );
+          archHood.position.set(wallX + dir * 0.248, courtyardY + 0.86, pz);
+
+          const wallDiyo = buildSculptedPadmaDiyoLamp(mats, {
+            scale: 0.46,
+            includeHandle: false,
+            flameHeight: 0.08,
+            flameRadius: 0.016,
+            haloScale: 0.26,
+          });
+          wallDiyo.position.set(wallX + dir * 0.245, courtyardY + 0.613, pz);
+          parapet.add(lampShelf, archHood, wallDiyo);
+        } else {
+          const plaque = new THREE.Mesh(merlonPlaqueGeo, mats.dachiAppaSootMat);
+          plaque.position.set(wallX + dir * 0.248, courtyardY + 0.65, pz);
+
+          const rosRing = new THREE.Mesh(rosetteRingGeo, mats.agedBronzeMat);
+          rosRing.rotation.y = rotY;
+          rosRing.position.set(wallX + dir * 0.262, courtyardY + 0.65, pz);
+
+          const rosBoss = new THREE.Mesh(bossGeo, mats.castGoldSculptureMat);
+          rosBoss.scale.set(0.55, 1.0, 1.0);
+          rosBoss.position.set(wallX + dir * 0.264, courtyardY + 0.65, pz);
+          parapet.add(plaque, rosRing, rosBoss);
+        }
+      }
+
+      // 4. Stepped Sandstone Pyramid-Capped Brick Merlon aligned directly above every Pier
+      const merlonShoe = new THREE.Mesh(
+        createUvScaledBox(0.46, 0.04, 0.46, 0.8, 0.8),
+        mats.blackBasaltMat,
+      );
+      merlonShoe.position.set(wallX, courtyardY + 1.16, pz);
+
+      const merlonBody = new THREE.Mesh(
+        createUvScaledBox(0.38, 0.26, 0.38, 0.8, 0.8),
+        mats.dachiAppaBrickMat,
+      );
+      merlonBody.position.set(wallX, courtyardY + 1.31, pz);
+      merlonBody.castShadow = true;
+
+      const merlonCornice = new THREE.Mesh(
+        createUvScaledBox(0.45, 0.038, 0.45, 0.8, 0.6),
+        mats.sandstoneCopingMat,
+      );
+      merlonCornice.position.set(wallX, courtyardY + 1.459, pz);
+
+      const mCap = new THREE.Mesh(geos.parapetMerlonCapGeo, mats.sandstoneCopingMat);
+      mCap.scale.set(0.94, 0.75, 0.94);
+      mCap.position.set(wallX, courtyardY + 1.523, pz);
+      mCap.castShadow = true;
+
+      const lotusPad = new THREE.Mesh(
+        new THREE.BoxGeometry(0.19, 0.026, 0.19),
+        mats.agedBronzeMat,
+      );
+      lotusPad.position.set(wallX, courtyardY + 1.581, pz);
+
+      const kalash = new THREE.Mesh(geos.parapetKalashGeo, mats.castGoldSculptureMat);
+      kalash.scale.setScalar(0.86);
+      kalash.position.set(wallX, courtyardY + 1.594, pz);
+
+      parapet.add(merlonShoe, merlonBody, merlonCornice, mCap, lotusPad, kalash);
+
+      for (const sx of [-1, 1] as const) {
+        for (const sz of [-1, 1] as const) {
+          const stile = new THREE.Mesh(merlonCornerStileGeo, mats.carvedSalWoodMat);
+          stile.position.set(wallX + sx * 0.174, courtyardY + 1.31, pz + sz * 0.174);
+          parapet.add(stile);
+        }
+      }
+
+      for (const dir of [-1, 1] as const) {
+        const rotY = dir > 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
+        const mPlaque = new THREE.Mesh(merlonPlaqueGeo, mats.dachiAppaSootMat);
+        mPlaque.position.set(wallX + dir * 0.195, courtyardY + 1.31, pz);
+
+        const mRing = new THREE.Mesh(smallRosetteRingGeo, mats.agedBronzeMat);
+        mRing.rotation.y = rotY;
+        mRing.position.set(wallX + dir * 0.209, courtyardY + 1.31, pz);
+
+        const mBoss = new THREE.Mesh(smallBossGeo, mats.castGoldSculptureMat);
+        mBoss.scale.set(0.55, 1.0, 1.0);
+        mBoss.position.set(wallX + dir * 0.211, courtyardY + 1.31, pz);
+        parapet.add(mPlaque, mRing, mBoss);
+      }
+
+      // 5. Recessed Dado Sub-Bays + Twin Cusped Newari Arches + Openwork Balustrades
+      if (p < bayCount) {
+        const bayMidZ = pz + pierPitch * 0.5;
+
+        const bayTopRail = new THREE.Mesh(bayTopRailGeo, mats.carvedSalWoodMat);
+        bayTopRail.position.set(wallX, courtyardY + 0.8725, bayMidZ);
+
+        const bayMullion = new THREE.Mesh(bayMullionGeo, mats.carvedSalWoodMat);
+        bayMullion.position.set(wallX, courtyardY + 0.65, bayMidZ);
+        parapet.add(bayTopRail, bayMullion);
+
+        // Twin recessed Newari cusped blind arches with lattice filigree & lotus medallions
+        for (const sideSgn of [-1, 1] as const) {
+          const subMidZ = bayMidZ + sideSgn * (subBayW * 0.5 + 0.06);
+          for (const dir of [-1, 1] as const) {
+            const rotY = dir > 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
+            const sootPlate = new THREE.Mesh(subSootPlateGeo, mats.dachiAppaSootMat);
+            sootPlate.position.set(wallX + dir * 0.170, courtyardY + 0.652, subMidZ);
+
+            const archFrame = new THREE.Mesh(geos.parapetCuspedArchGeo, mats.carvedSalWoodMat);
+            archFrame.rotation.y = rotY;
+            archFrame.scale.set(archScaleZ, 1.0, 1.0);
+            archFrame.position.set(wallX + dir * 0.188, courtyardY + 0.655, subMidZ);
+
+            for (const xSgn of [-1, 1] as const) {
+              const diagBar = new THREE.Mesh(archLatticeBarGeo, mats.salLatticeMat);
+              diagBar.position.set(wallX + dir * 0.186, courtyardY + 0.625, subMidZ);
+              diagBar.rotation.x = xSgn * archDiagAng;
+              parapet.add(diagBar);
+            }
+
+            const archRing = new THREE.Mesh(smallRosetteRingGeo, mats.agedBronzeMat);
+            archRing.rotation.y = rotY;
+            archRing.position.set(wallX + dir * 0.194, courtyardY + 0.625, subMidZ);
+
+            const archBoss = new THREE.Mesh(smallBossGeo, mats.castGoldSculptureMat);
+            archBoss.scale.set(0.55, 1.0, 1.0);
+            archBoss.position.set(wallX + dir * 0.196, courtyardY + 0.625, subMidZ);
+
+            const archCrest = new THREE.Mesh(archCrestGeo, mats.castGoldSculptureMat);
+            archCrest.position.set(wallX + dir * 0.190, courtyardY + 0.836, subMidZ);
+
+            parapet.add(sootPlate, archFrame, archRing, archBoss, archCrest);
+          }
+        }
+
+        // Mid-bay carved Sal-wood Balustrade Post + Bronze Finial
+        const midShoe = new THREE.Mesh(
+          createUvScaledBox(0.26, 0.04, 0.26, 0.8, 0.8),
+          mats.blackBasaltMat,
+        );
+        midShoe.position.set(wallX, courtyardY + 1.16, bayMidZ);
+
+        const midPost = new THREE.Mesh(
+          createUvScaledBox(0.19, 0.26, 0.19, 0.8, 0.8),
+          mats.carvedSalWoodMat,
+        );
+        midPost.position.set(wallX, courtyardY + 1.31, bayMidZ);
+        midPost.castShadow = true;
+
+        const midCollar = new THREE.Mesh(midCollarGeo, mats.agedBronzeMat);
+        midCollar.rotation.x = Math.PI * 0.5;
+        midCollar.position.set(wallX, courtyardY + 1.31, bayMidZ);
+
+        const midCap = new THREE.Mesh(
+          createUvScaledBox(0.24, 0.036, 0.24, 0.8, 0.6),
+          mats.sandstoneCopingMat,
+        );
+        midCap.position.set(wallX, courtyardY + 1.458, bayMidZ);
+
+        const midFinial = new THREE.Mesh(geos.parapetKalashGeo, mats.agedBronzeMat);
+        midFinial.scale.setScalar(0.62);
+        midFinial.position.set(wallX, courtyardY + 1.475, bayMidZ);
+        parapet.add(midShoe, midPost, midCollar, midCap, midFinial);
+
+        // Twin Openwork Heritage Balustrade Sub-Spans flanking Mid-Bay Post
+        for (const subSgn of [-1, 1] as const) {
+          const subCenterZ = bayMidZ + subSgn * (0.095 + subSpan * 0.5);
+
+          const subBotRail = new THREE.Mesh(subBotRailGeo, mats.carvedSalWoodMat);
+          subBotRail.position.set(wallX, courtyardY + 1.162, subCenterZ);
+
+          const subTopRail = new THREE.Mesh(subTopRailGeo, mats.carvedSalWoodMat);
+          subTopRail.position.set(wallX, courtyardY + 1.414, subCenterZ);
+          subTopRail.castShadow = true;
+
+          const subCapStrip = new THREE.Mesh(subCapStripGeo, mats.carvedSalWoodMat);
+          subCapStrip.position.set(wallX, courtyardY + 1.452, subCenterZ);
+
+          parapet.add(subBotRail, subTopRail, subCapStrip);
+
+          // 2 Turned Granite Lathe Balusters with Bronze Waist Collars
+          for (const bOff of [-0.30, 0.30]) {
+            const bz = subCenterZ + bOff * subSpan;
+            const bal = new THREE.Mesh(geos.balusterGeo, mats.granitePlinthMat);
+            bal.scale.set(1.05, 0.204, 1.05);
+            bal.position.set(wallX, courtyardY + 1.184, bz);
+
+            const balRing = new THREE.Mesh(balRingGeo, mats.agedBronzeMat);
+            balRing.rotation.x = Math.PI * 0.5;
+            balRing.position.set(wallX, courtyardY + 1.286, bz);
+            parapet.add(bal, balRing);
+          }
+
+          // Central Wrought-Iron Spear + Gilded Dharma Ring + Diagonal Scrollwork
+          const ironSpear = new THREE.Mesh(ironSpearGeo, mats.wroughtIronMat);
+          ironSpear.position.set(wallX, courtyardY + 1.286, subCenterZ);
+
+          const dharmaRing = new THREE.Mesh(dharmaRingGeo, mats.castGoldSculptureMat);
+          dharmaRing.rotation.y = Math.PI * 0.5;
+          dharmaRing.position.set(wallX, courtyardY + 1.286, subCenterZ);
+
+          const dharmaBoss = new THREE.Mesh(smallBossGeo, mats.castGoldSculptureMat);
+          dharmaBoss.position.set(wallX, courtyardY + 1.286, subCenterZ);
+
+          for (const dSgn of [-1, 1] as const) {
+            const sBar = new THREE.Mesh(scrollBarGeo, mats.wroughtIronMat);
+            sBar.position.set(wallX, courtyardY + 1.286, subCenterZ);
+            sBar.rotation.x = dSgn * scrollAng;
+            parapet.add(sBar);
+          }
+
+          parapet.add(ironSpear, dharmaRing, dharmaBoss);
         }
       }
     }
 
-    // 4. Ornate Stepped Merlons with Pyramid Sandstone Caps & Turned Brass Kalash Finials + Turned Balusters
-    const merlonCount = Math.floor(segLen / 1.50);
-    for (let m = 0; m < merlonCount; m++) {
-      const mz = zStart + 0.75 + m * 1.50;
-      const merlon = new THREE.Mesh(
-        createUvScaledBox(0.44, 0.24, 0.52, 0.8, 0.8),
-        mats.dachiAppaBrickMat,
-      );
-      merlon.position.set(wallX, courtyardY + 1.26, mz);
-      merlon.castShadow = true;
-
-      // Stepped sandstone cap (max Y = courtyardY + 1.38 + 0.06 = courtyardY + 1.44 < 1.6m!)
-      const mCap = new THREE.Mesh(geos.parapetMerlonCapGeo, mats.sandstoneCopingMat);
-      mCap.scale.set(1.0, 1.0, 1.15);
-      mCap.position.set(wallX, courtyardY + 1.44, mz);
-
-      const kalash = new THREE.Mesh(geos.parapetKalashGeo, mats.agedBronzeMat);
-      kalash.position.set(wallX, courtyardY + 1.49, mz);
-      parapet.add(merlon, mCap, kalash);
-
-      // Pair of turned stone balusters in the gap between merlons
-      if (m < merlonCount - 1) {
-        const nextMz = zStart + 0.75 + (m + 1) * 1.50;
-        for (const frac of [0.38, 0.62]) {
-          const bz = THREE.MathUtils.lerp(mz, nextMz, frac);
-          const bal = new THREE.Mesh(geos.balusterGeo, mats.granitePlinthMat);
-          bal.scale.set(1.15, 0.24, 1.15);
-          bal.position.set(wallX, courtyardY + 1.13, bz);
-          parapet.add(bal);
-        }
-        const topRail = new THREE.Mesh(
-          createUvScaledBox(0.14, 0.055, nextMz - mz - 0.50, 0.6, 0.6),
+    // Close the upper rail gap cleanly into the NE/SE corner perimeter fence pillars (z = ±62.0)
+    if (Math.abs(zStart) > 61.0 || Math.abs(zEnd) > 61.0) {
+      const endSign = Math.abs(zStart) > 61.0 ? -1 : 1;
+      const termPierZ = endSign < 0 ? firstZ : lastZ;
+      const linkZStart = termPierZ + endSign * 0.19;
+      const linkZEnd = endSign * 61.82;
+      const linkLen = Math.abs(linkZEnd - linkZStart);
+      if (linkLen > 0.04) {
+        const linkMidZ = (linkZStart + linkZEnd) * 0.5;
+        const endBotRail = new THREE.Mesh(
+          createUvScaledBox(0.15, 0.044, linkLen, 0.6, 0.6),
           mats.carvedSalWoodMat,
         );
-        topRail.position.set(wallX, courtyardY + 1.36, (mz + nextMz) * 0.5);
-        parapet.add(topRail);
+        endBotRail.position.set(wallX, courtyardY + 1.162, linkMidZ);
+        const endTopRail = new THREE.Mesh(
+          createUvScaledBox(0.17, 0.052, linkLen, 0.6, 0.6),
+          mats.carvedSalWoodMat,
+        );
+        endTopRail.position.set(wallX, courtyardY + 1.414, linkMidZ);
+        const endCapStrip = new THREE.Mesh(
+          createUvScaledBox(0.12, 0.024, linkLen, 0.6, 0.6),
+          mats.carvedSalWoodMat,
+        );
+        endCapStrip.position.set(wallX, courtyardY + 1.452, linkMidZ);
+        parapet.add(endBotRail, endTopRail, endCapStrip);
       }
     }
   }

@@ -280,18 +280,19 @@ function buildGateThambaPilaster(
 ): THREE.Group {
   const geos = getNsGateSharedGeos();
   const col = new THREE.Group();
+  col.name = 'NsGateThambaPilaster';
   const wood = mats.carvedSalWoodMat;
   const bronze = mats.agedBronzeMat;
   const gold = mats.castGoldSculptureMat;
 
-  const foot = new THREE.Mesh(createUvScaledBox(0.38, 0.14, 0.38, 0.8, 0.8), mats.blackBasaltMat);
-  foot.position.y = 0.075;
+  const foot = new THREE.Mesh(createUvScaledBox(0.34, 0.14, 0.34, 0.8, 0.8), mats.blackBasaltMat);
+  foot.position.y = 0.07;
   foot.castShadow = true;
 
-  const cap = new THREE.Mesh(createUvScaledBox(0.32, 0.08, 0.32, 0.8, 0.8), mats.granitePlinthMat);
-  cap.position.y = 0.185;
+  const cap = new THREE.Mesh(createUvScaledBox(0.29, 0.08, 0.29, 0.8, 0.8), mats.granitePlinthMat);
+  cap.position.y = 0.18;
 
-  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.136, 0.016, 8, 18), bronze);
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.140, 0.016, 8, 18), bronze);
   collar.rotation.x = Math.PI * 0.5;
   collar.position.y = 0.23;
 
@@ -302,12 +303,16 @@ function buildGateThambaPilaster(
   shaft.position.y = 0.22;
   shaft.castShadow = true;
 
-  const kumbha = new THREE.Mesh(createUvScaledBox(0.265, 0.32, 0.265, 0.6, 0.6), wood);
+  const kumbha = new THREE.Mesh(createUvScaledBox(0.272, 0.30, 0.272, 0.6, 0.6), wood);
   kumbha.position.y = 0.22 + 0.46 * shaftSpan;
 
-  const midRing = new THREE.Mesh(new THREE.TorusGeometry(0.140, 0.014, 8, 18), gold);
+  const lowerKumbhaRing = new THREE.Mesh(new THREE.TorusGeometry(0.132, 0.014, 8, 18), bronze);
+  lowerKumbhaRing.rotation.x = Math.PI * 0.5;
+  lowerKumbhaRing.position.y = 0.22 + 0.405 * shaftSpan;
+
+  const midRing = new THREE.Mesh(new THREE.TorusGeometry(0.132, 0.014, 8, 18), gold);
   midRing.rotation.x = Math.PI * 0.5;
-  midRing.position.y = 0.22 + 0.565 * shaftSpan;
+  midRing.position.y = 0.22 + 0.535 * shaftSpan;
 
   const methaX = new THREE.Mesh(geos.methaWingGeo, wood);
   methaX.position.y = shaftTop + 0.06;
@@ -318,10 +323,21 @@ function buildGateThambaPilaster(
   methaZ.scale.set(0.80, 0.90, 0.80);
   methaZ.position.y = shaftTop + 0.08;
 
-  const abacus = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.06, 0.36), wood);
-  abacus.position.y = height - 0.03;
+  const abacus = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.056, 0.34), wood);
+  abacus.position.y = height - 0.032;
 
-  col.add(foot, cap, collar, shaft, kumbha, midRing, methaX, methaZ, abacus);
+  col.add(
+    foot,
+    cap,
+    collar,
+    shaft,
+    kumbha,
+    lowerKumbhaRing,
+    midRing,
+    methaX,
+    methaZ,
+    abacus,
+  );
   return col;
 }
 
@@ -508,7 +524,7 @@ function populateRectPagodaRoofDetails(
       const bell = new THREE.Mesh(geos.kinkiniBellGeo, mats.agedBronzeMat);
       bell.position.set(
         s * spec.outerHalfX * 0.96,
-        evalRectPagodaY(s, 0.96, spec) - 0.22,
+        evalRectPagodaY(s, 0.96, spec) - 0.232,
         sz * (spec.outerHalfZ * 0.96),
       );
       roofGroup.add(bell);
@@ -620,34 +636,90 @@ export function buildDetailedNorthSouthGate(
     plinthCap.position.set(pierX, 0.28, 0);
     plinthCap.receiveShadow = true;
 
-    // Main Dachi-Appa brick pier body (y = 0.34 .. 5.04)
-    const pierCore = new THREE.Mesh(
-      createUvScaledBox(2.10, 4.70, 2.02, 1.1, 0.9),
+    // Main Dachi-Appa brick pier body built with corner rabbets (y = 0.34 .. 5.04)
+    // so the 4 corner Thamba pilasters sit proud and unsliced in stepped masonry pockets
+    const pierCoreCenter = new THREE.Mesh(
+      createUvScaledBox(1.66, 4.70, 2.02, 1.1, 0.9),
       mats.dachiAppaBrickMat,
     );
-    pierCore.position.set(pierX, 2.69, 0);
-    pierCore.castShadow = true;
-    pierCore.receiveShadow = true;
+    pierCoreCenter.position.set(pierX, 2.69, 0);
+    pierCoreCenter.castShadow = true;
+    pierCoreCenter.receiveShadow = true;
+
+    const pierWingInner = new THREE.Mesh(
+      createUvScaledBox(0.22, 4.70, 1.62, 1.1, 0.9),
+      mats.dachiAppaBrickMat,
+    );
+    pierWingInner.position.set(sx * 2.41, 2.69, 0);
+    pierWingInner.castShadow = true;
+    pierWingInner.receiveShadow = true;
+
+    const pierWingOuter = new THREE.Mesh(
+      createUvScaledBox(0.22, 4.70, 1.62, 1.1, 0.9),
+      mats.dachiAppaBrickMat,
+    );
+    pierWingOuter.position.set(sx * 4.29, 2.69, 0);
+    pierWingOuter.castShadow = true;
+    pierWingOuter.receiveShadow = true;
+
+    // Side abutment shoulder bridging cleanly to the perimeter fence connector (distinct X/Y/Z bounds -> zero Z-fighting)
+    const sideShoulderWall = new THREE.Mesh(
+      createUvScaledBox(0.17, 2.46, 0.96, 1.0, 1.0),
+      mats.dachiAppaBrickMat,
+    );
+    sideShoulderWall.position.set(sx * 4.455, 1.23, 0);
+    sideShoulderWall.castShadow = true;
+    sideShoulderWall.receiveShadow = true;
+    const sideShoulderPlinth = new THREE.Mesh(
+      createUvScaledBox(0.19, 0.21, 1.08, 1.0, 1.0),
+      mats.granitePlinthMat,
+    );
+    sideShoulderPlinth.position.set(sx * 4.455, 0.105, 0);
+
+    gate.add(
+      plinthBase,
+      plinthCap,
+      pierCoreCenter,
+      pierWingInner,
+      pierWingOuter,
+      sideShoulderWall,
+      sideShoulderPlinth,
+    );
 
     // Mid-height dark-soot terracotta cornice belt + carved Sal-wood belt beam
-    const midSootBelt = new THREE.Mesh(
-      createUvScaledBox(2.22, 0.11, 2.14, 1.0, 0.6),
+    // segmented per facade bay so they never slice through the corner Thamba pilasters
+    for (const fz of [-1, 1] as const) {
+      const midSootBeltFB = new THREE.Mesh(
+        createUvScaledBox(1.56, 0.11, 0.06, 1.0, 0.6),
+        mats.dachiAppaSootMat,
+      );
+      midSootBeltFB.position.set(pierX, 1.72, fz * 1.035);
+
+      const midWoodBeltFB = new THREE.Mesh(
+        createUvScaledBox(1.58, 0.12, 0.08, 1.0, 0.5),
+        mats.carvedSalWoodMat,
+      );
+      midWoodBeltFB.position.set(pierX, 1.835, fz * 1.045);
+      gate.add(midSootBeltFB, midWoodBeltFB);
+    }
+
+    const midSootBeltOut = new THREE.Mesh(
+      createUvScaledBox(0.06, 0.11, 1.50, 1.0, 0.6),
       mats.dachiAppaSootMat,
     );
-    midSootBelt.position.set(pierX, 1.72, 0);
+    midSootBeltOut.position.set(sx * 4.425, 1.72, 0);
 
-    const midWoodBelt = new THREE.Mesh(
-      createUvScaledBox(2.26, 0.12, 2.18, 1.0, 0.5),
+    const midWoodBeltOut = new THREE.Mesh(
+      createUvScaledBox(0.08, 0.12, 1.52, 1.0, 0.5),
       mats.carvedSalWoodMat,
     );
-    midWoodBelt.position.set(pierX, 1.835, 0);
+    midWoodBeltOut.position.set(sx * 4.435, 1.835, 0);
+    gate.add(midSootBeltOut, midWoodBeltOut);
 
-    gate.add(plinthBase, plinthCap, pierCore, midSootBelt, midWoodBelt);
-
-    // 4 Carved Corner Thamba Pilasters framing outer & inner edges of each pier
-    for (const cxOff of [-0.94, 0.94]) {
-      for (const czOff of [-0.96, 0.96]) {
-        const pil = buildGateThambaPilaster(4.62, mats);
+    // 4 Carved Corner Thamba Pilasters seated cleanly inside the masonry corner rabbets
+    for (const cxOff of [-0.89, 0.89]) {
+      for (const czOff of [-0.87, 0.87]) {
+        const pil = buildGateThambaPilaster(4.70, mats);
         pil.position.set(pierX + cxOff, 0.34, czOff);
         gate.add(pil);
       }
@@ -698,25 +770,25 @@ export function buildDetailedNorthSouthGate(
     const inRotY = inDir > 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
 
     const innerSill = new THREE.Mesh(
-      new THREE.BoxGeometry(0.06, 0.10, 1.88),
+      new THREE.BoxGeometry(0.06, 0.10, 1.52),
       mats.carvedSalWoodMat,
     );
     innerSill.position.set(wallInnerX + inDir * 0.015, 0.39, 0);
 
     const innerBelt = new THREE.Mesh(
-      new THREE.BoxGeometry(0.08, 0.12, 1.92),
+      new THREE.BoxGeometry(0.08, 0.12, 1.54),
       mats.carvedSalWoodMat,
     );
     innerBelt.position.set(wallInnerX + inDir * 0.02, 1.48, 0);
 
     const innerBrickDado = new THREE.Mesh(
-      createUvScaledBox(0.04, 0.98, 1.62, 0.8, 0.8),
+      createUvScaledBox(0.04, 0.98, 1.44, 0.8, 0.8),
       mats.dachiAppaSootMat,
     );
     innerBrickDado.position.set(wallInnerX + inDir * 0.01, 0.94, 0);
     gate.add(innerSill, innerBelt, innerBrickDado);
 
-    for (const rz of [-0.48, 0.48]) {
+    for (const rz of [-0.44, 0.44]) {
       const ros = buildAshtamangalaRosetteMedallion(mats, 0.92);
       ros.rotation.y = inRotY;
       ros.position.set(wallInnerX + inDir * 0.036, 0.94, rz);
@@ -725,9 +797,9 @@ export function buildDetailedNorthSouthGate(
 
     // Open Double-Leaf Brass-Studded Carved Wooden Temple Doors folded neatly against inner walls
     // (sits at |x| = 2.18..2.26 so |x| <= 2.12 stays completely unobstructed!)
-    for (const dz of [-0.52, 0.52]) {
+    for (const dz of [-0.43, 0.43]) {
       const doorLeaf = new THREE.Mesh(
-        createUvScaledBox(0.075, 3.12, 0.82, 0.7, 0.9),
+        createUvScaledBox(0.075, 3.12, 0.72, 0.7, 0.9),
         mats.carvedSalWoodMat,
       );
       doorLeaf.position.set(sx * 2.21, 1.78, dz);
@@ -736,7 +808,7 @@ export function buildDetailedNorthSouthGate(
 
       // 3 x 5 rows of gilded brass lotus boss studs on exposed door face
       for (const py of [0.65, 1.22, 1.78, 2.34, 2.90]) {
-        for (const pzOff of [-0.22, 0, 0.22]) {
+        for (const pzOff of [-0.18, 0, 0.18]) {
           const boss = new THREE.Mesh(
             new THREE.SphereGeometry(0.032, 8, 6),
             mats.castGoldSculptureMat,
@@ -785,9 +857,9 @@ export function buildDetailedNorthSouthGate(
   // =========================================================================
   // 3. PORTAL ARCHWAY LINTEL, COFFERED PASSAGEWAY CEILING & DUAL TORANAS
   // =========================================================================
-  // Heavy carved portal lintel beam spanning [-2.48 .. +2.48] at y = 3.44..3.74
+  // Heavy carved portal lintel beam spanning [-2.32 .. +2.32] cleanly clear of inner corner pilasters
   const portalLintel = new THREE.Mesh(
-    createUvScaledBox(5.10, 0.26, 2.20, 1.0, 0.6),
+    createUvScaledBox(4.64, 0.26, 2.16, 1.0, 0.6),
     mats.carvedSalWoodMat,
   );
   portalLintel.position.set(0, 3.57, 0);
@@ -902,12 +974,12 @@ export function buildDetailedNorthSouthGate(
     }
   }
 
-  // Continuous Lower Architrave Cornice + 24 Carved Dentil Corbel Pegs (y = 5.04 .. 5.26)
+  // Continuous Lower Architrave Cornice + 24 Carved Dentil Corbel Pegs (y = 5.03 .. 5.26)
   const mainCornice = new THREE.Mesh(
-    createUvScaledBox(9.10, 0.22, 2.26, 1.0, 0.6),
+    createUvScaledBox(9.10, 0.23, 2.26, 1.0, 0.6),
     mats.carvedSalWoodMat,
   );
-  mainCornice.position.set(0, 5.15, 0);
+  mainCornice.position.set(0, 5.145, 0);
   mainCornice.castShadow = true;
   gate.add(mainCornice);
 
@@ -940,8 +1012,8 @@ export function buildDetailedNorthSouthGate(
   populateRectPagodaRoofDetails(lowerRoofGroup, LOWER_ROOF_SPEC, mats, 13);
   gate.add(lowerRoofGroup);
 
-  // 8 Lower Sloped Tundal Struts strictly flanking the brick piers (zero obstruction over central Torana!)
-  for (const sx of [-4.06, -2.56, 2.56, 4.06]) {
+  // 8 Lower Sloped Tundal Struts strictly flanking the brick piers (zero obstruction over central Torana or corner pilasters!)
+  for (const sx of [-4.02, -2.68, 2.68, 4.02]) {
     const sNorm = sx / LOWER_ROOF_SPEC.outerHalfX;
     for (const sz of [-1, 1] as const) {
       const ay = 4.34;

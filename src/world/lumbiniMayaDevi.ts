@@ -1268,6 +1268,7 @@ export function buildMayaDeviTemple(
   const bezelBeadInst = new THREE.InstancedMesh(bezelBeadGeo, mats.giltGoldMat, bezelBeads.length);
   bezelBeads.forEach((m, idx) => bezelBeadInst.setMatrixAt(idx, m));
   bezelBeadInst.instanceMatrix.needsUpdate = true;
+  bezelBeadInst.computeBoundingSphere();
   bezelBeadInst.userData.nonCollidable = true;
 
   // Authentic Sculpted River-Cobble Conglomerate Sacred Marker Stone (bound to dedicated 1024px markerStone PBR maps)
@@ -1354,6 +1355,7 @@ export function buildMayaDeviTemple(
   }
   pebbleInst.instanceMatrix.needsUpdate = true;
   if (pebbleInst.instanceColor) pebbleInst.instanceColor.needsUpdate = true;
+  pebbleInst.computeBoundingSphere();
   pebbleInst.castShadow = true;
   pebbleInst.receiveShadow = true;
   pebbleInst.userData.nonCollidable = true;
@@ -1458,6 +1460,7 @@ export function buildMayaDeviTemple(
   }
   marigoldInst.instanceMatrix.needsUpdate = true;
   if (marigoldInst.instanceColor) marigoldInst.instanceColor.needsUpdate = true;
+  marigoldInst.computeBoundingSphere();
   marigoldInst.castShadow = true;
   marigoldInst.userData.nonCollidable = true;
 
@@ -1475,6 +1478,7 @@ export function buildMayaDeviTemple(
     jasmineInst.setMatrixAt(i, _m4);
   }
   jasmineInst.instanceMatrix.needsUpdate = true;
+  jasmineInst.computeBoundingSphere();
   jasmineInst.userData.nonCollidable = true;
 
   // 4 Sculpted Sacred Multi-Petal Lotus Offerings at Cardinal N/S/E/W
@@ -1717,6 +1721,8 @@ export function buildMayaDeviTemple(
   });
   pilingInst.instanceMatrix.needsUpdate = true;
   pilingFootInst.instanceMatrix.needsUpdate = true;
+  pilingInst.computeBoundingSphere();
+  pilingFootInst.computeBoundingSphere();
   pilingInst.castShadow = true;
   pilingInst.userData.nonCollidable = true;
   pilingFootInst.userData.nonCollidable = true;

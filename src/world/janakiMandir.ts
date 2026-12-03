@@ -682,6 +682,7 @@ export function createJanakiMandir(
     x2: number,
     z2: number,
     withPierFinials = true,
+    skipEndpointPosts = false,
   ) => {
     const dx = x2 - x1;
     const dz = z2 - z1;
@@ -717,6 +718,7 @@ export function createJanakiMandir(
     if (withPierFinials) {
       const interval = Math.max(1, Math.round(bays / Math.max(2, Math.round(len / 7.5))));
       for (let i = 0; i <= bays; i += interval) {
+        if (skipEndpointPosts && (i === 0 || i === bays)) continue;
         const px = x1 + dirX * (i * step);
         const pz = z1 + dirZ * (i * step);
         const postPlinth = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.20, 0.56), marbleWallMat);
@@ -735,17 +737,18 @@ export function createJanakiMandir(
     }
   };
 
-  // Closed 4-Sided Compound Boundary (Ganga Sagar + Vivah Mandap sit cleanly INSIDE!)
-  // South Balustrade (left & right of South Torana Gate piers at ±3.7)
-  addChowkBalustradeSegment(-56.5, 57.5, -3.7, 57.5);
-  addChowkBalustradeSegment(3.7, 57.5, 38.1, 57.5);
-  // West Balustrade (full unbroken run outside Ganga Sagar & Vivah Mandap!)
-  addChowkBalustradeSegment(-56.5, -34.5, -56.5, 57.5);
-  // North Balustrade (full unbroken run behind North Garuda Stambha & Chautaras!)
-  addChowkBalustradeSegment(-56.5, -34.5, 38.1, -34.5);
-  // East Balustrade (full run from North to South, split cleanly around East Torana Gate at z = 36.5 ± 3.7)
-  addChowkBalustradeSegment(38.1, -34.5, 38.1, 32.8);
-  addChowkBalustradeSegment(38.1, 40.2, 38.1, 57.5);
+  // Closed 4-Sided Compound Boundary trimmed cleanly outside all 1.36m Burj bases (±0.72) and Torana Gate piers (±3.72)
+  // South Balustrade (left & right of South Torana Gate piers at ±3.72)
+  addChowkBalustradeSegment(-55.78, 57.5, -3.72, 57.5, true, true);
+  addChowkBalustradeSegment(3.72, 57.5, 37.38, 57.5, true, true);
+  // West Balustrade (clean between NW & SW corner Burj piers)
+  addChowkBalustradeSegment(-56.5, -33.78, -56.5, 56.78, true, true);
+  // North Balustrade (split cleanly around North Axis Shrine Burj at [0, -34.5])
+  addChowkBalustradeSegment(-55.78, -34.5, -0.72, -34.5, true, true);
+  addChowkBalustradeSegment(0.72, -34.5, 37.38, -34.5, true, true);
+  // East Balustrade (split cleanly around East Torana Gate at z = 36.5 ± 3.72)
+  addChowkBalustradeSegment(38.1, -33.78, 38.1, 32.78, true, true);
+  addChowkBalustradeSegment(38.1, 40.22, 38.1, 56.78, true, true);
 
   // Ornamental Octagonal Corner Burj Turrets & North Axis Shrine Pier closing all 4 boundary corners cleanly
   const cornerBurjDomeGeo = createOnionDomeGeometry(0.56, 1.05);

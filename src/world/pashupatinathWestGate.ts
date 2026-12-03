@@ -212,6 +212,7 @@ export function buildDetailedGoldenGajur(
   darkMat: THREE.Material,
 ): THREE.Group {
   const g = new THREE.Group();
+  g.name = 'PashupatiGoldenGajur';
   const pts: THREE.Vector2[] = [
     new THREE.Vector2(0.01, 0.0),
     new THREE.Vector2(radius * 1.15, 0.02 * height),
@@ -1575,10 +1576,10 @@ function buildTrefoilBlindNiche(mats: PashupatinathPbrMaterials): THREE.Group {
   );
   latticeTransom.position.set(-0.01, latticeCenterY + latticeH * 0.5, 0);
   const latticeMidRail = new THREE.Mesh(
-    new THREE.BoxGeometry(0.038, 0.035, latticeW),
+    new THREE.BoxGeometry(0.030, 0.035, latticeW),
     mats.gateDarkWoodMat,
   );
-  latticeMidRail.position.set(-0.01, latticeCenterY, 0);
+  latticeMidRail.position.set(-0.012, latticeCenterY, 0);
   const latticeCenterMullion = new THREE.Mesh(
     new THREE.BoxGeometry(0.042, latticeH, 0.042),
     mats.gateDarkWoodMat,
@@ -1587,10 +1588,11 @@ function buildTrefoilBlindNiche(mats: PashupatinathPbrMaterials): THREE.Group {
   niche.add(latticeTransom, latticeMidRail, latticeCenterMullion);
 
   // Clipped 45-degree crisscross diagonal wooden ribs strictly inside [-0.43..+0.43] x [0.20..1.04]
-  const hw = 0.43;
   const hh = 0.42;
   const latStep = 0.15;
   for (const dir of [-1, 1] as const) {
+    const hw = dir < 0 ? 0.43 : 0.415;
+    const xPos = dir < 0 ? -0.010 : 0.003;
     for (let c = -(hw + hh); c <= hw + hh; c += latStep) {
       const uFromYMin = (-hh - c) * dir;
       const uFromYMax = (hh - c) * dir;
@@ -1601,11 +1603,12 @@ function buildTrefoilBlindNiche(mats: PashupatinathPbrMaterials): THREE.Group {
       const yMid = dir * uMid + c;
       const segLen = Math.max(0.04, (u1 - u0) * Math.SQRT2 - 0.015);
       const bar = new THREE.Mesh(
-        new THREE.BoxGeometry(0.022, segLen, 0.020),
+        new THREE.CylinderGeometry(0.011, 0.011, segLen, 4),
         mats.salLatticeMat,
       );
-      bar.position.set(-0.005, latticeCenterY + yMid, uMid);
-      bar.rotation.x = dir * Math.PI * 0.25;
+      bar.position.set(xPos, latticeCenterY + yMid, uMid);
+      bar.rotation.order = 'XYZ';
+      bar.rotation.set(dir * Math.PI * 0.25, Math.PI * 0.25, 0);
       niche.add(bar);
     }
   }
@@ -3149,6 +3152,21 @@ export function buildPashupatinathWestGate(
     plinthBand.position.set(0, 0.14, sz * 3.92);
     westGate.add(plinthBand);
 
+    // Side abutment shoulder bridging cleanly to the perimeter fence connector (inset X/Y avoids Z-fighting)
+    const sideShoulderWall = new THREE.Mesh(
+      new THREE.BoxGeometry(1.40, 2.46, 0.15),
+      mats.gateStuccoMat,
+    );
+    sideShoulderWall.position.set(0, 1.23, sz * 5.855);
+    sideShoulderWall.castShadow = true;
+    sideShoulderWall.receiveShadow = true;
+    const sideShoulderPlinth = new THREE.Mesh(
+      new THREE.BoxGeometry(1.52, 0.27, 0.17),
+      mats.gateCapitalStoneMat,
+    );
+    sideShoulderPlinth.position.set(0, 0.135, sz * 5.855);
+    westGate.add(sideShoulderWall, sideShoulderPlinth);
+
     // Molded bevel cap on inner passageway skirting (embedded 1.5cm into wingWall, proud face at wallInnerZ + inDir*0.06)
     const skirtingCap = new THREE.Mesh(
       new THREE.BoxGeometry(3.46, 0.055, 0.075),
@@ -3470,7 +3488,8 @@ export function buildPashupatinathWestGate(
 
     // Lower cusped trefoil blind-arch niche (offset slightly toward outer column, matching photo!)
     const niche = buildTrefoilBlindNiche(mats);
-    niche.position.set(-1.86, 0.24, sz * 4.22);
+    niche.scale.setScalar(0.92);
+    niche.position.set(-1.86, 0.14, sz * 4.22);
     westGate.add(niche);
 
     // Carved dark-wood projecting shelf with 5 brackets & lotus petal molding
@@ -3511,8 +3530,9 @@ export function buildPashupatinathWestGate(
 
     // East Courtyard-facing decorative blind trefoil niche on rear side bays
     const eastNiche = buildTrefoilBlindNiche(mats);
+    eastNiche.scale.setScalar(0.92);
     eastNiche.rotation.y = Math.PI;
-    eastNiche.position.set(1.86, 0.24, bayCenterZ);
+    eastNiche.position.set(1.86, 0.14, bayCenterZ);
     westGate.add(eastNiche);
   }
 

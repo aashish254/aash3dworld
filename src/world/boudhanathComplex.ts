@@ -21,22 +21,58 @@ function addMandalaTierGeometry(
   stairHalfW: number,
 ): void {
   const height = yTop - yBottom;
-  const centerY = (yBottom + yTop) * 0.5;
+  const a = outerR * 0.54;
+  const b = outerR * 0.74;
+  const c = outerR * 0.82;
 
-  // Authentic 3-projection indented Mandala plinth cross-boxes matching isInsideBoudhaMandalaTier
-  const dims: Array<[number, number]> = [
-    [outerR * 2, outerR * 1.08],
-    [outerR * 1.08, outerR * 2],
-    [outerR * 1.64, outerR * 1.48],
-    [outerR * 1.48, outerR * 1.64],
-  ];
-  for (const [w, d] of dims) {
-    const slab = new THREE.Mesh(new THREE.BoxGeometry(w, height, d), whiteMat);
-    slab.position.set(0, centerY, 0);
-    slab.castShadow = true;
-    slab.receiveShadow = true;
-    group.add(slab);
+  // Authentic 3-projection indented Mandala plinth polygon (exact union matching isInsideBoudhaMandalaTier, zero Z-fighting!)
+  const shape = new THREE.Shape();
+  shape.moveTo(outerR, -a);
+  shape.lineTo(outerR, a);
+  shape.lineTo(c, a);
+  shape.lineTo(c, b);
+  shape.lineTo(b, b);
+  shape.lineTo(b, c);
+  shape.lineTo(a, c);
+  shape.lineTo(a, outerR);
+  shape.lineTo(-a, outerR);
+  shape.lineTo(-a, c);
+  shape.lineTo(-b, c);
+  shape.lineTo(-b, b);
+  shape.lineTo(-c, b);
+  shape.lineTo(-c, a);
+  shape.lineTo(-outerR, a);
+  shape.lineTo(-outerR, -a);
+  shape.lineTo(-c, -a);
+  shape.lineTo(-c, -b);
+  shape.lineTo(-b, -b);
+  shape.lineTo(-b, -c);
+  shape.lineTo(-a, -c);
+  shape.lineTo(-a, -outerR);
+  shape.lineTo(a, -outerR);
+  shape.lineTo(a, -c);
+  shape.lineTo(b, -c);
+  shape.lineTo(b, -b);
+  shape.lineTo(c, -b);
+  shape.lineTo(c, -a);
+  shape.closePath();
+
+  const slabGeo = new THREE.ExtrudeGeometry(shape, { depth: height, bevelEnabled: false });
+  slabGeo.rotateX(-Math.PI * 0.5);
+  const uv = slabGeo.getAttribute('uv');
+  if (uv) {
+    const uvScale = 1 / 14;
+    for (let i = 0; i < uv.count; i++) {
+      uv.setXY(i, uv.getX(i) * uvScale, uv.getY(i) * uvScale);
+    }
+    uv.needsUpdate = true;
   }
+  slabGeo.computeVertexNormals();
+  const slab = new THREE.Mesh(slabGeo, whiteMat);
+  slab.position.set(0, yBottom, 0);
+  slab.castShadow = true;
+  slab.receiveShadow = true;
+  group.add(slab);
 
   // Low whitewashed terrace parapet curbs along outer wings (leaving cardinal stairs open)
   const parapetH = 0.44;
@@ -60,8 +96,8 @@ function addMandalaTierGeometry(
     }
   }
 
-  // Corner miniature golden/white votive chaitya finials at diagonal Mandala projections
-  const diag = outerR * 0.80;
+  // Corner miniature golden/white votive chaitya finials seated cleanly on diagonal Mandala corners
+  const diag = outerR * 0.74 - 0.52;
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
       const miniBase = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.65, 0.92), whiteMat);

@@ -34,7 +34,10 @@ import { buildDetailedTrishulMonument } from './pashupatinathTrishul';
 import { buildDetailedGoldenNandiMonument } from './pashupatinathNandiCraft';
 import { buildPashupatinathWestGate } from './pashupatinathWestGate';
 import { buildPashupatinathBagmati } from './pashupatinathBagmati';
-import { buildDetailedBagmatiPatiSattal } from './pashupatinathBagmatiCraft';
+import {
+  buildDetailedBagmatiOverlookParapet,
+  buildDetailedBagmatiPatiSattal,
+} from './pashupatinathBagmatiCraft';
 import { buildPashupatinathGatesAndFence } from './pashupatinathGatesAndFence';
 import { buildDetailedPerimeterFence } from './pashupatinathFenceCraft';
 import { buildDetailedNorthSouthGate } from './pashupatinathNsGateCraft';
@@ -3298,6 +3301,54 @@ test('North & South Gatehouses feature two-tier concave Newari pagoda roofs, Sim
   });
   assert.equal(centerCeilingBeamClips, 0, 'Expected coffered ceiling beams to frame center mandala without slicing across x=0');
 
+  // Verify all 8 corner Thamba pilasters sit cleanly inside plinthCap and are never sliced by brick corners, belts, or lintel
+  const pilasters: THREE.Object3D[] = [];
+  const pierWallAndBeltBoxes: Array<{ min: THREE.Vector3; max: THREE.Vector3 }> = [];
+  northGate.traverse((obj) => {
+    if (obj.name === 'NsGateThambaPilaster') pilasters.push(obj);
+    if (
+      obj instanceof THREE.Mesh &&
+      obj.geometry instanceof THREE.BoxGeometry &&
+      (obj.material === mats.dachiAppaBrickMat ||
+        obj.material === mats.dachiAppaSootMat ||
+        obj.material === mats.carvedSalWoodMat)
+    ) {
+      const bb = new THREE.Box3().setFromObject(obj);
+      const localMinY = bb.min.y - c.courtyardY;
+      const localMaxY = bb.max.y - c.courtyardY;
+      // Pier walls (0.34..5.04), mid belts (1.66..1.90), and portal lintel (3.44..3.70)
+      if ((localMinY >= 0.30 && localMaxY <= 5.05 && localMaxY - localMinY > 4.0) ||
+          (localMinY >= 1.60 && localMaxY <= 1.95) ||
+          (localMinY >= 3.40 && localMaxY <= 3.75)) {
+        pierWallAndBeltBoxes.push({ min: bb.min, max: bb.max });
+      }
+    }
+  });
+  assert.equal(pilasters.length, 8, 'Expected 8 corner Thamba pilasters on N/S gatehouse');
+  for (const pil of pilasters) {
+    const pilPos = new THREE.Vector3();
+    pil.getWorldPosition(pilPos);
+    const localZ = pilPos.z - (-62.0);
+    // Foot (0.34m square -> half 0.17) must stay strictly inside plinthCap (|x| in [2.26..4.44], |z| <= 1.06)
+    assert.ok(
+      Math.abs(pilPos.x) - 0.17 >= 2.259 && Math.abs(pilPos.x) + 0.17 <= 4.441 && Math.abs(localZ) + 0.17 <= 1.061,
+      `Corner Thamba pilaster foot overhangs plinthCap at (${pilPos.x.toFixed(3)}, ${localZ.toFixed(3)})`,
+    );
+    // Shaft LatheGeometry (radius 0.098..0.145) must never be pierced asymmetrically by a sharp 90deg brick corner
+    for (const wb of pierWallAndBeltBoxes) {
+      if (wb.max.y - c.courtyardY < 0.6) continue;
+      for (const cx of [wb.min.x, wb.max.x]) {
+        for (const cz of [wb.min.z, wb.max.z]) {
+          const dist = Math.hypot(cx - pilPos.x, cz - pilPos.z);
+          assert.ok(
+            dist < 0.096 || dist > 0.146,
+            `Brick/belt corner (${cx.toFixed(3)}, ${(cz + 62).toFixed(3)}) slices pilaster shaft at dist=${dist.toFixed(4)}m`,
+          );
+        }
+      }
+    }
+  }
+
   const hangingLantern = northGate.getObjectByName('PashupatiDetailedHangingLantern');
   assert.ok(hangingLantern, 'Expected PashupatiDetailedHangingLantern inside gate archway');
   let lanternMeshes = 0;
@@ -3366,6 +3417,10 @@ test('Ultra-detailed heritage perimeter fence clears all gatehouses without dupl
   let pillarBaseInst: THREE.InstancedMesh | null = null;
   let gajurInst: THREE.InstancedMesh | null = null;
   let pagodaCapInst: THREE.InstancedMesh | null = null;
+  let diagStrutInst: THREE.InstancedMesh | null = null;
+  let outerRingInst: THREE.InstancedMesh | null = null;
+  let kinkiniInst: THREE.InstancedMesh | null = null;
+  let friezePinCount = 0;
   let kinkiniInstCount = 0;
   const fenceBoxes: THREE.Box3[] = [];
 
@@ -3384,7 +3439,30 @@ test('Ultra-detailed heritage perimeter fence clears all gatehouses without dupl
       if (obj.material === mats.jhingatiTileMat && !(obj.geometry instanceof THREE.ConeGeometry)) {
         pagodaCapInst = obj;
       }
-      if (obj.material === mats.agedBronzeMat && obj.geometry instanceof THREE.LatheGeometry && obj.count >= 280) {
+      if (obj.material === mats.wroughtIronMat && obj.geometry instanceof THREE.BoxGeometry) {
+        diagStrutInst = obj;
+      }
+      if (
+        obj.material === mats.wroughtIronMat &&
+        obj.geometry instanceof THREE.TorusGeometry &&
+        Math.abs(((obj.geometry.parameters as { radius?: number }).radius ?? 0) - 0.35) < 0.02
+      ) {
+        outerRingInst = obj;
+      }
+      if (
+        obj.material === mats.wroughtIronMat &&
+        obj.geometry instanceof THREE.CylinderGeometry &&
+        obj.count >= 1200
+      ) {
+        friezePinCount = obj.count;
+      }
+      if (
+        obj.material === mats.agedBronzeMat &&
+        obj.geometry instanceof THREE.LatheGeometry &&
+        obj.count >= 280 &&
+        obj.count <= 360
+      ) {
+        kinkiniInst = obj;
         kinkiniInstCount = obj.count;
       }
     } else if (obj instanceof THREE.Mesh && obj.geometry instanceof THREE.BoxGeometry) {
@@ -3397,7 +3475,51 @@ test('Ultra-detailed heritage perimeter fence clears all gatehouses without dupl
   assert.ok(pillarBaseInst, 'Expected instanced pillar basalt bases');
   assert.ok(gajurInst, 'Expected instanced LatheGeometry golden Kalash Gajurs on fence pillars');
   assert.ok(pagodaCapInst, 'Expected custom concave Jhingati pagoda caps on fence pillars');
-  assert.ok(kinkiniInstCount >= 280, `Expected 4 hanging Kinkini bells per pillar (>=280), got ${kinkiniInstCount}`);
+  assert.ok(kinkiniInst && kinkiniInstCount >= 280, `Expected 4 hanging Kinkini bells per pillar (>=280), got ${kinkiniInstCount}`);
+  assert.ok(friezePinCount >= 1200, `Expected vertical iron spindles holding all frieze diamonds (>=1200), got ${friezePinCount}`);
+  assert.ok(diagStrutInst && outerRingInst, 'Expected diagonal wrought-iron struts and outer medallion rings');
+
+  // Verify every corner Kinkini bell hangs cleanly beneath the pagoda roof soffit (courtyardY + 2.660) without roof clipping
+  const kInst = kinkiniInst as THREE.InstancedMesh;
+  kInst.geometry.computeBoundingBox();
+  const km = new THREE.Matrix4();
+  for (let i = 0; i < kInst.count; i++) {
+    kInst.getMatrixAt(i, km);
+    const kbb = kInst.geometry.boundingBox!.clone().applyMatrix4(km);
+    assert.ok(
+      kbb.max.y <= c.courtyardY + 2.665,
+      `Corner Kinkini bell #${i} top (${kbb.max.y.toFixed(3)}) must clear pagoda soffit (${(c.courtyardY + 2.66).toFixed(3)})`,
+    );
+  }
+
+  // Verify every diagonal wrought-iron strut connects its outer ring (r=0.35) directly into top/bottom frieze rails (zero floating bars)
+  const dInst = diagStrutInst as THREE.InstancedMesh;
+  const rInst = outerRingInst as THREE.InstancedMesh;
+  const strutH = (dInst.geometry as THREE.BoxGeometry).parameters.height;
+  const sm = new THREE.Matrix4();
+  const rm = new THREE.Matrix4();
+  const sPos = new THREE.Vector3();
+  const sQuat = new THREE.Quaternion();
+  const sScale = new THREE.Vector3();
+  const rPos = new THREE.Vector3();
+  for (let i = 0; i < dInst.count; i++) {
+    dInst.getMatrixAt(i, sm);
+    sm.decompose(sPos, sQuat, sScale);
+    const bayIdx = Math.floor(i / 4);
+    rInst.getMatrixAt(bayIdx, rm);
+    rPos.setFromMatrixPosition(rm);
+    const dir = new THREE.Vector3(0, 1, 0).applyQuaternion(sQuat);
+    const endA = sPos.clone().addScaledVector(dir, -strutH * 0.5);
+    const endB = sPos.clone().addScaledVector(dir, strutH * 0.5);
+    const minRingDist = Math.min(endA.distanceTo(rPos), endB.distanceTo(rPos));
+    const railEndY = Math.abs(endA.y - (c.courtyardY + 1.61)) > Math.abs(endB.y - (c.courtyardY + 1.61)) ? endA.y : endB.y;
+    const minRailDist = Math.min(
+      Math.abs(railEndY - (c.courtyardY + 1.09)),
+      Math.abs(railEndY - (c.courtyardY + 2.13)),
+    );
+    assert.ok(minRingDist <= 0.36, `Diagonal strut #${i} inner end (${minRingDist.toFixed(3)}m) must seat inside outer iron ring`);
+    assert.ok(minRailDist <= 0.025, `Diagonal strut #${i} outer end (${minRailDist.toFixed(3)}m from rail) must seat inside frieze rail`);
+  }
 
   // Verify corner pillars are deduplicated (1 pillar per corner) and terminal pillars clear West, North, South gate plinths
   const m = new THREE.Matrix4();
@@ -3484,13 +3606,54 @@ test('Ultra-detailed heritage perimeter fence clears all gatehouses without dupl
     `Expected Gwakhap dentils to clear cusped arch by >=0.02m, got ${(dentilMinY - archMaxY).toFixed(4)}m`,
   );
 
-  // 4. Zero axis-aligned coplanar BoxGeometry Z-fighting in Vasuki, WestGate, NSGate, and OverlookParapet
+  // 4. Zero axis-aligned coplanar BoxGeometry Z-fighting in Vasuki, WestGate, NSGate, and OverlookParapet (both raw & merged)
+  const rawOverlookParapet = buildDetailedBagmatiOverlookParapet(c.ghatTopX - c.centerX, c.courtyardY, mats);
+  rawOverlookParapet.updateMatrixWorld(true);
+  let parapetMeshCount = 0;
+  let parapetArchCount = 0;
+  let parapetStepCapCount = 0;
+  let parapetJhingatiCount = 0;
+  let parapetBalusterCount = 0;
+  let parapetMinX = Infinity;
+  let parapetMinZ = Infinity;
+  let parapetMaxZ = -Infinity;
+  let parapetSandstoneMaxY = -Infinity;
+  rawOverlookParapet.traverse((obj) => {
+    if (!(obj instanceof THREE.Mesh)) return;
+    parapetMeshCount++;
+    const bb = new THREE.Box3().setFromObject(obj);
+    parapetMinX = Math.min(parapetMinX, bb.min.x);
+    parapetMinZ = Math.min(parapetMinZ, bb.min.z);
+    parapetMaxZ = Math.max(parapetMaxZ, bb.max.z);
+    if (obj.geometry instanceof THREE.ExtrudeGeometry) parapetArchCount++;
+    if (obj.material === mats.jhingatiTileMat) parapetJhingatiCount++;
+    if (
+      obj.material === mats.sandstoneCopingMat &&
+      obj.geometry instanceof THREE.CylinderGeometry
+    ) {
+      parapetStepCapCount++;
+    }
+    if (obj.material === mats.granitePlinthMat && obj.geometry instanceof THREE.LatheGeometry) parapetBalusterCount++;
+    if (obj.material === mats.sandstoneCopingMat) parapetSandstoneMaxY = Math.max(parapetSandstoneMaxY, bb.max.y);
+  });
+  assert.ok(parapetMeshCount >= 1800, `Expected richly sculpted Bagmati overlook parapet (>=1800 meshes), got ${parapetMeshCount}`);
+  assert.ok(parapetArchCount >= 140, `Expected extruded cusped Newari blind arches on both faces (>=140), got ${parapetArchCount}`);
+  assert.equal(parapetJhingatiCount, 0, `Expected zero overhanging pagoda tile roofs on low Bagmati parapet, got ${parapetJhingatiCount}`);
+  assert.ok(parapetStepCapCount >= 38, `Expected stepped sandstone pyramid caps on all merlons (>=38), got ${parapetStepCapCount}`);
+  assert.ok(parapetBalusterCount >= 120, `Expected turned stone balusters across all balustrade bays (>=120), got ${parapetBalusterCount}`);
+  assert.ok(parapetMinX >= (c.ghatTopX - c.centerX) - 0.2 - 0.325, `Parapet west footprint (${parapetMinX.toFixed(3)}) must clear Pati promenade`);
+  assert.ok(parapetMinZ <= -61.75 && parapetMaxZ >= 61.75, `Expected Bagmati parapet to seal into NE/SE corner pillars (got z=[${parapetMinZ.toFixed(2)}..${parapetMaxZ.toFixed(2)}])`);
+  assert.ok(parapetSandstoneMaxY < c.courtyardY + 1.6, `Parapet sandstone caps (${parapetSandstoneMaxY.toFixed(3)}) must stay below +1.6m`);
+  assert.equal(isWalkablePosition(c.ghatTopX - 0.2, c.centerZ - 61.2), false, 'NE corner parapet gap must block walkability');
+  assert.equal(isWalkablePosition(c.ghatTopX - 0.2, c.centerZ + 61.2), false, 'SE corner parapet gap must block walkability');
+
   const eps = 1e-4;
   for (const [label, root] of [
     ['Fence', fence],
     ['WestGate', preWest],
     ['NSGate', buildDetailedNorthSouthGate(-62, -1, c.courtyardY, mats, [])],
     ['Vasuki', buildDetailedVasukiNathPagoda(mats).group],
+    ['OverlookParapetRaw', rawOverlookParapet],
     ['OverlookParapet', buildPashupatinathBagmati(mats).group],
   ] as Array<[string, THREE.Object3D]>) {
     root.updateMatrixWorld(true);

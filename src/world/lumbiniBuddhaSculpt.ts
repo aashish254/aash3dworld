@@ -651,6 +651,8 @@ function buildPrabhavaliHalo(
   }
   spokeMesh.instanceMatrix.needsUpdate = true;
   beadMesh.instanceMatrix.needsUpdate = true;
+  spokeMesh.computeBoundingSphere();
+  beadMesh.computeBoundingSphere();
   halo.add(spokeMesh, beadMesh);
 
   // Anchor struts connecting Prabhavali down into the throne pedestal so nothing ever floats
@@ -1057,6 +1059,7 @@ export function createMonumentalSeatedBuddha(
     }
   }
   petalInst.instanceMatrix.needsUpdate = true;
+  petalInst.computeBoundingSphere();
   monument.add(petalInst);
 
   const seatRing = new THREE.Mesh(new THREE.TorusGeometry(1.74, 0.065, 10, 36), mats.goldMat);
@@ -3463,6 +3466,7 @@ export function createMonumentalBabyBuddhaMonument(
     waistPearls.setMatrixAt(i, _m4);
   }
   waistPearls.instanceMatrix.needsUpdate = true;
+  waistPearls.computeBoundingSphere();
   root.add(waistPearls);
 
   // Plump bulbous double-tier sculpted petals (12 lower + 12 upper staggered)
@@ -3503,6 +3507,7 @@ export function createMonumentalBabyBuddhaMonument(
     collarRibs.setMatrixAt(i, _m4);
   }
   collarRibs.instanceMatrix.needsUpdate = true;
+  collarRibs.computeBoundingSphere();
   root.add(collarRibs);
 
   const topSeatRimGeo = new THREE.TorusGeometry(0.488, 0.026, 10, 40);
@@ -3588,6 +3593,7 @@ export function createMonumentalBabyBuddhaMonument(
     waistScrolls.setMatrixAt(i, _m4);
   }
   waistScrolls.instanceMatrix.needsUpdate = true;
+  waistScrolls.computeBoundingSphere();
 
   // Tucked hip cloth drape flaps at +/-X hips
   for (const side of [-1, 1] as const) {

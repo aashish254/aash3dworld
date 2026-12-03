@@ -3435,6 +3435,20 @@ export class WorldEngine {
   private refreshOccluderSpheres(): void {
     this.occluderSpheres.length = 0;
     this.scene.updateMatrixWorld(true);
+    const flattened: THREE.Object3D[] = [];
+    const seen = new Set<THREE.Object3D>();
+    for (let i = 0; i < this.cameraOccluders.length; i++) {
+      const entry = this.cameraOccluders[i];
+      entry.traverse((child) => {
+        if (seen.has(child)) return;
+        if ((child as THREE.Mesh).isMesh) {
+          if (!child.visible || child.userData?.nonCollidable) return;
+          seen.add(child);
+          flattened.push(child);
+        }
+      });
+    }
+    this.cameraOccluders = flattened;
     for (let i = 0; i < this.cameraOccluders.length; i++) {
       const obj = this.cameraOccluders[i];
       this.occluderTmpBox.setFromObject(obj);
@@ -5033,7 +5047,7 @@ export class WorldEngine {
           this.raycaster.near = 0.22;
           this.raycaster.far = desiredDist;
           this.raycaster.set(lookAt, _camRayDir);
-          const hits = this.raycaster.intersectObjects(this.filteredOccludersScratch, false);
+          const hits = this.raycaster.intersectObjects(this.filteredOccludersScratch, true);
           this.raycaster.near = 0;
           this.raycaster.far = Infinity;
           if (hits.length > 0) {
@@ -7027,6 +7041,9 @@ export class WorldEngine {
       const camDamp = 1 - Math.exp(-(this.cameraMode === 'first-person' ? 18.0 : 10.5) * dt);
       this.currentCamPos.lerp(_camTargetPos, camDamp);
       this.currentLookAt.lerp(_camLookTarget, camDamp);
+      if (!this.focusedLandmark && this.cameraMode !== 'first-person') {
+        this.applyCameraOcclusion(this.currentLookAt, this.currentCamPos);
+      }
       this.camera.position.copy(this.currentCamPos);
       this.camera.lookAt(this.currentLookAt);
     }
