@@ -231,7 +231,7 @@ export function getPashupatinathSurfaceY(x: number, z: number): number | null {
   }
   if (x >= 38.7 && x < c.eastBankMinX && z >= c.eastBankMinZ && z <= c.eastBankMaxZ) {
     const t = Math.max(0, Math.min(1, (c.eastBankMinX - x) / (c.eastBankMinX - 38.7)));
-    const stepped = Math.floor(t * 4) / 4;
+    const stepped = Math.floor(t * 10) / 10;
     return c.eastBankY - stepped * (c.eastBankY + 0.68);
   }
   if (x > c.eastBankMaxX && x <= c.sleshmantakMaxX && z >= c.minZ && z <= c.maxZ) {
@@ -240,11 +240,11 @@ export function getPashupatinathSurfaceY(x: number, z: number): number | null {
 
   // 3. Stepped Aryaghat & Surya Ghat descending cleanly from x=26.0 (y=0.28) down to x=29.6 (submerged -0.44m in real river edge)
   if (x > c.ghatTopX && x <= c.ghatTopX + 3.6 && z >= c.minZ && z <= c.maxZ) {
-    if (Math.abs(z - c.bridgeCenterZ) <= 7.5 && x >= c.ghatTopX && x <= c.ghatTopX + 3.4) {
+    if (Math.abs(z - c.bridgeCenterZ) <= 7.65 && x >= c.ghatTopX && x <= c.ghatTopX + 3.4) {
       return c.courtyardY;
     }
     const t = Math.max(0, Math.min(1, (x - c.ghatTopX) / 3.6));
-    const stepped = Math.floor(t * 5) / 5;
+    const stepped = Math.floor(t * 10) / 10;
     return c.courtyardY - stepped * (c.courtyardY + 0.62);
   }
 

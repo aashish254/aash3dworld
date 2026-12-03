@@ -7,6 +7,12 @@ import {
   buildCarvedTundalStrut,
 } from './pashupatinathTempleCraft';
 import {
+  BagmatiPrecinctMaterials,
+  buildDetailedMarigoldWreath,
+  buildDetailedShivaLingamWithYoniPeeth,
+  getBagmatiPrecinctMaterials,
+} from './pashupatinathBagmatiBridgeCraft';
+import {
   buildAshtamangalaRosetteMedallion,
   buildDetailedGwakhapDiyoNiche,
   buildDetailedHangingTempleLantern,
@@ -1535,82 +1541,144 @@ export function buildDetailedBagmatiOverlookParapet(
 }
 
 /**
- * Builds the 5 stepped granite Aryaghat & Surya Ghat riverfront tiers with chamfered step nosings,
- * ashlar block dividers, sloped granite stair cheek walls & lotus bollards, and 4 sculpted
- * multi-tiered Aryaghat Ritual / Chita Stone Platforms embedded cleanly into the stepped bank.
+ * Builds the 10-step chiseled granite Aryaghat & Surya Ghat riverfront tiers with overhanging
+ * bullnose stone tread blocks, recessed ashlar mortar reveals, damp mossy waterline courses,
+ * true stepped granite Pakhura cheek walls & lotus bollards, and 4 sculpted multi-tiered
+ * Aryaghat Ritual / Chita Stone Platforms with polished Shaligram Shiva Lingams & 3D marigold wreaths.
  */
 export function buildDetailedAryaghatStepsAndPlatforms(
   ghatStartLocalX: number,
   courtyardY: number,
   mats: PashupatinathPbrMaterials,
+  pMatsIn?: BagmatiPrecinctMaterials,
 ): THREE.Group {
+  const pMats = pMatsIn ?? getBagmatiPrecinctMaterials(mats);
   const geos = getPatiSharedGeos();
   const ghat = new THREE.Group();
   const spanW = 3.6;
+  const stepCount = 10;
+  const treadW = spanW / stepCount; // 0.36m authentic outdoor stone step depth
+  const totalDrop = courtyardY + 0.62; // 0.90m -> crisp 0.09m rise per step
 
-  // 1. 5 Stepped Granite Ghat Tiers + Projecting Bullnose Step Nosings + Ashlar Block Joint Ribs
-  for (let s = 0; s < 5; s++) {
-    const t0 = s / 5;
-    const stepW = spanW / 5 + 0.12;
-    const stepX = ghatStartLocalX + (s + 0.5) * (spanW / 5);
-    const stepTopY = courtyardY - t0 * (courtyardY + 0.62);
-    const zSpan = 124.0 - s * 0.016;
+  // 1. 10 Stepped Granite Ghat Tiers Split Cleanly Around Bagmati Sandhya Aarati Terrace ([-7.65, +7.65])
+  const reaches: Array<[number, number]> = [
+    [-62.0, -7.65],
+    [7.65, 62.0],
+  ];
 
-    const stepBox = new THREE.Mesh(
-      createUvScaledBox(stepW, 2.0, zSpan, 1.4, 1.4),
-      mats.graniteFlagstoneMat,
-    );
-    stepBox.position.set(stepX, stepTopY - 1.0, 0);
-    stepBox.receiveShadow = true;
+  // Cached rounded stone bullnose lip geometry (8-seg half-round chamfered edge)
+  const bullnoseR = 0.022;
+  const blockLen = 2.25;
+  const jointGap = 0.016;
+  const slabLen = blockLen - jointGap;
+  const slabThickness = 0.048;
+  const slabGeo = createUvScaledBox(treadW + 0.022, slabThickness, slabLen, 1.1, 1.1);
+  const noseGeo = new THREE.CylinderGeometry(bullnoseR, bullnoseR, slabLen - 0.004, 8);
+  noseGeo.rotateX(Math.PI * 0.5);
 
-    // Projecting granite edge nosing strip along the river-facing riser of each step
-    const nosing = new THREE.Mesh(
-      createUvScaledBox(0.11, 0.08, zSpan - 0.008, 1.2, 0.8),
-      mats.granitePlinthMat,
-    );
-    nosing.position.set(stepX + stepW * 0.5 - 0.06, stepTopY - 0.032, 0);
-    nosing.receiveShadow = true;
-    ghat.add(stepBox, nosing);
-  }
+  for (const [zMin, zMax] of reaches) {
+    const reachLen = zMax - zMin;
+    const reachMidZ = (zMin + zMax) * 0.5;
 
-  // Transverse stone ashlar joint ribs down the 5 ghat steps every ~4.5m for authentic block scale
-  for (let zi = -58; zi <= 58; zi += 4.6) {
-    for (let s = 0; s < 5; s++) {
-      const t0 = s / 5;
-      const stepX = ghatStartLocalX + (s + 0.5) * (spanW / 5);
-      const stepTopY = courtyardY - t0 * (courtyardY + 0.62);
-      const jointBar = new THREE.Mesh(
-        new THREE.BoxGeometry(spanW / 5 + 0.02, 0.015, 0.06),
-        mats.granitePlinthMat,
+    for (let s = 0; s < stepCount; s++) {
+      const stepMinX = ghatStartLocalX + s * treadW;
+      const stepMidX = stepMinX + treadW * 0.5;
+      const stepTopY = courtyardY - (s / stepCount) * totalDrop;
+      const isWaterline = s >= 8;
+      const riserMat = isWaterline ? pMats.dampMossGraniteMat : pMats.weatheredGraniteDarkMat;
+      const treadMat = isWaterline ? pMats.dampMossGraniteMat : mats.graniteFlagstoneMat;
+      const noseMat = isWaterline ? pMats.dampMossGraniteMat : mats.granitePlinthMat;
+
+      // Solid foundation & recessed mortar bedding core (stays 5.5cm below tread surface -> natural recessed shadow joints)
+      const riserH = stepTopY - slabThickness + 1.65;
+      const riser = new THREE.Mesh(
+        createUvScaledBox(treadW, riserH, reachLen, 1.4, 1.2),
+        riserMat,
       );
-      jointBar.position.set(stepX, stepTopY + 0.005, zi);
-      ghat.add(jointBar);
+      riser.position.set(stepMidX, stepTopY - slabThickness - riserH * 0.5, reachMidZ);
+      riser.receiveShadow = true;
+
+      // Recessed dark mortar joint bed sitting 8mm below dressed stone tread blocks (zero coplanar faces)
+      const mortarBed = new THREE.Mesh(
+        createUvScaledBox(treadW, 0.042, reachLen - 0.006, 1.2, 1.0),
+        pMats.weatheredGraniteDarkMat,
+      );
+      mortarBed.position.set(stepMidX + 0.004, stepTopY - 0.029, reachMidZ);
+      mortarBed.receiveShadow = true;
+      ghat.add(riser, mortarBed);
+
+      // Staggered ashlar granite tread slabs with rounded bullnose overhangs
+      const stagger = (s % 2) * (blockLen * 0.5);
+      for (let cursor = zMin - stagger; cursor < zMax; cursor += blockLen) {
+        const bStart = Math.max(zMin, cursor + jointGap * 0.5);
+        const bEnd = Math.min(zMax, cursor + blockLen - jointGap * 0.5);
+        const bLen = bEnd - bStart;
+        if (bLen < 0.08) continue;
+        const bMidZ = (bStart + bEnd) * 0.5;
+        const isFull = Math.abs(bLen - slabLen) < 0.01;
+
+        const blockMesh = new THREE.Mesh(
+          isFull ? slabGeo : createUvScaledBox(treadW + 0.022, slabThickness, bLen, 1.1, 1.1),
+          treadMat,
+        );
+        blockMesh.position.set(stepMidX + 0.011, stepTopY - slabThickness * 0.5, bMidZ);
+        blockMesh.receiveShadow = true;
+        blockMesh.castShadow = true;
+
+        const bullnose = new THREE.Mesh(
+          isFull ? noseGeo : (() => {
+            const g = new THREE.CylinderGeometry(bullnoseR, bullnoseR, Math.max(0.06, bLen - 0.004), 8);
+            g.rotateX(Math.PI * 0.5);
+            return g;
+          })(),
+          noseMat,
+        );
+        bullnose.position.set(stepMinX + treadW + 0.018, stepTopY - bullnoseR, bMidZ);
+        bullnose.receiveShadow = true;
+
+        ghat.add(blockMesh, bullnose);
+      }
     }
   }
 
-  // 2. Sloped Granite Stairway Cheek Walls & Lotus Newel Bollards flanking Ghat Openings
+  // 2. Stepped Granite Masonry Cheek Walls (Pakhura) & Sculpted Lotus Bollards flanking Ghat Openings
   for (const cheekZ of [-41.0, -31.0, -8.2, 8.2, 31.0, 41.0]) {
-    const stairSlope = -Math.atan2(courtyardY + 0.62, spanW);
-    const cheekLen = Math.hypot(spanW, courtyardY + 0.62) + 0.2;
-    const cheekMidX = ghatStartLocalX + spanW * 0.5;
-    const cheekMidY = courtyardY - (courtyardY + 0.62) * 0.5 + 0.22;
+    const tierCount = 5; // 2 steps per masonry tier (0.72m wide) -> crisp stepped stone balustrade!
+    const tierW = spanW / tierCount;
+    for (let k = 0; k < tierCount; k++) {
+      const tx = ghatStartLocalX + (k + 0.5) * tierW;
+      const stepSurfaceY = courtyardY - ((k * 2) / stepCount) * totalDrop;
+      const wallTopY = stepSurfaceY + 0.34;
+      const wallBotY = stepSurfaceY - 0.52;
+      const wallH = wallTopY - wallBotY;
 
-    const cheek = new THREE.Mesh(
-      createUvScaledBox(cheekLen, 0.44, 0.44, 1.0, 1.0),
-      mats.granitePlinthMat,
-    );
-    cheek.position.set(cheekMidX, cheekMidY, cheekZ);
-    cheek.rotation.z = stairSlope;
-    cheek.castShadow = true;
-    cheek.receiveShadow = true;
+      const cheekBlock = new THREE.Mesh(
+        createUvScaledBox(tierW - 0.012, wallH, 0.42, 0.9, 0.9),
+        k >= 4 ? pMats.dampMossGraniteMat : pMats.weatheredGraniteDarkMat,
+      );
+      cheekBlock.position.set(tx + (k === 0 ? 0.004 : 0), wallBotY + wallH * 0.5, cheekZ);
+      cheekBlock.castShadow = true;
+      cheekBlock.receiveShadow = true;
 
-    const topBollard = new THREE.Mesh(geos.bollardDrumGeo, mats.granitePlinthMat);
-    topBollard.position.set(ghatStartLocalX + 0.15, courtyardY + 0.22, cheekZ);
+      const cheekCap = new THREE.Mesh(
+        createUvScaledBox(tierW + 0.026, 0.055, 0.48, 0.9, 0.5),
+        pMats.carvedStoneWarmMat,
+      );
+      cheekCap.position.set(tx + (k === 0 ? 0.004 : 0), wallTopY + 0.0275, cheekZ);
+      cheekCap.castShadow = true;
+      cheekCap.receiveShadow = true;
+
+      ghat.add(cheekBlock, cheekCap);
+    }
+
+    const topBollard = new THREE.Mesh(geos.bollardDrumGeo, pMats.carvedStoneWarmMat);
+    topBollard.position.set(ghatStartLocalX + 0.24, courtyardY + 0.395, cheekZ);
     topBollard.castShadow = true;
 
-    const botBollard = new THREE.Mesh(geos.bollardDrumGeo, mats.granitePlinthMat);
-    botBollard.scale.setScalar(0.84);
-    botBollard.position.set(ghatStartLocalX + spanW - 0.35, -0.34, cheekZ);
+    const botStepY = courtyardY - (8 / stepCount) * totalDrop + 0.395; // cleanly seated atop tier 4 cap
+    const botBollard = new THREE.Mesh(geos.bollardDrumGeo, pMats.carvedStoneWarmMat);
+    botBollard.scale.setScalar(0.82);
+    botBollard.position.set(ghatStartLocalX + spanW - 0.36, botStepY, cheekZ);
     botBollard.castShadow = true;
 
     const topDiyo = buildSculptedPadmaDiyoLamp(mats, {
@@ -1620,19 +1688,19 @@ export function buildDetailedAryaghatStepsAndPlatforms(
       flameRadius: 0.020,
       haloScale: 0.32,
     });
-    topDiyo.position.set(ghatStartLocalX + 0.15, courtyardY + 0.74, cheekZ);
+    topDiyo.position.set(ghatStartLocalX + 0.24, courtyardY + 0.915, cheekZ);
 
-    ghat.add(cheek, topBollard, botBollard, topDiyo);
+    ghat.add(topBollard, botBollard, topDiyo);
   }
 
-  // 3. 4 Multi-Tiered Carved Aryaghat Stone Ritual / Chita Platforms (replacing plain grey cylinders)
+  // 3. 4 Multi-Tiered Carved Aryaghat Stone Ritual / Chita Platforms with Polished Shaligram Shiva Lingams & 3D Garlands
   for (const gz of [-46.0, -21.0, 21.0, 46.0]) {
     const plat = new THREE.Group();
     plat.position.set(ghatStartLocalX + 1.08, courtyardY - 0.04, gz);
 
-    // Deep granite foundation skirt reaching well beneath submerged ghat steps (zero floating edges!)
+    // Deep granite foundation skirt reaching well beneath submerged ghat steps
     const foundationSkirt = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.42, 1.56, 1.15, 16),
+      new THREE.CylinderGeometry(1.42, 1.56, 1.15, 20),
       mats.granitePlinthMat,
     );
     foundationSkirt.position.y = -0.58;
@@ -1640,7 +1708,7 @@ export function buildDetailedAryaghatStepsAndPlatforms(
 
     // Stepped granite Pitha base ring
     const pithaRing = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.36, 1.46, 0.16, 16),
+      new THREE.CylinderGeometry(1.36, 1.46, 0.16, 20),
       mats.granitePlinthMat,
     );
     pithaRing.position.y = -0.02;
@@ -1648,7 +1716,7 @@ export function buildDetailedAryaghatStepsAndPlatforms(
 
     // Carved Dachi Appa terracotta brick waist drum
     const brickDrum = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.26, 1.28, 0.16, 16),
+      new THREE.CylinderGeometry(1.26, 1.28, 0.16, 20),
       mats.dachiAppaBrickMat,
     );
     brickDrum.position.y = 0.12;
@@ -1666,37 +1734,33 @@ export function buildDetailedAryaghatStepsAndPlatforms(
       plat.add(brk);
     }
 
-    // Chamfered granite flagstone top deck + raised coping rim
+    // Chamfered granite flagstone top deck + raised coping rim + inlaid basalt mandala ring (no crossing stick bars!)
     const topDeck = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.32, 1.35, 0.08, 16),
+      new THREE.CylinderGeometry(1.32, 1.35, 0.08, 24),
       mats.graniteFlagstoneMat,
     );
     topDeck.position.y = 0.24;
     topDeck.receiveShadow = true;
 
     const copingRing = new THREE.Mesh(
-      new THREE.TorusGeometry(1.26, 0.055, 6, 16),
-      mats.granitePlinthMat,
+      new THREE.TorusGeometry(1.26, 0.055, 8, 24),
+      pMats.carvedStoneWarmMat,
     );
     copingRing.rotation.x = Math.PI * 0.5;
     copingRing.position.y = 0.285;
 
-    // Radial flagstone joint lines across the deck (non-overlapping subtle vertical offsets)
-    for (let r = 0; r < 4; r++) {
-      const joint = new THREE.Mesh(
-        new THREE.BoxGeometry(2.44, 0.012, 0.03),
-        mats.granitePlinthMat,
-      );
-      joint.rotation.y = (r * Math.PI) / 4;
-      joint.position.y = 0.281 + r * 0.002;
-      plat.add(joint);
-    }
+    const inlayRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.84, 0.016, 6, 28),
+      mats.blackBasaltMat,
+    );
+    inlayRing.rotation.x = Math.PI * 0.5;
+    inlayRing.position.y = 0.281;
 
-    plat.add(foundationSkirt, pithaRing, brickDrum, topDeck, copingRing);
+    plat.add(foundationSkirt, pithaRing, brickDrum, topDeck, copingRing, inlayRing);
 
     const isOuterChita = Math.abs(gz) > 35;
     if (isOuterChita) {
-      // Aryaghat / Surya Ghat Sacred Chita Hearth Stone Rails + Brass Kalash + Corner Diyo Lamps
+      // Aryaghat / Surya Ghat Sacred Chita Hearth Stone Rails + Dense 3D Marigold Wreath + Brass Kalash
       for (const rz of [-0.42, 0.42]) {
         const rail = new THREE.Mesh(
           createUvScaledBox(1.36, 0.14, 0.18, 0.7, 0.7),
@@ -1714,52 +1778,27 @@ export function buildDetailedAryaghatStepsAndPlatforms(
         cross.position.set(rx, 0.33, 0);
         plat.add(cross);
       }
-      // Marigold petal garland circle & brass Kalash at eastern corner
-      const garland = new THREE.Mesh(
-        new THREE.TorusGeometry(0.24, 0.036, 6, 14),
-        mats.marigoldMat,
-      );
-      garland.rotation.x = Math.PI * 0.5;
-      garland.position.set(0, 0.30, 0);
-      const kalash = new THREE.Mesh(geos.parapetKalashGeo, mats.gildedTrimMat);
+      const chitaWreath = buildDetailedMarigoldWreath(0.24, 24, pMats, 1.05);
+      chitaWreath.position.set(0, 0.288, 0);
+      const kalash = new THREE.Mesh(geos.parapetKalashGeo, pMats.castBrassMat);
       kalash.scale.setScalar(1.35);
       kalash.position.set(0.86, 0.28, 0.56);
-      plat.add(garland, kalash);
+      plat.add(chitaWreath, kalash);
     } else {
-      // Inner Ghat Puja Platform: Carved Black Basalt Shiva Lingam & Yoni-Peeth + Marigolds + Brass Kalash
-      const yoni = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.42, 0.48, 0.16, 14),
-        mats.blackBasaltMat,
-      );
-      yoni.position.y = 0.36;
-      const spout = new THREE.Mesh(
-        new THREE.BoxGeometry(0.20, 0.12, 0.36),
-        mats.blackBasaltMat,
-      );
-      spout.position.set(0, 0.35, -0.44);
-      const lingam = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.13, 0.14, 0.38, 14),
-        mats.blackBasaltMat,
-      );
-      lingam.position.y = 0.54;
-      const lingamDome = new THREE.Mesh(
-        new THREE.SphereGeometry(0.13, 14, 10),
-        mats.blackBasaltMat,
-      );
-      lingamDome.position.y = 0.73;
+      // Inner Ghat Puja Platform: Museum-Grade Polished Black Shaligram Shiva Lingam + Channeled Jalahari Som-Sutra + Marigold Wreath
+      const shivaLingam = buildDetailedShivaLingamWithYoniPeeth(pMats, {
+        scale: 1.04,
+        spoutDirection: 'north',
+        tripundraYawOffset: Math.PI * 0.5, // Tripundra & red Kumkum dot face East (+X) toward the Bagmati River
+        includeGarland: true,
+      });
+      shivaLingam.position.set(0, 0.28, 0);
 
-      const garland = new THREE.Mesh(
-        new THREE.TorusGeometry(0.22, 0.035, 6, 14),
-        mats.marigoldMat,
-      );
-      garland.rotation.x = Math.PI * 0.5;
-      garland.position.y = 0.46;
-
-      const kalash = new THREE.Mesh(geos.parapetKalashGeo, mats.gildedTrimMat);
+      const kalash = new THREE.Mesh(geos.parapetKalashGeo, pMats.castBrassMat);
       kalash.scale.setScalar(1.25);
       kalash.position.set(-0.74, 0.28, 0.52);
 
-      plat.add(yoni, spout, lingam, lingamDome, garland, kalash);
+      plat.add(shivaLingam, kalash);
     }
 
     // Warm Padma-Diyo oil lamp on river-facing rim of every ghat platform

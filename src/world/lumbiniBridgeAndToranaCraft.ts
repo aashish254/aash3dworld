@@ -524,7 +524,7 @@ export function buildMuseumToranaGate(
 /**
  * Helper to generate a clean non-overlapping curved ribbon mesh following y(t) along `axis`.
  */
-function buildCurvedStripGeo(
+export function buildCurvedStripGeo(
   axis: 'z' | 'x',
   spanLen: number,
   vMin: number,

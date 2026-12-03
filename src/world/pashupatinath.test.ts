@@ -24,6 +24,7 @@ import {
 } from './worldLogic';
 import { StaticPhysicsWorld, sanitizeSceneGeometry } from './physicsBvh';
 import { ProceduralTextureSet } from './proceduralTextures';
+import { createAnimatedRiver } from './mountainAndTerrain';
 import { createPashupatinathComplex } from './pashupatinathComplex';
 import { buildPashupatinathMainPagoda } from './pashupatinathTemple';
 import { getPashupatinathMaterials } from './pashupatinathTextures';
@@ -35,9 +36,21 @@ import { buildDetailedGoldenNandiMonument } from './pashupatinathNandiCraft';
 import { buildPashupatinathWestGate } from './pashupatinathWestGate';
 import { buildPashupatinathBagmati } from './pashupatinathBagmati';
 import {
+  buildDetailedAryaghatStepsAndPlatforms,
   buildDetailedBagmatiOverlookParapet,
   buildDetailedBagmatiPatiSattal,
 } from './pashupatinathBagmatiCraft';
+import {
+  buildBagmatiAaratiCandelabra,
+  buildBagmatiAaratiTerrace,
+  buildDetailedBagmatiBridge,
+  buildDetailedSleshmantakForest,
+  getBagmatiPrecinctMaterials,
+} from './pashupatinathBagmatiBridgeCraft';
+import {
+  buildDetailedEastBankGhatAndTerrace,
+  buildPandraShivalayaRow,
+} from './pashupatinathPandraShivalaya';
 import { buildPashupatinathGatesAndFence } from './pashupatinathGatesAndFence';
 import { buildDetailedPerimeterFence } from './pashupatinathFenceCraft';
 import { buildDetailedNorthSouthGate } from './pashupatinathNsGateCraft';
@@ -3690,6 +3703,332 @@ test('Ultra-detailed heritage perimeter fence clears all gatehouses without dupl
     }
   }
 });
+
+test('Bagmati Bridge, 4 Aarati Candelabras, 15 Pandra Shivalaya Shikhara Shrines, and Sleshmantak Forest are museum-grade, walkable, and shader-lit', () => {
+  const textures = {} as unknown as ProceduralTextureSet;
+  const mats = getPashupatinathMaterials(textures);
+  const pMats = getBagmatiPrecinctMaterials(mats);
+  const c = PASHUPATI_COMPLEX;
+
+  // 1. Arched 3-Span Bagmati Bridge + 6 Pagoda Pillar Lanterns
+  const bridgeLights: THREE.PointLight[] = [];
+  const bridge = buildDetailedBagmatiBridge(mats, pMats, bridgeLights);
+  bridge.updateMatrixWorld(true);
+  let bridgeLatheBalusters = 0;
+  let bridgeLanterns = 0;
+  let bridgeShaderFlames = 0;
+  let bridgeExtrudedArches = 0;
+  bridge.traverse((obj) => {
+    if (obj.name === 'BagmatiBridgePillarLantern') bridgeLanterns++;
+    if (obj instanceof THREE.Mesh) {
+      if (obj.material === pMats.carvedStoneWarmMat && obj.geometry instanceof THREE.LatheGeometry) {
+        bridgeLatheBalusters++;
+      }
+      if (obj.geometry instanceof THREE.ExtrudeGeometry) bridgeExtrudedArches++;
+      if (obj.material instanceof THREE.ShaderMaterial) bridgeShaderFlames++;
+    }
+  });
+  assert.equal(bridgeLanterns, 6, 'Expected 6 ornate Newari pagoda pillar lanterns along the Bagmati Bridge');
+  assert.equal(bridgeLights.length, 6, `Expected warm flickering PointLights on ALL 6 Bagmati Bridge lanterns, got ${bridgeLights.length}`);
+  assert.ok(bridgeShaderFlames >= 6, `Expected volumetric shader oil flames inside all 6 bridge lanterns, got ${bridgeShaderFlames}`);
+  assert.ok(bridgeLatheBalusters >= 40, `Expected turned stone vase balusters along both bridge parapets (>=40), got ${bridgeLatheBalusters}`);
+  assert.ok(bridgeExtrudedArches >= 14, `Expected cutwater piers and cusped blind-arch dado bays (>=14), got ${bridgeExtrudedArches}`);
+
+  // 2. Bagmati Sandhya Aarati Candelabra: fixed stone octagonal pedestal + animated brass pivot inside 0.72m collision radius
+  const aaratiLights: THREE.PointLight[] = [];
+  const standRig = buildBagmatiAaratiCandelabra(56.0, c.courtyardY, -5.6, mats, pMats, aaratiLights);
+  standRig.group.updateMatrixWorld(true);
+  let standShaderFlames = 0;
+  let standMaxRadius = 0;
+  standRig.group.traverse((obj) => {
+    if (obj instanceof THREE.Mesh) {
+      if (obj.material instanceof THREE.ShaderMaterial) standShaderFlames++;
+      if (obj.userData.nonCollidable) return;
+      const bb = new THREE.Box3().setFromObject(obj);
+      standMaxRadius = Math.max(
+        standMaxRadius,
+        Math.abs(bb.min.x - 56.0),
+        Math.abs(bb.max.x - 56.0),
+        Math.abs(bb.min.z + 5.6),
+        Math.abs(bb.max.z + 5.6),
+      );
+    }
+  });
+  assert.ok(standShaderFlames >= 17, `Expected 16 cup flames + cauldron fire rig (>=17 shader meshes) on Aarati candelabra, got ${standShaderFlames}`);
+  assert.ok(standMaxRadius <= 0.65, `Expected solid Aarati candelabra footprint cleanly inside 0.72m collision radius, got ${standMaxRadius.toFixed(3)}m`);
+  assert.equal(aaratiLights.length, 1, 'Expected flickering PointLight per Aarati candelabra');
+
+  // 3. East Bank Ghat & 15 Pandra Shivalaya Shikhara Shrines
+  const eastGhat = buildDetailedEastBankGhatAndTerrace(mats, pMats);
+  const shivalayaRow = buildPandraShivalayaRow(mats, pMats);
+  shivalayaRow.updateMatrixWorld(true);
+  let shrineCount = 0;
+  let shikharaLatheCount = 0;
+  let shivalayaGoldFinials = 0;
+  let shivalayaShaderFlames = 0;
+  let shivalayaMaxLocalHeight = 0;
+  shivalayaRow.traverse((obj) => {
+    if (obj.name === 'PandraShivalayaShrine') {
+      shrineCount++;
+      const bb = new THREE.Box3().setFromObject(obj);
+      const w = bb.max.x - bb.min.x;
+      const d = bb.max.z - bb.min.z;
+      assert.ok(w <= 3.65 && d <= 3.65, `Expected Pandra Shivalaya #${shrineCount} plinth & moonstones strictly inside ±1.85m (3.70m) collision bounds, got ${w.toFixed(2)}m x ${d.toFixed(2)}m`);
+      shivalayaMaxLocalHeight = Math.max(shivalayaMaxLocalHeight, bb.max.y - c.eastBankY);
+    }
+    if (obj instanceof THREE.Mesh) {
+      if (obj.material === pMats.shivalayaStoneLightMat && obj.geometry instanceof THREE.LatheGeometry) {
+        shikharaLatheCount++;
+      }
+      if (obj.material === pMats.polishedGoldBrassMat && obj.geometry instanceof THREE.LatheGeometry) {
+        shivalayaGoldFinials++;
+      }
+      if (obj.material instanceof THREE.ShaderMaterial) shivalayaShaderFlames++;
+    }
+  });
+  assert.equal(shrineCount, 15, 'Expected all 15 Pandra Shivalaya shrines on the East Bank');
+  assert.ok(shikharaLatheCount >= 60, `Expected 3-tiered square concave roof & Harmika cap LatheGeometries across 15 shrines (>=60), got ${shikharaLatheCount}`);
+  assert.equal(shivalayaGoldFinials, 15, 'Expected 15 golden Kalash Gajur spires atop the Pandra Shivalaya');
+  assert.ok(shivalayaShaderFlames >= 9, `Expected live Diyo shader flames inside front & axial shrines, got ${shivalayaShaderFlames}`);
+  assert.ok(shivalayaMaxLocalHeight >= 5.0 && shivalayaMaxLocalHeight <= 5.6, `Expected realistic ~5.28m Pandra Shivalaya height, got ${shivalayaMaxLocalHeight.toFixed(2)}m`);
+  assert.ok(eastGhat.children.length >= 30, 'Expected detailed East Bank stepped ghat, buttresses, bollards & walkways');
+
+  // 4. Multi-branch Sleshmantak Forest InstancedMesh check
+  const forest = buildDetailedSleshmantakForest(pMats);
+  let forestInstanced = 0;
+  forest.traverse((obj) => {
+    if (obj instanceof THREE.InstancedMesh) {
+      forestInstanced++;
+      assert.ok(obj.boundingSphere !== null, 'Expected computeBoundingSphere() called on Sleshmantak InstancedMesh');
+    }
+  });
+  assert.equal(forestInstanced, 3, 'Expected 3 InstancedMesh layers (multi-branch trunks, canopies, understory shrubs)');
+
+  // 5. Full integrated buildPashupatinathBagmati check + triggerBagmatiAarati animation test
+  const bagmati = buildPashupatinathBagmati(mats);
+  assert.ok(bagmati.beaconLights.length >= 8, `Expected combined Pati, Bridge Lantern & Aarati PointLights, got ${bagmati.beaconLights.length}`);
+  assert.doesNotThrow(() => {
+    bagmati.triggerBagmatiAarati();
+    const anim = bagmati.animatedNodes[0];
+    const fn = anim?.userData.onEnvironmentUpdate as ((env: { elapsed: number }) => void) | undefined;
+    assert.ok(fn, 'Expected onEnvironmentUpdate driver on Bagmati riverAnim');
+    fn({ elapsed: 4.2 });
+  });
+});
+
+test('Bagmati Bridge & Apron have zero coplanar Z-fighting, candelabras stay stationary, Lingams have open-channel Som-Sutra spouts, garlands are 3D blossoms, and 10-step ghats walk smoothly', () => {
+  const textures = {} as unknown as ProceduralTextureSet;
+  const mats = getPashupatinathMaterials(textures);
+  const pMats = getBagmatiPrecinctMaterials(mats);
+  const c = PASHUPATI_COMPLEX;
+  const ghatStartLocalX = c.ghatTopX - c.centerX; // 54.0
+
+  // 1. Unmerged Z-fighting & Courtyard Boundary Audit
+  const bridge = buildDetailedBagmatiBridge(mats, pMats, []);
+  const aaratiTerrace = buildBagmatiAaratiTerrace(c.courtyardY, mats, pMats);
+  const aryaghat = buildDetailedAryaghatStepsAndPlatforms(ghatStartLocalX, c.courtyardY, mats, pMats);
+  const eastGhat = buildDetailedEastBankGhatAndTerrace(mats, pMats);
+  const shivalayaRow = buildPandraShivalayaRow(mats, pMats);
+
+  // Verify Aarati Terrace & Aryaghat start strictly at/east of courtyardSlab.max.x = 54.0 (zero y=0.28 courtyard Z-fighting!)
+  aaratiTerrace.updateMatrixWorld(true);
+  const terraceBb = new THREE.Box3().setFromObject(aaratiTerrace);
+  assert.ok(
+    terraceBb.min.x >= 53.999,
+    `BagmatiSandhyaAaratiTerrace must not overlap courtyardSlab (x<=54.0), got min.x=${terraceBb.min.x.toFixed(4)}`,
+  );
+
+  // Verify zero coplanar axis-aligned BoxGeometry overlap within any unmerged Bagmati craft assembly
+  const eps = 1e-4;
+  for (const [label, root] of [
+    ['BagmatiBridgeUnmerged', bridge],
+    ['BagmatiAaratiTerraceUnmerged', aaratiTerrace],
+    ['BagmatiAryaghatUnmerged', aryaghat],
+    ['BagmatiEastGhatUnmerged', eastGhat],
+    ['PandraShivalayaUnmerged', shivalayaRow],
+  ] as Array<[string, THREE.Object3D]>) {
+    root.updateMatrixWorld(true);
+    const boxes: Array<{ min: THREE.Vector3; max: THREE.Vector3 }> = [];
+    root.traverse((o) => {
+      if (o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh) && o.geometry instanceof THREE.BoxGeometry) {
+        const up = new THREE.Vector3(0, 1, 0).applyQuaternion(o.getWorldQuaternion(new THREE.Quaternion()));
+        const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(o.getWorldQuaternion(new THREE.Quaternion()));
+        if (Math.abs(up.y) <= 0.999 || (Math.abs(fwd.z) <= 0.999 && Math.abs(fwd.x) <= 0.999)) return;
+        const bb = new THREE.Box3().setFromObject(o);
+        boxes.push({ min: bb.min, max: bb.max });
+      }
+    });
+    for (let i = 0; i < boxes.length; i++) {
+      for (let j = i + 1; j < boxes.length; j++) {
+        const a = boxes[i];
+        const b = boxes[j];
+        const ox = Math.min(a.max.x, b.max.x) - Math.max(a.min.x, b.min.x);
+        const oy = Math.min(a.max.y, b.max.y) - Math.max(a.min.y, b.min.y);
+        const oz = Math.min(a.max.z, b.max.z) - Math.max(a.min.z, b.min.z);
+        if (ox > 0.01 && oz > 0.01 && oy > 0.01) {
+          assert.ok(
+            Math.abs(a.max.y - b.max.y) > eps &&
+              Math.abs(a.min.x - b.min.x) > eps &&
+              Math.abs(a.max.x - b.max.x) > eps &&
+              Math.abs(a.min.z - b.min.z) > eps &&
+              Math.abs(a.max.z - b.max.z) > eps,
+            `Detected axis-aligned coplanar Z-fighting box pair in ${label} at x=[${a.min.x.toFixed(3)}..${a.max.x.toFixed(3)}], y=[${a.min.y.toFixed(3)}..${a.max.y.toFixed(3)}], z=[${a.min.z.toFixed(3)}..${a.max.z.toFixed(3)}]`,
+          );
+        }
+      }
+    }
+  }
+
+  // 2. Candelabras remain 100% stationary during animation & Aarati trigger + carry dense 3D marigold/Makhamali blossoms
+  const standRig = buildBagmatiAaratiCandelabra(55.7, c.courtyardY, -5.6, mats, pMats, []);
+  let standFloralMeshes = 0;
+  let standFloralVerts = 0;
+  standRig.group.traverse((o) => {
+    if (
+      o instanceof THREE.Mesh &&
+      (o.material === pMats.marigoldGoldMat ||
+        o.material === pMats.marigoldSaffronMat ||
+        o.material === pMats.makhamaliCrimsonMat ||
+        o.material === pMats.belLeafGreenMat)
+    ) {
+      standFloralMeshes++;
+      standFloralVerts += o.geometry.getAttribute('position')?.count ?? 0;
+    }
+  });
+  assert.ok(standFloralMeshes >= 20, `Expected multi-species floral garment meshes on candelabra (>=20), got ${standFloralMeshes}`);
+  assert.ok(standFloralVerts >= 15000, `Expected high-detail sculpted 3D marigold/Makhamali blossom vertices on candelabra (>=15000), got ${standFloralVerts}`);
+
+  const bagmati = buildPashupatinathBagmati(mats);
+  bagmati.triggerBagmatiAarati();
+  const anim = bagmati.animatedNodes[0];
+  const onUpdate = anim?.userData.onEnvironmentUpdate as ((env: { elapsed: number }) => void) | undefined;
+  assert.ok(onUpdate);
+  onUpdate({ elapsed: 1.7 });
+  onUpdate({ elapsed: 4.9 });
+  let rotatedPivots = 0;
+  bagmati.group.traverse((o) => {
+    if (o.name === 'AaratiCandelabraBrassPivot' && Math.abs(o.rotation.y) > 1e-6) {
+      rotatedPivots++;
+    }
+  });
+  assert.equal(rotatedPivots, 0, 'Expected all 4 Bagmati Sandhya Aarati candelabras to stay completely stationary (rotation.y === 0)');
+
+  // 3. Detailed Shiva Lingams on Riverside Platforms & Pandra Shivalaya Shrines (Open-channel ExtrudeGeometry Som-Sutra + Vibhuti/Kumkum + 3D Wreaths)
+  for (const [label, root, expectedCount] of [
+    ['AryaghatLingams', aryaghat, 2],
+    ['PandraShivalayaLingams', shivalayaRow, 15],
+  ] as Array<[string, THREE.Object3D, number]>) {
+    let lingamCount = 0;
+    let extrudedSpouts = 0;
+    let boxSpouts = 0;
+    let vibhutiCount = 0;
+    let kumkumCount = 0;
+    let floralVerts = 0;
+    root.updateMatrixWorld(true);
+    root.traverse((o) => {
+      if (o.name === 'DetailedShivaLingamAssembly') {
+        lingamCount++;
+        const lingamWorldCenter = new THREE.Vector3();
+        o.getWorldPosition(lingamWorldCenter);
+        o.traverse((sub) => {
+          if (sub instanceof THREE.Mesh) {
+            if (sub.geometry instanceof THREE.BoxGeometry) boxSpouts++;
+            if (sub.geometry instanceof THREE.ExtrudeGeometry && sub.material === pMats.polishedShaligramMat) {
+              extrudedSpouts++;
+            }
+            if (sub.material === pMats.vibhutiAshMat) vibhutiCount++;
+            if (sub.material === pMats.kumkumRedMat) {
+              kumkumCount++;
+              if (label === 'AryaghatLingams') {
+                const kp = new THREE.Vector3();
+                sub.getWorldPosition(kp);
+                assert.ok(
+                  kp.x > lingamWorldCenter.x + 0.12,
+                  `Expected Aryaghat Shiva Lingam red Kumkum dot to face Bagmati River (+X > ${lingamWorldCenter.x.toFixed(3)}), got x=${kp.x.toFixed(3)}`,
+                );
+                // Verify all 3 Tripundra white bars span symmetrically across Z on both sides of the Kumkum dot
+                const siblingTripBars = sub.parent?.children.filter(
+                  (c): c is THREE.Mesh => c instanceof THREE.Mesh && c.material === pMats.vibhutiAshMat,
+                ) ?? [];
+                assert.equal(siblingTripBars.length, 3, 'Expected 3 sibling Tripundra bars on Kumkum parent');
+                for (const tb of siblingTripBars) {
+                  const tbBb = new THREE.Box3().setFromObject(tb, true);
+                  const leftDist = kp.z - tbBb.min.z;
+                  const rightDist = tbBb.max.z - kp.z;
+                  assert.ok(
+                    Math.abs(leftDist - rightDist) < 0.005,
+                    `Expected Tripundra bar to center symmetrically behind Kumkum dot (left=${leftDist.toFixed(3)}m, right=${rightDist.toFixed(3)}m)`,
+                  );
+                }
+              }
+            }
+            if (sub.material === pMats.marigoldGoldMat || sub.material === pMats.marigoldSaffronMat) {
+              floralVerts += sub.geometry.getAttribute('position')?.count ?? 0;
+            }
+          }
+        });
+      }
+    });
+    assert.equal(lingamCount, expectedCount, `Expected ${expectedCount} detailed Shiva Lingam assemblies in ${label}`);
+    assert.equal(boxSpouts, 0, `Expected ZERO blocky BoxGeometry spouts on Lingams in ${label}`);
+    assert.equal(extrudedSpouts, expectedCount * 2, `Expected ExtrudeGeometry open-channel Jalahari/Som-Sutra floor + rim on all ${expectedCount} Lingams in ${label}`);
+    assert.equal(vibhutiCount, expectedCount * 3, `Expected 3 Tripundra ash bars per Lingam in ${label}`);
+    assert.equal(kumkumCount, expectedCount, `Expected crimson Kumkum bindi per Lingam in ${label}`);
+    assert.ok(floralVerts >= expectedCount * 3000, `Expected high-detail sculpted 3D marigold wreath vertices around every Lingam in ${label}, got ${floralVerts}`);
+  }
+
+  // Verify Bagmati River water uses fine >=1000-row geometry & anti-glare PBR settings so ghat waterlines never clip or bloom white
+  const riverCtrl = createAnimatedRiver(textures);
+  let riverWaterMesh: THREE.Mesh | null = null;
+  riverCtrl.group.traverse((o) => {
+    if (o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh) && o.geometry instanceof THREE.PlaneGeometry) {
+      riverWaterMesh = o;
+    }
+  });
+  assert.ok(riverWaterMesh, 'Expected Bagmati river PlaneGeometry water mesh');
+  const riverPlaneGeo = (riverWaterMesh as THREE.Mesh).geometry as THREE.PlaneGeometry;
+  assert.ok(riverPlaneGeo.parameters.heightSegments >= 1000, `Expected fine >=1000 Z-segments on Bagmati river to prevent ghat clipping, got ${riverPlaneGeo.parameters.heightSegments}`);
+  const riverMat = (riverWaterMesh as THREE.Mesh).material as THREE.MeshStandardMaterial;
+  assert.ok(riverMat.envMapIntensity <= 0.25, `Expected restrained envMapIntensity <= 0.25 to prevent white studio bloom glare on water, got ${riverMat.envMapIntensity}`);
+  assert.equal(riverMat.polygonOffset, true, 'Expected polygonOffset on river water material for crisp step depth separation');
+
+  // 4. StaticPhysicsWorld Walk-Up Test (maxStepUp = 0.26m) on BOTH 10-Step West Aryaghat & 8-Step East Bank Ghat
+  const stairScene = new THREE.Group();
+  const westFloor = new THREE.Mesh(new THREE.BoxGeometry(10, 0.2, 40), mats.graniteFlagstoneMat);
+  westFloor.position.set(49.0, c.courtyardY - 0.1, 20.0);
+  stairScene.add(westFloor, aryaghat, eastGhat);
+  stairScene.updateMatrixWorld(true);
+  sanitizeSceneGeometry(stairScene);
+  const stairPhysics = new StaticPhysicsWorld();
+  stairPhysics.buildFromScene(stairScene);
+
+  // Climb West Aryaghat (10 steps x 0.090m rise) along open stair lane z = +15.0 (clear of cheek walls at ±8.2 and Lingam platform at z=21.0) from x=57.45 -> x=53.4
+  let wx = 57.45;
+  let wy = getPashupatinathSurfaceY(c.centerX + wx, c.centerZ + 15.0)!;
+  for (let i = 0; i < 40; i++) {
+    const res = stairPhysics.resolveHorizontalCollision(wx, 15.0, wx - 0.14, 15.0, wy, 1.75, 0.4, 0.26);
+    wx = res.x;
+    const f = stairPhysics.sampleFloorHeight(wx, 15.0, wy + 0.30);
+    if (f !== null) wy = f;
+    if (wx <= 53.5) break;
+  }
+  assert.ok(wx <= 53.7, `Expected smooth walk up 10-step West Aryaghat (maxStepUp=0.26), stopped at local x=${wx.toFixed(3)}`);
+  assert.ok(Math.abs(wy - c.courtyardY) <= 0.03, `Expected arrival on West courtyard y=${c.courtyardY}, got ${wy.toFixed(3)}`);
+
+  // Climb East Bank Ghat (10 steps x 0.110m rise) at z = +18.0 (clear of cheek walls at z=12, 24) from x=67.15 -> x=70.2
+  let ex = 67.15;
+  let ey = getPashupatinathSurfaceY(c.centerX + ex, c.centerZ + 18.0)!;
+  for (let i = 0; i < 40; i++) {
+    const res = stairPhysics.resolveHorizontalCollision(ex, 18.0, ex + 0.14, 18.0, ey, 1.75, 0.4, 0.26);
+    ex = res.x;
+    const f = stairPhysics.sampleFloorHeight(ex, 18.0, ey + 0.30);
+    if (f !== null) ey = f;
+    if (ex >= 70.1) break;
+  }
+  assert.ok(ex >= 69.8, `Expected smooth walk up 10-step East Bank Ghat (maxStepUp=0.26), stopped at local x=${ex.toFixed(3)}`);
+  assert.ok(Math.abs(ey - c.eastBankY) <= 0.03, `Expected arrival on East Bank terrace y=${c.eastBankY}, got ${ey.toFixed(3)}`);
+});
+
 
 
 

@@ -514,10 +514,12 @@ export function applyRealisticWaterShader(
          ${
            modeCode === 0
              ? `
-         float w1 = sin(position.z * 0.48 - wt + position.x * 0.42) * 0.032;
-         float w2 = cos(position.x * 1.15 + position.z * 0.72 - wt * 0.78) * 0.018;
-         float w3 = sin((position.x - position.z) * 1.85 - wt * 1.35) * 0.008;
-         float wh = w1 + w2 + w3;`
+         float bankNorm = abs(uv.x - 0.5) * 2.0;
+         float bankDamp = mix(1.0, 0.08, smoothstep(0.42, 0.72, bankNorm));
+         float w1 = sin(position.z * 0.48 - wt + position.x * 0.42) * 0.018;
+         float w2 = cos(position.x * 1.15 + position.z * 0.72 - wt * 0.78) * 0.010;
+         float w3 = sin((position.x - position.z) * 1.85 - wt * 1.35) * 0.005;
+         float wh = (w1 + w2 + w3) * bankDamp;`
              : modeCode === 1
                ? `
          float w1 = sin(position.x * 0.92 + position.z * 0.55 - wt * 1.1) * 0.022;
@@ -701,9 +703,9 @@ export function applyRealisticWaterShader(
          float caustic = smoothstep(0.54, 0.96, (f1 * f2) * 0.5 + 0.5);
          waterCol += vec3(0.03, 0.09, 0.10) * caustic;
 
-         float maxFoamCap = ${modeCode === 0 ? '0.42' : isCircle ? '0.46' : '0.84'};
-         float totalFoam = clamp(shoreBand * ${modeCode === 0 ? '0.28' : isCircle ? '0.20' : '0.52'} + contourWave1 * ${modeCode === 0 ? '0.32' : isCircle ? '0.24' : '0.62'} + contourWave2 * ${modeCode === 0 ? '0.20' : '0.34'} + interactiveFoam, 0.0, maxFoamCap);
-         vec3 foamColor = ${modeCode === 0 ? 'vec3(0.68, 0.78, 0.80)' : 'vec3(0.90, 0.96, 0.97)'};
+         float maxFoamCap = ${modeCode === 0 ? '0.26' : isCircle ? '0.46' : '0.84'};
+         float totalFoam = clamp(shoreBand * ${modeCode === 0 ? '0.16' : isCircle ? '0.20' : '0.52'} + contourWave1 * ${modeCode === 0 ? '0.20' : isCircle ? '0.24' : '0.62'} + contourWave2 * ${modeCode === 0 ? '0.14' : '0.34'} + interactiveFoam, 0.0, maxFoamCap);
+         vec3 foamColor = ${modeCode === 0 ? 'vec3(0.46, 0.58, 0.60)' : 'vec3(0.90, 0.96, 0.97)'};
          diffuseColor.rgb = mix(waterCol, foamColor, totalFoam);`
          }`,
       )
@@ -750,10 +752,10 @@ export function applyRealisticWaterShader(
            diffuseColor.rgb += vec3(0.18, 0.20, 0.17) * sunSparkle;
            diffuseColor.a = clamp(mix(0.42, 0.88, fresnel) * mix(0.55, 1.0, bMeniscus) + interactiveFoam * 0.42, 0.28, 0.92);`
                : `
-           vec3 skyReflect = vec3(0.42, 0.60, 0.70);
-           diffuseColor.rgb = mix(diffuseColor.rgb, skyReflect, fresnel * ${modeCode === 0 ? '0.22' : '0.34'});
+           vec3 skyReflect = ${modeCode === 0 ? 'vec3(0.28, 0.44, 0.52)' : 'vec3(0.42, 0.60, 0.70)'};
+           diffuseColor.rgb = mix(diffuseColor.rgb, skyReflect, fresnel * ${modeCode === 0 ? '0.16' : '0.34'});
            float sunSparkle = pow(clamp(max(0.0, vWaveCrest * 18.0) + max(0.0, abs(gx) + abs(gz)) * 3.2, 0.0, 1.0), 3.2);
-           diffuseColor.rgb += vec3(0.08, 0.10, 0.11) * sunSparkle;`
+           diffuseColor.rgb += vec3(${modeCode === 0 ? '0.04, 0.055, 0.06' : '0.08, 0.10, 0.11'}) * sunSparkle;`
            }
 
            if (!gl_FrontFacing) {

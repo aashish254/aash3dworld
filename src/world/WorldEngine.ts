@@ -682,7 +682,7 @@ export class WorldEngine {
       this.beaconPosZ[i] = this.beaconPoolDescs[i].pos.z;
     }
 
-    const poolSize = 8;
+    const poolSize = 14;
     this.beaconSelectedIdx = new Int32Array(poolSize);
     this.beaconSelectedDistSq = new Float64Array(poolSize);
     for (let i = 0; i < poolSize; i++) {

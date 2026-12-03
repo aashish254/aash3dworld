@@ -1656,7 +1656,7 @@ export function createInstancedGrassField(terrainMesh?: THREE.Mesh): AnimatedGra
 export function createAnimatedRiver(textures: ProceduralTextureSet): AnimatedWaterController {
   const group = new THREE.Group();
 
-  const geo = new THREE.PlaneGeometry(14.5, 636, 24, 165);
+  const geo = new THREE.PlaneGeometry(14.5, 636, 36, 1272);
   geo.rotateX(-Math.PI / 2);
   geo.translate(0, 0, 164);
   const pos = geo.attributes.position;
@@ -1671,22 +1671,31 @@ export function createAnimatedRiver(textures: ProceduralTextureSet): AnimatedWat
   geo.computeVertexNormals();
 
   const uTime = { value: 0 };
+  const riverNormal = textures.waterNormal ? textures.waterNormal.clone() : null;
+  if (riverNormal) {
+    riverNormal.repeat.set(6, 260);
+    riverNormal.needsUpdate = true;
+  }
   const mat = new THREE.MeshStandardMaterial({
-    color: 0x1b4c54,
-    normalMap: textures.waterNormal,
-    normalScale: new THREE.Vector2(0.42, 0.42),
-    roughness: 0.22,
-    metalness: 0.14,
+    color: 0x153e46,
+    normalMap: riverNormal,
+    normalScale: new THREE.Vector2(0.28, 0.28),
+    roughness: 0.38,
+    metalness: 0.05,
+    envMapIntensity: 0.16,
     transparent: true,
     opacity: 0.94,
+    polygonOffset: true,
+    polygonOffsetFactor: 1,
+    polygonOffsetUnits: 1,
   });
 
   applyRealisticWaterShader(mat, uTime, {
     mode: 'river',
     maxRadius: 7.25,
     flowSpeed: 2.1,
-    deepTint: 0x0a323b,
-    shallowTint: 0x1d585e,
+    deepTint: 0x07262d,
+    shallowTint: 0x14454b,
   });
 
   const waterMesh = new THREE.Mesh(geo, mat);
