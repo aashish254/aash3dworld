@@ -1736,6 +1736,7 @@ interface NandiMonumentTheme {
   giltMetalness: number;
   brightRoughness: number;
   brightMetalness: number;
+  envMapIntensity?: number;
   useWorldScaledPedestalUvs: boolean;
   customRailMat?: THREE.Material;
   mats: {
@@ -1792,31 +1793,33 @@ export function buildDetailedGoldenNandiMonument(
  */
 export function buildPumdikotBronzeNandiMonument(
   mats: PumdikotPbrMaterials,
+  pedestalMats: PumdikotPbrMaterials = mats,
 ): THREE.Group {
   return buildNandiMonumentCore({
     name: 'PumdikotBronzeNandiMonument',
     matPrefix: 'pumdikot-nandi',
-    bullDark: new THREE.Color(0x261105),
-    bullMid: new THREE.Color(0x7d4214),
-    bullBright: new THREE.Color(0xb86d24),
-    patinaDark: new THREE.Color(0x150903),
-    patinaMid: new THREE.Color(0x381c09),
-    patinaCrest: new THREE.Color(0x5c3312),
-    giltRoughness: 0.24,
-    giltMetalness: 0.86,
-    brightRoughness: 0.20,
-    brightMetalness: 0.89,
+    bullDark: new THREE.Color(0x7a470c),
+    bullMid: new THREE.Color(0xd99b24),
+    bullBright: new THREE.Color(0xffcf45),
+    patinaDark: new THREE.Color(0x3b2208),
+    patinaMid: new THREE.Color(0x734614),
+    patinaCrest: new THREE.Color(0xb57a22),
+    giltRoughness: 0.18,
+    giltMetalness: 0.92,
+    brightRoughness: 0.14,
+    brightMetalness: 0.96,
+    envMapIntensity: 1.38,
     useWorldScaledPedestalUvs: true,
-    customRailMat: mats.stainlessRailMat,
+    customRailMat: pedestalMats.stainlessRailMat,
     mats: {
-      blackBasaltMat: mats.blackBasaltMat,
-      granitePlinthMat: mats.dressedGraniteMat,
-      tier2WallMat: mats.dachiAppaBrickMat,
-      sandstoneCopingMat: mats.dressedGraniteMat,
-      repousseSilverMat: mats.silverMoonMat,
-      sindoorMat: mats.crimsonGateMat,
-      crimsonTrimMat: mats.crimsonGateMat,
-      belLeafMat: mats.belLeafMat,
+      blackBasaltMat: pedestalMats.blackBasaltMat,
+      granitePlinthMat: pedestalMats.dressedGraniteMat,
+      tier2WallMat: pedestalMats.dachiAppaBrickMat,
+      sandstoneCopingMat: pedestalMats.dressedGraniteMat,
+      repousseSilverMat: pedestalMats.silverMoonMat,
+      sindoorMat: pedestalMats.crimsonGateMat,
+      crimsonTrimMat: pedestalMats.crimsonGateMat,
+      belLeafMat: pedestalMats.belLeafMat,
     },
   });
 }
@@ -1857,8 +1860,9 @@ function buildNandiMonumentCore(theme: NandiMonumentTheme): THREE.Group {
         roughness: theme.giltRoughness,
         metalness: theme.giltMetalness,
         normalMap,
-        normalScale: new THREE.Vector2(0.36, 0.36),
+        normalScale: new THREE.Vector2(0.32, 0.32),
         roughnessMap,
+        envMapIntensity: theme.envMapIntensity ?? 1.0,
       });
     });
 
@@ -1869,8 +1873,9 @@ function buildNandiMonumentCore(theme: NandiMonumentTheme): THREE.Group {
         roughness: theme.brightRoughness,
         metalness: theme.brightMetalness,
         normalMap,
-        normalScale: new THREE.Vector2(0.24, 0.24),
+        normalScale: new THREE.Vector2(0.20, 0.20),
         roughnessMap,
+        envMapIntensity: theme.envMapIntensity ?? 1.0,
       });
     });
 

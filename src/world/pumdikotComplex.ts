@@ -4,7 +4,7 @@ import { ProceduralTextureSet } from './proceduralTextures';
 import { mergeStaticMeshesByMaterial } from './meshOptimization';
 import { applyRealisticWaterShader, REFLECTIVE_WATER_ENV_UNIFORMS } from './waterShader';
 import { PUMDIKOT_COMPLEX, getPumdikot108LingamPlacements } from './pumdikotData';
-import { PumdikotPbrMaterials, getPumdikotMaterials } from './pumdikotTextures';
+import { PumdikotPbrMaterials, getPumdikotGateFenceMaterials, getPumdikotMaterials } from './pumdikotTextures';
 import { buildPumdikotShivaSculpt } from './pumdikotShivaSculpt';
 import { buildDetailedPumdikotFence } from './pumdikotFenceCraft';
 import { buildDetailedPumdikotEntranceGate } from './pumdikotGateCraft';
@@ -100,6 +100,7 @@ export function createPumdikotComplex(
 ): LandmarkBuildResult {
   const c = PUMDIKOT_COMPLEX;
   const mats = getPumdikotMaterials(textures);
+  const heritageMats = getPumdikotGateFenceMaterials(textures, mats);
   const group = new THREE.Group();
   group.name = 'PumdikotMahadevComplex';
 
@@ -111,9 +112,9 @@ export function createPumdikotComplex(
   // =========================================================================
   // 1. OUTER 96m x 120m ULTRA-DETAILED PERIMETER FENCE & GRAND TEMPLE GATEWAY
   // =========================================================================
-  const fenceGroup = buildDetailedPumdikotFence(c.halfX, c.halfZ, c.southGateOpenHalfX, mats);
+  const fenceGroup = buildDetailedPumdikotFence(c.halfX, c.halfZ, c.southGateOpenHalfX, heritageMats);
   const gateGroup = buildDetailedPumdikotEntranceGate(
-    mats,
+    heritageMats,
     {
       southGateLocalZ: c.southGateLocalZ,
       southGateOpenHalfX: c.southGateOpenHalfX,
@@ -149,7 +150,7 @@ export function createPumdikotComplex(
     const d = z1 - z0;
     const sub = new THREE.Mesh(
       createUvScaledBox(w, 0.22, d, 1.2, 0.3),
-      mats.blackBasaltMat,
+      heritageMats.blackBasaltMat,
     );
     sub.position.set((x0 + x1) * 0.5, 0.11, (z0 + z1) * 0.5);
     sub.receiveShadow = true;
@@ -170,7 +171,7 @@ export function createPumdikotComplex(
     const d = z1 - z0;
     const borderSlab = new THREE.Mesh(
       createUvScaledBox(w, 0.06, d, 1.35, 0.25),
-      mats.dressedGraniteMat,
+      heritageMats.dressedGraniteMat,
     );
     borderSlab.position.set((x0 + x1) * 0.5, c.plazaY - 0.03, (z0 + z1) * 0.5);
     borderSlab.receiveShadow = true;
@@ -230,7 +231,7 @@ export function createPumdikotComplex(
     [-hx, minZ + ch, -hx + ch, minZ],
     [hx - ch, minZ, hx, minZ + ch],
   ];
-  plazaGroup.add(buildPumdikotDetailedBalustrades(balSegments, c.plazaY, mats));
+  plazaGroup.add(buildPumdikotDetailedBalustrades(balSegments, c.plazaY, heritageMats));
   group.add(plazaGroup);
 
   const dummy = new THREE.Object3D();
@@ -241,7 +242,7 @@ export function createPumdikotComplex(
   const pondGroup = new THREE.Group();
   pondGroup.position.set(c.pondLocalX, 0, c.pondLocalZ);
 
-  pondGroup.add(buildPumdikotShivakundaShrineAndCurb(c, mats));
+  pondGroup.add(buildPumdikotShivakundaShrineAndCurb(c, heritageMats));
 
   // Rippling translucent turquoise Shivakunda water + floating marigold blossoms
   const pondWaterMat = new THREE.MeshPhysicalMaterial({
@@ -323,7 +324,7 @@ export function createPumdikotComplex(
   // =========================================================================
   // 4. BRASS NANDI BULL, GOLDEN TRISHUL & HANGING BELL, SIDE GANESH PAGODA
   // =========================================================================
-  const nandiMonument = buildPumdikotBronzeNandiMonument(mats);
+  const nandiMonument = buildPumdikotBronzeNandiMonument(mats, heritageMats);
   nandiMonument.position.set(c.nandiLocalX, c.plazaY, c.nandiLocalZ);
   nandiMonument.rotation.y = Math.PI * 0.5; // local +X faces North (-Z) toward rotunda & Shiva
   group.add(nandiMonument);
@@ -331,7 +332,7 @@ export function createPumdikotComplex(
   // Ceremonial Golden Trishul & Damaru Monument + Silk Ribbons
   const trishulAltar = new THREE.Group();
   trishulAltar.position.set(c.trishulLocalX, c.plazaY, c.trishulLocalZ);
-  const tPlinth = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.35, 0.68, 12), mats.graniteCurbMat);
+  const tPlinth = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.35, 0.68, 12), heritageMats.graniteCurbMat);
   tPlinth.position.y = 0.34;
   tPlinth.castShadow = true;
   const tShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 5.2, 12), mats.goldMat);
@@ -372,12 +373,12 @@ export function createPumdikotComplex(
   const bellArch = new THREE.Group();
   bellArch.position.set(c.bellLocalX, c.plazaY, c.bellLocalZ);
   for (const sx of [-0.72, 0.72]) {
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, 3.1, 0.22), mats.carvedTimberMat);
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, 3.1, 0.22), heritageMats.carvedTimberMat);
     post.position.set(sx, 1.55, 0);
     post.castShadow = true;
     bellArch.add(post);
   }
-  const beam = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.24, 0.28), mats.carvedTimberMat);
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.24, 0.28), heritageMats.carvedTimberMat);
   beam.position.y = 3.1;
   bellArch.add(beam);
   const plazaBell = createHangingBronzeBell(mats, 1.25);
@@ -419,7 +420,7 @@ export function createPumdikotComplex(
     [-24, -44, 0],
     [24, -44, 0],
   ];
-  group.add(buildPumdikotDetailedBenches(benchCoords, c.plazaY, mats));
+  group.add(buildPumdikotDetailedBenches(benchCoords, c.plazaY, heritageMats));
 
   // Ultra-Detailed Brass Deepstambha Lamp Pillars + Botanical Terracotta & Stone Planters
   const deepstambhaSpots: Array<[number, number]> = [
@@ -437,6 +438,7 @@ export function createPumdikotComplex(
     c.plazaY,
     mats,
     beaconLights,
+    heritageMats,
   );
   group.add(deepstambhaGroup);
 
@@ -458,7 +460,7 @@ export function createPumdikotComplex(
     [-6.2, -1.6],
     [6.2, -1.6],
   ];
-  const plantersGroup = buildPumdikotDetailedPlanters(planterSpots, c.plazaY, mats);
+  const plantersGroup = buildPumdikotDetailedPlanters(planterSpots, c.plazaY, heritageMats);
   group.add(plantersGroup);
 
   const botanyWindDriver = new THREE.Object3D();
@@ -628,6 +630,13 @@ export function createPumdikotComplex(
   eaveGoldTrim.position.set(0, c.upperTerraceY - 0.72, 0.2);
   eaveGoldTrim.userData.nonCollidable = true;
 
+  const porticoSoffit = new THREE.Mesh(
+    new THREE.BoxGeometry(10.0, 0.04, 4.65),
+    mats.whitePlasterMat,
+  );
+  porticoSoffit.position.set(0, c.upperTerraceY - 0.785, 0.2);
+  porticoSoffit.userData.nonCollidable = true;
+
   const pedimentShape = new THREE.Shape();
   pedimentShape.moveTo(-4.8, 0);
   pedimentShape.lineTo(4.8, 0);
@@ -641,7 +650,7 @@ export function createPumdikotComplex(
   const omPanel = new THREE.Mesh(new THREE.PlaneGeometry(3.3, 1.42), mats.omPedimentMat);
   omPanel.position.set(0, c.upperTerraceY + 0.58, 2.84);
   omPanel.userData.nonCollidable = true;
-  porticoGroup.add(eaveBand, eaveGoldTrim, pedimentMesh, omPanel);
+  porticoGroup.add(eaveBand, eaveGoldTrim, porticoSoffit, pedimentMesh, omPanel);
   rotundaGroup.add(porticoGroup);
 
   // Portico Click Target
