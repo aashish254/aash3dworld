@@ -165,6 +165,28 @@ test('Pumdikot multi-level walkability covers South Gate, Diamond Plaza, Shivaku
   assert.ok(lowerStartH < lowerMidH && lowerMidH < midLandingH && midLandingH < upperFlightH);
   assert.ok(Math.abs(midLandingH - c.stairMidY) < 0.05);
 
+  for (const side of [-1, 1]) {
+    let sx = c.centerX + side * 16.2;
+    let sz = c.centerZ - 1.2;
+    let sy = getSurfaceHeightAt(sx, sz, 0.28);
+    for (let i = 0; i < 40 && sz > c.centerZ - 8.8; i++) {
+      const next = clampToWalkable(sx, sz, sx, sz - 0.22, sy);
+      assert.ok(Math.hypot(next.x - sx, next.z - sz) > 0.1, `Lower stair blocked at side=${side} lz=${sz - c.centerZ}`);
+      sx = next.x;
+      sz = next.z;
+      sy = getSurfaceHeightAt(sx, sz, sy);
+    }
+    assert.ok(Math.abs(sy - c.stairMidY) < 0.08);
+    for (let i = 0; i < 65 && side * (sx - c.centerX) > 5.0; i++) {
+      const next = clampToWalkable(sx, sz, sx - side * 0.22, sz, sy);
+      assert.ok(Math.hypot(next.x - sx, next.z - sz) > 0.1, `Upper stair blocked at side=${side} lx=${sx - c.centerX}`);
+      sx = next.x;
+      sz = next.z;
+      sy = getSurfaceHeightAt(sx, sz, sy);
+    }
+    assert.ok(Math.abs(sy - c.upperTerraceY) < 0.08, `Expected to reach upper terrace height at side=${side}`);
+  }
+
   // Upper 108-Lingam Pradakshina terrace (refY = 6.25) is walkable all around the dome while dome core blocks pass-through
   const upperEastX = c.centerX + 12.0;
   const upperNorthZ = c.centerZ + c.rotundaCenterLocalZ - 12.0;
@@ -180,6 +202,36 @@ test('Pumdikot multi-level walkability covers South Gate, Diamond Plaza, Shivaku
   // clampToWalkable preserves upper deck elevation when refY is on terrace
   const clampedUpper = clampToWalkable(c.centerX, c.centerZ + c.rotundaCenterLocalZ, upperEastX, c.centerZ + c.rotundaCenterLocalZ, 6.25);
   assert.ok(isWalkablePosition(clampedUpper.x, clampedUpper.z, 6.25));
+
+  // Full 360-degree circumambulation around upper terrace from South Balcony past stair arrivals & East/North/West loop
+  const loopWaypoints: Array<[number, number]> = [[0, -8.35], [4.2, -9.0], [5.4, -10.25]];
+  for (let deg = 34; deg <= 326; deg += 6) {
+    const rad = (deg * Math.PI) / 180;
+    loopWaypoints.push([Math.sin(rad) * 11.85, c.rotundaCenterLocalZ + Math.cos(rad) * 11.85]);
+  }
+  loopWaypoints.push([-5.4, -10.25], [-4.2, -9.0], [0, -8.35]);
+
+  let wx = c.centerX + loopWaypoints[0][0];
+  let wz = c.centerZ + loopWaypoints[0][1];
+  let wy: number = c.upperTerraceY;
+  for (let k = 1; k < loopWaypoints.length; k++) {
+    const tx = c.centerX + loopWaypoints[k][0];
+    const tz = c.centerZ + loopWaypoints[k][1];
+    const segSteps = Math.max(1, Math.ceil(Math.hypot(tx - wx, tz - wz) / 0.25));
+    for (let s = 0; s < segSteps; s++) {
+      const nx = wx + (tx - wx) / (segSteps - s);
+      const nz = wz + (tz - wz) / (segSteps - s);
+      const next = clampToWalkable(wx, wz, nx, nz, wy);
+      assert.ok(
+        Math.hypot(next.x - wx, next.z - wz) > 0.08,
+        `Upper 360-degree walk blocked near waypoint ${k} (${(nx - c.centerX).toFixed(2)}, ${(nz - c.centerZ).toFixed(2)})`,
+      );
+      wx = next.x;
+      wz = next.z;
+      wy = getSurfaceHeightAt(wx, wz, wy);
+      assert.ok(Math.abs(wy - c.upperTerraceY) < 0.02);
+    }
+  }
 });
 
 test('Pumdikot contextual world actions trigger correctly across Shivakunda, Portico, Garbhagriha, and Upper Terrace', () => {

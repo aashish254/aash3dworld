@@ -74,13 +74,13 @@ export const PUMDIKOT_COMPLEX = {
   stairMidLandingEndZ: -10.8,
   stairMidY: 2.45,
   stairUpperInnerX: 5.4,
-  stairUpperMinZ: -10.6,
+  stairUpperMinZ: -9.5,
   stairUpperMaxZ: -6.8,
 
-  // Upper Front Viewing Balcony above Portico
+  // Upper Front Viewing Balcony above Portico (tucked cleanly behind portico roof edge at -6.55)
   balconyHalfX: 5.4,
-  balconyMinZ: -10.6,
-  balconyMaxZ: -5.4,
+  balconyMinZ: -10.2,
+  balconyMaxZ: -6.72,
 } as const;
 
 export const PUMDIKOT_INTERACTIVE_SPOTS = {
@@ -157,16 +157,15 @@ let cached108Lingams: PumdikotLingamPlacement[] | null = null;
 export function getPumdikot108LingamPlacements(): PumdikotLingamPlacement[] {
   if (cached108Lingams) return cached108Lingams;
   const c = PUMDIKOT_COMPLEX;
-  const ringR = 13.45;
+  const ringR = 13.78;
   const out: PumdikotLingamPlacement[] = [];
-  // Distribute 108 evenly along the continuous upper ring arc avoiding the front stair landings
-  // Front stair mouths sit around +Z side angles (~ ±22°..±38° from +Z).
-  // Angle a=0 is South (+Z). We place across valid arc [0.68 rad .. 2*PI - 0.68 rad] plus center front balcony [-0.30..0.30]
+  // Distribute 108 evenly along the continuous upper ring shelf avoiding the two stairwells
+  // Angle a=0 is South (+Z). Stairwell cutAngle is ~0.761 rad -> main circular arc spans [0.78 .. 2*PI - 0.78]
   const totalCount = 108;
   const frontBalconyCount = 8;
   const mainArcCount = totalCount - frontBalconyCount;
-  const minArc = 0.88;
-  const maxArc = Math.PI * 2 - 0.88;
+  const minArc = 0.78;
+  const maxArc = Math.PI * 2 - 0.78;
 
   for (let i = 0; i < mainArcCount; i++) {
     const t = i / (mainArcCount - 1);
@@ -185,9 +184,9 @@ export function getPumdikot108LingamPlacements(): PumdikotLingamPlacement[] {
 
   for (let i = 0; i < frontBalconyCount; i++) {
     const t = i / (frontBalconyCount - 1);
-    const a = -0.28 + t * 0.56;
-    const lx = Math.sin(a) * (ringR + 0.15);
-    const lz = c.rotundaCenterLocalZ + Math.cos(a) * (ringR + 0.15);
+    const lx = -3.45 + t * 6.9;
+    const lz = -7.14;
+    const a = Math.atan2(lx, lz - c.rotundaCenterLocalZ);
     out.push({
       index: out.length,
       angle: a,
@@ -332,7 +331,7 @@ export function getPumdikotSurfaceY(x: number, z: number, refY = 0): number | nu
   if (ax >= c.stairLowerInnerX && ax <= c.stairLowerOuterX && lz < c.stairLowerEndZ && lz >= c.stairMidLandingEndZ) {
     return c.stairMidY;
   }
-  // 3. Upper inward flight: ax in [5.4 .. 14.2], lz in [-10.6 .. -6.8]
+  // 3. Upper inward flight: ax in [5.4 .. 14.2], lz in [-9.5 .. -6.8]
   if (ax >= c.stairUpperInnerX && ax < c.stairLowerInnerX && lz >= c.stairUpperMinZ && lz <= c.stairUpperMaxZ) {
     const t = (c.stairLowerInnerX - ax) / (c.stairLowerInnerX - c.stairUpperInnerX);
     return c.stairMidY + (c.upperTerraceY - c.stairMidY) * Math.max(0, Math.min(1, t));
@@ -433,18 +432,46 @@ export function isPumdikotWalkable(x: number, z: number, refY = 0): boolean {
     }
   }
 
-  // 3. Elevated Upper Pradakshina Terrace vs Ground Floor collisions
+  // 3. Elevated Twin Staircase Flight & Mid-Landing (seamless walkability up & down)
   const rRotunda = Math.hypot(lx, lz - c.rotundaCenterLocalZ);
+  const inLowerStairX = ax >= c.stairLowerInnerX + 0.26 && ax <= c.stairLowerOuterX - 0.26;
+  const inLowerStairZ = lz <= c.stairLowerStartZ + 0.2 && lz >= c.stairLowerEndZ;
+  const inMidLanding = ax >= c.stairLowerInnerX && ax <= c.stairLowerOuterX - 0.26 && lz < c.stairLowerEndZ && lz >= c.stairMidLandingEndZ + 0.36;
+  const inUpperStairLane = ax >= c.stairUpperInnerX - 0.35 && ax <= c.stairLowerInnerX + 0.28 && lz >= c.stairUpperMinZ + 0.26 && lz <= c.stairUpperMaxZ - 0.26;
+
+  // On elevated stair/terrace system (refY >= 1.35): allow full climb across mid-landing & upper flight
+  if (refY >= 1.35) {
+    if (inLowerStairX && inLowerStairZ) return true;
+    if (inMidLanding) return true;
+    if (inUpperStairLane && rRotunda >= c.domeRadius + 0.35) return true;
+  }
+
   const onUpperDeck = refY >= 4.2;
 
   if (onUpperDeck) {
-    // Inner White Ribbed Dome core blocks walking through dome
-    if (rRotunda < c.domeRadius + 0.35) return false;
-    // Front stair arrival gaps stay open (ax in [5.0 .. 14.5] near balcony front)
+    // Inner White Ribbed Dome drum core blocks walking through dome
+    if (rRotunda < c.domeRadius + 0.42) return false;
+
+    const dzRim = c.stairUpperMinZ - c.rotundaCenterLocalZ; // 10.5m
+    const rxRim = Math.sqrt(c.upperTerraceOuterR * c.upperTerraceOuterR - dzRim * dzRim); // 10.0m
+
+    // Stairwell North & South edge guardrails keep pilgrim safely inside upper deck / stair lane
+    if (ax >= c.stairUpperInnerX + 0.12 && ax <= rxRim && Math.abs(lz - c.stairUpperMinZ) <= 0.24) {
+      return false;
+    }
+    if (ax >= c.stairUpperInnerX + 0.12 && ax <= c.stairLowerInnerX && Math.abs(lz - c.stairUpperMaxZ) <= 0.24) {
+      return false;
+    }
+    // Outside stairwell lane on South-East/South-West gap (never drop off south edge past stairwells)
+    if (ax > c.balconyHalfX && lz > c.stairUpperMaxZ - 0.18) {
+      return false;
+    }
+
+    // Front stair arrival gaps stay open (ax in [5.0 .. 14.5] inside stair Z lane)
     const atStairMouth =
-      ax >= 5.0 && ax <= 15.0 && lz >= c.stairUpperMinZ - 0.3 && lz <= c.stairUpperMaxZ + 0.4;
+      ax >= 5.0 && ax <= 15.0 && lz >= c.stairUpperMinZ - 0.1 && lz <= c.stairUpperMaxZ + 0.1;
     const onBalcony =
-      ax <= c.balconyHalfX - 0.35 && lz >= c.balconyMinZ && lz <= c.balconyMaxZ - 0.38;
+      ax <= c.balconyHalfX - 0.32 && lz >= c.balconyMinZ && lz <= c.balconyMaxZ - 0.36;
     // Outer upper parapet rail (skip stair mouths & front viewing balcony edge)
     if (!atStairMouth && !onBalcony && rRotunda >= c.upperTerraceOuterR - 0.45) {
       return false;
@@ -452,10 +479,6 @@ export function isPumdikotWalkable(x: number, z: number, refY = 0): boolean {
     // Front balcony South parapet rail
     if (ax <= c.balconyHalfX && Math.abs(lz - c.balconyMaxZ) <= 0.42) {
       return false;
-    }
-    // Keep player from stepping off side stair edges above ground
-    if (ax >= c.stairUpperInnerX && ax <= c.stairLowerInnerX && lz >= c.stairUpperMinZ && lz <= c.stairUpperMaxZ) {
-      if (lz < c.stairUpperMinZ + 0.38 || lz > c.stairUpperMaxZ - 0.38) return false;
     }
     return true;
   }
@@ -491,15 +514,16 @@ export function isPumdikotWalkable(x: number, z: number, refY = 0): boolean {
     if (Math.hypot(lx - px, lz + 2.65) <= 0.58) return false;
   }
 
-  // 9. Twin Staircases side retaining walls on ground level (only front stair entry lz > -2.0 is open)
-  if (ax >= c.stairLowerInnerX - 0.4 && ax <= c.stairLowerOuterX + 0.4 && lz >= c.stairMidLandingEndZ && lz < c.stairLowerStartZ - 0.2) {
-    // Allow walking UP the lower flight from South, block walking sideways into staircase masonry
-    if (ax < c.stairLowerInnerX + 0.25 || ax > c.stairLowerOuterX - 0.25) {
+  // 9. Twin Staircases masonry & side cheek walls (open at South lower stair foot & climbable along stair lanes)
+  if (ax >= c.stairLowerInnerX - 0.4 && ax <= c.stairLowerOuterX + 0.4 && lz >= c.stairMidLandingEndZ - 0.35 && lz < c.stairLowerStartZ - 0.2) {
+    if (lz >= c.stairLowerEndZ) {
+      if (!inLowerStairX) return false;
+    } else if (refY < 1.35 || !inMidLanding) {
       return false;
     }
   }
   if (ax >= c.stairUpperInnerX && ax < c.stairLowerInnerX && lz >= c.stairUpperMinZ - 0.4 && lz <= c.stairUpperMaxZ + 0.4) {
-    return false; // upper flight sits elevated above ground plaza walls
+    if (refY < 1.35 || !inUpperStairLane) return false;
   }
 
   // 10. Hollow Rotunda Masonry Shell (r in [11.2 .. 14.0]) with open 4.5m South Portal

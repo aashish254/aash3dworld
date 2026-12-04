@@ -45,6 +45,8 @@ export interface PumdikotPbrMaterials {
   terracottaUrnMat: THREE.MeshStandardMaterial;
   pagodaRoofMat: THREE.MeshStandardMaterial;
   warmSandstoneTrimMat: THREE.MeshStandardMaterial;
+  terracePavingMat: THREE.MeshStandardMaterial;
+  stainedWindowMat: THREE.MeshStandardMaterial;
 }
 
 function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
@@ -66,6 +68,8 @@ function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingCo
       clearRect: noop,
       strokeRect: noop,
       fillText: noop,
+      strokeText: noop,
+      setLineDash: noop,
       beginPath: noop,
       arc: noop,
       ellipse: noop,
@@ -281,34 +285,370 @@ function buildBlueMosaicTextures(): {
   return { map, normal };
 }
 
-function buildRibbedDomeTexture(): THREE.CanvasTexture {
-  return getCachedTexture('pumdikot-ribbed-dome-map', () => {
+function buildRibbedDomeTextures(): {
+  map: THREE.CanvasTexture;
+  normal: THREE.CanvasTexture;
+} {
+  const map = getCachedTexture('pumdikot-ribbed-dome-map-v2', () => {
     const [c, ctx] = makeCanvas(512, 512);
-    ctx.fillStyle = '#f4f1ea';
+    ctx.fillStyle = '#f6f2ea';
     ctx.fillRect(0, 0, 512, 512);
-    const rows = 28;
+    const rows = 26;
     const rowH = 512 / rows;
     for (let r = 0; r < rows; r++) {
       const y = r * rowH;
-      const shade = 238 + Math.round(hash2d(r, 3, 21) * 12);
-      ctx.fillStyle = `rgb(${shade}, ${shade - 2}, ${shade - 6})`;
+      const shade = 242 + Math.round(hash2d(r, 3, 21) * 9);
+      ctx.fillStyle = `rgb(${shade}, ${shade - 2}, ${shade - 7})`;
       ctx.fillRect(0, y + 1, 512, rowH - 2);
-      ctx.fillStyle = 'rgba(130, 125, 118, 0.35)';
-      ctx.fillRect(0, y, 512, 1.5);
-      const blocks = 14;
+      // Subtle lime-plaster shadow seam
+      ctx.fillStyle = 'rgba(155, 146, 134, 0.22)';
+      ctx.fillRect(0, y, 512, 1.4);
+      const blocks = 16;
       const bw = 512 / blocks;
       const offset = (r % 2) * (bw * 0.5);
       for (let b = 0; b <= blocks; b++) {
         const bx = (b * bw + offset) % 512;
-        ctx.fillStyle = 'rgba(145, 140, 132, 0.25)';
-        ctx.fillRect(bx, y, 1.2, rowH);
+        ctx.fillStyle = 'rgba(162, 154, 142, 0.16)';
+        ctx.fillRect(bx, y, 1.1, rowH);
       }
+    }
+    // Fine plaster grain
+    for (let i = 0; i < 2400; i++) {
+      const sx = hash2d(i, 5, 43) * 512;
+      const sy = hash2d(i, 9, 47) * 512;
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.12)' : 'rgba(148,138,125,0.06)';
+      ctx.fillRect(sx, sy, 2, 2);
     }
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(3, 1);
+    tex.repeat.set(3, 1.5);
     tex.anisotropy = 8;
+    return tex;
+  });
+
+  const normal = getCachedTexture('pumdikot-ribbed-dome-normal-v2', () => {
+    const [hc, hCtx] = makeCanvas(512, 512);
+    hCtx.fillStyle = '#d4d4d4';
+    hCtx.fillRect(0, 0, 512, 512);
+    const rows = 26;
+    const rowH = 512 / rows;
+    for (let r = 0; r < rows; r++) {
+      const y = r * rowH;
+      hCtx.fillStyle = '#929292';
+      hCtx.fillRect(0, y, 512, 1.6);
+      const blocks = 16;
+      const bw = 512 / blocks;
+      const offset = (r % 2) * (bw * 0.5);
+      for (let b = 0; b <= blocks; b++) {
+        const bx = (b * bw + offset) % 512;
+        hCtx.fillStyle = '#a2a2a2';
+        hCtx.fillRect(bx, y, 1.2, rowH);
+      }
+    }
+    const tex = new THREE.CanvasTexture(heightCanvasToNormal(hc, 1.4));
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(3, 1.5);
+    tex.anisotropy = 8;
+    return tex;
+  });
+
+  return { map, normal };
+}
+
+function buildShivaSculptSkinTextures(): {
+  map: THREE.CanvasTexture;
+  normal: THREE.CanvasTexture;
+} {
+  const map = getCachedTexture('pumdikot-shiva-skin-map-v2', () => {
+    const [c, ctx] = makeCanvas(512, 512);
+    const grad = ctx.createLinearGradient(0, 0, 0, 512);
+    grad.addColorStop(0.0, '#62afe8');
+    grad.addColorStop(0.5, '#58a4de');
+    grad.addColorStop(1.0, '#4d96d0');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 512, 512);
+    // Subtle divine Vibhuti / sacred mineral patina mottling (no stone-block lines!)
+    for (let i = 0; i < 220; i++) {
+      const cx = hash2d(i, 11, 131) * 512;
+      const cy = hash2d(i, 17, 137) * 512;
+      const rad = 12 + hash2d(i, 23, 139) * 34;
+      const rGrad = ctx.createRadialGradient(cx, cy, 1, cx, cy, rad);
+      const bright = i % 3 === 0;
+      rGrad.addColorStop(0, bright ? 'rgba(186, 230, 253, 0.08)' : 'rgba(30, 64, 115, 0.055)');
+      rGrad.addColorStop(1, 'rgba(90, 166, 223, 0)');
+      ctx.fillStyle = rGrad;
+      ctx.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
+    }
+    for (let i = 0; i < 3200; i++) {
+      const sx = hash2d(i, 3, 149) * 512;
+      const sy = hash2d(i, 7, 151) * 512;
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(224,242,254,0.045)' : 'rgba(23,55,94,0.04)';
+      ctx.fillRect(sx, sy, 2, 2);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.anisotropy = 8;
+    return tex;
+  });
+
+  const normal = getCachedTexture('pumdikot-shiva-skin-normal-v2', () => {
+    const [hc, hCtx] = makeCanvas(256, 256);
+    hCtx.fillStyle = '#808080';
+    hCtx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 1600; i++) {
+      const sx = hash2d(i, 5, 163) * 256;
+      const sy = hash2d(i, 9, 167) * 256;
+      const v = 122 + Math.round(hash2d(i, 13, 173) * 14);
+      hCtx.fillStyle = `rgb(${v},${v},${v})`;
+      hCtx.fillRect(sx, sy, 2, 2);
+    }
+    const tex = new THREE.CanvasTexture(heightCanvasToNormal(hc, 0.45));
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    return tex;
+  });
+
+  return { map, normal };
+}
+
+function buildBlushStuccoTextures(): {
+  map: THREE.CanvasTexture;
+  normal: THREE.CanvasTexture;
+} {
+  const map = getCachedTexture('pumdikot-blush-stucco-map-v2', () => {
+    const [c, ctx] = makeCanvas(512, 512);
+    ctx.fillStyle = '#f1c2b0';
+    ctx.fillRect(0, 0, 512, 512);
+    // Subtle plaster ashlar scoring & warm terracotta mottling
+    const rows = 8;
+    const rh = 512 / rows;
+    for (let r = 0; r < rows; r++) {
+      const y = r * rh;
+      const n = hash2d(r, 2, 181) - 0.5;
+      ctx.fillStyle = `rgb(${Math.round(241 + n * 8)}, ${Math.round(194 + n * 8)}, ${Math.round(176 + n * 8)})`;
+      ctx.fillRect(0, y + 1, 512, rh - 1.5);
+      ctx.fillStyle = 'rgba(165, 108, 88, 0.14)';
+      ctx.fillRect(0, y, 512, 1.5);
+    }
+    for (let i = 0; i < 3600; i++) {
+      const sx = hash2d(i, 3, 191) * 512;
+      const sy = hash2d(i, 7, 193) * 512;
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,245,238,0.08)' : 'rgba(180,115,92,0.06)';
+      ctx.fillRect(sx, sy, 2, 2);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(3, 2);
+    tex.anisotropy = 8;
+    return tex;
+  });
+
+  const normal = getCachedTexture('pumdikot-blush-stucco-normal-v2', () => {
+    const [hc, hCtx] = makeCanvas(256, 256);
+    hCtx.fillStyle = '#848484';
+    hCtx.fillRect(0, 0, 256, 256);
+    const rows = 4;
+    const rh = 256 / rows;
+    for (let r = 0; r < rows; r++) {
+      hCtx.fillStyle = '#686868';
+      hCtx.fillRect(0, r * rh, 256, 1.5);
+    }
+    for (let i = 0; i < 2000; i++) {
+      const sx = hash2d(i, 1, 197) * 256;
+      const sy = hash2d(i, 2, 199) * 256;
+      const v = 118 + Math.round(hash2d(i, 3, 211) * 24);
+      hCtx.fillStyle = `rgb(${v},${v},${v})`;
+      hCtx.fillRect(sx, sy, 2, 2);
+    }
+    const tex = new THREE.CanvasTexture(heightCanvasToNormal(hc, 1.1));
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(3, 2);
+    return tex;
+  });
+
+  return { map, normal };
+}
+
+function buildEmeraldRoofTileTextures(): {
+  map: THREE.CanvasTexture;
+  normal: THREE.CanvasTexture;
+} {
+  const map = getCachedTexture('pumdikot-emerald-roof-map-v2', () => {
+    const [c, ctx] = makeCanvas(512, 512);
+    ctx.fillStyle = '#1f8a58';
+    ctx.fillRect(0, 0, 512, 512);
+    const cols = 18;
+    const rows = 14;
+    const cw = 512 / cols;
+    const rh = 512 / rows;
+    for (let r = 0; r < rows; r++) {
+      const y = r * rh;
+      for (let col = 0; col < cols; col++) {
+        const x = col * cw;
+        const n = hash2d(col, r, 223);
+        const rC = Math.round(28 + n * 16);
+        const gC = Math.round(138 + n * 28);
+        const bC = Math.round(88 + n * 18);
+        const tileGrad = ctx.createLinearGradient(x, 0, x + cw, 0);
+        tileGrad.addColorStop(0.0, `rgb(${Math.max(12, rC - 14)},${Math.max(85, gC - 38)},${Math.max(52, bC - 26)})`);
+        tileGrad.addColorStop(0.35, `rgb(${rC},${gC},${bC})`);
+        tileGrad.addColorStop(0.55, `rgb(${rC + 22},${Math.min(220, gC + 34)},${Math.min(165, bC + 26)})`);
+        tileGrad.addColorStop(1.0, `rgb(${Math.max(12, rC - 16)},${Math.max(82, gC - 40)},${Math.max(50, bC - 28)})`);
+        ctx.fillStyle = tileGrad;
+        ctx.fillRect(x, y + 1, cw, rh - 2);
+      }
+      ctx.fillStyle = 'rgba(8, 48, 28, 0.42)';
+      ctx.fillRect(0, y + rh - 3, 512, 3);
+      ctx.fillStyle = 'rgba(167, 243, 208, 0.18)';
+      ctx.fillRect(0, y, 512, 1.5);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(3, 2);
+    tex.anisotropy = 8;
+    return tex;
+  });
+
+  const normal = getCachedTexture('pumdikot-emerald-roof-normal-v2', () => {
+    const [hc, hCtx] = makeCanvas(512, 512);
+    hCtx.fillStyle = '#7c7c7c';
+    hCtx.fillRect(0, 0, 512, 512);
+    const cols = 18;
+    const rows = 14;
+    const cw = 512 / cols;
+    const rh = 512 / rows;
+    for (let r = 0; r < rows; r++) {
+      const y = r * rh;
+      for (let col = 0; col < cols; col++) {
+        const x = col * cw;
+        const hGrad = hCtx.createLinearGradient(x, 0, x + cw, 0);
+        hGrad.addColorStop(0.0, '#424242');
+        hGrad.addColorStop(0.5, '#f2f2f2');
+        hGrad.addColorStop(1.0, '#424242');
+        hCtx.fillStyle = hGrad;
+        hCtx.fillRect(x, y + 1, cw, rh - 3);
+      }
+      hCtx.fillStyle = '#2e2e2e';
+      hCtx.fillRect(0, y + rh - 3, 512, 3);
+    }
+    const tex = new THREE.CanvasTexture(heightCanvasToNormal(hc, 2.4));
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(3, 2);
+    tex.anisotropy = 8;
+    return tex;
+  });
+
+  return { map, normal };
+}
+
+function buildTerracePavingTextures(): {
+  map: THREE.CanvasTexture;
+  normal: THREE.CanvasTexture;
+} {
+  const map = getCachedTexture('pumdikot-terrace-paving-map-v2', () => {
+    const [c, ctx] = makeCanvas(512, 512);
+    ctx.fillStyle = '#e7dfd0';
+    ctx.fillRect(0, 0, 512, 512);
+    const cols = 6;
+    const rows = 6;
+    const cw = 512 / cols;
+    const rh = 512 / rows;
+    for (let r = 0; r < rows; r++) {
+      const stag = (r % 2) * (cw * 0.5);
+      for (let col = -1; col <= cols; col++) {
+        const x = col * cw + stag;
+        const y = r * rh;
+        const n = hash2d(col + 15, r + 9, 229) - 0.5;
+        const warm = ((col + r) & 1) === 0;
+        const base = warm ? 236 + Math.round(n * 12) : 218 + Math.round(n * 12);
+        ctx.fillStyle = warm
+          ? `rgb(${base},${base - 8},${base - 20})`
+          : `rgb(${base - 8},${base - 6},${base})`;
+        ctx.fillRect(x + 2, y + 2, cw - 4, rh - 4);
+        ctx.strokeStyle = 'rgba(130, 120, 108, 0.25)';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(x + 2, y + 2, cw - 4, rh - 4);
+      }
+    }
+    for (let i = 0; i < 3000; i++) {
+      const sx = hash2d(i, 3, 233) * 512;
+      const sy = hash2d(i, 7, 239) * 512;
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.08)' : 'rgba(90,82,72,0.06)';
+      ctx.fillRect(sx, sy, 2, 2);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(5, 5);
+    tex.anisotropy = 8;
+    return tex;
+  });
+
+  const normal = getCachedTexture('pumdikot-terrace-paving-normal-v2', () => {
+    const [hc, hCtx] = makeCanvas(512, 512);
+    hCtx.fillStyle = '#888888';
+    hCtx.fillRect(0, 0, 512, 512);
+    const cols = 6;
+    const rows = 6;
+    const cw = 512 / cols;
+    const rh = 512 / rows;
+    for (let r = 0; r < rows; r++) {
+      const stag = (r % 2) * (cw * 0.5);
+      for (let col = -1; col <= cols; col++) {
+        const x = col * cw + stag;
+        const y = r * rh;
+        hCtx.fillStyle = '#dcdcdc';
+        hCtx.fillRect(x + 2.5, y + 2.5, cw - 5, rh - 5);
+      }
+    }
+    const tex = new THREE.CanvasTexture(heightCanvasToNormal(hc, 1.8));
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(5, 5);
+    tex.anisotropy = 8;
+    return tex;
+  });
+
+  return { map, normal };
+}
+
+function buildStainedWindowTexture(): THREE.CanvasTexture {
+  return getCachedTexture('pumdikot-stained-window-map-v2', () => {
+    const [c, ctx] = makeCanvas(256, 384);
+    const bg = ctx.createRadialGradient(128, 180, 12, 128, 192, 185);
+    bg.addColorStop(0.0, '#fef3c7');
+    bg.addColorStop(0.35, '#fbbf24');
+    bg.addColorStop(0.75, '#d97706');
+    bg.addColorStop(1.0, '#78350f');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, 256, 384);
+
+    // Mandala lotus geometry inside stained-glass window
+    ctx.save();
+    ctx.translate(128, 182);
+    ctx.strokeStyle = 'rgba(120, 53, 15, 0.72)';
+    ctx.lineWidth = 4;
+    for (const rad of [34, 66, 94]) {
+      ctx.beginPath();
+      ctx.arc(0, 0, rad, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    for (let p = 0; p < 12; p++) {
+      const a = (p / 12) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.ellipse(Math.cos(a) * 50, Math.sin(a) * 50, 24, 9, a, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+    // Outer lead came grid lines
+    ctx.strokeStyle = 'rgba(69, 26, 3, 0.8)';
+    ctx.lineWidth = 5;
+    ctx.strokeRect(6, 6, 244, 372);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
     return tex;
   });
 }
@@ -415,73 +755,139 @@ function buildSignboardTexture(): THREE.CanvasTexture {
 }
 
 function buildOmPedimentTexture(): THREE.CanvasTexture {
-  return getCachedTexture('pumdikot-om-pediment-map', () => {
+  return getCachedTexture('pumdikot-om-pediment-map-v2', () => {
     const [c, ctx] = makeCanvas(512, 256);
-    const grad = ctx.createLinearGradient(0, 0, 0, 256);
-    grad.addColorStop(0, '#fde68a');
-    grad.addColorStop(1, '#f3c37a');
+    const grad = ctx.createRadialGradient(256, 128, 18, 256, 128, 260);
+    grad.addColorStop(0, '#fef3c7');
+    grad.addColorStop(0.55, '#fde08e');
+    grad.addColorStop(1, '#d99b43');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 512, 256);
 
-    ctx.strokeStyle = '#15803d';
+    // Emerald & gold filigree double border
+    ctx.strokeStyle = '#14532d';
     ctx.lineWidth = 12;
-    ctx.strokeRect(10, 10, 492, 236);
+    ctx.strokeRect(8, 8, 496, 240);
+    ctx.strokeStyle = '#b45309';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(20, 20, 472, 216);
 
-    ctx.fillStyle = '#b45309';
+    // Radiant lotus sunburst rays behind Om
+    ctx.save();
+    ctx.translate(256, 128);
+    ctx.strokeStyle = 'rgba(180, 83, 9, 0.22)';
+    ctx.lineWidth = 3;
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * 44, Math.sin(a) * 44);
+      ctx.lineTo(Math.cos(a) * 102, Math.sin(a) * 102);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Flanking Damaru / Swastik-lotus accents
+    ctx.strokeStyle = '#92400e';
+    ctx.lineWidth = 3;
+    for (const cx of [86, 426]) {
+      for (let p = 0; p < 8; p++) {
+        const a = (p / 8) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.ellipse(cx + Math.cos(a) * 14, 128 + Math.sin(a) * 14, 10, 4, a, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
+    ctx.fillStyle = '#9a3412';
+    ctx.strokeStyle = '#fef08a';
+    ctx.lineWidth = 5;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = 'bold 116px Georgia, serif';
+    ctx.font = 'bold 124px Georgia, serif';
+    ctx.strokeText('ॐ', 256, 132);
     ctx.fillText('ॐ', 256, 132);
 
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 8;
     return tex;
   });
 }
 
 function buildKailashMuralTexture(): THREE.CanvasTexture {
-  return getCachedTexture('pumdikot-kailash-mural-map', () => {
+  return getCachedTexture('pumdikot-kailash-mural-map-v2', () => {
     const [c, ctx] = makeCanvas(512, 384);
     const sky = ctx.createLinearGradient(0, 0, 0, 260);
-    sky.addColorStop(0, '#1e3a8a');
-    sky.addColorStop(0.65, '#3b82f6');
-    sky.addColorStop(1, '#fed7aa');
+    sky.addColorStop(0, '#0f172a');
+    sky.addColorStop(0.45, '#1e3a8a');
+    sky.addColorStop(0.82, '#fb923c');
+    sky.addColorStop(1, '#fde68a');
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, 512, 384);
 
-    // Mount Kailash peaks
+    // Distant twilight stars
+    ctx.fillStyle = 'rgba(254, 249, 195, 0.72)';
+    for (let i = 0; i < 36; i++) {
+      const sx = 24 + hash2d(i, 1, 311) * 464;
+      const sy = 18 + hash2d(i, 2, 313) * 110;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 1.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Sacred Mount Kailash snow-capped pyramid & shadowed ridge facets
     ctx.fillStyle = '#f8fafc';
     ctx.beginPath();
-    ctx.moveTo(40, 270);
-    ctx.lineTo(155, 118);
-    ctx.lineTo(256, 56);
-    ctx.lineTo(364, 126);
-    ctx.lineTo(474, 270);
+    ctx.moveTo(32, 268);
+    ctx.lineTo(138, 128);
+    ctx.lineTo(256, 48);
+    ctx.lineTo(372, 122);
+    ctx.lineTo(480, 268);
     ctx.closePath();
     ctx.fill();
 
-    // Lake Manasarovar reflection
-    ctx.fillStyle = '#0ea5e9';
-    ctx.fillRect(0, 270, 512, 114);
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.55)';
+    ctx.beginPath();
+    ctx.moveTo(256, 48);
+    ctx.lineTo(372, 122);
+    ctx.lineTo(480, 268);
+    ctx.lineTo(276, 268);
+    ctx.closePath();
+    ctx.fill();
 
-    // Golden Crescent & Trishul silhouette in foreground
+    // Lake Manasarovar reflection with golden shimmer
+    const lake = ctx.createLinearGradient(0, 268, 0, 384);
+    lake.addColorStop(0, '#0369a1');
+    lake.addColorStop(1, '#082f49');
+    ctx.fillStyle = lake;
+    ctx.fillRect(0, 268, 512, 116);
+    ctx.fillStyle = 'rgba(253, 224, 71, 0.25)';
+    for (let r = 0; r < 10; r++) {
+      ctx.fillRect(150 + r * 6, 276 + r * 9, 212 - r * 12, 2.5);
+    }
+
+    // Golden Crescent, Om & Trishul emblem
     ctx.strokeStyle = '#fbbf24';
-    ctx.lineWidth = 8;
+    ctx.lineWidth = 7;
     ctx.beginPath();
-    ctx.moveTo(256, 330);
-    ctx.lineTo(256, 178);
+    ctx.moveTo(256, 336);
+    ctx.lineTo(256, 168);
     ctx.stroke();
     ctx.beginPath();
-    ctx.arc(256, 198, 26, 0.1 * Math.PI, 0.9 * Math.PI);
+    ctx.arc(256, 198, 28, 0.08 * Math.PI, 0.92 * Math.PI);
     ctx.stroke();
 
-    // Ornamental frame
-    ctx.strokeStyle = '#d97706';
+    // Ornamental temple frame
+    ctx.strokeStyle = '#b45309';
     ctx.lineWidth = 14;
     ctx.strokeRect(7, 7, 498, 370);
+    ctx.strokeStyle = '#fde68a';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(16, 16, 480, 352);
 
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
     return tex;
   });
 }
@@ -719,7 +1125,12 @@ export function getPumdikotMaterials(textures: ProceduralTextureSet): PumdikotPb
   const warmBrassMap = buildWarmBrassTexture();
   const pagodaRoof = buildWarmPagodaRoofTextures();
   const mosaic = buildBlueMosaicTextures();
-  const domeTex = buildRibbedDomeTexture();
+  const domeTex = buildRibbedDomeTextures();
+  const shivaSkinTex = buildShivaSculptSkinTextures();
+  const blushStuccoTex = buildBlushStuccoTextures();
+  const emeraldRoofTex = buildEmeraldRoofTileTextures();
+  const terracePavingTex = buildTerracePavingTextures();
+  const stainedWindowTex = buildStainedWindowTexture();
   const signTex = buildSignboardTexture();
   const omTex = buildOmPedimentTexture();
   const muralTex = buildKailashMuralTexture();
@@ -738,32 +1149,32 @@ export function getPumdikotMaterials(textures: ProceduralTextureSet): PumdikotPb
         polygonOffsetUnits: -1,
       }),
     ),
-    blushRotundaMat: getCachedMaterial(textures, 'pumdikot-blush-rotunda', () =>
+    blushRotundaMat: getCachedMaterial(textures, 'pumdikot-blush-rotunda-v2', () =>
       new THREE.MeshStandardMaterial({
-        normalMap: textures.sandstoneNormal,
+        map: blushStuccoTex.map,
+        normalMap: blushStuccoTex.normal,
         normalScale: new THREE.Vector2(0.32, 0.32),
-        roughnessMap: textures.sandstoneRough,
-        color: 0xf4c7b5,
-        roughness: 0.78,
+        color: 0xf6cdc0,
+        roughness: 0.74,
         metalness: 0.02,
       }),
     ),
     whitePlasterMat: getCachedMaterial(textures, 'pumdikot-white-plaster', () =>
       new THREE.MeshStandardMaterial({
         normalMap: textures.sandstoneNormal,
-        normalScale: new THREE.Vector2(0.24, 0.24),
-        color: 0xfaf5ec,
-        roughness: 0.72,
+        normalScale: new THREE.Vector2(0.18, 0.18),
+        color: 0xfaf6ee,
+        roughness: 0.66,
         metalness: 0.02,
       }),
     ),
-    ribbedDomeMat: getCachedMaterial(textures, 'pumdikot-ribbed-dome', () =>
+    ribbedDomeMat: getCachedMaterial(textures, 'pumdikot-ribbed-dome-v2', () =>
       new THREE.MeshStandardMaterial({
-        map: domeTex,
-        normalMap: textures.sandstoneNormal,
-        normalScale: new THREE.Vector2(0.35, 0.35),
+        map: domeTex.map,
+        normalMap: domeTex.normal,
+        normalScale: new THREE.Vector2(0.32, 0.32),
         color: 0xfcf9f2,
-        roughness: 0.65,
+        roughness: 0.62,
         metalness: 0.03,
       }),
     ),
@@ -776,15 +1187,16 @@ export function getPumdikotMaterials(textures: ProceduralTextureSet): PumdikotPb
         metalness: 0.08,
       }),
     ),
-    emeraldRoofMat: getCachedMaterial(textures, 'pumdikot-emerald-roof', () =>
+    emeraldRoofMat: getCachedMaterial(textures, 'pumdikot-emerald-roof-v2', () =>
       new THREE.MeshStandardMaterial({
-        normalMap: textures.sandstoneNormal,
-        normalScale: new THREE.Vector2(0.36, 0.36),
-        color: 0x34b378,
-        emissive: 0x0b3320,
-        emissiveIntensity: 0.16,
-        roughness: 0.42,
-        metalness: 0.08,
+        map: emeraldRoofTex.map,
+        normalMap: emeraldRoofTex.normal,
+        normalScale: new THREE.Vector2(0.55, 0.55),
+        color: 0x62d99d,
+        emissive: 0x0a301e,
+        emissiveIntensity: 0.12,
+        roughness: 0.34,
+        metalness: 0.12,
       }),
     ),
     crimsonGateMat: getCachedMaterial(textures, 'pumdikot-crimson-gate', () =>
@@ -888,13 +1300,15 @@ export function getPumdikotMaterials(textures: ProceduralTextureSet): PumdikotPb
         envMapIntensity: 1.28,
       }),
     ),
-    shivaBlueMat: getCachedMaterial(textures, 'pumdikot-shiva-blue', () =>
+    shivaBlueMat: getCachedMaterial(textures, 'pumdikot-shiva-blue-v2', () =>
       new THREE.MeshStandardMaterial({
-        normalMap: textures.sandstoneNormal,
-        normalScale: new THREE.Vector2(0.32, 0.32),
-        color: 0x5aa6df,
-        roughness: 0.42,
-        metalness: 0.12,
+        map: shivaSkinTex.map,
+        normalMap: shivaSkinTex.normal,
+        normalScale: new THREE.Vector2(0.18, 0.18),
+        color: 0x8cc8f5,
+        roughness: 0.36,
+        metalness: 0.14,
+        envMapIntensity: 0.95,
       }),
     ),
     shivaHairMat: getCachedMaterial(textures, 'pumdikot-shiva-hair', () =>
@@ -1112,16 +1526,34 @@ export function getPumdikotMaterials(textures: ProceduralTextureSet): PumdikotPb
         metalness: 0.08,
       }),
     ),
-    warmSandstoneTrimMat: getCachedMaterial(textures, 'pumdikot-warm-sandstone-trim', () =>
+    warmSandstoneTrimMat: getCachedMaterial(textures, 'pumdikot-warm-sandstone-trim-v2', () =>
       new THREE.MeshStandardMaterial({
-        map: textures.sandstoneMap,
-        normalMap: textures.sandstoneNormal,
+        map: textures.janaki.marbleAshlarMap,
+        normalMap: textures.janaki.marbleAshlarNormal,
+        normalScale: new THREE.Vector2(0.24, 0.24),
+        color: 0xf4efe6,
+        roughness: 0.46,
+        metalness: 0.04,
+      }),
+    ),
+    terracePavingMat: getCachedMaterial(textures, 'pumdikot-terrace-paving-v2', () =>
+      new THREE.MeshStandardMaterial({
+        map: terracePavingTex.map,
+        normalMap: terracePavingTex.normal,
         normalScale: new THREE.Vector2(0.42, 0.42),
-        color: 0xe6cfa8,
-        emissive: 0x21170b,
-        emissiveIntensity: 0.06,
-        roughness: 0.64,
-        metalness: 0.03,
+        color: 0xf7f1e6,
+        roughness: 0.62,
+        metalness: 0.04,
+      }),
+    ),
+    stainedWindowMat: getCachedMaterial(textures, 'pumdikot-stained-window-v2', () =>
+      new THREE.MeshStandardMaterial({
+        map: stainedWindowTex,
+        emissiveMap: stainedWindowTex,
+        emissive: 0xf59e0b,
+        emissiveIntensity: 0.52,
+        roughness: 0.22,
+        metalness: 0.18,
       }),
     ),
   };
