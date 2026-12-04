@@ -2236,8 +2236,8 @@ export function buildPumdikotShivakundaShrineAndCurb(
   const spoutMesh = new THREE.Mesh(spoutGeo, mats.blackBasaltMat);
   spoutMesh.position.set(0, c.pondWaterY + 0.50, 0.88);
   spoutMesh.castShadow = true;
-  const spoutTrim = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.022, 0.68), mats.silverMoonMat);
-  spoutTrim.position.set(0, c.pondWaterY + 0.59, 1.24);
+  const spoutTrim = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.020, 0.46), mats.silverMoonMat);
+  spoutTrim.position.set(0, c.pondWaterY + 0.614, 1.36);
   lingamShrine.add(spoutMesh, spoutTrim);
 
   // Sculpted Dome-Crowned Black Basalt Shiva Lingam with Silver Tripundra & Crimson Tilak

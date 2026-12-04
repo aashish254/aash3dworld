@@ -5044,14 +5044,15 @@ export class WorldEngine {
         }
         if (this.filteredOccludersScratch.length > 0) {
           this.raycaster.layers.set(0);
-          this.raycaster.near = 0.22;
+          this.raycaster.near = 0.12;
           this.raycaster.far = desiredDist;
           this.raycaster.set(lookAt, _camRayDir);
           const hits = this.raycaster.intersectObjects(this.filteredOccludersScratch, true);
           this.raycaster.near = 0;
           this.raycaster.far = Infinity;
           if (hits.length > 0) {
-            const safeDist = Math.max(0.75, hits[0].distance - 0.35);
+            const hitDist = hits[0].distance;
+            const safeDist = Math.min(Math.max(0.28, hitDist - 0.34), Math.max(0.16, hitDist - 0.16));
             camPos.copy(lookAt).addScaledVector(_camRayDir, safeDist);
           }
         }

@@ -805,6 +805,13 @@ export function buildPumdikotRotundaAndPortico(
 
   const rotundaWallGroup = new THREE.Group();
   const cuspedWindowArchGeo = createCuspedArchSpandrelGeo(1.78, 1.05, 1.38, 0.85, 0.28);
+  const winKeystoneShape = new THREE.Shape();
+  winKeystoneShape.moveTo(-0.055, 0);
+  winKeystoneShape.lineTo(0.055, 0);
+  winKeystoneShape.lineTo(0.092, 0.148);
+  winKeystoneShape.lineTo(-0.092, 0.148);
+  winKeystoneShape.closePath();
+  const winKeystoneGeo = new THREE.ExtrudeGeometry(winKeystoneShape, { depth: 0.18, bevelEnabled: false });
   const windowCorbelGeo = createCurvedBracketGeometry(0.14, 0.34, 0.28);
   const pilasterCorbelGeo = createCurvedBracketGeometry(0.22, 0.52, 0.42);
   const templeFlameGeo = createNewariFlameGeo(0.088, 0.028, 0.012);
@@ -818,7 +825,7 @@ export function buildPumdikotRotundaAndPortico(
     const behindPorticoOrStair = absA < 0.98;
     const segMidR = hiddenByStair ? c.rotundaInnerR + 0.36 : wallMidR;
     const segThick = hiddenByStair ? 0.72 : wallThick;
-    const segH = hiddenByStair && absA < 0.62 ? 5.36 - c.garbhagrihaY : wallH;
+    const segH = hiddenByStair && absA < 0.62 ? 5.36 - c.garbhagrihaY : wallH - 0.08;
     const segLen = 2 * segMidR * Math.sin(arcStep * 0.5) + 0.24;
     const odd = i % 2 === 1;
     const seg = new THREE.Mesh(
@@ -829,7 +836,6 @@ export function buildPumdikotRotundaAndPortico(
     seg.rotation.y = a;
     seg.castShadow = true;
     seg.receiveShadow = true;
-    seg.userData.nonCollidable = true;
     rotundaWallGroup.add(seg);
 
     // Molded Stepped Adhishthana Plinth Base & Upper Entablature Cornice (skip inside stair masonry so zero poke-through)
@@ -915,6 +921,7 @@ export function buildPumdikotRotundaAndPortico(
       const pBracket = new THREE.Mesh(pilasterCorbelGeo, mats.whitePlasterMat);
       pBracket.rotation.y = Math.PI * 0.5;
       pBracket.position.set(0, wallH - 0.32, 0.26);
+      pBracket.userData.nonCollidable = true;
 
       pilGroup.add(pBase, pShaft, pFlute, pNeck, pCap, pBracket);
       rotundaWallGroup.add(pilGroup);
@@ -934,6 +941,7 @@ export function buildPumdikotRotundaAndPortico(
         const corbel = new THREE.Mesh(windowCorbelGeo, mats.whitePlasterMat);
         corbel.rotation.y = Math.PI * 0.5;
         corbel.position.set(cx, -0.18, 0.16);
+        corbel.userData.nonCollidable = true;
         winBay.add(corbel);
       }
 
@@ -942,16 +950,19 @@ export function buildPumdikotRotundaAndPortico(
       backRecess.position.set(0, 1.38, -0.04);
       const glassPane = new THREE.Mesh(new THREE.PlaneGeometry(1.38, 2.34), mats.stainedWindowMat);
       glassPane.position.set(0, 1.38, 0.05);
+      glassPane.userData.nonCollidable = true;
 
-      // 3D Carved Timber Jali Latticework Mullions
+      // 3D Carved Timber Jali Latticework Mullions (offset Z depths to prevent coplanar grid crossings)
       for (const mx of [-0.34, 0, 0.34]) {
-        const vBar = new THREE.Mesh(new THREE.BoxGeometry(0.055, 2.34, 0.07), mats.carvedTimberMat);
-        vBar.position.set(mx, 1.38, 0.09);
+        const vBar = new THREE.Mesh(new THREE.BoxGeometry(0.055, 2.34, 0.072), mats.carvedTimberMat);
+        vBar.position.set(mx, 1.38, 0.098);
+        vBar.userData.nonCollidable = true;
         winBay.add(vBar);
       }
       for (const my of [0.68, 1.24, 1.8]) {
-        const hBar = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.055, 0.07), mats.carvedTimberMat);
-        hBar.position.set(0, my, 0.09);
+        const hBar = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.055, 0.060), mats.carvedTimberMat);
+        hBar.position.set(0, my, 0.095);
+        hBar.userData.nonCollidable = true;
         winBay.add(hBar);
       }
 
@@ -959,16 +970,27 @@ export function buildPumdikotRotundaAndPortico(
       for (const sx of [-0.82, 0.82]) {
         const jamb = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 2.48, 10), mats.whitePlasterMat);
         jamb.position.set(sx, 1.34, 0.14);
+        jamb.userData.nonCollidable = true;
         winBay.add(jamb);
       }
       const archSpandrel = new THREE.Mesh(cuspedWindowArchGeo, mats.whitePlasterMat);
       archSpandrel.position.set(0, 1.66, 0.12);
+      archSpandrel.userData.nonCollidable = true;
       const archHood = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.16, 0.36), mats.whitePlasterMat);
       archHood.position.set(0, 2.74, 0.14);
+      archHood.userData.nonCollidable = true;
 
-      // Projecting Keystone, Sculpted Brass Sill Diya & 8-Petal Golden Lotus Rosette (strictly below friezeBand)
-      const keystone = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.3, 0.28), mats.warmSandstoneTrimMat);
-      keystone.position.set(0, 2.54, 0.18);
+      // Carved White Marble & Gold Crown Medallion seated strictly within spandrel apex (no overhang, zero coplanar Z)
+      const keystone = new THREE.Group();
+      const keystoneWedge = new THREE.Mesh(winKeystoneGeo, mats.whitePlasterMat);
+      keystoneWedge.position.set(0, 2.502, 0.108);
+      const keystoneBoss = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 8), mats.goldMat);
+      keystoneBoss.scale.set(1, 1, 0.55);
+      keystoneBoss.position.set(0, 2.578, 0.292);
+      keystone.add(keystoneWedge, keystoneBoss);
+      keystone.traverse((o) => {
+        o.userData.nonCollidable = true;
+      });
       const sillDiya = createBrassLotusDiya(mats, templeFlameGeo, 0.96);
       sillDiya.position.set(0, 0.13, 0.268);
 
@@ -986,6 +1008,9 @@ export function buildPumdikotRotundaAndPortico(
         pet.position.set(Math.cos(pa) * 0.08, Math.sin(pa) * 0.08, 0.01);
         rosette.add(pet);
       }
+      rosette.traverse((o) => {
+        o.userData.nonCollidable = true;
+      });
 
       winBay.add(sill, backRecess, glassPane, archSpandrel, archHood, keystone, sillDiya, rosette);
       rotundaWallGroup.add(winBay);
@@ -996,15 +1021,15 @@ export function buildPumdikotRotundaAndPortico(
   const portalGroup = new THREE.Group();
   portalGroup.position.set(0, c.garbhagrihaY, c.rotundaOuterR - wallThick * 0.45);
   const doorLintel = new THREE.Mesh(
-    new THREE.BoxGeometry(5.4, 2.48, wallThick + 0.24),
+    new THREE.BoxGeometry(5.4, 2.40, wallThick + 0.24),
     mats.blushRotundaMat,
   );
-  doorLintel.position.set(0, wallH - 1.24, 0);
-  doorLintel.userData.nonCollidable = true;
+  doorLintel.position.set(0, wallH - 1.28, 0);
 
   // Carved Stone Jambs & Stepped Brass Threshold
   const threshold = new THREE.Mesh(new THREE.BoxGeometry(4.65, 0.08, 1.15), mats.polishedBrassMat);
   threshold.position.set(0, 0.04, 0.65);
+  threshold.userData.nonCollidable = true;
   for (const sx of [-2.26, 2.26]) {
     const jambPillar = new THREE.Mesh(new THREE.BoxGeometry(0.36, 3.36, 0.65), mats.carvedTimberMat);
     jambPillar.position.set(sx, 1.68, 0.65);
@@ -1013,6 +1038,7 @@ export function buildPumdikotRotundaAndPortico(
     for (const by of [0.75, 1.65, 2.55]) {
       const boss = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 6), mats.goldMat);
       boss.position.set(sx * 0.82, by, -0.35);
+      boss.userData.nonCollidable = true;
       portalGroup.add(boss);
     }
     portalGroup.add(jambPillar, doorLeaf);
@@ -1021,17 +1047,17 @@ export function buildPumdikotRotundaAndPortico(
   // Ornate Gilded Torana Tympanum seated strictly below portico soffit beams (top <= 4.10m)
   const toranaLintel = new THREE.Mesh(new THREE.BoxGeometry(5.15, 0.30, 0.56), mats.carvedTimberMat);
   toranaLintel.position.set(0, 3.34, 0.72);
+  toranaLintel.userData.nonCollidable = true;
   const toranaGeo = createCuspedArchSpandrelGeo(4.85, 0.92, 4.05, 0.68, 0.22);
   const toranaArch = new THREE.Mesh(toranaGeo, mats.goldMat);
   toranaArch.position.set(0, 2.86, 0.84);
+  toranaArch.userData.nonCollidable = true;
   const toranaCrest = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 1), mats.crimsonGateMat);
   toranaCrest.position.set(0, 3.60, 0.94);
+  toranaCrest.userData.nonCollidable = true;
   portalGroup.add(doorLintel, threshold, toranaLintel, toranaArch, toranaCrest);
   rotundaWallGroup.add(portalGroup);
 
-  rotundaWallGroup.traverse((o) => {
-    o.userData.nonCollidable = true;
-  });
   rotundaGroup.add(rotundaWallGroup);
   cameraOccluders.push(rotundaWallGroup);
 
@@ -1067,6 +1093,7 @@ export function buildPumdikotRotundaAndPortico(
     cheek.position.set(sx, c.plazaY + 0.36, 2.38);
     const urn = createTurnedKalashUrn(mats.copperMat, 0.62);
     urn.position.set(sx, c.plazaY + 0.72, 2.42);
+    urn.userData.nonCollidable = true;
     porticoGroup.add(cheek, urn);
   }
 
@@ -1121,6 +1148,9 @@ export function buildPumdikotRotundaAndPortico(
       mats.crimsonGateMat,
     );
     snakeCoil.position.set(px, 0, 1.75);
+    snakeCoil.traverse((o) => {
+      o.userData.nonCollidable = true;
+    });
 
     const garlandRing = new THREE.Mesh(
       new THREE.TorusGeometry(0.39, 0.08, 10, 20),
@@ -1128,6 +1158,7 @@ export function buildPumdikotRotundaAndPortico(
     );
     garlandRing.rotation.x = Math.PI * 0.5;
     garlandRing.position.set(px, c.garbhagrihaY + 3.56, 1.75);
+    garlandRing.userData.nonCollidable = true;
 
     // 4-Way Carved Dark-Teak Tudal Strut Brackets bracing soffit beams
     for (const [bx, bz, ry] of [
@@ -1144,6 +1175,7 @@ export function buildPumdikotRotundaAndPortico(
     }
 
     porticoGroup.add(colBase, colShaft, abacusCap, snakeCoil, garlandRing);
+    cameraOccluders.push(colBase, colShaft);
   }
 
   // Pitched Emerald-Green Tiled Portico Roof tucked strictly below South Balcony (max Z = -6.42 < balconyMaxZ -6.72, ridge Y = 5.72 < 6.25)
@@ -1155,7 +1187,7 @@ export function buildPumdikotRotundaAndPortico(
     mats.emeraldRoofMat,
   );
   eaveBand.position.set(0, eaveY, porticoRoofCenterZ);
-  eaveBand.userData.nonCollidable = true;
+  cameraOccluders.push(eaveBand);
   const eaveGoldTrim = new THREE.Mesh(
     new THREE.BoxGeometry(10.46, 0.11, porticoRoofDepth + 0.14),
     mats.goldMat,
@@ -1176,7 +1208,7 @@ export function buildPumdikotRotundaAndPortico(
     slope.position.set(sx * (halfSpan * 0.5), eaveY + 0.08 + roofRise * 0.5, porticoRoofCenterZ);
     slope.rotation.z = -sx * slopeAng;
     slope.castShadow = true;
-    slope.userData.nonCollidable = true;
+    cameraOccluders.push(slope);
     porticoGroup.add(slope);
 
     // Golden Gable Bargeboard & Hanging Kinkini Corner Bells
@@ -1215,7 +1247,7 @@ export function buildPumdikotRotundaAndPortico(
     mats.carvedTimberMat,
   );
   porticoSoffit.position.set(0, eaveY - 0.20, porticoRoofCenterZ);
-  porticoSoffit.userData.nonCollidable = true;
+  cameraOccluders.push(porticoSoffit);
   for (const rx of [-3.4, -1.7, 0, 1.7, 3.4]) {
     const beam = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, porticoRoofDepth - 0.20), mats.carvedTimberMat);
     beam.position.set(rx, eaveY - 0.27, porticoRoofCenterZ);
@@ -1261,6 +1293,9 @@ export function buildPumdikotRotundaAndPortico(
       strut.position.set(Math.cos(sa) * 0.115, -0.39, Math.sin(sa) * 0.115);
       lantern.add(strut);
     }
+    lantern.traverse((o) => {
+      o.userData.nonCollidable = true;
+    });
     porticoGroup.add(lantern);
   }
 
@@ -1273,7 +1308,7 @@ export function buildPumdikotRotundaAndPortico(
   const pedimentGeo = new THREE.ExtrudeGeometry(pedimentShape, { depth: 0.42, bevelEnabled: false });
   const pedimentMesh = new THREE.Mesh(pedimentGeo, mats.emeraldRoofMat);
   pedimentMesh.position.set(0, eaveY + 0.10, porticoRoofCenterZ + porticoRoofDepth * 0.5 - 0.28);
-  pedimentMesh.userData.nonCollidable = true;
+  cameraOccluders.push(pedimentMesh);
 
   const gableCornice = new THREE.Mesh(new THREE.BoxGeometry(9.86, 0.12, 0.22), mats.goldMat);
   gableCornice.position.set(0, eaveY + 0.08, porticoRoofCenterZ + porticoRoofDepth * 0.5 + 0.12);
@@ -1301,9 +1336,6 @@ export function buildPumdikotRotundaAndPortico(
     omPanel,
     gablePeakCrest,
   );
-  porticoGroup.traverse((o) => {
-    o.userData.nonCollidable = true;
-  });
   rotundaGroup.add(porticoGroup);
 
   const porticoHitTarget = new THREE.Mesh(
@@ -1659,8 +1691,14 @@ export function buildPumdikotInnerSanctum(
   return { sanctumGroup, innerLingamHitTarget, triggerInnerOffering };
 }
 
-function applyBoxPlanarUvs(geo: THREE.BufferGeometry, scale = 0.35): void {
-  geo.computeVertexNormals();
+function applyBoxPlanarUvs(
+  geo: THREE.BufferGeometry,
+  scale = 0.35,
+  recomputeNormals = true,
+): void {
+  if (recomputeNormals || !geo.attributes.normal) {
+    geo.computeVertexNormals();
+  }
   const pos = geo.attributes.position;
   const norm = geo.attributes.normal;
   const uv = geo.attributes.uv;
@@ -1872,7 +1910,7 @@ export function buildPumdikotStairsAndTerrace(
       const sy = THREE.MathUtils.lerp(c.plazaY, c.stairMidY, t1);
       const sz = THREE.MathUtils.lerp(c.stairLowerStartZ, c.stairLowerEndZ, (t0 + t1) * 0.5);
 
-      const riserH = sy - c.plazaY;
+      const riserH = sy - c.plazaY - 0.028;
       const step = new THREE.Mesh(
         new THREE.BoxGeometry(3.74, riserH, stepDepth + 0.03),
         mats.whitePlasterMat,
@@ -1893,10 +1931,10 @@ export function buildPumdikotStairsAndTerrace(
 
       // Brushed Brass Anti-Slip Front Tread Nosing Strip
       const brassInlay = new THREE.Mesh(
-        new THREE.BoxGeometry(3.64, 0.016, 0.032),
+        new THREE.BoxGeometry(3.64, 0.012, 0.032),
         mats.polishedBrassMat,
       );
-      brassInlay.position.set(sx * 16.2, sy + 0.004, sz + stepDepth * 0.5 + 0.025);
+      brassInlay.position.set(sx * 16.2, sy + 0.011, sz + stepDepth * 0.5 + 0.025);
       brassInlay.userData.nonCollidable = true;
 
       // Central Dark Granite & Gold-Piped Temple Carpet Runner Inlay
@@ -1904,7 +1942,7 @@ export function buildPumdikotStairsAndTerrace(
         new THREE.BoxGeometry(1.52, 0.014, stepDepth + 0.06),
         mats.blackBasaltMat,
       );
-      runner.position.set(sx * 16.2, sy + 0.008, sz + 0.03);
+      runner.position.set(sx * 16.2, sy + 0.012, sz + 0.03);
       runner.receiveShadow = true;
       runner.userData.nonCollidable = true;
       for (const rx of [-0.79, 0.79]) {
@@ -1912,7 +1950,7 @@ export function buildPumdikotStairsAndTerrace(
           new THREE.BoxGeometry(0.045, 0.018, stepDepth + 0.06),
           mats.burnishedGoldMat,
         );
-        pipe.position.set(sx * 16.2 + rx, sy + 0.009, sz + 0.03);
+        pipe.position.set(sx * 16.2 + rx, sy + 0.014, sz + 0.03);
         pipe.userData.nonCollidable = true;
         stairsAndTerrace.add(pipe);
       }
@@ -1987,7 +2025,7 @@ export function buildPumdikotStairsAndTerrace(
       cheekWall.position.x = sideX;
       cheekWall.castShadow = true;
       cheekWall.receiveShadow = true;
-      cheekWall.userData.nonCollidable = true;
+      cameraOccluders.push(cheekWall);
 
       const cheekPlinth = new THREE.Mesh(lowerPlinthGeo, mats.dressedGraniteMat);
       cheekPlinth.position.x = sideX;
@@ -2043,20 +2081,20 @@ export function buildPumdikotStairsAndTerrace(
     midLanding.position.set(sx * 16.2, c.plazaY + 0.58 + midBodyH * 0.5, -8.8);
     midLanding.castShadow = true;
     midLanding.receiveShadow = true;
-    midLanding.userData.nonCollidable = true;
+    cameraOccluders.push(midLanding);
 
     const midCornice = new THREE.Mesh(
-      createUvScaledBox(4.32, 0.24, 4.32, 0.35),
+      createUvScaledBox(4.32, 0.18, 4.32, 0.35),
       mats.whitePlasterMat,
     );
-    midCornice.position.set(sx * 16.2, c.stairMidY - 0.12, -8.8);
+    midCornice.position.set(sx * 16.2, c.stairMidY - 0.15, -8.8);
     midCornice.userData.nonCollidable = true;
 
     const midTopSlab = new THREE.Mesh(
       createUvScaledBox(4.14, 0.08, 4.14, 0.35),
       mats.terracePavingMat,
     );
-    midTopSlab.position.set(sx * 16.2, c.stairMidY - 0.036, -8.8);
+    midTopSlab.position.set(sx * 16.2, c.stairMidY - 0.04, -8.8);
     midTopSlab.receiveShadow = true;
     midTopSlab.userData.nonCollidable = true;
 
@@ -2065,7 +2103,7 @@ export function buildPumdikotStairsAndTerrace(
       new THREE.CylinderGeometry(1.18, 1.18, 0.012, 24),
       mats.dressedGraniteMat,
     );
-    midInlayOuter.position.set(sx * 16.2, c.stairMidY + 0.004, -8.8);
+    midInlayOuter.position.set(sx * 16.2, c.stairMidY + 0.006, -8.8);
     midInlayOuter.receiveShadow = true;
     midInlayOuter.userData.nonCollidable = true;
     const midInlayRing = new THREE.Mesh(
@@ -2073,7 +2111,7 @@ export function buildPumdikotStairsAndTerrace(
       mats.polishedBrassMat,
     );
     midInlayRing.rotation.x = -Math.PI * 0.5;
-    midInlayRing.position.set(sx * 16.2, c.stairMidY + 0.012, -8.8);
+    midInlayRing.position.set(sx * 16.2, c.stairMidY + 0.018, -8.8);
     midInlayRing.userData.nonCollidable = true;
 
     stairsAndTerrace.add(midPlinth, midDado, midLanding, midCornice, midTopSlab, midInlayOuter, midInlayRing);
@@ -2167,11 +2205,12 @@ export function buildPumdikotStairsAndTerrace(
       const ux = THREE.MathUtils.lerp(c.stairLowerInnerX, c.stairUpperInnerX, t);
       const uy = THREE.MathUtils.lerp(c.stairMidY, c.upperTerraceY, (s + 1) / upperSteps);
 
+      const isTopUpperStep = s === upperSteps - 1;
       const step = new THREE.Mesh(
-        new THREE.BoxGeometry(upperStepW + 0.04, 0.42, upperClearZ - 0.14),
+        new THREE.BoxGeometry(upperStepW + 0.04, isTopUpperStep ? 0.41 : 0.42, upperClearZ - 0.14),
         mats.whitePlasterMat,
       );
-      const stepTopOffset = s === upperSteps - 1 ? 0.214 : 0.21;
+      const stepTopOffset = isTopUpperStep ? 0.24 : 0.21;
       step.position.set(sx * ux, uy - stepTopOffset, upperCenterZ);
       step.castShadow = true;
       step.receiveShadow = true;
@@ -2186,17 +2225,17 @@ export function buildPumdikotStairsAndTerrace(
       nosing.userData.nonCollidable = true;
 
       const brassInlay = new THREE.Mesh(
-        new THREE.BoxGeometry(0.03, 0.016, upperClearZ - 0.24),
+        new THREE.BoxGeometry(0.03, 0.012, upperClearZ - 0.24),
         mats.polishedBrassMat,
       );
-      brassInlay.position.set(sx * (ux + upperStepW * 0.5 + 0.015), uy + 0.004, upperCenterZ);
+      brassInlay.position.set(sx * (ux + upperStepW * 0.5 + 0.015), uy + 0.010, upperCenterZ);
       brassInlay.userData.nonCollidable = true;
 
       const runner = new THREE.Mesh(
         new THREE.BoxGeometry(upperStepW + 0.06, 0.014, 1.18),
         mats.blackBasaltMat,
       );
-      runner.position.set(sx * ux, uy + 0.008, upperCenterZ);
+      runner.position.set(sx * ux, uy + 0.011, upperCenterZ);
       runner.receiveShadow = true;
       runner.userData.nonCollidable = true;
       for (const rz of [upperCenterZ + 0.62, upperCenterZ - 0.62]) {
@@ -2204,7 +2243,7 @@ export function buildPumdikotStairsAndTerrace(
           new THREE.BoxGeometry(upperStepW + 0.06, 0.018, 0.042),
           mats.burnishedGoldMat,
         );
-        pipe.position.set(sx * ux, uy + 0.009, rz);
+        pipe.position.set(sx * ux, uy + 0.013, rz);
         pipe.userData.nonCollidable = true;
         stairsAndTerrace.add(pipe);
       }
@@ -2249,7 +2288,7 @@ export function buildPumdikotStairsAndTerrace(
     upperSouthWall.position.z = -6.84;
     upperSouthWall.castShadow = true;
     upperSouthWall.receiveShadow = true;
-    upperSouthWall.userData.nonCollidable = true;
+    cameraOccluders.push(upperSouthWall);
 
     const upperSouthPlinth = new THREE.Mesh(
       createUvScaledBox(c.stairLowerInnerX - c.stairUpperInnerX + 0.16, 0.46, 0.42, 0.35),
@@ -2283,7 +2322,7 @@ export function buildPumdikotStairsAndTerrace(
     upperNorthWall.position.z = upperNorthWallZ;
     upperNorthWall.castShadow = true;
     upperNorthWall.receiveShadow = true;
-    upperNorthWall.userData.nonCollidable = true;
+    cameraOccluders.push(upperNorthWall);
 
     const upperNorthPlinth = new THREE.Mesh(
       createUvScaledBox(c.stairLowerInnerX - c.stairUpperInnerX + 0.16, 0.46, 0.42, 0.35),
@@ -2503,18 +2542,17 @@ export function buildPumdikotStairsAndTerrace(
   upperDeck.position.set(0, c.upperTerraceY - 0.42, c.rotundaCenterLocalZ);
   upperDeck.castShadow = true;
   upperDeck.receiveShadow = true;
-  upperDeck.userData.nonCollidable = true;
   cameraOccluders.push(upperDeck);
 
   // Concentric Upper Parikrama Sacred Walkway Track, Brass Track Bands & Radial Mandala Rays (stepped Y to eliminate Z-fighting)
   const parikramaThetaStart = -Math.PI * 0.5 + cutAngle + 0.02;
   const parikramaThetaLen = Math.PI * 2 - cutAngle * 2 - 0.04;
   for (const [rIn, rOut, yOff, ringMat] of [
-    [10.42, 10.82, 0.005, mats.dressedGraniteMat],
-    [10.82, 10.89, 0.011, mats.burnishedGoldMat],
-    [11.35, 11.42, 0.011, mats.burnishedGoldMat],
-    [11.42, 12.56, 0.007, mats.dachiAppaBrickMat],
-    [12.56, 12.63, 0.011, mats.burnishedGoldMat],
+    [10.42, 10.82, 0.010, mats.dressedGraniteMat],
+    [10.82, 10.89, 0.015, mats.burnishedGoldMat],
+    [11.35, 11.42, 0.015, mats.burnishedGoldMat],
+    [11.42, 12.56, 0.010, mats.dachiAppaBrickMat],
+    [12.56, 12.63, 0.015, mats.burnishedGoldMat],
   ] as Array<[number, number, number, THREE.Material]>) {
     const rMesh = new THREE.Mesh(
       new THREE.RingGeometry(rIn, rOut, 56, 1, parikramaThetaStart, parikramaThetaLen),
@@ -2534,7 +2572,7 @@ export function buildPumdikotStairsAndTerrace(
     const ray = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.006, 1.24), mats.polishedBrassMat);
     ray.position.set(
       Math.sin(ang) * 11.99,
-      c.upperTerraceY + 0.015,
+      c.upperTerraceY + 0.021,
       c.rotundaCenterLocalZ + Math.cos(ang) * 11.99,
     );
     ray.rotation.y = ang;
@@ -2558,27 +2596,28 @@ export function buildPumdikotStairsAndTerrace(
   outerLingamShelf.userData.nonCollidable = true;
 
   const shelfTrim = new THREE.Mesh(
-    new THREE.RingGeometry(13.38, 13.45, 56, 1, sTheta0, sTheta1 - sTheta0),
+    new THREE.RingGeometry(13.37, 13.45, 56, 1, sTheta0, sTheta1 - sTheta0),
     mats.burnishedGoldMat,
   );
   shelfTrim.rotation.x = -Math.PI * 0.5;
-  shelfTrim.position.set(0, c.upperTerraceY + 0.058, c.rotundaCenterLocalZ);
+  shelfTrim.position.set(0, c.upperTerraceY + 0.065, c.rotundaCenterLocalZ);
   shelfTrim.userData.nonCollidable = true;
 
   const frontLingamShelf = new THREE.Mesh(new THREE.BoxGeometry(7.9, 0.055, 0.68), mats.dressedGraniteMat);
   frontLingamShelf.position.set(0, c.upperTerraceY + 0.027, -7.14);
   frontLingamShelf.receiveShadow = true;
   frontLingamShelf.userData.nonCollidable = true;
-  const frontShelfTrim = new THREE.Mesh(new THREE.BoxGeometry(7.94, 0.018, 0.06), mats.burnishedGoldMat);
-  frontShelfTrim.position.set(0, c.upperTerraceY + 0.056, -7.47);
+  const frontShelfTrim = new THREE.Mesh(new THREE.BoxGeometry(7.94, 0.014, 0.06), mats.burnishedGoldMat);
+  frontShelfTrim.position.set(0, c.upperTerraceY + 0.042, -7.495);
   frontShelfTrim.userData.nonCollidable = true;
 
   // Front Viewing Balcony Sacred Padma Mandala Medallion + Twin Ornamental Corner Kalash Urns
   for (const [mRIn, mROut, mY, mMat] of [
-    [0.0, 1.15, 0.008, mats.dressedGraniteMat],
-    [1.08, 1.18, 0.012, mats.burnishedGoldMat],
-    [0.52, 0.88, 0.012, mats.dachiAppaBrickMat],
-    [0.44, 0.52, 0.014, mats.polishedBrassMat],
+    [0.0, 0.438, 0.014, mats.dressedGraniteMat],
+    [0.44, 0.518, 0.016, mats.polishedBrassMat],
+    [0.52, 0.878, 0.014, mats.dachiAppaBrickMat],
+    [0.88, 1.078, 0.014, mats.dressedGraniteMat],
+    [1.08, 1.18, 0.016, mats.burnishedGoldMat],
   ] as Array<[number, number, number, THREE.Material]>) {
     const disc = new THREE.Mesh(new THREE.RingGeometry(mRIn, mROut, 32), mMat);
     disc.rotation.x = -Math.PI * 0.5;
@@ -2621,22 +2660,22 @@ export function buildPumdikotStairsAndTerrace(
   outerFascia.position.set(0, c.upperTerraceY - 0.22, c.rotundaCenterLocalZ);
   outerFascia.userData.nonCollidable = true;
 
-  // Front Balcony Carved White Cornice Beam & Stairwell North Rim Fascia (tucked behind portico roof)
+  // Front Balcony Carved White Cornice Beam & Stairwell North Rim Fascia (overlapping 2cm past upperDeck top/bottom to avoid coplanar Y)
   const frontBalconyFascia = new THREE.Mesh(
-    new THREE.BoxGeometry(c.balconyHalfX * 2 + 0.22, 0.42, 0.22),
+    new THREE.BoxGeometry(c.balconyHalfX * 2 + 0.22, 0.46, 0.22),
     mats.whitePlasterMat,
   );
-  frontBalconyFascia.position.set(0, c.upperTerraceY - 0.2, c.balconyMaxZ - 0.06);
+  frontBalconyFascia.position.set(0, c.upperTerraceY - 0.21, c.balconyMaxZ - 0.06);
   frontBalconyFascia.userData.nonCollidable = true;
   stairsAndTerrace.add(frontBalconyFascia);
 
   const balconyCorbelGeo = createCurvedBracketGeometry(0.18, 0.44, 0.36);
   for (const sx of [-1, 1]) {
     const wellNorthFascia = new THREE.Mesh(
-      new THREE.BoxGeometry(rxRim - c.balconyHalfX + 0.1, 0.44, 0.24),
+      new THREE.BoxGeometry(rxRim - c.balconyHalfX + 0.1, 0.46, 0.24),
       mats.whitePlasterMat,
     );
-    wellNorthFascia.position.set(sx * ((rxRim + c.balconyHalfX) * 0.5), c.upperTerraceY - 0.2, c.stairUpperMinZ - 0.04);
+    wellNorthFascia.position.set(sx * ((rxRim + c.balconyHalfX) * 0.5), c.upperTerraceY - 0.21, c.stairUpperMinZ - 0.04);
     wellNorthFascia.userData.nonCollidable = true;
 
     const bCorbel = new THREE.Mesh(balconyCorbelGeo, mats.whitePlasterMat);
@@ -2757,95 +2796,111 @@ export function buildPumdikotStairsAndTerrace(
   pedPetalBase.dispose();
   const miniPedGeo = mergeGeometries(pedParts, false)!;
   pedParts.forEach((g) => g.dispose());
-  applyBoxPlanarUvs(miniPedGeo, 0.85);
+  applyBoxPlanarUvs(miniPedGeo, 0.85, false);
 
   // B) Dressed-Granite Octagonal Plinth Base, Waist Shadow Fillet & Yoni Bearing Pad
-  const graniteBase = prepDiyaGeo(new THREE.CylinderGeometry(0.285, 0.305, 0.050, 8));
+  const graniteBase = prepDiyaGeo(new THREE.CylinderGeometry(0.285, 0.305, 0.048, 8));
   graniteBase.rotateY(Math.PI / 8);
-  graniteBase.translate(0, 0.025, 0);
+  graniteBase.translate(0, 0.024, 0);
 
   const graniteWaist = prepDiyaGeo(new THREE.TorusGeometry(0.180, 0.011, 8, 28));
   graniteWaist.rotateX(Math.PI * 0.5);
   graniteWaist.translate(0, 0.178, 0);
 
-  const granitePad = prepDiyaGeo(new THREE.CylinderGeometry(0.244, 0.260, 0.020, 32));
-  granitePad.translate(0, 0.380, 0);
+  const granitePad = prepDiyaGeo(new THREE.CylinderGeometry(0.242, 0.264, 0.022, 32));
+  granitePad.translate(0, 0.391, 0);
 
   const miniPedGraniteGeo = mergeGeometries([graniteBase, graniteWaist, granitePad], false)!;
   graniteBase.dispose();
   graniteWaist.dispose();
   granitePad.dispose();
-  applyBoxPlanarUvs(miniPedGraniteGeo, 1.4);
+  applyBoxPlanarUvs(miniPedGraniteGeo, 1.4, false);
 
-  // C) Carved Black-Basalt Yoni Peetha / Jaladhari: 16-Petal Vishva-Padma + Turned Basin + Open U-Channel Gomukha Spout
-  const yoniSpline = new THREE.SplineCurve([
-    new THREE.Vector2(0.001, 0.388),
-    new THREE.Vector2(0.224, 0.388),
-    new THREE.Vector2(0.234, 0.408),
-    new THREE.Vector2(0.194, 0.434),
-    new THREE.Vector2(0.238, 0.468),
-    new THREE.Vector2(0.246, 0.494),
-    new THREE.Vector2(0.236, 0.516),
-    new THREE.Vector2(0.210, 0.516),
-    new THREE.Vector2(0.196, 0.482),
-    new THREE.Vector2(0.122, 0.478),
-    new THREE.Vector2(0.114, 0.492),
-    new THREE.Vector2(0.001, 0.492),
+  // C) Carved Black-Basalt Yoni Peetha / Jaladhari: 16-Petal Vishva-Padma + Turned Basin + Notched Rim + Open U-Channel Gomukha Spout
+  const yoniLowerSpline = new THREE.SplineCurve([
+    new THREE.Vector2(0.001, 0.402),
+    new THREE.Vector2(0.228, 0.402),
+    new THREE.Vector2(0.236, 0.422),
+    new THREE.Vector2(0.200, 0.448),
+    new THREE.Vector2(0.232, 0.472),
+    new THREE.Vector2(0.194, 0.476),
+    new THREE.Vector2(0.122, 0.476),
+    new THREE.Vector2(0.110, 0.486),
+    new THREE.Vector2(0.001, 0.486),
   ]);
-  const yoniTurnedRaw = new THREE.LatheGeometry(
-    yoniSpline.getPoints(28).map((p) => new THREE.Vector2(Math.max(0.001, p.x), p.y)),
+  const yoniLowerRaw = new THREE.LatheGeometry(
+    yoniLowerSpline.getPoints(22).map((p) => new THREE.Vector2(Math.max(0.001, p.x), p.y)),
     32,
   );
-  weldLatheSeamNormals(yoniTurnedRaw, 32);
-  const yoniParts: THREE.BufferGeometry[] = [prepDiyaGeo(yoniTurnedRaw)];
-  yoniTurnedRaw.dispose();
+  weldLatheSeamNormals(yoniLowerRaw, 32);
 
-  const yoniPetalBase = createDiyaCuppedPetalGeo(0.062, 0.092, 0.013);
-  for (let i = 0; i < 16; i++) {
+  // Upper rim wall notched cleanly around +Z (phi = 0) so the spout channel opens unobstructed
+  const yoniUpperSpline = new THREE.SplineCurve([
+    new THREE.Vector2(0.194, 0.470),
+    new THREE.Vector2(0.228, 0.470),
+    new THREE.Vector2(0.248, 0.494),
+    new THREE.Vector2(0.238, 0.518),
+    new THREE.Vector2(0.208, 0.518),
+    new THREE.Vector2(0.194, 0.484),
+    new THREE.Vector2(0.194, 0.470),
+  ]);
+  const yoniUpperRaw = new THREE.LatheGeometry(
+    yoniUpperSpline.getPoints(16).map((p) => new THREE.Vector2(Math.max(0.001, p.x), p.y)),
+    30,
+    0.20,
+    Math.PI * 2 - 0.40,
+  );
+
+  const yoniParts: THREE.BufferGeometry[] = [prepDiyaGeo(yoniLowerRaw), prepDiyaGeo(yoniUpperRaw)];
+  yoniLowerRaw.dispose();
+  yoniUpperRaw.dispose();
+
+  const yoniPetalBase = createDiyaCuppedPetalGeo(0.052, 0.086, 0.012);
+  for (let i = 1; i < 16; i++) {
     const a = (i / 16) * Math.PI * 2;
     const p = yoniPetalBase.clone();
-    p.rotateX(0.94);
+    p.rotateX(0.84);
     p.rotateY(a);
-    p.translate(Math.sin(a) * 0.198, 0.394, Math.cos(a) * 0.198);
+    p.translate(Math.sin(a) * 0.214, 0.416, Math.cos(a) * 0.214);
     yoniParts.push(p);
   }
   yoniPetalBase.dispose();
 
-  // Contoured U-channel Pranala / Gomukha water spout extending +Z
+  // Contoured U-channel Pranala / Gomukha water spout extending +Z (bevel 0.005 shifts floor to 0.477, walls to ±0.033)
   const spoutShape = new THREE.Shape();
-  spoutShape.moveTo(-0.078, 0.456);
-  spoutShape.lineTo(0.078, 0.456);
-  spoutShape.lineTo(0.068, 0.514);
-  spoutShape.lineTo(0.038, 0.514);
-  spoutShape.lineTo(0.032, 0.480);
-  spoutShape.lineTo(-0.032, 0.480);
-  spoutShape.lineTo(-0.038, 0.514);
-  spoutShape.lineTo(-0.068, 0.514);
+  spoutShape.moveTo(-0.076, 0.452);
+  spoutShape.lineTo(0.076, 0.452);
+  spoutShape.lineTo(0.068, 0.513);
+  spoutShape.lineTo(0.042, 0.513);
+  spoutShape.lineTo(0.038, 0.472);
+  spoutShape.lineTo(-0.038, 0.472);
+  spoutShape.lineTo(-0.042, 0.513);
+  spoutShape.lineTo(-0.068, 0.513);
   spoutShape.closePath();
   const spoutRaw = new THREE.ExtrudeGeometry(spoutShape, {
     depth: 0.170,
     bevelEnabled: true,
-    bevelThickness: 0.006,
-    bevelSize: 0.006,
+    bevelThickness: 0.005,
+    bevelSize: 0.005,
     bevelSegments: 2,
   });
-  spoutRaw.translate(0, 0, 0.185);
+  spoutRaw.translate(0, 0, 0.180);
   yoniParts.push(prepDiyaGeo(spoutRaw));
   spoutRaw.dispose();
 
-  // Smooth curved under-spout basalt corbel bracket (eliminates overhanging box cutout)
+  // Smooth curved under-spout basalt corbel bracket seated cleanly above granitePad (y >= 0.403)
   const corbelShape = new THREE.Shape();
-  corbelShape.moveTo(0.188, 0.392);
-  corbelShape.lineTo(0.214, 0.392);
-  corbelShape.quadraticCurveTo(0.280, 0.418, 0.352, 0.456);
-  corbelShape.lineTo(0.352, 0.464);
-  corbelShape.lineTo(0.188, 0.464);
+  corbelShape.moveTo(0.188, 0.408);
+  corbelShape.lineTo(0.214, 0.408);
+  corbelShape.quadraticCurveTo(0.280, 0.426, 0.350, 0.452);
+  corbelShape.lineTo(0.350, 0.458);
+  corbelShape.lineTo(0.188, 0.458);
   corbelShape.closePath();
   const spoutCorbelRaw = new THREE.ExtrudeGeometry(corbelShape, {
     depth: 0.098,
     bevelEnabled: true,
-    bevelThickness: 0.006,
-    bevelSize: 0.006,
+    bevelThickness: 0.005,
+    bevelSize: 0.005,
     bevelSegments: 2,
   });
   spoutCorbelRaw.translate(0, 0, -0.049);
@@ -2856,19 +2911,19 @@ export function buildPumdikotStairsAndTerrace(
   // Beaded basalt side rims + Makara lip finials along Pranala spout
   for (const sgn of [-1, 1]) {
     const rimCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(sgn * 0.056, 0.514, 0.212),
-      new THREE.Vector3(sgn * 0.054, 0.514, 0.285),
-      new THREE.Vector3(sgn * 0.050, 0.511, 0.353),
+      new THREE.Vector3(sgn * 0.056, 0.518, 0.208),
+      new THREE.Vector3(sgn * 0.054, 0.518, 0.280),
+      new THREE.Vector3(sgn * 0.050, 0.515, 0.348),
     ]);
-    yoniParts.push(prepDiyaGeo(new THREE.TubeGeometry(rimCurve, 10, 0.008, 6, false)));
-    const lipBead = prepDiyaGeo(new THREE.SphereGeometry(0.011, 8, 6));
-    lipBead.translate(sgn * 0.050, 0.511, 0.355);
+    yoniParts.push(prepDiyaGeo(new THREE.TubeGeometry(rimCurve, 10, 0.0075, 6, false)));
+    const lipBead = prepDiyaGeo(new THREE.SphereGeometry(0.0105, 8, 6));
+    lipBead.translate(sgn * 0.050, 0.515, 0.350);
     yoniParts.push(lipBead);
   }
 
   const miniYoniGeo = mergeGeometries(yoniParts, false)!;
   yoniParts.forEach((g) => g.dispose());
-  applyBoxPlanarUvs(miniYoniGeo, 2.2);
+  applyBoxPlanarUvs(miniYoniGeo, 2.2, false);
 
   // D) Smooth Hemispherical-Domed Black Basalt / Shaligram Shiva Lingam (y = 0.478..0.776)
   const lingamSpline = new THREE.SplineCurve([
@@ -2908,15 +2963,15 @@ export function buildPumdikotStairsAndTerrace(
 
   // E) Burnished Brass Collar, Pedestal Gold Rim Fillet, Yoni Lip Trim & Spout Inlay
   const brassShrineParts: THREE.BufferGeometry[] = [];
-  const pedGoldFillet = prepDiyaGeo(new THREE.TorusGeometry(0.244, 0.0065, 8, 32));
+  const pedGoldFillet = prepDiyaGeo(new THREE.TorusGeometry(0.265, 0.006, 8, 32));
   pedGoldFillet.rotateX(Math.PI * 0.5);
-  pedGoldFillet.translate(0, 0.386, 0);
+  pedGoldFillet.translate(0, 0.384, 0);
   brassShrineParts.push(pedGoldFillet);
 
-  const yoniRimGold = prepDiyaGeo(new THREE.TorusGeometry(0.236, 0.0055, 8, 30, Math.PI * 1.72));
+  const yoniRimGold = prepDiyaGeo(new THREE.TorusGeometry(0.223, 0.0055, 8, 32, Math.PI * 2 - 0.42));
   yoniRimGold.rotateX(Math.PI * 0.5);
-  yoniRimGold.rotateY(Math.PI * 1.36);
-  yoniRimGold.translate(0, 0.517, 0);
+  yoniRimGold.rotateY(Math.PI * 1.5 - 0.21);
+  yoniRimGold.translate(0, 0.522, 0);
   brassShrineParts.push(yoniRimGold);
 
   const lingamCollar = prepDiyaGeo(new THREE.TorusGeometry(0.106, 0.0095, 10, 32));
@@ -2933,8 +2988,8 @@ export function buildPumdikotStairsAndTerrace(
   }
   collarStudBase.dispose();
 
-  const spoutInlay = prepDiyaGeo(new THREE.BoxGeometry(0.036, 0.006, 0.145));
-  spoutInlay.translate(0, 0.481, 0.275);
+  const spoutInlay = prepDiyaGeo(new THREE.BoxGeometry(0.028, 0.008, 0.145));
+  spoutInlay.translate(0, 0.479, 0.268);
   brassShrineParts.push(spoutInlay);
 
   const miniLingamBrassGeo = mergeGeometries(brassShrineParts, false)!;
@@ -2956,15 +3011,31 @@ export function buildPumdikotStairsAndTerrace(
   miniTilakGeo.scale(0.85, 1.45, 0.45);
   miniTilakGeo.translate(0, 0.642, -0.0925);
 
-  // G) Glistening Sacred Abhisheka Water Sheen inside Carved Yoni Basin & Pranala Channel
-  const yoniWaterRing = prepDiyaGeo(new THREE.RingGeometry(0.114, 0.194, 28));
-  yoniWaterRing.rotateX(-Math.PI * 0.5);
-  yoniWaterRing.translate(0, 0.484, 0);
-  const spoutWater = prepDiyaGeo(new THREE.BoxGeometry(0.052, 0.004, 0.165));
-  spoutWater.translate(0, 0.484, 0.268);
-  const miniYoniWaterGeo = mergeGeometries([yoniWaterRing, spoutWater], false)!;
-  yoniWaterRing.dispose();
-  spoutWater.dispose();
+  // G) Glistening Sacred Abhisheka Water Sheen inside Carved Yoni Basin & Pranala Channel (single seamless ShapeGeometry)
+  const waterSpoutAng = Math.asin(0.026 / 0.194);
+  const waterSpoutStartZ = Math.sqrt(0.194 * 0.194 - 0.026 * 0.026);
+  const waterShape = new THREE.Shape();
+  waterShape.moveTo(0.026, -waterSpoutStartZ);
+  waterShape.absarc(
+    0,
+    0,
+    0.194,
+    -Math.PI * 0.5 + waterSpoutAng,
+    Math.PI * 1.5 - waterSpoutAng,
+    false,
+  );
+  waterShape.lineTo(-0.026, -0.348);
+  waterShape.lineTo(0.026, -0.348);
+  waterShape.closePath();
+  const waterHole = new THREE.Path();
+  waterHole.absarc(0, 0, 0.110, 0, Math.PI * 2, true);
+  waterShape.holes.push(waterHole);
+
+  const miniYoniWaterRaw = new THREE.ShapeGeometry(waterShape, 28);
+  miniYoniWaterRaw.rotateX(-Math.PI * 0.5);
+  miniYoniWaterRaw.translate(0, 0.492, 0);
+  const miniYoniWaterGeo = prepDiyaGeo(miniYoniWaterRaw);
+  miniYoniWaterRaw.dispose();
 
   const waterSheenMat = getCachedMaterial(mats, 'pumdikot108:abhishekaWater', () =>
     new THREE.MeshPhysicalMaterial({
@@ -3039,7 +3110,7 @@ export function buildPumdikotStairsAndTerrace(
     // Place ultra-detailed brass Padma-Diyos cleanly on the terrace floor facing each Shiva Lingam
     const inwardX = lp.localX - Math.sin(lp.angle) * 0.48;
     const inwardZ = lp.localZ - Math.cos(lp.angle) * 0.48;
-    dummy.position.set(inwardX, c.upperTerraceY + 0.004, inwardZ);
+    dummy.position.set(inwardX, c.upperTerraceY + 0.008, inwardZ);
     dummy.updateMatrix();
     miniDiyoFootInst.setMatrixAt(idx, dummy.matrix);
     miniDiyoInst.setMatrixAt(idx, dummy.matrix);
@@ -3056,9 +3127,6 @@ export function buildPumdikotStairsAndTerrace(
   }
 
   stairsAndTerrace.add(...all108Insts);
-  stairsAndTerrace.traverse((o) => {
-    o.userData.nonCollidable = true;
-  });
   return stairsAndTerrace;
 }
 
@@ -3089,7 +3157,7 @@ export function buildPumdikotMainDomeAndGanesh(
   const domeDrum = new THREE.Mesh(drumGeo, mats.whitePlasterMat);
   domeDrum.castShadow = true;
   domeDrum.receiveShadow = true;
-  domeDrum.userData.nonCollidable = true;
+  cameraOccluders.push(domeDrum);
   domeGroup.add(domeDrum);
 
   const drumGraniteBase = new THREE.Mesh(
@@ -3097,7 +3165,7 @@ export function buildPumdikotMainDomeAndGanesh(
     mats.dressedGraniteMat,
   );
   drumGraniteBase.position.y = 0.14;
-  drumGraniteBase.userData.nonCollidable = true;
+  cameraOccluders.push(drumGraniteBase);
   const drumLowerGoldFillet = new THREE.Mesh(
     new THREE.TorusGeometry(c.domeRadius + 0.22, 0.036, 8, 56),
     mats.burnishedGoldMat,
@@ -3111,7 +3179,7 @@ export function buildPumdikotMainDomeAndGanesh(
   );
   drumGoldBelt.rotation.x = Math.PI * 0.5;
   drumGoldBelt.position.y = 1.54;
-  drumGoldBelt.userData.nonCollidable = true;
+  cameraOccluders.push(drumGoldBelt);
   domeGroup.add(drumGraniteBase, drumLowerGoldFillet, drumGoldBelt);
 
   // 24 Strictly Bounded Carved Shrine Bays, Fluted Pilasters, Cusped Arches & Crown Kalash Finials
@@ -3135,8 +3203,10 @@ export function buildPumdikotMainDomeAndGanesh(
     pCap.position.y = 1.02;
     const pFinial = createTurnedKalashUrn(mats.burnishedGoldMat, 0.22);
     pFinial.position.set(0, 1.28, 0.12);
+    pFinial.userData.nonCollidable = true;
     pilGroup.add(pBase, pShaft, pFlute, pNeck, pCap, pFinial);
     domeGroup.add(pilGroup);
+    cameraOccluders.push(pilGroup);
 
     const midA = a + Math.PI / drumBayCount;
     const bay = new THREE.Group();
@@ -3150,20 +3220,24 @@ export function buildPumdikotMainDomeAndGanesh(
     for (const sx of [-0.62, 0.62]) {
       const jamb = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.055, 0.84, 8), mats.whitePlasterMat);
       jamb.position.set(sx, 0.46, 0.07);
+      jamb.userData.nonCollidable = true;
       bay.add(jamb);
     }
     const sill = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.08, 0.32), mats.whitePlasterMat);
     sill.position.set(0, 0.06, 0.14);
     const arch = new THREE.Mesh(drumArchGeo, mats.whitePlasterMat);
     arch.position.set(0, 0.64, 0.07);
+    arch.userData.nonCollidable = true;
     const boss = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.05, 12), mats.burnishedGoldMat);
     boss.rotation.x = Math.PI * 0.5;
     boss.position.set(0, 0.44, 0.07);
+    boss.userData.nonCollidable = true;
     const diya = createBrassLotusDiya(mats, undefined, 0.80);
     diya.position.set(0, 0.10, 0.185);
 
     bay.add(frameBacking, nicheBack, sill, arch, boss, diya);
     domeGroup.add(bay);
+    cameraOccluders.push(bay);
   }
 
   // -------------------------------------------------------------------------
@@ -3187,9 +3261,11 @@ export function buildPumdikotMainDomeAndGanesh(
     const belt = new THREE.Mesh(new THREE.TorusGeometry(beltR, 0.105, 10, 60), mats.whitePlasterMat);
     belt.rotation.x = Math.PI * 0.5;
     belt.position.y = beltY;
+    belt.userData.nonCollidable = true;
     const goldFillet = new THREE.Mesh(new THREE.TorusGeometry(beltR + 0.075, 0.036, 8, 60), mats.burnishedGoldMat);
     goldFillet.rotation.x = Math.PI * 0.5;
     goldFillet.position.y = beltY + 0.045;
+    goldFillet.userData.nonCollidable = true;
     domeGroup.add(belt, goldFillet);
 
     const studCount = 48;
@@ -3197,6 +3273,7 @@ export function buildPumdikotMainDomeAndGanesh(
       const sa = (s / studCount) * Math.PI * 2;
       const stud = new THREE.Mesh(new THREE.SphereGeometry(0.048, 6, 6), mats.goldMat);
       stud.position.set(Math.sin(sa) * (beltR + 0.095), beltY + 0.01, Math.cos(sa) * (beltR + 0.095));
+      stud.userData.nonCollidable = true;
       domeGroup.add(stud);
     }
   }
@@ -3219,10 +3296,12 @@ export function buildPumdikotMainDomeAndGanesh(
       mats.whitePlasterMat,
     );
     rib.castShadow = true;
+    rib.userData.nonCollidable = true;
     const goldSpine = new THREE.Mesh(
       new THREE.TubeGeometry(new THREE.CatmullRomCurve3(spinePts), 16, 0.026, 6, false),
       mats.burnishedGoldMat,
     );
+    goldSpine.userData.nonCollidable = true;
     domeGroup.add(rib, goldSpine);
   }
 
@@ -3247,6 +3326,7 @@ export function buildPumdikotMainDomeAndGanesh(
   const harmikaDrum = new THREE.Mesh(harmikaGeo, mats.whitePlasterMat);
   harmikaDrum.castShadow = true;
   harmikaDrum.receiveShadow = true;
+  cameraOccluders.push(harmikaDrum);
   domeGroup.add(harmikaDrum);
 
   for (const [ry, rr, rTube, rMat] of [
@@ -3258,6 +3338,7 @@ export function buildPumdikotMainDomeAndGanesh(
     const ring = new THREE.Mesh(new THREE.TorusGeometry(rr, rTube, 10, 56), rMat);
     ring.rotation.x = Math.PI * 0.5;
     ring.position.y = ry;
+    ring.userData.nonCollidable = true;
     domeGroup.add(ring);
   }
 
@@ -3269,9 +3350,11 @@ export function buildPumdikotMainDomeAndGanesh(
     const pil = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.12, 0.22), mats.whitePlasterMat);
     pil.position.set(Math.sin(a) * 6.38, crownBaseY + 1.06, Math.cos(a) * 6.38);
     pil.rotation.y = a;
+    pil.userData.nonCollidable = true;
 
     const kalashBoss = createTurnedKalashUrn(mats.burnishedGoldMat, 0.28);
     kalashBoss.position.set(Math.sin(a) * 6.48, crownTopY - 0.1, Math.cos(a) * 6.48);
+    kalashBoss.userData.nonCollidable = true;
 
     const midA = a + Math.PI / crownSegs;
     const hBay = new THREE.Group();
@@ -3293,6 +3376,9 @@ export function buildPumdikotMainDomeAndGanesh(
     crownDiya.position.set(0, 0.15, 0.172);
 
     hBay.add(relief, darkNiche, hSill, hArch, lotusChakra, crownDiya);
+    hBay.traverse((o) => {
+      o.userData.nonCollidable = true;
+    });
     domeGroup.add(pil, kalashBoss, hBay);
   }
 
@@ -3300,8 +3386,8 @@ export function buildPumdikotMainDomeAndGanesh(
   // 3. 10 FLUSH-SEATED ARCHITECTURAL GAVAKSHA DORMER SKYLIGHTS (MARBLE & GOLD)
   // -------------------------------------------------------------------------
   const dormerHoodShape = new THREE.Shape();
-  dormerHoodShape.moveTo(-0.96, 0);
-  dormerHoodShape.lineTo(0.96, 0);
+  dormerHoodShape.moveTo(-0.98, 0);
+  dormerHoodShape.lineTo(0.98, 0);
   dormerHoodShape.lineTo(0, 0.68);
   dormerHoodShape.closePath();
   const dormerHoodGeo = new THREE.ExtrudeGeometry(dormerHoodShape, { depth: 2.35, bevelEnabled: false });
@@ -3314,22 +3400,24 @@ export function buildPumdikotMainDomeAndGanesh(
     skGroup.position.set(Math.sin(a) * skR, 6.24, Math.cos(a) * skR);
     skGroup.rotation.y = a;
 
-    const housing = new THREE.Mesh(new THREE.BoxGeometry(1.62, 1.24, 2.2), mats.whitePlasterMat);
-    housing.position.set(0, -0.02, -0.94);
+    const housing = new THREE.Mesh(new THREE.BoxGeometry(1.62, 1.31, 2.18), mats.whitePlasterMat);
+    housing.position.set(0, 0.005, -0.94);
     housing.castShadow = true;
 
+    // Seat gable hood cleanly above goldArchTrim with zero coplanar bottom/front faces or slope intersection
     const gableHood = new THREE.Mesh(dormerHoodGeo, mats.whitePlasterMat);
-    gableHood.position.set(0, 0.58, 0.08);
+    gableHood.position.set(0, 0.655, 0.08);
 
-    const frameRim = new THREE.Mesh(new THREE.BoxGeometry(1.72, 1.28, 0.14), mats.whitePlasterMat);
-    frameRim.position.set(0, 0, 0.18);
+    const frameRim = new THREE.Mesh(new THREE.BoxGeometry(1.72, 1.24, 0.14), mats.whitePlasterMat);
+    frameRim.position.set(0, -0.02, 0.18);
 
-    const goldArchTrim = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.08, 0.18), mats.burnishedGoldMat);
-    goldArchTrim.position.set(0, 0.62, 0.2);
+    const goldArchTrim = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.085, 0.24), mats.burnishedGoldMat);
+    goldArchTrim.position.set(0, 0.625, 0.22);
 
-    for (const px of [-0.74, 0.74]) {
-      const sPil = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.14, 0.18), mats.whitePlasterMat);
-      sPil.position.set(px, -0.02, 0.2);
+    for (const px of [-0.73, 0.73]) {
+      const sPil = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.16, 0.16), mats.whitePlasterMat);
+      sPil.position.set(px, 0.01, 0.215);
+      sPil.userData.nonCollidable = true;
       skGroup.add(sPil);
     }
 
@@ -3337,26 +3425,27 @@ export function buildPumdikotMainDomeAndGanesh(
     sillLedge.position.set(0, -0.64, 0.19);
 
     const skPane = new THREE.Mesh(new THREE.PlaneGeometry(1.28, 0.96), mats.stainedWindowMat);
-    skPane.position.set(0, 0, 0.26);
+    skPane.position.set(0, 0, 0.265);
 
     for (const mx of [-0.32, 0, 0.32]) {
-      const mBar = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.96, 0.05), mats.burnishedGoldMat);
-      mBar.position.set(mx, 0, 0.28);
+      const mBar = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.96, 0.052), mats.burnishedGoldMat);
+      mBar.position.set(mx, 0, 0.294);
+      mBar.userData.nonCollidable = true;
       skGroup.add(mBar);
     }
-    const hBar = new THREE.Mesh(new THREE.BoxGeometry(1.28, 0.045, 0.05), mats.burnishedGoldMat);
-    hBar.position.set(0, 0, 0.28);
+    const hBar = new THREE.Mesh(new THREE.BoxGeometry(1.28, 0.045, 0.044), mats.burnishedGoldMat);
+    hBar.position.set(0, 0, 0.292);
 
     const finial = createTurnedKalashUrn(mats.burnishedGoldMat, 0.34);
-    finial.position.set(0, 1.24, 0.14);
+    finial.position.set(0, 1.315, 0.14);
 
+    for (const dec of [goldArchTrim, sillLedge, skPane, hBar, finial]) {
+      dec.userData.nonCollidable = true;
+    }
     skGroup.add(housing, gableHood, frameRim, goldArchTrim, sillLedge, skPane, hBar, finial);
+    cameraOccluders.push(housing, gableHood, frameRim);
     domeGroup.add(skGroup);
   }
-
-  domeGroup.traverse((o) => {
-    o.userData.nonCollidable = true;
-  });
 
   return domeGroup;
 }

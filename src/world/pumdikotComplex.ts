@@ -570,7 +570,12 @@ export function createPumdikotComplex(
   hitMesh.userData.nonCollidable = true;
   group.add(hitMesh);
 
-  mergeStaticMeshesByMaterial(group, { preserveCustomShaderMaterials: true });
+  const occluderSet = new Set<THREE.Object3D>(cameraOccluders);
+  mergeStaticMeshesByMaterial(group, {
+    preserveCustomShaderMaterials: true,
+    occluderSet,
+    cameraOccludersOut: cameraOccluders,
+  });
 
   group.userData.templeBells = templeBells;
   group.userData.shivakundaHitTarget = shivakundaHitTarget;

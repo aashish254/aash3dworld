@@ -391,6 +391,85 @@ test('createPumdikotComplex constructs monumental 96m x 120m complex with Layer-
   }
 });
 
+test('Pumdikot dome drum, rotunda walls, and portico block camera see-through and player clipping', async () => {
+  const { StaticPhysicsWorld } = await import('./physicsBvh');
+  const tex = new THREE.DataTexture(new Uint8Array([200, 180, 160, 255]), 1, 1, THREE.RGBAFormat);
+  tex.needsUpdate = true;
+  const mockTextures = new Proxy(
+    { plazaStoneMap: tex, stoneNormal: tex, roofTileMap: tex },
+    { get: (target, prop) => (prop in target ? (target as Record<string | symbol, unknown>)[prop] : tex) },
+  ) as unknown as import('./proceduralTextures').ProceduralTextureSet;
+
+  const built = createPumdikotComplex(mockTextures, true);
+  const c = PUMDIKOT_COMPLEX;
+  built.group.position.set(c.centerX, 0, c.centerZ);
+  const scene = new THREE.Scene();
+  scene.add(built.group);
+  scene.updateMatrixWorld(true);
+
+  const liveOccluders: THREE.Object3D[] = [];
+  const seen = new Set<THREE.Object3D>();
+  for (const entry of built.cameraOccluders ?? []) {
+    entry.traverse((ch) => {
+      if (seen.has(ch)) return;
+      if ((ch as THREE.Mesh).isMesh && ch.visible && !ch.userData?.nonCollidable) {
+        seen.add(ch);
+        liveOccluders.push(ch);
+      }
+    });
+  }
+  assert.ok(liveOccluders.length >= 4, `Expected >=4 live collidable cameraOccluders, got ${liveOccluders.length}`);
+
+  const rc = new THREE.Raycaster();
+  rc.layers.set(0);
+  rc.near = 0.12;
+  const cx = c.centerX;
+  const cz = c.centerZ + c.rotundaCenterLocalZ;
+
+  for (let deg = 0; deg < 360; deg += 45) {
+    const rad = (deg * Math.PI) / 180;
+    const lookAt = new THREE.Vector3(cx + Math.sin(rad) * 11.0, c.upperTerraceY + 1.5, cz + Math.cos(rad) * 11.0);
+    const camDir = new THREE.Vector3(-Math.sin(rad), 0, -Math.cos(rad));
+    rc.far = 5.0;
+    rc.set(lookAt, camDir);
+    const hits = rc.intersectObjects(liveOccluders, true);
+    assert.ok(
+      hits.length > 0 && hits[0].distance < 1.2,
+      `Upper terrace ray into dome drum at deg=${deg} must hit live occluder`,
+    );
+  }
+
+  for (const deg of [45, 135, 225, 315]) {
+    const rad = (deg * Math.PI) / 180;
+    const lookAt = new THREE.Vector3(cx + Math.sin(rad) * 9.5, c.garbhagrihaY + 1.5, cz + Math.cos(rad) * 9.5);
+    const camDir = new THREE.Vector3(Math.sin(rad), 0, Math.cos(rad));
+    rc.far = 5.0;
+    rc.set(lookAt, camDir);
+    const hits = rc.intersectObjects(liveOccluders, true);
+    assert.ok(
+      hits.length > 0 && hits[0].distance < 2.2,
+      `Garbhagriha outward ray at deg=${deg} must hit rotunda wall occluder`,
+    );
+  }
+
+  const pBvh = new StaticPhysicsWorld();
+  pBvh.buildFromScene(scene, new Set(), { excludeSnapCategories: true });
+
+  for (let deg = 0; deg < 360; deg += 45) {
+    const rad = (deg * Math.PI) / 180;
+    let bx = cx + Math.sin(rad) * 11.8;
+    let bz = cz + Math.cos(rad) * 11.8;
+    for (let s = 0; s < 25; s++) {
+      const cl = clampToWalkable(bx, bz, bx - Math.sin(rad) * 0.2, bz - Math.cos(rad) * 0.2, c.upperTerraceY);
+      const rs = pBvh.resolveHorizontalCollision(bx, bz, cl.x, cl.z, c.upperTerraceY, 1.75, 0.4, 0.26);
+      bx = rs.x;
+      bz = rs.z;
+    }
+    const finalR = Math.hypot(bx - cx, bz - cz);
+    assert.ok(finalR >= c.domeRadius + 0.85, `Player clipped into dome drum at deg=${deg}: r=${finalR.toFixed(3)}`);
+  }
+});
+
 test('Interactive terracotta Gagri pots have closed inner cavities with outward exterior and inward interior normals', async () => {
   const { createInteractiveProps } = await import('./proceduralModels');
   const tex = new THREE.Texture();

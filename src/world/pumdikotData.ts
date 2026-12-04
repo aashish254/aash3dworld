@@ -522,14 +522,14 @@ export function isPumdikotWalkable(x: number, z: number, refY = 0): boolean {
   if (refY >= 1.35) {
     if (inLowerStairX && inLowerStairZ) return true;
     if (inMidLanding) return true;
-    if (inUpperStairLane && rRotunda >= c.domeRadius + 0.35) return true;
+    if (inUpperStairLane && rRotunda >= c.domeRadius + 0.88) return true;
   }
 
   const onUpperDeck = refY >= 4.2;
 
   if (onUpperDeck) {
-    // Inner White Ribbed Dome drum core blocks walking through dome
-    if (rRotunda < c.domeRadius + 0.42) return false;
+    // Inner White Ribbed Dome drum + plinth/belt + player body radius blocks clipping into dome
+    if (rRotunda < c.domeRadius + 0.88) return false;
 
     const dzRim = c.stairUpperMinZ - c.rotundaCenterLocalZ; // 10.5m
     const rxRim = Math.sqrt(c.upperTerraceOuterR * c.upperTerraceOuterR - dzRim * dzRim); // 10.0m
@@ -552,17 +552,17 @@ export function isPumdikotWalkable(x: number, z: number, refY = 0): boolean {
     const onBalcony =
       ax <= c.balconyHalfX - 0.32 && lz >= c.balconyMinZ && lz <= c.balconyMaxZ - 0.36;
     // Outer 100-Lingam ring shelf, brass diyas, and parapet rail (skip stair mouths & front balcony)
-    if (!atStairMouth && !onBalcony && rRotunda >= 13.08) {
+    if (!atStairMouth && !onBalcony && rRotunda >= 13.0) {
       return false;
     }
     // Front Viewing Balcony 8-Lingam shelf, brass diyas & South parapet rail
-    if (ax <= 4.05 && lz >= -7.82) {
+    if (ax <= 4.1 && lz >= -7.86) {
       return false;
     }
-    if (Math.hypot(ax - 4.72, lz + 7.28) <= 0.48) {
+    if (Math.hypot(ax - 4.72, lz + 7.28) <= 0.72) {
       return false;
     }
-    if (ax <= c.balconyHalfX && Math.abs(lz - c.balconyMaxZ) <= 0.42) {
+    if (ax <= c.balconyHalfX && Math.abs(lz - c.balconyMaxZ) <= 0.5) {
       return false;
     }
     return true;
@@ -596,7 +596,7 @@ export function isPumdikotWalkable(x: number, z: number, refY = 0): boolean {
 
   // 8. Portico Columns (4 sculpted pillars flanking ±2.55 & ±4.35 at lz = -2.65)
   for (const px of [-4.35, -2.55, 2.55, 4.35]) {
-    if (Math.hypot(lx - px, lz + 2.65) <= 0.58) return false;
+    if (Math.hypot(lx - px, lz + 2.65) <= 0.85) return false;
   }
 
   // 8b. Carved Black-Basalt & Granite Benches, Brass Deepstambhas, Botanical Planters & Copper Kalashes
@@ -625,14 +625,14 @@ export function isPumdikotWalkable(x: number, z: number, refY = 0): boolean {
     if (refY < 1.35 || !inUpperStairLane) return false;
   }
 
-  // 10. Hollow Rotunda Masonry Shell (r in [11.2 .. 14.0]) with open 4.5m South Portal
-  const inSouthDoorway = ax <= c.rotundaDoorHalfX && lz > c.rotundaCenterLocalZ;
-  if (rRotunda >= c.rotundaInnerR - 0.15 && rRotunda <= c.rotundaOuterR + 0.25 && !inSouthDoorway) {
+  // 10. Hollow Rotunda Masonry Shell (r in [10.88 .. 14.32]) with open South Portal
+  const inSouthDoorway = ax <= c.rotundaDoorHalfX - 0.52 && lz > c.rotundaCenterLocalZ;
+  if (rRotunda >= c.rotundaInnerR - 0.52 && rRotunda <= c.rotundaOuterR + 0.52 && !inSouthDoorway) {
     return false;
   }
 
   // 11. Central Garbhagriha Sphatik Shiva Lingam Altar Rail
-  if (rRotunda <= c.lingamAltarR) {
+  if (rRotunda <= c.lingamAltarR + 0.22) {
     return false;
   }
 
