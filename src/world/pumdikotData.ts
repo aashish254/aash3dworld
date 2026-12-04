@@ -39,8 +39,8 @@ export const PUMDIKOT_COMPLEX = {
   nandiHalfZ: 2.75,
   trishulLocalX: -9.8,
   trishulLocalZ: 9.6,
-  bellLocalX: -12.4,
-  bellLocalZ: 10.6,
+  bellLocalX: -13.8,
+  bellLocalZ: 10.8,
 
   // Right-Side Stone Pagoda Shrine (Sumeru / Ganesh Mandir)
   ganeshLocalX: 24.5,
@@ -266,12 +266,12 @@ export function carvePumdikotGround(x: number, z: number, baseH: number): number
   const c = PUMDIKOT_COMPLEX;
   const lx = x - c.centerX;
   const lz = z - c.centerZ;
-  const pondX = Math.max(0, Math.abs(lx - c.pondLocalX) - (c.pondWaterHalf - 0.35));
-  const pondZ = Math.max(0, Math.abs(lz - c.pondLocalZ) - (c.pondWaterHalf - 0.35));
+  const pondX = Math.max(0, Math.abs(lx - c.pondLocalX) - (c.pondOuterHalf + 0.3));
+  const pondZ = Math.max(0, Math.abs(lz - c.pondLocalZ) - (c.pondOuterHalf + 0.3));
   const pondDist = Math.hypot(pondX, pondZ);
-  if (pondDist < 0.75) {
-    const carve = 1 - smoothstep(0, 0.75, pondDist);
-    return -1.15 * carve;
+  if (pondDist < 1.2) {
+    const carve = 1 - smoothstep(0, 1.2, pondDist);
+    return -1.35 * carve;
   }
   const outX = Math.max(0, Math.abs(lx) - (c.halfX + 6.0));
   const outZ = Math.max(0, Math.abs(lz) - (c.halfZ + 6.0));
@@ -372,22 +372,79 @@ export function getPumdikotSurfaceY(x: number, z: number, refY = 0): number | nu
   return c.groundY;
 }
 
+function distToSegment2D(
+  px: number,
+  pz: number,
+  ax: number,
+  az: number,
+  bx: number,
+  bz: number,
+): number {
+  const vx = bx - ax;
+  const vz = bz - az;
+  const lenSq = vx * vx + vz * vz;
+  if (lenSq <= 1e-8) return Math.hypot(px - ax, pz - az);
+  const t = Math.max(0, Math.min(1, ((px - ax) * vx + (pz - az) * vz) / lenSq));
+  return Math.hypot(px - (ax + vx * t), pz - (az + vz * t));
+}
+
+const PUMDIKOT_BENCH_COLLIDERS: ReadonlyArray<readonly [number, number, number, number]> = [
+  [-26, 36, 0.60, 1.45],
+  [-26, 16, 0.60, 1.45],
+  [-26, -4, 0.60, 1.45],
+  [26, 36, 0.60, 1.45],
+  [26, -4, 0.60, 1.45],
+  [-14, 42, 1.45, 0.60],
+  [14, 42, 1.45, 0.60],
+  [-24, -44, 1.45, 0.60],
+  [24, -44, 1.45, 0.60],
+];
+
+const PUMDIKOT_DEEPSTAMBHA_COLLIDERS: ReadonlyArray<readonly [number, number]> = [
+  [-8.5, 48.0],
+  [8.5, 48.0],
+  [-9.2, 26.0],
+  [9.2, 26.0],
+  [-9.2, 4.0],
+  [9.2, 4.0],
+  [-16.0, -39.0],
+  [16.0, -39.0],
+];
+
+const PUMDIKOT_PLANTER_COLLIDERS: ReadonlyArray<readonly [number, number]> = [
+  [-6.0, 56.0],
+  [6.0, 56.0],
+  [-14.5, 32.0],
+  [14.5, 32.0],
+  [-14.5, 14.0],
+  [14.5, 14.0],
+  [-6.2, -1.6],
+  [6.2, -1.6],
+];
+
+const PUMDIKOT_KALASH_COLLIDERS: ReadonlyArray<readonly [number, number]> = [
+  [-5.6, -2.8],
+  [5.6, -2.8],
+  [20.8, 12.2],
+];
+
 /**
  * Checks walkability inside Pumdikot: allows entering through the South Crimson Gate,
  * walking across the diamond plaza, inside the Garbhagriha around the central crystal Lingam,
- * climbing up the twin curved staircases, and circumambulating the 108-Lingam upper terrace.
+ * climbing up the twin curved staircases, and circumambulating the 108-Lingam upper terrace,
+ * while preventing pass-through on gates, stone plinths, benches, lamps, planters, and Lingams.
  */
 export function isPumdikotWalkable(x: number, z: number, refY = 0): boolean {
   const c = PUMDIKOT_COMPLEX;
   const lx = x - c.centerX;
   const lz = z - c.centerZ;
-  if (Math.abs(lx) > c.halfX + 1.5 || Math.abs(lz) > c.halfZ + 1.5) {
+  if (Math.abs(lx) > c.halfX + 1.5 || lz < -c.halfZ - 1.5 || lz > c.halfZ + 6.5) {
     return true;
   }
 
   const ax = Math.abs(lx);
 
-  // 1. Outer Perimeter Fence (96m x 120m) with open 6.8m South Gate
+  // 1. Outer Perimeter Fence (96m x 120m), South Gate Piers, Swung Gate Doors, Lions, Kalashes & Lanterns
   if (Math.abs(lz - c.halfZ) <= 0.52) {
     if (ax >= c.southGateOpenHalfX - 0.35) return false;
   }
@@ -400,11 +457,33 @@ export function isPumdikotWalkable(x: number, z: number, refY = 0): boolean {
   ) {
     return false;
   }
+  if (refY < 4.2) {
+    // Swung-open Crimson & Gold Double Gate Leaves (hinged at ±3.35, 59.44, swung inward 1.40 rad)
+    const gateAngle = 1.40;
+    const leafLen = 2.90;
+    const hx = c.southGateOpenHalfX - 0.05;
+    const hz = c.southGateLocalZ - 0.56;
+    const tx = hx - leafLen * Math.cos(gateAngle);
+    const tz = hz - leafLen * Math.sin(gateAngle);
+    if (distToSegment2D(ax, lz, hx, hz, tx, tz) <= 0.28) {
+      return false;
+    }
+    // Gate Guardian Lions, Ceremonial Kalashes, and Outer Chaitya-Dipa Lantern Plinths
+    if (Math.abs(ax - 4.46) <= 0.68 && Math.abs(lz - (c.southGateLocalZ + 1.48)) <= 0.78) {
+      return false;
+    }
+    if (Math.hypot(ax - 3.50, lz - (c.southGateLocalZ + 1.06)) <= 0.44) {
+      return false;
+    }
+    if (Math.abs(ax - 4.72) <= 0.62 && Math.abs(lz - (c.southGateLocalZ + 5.38)) <= 0.62) {
+      return false;
+    }
+  }
 
   // 2. Inner Polygonal View Plaza White Stone Balustrade
   const inInnerXRange = ax <= c.innerPlazaHalfX + 0.55;
   const inInnerZRange = lz >= c.innerPlazaMinZ - 0.55 && lz <= c.innerPlazaMaxZ + 0.55;
-  if (inInnerXRange && inInnerZRange) {
+  if (inInnerXRange && inInnerZRange && refY < 4.2) {
     // South & North balustrade walls (South leaves wide ±4.2m central approach)
     if (Math.abs(lz - c.innerPlazaMaxZ) <= 0.42 && ax >= 4.2 && ax <= c.innerPlazaHalfX - c.innerPlazaChamfer) {
       return false;
@@ -472,11 +551,17 @@ export function isPumdikotWalkable(x: number, z: number, refY = 0): boolean {
       ax >= 5.0 && ax <= 15.0 && lz >= c.stairUpperMinZ - 0.1 && lz <= c.stairUpperMaxZ + 0.1;
     const onBalcony =
       ax <= c.balconyHalfX - 0.32 && lz >= c.balconyMinZ && lz <= c.balconyMaxZ - 0.36;
-    // Outer upper parapet rail (skip stair mouths & front viewing balcony edge)
-    if (!atStairMouth && !onBalcony && rRotunda >= c.upperTerraceOuterR - 0.45) {
+    // Outer 100-Lingam ring shelf, brass diyas, and parapet rail (skip stair mouths & front balcony)
+    if (!atStairMouth && !onBalcony && rRotunda >= 13.08) {
       return false;
     }
-    // Front balcony South parapet rail
+    // Front Viewing Balcony 8-Lingam shelf, brass diyas & South parapet rail
+    if (ax <= 4.05 && lz >= -7.82) {
+      return false;
+    }
+    if (Math.hypot(ax - 4.72, lz + 7.28) <= 0.48) {
+      return false;
+    }
     if (ax <= c.balconyHalfX && Math.abs(lz - c.balconyMaxZ) <= 0.42) {
       return false;
     }
@@ -501,21 +586,35 @@ export function isPumdikotWalkable(x: number, z: number, refY = 0): boolean {
   }
 
   // 6. Ceremonial Golden Trishul & Bell Pavilion
-  if (Math.hypot(lx - c.trishulLocalX, lz - c.trishulLocalZ) <= 1.55) return false;
-  if (Math.hypot(lx - c.bellLocalX, lz - c.bellLocalZ) <= 1.1) return false;
+  if (Math.hypot(lx - c.trishulLocalX, lz - c.trishulLocalZ) <= 2.05) return false;
+  if (Math.abs(lx - c.bellLocalX) <= 1.55 && Math.abs(lz - c.bellLocalZ) <= 0.95) return false;
 
   // 7. Side Stone Pagoda (Sumeru / Ganesh Mandir) sanctuary core (stepped plinth stays walkable around alcove front)
   const gx = Math.abs(lx - c.ganeshLocalX);
   const gz = Math.abs(lz - c.ganeshLocalZ);
   if (gx <= 2.05 && gz <= 2.05) return false;
 
-  // 8. Portico Columns (4 sculpted pillars flanking ±2.65 & ±4.35 at lz = -2.65)
+  // 8. Portico Columns (4 sculpted pillars flanking ±2.55 & ±4.35 at lz = -2.65)
   for (const px of [-4.35, -2.55, 2.55, 4.35]) {
     if (Math.hypot(lx - px, lz + 2.65) <= 0.58) return false;
   }
 
+  // 8b. Carved Black-Basalt & Granite Benches, Brass Deepstambhas, Botanical Planters & Copper Kalashes
+  for (const [bx, bz, halfW, halfD] of PUMDIKOT_BENCH_COLLIDERS) {
+    if (Math.abs(lx - bx) <= halfW && Math.abs(lz - bz) <= halfD) return false;
+  }
+  for (const [dx, dz] of PUMDIKOT_DEEPSTAMBHA_COLLIDERS) {
+    if (Math.abs(lx - dx) <= 0.78 && Math.abs(lz - dz) <= 0.78) return false;
+  }
+  for (const [px, pz] of PUMDIKOT_PLANTER_COLLIDERS) {
+    if (Math.hypot(lx - px, lz - pz) <= 0.90) return false;
+  }
+  for (const [kx, kz] of PUMDIKOT_KALASH_COLLIDERS) {
+    if (Math.hypot(lx - kx, lz - kz) <= 0.56) return false;
+  }
+
   // 9. Twin Staircases masonry & side cheek walls (open at South lower stair foot & climbable along stair lanes)
-  if (ax >= c.stairLowerInnerX - 0.4 && ax <= c.stairLowerOuterX + 0.4 && lz >= c.stairMidLandingEndZ - 0.35 && lz < c.stairLowerStartZ - 0.2) {
+  if (ax >= c.stairLowerInnerX - 0.45 && ax <= c.stairLowerOuterX + 0.45 && lz >= c.stairMidLandingEndZ - 0.35 && lz <= c.stairLowerStartZ + 0.15) {
     if (lz >= c.stairLowerEndZ) {
       if (!inLowerStairX) return false;
     } else if (refY < 1.35 || !inMidLanding) {

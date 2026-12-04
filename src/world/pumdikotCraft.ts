@@ -1581,7 +1581,7 @@ export function buildPumdikotDetailedBenches(
   return group;
 }
 
-function buildFineCopperNormalTexture(): THREE.CanvasTexture {
+export function buildFineCopperNormalTexture(): THREE.CanvasTexture {
   const w = 128;
   const h = 128;
   let canvas: HTMLCanvasElement;
@@ -1646,7 +1646,89 @@ function buildFineCopperNormalTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-function createVeinedMangoLeafGeo(width: number, length: number): THREE.BufferGeometry {
+export function buildCoconutCoirTextures(): {
+  map: THREE.CanvasTexture;
+  bumpMap: THREE.CanvasTexture;
+} {
+  const map = getCachedTexture('pumdikot-coconut-coir-map-v1', () => {
+    const w = 256;
+    const h = 256;
+    let canvas: HTMLCanvasElement;
+    if (typeof document === 'undefined') {
+      const noop = () => {};
+      const fakeCtx = { fillStyle: '', strokeStyle: '', lineWidth: 1, fillRect: noop, beginPath: noop, moveTo: noop, lineTo: noop, stroke: noop } as unknown as CanvasRenderingContext2D;
+      canvas = { width: w, height: h, getContext: () => fakeCtx } as unknown as HTMLCanvasElement;
+    } else {
+      canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d')!;
+      ctx.fillStyle = '#5c361c';
+      ctx.fillRect(0, 0, w, h);
+      // Directional dark & golden-tan coir husk fibers running pole-to-pole
+      for (let i = 0; i < 680; i++) {
+        const x = (((Math.sin(i * 127.1) * 43758.5) % 1 + 1) % 1) * w;
+        const y = (((Math.sin(i * 311.7) * 19341.2) % 1 + 1) % 1) * h;
+        const len = 14 + (i % 24);
+        const lean = (((Math.sin(i * 74.7) * 9187.3) % 1 + 1) % 1 - 0.5) * 7;
+        const tone = i % 5 === 0 ? '#84522b' : i % 3 === 0 ? '#3f220f' : '#6c4021';
+        ctx.strokeStyle = tone;
+        ctx.lineWidth = i % 4 === 0 ? 1.8 : 1.0;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + lean, y + len);
+        ctx.stroke();
+      }
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.anisotropy = 4;
+    tex.needsUpdate = true;
+    return tex;
+  });
+
+  const bumpMap = getCachedTexture('pumdikot-coconut-coir-bump-v1', () => {
+    const w = 256;
+    const h = 256;
+    let canvas: HTMLCanvasElement;
+    if (typeof document === 'undefined') {
+      const noop = () => {};
+      const fakeCtx = { fillStyle: '', strokeStyle: '', lineWidth: 1, fillRect: noop, beginPath: noop, moveTo: noop, lineTo: noop, stroke: noop } as unknown as CanvasRenderingContext2D;
+      canvas = { width: w, height: h, getContext: () => fakeCtx } as unknown as HTMLCanvasElement;
+    } else {
+      canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d')!;
+      ctx.fillStyle = '#808080';
+      ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < 680; i++) {
+        const x = (((Math.sin(i * 127.1) * 43758.5) % 1 + 1) % 1) * w;
+        const y = (((Math.sin(i * 311.7) * 19341.2) % 1 + 1) % 1) * h;
+        const len = 14 + (i % 24);
+        const lean = (((Math.sin(i * 74.7) * 9187.3) % 1 + 1) % 1 - 0.5) * 7;
+        ctx.strokeStyle = i % 2 === 0 ? '#cfcfcf' : '#3a3a3a';
+        ctx.lineWidth = i % 4 === 0 ? 1.8 : 1.0;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + lean, y + len);
+        ctx.stroke();
+      }
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.NoColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.needsUpdate = true;
+    return tex;
+  });
+
+  return { map, bumpMap };
+}
+
+export function createVeinedMangoLeafGeo(width: number, length: number): THREE.BufferGeometry {
   const geo = new THREE.PlaneGeometry(width, length, 4, 8);
   geo.translate(0, length * 0.5, 0);
   const pos = geo.attributes.position;
@@ -1709,8 +1791,19 @@ export function buildPumdikotDetailedKalashClusters(
   const mauliRedMat = getCachedMaterial(mats, 'pumdikotKalash:mauliRed', () =>
     new THREE.MeshStandardMaterial({ color: 0x9b1b1b, roughness: 0.72, metalness: 0.04 }),
   );
-  const coconutHuskMat = getCachedMaterial(mats, 'pumdikotKalash:coconut', () =>
-    new THREE.MeshStandardMaterial({ color: 0x5c361c, roughness: 0.86, metalness: 0.02 }),
+  const coirTex = buildCoconutCoirTextures();
+  const coconutHuskMat = getCachedMaterial(mats, 'pumdikotKalash:coconut-v2', () =>
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: coirTex.map,
+      bumpMap: coirTex.bumpMap,
+      bumpScale: 0.025,
+      roughness: 0.88,
+      metalness: 0.02,
+    }),
+  );
+  const chandanMat = getCachedMaterial(mats, 'pumdikotKalash:chandan', () =>
+    new THREE.MeshStandardMaterial({ color: 0xf7f0e2, roughness: 0.62, metalness: 0.02 }),
   );
   const darkEyeMat = getCachedMaterial(mats, 'pumdikotKalash:darkEye', () =>
     new THREE.MeshStandardMaterial({ color: 0x261409, roughness: 0.90, metalness: 0.02 }),
@@ -1761,7 +1854,7 @@ export function buildPumdikotDetailedKalashClusters(
 
   const mangoLeafOuterGeo = createVeinedMangoLeafGeo(0.072, 0.21);
   const mangoLeafInnerGeo = createVeinedMangoLeafGeo(0.062, 0.175);
-  const coconutGeo = new THREE.SphereGeometry(0.088, 18, 14);
+  const coconutGeo = new THREE.SphereGeometry(0.088, 28, 20);
   const marigoldGeo = getFloralBlossomGeos().marigoldHeadGeo;
 
   spots.forEach(([kx, kz], idx) => {
@@ -1876,7 +1969,7 @@ export function buildPumdikotDetailedKalashClusters(
       cluster.add(leaf);
     }
 
-    // 5. Textured Fibrous Coconut (Shrifala) with 3 Dark Eyes & Crimson Sindoor Tilak
+    // 5. Textured Fibrous Coconut (Shrifala) with 3 Dark Eyes, Chandan Tripundra & Proud Kumkum Tilak
     const coconut = new THREE.Mesh(coconutGeo, coconutHuskMat);
     coconut.scale.set(1.0, 1.24, 1.0);
     coconut.position.y = 0.965;
@@ -1885,13 +1978,23 @@ export function buildPumdikotDetailedKalashClusters(
 
     for (let e = 0; e < 3; e++) {
       const ea = (e / 3) * Math.PI * 2 + 0.4;
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.012, 6, 5), darkEyeMat);
-      eye.position.set(Math.cos(ea) * 0.045, 1.045, Math.sin(ea) * 0.045);
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.011, 8, 6), darkEyeMat);
+      eye.position.set(Math.cos(ea) * 0.046, 1.046, Math.sin(ea) * 0.046);
       cluster.add(eye);
     }
-    const tilak = new THREE.Mesh(new THREE.SphereGeometry(0.015, 8, 6), mauliRedMat);
-    tilak.scale.set(0.85, 1.35, 0.55);
-    tilak.position.set(0, 0.985, 0.085);
+    for (const ty of [-0.011, 0.0, 0.011]) {
+      const tripundraLine = new THREE.Mesh(
+        new THREE.TorusGeometry(0.0885, 0.0024, 6, 14, Math.PI * 0.24),
+        chandanMat,
+      );
+      tripundraLine.rotation.x = Math.PI * 0.5;
+      tripundraLine.rotation.z = -Math.PI * 0.12 + Math.PI * 0.5;
+      tripundraLine.position.set(0, 0.985 + ty, 0);
+      cluster.add(tripundraLine);
+    }
+    const tilak = new THREE.Mesh(new THREE.SphereGeometry(0.012, 10, 8), mauliRedMat);
+    tilak.scale.set(0.85, 1.25, 0.42);
+    tilak.position.set(0, 0.985, 0.092);
     cluster.add(tilak);
 
     // 6. Layered Marigold & Jasmine Blossom Crown
@@ -1905,7 +2008,7 @@ export function buildPumdikotDetailedKalashClusters(
       const ja = (j / 4) * Math.PI * 2 + 0.35;
       const bud = new THREE.Mesh(marigoldGeo, mauliRedMat);
       bud.scale.setScalar(0.75);
-      bud.position.set(Math.cos(ja) * 0.042, 1.060, Math.sin(ja) * 0.042);
+      bud.position.set(Math.cos(ja) * 0.056, 1.056, Math.sin(ja) * 0.056);
       cluster.add(bud);
     }
 

@@ -24,6 +24,9 @@ import {
   buildPumdikotShivakundaShrineAndCurb,
 } from './pumdikotCraft';
 import { buildPumdikotBronzeNandiMonument } from './pashupatinathNandiCraft';
+import { getPashupatinathMaterials } from './pashupatinathTextures';
+import { buildDetailedTrishulMonument } from './pashupatinathTrishul';
+import { buildPumdikotDetailedBellMonument } from './pumdikotBellCraft';
 import { getFloralBlossomGeos } from './pashupatinathBagmatiBridgeCraft';
 import { updatePlanterBotanyTime } from './pashupatinathPlanterBotany';
 import { createUvScaledBox } from './pashupatinathFenceCraft';
@@ -35,51 +38,77 @@ function createHangingBronzeBell(
   const bellRoot = new THREE.Group();
   bellRoot.scale.setScalar(scale);
 
-  const chain = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.025, 0.025, 0.36, 8),
+  // Forged top mounting plate & 4 interlocking wrought-iron chain links
+  const mountFlange = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.068, 0.082, 0.036, 12),
     mats.wroughtIronMat,
   );
-  chain.position.y = -0.18;
-  chain.userData.nonCollidable = true;
+  mountFlange.position.y = -0.018;
+  mountFlange.userData.nonCollidable = true;
+  bellRoot.add(mountFlange);
+
+  const linkGeo = new THREE.TorusGeometry(0.036, 0.010, 7, 14);
+  for (let l = 0; l < 5; l++) {
+    const link = new THREE.Mesh(linkGeo, l === 4 ? mats.burnishedGoldMat : mats.wroughtIronMat);
+    link.position.y = -0.056 - l * 0.052;
+    link.rotation.y = (l % 2) * (Math.PI * 0.5);
+    link.userData.nonCollidable = true;
+    bellRoot.add(link);
+  }
 
   const swingPivot = new THREE.Group();
-  swingPivot.position.y = -0.34;
+  swingPivot.position.y = -0.30;
   swingPivot.userData.noMerge = true;
 
   // Inner cavity top->bottom (-radial inward normals), chamfered lip, then outer shell bottom->top (+radial outward normals)
   const bellPts = [
-    new THREE.Vector2(0.0, -0.10),
+    new THREE.Vector2(0.001, -0.10),
     new THREE.Vector2(0.14, -0.16),
     new THREE.Vector2(0.19, -0.35),
     new THREE.Vector2(0.265, -0.525),
-    new THREE.Vector2(0.275, -0.535),
-    new THREE.Vector2(0.30, -0.535),
-    new THREE.Vector2(0.31, -0.52),
-    new THREE.Vector2(0.28, -0.48),
-    new THREE.Vector2(0.21, -0.34),
-    new THREE.Vector2(0.16, -0.16),
-    new THREE.Vector2(0.09, -0.04),
-    new THREE.Vector2(0.0, 0.0),
+    new THREE.Vector2(0.278, -0.538),
+    new THREE.Vector2(0.306, -0.538),
+    new THREE.Vector2(0.316, -0.518),
+    new THREE.Vector2(0.282, -0.478),
+    new THREE.Vector2(0.214, -0.34),
+    new THREE.Vector2(0.162, -0.16),
+    new THREE.Vector2(0.095, -0.042),
+    new THREE.Vector2(0.042, -0.008),
+    new THREE.Vector2(0.001, 0.0),
   ];
-  const bellGeo = new THREE.LatheGeometry(bellPts, 20);
+  const bellGeo = new THREE.LatheGeometry(bellPts, 32);
   bellGeo.computeVertexNormals();
   const bellBody = new THREE.Mesh(bellGeo, mats.polishedBrassMat);
   bellBody.castShadow = true;
   bellBody.userData.nonCollidable = true;
 
+  // Brass crown loop & embossed waist relief rings
+  const shackleRing = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.011, 8, 16), mats.burnishedGoldMat);
+  shackleRing.position.y = 0.012;
+  shackleRing.userData.nonCollidable = true;
+  const shoulderBand = new THREE.Mesh(new THREE.TorusGeometry(0.158, 0.011, 8, 28), mats.burnishedGoldMat);
+  shoulderBand.rotation.x = Math.PI * 0.5;
+  shoulderBand.position.y = -0.155;
+  shoulderBand.userData.nonCollidable = true;
+  const soundBowBand = new THREE.Mesh(new THREE.TorusGeometry(0.272, 0.013, 8, 28), mats.burnishedGoldMat);
+  soundBowBand.rotation.x = Math.PI * 0.5;
+  soundBowBand.position.y = -0.455;
+  soundBowBand.userData.nonCollidable = true;
+
   const clapperPivot = new THREE.Group();
-  clapperPivot.position.y = -0.16;
+  clapperPivot.position.y = -0.15;
   const rod = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.018, 0.018, 0.42, 8),
+    new THREE.CylinderGeometry(0.016, 0.016, 0.39, 10),
     mats.wroughtIronMat,
   );
-  rod.position.y = -0.21;
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), mats.polishedBrassMat);
-  ball.position.y = -0.42;
+  rod.position.y = -0.195;
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.056, 12, 10), mats.burnishedGoldMat);
+  ball.scale.set(1.0, 1.18, 1.0);
+  ball.position.y = -0.415;
   clapperPivot.add(rod, ball);
 
-  swingPivot.add(bellBody, clapperPivot);
-  bellRoot.add(chain, swingPivot);
+  swingPivot.add(bellBody, shackleRing, shoulderBand, soundBowBand, clapperPivot);
+  bellRoot.add(swingPivot);
   bellRoot.userData.bellSwingPivot = swingPivot;
   bellRoot.userData.bellClapperPivot = clapperPivot;
   bellRoot.userData.noMerge = true;
@@ -250,22 +279,22 @@ export function createPumdikotComplex(
 
   pondGroup.add(buildPumdikotShivakundaShrineAndCurb(c, heritageMats));
 
-  // Rippling translucent turquoise Shivakunda water + floating marigold blossoms
+  // Calm clear turquoise Shivakunda water + flush floating marigold blossoms
   const pondWaterMat = new THREE.MeshPhysicalMaterial({
-    color: 0x26b6d8,
-    roughness: 0.08,
-    metalness: 0.04,
+    color: 0x22aad0,
+    roughness: 0.06,
+    metalness: 0.06,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.08,
+    clearcoatRoughness: 0.06,
     transparent: true,
-    opacity: 0.72,
+    opacity: 0.66,
   });
   applyRealisticWaterShader(pondWaterMat, REFLECTIVE_WATER_ENV_UNIFORMS.uWaterTime, {
     mode: 'pond',
     maxRadius: c.pondWaterHalf,
-    flowSpeed: 0.85,
-    shallowTint: 0x3ecae6,
-    deepTint: 0x0e6a99,
+    flowSpeed: 0.45,
+    shallowTint: 0x4ad5ef,
+    deepTint: 0x1072a2,
   });
   const pondWater = new THREE.Mesh(
     new THREE.PlaneGeometry(c.pondWaterHalf * 2, c.pondWaterHalf * 2, 24, 24),
@@ -278,7 +307,7 @@ export function createPumdikotComplex(
   pondWater.userData.nonCollidable = true;
   pondGroup.add(pondWater);
 
-  // Floating marigold blossoms on Shivakunda surface (InstancedMesh + gentle bobbing)
+  // Floating marigold blossoms seated flush on Shivakunda surface (InstancedMesh + gentle bobbing)
   const marigoldFloatInst = new THREE.InstancedMesh(
     getFloralBlossomGeos().marigoldHeadGeo,
     mats.marigoldMat,
@@ -292,8 +321,8 @@ export function createPumdikotComplex(
     const a = i * 2.39996;
     const rad = 1.9 + ((i * 7) % 24) * 0.1;
     marigoldPos.push([Math.cos(a) * rad, Math.sin(a) * rad]);
-    dummy.position.set(Math.cos(a) * rad, c.pondWaterY + 0.02, Math.sin(a) * rad);
-    dummy.scale.set(1.6, 1.0, 1.6);
+    dummy.position.set(Math.cos(a) * rad, c.pondWaterY + 0.004, Math.sin(a) * rad);
+    dummy.scale.set(1.85, 1.3, 1.85);
     dummy.updateMatrix();
     marigoldFloatInst.setMatrixAt(i, dummy.matrix);
   }
@@ -302,12 +331,12 @@ export function createPumdikotComplex(
     for (let i = 0; i < 24; i++) {
       const [bx, bz] = marigoldPos[i];
       dummy.position.set(
-        bx + Math.sin(env.elapsed * 0.65 + i) * 0.08,
-        c.pondWaterY + 0.025 + Math.sin(env.elapsed * 1.8 + i * 0.9) * 0.014,
-        bz + Math.cos(env.elapsed * 0.55 + i) * 0.08,
+        bx + Math.sin(env.elapsed * 0.45 + i) * 0.06,
+        c.pondWaterY + 0.005 + Math.sin(env.elapsed * 1.4 + i * 0.9) * 0.005,
+        bz + Math.cos(env.elapsed * 0.40 + i) * 0.06,
       );
-      dummy.rotation.set(0, env.elapsed * 0.2 + i, 0);
-      dummy.scale.set(1.6, 1.0, 1.6);
+      dummy.rotation.set(0, env.elapsed * 0.14 + i, 0);
+      dummy.scale.set(1.85, 1.3, 1.85);
       dummy.updateMatrix();
       marigoldFloatInst.setMatrixAt(i, dummy.matrix);
     }
@@ -335,69 +364,40 @@ export function createPumdikotComplex(
   nandiMonument.rotation.y = Math.PI * 0.5; // local +X faces North (-Z) toward rotunda & Shiva
   group.add(nandiMonument);
 
-  // Ceremonial Golden Trishul & Damaru Monument + Silk Ribbons
-  const trishulAltar = new THREE.Group();
-  trishulAltar.position.set(c.trishulLocalX, c.plazaY, c.trishulLocalZ);
-  const tPlinth = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.35, 0.68, 12), heritageMats.graniteCurbMat);
-  tPlinth.position.y = 0.34;
-  tPlinth.castShadow = true;
-  const tShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 5.2, 12), mats.goldMat);
-  tShaft.position.y = 3.2;
-  tShaft.castShadow = true;
-  const tTip = new THREE.Mesh(new THREE.ConeGeometry(0.16, 1.15, 8), mats.goldMat);
-  tTip.position.y = 6.2;
-  const tProngArc = new THREE.Mesh(
-    new THREE.TorusGeometry(0.55, 0.065, 8, 18, Math.PI),
-    mats.goldMat,
-  );
-  tProngArc.rotation.z = Math.PI;
-  tProngArc.position.y = 5.78;
-  const tDamaru1 = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.28, 12), mats.polishedBrassMat);
-  tDamaru1.rotation.z = Math.PI * 0.5;
-  tDamaru1.position.set(0.14, 4.65, 0);
-  const tDamaru2 = tDamaru1.clone();
-  tDamaru2.rotation.z = -Math.PI * 0.5;
-  tDamaru2.position.set(-0.14, 4.65, 0);
-  trishulAltar.add(tPlinth, tShaft, tTip, tProngArc, tDamaru1, tDamaru2);
+  // Ceremonial Golden Trishul Monument (copied from Pashupatinath Temple craft, keeping Pashupatinath's own intact)
+  const pashupatiMats = getPashupatinathMaterials(textures);
+  const trishulBuilt = buildDetailedTrishulMonument(pashupatiMats);
+  trishulBuilt.group.position.set(c.trishulLocalX, c.plazaY, c.trishulLocalZ);
+  group.add(trishulBuilt.group);
+  beaconLights.push(...trishulBuilt.beaconLights);
 
-  // Saffron & crimson fluttering ribbons on ceremonial Trishul
-  const ribbonMat = mats.saffronClothMat.clone();
-  const trishulRibbon = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 1.75, 2, 6), ribbonMat);
-  trishulRibbon.position.set(0.24, 3.85, 0);
-  trishulRibbon.userData.noMerge = true;
-  trishulRibbon.userData.noSpin = true;
-  trishulRibbon.userData.nonCollidable = true;
-  trishulRibbon.userData.onEnvironmentUpdate = (env: { elapsed: number }) => {
-    trishulRibbon.rotation.z = 0.18 + Math.sin(env.elapsed * 3.2) * 0.14;
-    trishulRibbon.rotation.x = Math.cos(env.elapsed * 2.4) * 0.12;
+  const trishulWindDriver = new THREE.Object3D();
+  trishulWindDriver.name = 'PumdikotTrishulBannerWindDriver';
+  trishulWindDriver.userData.noMerge = true;
+  trishulWindDriver.userData.nonCollidable = true;
+  trishulWindDriver.userData.onEnvironmentUpdate = (env: { elapsed: number; windSpeed?: number }) => {
+    trishulBuilt.update(env.elapsed, Math.max(0.3, env.windSpeed ?? 0.6));
   };
-  animatedNodes.push(trishulRibbon);
-  trishulAltar.add(trishulRibbon);
-  group.add(trishulAltar);
+  animatedNodes.push(trishulWindDriver);
+  group.add(trishulWindDriver);
 
-  // Hanging Temple Bell Arch beside Trishul
-  const bellArch = new THREE.Group();
-  bellArch.position.set(c.bellLocalX, c.plazaY, c.bellLocalZ);
-  for (const sx of [-0.72, 0.72]) {
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, 3.1, 0.22), heritageMats.carvedTimberMat);
-    post.position.set(sx, 1.55, 0);
-    post.castShadow = true;
-    bellArch.add(post);
-  }
-  const beam = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.24, 0.28), heritageMats.carvedTimberMat);
-  beam.position.y = 3.1;
-  bellArch.add(beam);
-  const plazaBell = createHangingBronzeBell(mats, 1.25);
-  plazaBell.position.y = 2.98;
-  bellArch.add(plazaBell);
-  templeBells.push(plazaBell);
-  group.add(bellArch);
+  // Ultra-Detailed Hanging Maha-Ghanta Bell Pavilion beside Trishul (pushed first into templeBells for pumdikotBellIndex)
+  const bellPavBuilt = buildPumdikotDetailedBellMonument(
+    textures,
+    mats,
+    heritageMats,
+    beaconLights,
+    animatedNodes,
+  );
+  bellPavBuilt.group.position.set(c.bellLocalX, c.plazaY, c.bellLocalZ);
+  templeBells.push(bellPavBuilt.bell);
+  group.add(bellPavBuilt.group);
 
   const nandiBellHitTarget = new THREE.Mesh(
-    new THREE.BoxGeometry(15.5, 4.5, 8.5),
+    new THREE.BoxGeometry(18.0, 5.5, 9.0),
     new THREE.MeshBasicMaterial({ visible: false }),
   );
-  nandiBellHitTarget.position.set(-5.0, c.plazaY + 2.1, 8.5);
+  nandiBellHitTarget.position.set(-6.0, c.plazaY + 2.75, 8.5);
   nandiBellHitTarget.layers.set(2);
   nandiBellHitTarget.userData.noMerge = true;
   nandiBellHitTarget.userData.nonCollidable = true;

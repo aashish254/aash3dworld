@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createRealisticDiyoFireRig, weldLatheSeamNormals } from './janakiMandirCraft';
 import { buildDetailedPeaceLantern } from './lumbiniGardenCraft';
+import { getCachedMaterial, getCachedTexture } from './meshOptimization';
 import { getFloralBlossomGeos } from './pashupatinathBagmatiBridgeCraft';
 import {
   createCornerKinkiniBellGeo,
@@ -11,6 +12,11 @@ import {
   createUvScaledBox,
 } from './pashupatinathFenceCraft';
 import { createNewariFlameGeo, createSculptedLotusPetalGeo } from './pashupatinathWestGate';
+import {
+  buildCoconutCoirTextures,
+  buildFineCopperNormalTexture,
+  createVeinedMangoLeafGeo,
+} from './pumdikotCraft';
 import { PumdikotPbrMaterials } from './pumdikotTextures';
 
 /**
@@ -366,7 +372,7 @@ function buildSculptedBrassDamaru(mats: PumdikotPbrMaterials, scale = 1.0): THRE
   damaru.scale.setScalar(scale);
 
   const shellPts = [
-    new THREE.Vector2(0.0, -0.145),
+    new THREE.Vector2(0.001, -0.145),
     new THREE.Vector2(0.115, -0.145),
     new THREE.Vector2(0.122, -0.125),
     new THREE.Vector2(0.072, -0.065),
@@ -376,18 +382,19 @@ function buildSculptedBrassDamaru(mats: PumdikotPbrMaterials, scale = 1.0): THRE
     new THREE.Vector2(0.072, 0.065),
     new THREE.Vector2(0.122, 0.125),
     new THREE.Vector2(0.115, 0.145),
-    new THREE.Vector2(0.0, 0.145),
+    new THREE.Vector2(0.001, 0.145),
   ];
-  const shellGeo = weldLatheSeamNormals(new THREE.LatheGeometry(shellPts, 20), 20);
+  const shellGeo = weldLatheSeamNormals(new THREE.LatheGeometry(shellPts, 28), 28);
   const shell = new THREE.Mesh(shellGeo, mats.polishedBrassMat);
   shell.castShadow = true;
+  damaru.add(shell);
 
   for (const sy of [-1, 1]) {
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.118, 0.014, 8, 20), mats.burnishedGoldMat);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.118, 0.014, 10, 28), mats.burnishedGoldMat);
     rim.rotation.x = Math.PI * 0.5;
     rim.position.y = sy * 0.132;
-    const headSkin = new THREE.Mesh(new THREE.CylinderGeometry(0.108, 0.108, 0.008, 16), mats.ivoryMat);
-    headSkin.position.y = sy * 0.143;
+    const headSkin = new THREE.Mesh(new THREE.CylinderGeometry(0.110, 0.110, 0.008, 24), mats.ivoryMat);
+    headSkin.position.y = sy * 0.141;
     damaru.add(rim, headSkin);
   }
 
@@ -540,19 +547,29 @@ function buildGateRidgeMakaraFinial(
   trunkTip.position.set(sx * 0.33, 0.52, 0);
   makara.add(trunk, trunkTip);
 
-  // Sweeping multi-plume foliate dorsal crest rising gracefully along the back
-  for (const [ox, oy, rot, sc] of [
-    [-0.04, 0.28, 0.45, 1.35],
-    [0.02, 0.42, 0.18, 1.45],
-    [0.12, 0.50, -0.25, 1.25],
-    [0.24, 0.48, -0.62, 1.05],
-  ] as Array<[number, number, number, number]>) {
+  // Sweeping multi-plume foliate dorsal crest anchored flush into the Makara body spine
+  for (const [t, sc, rotBias] of [
+    [0.16, 1.15, 0.35],
+    [0.42, 1.32, 0.25],
+    [0.68, 1.24, 0.18],
+    [0.92, 1.08, 0.10],
+  ] as Array<[number, number, number]>) {
+    const spinePt = bodyCurve.getPointAt(t);
+    const tan = bodyCurve.getTangentAt(t);
+    // Normal pointing upward/backward away from the forward (+sx) Makara arch
+    const normX = -tan.y;
+    const normY = tan.x * sx;
     const plume = new THREE.Mesh(flameGeo, mats.polishedBrassMat);
-    plume.scale.set(sc, sc * 1.2, sc * 0.85);
-    plume.position.set(sx * ox, oy, 0);
-    plume.rotation.z = sx * rot;
+    plume.scale.set(sc, sc * 1.15, sc * 0.85);
+    plume.position.set(spinePt.x + normX * 0.056, spinePt.y + normY * 0.056, 0);
+    plume.rotation.z = sx * (Math.atan2(tan.y, tan.x * sx) * 0.45 + rotBias);
     makara.add(plume);
   }
+  const crownCrest = new THREE.Mesh(flameGeo, mats.polishedBrassMat);
+  crownCrest.scale.set(1.0, 1.15, 0.82);
+  crownCrest.position.set(sx * 0.19, 0.425, 0);
+  crownCrest.rotation.z = sx * 0.32;
+  makara.add(crownCrest);
 
   return makara;
 }
@@ -875,70 +892,199 @@ function buildSculptedGuardianLion(mats: PumdikotPbrMaterials, sideSign: number)
 
   scaleRoot.add(tika, tail, tailTuft);
   lion.add(scaleRoot);
-  lion.userData.nonCollidable = true;
   return lion;
 }
 
 /**
- * Ornate Turned Brass Poorna-Kalash Vessel topped with sculpted mango leaves & sacred coconut bud.
+ * Ornate Turned Hammered-Copper & Brass Poorna-Kalash Vessel seated on lotus Chakri ring,
+ * wrapped with Mauli thread, 2-tier veined mango leaves, textured fibrous brown coconut & marigold crown.
  */
 function buildGateBrassKalash(
   mats: PumdikotPbrMaterials,
   petalGeo: THREE.BufferGeometry,
+  marigoldGeo: THREE.BufferGeometry,
 ): THREE.Group {
   const g = new THREE.Group();
-  const base = new THREE.Mesh(createUvScaledBox(0.46, 0.28, 0.46, 0.7, 0.4), mats.blackBasaltMat);
+  const base = new THREE.Mesh(createUvScaledBox(0.48, 0.28, 0.48, 0.7, 0.4), mats.blackBasaltMat);
   base.position.y = 0.14;
   base.receiveShadow = true;
-  const plinthCap = new THREE.Mesh(createUvScaledBox(0.52, 0.07, 0.52, 0.7, 0.3), mats.graniteCurbMat);
+  base.castShadow = true;
+  const plinthCap = new THREE.Mesh(createUvScaledBox(0.54, 0.07, 0.54, 0.7, 0.3), mats.graniteCurbMat);
   plinthCap.position.y = 0.315;
+  plinthCap.receiveShadow = true;
+  plinthCap.castShadow = true;
 
-  const vesselPts = [
-    new THREE.Vector2(0.0, 0.0),
-    new THREE.Vector2(0.14, 0.0),
-    new THREE.Vector2(0.15, 0.04),
-    new THREE.Vector2(0.085, 0.08),
-    new THREE.Vector2(0.18, 0.21),
-    new THREE.Vector2(0.20, 0.32),
-    new THREE.Vector2(0.14, 0.42),
-    new THREE.Vector2(0.078, 0.48),
-    new THREE.Vector2(0.145, 0.55),
-    new THREE.Vector2(0.10, 0.57),
-    new THREE.Vector2(0.0, 0.57),
-  ];
-  const vesselGeo = weldLatheSeamNormals(new THREE.LatheGeometry(vesselPts, 18), 18);
-  const vessel = new THREE.Mesh(vesselGeo, mats.polishedBrassMat);
-  vessel.position.y = 0.35;
+  const fineCopperNorm = getCachedTexture('pumdikotKalash:fineCopperNorm', buildFineCopperNormalTexture);
+  const fineCopperMat = getCachedMaterial(mats, 'pumdikotKalash:copper', () =>
+    new THREE.MeshStandardMaterial({
+      color: 0xc96a42,
+      normalMap: fineCopperNorm,
+      normalScale: new THREE.Vector2(0.35, 0.35),
+      metalness: 0.86,
+      roughness: 0.24,
+    }),
+  );
+  const darkCopperMat = getCachedMaterial(mats, 'pumdikotKalash:darkCopper', () =>
+    new THREE.MeshStandardMaterial({
+      color: 0x8f4225,
+      normalMap: fineCopperNorm,
+      normalScale: new THREE.Vector2(0.40, 0.40),
+      metalness: 0.82,
+      roughness: 0.32,
+    }),
+  );
+  const coirTex = buildCoconutCoirTextures();
+  const coconutHuskMat = getCachedMaterial(mats, 'pumdikotKalash:coconut-v2', () =>
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: coirTex.map,
+      bumpMap: coirTex.bumpMap,
+      bumpScale: 0.025,
+      roughness: 0.88,
+      metalness: 0.02,
+    }),
+  );
+  const chandanMat = getCachedMaterial(mats, 'pumdikotKalash:chandan', () =>
+    new THREE.MeshStandardMaterial({ color: 0xf7f0e2, roughness: 0.62, metalness: 0.02 }),
+  );
+  const darkEyeMat = getCachedMaterial(mats, 'pumdikotKalash:darkEye', () =>
+    new THREE.MeshStandardMaterial({ color: 0x261409, roughness: 0.90, metalness: 0.02 }),
+  );
+  const mangoLeafMat = getCachedMaterial(mats, 'pumdikotKalash:mangoLeaf', () =>
+    new THREE.MeshStandardMaterial({
+      color: 0x2f6828,
+      roughness: 0.46,
+      metalness: 0.04,
+      side: THREE.DoubleSide,
+    }),
+  );
+
+  // Braided Lotus Chakri base stand (y = 0.35 .. 0.39)
+  const chakriRing = new THREE.Mesh(new THREE.TorusGeometry(0.145, 0.024, 10, 26), darkCopperMat);
+  chakriRing.rotation.x = Math.PI * 0.5;
+  chakriRing.position.y = 0.372;
+  g.add(chakriRing);
+  for (let cp = 0; cp < 10; cp++) {
+    const a = (cp / 10) * Math.PI * 2;
+    const pet = new THREE.Mesh(petalGeo, cp % 2 === 0 ? mats.burnishedGoldMat : darkCopperMat);
+    pet.scale.set(0.65, 0.72, 0.65);
+    pet.position.set(Math.sin(a) * 0.155, 0.37, Math.cos(a) * 0.155);
+    pet.rotation.order = 'YXZ';
+    pet.rotation.y = a;
+    pet.rotation.x = 0.78;
+    g.add(pet);
+  }
+
+  // Smooth 32-seg Spline-interpolated copper Gagri vessel (zero sharp facets)
+  const vesselSpline = new THREE.SplineCurve([
+    new THREE.Vector2(0.002, 0.0),
+    new THREE.Vector2(0.125, 0.0),
+    new THREE.Vector2(0.138, 0.025),
+    new THREE.Vector2(0.092, 0.070),
+    new THREE.Vector2(0.185, 0.185),
+    new THREE.Vector2(0.212, 0.285),
+    new THREE.Vector2(0.165, 0.395),
+    new THREE.Vector2(0.095, 0.465),
+    new THREE.Vector2(0.106, 0.505),
+    new THREE.Vector2(0.152, 0.548),
+    new THREE.Vector2(0.142, 0.562),
+    new THREE.Vector2(0.098, 0.505),
+    new THREE.Vector2(0.002, 0.445),
+  ]);
+  const vesselPts = vesselSpline.getPoints(38).map((p) => new THREE.Vector2(Math.max(0.001, p.x), p.y));
+  const vesselGeo = weldLatheSeamNormals(new THREE.LatheGeometry(vesselPts, 32), 32);
+  const vessel = new THREE.Mesh(vesselGeo, fineCopperMat);
+  vessel.position.y = 0.375;
   vessel.castShadow = true;
 
-  // Decorative belly fillet ring
-  const waistRing = new THREE.Mesh(new THREE.TorusGeometry(0.202, 0.014, 8, 20), mats.burnishedGoldMat);
+  const waistRing = new THREE.Mesh(new THREE.TorusGeometry(0.214, 0.012, 8, 28), mats.burnishedGoldMat);
   waistRing.rotation.x = Math.PI * 0.5;
   waistRing.position.y = 0.66;
+  const shoulderRing = new THREE.Mesh(new THREE.TorusGeometry(0.165, 0.009, 8, 26), mats.polishedBrassMat);
+  shoulderRing.rotation.x = Math.PI * 0.5;
+  shoulderRing.position.y = 0.77;
+  const neckLip = new THREE.Mesh(new THREE.TorusGeometry(0.148, 0.009, 8, 26), mats.burnishedGoldMat);
+  neckLip.rotation.x = Math.PI * 0.5;
+  neckLip.position.y = 0.928;
 
-  // 8 Sculpted Brass Mango/Lotus Leaves fanning outward from Kalash mouth
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2;
-    const leaf = new THREE.Mesh(petalGeo, i % 2 === 0 ? mats.belLeafMat : mats.burnishedGoldMat);
-    leaf.scale.set(1.25, 1.45, 1.0);
-    leaf.position.set(Math.sin(a) * 0.068, 0.90, Math.cos(a) * 0.068);
+  // Mauli Sacred Thread & Dangling Tassels around neck
+  for (let t = 0; t < 3; t++) {
+    const mauli = new THREE.Mesh(
+      new THREE.TorusGeometry(0.098 + t * 0.002, 0.007, 6, 22),
+      t === 1 ? mats.burnishedGoldMat : mats.crimsonGateMat,
+    );
+    mauli.rotation.x = Math.PI * 0.5;
+    mauli.position.y = 0.855 + t * 0.014;
+    g.add(mauli);
+  }
+
+  // 2 Overlapping Tiers of Curved Veined Green Mango Leaves (7 outer + 5 inner)
+  const leafOuterGeo = createVeinedMangoLeafGeo(0.068, 0.195);
+  const leafInnerGeo = createVeinedMangoLeafGeo(0.056, 0.165);
+  const leafBaseY = 0.905;
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2;
+    const leaf = new THREE.Mesh(leafOuterGeo, mangoLeafMat);
     leaf.rotation.order = 'YXZ';
-    leaf.rotation.y = a;
-    leaf.rotation.x = 0.65;
+    leaf.rotation.y = Math.PI * 0.5 - a;
+    leaf.rotation.x = 0.96;
+    leaf.position.set(Math.cos(a) * 0.052, leafBaseY, Math.sin(a) * 0.052);
+    leaf.userData.nonCollidable = true;
+    g.add(leaf);
+  }
+  for (let i = 0; i < 5; i++) {
+    const a = ((i + 0.5) / 5) * Math.PI * 2;
+    const leaf = new THREE.Mesh(leafInnerGeo, mangoLeafMat);
+    leaf.rotation.order = 'YXZ';
+    leaf.rotation.y = Math.PI * 0.5 - a;
+    leaf.rotation.x = 0.58;
+    leaf.position.set(Math.cos(a) * 0.042, leafBaseY + 0.014, Math.sin(a) * 0.042);
+    leaf.userData.nonCollidable = true;
     g.add(leaf);
   }
 
-  // Turned Sacred Coconut & Kalash Bud nestled inside mango leaf crown
-  const coconut = new THREE.Mesh(new THREE.SphereGeometry(0.062, 12, 10), mats.burnishedGoldMat);
-  coconut.scale.set(0.92, 1.28, 0.92);
-  coconut.position.y = 0.96;
+  // Realistic Fibrous Brown Textured Coconut (Shrifala) with 3 Dark Eyes, Chandan Tripundra & Kumkum Tilak
+  const coconut = new THREE.Mesh(new THREE.SphereGeometry(0.078, 28, 20), coconutHuskMat);
+  coconut.scale.set(1.0, 1.24, 1.0);
+  coconut.position.y = 0.975;
+  coconut.userData.nonCollidable = true;
 
-  const finialBud = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 8), mats.crimsonGateMat);
-  finialBud.scale.set(0.9, 1.4, 0.9);
-  finialBud.position.y = 1.05;
+  for (let e = 0; e < 3; e++) {
+    const ea = (e / 3) * Math.PI * 2 + 0.4;
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.010, 8, 6), darkEyeMat);
+    eye.position.set(Math.cos(ea) * 0.042, 1.045, Math.sin(ea) * 0.042);
+    eye.userData.nonCollidable = true;
+    g.add(eye);
+  }
+  for (const ty of [-0.010, 0.0, 0.010]) {
+    const tripundra = new THREE.Mesh(
+      new THREE.TorusGeometry(0.079, 0.0022, 6, 14, Math.PI * 0.24),
+      chandanMat,
+    );
+    tripundra.rotation.x = Math.PI * 0.5;
+    tripundra.rotation.z = -Math.PI * 0.12 + Math.PI * 0.5;
+    tripundra.position.set(0, 0.992 + ty, 0);
+    g.add(tripundra);
+  }
+  const tilak = new THREE.Mesh(new THREE.SphereGeometry(0.011, 10, 8), mats.crimsonGateMat);
+  tilak.scale.set(0.85, 1.25, 0.42);
+  tilak.position.set(0, 0.992, 0.082);
 
-  g.add(base, plinthCap, vessel, waistRing, coconut, finialBud);
-  g.userData.nonCollidable = true;
+  // Layered Marigold & Kumkum Blossom Crown
+  const crownBloom = new THREE.Mesh(marigoldGeo, mats.marigoldMat);
+  crownBloom.scale.setScalar(1.25);
+  crownBloom.position.y = 1.076;
+  crownBloom.userData.nonCollidable = true;
+  for (let j = 0; j < 4; j++) {
+    const ja = (j / 4) * Math.PI * 2 + 0.35;
+    const bud = new THREE.Mesh(marigoldGeo, mats.crimsonGateMat);
+    bud.scale.setScalar(0.68);
+    bud.position.set(Math.cos(ja) * 0.050, 1.055, Math.sin(ja) * 0.050);
+    bud.userData.nonCollidable = true;
+    g.add(bud);
+  }
+
+  g.add(base, plinthCap, vessel, waistRing, shoulderRing, neckLip, coconut, tilak, crownBloom);
   return g;
 }
 
@@ -1621,7 +1767,7 @@ export function buildDetailedPumdikotEntranceGate(
     lion.rotation.y = -sx * 0.12;
     gateGroup.add(lion);
 
-    const kalash = buildGateBrassKalash(mats, lotusPetalGeo);
+    const kalash = buildGateBrassKalash(mats, lotusPetalGeo, floralGeos.marigoldHeadGeo);
     kalash.name = sx < 0 ? 'PumdikotGateKalashWest' : 'PumdikotGateKalashEast';
     kalash.position.set(px - sx * 0.48, 0, 1.06);
     gateGroup.add(kalash);
@@ -1935,17 +2081,59 @@ export function buildDetailedPumdikotEntranceGate(
     }
   }
 
-  // Warm Brass Cornice Downlights Washing the Heritage Signboard
+  // Ornate Sculpted Brass Heritage Filigree Pendant Lanterns Washing the Signboard
   for (const lx of [-2.0, 2.0]) {
     for (const sz of [-1, 1] as const) {
-      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 0.36), mats.wroughtIronMat);
-      arm.position.set(lx, 7.28, sz * 0.42);
-      const shade = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.12, 10), mats.polishedBrassMat);
-      shade.position.set(lx, 7.22, sz * 0.58);
-      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.052, 8, 6), mats.warmLampMat);
-      bulb.position.set(lx, 7.17, sz * 0.58);
-      bulb.userData.nonCollidable = true;
-      gateGroup.add(arm, shade, bulb);
+      const lantern = new THREE.Group();
+      lantern.position.set(lx, 7.26, sz * 0.25);
+      lantern.userData.nonCollidable = true;
+
+      const wallPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.03, 12), mats.burnishedGoldMat);
+      wallPlate.rotation.x = Math.PI * 0.5;
+      wallPlate.position.set(0, 0.02, 0);
+
+      const bracketCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, 0.02, 0),
+        new THREE.Vector3(0, 0.07, sz * 0.16),
+        new THREE.Vector3(0, 0.04, sz * 0.34),
+      ]);
+      const arm = new THREE.Mesh(new THREE.TubeGeometry(bracketCurve, 12, 0.018, 8, false), mats.wroughtIronMat);
+
+      const hangZ = sz * 0.34;
+      const cupola = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.055, 0.05, 12), mats.polishedBrassMat);
+      cupola.position.set(0, 0.01, hangZ);
+
+      const roofHood = new THREE.Mesh(
+        createSquareConcavePagodaCapGeo(0.145, 0.075, 0.055, 0.018, 4),
+        mats.polishedBrassMat,
+      );
+      roofHood.position.set(0, -0.055, hangZ);
+
+      const lanternGlass = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.056, 0.16, 12), mats.warmLampMat);
+      lanternGlass.position.set(0, -0.14, hangZ);
+
+      const innerFlame = new THREE.Mesh(flameGeo, mats.warmLampMat);
+      innerFlame.scale.set(0.55, 0.72, 0.55);
+      innerFlame.position.set(0, -0.17, hangZ);
+
+      const bottomCap = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.024, 0.045, 12), mats.burnishedGoldMat);
+      bottomCap.position.set(0, -0.235, hangZ);
+      const dropFinial = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 8), mats.burnishedGoldMat);
+      dropFinial.scale.set(0.85, 1.35, 0.85);
+      dropFinial.position.set(0, -0.268, hangZ);
+
+      lantern.add(wallPlate, arm, cupola, roofHood, lanternGlass, innerFlame, bottomCap, dropFinial);
+
+      for (let c = 0; c < 4; c++) {
+        const ca = (c / 4) * Math.PI * 2 + Math.PI * 0.25;
+        const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.17, 6), mats.wroughtIronMat);
+        strut.position.set(Math.cos(ca) * 0.078, -0.14, hangZ + Math.sin(ca) * 0.078);
+        lantern.add(strut);
+      }
+      lantern.traverse((obj) => {
+        obj.userData.nonCollidable = true;
+      });
+      gateGroup.add(lantern);
     }
   }
   const signLight = new THREE.PointLight(0xffcf78, 1.8, 14, 1.5);
@@ -2243,7 +2431,6 @@ export function buildDetailedPumdikotEntranceGate(
     handleRing.position.set(-sx * (leafWidth - 0.26), 1.32, 0.07);
     leafPivot.add(handleRing);
 
-    leafPivot.userData.nonCollidable = true;
     gateGroup.add(leafPivot);
   }
 
@@ -2297,17 +2484,30 @@ export function buildDetailedPumdikotEntranceGate(
     cheekCurb.castShadow = true;
     cheekCurb.userData.nonCollidable = true;
 
-    const lanternPlinth = new THREE.Mesh(createUvScaledBox(0.76, 0.30, 0.76, 0.7, 0.3), mats.blackBasaltMat);
+    const lanternSubBase = new THREE.Mesh(createUvScaledBox(0.84, 0.08, 0.84, 0.7, 0.2), mats.graniteCurbMat);
+    lanternSubBase.position.set(sx * 4.72, 0.02, 5.38);
+    lanternSubBase.receiveShadow = true;
+
+    const lanternPlinth = new THREE.Mesh(createUvScaledBox(0.74, 0.20, 0.74, 0.7, 0.3), mats.blackBasaltMat);
     lanternPlinth.name = sx < 0 ? 'PumdikotGateLanternPlinthWest' : 'PumdikotGateLanternPlinthEast';
-    lanternPlinth.position.set(sx * 4.72, 0.11, 5.38);
+    lanternPlinth.position.set(sx * 4.72, 0.16, 5.38);
     lanternPlinth.castShadow = true;
     lanternPlinth.receiveShadow = true;
-    lanternPlinth.userData.nonCollidable = true;
+
+    const lanternWaistBand = new THREE.Mesh(new THREE.BoxGeometry(0.77, 0.036, 0.77), mats.cowBronzeMat);
+    lanternWaistBand.position.set(sx * 4.72, 0.16, 5.38);
+
+    for (const cx of [-1, 1] as const) {
+      for (const cz of [-1, 1] as const) {
+        const cornerStud = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 6), mats.polishedBrassMat);
+        cornerStud.position.set(sx * 4.72 + cx * 0.37, 0.16, 5.38 + cz * 0.37);
+        gateGroup.add(cornerStud);
+      }
+    }
 
     const lanternCap = new THREE.Mesh(createUvScaledBox(0.82, 0.08, 0.82, 0.7, 0.2), mats.graniteCurbMat);
     lanternCap.position.set(sx * 4.72, 0.30, 5.38);
     lanternCap.receiveShadow = true;
-    lanternCap.userData.nonCollidable = true;
 
     const peaceLantern = buildDetailedPeaceLantern(
       mats.graniteCurbMat,
@@ -2316,14 +2516,14 @@ export function buildDetailedPumdikotEntranceGate(
     );
     peaceLantern.scale.setScalar(0.76);
     peaceLantern.position.set(sx * 4.72, 0.34, 5.38);
-    markTreeFlags(peaceLantern, { nonCollidable: true, noMerge: true });
+    markTreeFlags(peaceLantern, { noMerge: true });
 
     const lanternLight = new THREE.PointLight(0xffbe5c, 1.5, 11, 1.55);
     lanternLight.position.set(sx * 4.72, 1.80, 5.38);
     lanternLight.userData.intensityScale = 1.3;
     beaconLights.push(lanternLight);
 
-    gateGroup.add(cheekCurb, lanternPlinth, lanternCap, peaceLantern, lanternLight);
+    gateGroup.add(cheekCurb, lanternSubBase, lanternPlinth, lanternWaistBand, lanternCap, peaceLantern, lanternLight);
   }
 
   return gateGroup;

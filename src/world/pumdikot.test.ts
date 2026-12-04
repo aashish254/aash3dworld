@@ -232,6 +232,26 @@ test('Pumdikot multi-level walkability covers South Gate, Diamond Plaza, Shivaku
       assert.ok(Math.abs(wy - c.upperTerraceY) < 0.02);
     }
   }
+
+  // Physical obstacle collisions: swung-open South Gate doors, Lions, Kalashes, Lanterns, Black-Stone Benches, Deepstambhas, Planters, and 108 Lingams
+  assert.equal(isWalkablePosition(c.centerX + 3.10, c.centerZ + 58.0, 0.28), false, 'Swung-open South Gate leaf must block pass-through');
+  assert.equal(isWalkablePosition(c.centerX - 3.10, c.centerZ + 58.0, 0.28), false, 'Swung-open West Gate leaf must block pass-through');
+  assert.equal(isWalkablePosition(c.centerX + 4.46, c.centerZ + 61.48, 0.05), false, 'Gate Guardian Lion plinth must block pass-through');
+  assert.equal(isWalkablePosition(c.centerX + 3.50, c.centerZ + 61.06, 0.05), false, 'Gate Kalash plinth must block pass-through');
+  assert.equal(isWalkablePosition(c.centerX + 4.72, c.centerZ + 65.38, 0.0), false, 'Gate Chaitya lantern plinth must block pass-through');
+  assert.equal(isWalkablePosition(c.centerX - 26, c.centerZ + 16, 0.28), false, 'Black-basalt & granite bench must block pass-through');
+  assert.equal(isWalkablePosition(c.centerX - 9.2, c.centerZ + 26.0, 0.28), false, 'Deepstambha black-stone plinth must block pass-through');
+  assert.equal(isWalkablePosition(c.centerX - 14.5, c.centerZ + 32.0, 0.28), false, 'Botanical planter must block pass-through');
+  assert.equal(isWalkablePosition(c.centerX - 5.6, c.centerZ - 2.8, 0.28), false, 'Copper Kalash cluster must block pass-through');
+
+  // Every single one of the 108 upper-terrace Lingams blocks walking directly through it
+  for (const l of getPumdikot108LingamPlacements()) {
+    assert.equal(
+      isWalkablePosition(l.worldX, l.worldZ, c.upperTerraceY),
+      false,
+      `Upper terrace Lingam #${l.index} at (${l.localX.toFixed(2)}, ${l.localZ.toFixed(2)}) must block pass-through`,
+    );
+  }
 });
 
 test('Pumdikot contextual world actions trigger correctly across Shivakunda, Portico, Garbhagriha, and Upper Terrace', () => {
@@ -317,6 +337,33 @@ test('createPumdikotComplex constructs monumental 96m x 120m complex with Layer-
     assert.ok(outwardCount > 10, `Bell must have outward exterior normals (got ${outwardCount})`);
     assert.ok(inwardCount > 10, `Bell must have inward interior cavity normals (got ${inwardCount})`);
   }
+
+  // Verify copied Pashupatinath Trishul + ultra-detailed Maha-Ghanta Bell Pavilion & non-overlapping walkway clearance
+  const copiedTrishul = result.group.getObjectByName('PashupatiColossalTrishul');
+  assert.ok(copiedTrishul, 'Expected copied PashupatiColossalTrishul inside Pumdikot complex');
+  const bellPavilion = result.group.getObjectByName('PumdikotDetailedBellPavilion');
+  assert.ok(bellPavilion, 'Expected PumdikotDetailedBellPavilion inside Pumdikot complex');
+  const mahaGhanta = bells[0];
+  assert.equal(mahaGhanta.name, 'PumdikotMahaGhantaBell');
+  assert.ok(mahaGhanta.userData.bellSwingPivot, 'Maha-Ghanta must expose bellSwingPivot');
+  assert.ok(mahaGhanta.userData.bellClapperPivot, 'Maha-Ghanta must expose bellClapperPivot');
+  assert.ok(
+    result.animatedNodes.some((n) => n.name === 'PumdikotTrishulBannerWindDriver'),
+    'Expected wind animation driver for copied Trishul banners',
+  );
+  // Walkway gap between Trishul plinth and Bell Pavilion remains walkable
+  const midX = PUMDIKOT_COMPLEX.centerX + (PUMDIKOT_COMPLEX.trishulLocalX + PUMDIKOT_COMPLEX.bellLocalX) * 0.5;
+  const midZ = PUMDIKOT_COMPLEX.centerZ + (PUMDIKOT_COMPLEX.trishulLocalZ + PUMDIKOT_COMPLEX.bellLocalZ) * 0.5;
+  assert.equal(isWalkablePosition(midX, midZ, 0.28), true, 'Walkway between Trishul and Bell Pavilion must stay open');
+  assert.equal(
+    isWalkablePosition(
+      PUMDIKOT_COMPLEX.centerX + PUMDIKOT_COMPLEX.bellLocalX,
+      PUMDIKOT_COMPLEX.centerZ + PUMDIKOT_COMPLEX.bellLocalZ,
+      0.28,
+    ),
+    false,
+    'Bell Pavilion plinth must block walking through pillars',
+  );
 
   const fence = result.group.getObjectByName('PumdikotDetailedPerimeterFence');
   assert.ok(fence, 'Expected PumdikotDetailedPerimeterFence');

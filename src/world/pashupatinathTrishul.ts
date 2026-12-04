@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createRealisticDiyoFireRig } from './janakiMandirCraft';
+import { createRealisticDiyoFireRig, weldLatheSeamNormals } from './janakiMandirCraft';
 import { createMarigoldFloretGeometry } from './mayaDeviSculptureGeo';
 import { PashupatinathPbrMaterials } from './pashupatinathTextures';
 
@@ -654,6 +654,31 @@ function buildTaperedSerpentBodyGeo(
   return geo;
 }
 
+function sampleCobraHoodPoint(
+  u: number,
+  v: number,
+  face: 1 | -1,
+  outOffset = 0,
+): THREE.Vector3 {
+  const height = 0.30;
+  const y = v * height;
+  let halfW: number;
+  if (v < 0.55) {
+    const t = v / 0.55;
+    halfW = 0.030 + Math.sin(t * Math.PI * 0.5) * 0.110;
+  } else {
+    const t = (v - 0.55) / 0.45;
+    halfW = 0.140 * Math.pow(Math.cos(t * Math.PI * 0.5), 0.72);
+  }
+  if (v >= 0.999) halfW = 0.008;
+  const x = u * halfW;
+  const edgeCup = Math.pow(Math.abs(u), 1.6) * 0.038 * Math.sin(v * Math.PI);
+  const topForwardArch = Math.sin(v * Math.PI * 0.85) * 0.026;
+  const thick = 0.015 * (1 - Math.abs(u) * 0.72) * (1 - Math.pow(v, 2.2) * 0.65);
+  const z = topForwardArch + edgeCup + face * (Math.max(0.002, thick) + outOffset);
+  return new THREE.Vector3(x, y, z);
+}
+
 /**
  * Builds a true 3D concave curved King Cobra hood shell (not a flat disc):
  * smoothly flares outward from the neck, wraps forward along the side flanks,
@@ -662,36 +687,18 @@ function buildTaperedSerpentBodyGeo(
 function buildSculptedCobraHoodGeo(): THREE.BufferGeometry {
   const segU = 16; // across width (-1..1)
   const segV = 18; // bottom neck to top crown (0..1)
-  const height = 0.30;
   const positions: number[] = [];
   const uvs: number[] = [];
   const indices: number[] = [];
 
   for (let iv = 0; iv <= segV; iv++) {
     const v = iv / segV;
-    const y = v * height;
-    // Cobra hood profile: slender neck (0.032) -> wide broad flare at v=0.55 (0.142) -> arched crown
-    let halfW: number;
-    if (v < 0.55) {
-      const t = v / 0.55;
-      halfW = 0.030 + Math.sin(t * Math.PI * 0.5) * 0.110;
-    } else {
-      const t = (v - 0.55) / 0.45;
-      halfW = 0.140 * Math.pow(Math.cos(t * Math.PI * 0.5), 0.72);
-    }
-    if (iv === segV) halfW = 0.008;
-
     // Front + Back faces extruded with anatomic curvature (bowl cupping forward)
-    for (const face of [1, -1]) {
+    for (const face of [1, -1] as const) {
       for (let iu = 0; iu <= segU; iu++) {
         const u = (iu / segU) * 2 - 1; // -1..1
-        const x = u * halfW;
-        // Concave cobra hood: outer edges cup forward (+Z), center spine arches slightly back/up
-        const edgeCup = Math.pow(Math.abs(u), 1.6) * 0.038 * Math.sin(v * Math.PI);
-        const topForwardArch = Math.sin(v * Math.PI * 0.85) * 0.026;
-        const thick = 0.015 * (1 - Math.abs(u) * 0.72) * (1 - Math.pow(v, 2.2) * 0.65);
-        const z = topForwardArch + edgeCup + face * Math.max(0.002, thick);
-        positions.push(x, y, z);
+        const p = sampleCobraHoodPoint(u, v, face, 0);
+        positions.push(p.x, p.y, p.z);
         uvs.push((u + 1) * 0.5, v);
       }
     }
@@ -1306,21 +1313,40 @@ export function buildDetailedTrishulMonument(
   nagaBody.castShadow = true;
   trishul.add(nagaBody);
 
-  // Sculpted golden ventral belly scute plates hugging the serpent along the coil
+  // Sculpted golden ventral/lateral scute plates hugging the serpent flush along the coil (radial-stabilized, zero Frenet twist)
   const ribTangent = new THREE.Vector3();
-  const zAxis = new THREE.Vector3(0, 0, 1);
-  for (let r = 6; r <= 34; r++) {
+  const outRadial = new THREE.Vector3();
+  const rightAxis = new THREE.Vector3();
+  const localOut = new THREE.Vector3();
+  const rotMat = new THREE.Matrix4();
+  for (let r = 8; r <= 35; r++) {
     const u = r / 38;
     const pt = nagaCurve.getPointAt(u);
     nagaCurve.getTangentAt(u, ribTangent).normalize();
-    const rScale = u < 0.20 ? 0.35 + (u / 0.20) * 0.65 : u > 0.82 ? 1 - ((u - 0.82) / 0.18) * 0.25 : 1.0;
+    outRadial.set(pt.x, 0, pt.z);
+    if (outRadial.lengthSq() < 1e-6) outRadial.set(0, 0, 1);
+    outRadial.normalize();
+    rightAxis.crossVectors(ribTangent, outRadial).normalize();
+    localOut.crossVectors(rightAxis, ribTangent).normalize();
+
+    let baseR: number;
+    if (u < 0.20) {
+      baseR = 0.004 + Math.pow(u / 0.20, 0.78) * 0.033;
+    } else if (u < 0.82) {
+      baseR = 0.037 + Math.sin(((u - 0.20) / 0.62) * Math.PI) * 0.006;
+    } else {
+      baseR = 0.037 - ((u - 0.82) / 0.18) * 0.010;
+    }
+
     const scute = new THREE.Mesh(
-      new THREE.TorusGeometry(0.037 * rScale, 0.0038, 6, 12, Math.PI * 1.15),
+      new THREE.TorusGeometry(baseR * 0.99, 0.0036, 6, 12, Math.PI * 0.92),
       tMats.nagaBellyGold,
     );
     scute.position.copy(pt);
-    scute.quaternion.setFromUnitVectors(zAxis, ribTangent);
-    scute.rotateZ(Math.PI * 0.42);
+    // Orient torus arc center (theta = PI * 0.46) directly along localOut, ring plane perpendicular to ribTangent
+    rotMat.makeBasis(rightAxis, localOut, ribTangent);
+    scute.quaternion.setFromRotationMatrix(rotMat);
+    scute.rotateZ(Math.PI * 0.04);
     trishul.add(scute);
   }
 
@@ -1329,43 +1355,62 @@ export function buildDetailedTrishulMonument(
   nagaHeadGroup.position.set(-0.24, 3.92, 0.29);
   nagaHeadGroup.rotation.y = 0.28;
 
+  // Seamless anatomical throat collar bridging nagaBody curve tip into base of cobra hood
+  const neckCollar = new THREE.Mesh(
+    new THREE.SphereGeometry(0.031, 12, 10),
+    tMats.nagaHeadMat,
+  );
+  neckCollar.scale.set(1.0, 1.35, 0.92);
+  neckCollar.position.set(0, 0.014, 0.004);
+  nagaHeadGroup.add(neckCollar);
+
   const nagaHood = new THREE.Mesh(nagaHoodGeo, tMats.nagaHeadMat);
   nagaHood.castShadow = true;
   nagaHeadGroup.add(nagaHood);
 
-  // 7 raised radial anatomical hood-ribs along inner cobra hood + golden throat scutes
-  for (let hr = -3; hr <= 3; hr++) {
-    const frac = hr / 3;
-    const ribCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(frac * 0.018, 0.02, 0.014),
-      new THREE.Vector3(frac * 0.088, 0.13, 0.024 + Math.abs(frac) * 0.014),
-      new THREE.Vector3(frac * 0.068, 0.24, 0.022 + Math.abs(frac) * 0.010),
-    ]);
+  // 5 raised radial anatomical hood-ribs sampled strictly flush on the concave inner cobra hood
+  for (let hr = -2; hr <= 2; hr++) {
+    const u = hr * 0.34;
+    const ribPts: THREE.Vector3[] = [];
+    for (let s = 0; s <= 6; s++) {
+      const v = THREE.MathUtils.lerp(0.10, 0.84, s / 6);
+      ribPts.push(sampleCobraHoodPoint(u, v, 1, 0.002));
+    }
     const hRib = new THREE.Mesh(
-      new THREE.TubeGeometry(ribCurve, 10, 0.0055, 6, false),
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ribPts), 10, 0.0036, 6, false),
       tMats.nagaBellyGold,
     );
     nagaHeadGroup.add(hRib);
   }
-  for (let vs = 0; vs < 6; vs++) {
-    const vy = 0.025 + vs * 0.024;
-    const vw = 0.044 + Math.sin((vs / 5) * Math.PI) * 0.036;
+
+  // 7 curved golden ventral throat scutes hugging flush across inner hood face (zero protruding cylinders!)
+  for (let vs = 0; vs < 7; vs++) {
+    const v = 0.08 + vs * 0.072;
+    const platePts: THREE.Vector3[] = [];
+    for (let s = 0; s <= 6; s++) {
+      const u = THREE.MathUtils.lerp(-0.48, 0.48, s / 6);
+      platePts.push(sampleCobraHoodPoint(u, v, 1, 0.0035));
+    }
     const vPlate = new THREE.Mesh(
-      new THREE.CylinderGeometry(vw, vw * 0.92, 0.011, 10, 1, false, -0.7, 1.4),
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(platePts), 8, 0.0034, 6, false),
       tMats.nagaBellyGold,
     );
-    vPlate.position.set(0, vy, 0.016);
-    vPlate.rotation.y = Math.PI * 0.5;
     nagaHeadGroup.add(vPlate);
   }
 
-  // Golden Binocellate Cobra Spectacle markings on back of hood
+  // Golden Binocellate Cobra Spectacle markings curved flush on the back of the hood
+  const specPts: THREE.Vector3[] = [];
+  for (let s = 0; s <= 10; s++) {
+    const t = s / 10;
+    const ang = THREE.MathUtils.lerp(-Math.PI * 0.82, Math.PI * 0.82, t);
+    const u = Math.sin(ang) * 0.44;
+    const v = 0.56 - Math.cos(ang) * 0.14;
+    specPts.push(sampleCobraHoodPoint(u, v, -1, 0.003));
+  }
   const specArc = new THREE.Mesh(
-    new THREE.TorusGeometry(0.056, 0.006, 6, 14, Math.PI * 1.15),
+    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(specPts), 14, 0.0042, 6, false),
     tMats.nagaBellyGold,
   );
-  specArc.position.set(0, 0.16, -0.006);
-  specArc.rotation.z = Math.PI * 0.92;
   nagaHeadGroup.add(specArc);
 
   // Nagamani sacred crown jewel perched above cobra brow
@@ -1648,11 +1693,11 @@ export function buildDetailedTrishulMonument(
   damaruGroup.position.copy(damaruCenter);
   damaruGroup.rotation.z = -0.14;
 
-  // Turned 28-segment concave hourglass shell
+  // Turned 28-segment solid watertight concave hourglass shell (closed poles + welded seam normals)
   const damaruShellGeo = new THREE.LatheGeometry(
     [
-      new THREE.Vector2(0.05, -0.28),
-      new THREE.Vector2(0.265, -0.28),
+      new THREE.Vector2(0.001, -0.278),
+      new THREE.Vector2(0.265, -0.278),
       new THREE.Vector2(0.275, -0.25),
       new THREE.Vector2(0.220, -0.17),
       new THREE.Vector2(0.125, -0.08),
@@ -1660,12 +1705,12 @@ export function buildDetailedTrishulMonument(
       new THREE.Vector2(0.125, 0.08),
       new THREE.Vector2(0.220, 0.17),
       new THREE.Vector2(0.275, 0.25),
-      new THREE.Vector2(0.265, 0.28),
-      new THREE.Vector2(0.05, 0.28),
+      new THREE.Vector2(0.265, 0.278),
+      new THREE.Vector2(0.001, 0.278),
     ],
     28,
   );
-  damaruShellGeo.computeVertexNormals();
+  weldLatheSeamNormals(damaruShellGeo, 28);
   const damaruShell = new THREE.Mesh(damaruShellGeo, tMats.rosewoodShell);
   damaruShell.castShadow = true;
   damaruGroup.add(damaruShell);
