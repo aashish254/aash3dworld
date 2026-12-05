@@ -5,7 +5,24 @@ import { getFloralBlossomGeos } from './pashupatinathBagmatiBridgeCraft';
 import { getPlanterBotanyMaterials } from './pashupatinathPlanterBotany';
 import { createUvScaledBox } from './pashupatinathFenceCraft';
 import { getCachedMaterial, getCachedTexture } from './meshOptimization';
-import { PumdikotPbrMaterials } from './pumdikotTextures';
+import {
+  PumdikotPbrMaterials,
+  getPumdikotCobraRealisticMaterials,
+} from './pumdikotTextures';
+import {
+  createCobraCephalicPlatesGeometry,
+  createCobraEyeCorneaGeometry,
+  createCobraMouthPalateGeometry,
+  createCobraUpperLabialScalesGeometry,
+  createContinuousCobraNeckAndHood,
+  createCurvedCobraFangGeometry,
+  createForkedCobraTongueGeometry,
+  createRealisticCobraDiademGeometry,
+  createRealisticCobraHeadGeometry,
+  createRealisticCobraJawGeometry,
+  createRealisticSerpentBodyGeometry,
+  createSculptedSerpentBifurcationHubGeometry,
+} from './pashupatinathGarbhagrihaRealism';
 export { buildPumdikotDetailedGaneshPagoda } from './pumdikotGaneshPagodaCraft';
 
 function prepGeo(raw: THREE.BufferGeometry): THREE.BufferGeometry {
@@ -2273,45 +2290,117 @@ export function buildPumdikotShivakundaShrineAndCurb(
   bindu.position.set(0, c.pondWaterY + 1.235, 0.438);
   lingamShrine.add(bindu);
 
-  // 5-Hooded Golden Vasuki Naga Canopy rising from -Z over Lingam crown
-  const nagaNeckCurve = new THREE.CatmullRomCurve3([
+  // Ultra-Detailed 5-Headed Golden Vasuki Naga Canopy rising from -Z over Lingam crown
+  const cobraMats = getPumdikotCobraRealisticMaterials(mats);
+  const nagaTrunkCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(0, c.pondWaterY + 0.62, -0.58),
-    new THREE.Vector3(0, c.pondWaterY + 1.08, -0.68),
-    new THREE.Vector3(0, c.pondWaterY + 1.54, -0.46),
-    new THREE.Vector3(0, c.pondWaterY + 1.80, -0.10),
+    new THREE.Vector3(0, c.pondWaterY + 1.06, -0.68),
+    new THREE.Vector3(0, c.pondWaterY + 1.46, -0.54),
+    new THREE.Vector3(0, c.pondWaterY + 1.70, -0.36),
   ]);
   const nagaNeck = new THREE.Mesh(
-    createTaperedWoodyBranchGeo(nagaNeckCurve.getPoints(8), 0.115, 0.068, 16, 12),
-    mats.goldMat,
+    createRealisticSerpentBodyGeometry(nagaTrunkCurve, 26, 14, (t) =>
+      THREE.MathUtils.lerp(0.088, 0.062, t),
+    ),
+    cobraMats.scaleMat,
   );
   nagaNeck.castShadow = true;
   lingamShrine.add(nagaNeck);
 
-  const hoodShape = new THREE.Shape();
-  hoodShape.moveTo(0, 0);
-  hoodShape.bezierCurveTo(0.14, 0.04, 0.16, 0.24, 0.08, 0.36);
-  hoodShape.bezierCurveTo(0.03, 0.43, -0.03, 0.43, -0.08, 0.36);
-  hoodShape.bezierCurveTo(-0.16, 0.24, -0.14, 0.04, 0, 0);
-  const hoodGeo = new THREE.ExtrudeGeometry(hoodShape, {
-    depth: 0.036,
-    bevelEnabled: true,
-    bevelThickness: 0.012,
-    bevelSize: 0.012,
-    bevelSegments: 2,
-    curveSegments: 8,
-  });
+  const hubOrigin = new THREE.Vector3(0, c.pondWaterY + 1.70, -0.36);
+  const hubCollar = new THREE.Mesh(
+    createSculptedSerpentBifurcationHubGeometry(0.062, 0.096, 0.110),
+    cobraMats.headPlateMat,
+  );
+  hubCollar.position.copy(hubOrigin);
+  lingamShrine.add(hubCollar);
+
+  const nagaHeadGeo = createRealisticCobraHeadGeometry();
+  const nagaPlatesGeo = createCobraCephalicPlatesGeometry();
+  const nagaLabialGeo = createCobraUpperLabialScalesGeometry();
+  const nagaJawGeo = createRealisticCobraJawGeometry();
+  const nagaPalateGeo = createCobraMouthPalateGeometry();
+  const nagaEyeGeo = createCobraEyeCorneaGeometry(0.0145);
+  const nagaFangGeo = createCurvedCobraFangGeometry();
+  const nagaTongueGeo = createForkedCobraTongueGeometry();
+  const nagaDiademGeo = createRealisticCobraDiademGeometry();
+
   for (let h = -2; h <= 2; h++) {
-    const hoodGroup = new THREE.Group();
-    const fanAng = h * 0.28;
-    hoodGroup.position.set(Math.sin(fanAng) * 0.14, c.pondWaterY + 1.72 - Math.abs(h) * 0.025, -0.08 + Math.cos(fanAng) * 0.04);
-    hoodGroup.rotation.order = 'YXZ';
-    hoodGroup.rotation.y = -fanAng * 0.8;
-    hoodGroup.rotation.x = 0.56;
-    const hoodMesh = new THREE.Mesh(hoodGeo, mats.goldMat);
-    const crestJewel = new THREE.Mesh(new THREE.OctahedronGeometry(0.026, 0), mats.crimsonGateMat);
-    crestJewel.position.set(0, 0.24, 0.048);
-    hoodGroup.add(hoodMesh, crestJewel);
-    lingamShrine.add(hoodGroup);
+    const absH = Math.abs(h);
+    const fanAng = h * 0.34;
+    const scaleH = 0.88 - absH * 0.08;
+    const hoodX = Math.sin(fanAng) * 0.56;
+    const hoodY = c.pondWaterY + 1.76 + Math.cos(fanAng) * 0.14 - absH * 0.03;
+    const hoodZ = -0.30 + (2 - absH) * 0.04;
+
+    const hoodBasePos = new THREE.Vector3(hoodX, hoodY, hoodZ);
+    const continuous = createContinuousCobraNeckAndHood({
+      hubOrigin,
+      hoodBasePos,
+      hoodYaw: h * 0.24,
+      hoodPitch: 0.20,
+      hoodRoll: -h * 0.08,
+      headPitch: 0.24,
+      scale: scaleH,
+      baseNeckRadius: 0.042 * (0.85 + 0.15 * scaleH),
+      waistNeckRadius: 0.035 * scaleH,
+      sCurveArch: 1.0,
+    });
+
+    const dorsalMesh = new THREE.Mesh(continuous.dorsalGeo, cobraMats.scaleMat);
+    dorsalMesh.castShadow = true;
+    const bellyMesh = new THREE.Mesh(continuous.bellyGeo, cobraMats.bellyMat);
+    const rimMesh = new THREE.Mesh(continuous.rimGeo, cobraMats.headPlateMat);
+    const spectacleMesh = new THREE.Mesh(continuous.spectacleGeo, cobraMats.bellyMat);
+    lingamShrine.add(dorsalMesh, bellyMesh, rimMesh, spectacleMesh);
+
+    const headMount = new THREE.Group();
+    headMount.position.copy(continuous.headAnchor.position);
+    headMount.quaternion.copy(continuous.headAnchor.quaternion);
+    headMount.scale.setScalar(continuous.headAnchor.scale);
+
+    const skullMesh = new THREE.Mesh(nagaHeadGeo, cobraMats.scaleMat);
+    skullMesh.castShadow = true;
+    const platesMesh = new THREE.Mesh(nagaPlatesGeo, cobraMats.headPlateMat);
+    const labialMesh = new THREE.Mesh(nagaLabialGeo, cobraMats.headPlateMat);
+    const palateMesh = new THREE.Mesh(nagaPalateGeo, cobraMats.palateMat);
+    palateMesh.position.set(0, -0.016, 0.034);
+    const jawMesh = new THREE.Mesh(nagaJawGeo, cobraMats.bellyMat);
+    jawMesh.position.set(0, -0.026, 0.012);
+    jawMesh.rotation.x = 0.20;
+    const tongueMesh = new THREE.Mesh(nagaTongueGeo, cobraMats.tongueMat);
+    tongueMesh.position.set(0, -0.018, 0.096);
+    tongueMesh.rotation.x = 0.10;
+    const diademMesh = new THREE.Mesh(nagaDiademGeo, cobraMats.headPlateMat);
+    diademMesh.position.set(0, 0.044, 0.004);
+    diademMesh.rotation.x = -0.14;
+    headMount.add(skullMesh, platesMesh, labialMesh, palateMesh, jawMesh, tongueMesh, diademMesh);
+
+    for (const sx of [-1, 1]) {
+      const eyeMesh = new THREE.Mesh(nagaEyeGeo, cobraMats.eyeMat);
+      eyeMesh.position.set(sx * 0.045, 0.008, 0.056);
+      eyeMesh.rotation.y = sx * 0.64;
+      eyeMesh.rotation.x = -0.06;
+      const fangMesh = new THREE.Mesh(nagaFangGeo, cobraMats.fangMat);
+      fangMesh.position.set(sx * 0.022, -0.014, 0.094);
+      fangMesh.rotation.x = -0.12;
+      headMount.add(eyeMesh, fangMesh);
+    }
+
+    if (h === 0) {
+      const gemBezel = new THREE.Mesh(
+        new THREE.TorusGeometry(0.019, 0.0045, 8, 16),
+        cobraMats.headPlateMat,
+      );
+      gemBezel.position.set(0, 0.066, 0.038);
+      gemBezel.rotation.x = -0.16;
+      const nagamani = new THREE.Mesh(new THREE.OctahedronGeometry(0.015, 1), mats.crimsonGateMat);
+      nagamani.scale.set(0.95, 1.15, 0.68);
+      nagamani.position.set(0, 0.066, 0.040);
+      headMount.add(gemBezel, nagamani);
+    }
+
+    lingamShrine.add(headMount);
   }
 
   // Marigold & Bel-Leaf Garland encircling Lingam shoulder

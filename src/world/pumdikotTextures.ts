@@ -30,6 +30,7 @@ export interface PumdikotPbrMaterials {
   signboardMat: THREE.MeshStandardMaterial;
   omPedimentMat: THREE.MeshStandardMaterial;
   kailashMuralMat: THREE.MeshStandardMaterial;
+  kailashMuralMats: THREE.MeshStandardMaterial[];
   skylightGlassMat: THREE.MeshStandardMaterial;
   warmLampMat: THREE.MeshStandardMaterial;
   saffronClothMat: THREE.MeshStandardMaterial;
@@ -814,80 +815,500 @@ function buildOmPedimentTexture(): THREE.CanvasTexture {
   });
 }
 
-function buildKailashMuralTexture(): THREE.CanvasTexture {
-  return getCachedTexture('pumdikot-kailash-mural-map-v2', () => {
-    const [c, ctx] = makeCanvas(512, 384);
-    const sky = ctx.createLinearGradient(0, 0, 0, 260);
-    sky.addColorStop(0, '#0f172a');
-    sky.addColorStop(0.45, '#1e3a8a');
-    sky.addColorStop(0.82, '#fb923c');
-    sky.addColorStop(1, '#fde68a');
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, 512, 384);
+function paintHimalayanPeaks(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  horizonY: number,
+  peaks: Array<{ x: number; y: number; w: number; snowColor: string; shadeColor: string; warmRim: string }>,
+  seed: number,
+) {
+  for (let pIdx = 0; pIdx < peaks.length; pIdx++) {
+    const pk = peaks[pIdx];
+    const leftX = pk.x - pk.w * 0.5;
+    const rightX = pk.x + pk.w * 0.5;
 
-    // Distant twilight stars
-    ctx.fillStyle = 'rgba(254, 249, 195, 0.72)';
-    for (let i = 0; i < 36; i++) {
-      const sx = 24 + hash2d(i, 1, 311) * 464;
-      const sy = 18 + hash2d(i, 2, 313) * 110;
+    // Jagged sunlit left facet + ridge spline
+    ctx.beginPath();
+    ctx.moveTo(leftX, horizonY);
+    const steps = 12;
+    for (let s = 1; s < steps; s++) {
+      const t = s / steps;
+      const rx = leftX + (pk.x - leftX) * t;
+      const ry = horizonY + (pk.y - horizonY) * Math.pow(t, 0.92) + (hash2d(pIdx, s, seed) - 0.5) * 18;
+      ctx.lineTo(rx, ry);
+    }
+    ctx.lineTo(pk.x, pk.y);
+    for (let s = 1; s < steps; s++) {
+      const t = s / steps;
+      const rx = pk.x + (rightX - pk.x) * t;
+      const ry = pk.y + (horizonY - pk.y) * Math.pow(t, 1.06) + (hash2d(pIdx + 17, s, seed + 5) - 0.5) * 18;
+      ctx.lineTo(rx, ry);
+    }
+    ctx.lineTo(rightX, horizonY);
+    ctx.closePath();
+
+    const sunGrad = ctx.createLinearGradient(leftX, pk.y, pk.x + pk.w * 0.12, horizonY);
+    sunGrad.addColorStop(0, pk.warmRim);
+    sunGrad.addColorStop(0.42, pk.snowColor);
+    sunGrad.addColorStop(1, '#94a3b8');
+    ctx.fillStyle = sunGrad;
+    ctx.fill();
+
+    // Deep sculpted glacial shadow facet on right ridge
+    ctx.beginPath();
+    ctx.moveTo(pk.x, pk.y);
+    const spineMidX = pk.x + pk.w * 0.06;
+    const spineMidY = (pk.y + horizonY) * 0.52;
+    ctx.lineTo(spineMidX, spineMidY);
+    ctx.lineTo(pk.x + pk.w * 0.02, horizonY);
+    ctx.lineTo(rightX, horizonY);
+    for (let s = steps - 1; s >= 1; s--) {
+      const t = s / steps;
+      const rx = pk.x + (rightX - pk.x) * t;
+      const ry = pk.y + (horizonY - pk.y) * Math.pow(t, 1.06) + (hash2d(pIdx + 17, s, seed + 5) - 0.5) * 18;
+      ctx.lineTo(rx, ry);
+    }
+    ctx.closePath();
+    const shGrad = ctx.createLinearGradient(pk.x, pk.y, rightX, horizonY);
+    shGrad.addColorStop(0, pk.shadeColor);
+    shGrad.addColorStop(1, '#1e293b');
+    ctx.fillStyle = shGrad;
+    ctx.fill();
+
+    // Fine rocky couloirs, snow ribs & glacial strata streaks
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.24)';
+    ctx.lineWidth = 2;
+    for (let c = 0; c < 14; c++) {
+      const ct = 0.14 + (c / 14) * 0.72;
+      const cx0 = pk.x + (hash2d(c, pIdx, seed + 13) - 0.48) * pk.w * 0.18;
+      const cy0 = pk.y + (horizonY - pk.y) * ct;
+      const cx1 = cx0 + (hash2d(c, pIdx, seed + 19) > 0.35 ? 1 : -1) * (24 + hash2d(c, 3, seed) * 44);
+      const cy1 = Math.min(horizonY - 4, cy0 + 26 + hash2d(c, 5, seed) * 40);
       ctx.beginPath();
-      ctx.arc(sx, sy, 1.4, 0, Math.PI * 2);
+      ctx.moveTo(cx0, cy0);
+      ctx.lineTo(cx1, cy1);
+      ctx.stroke();
+    }
+
+    // Golden alpenglow edge highlight along sunlit left crest
+    ctx.strokeStyle = pk.warmRim;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(leftX + pk.w * 0.06, horizonY - 12);
+    for (let s = 2; s <= steps; s++) {
+      const t = s / steps;
+      const rx = leftX + (pk.x - leftX) * t;
+      const ry = horizonY + (pk.y - horizonY) * Math.pow(t, 0.92) + (hash2d(pIdx, s, seed) - 0.5) * 18;
+      ctx.lineTo(rx, ry);
+    }
+    ctx.stroke();
+  }
+
+  // Soft Himalayan valley mist layers along mountain base
+  for (let m = 0; m < 4; m++) {
+    const my = horizonY - 22 + m * 12;
+    const mist = ctx.createLinearGradient(0, my - 18, 0, my + 24);
+    mist.addColorStop(0, 'rgba(255, 244, 214, 0.0)');
+    mist.addColorStop(0.5, 'rgba(255, 236, 198, 0.28)');
+    mist.addColorStop(1, 'rgba(255, 244, 214, 0.0)');
+    ctx.fillStyle = mist;
+    ctx.fillRect(0, my - 18, w, 42);
+  }
+}
+
+function paintConiferTreeLine(ctx: CanvasRenderingContext2D, w: number, baseY: number, color: string, seed: number) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(0, baseY + 26);
+  for (let x = 0; x <= w; x += 10) {
+    const h = 14 + hash2d(x, 3, seed) * 28 + Math.sin(x * 0.015) * 8;
+    ctx.lineTo(x + 5, baseY - h);
+    ctx.lineTo(x + 10, baseY - h * 0.35);
+  }
+  ctx.lineTo(w, baseY + 26);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function paintMandalaHalo(ctx: CanvasRenderingContext2D, cx: number, cy: number, radius: number, alpha: number) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.strokeStyle = `rgba(253, 224, 112, ${alpha})`;
+  ctx.lineWidth = 2;
+  for (const r of [radius, radius * 0.78, radius * 0.52]) {
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  for (let p = 0; p < 16; p++) {
+    const a = (p / 16) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.ellipse(Math.cos(a) * radius * 0.89, Math.sin(a) * radius * 0.89, radius * 0.14, radius * 0.055, a, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  for (let r = 0; r < 32; r++) {
+    const a = (r / 32) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a) * radius * 1.03, Math.sin(a) * radius * 1.03);
+    ctx.lineTo(Math.cos(a) * radius * 1.18, Math.sin(a) * radius * 1.18);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function paintSacredLotusCluster(ctx: CanvasRenderingContext2D, cx: number, cy: number, scale: number) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(scale, scale);
+  // Dark jade lily pad
+  ctx.fillStyle = '#064e3b';
+  ctx.beginPath();
+  ctx.ellipse(0, 12, 34, 9, 0, 0.15, Math.PI * 1.9);
+  ctx.fill();
+  // Pink-gold layered lotus petals
+  const petalSpecs = [
+    [-22, 6, -0.55, '#be185d'],
+    [22, 6, 0.55, '#be185d'],
+    [-13, 3, -0.32, '#f472b6'],
+    [13, 3, 0.32, '#f472b6'],
+    [0, 0, 0, '#fbcfe8'],
+  ] as const;
+  for (const [px, py, rot, col] of petalSpecs) {
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.rotate(rot);
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.moveTo(0, 10);
+    ctx.quadraticCurveTo(-11, -4, 0, -18);
+    ctx.quadraticCurveTo(11, -4, 0, 10);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(253, 224, 112, 0.55)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function paintMuralBorderAndWeave(ctx: CanvasRenderingContext2D, w: number, h: number, seed: number) {
+  // Subtle canvas linen weave & warm antique varnish glaze
+  for (let i = 0; i < 2400; i++) {
+    const wx = hash2d(i, 11, seed) * w;
+    const wy = hash2d(i, 19, seed + 3) * h;
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(255,248,225,0.035)' : 'rgba(28,18,8,0.045)';
+    ctx.fillRect(wx, wy, 3, 1);
+  }
+  // Ornate triple filigree inner mat border
+  ctx.strokeStyle = '#78350f';
+  ctx.lineWidth = 22;
+  ctx.strokeRect(11, 11, w - 22, h - 22);
+  ctx.strokeStyle = '#d97706';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(24, 24, w - 48, h - 48);
+  ctx.strokeStyle = '#fde68a';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(32, 32, w - 64, h - 64);
+
+  // Corner Newari lotus arabesques
+  for (const [bx, by] of [
+    [48, 48],
+    [w - 48, 48],
+    [48, h - 48],
+    [w - 48, h - 48],
+  ]) {
+    paintMandalaHalo(ctx, bx, by, 14, 0.72);
+  }
+}
+
+function buildSacredMuralTexture(variant: 0 | 1 | 2 | 3): THREE.CanvasTexture {
+  return getCachedTexture(`pumdikot-kailash-mural-v3-${variant}`, () => {
+    const w = 1024;
+    const h = 768;
+    const [c, ctx] = makeCanvas(w, h);
+
+    if (variant === 0) {
+      // 0: Sacred Mount Kailash & Lake Manasarovar at Golden Sunrise
+      const sky = ctx.createLinearGradient(0, 0, 0, 520);
+      sky.addColorStop(0, '#090d24');
+      sky.addColorStop(0.32, '#1e3a8a');
+      sky.addColorStop(0.66, '#b45309');
+      sky.addColorStop(0.88, '#f59e0b');
+      sky.addColorStop(1, '#fef08a');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, w, h);
+
+      // Twilight nebula & starry vault
+      const sunGlow = ctx.createRadialGradient(512, 460, 20, 512, 420, 440);
+      sunGlow.addColorStop(0, 'rgba(254, 240, 138, 0.72)');
+      sunGlow.addColorStop(0.45, 'rgba(251, 146, 60, 0.30)');
+      sunGlow.addColorStop(1, 'rgba(15, 23, 42, 0)');
+      ctx.fillStyle = sunGlow;
+      ctx.fillRect(0, 0, w, 540);
+
+      for (let i = 0; i < 160; i++) {
+        const sx = 40 + hash2d(i, 1, 311) * (w - 80);
+        const sy = 36 + hash2d(i, 2, 313) * 260;
+        const r = 0.8 + hash2d(i, 4, 317) * 1.6;
+        ctx.fillStyle = `rgba(254, 249, 195, ${0.28 + hash2d(i, 7, 331) * 0.65})`;
+        ctx.beginPath();
+        ctx.arc(sx, sy, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Sacred mandala halo behind Kailash crest
+      paintMandalaHalo(ctx, 512, 240, 175, 0.32);
+
+      // Far indigo alpine range + centerpiece Mount Kailash pyramid
+      paintHimalayanPeaks(
+        ctx,
+        w,
+        515,
+        [
+          { x: 180, y: 270, w: 380, snowColor: '#cbd5e1', shadeColor: '#334155', warmRim: '#fdba74' },
+          { x: 844, y: 255, w: 380, snowColor: '#cbd5e1', shadeColor: '#334155', warmRim: '#fde68a' },
+          { x: 512, y: 120, w: 620, snowColor: '#f8fafc', shadeColor: '#475569', warmRim: '#fef08a' },
+        ],
+        401,
+      );
+
+      paintConiferTreeLine(ctx, w, 518, '#0f2922', 419);
+
+      // Lake Manasarovar rich water & golden sunrise ripples
+      const lake = ctx.createLinearGradient(0, 515, 0, h);
+      lake.addColorStop(0, '#075985');
+      lake.addColorStop(0.45, '#0c4a6e');
+      lake.addColorStop(1, '#082f49');
+      ctx.fillStyle = lake;
+      ctx.fillRect(0, 515, w, h - 515);
+
+      for (let r = 0; r < 42; r++) {
+        const ry = 524 + r * 5.2;
+        const rw = 420 - r * 7.5 + Math.sin(r * 1.4) * 32;
+        ctx.fillStyle = `rgba(253, 224, 112, ${0.42 - r * 0.008})`;
+        ctx.fillRect(512 - rw * 0.5 + Math.sin(r * 2.1) * 14, ry, rw, 2.4);
+      }
+
+      // Sacred foreground lotus blossoms & subtle golden Om crest above Kailash
+      paintSacredLotusCluster(ctx, 185, 650, 1.35);
+      paintSacredLotusCluster(ctx, 835, 660, 1.25);
+      paintSacredLotusCluster(ctx, 512, 688, 1.05);
+
+      ctx.fillStyle = 'rgba(254, 240, 138, 0.88)';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = 'bold 56px Georgia, serif';
+      ctx.fillText('ॐ', 512, 92);
+    } else if (variant === 1) {
+      // 1: Pashupatinath Bagmati Evening Maha-Aarti
+      const sky = ctx.createLinearGradient(0, 0, 0, 490);
+      sky.addColorStop(0, '#120824');
+      sky.addColorStop(0.45, '#3b0764');
+      sky.addColorStop(0.82, '#9a3412');
+      sky.addColorStop(1, '#fb923c');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, w, h);
+
+      for (let i = 0; i < 140; i++) {
+        ctx.fillStyle = `rgba(254, 243, 199, ${0.35 + hash2d(i, 3, 503) * 0.55})`;
+        ctx.beginPath();
+        ctx.arc(40 + hash2d(i, 5, 509) * 944, 34 + hash2d(i, 7, 521) * 240, 1.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      paintHimalayanPeaks(
+        ctx,
+        w,
+        465,
+        [
+          { x: 250, y: 295, w: 460, snowColor: '#94a3b8', shadeColor: '#1e1b4b', warmRim: '#fb923c' },
+          { x: 760, y: 280, w: 500, snowColor: '#cbd5e1', shadeColor: '#312e81', warmRim: '#fdba74' },
+        ],
+        541,
+      );
+
+      // Twin-tiered Golden Pashupatinath Pagoda Silhouette + Stone Riverside Ghats
+      const drawPagoda = (px: number, py: number, s: number) => {
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.scale(s, s);
+        ctx.fillStyle = '#451a03';
+        ctx.fillRect(-75, -110, 150, 110);
+        // Roof 1 & Roof 2
+        for (const [ry, rw, rh] of [
+          [-105, 118, 42],
+          [-165, 86, 38],
+        ]) {
+          ctx.fillStyle = '#d97706';
+          ctx.beginPath();
+          ctx.moveTo(-rw, ry);
+          ctx.quadraticCurveTo(-rw * 0.45, ry - rh * 0.45, 0, ry - rh);
+          ctx.quadraticCurveTo(rw * 0.45, ry - rh * 0.45, rw, ry);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = '#fde68a';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+        // Gajur spire
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.moveTo(-10, -203);
+        ctx.lineTo(0, -242);
+        ctx.lineTo(10, -203);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      };
+      drawPagoda(512, 488, 1.08);
+      drawPagoda(220, 495, 0.62);
+      drawPagoda(805, 495, 0.62);
+
+      // Stone Ghats & Bagmati Sacred River
+      ctx.fillStyle = '#292524';
+      ctx.fillRect(0, 488, w, 46);
+      const river = ctx.createLinearGradient(0, 534, 0, h);
+      river.addColorStop(0, '#1e3a8a');
+      river.addColorStop(0.5, '#0f172a');
+      river.addColorStop(1, '#090d16');
+      ctx.fillStyle = river;
+      ctx.fillRect(0, 534, w, h - 534);
+
+      // Glowing Aarti brass lamps & reflections
+      for (const ax of [180, 310, 440, 584, 714, 844]) {
+        const glow = ctx.createRadialGradient(ax, 508, 2, ax, 508, 42);
+        glow.addColorStop(0, 'rgba(254, 240, 138, 0.95)');
+        glow.addColorStop(0.4, 'rgba(249, 115, 22, 0.45)');
+        glow.addColorStop(1, 'rgba(249, 115, 22, 0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(ax - 44, 464, 88, 88);
+
+        for (let r = 0; r < 14; r++) {
+          ctx.fillStyle = `rgba(253, 186, 116, ${0.46 - r * 0.03})`;
+          ctx.fillRect(ax - 18 + r * 0.8, 542 + r * 11, 36 - r * 1.6, 3);
+        }
+      }
+      paintSacredLotusCluster(ctx, 160, 675, 1.1);
+      paintSacredLotusCluster(ctx, 864, 675, 1.1);
+    } else if (variant === 2) {
+      // 2: Cosmic Adiyogi / Mahadev Mandala & Silver-Crescent Peaks under Milky Way
+      const sky = ctx.createLinearGradient(0, 0, 0, h);
+      sky.addColorStop(0, '#030712');
+      sky.addColorStop(0.55, '#0f172a');
+      sky.addColorStop(1, '#1e1b4b');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, w, h);
+
+      // Milky Way cosmic nebula band
+      const nebula = ctx.createRadialGradient(512, 260, 30, 512, 280, 420);
+      nebula.addColorStop(0, 'rgba(99, 102, 241, 0.35)');
+      nebula.addColorStop(0.5, 'rgba(56, 189, 248, 0.16)');
+      nebula.addColorStop(1, 'rgba(3, 7, 18, 0)');
+      ctx.fillStyle = nebula;
+      ctx.fillRect(0, 0, w, 580);
+
+      for (let i = 0; i < 240; i++) {
+        const sx = 35 + hash2d(i, 9, 701) * 954;
+        const sy = 35 + hash2d(i, 13, 709) * 440;
+        ctx.fillStyle = `rgba(224, 242, 254, ${0.3 + hash2d(i, 17, 719) * 0.7})`;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 0.7 + hash2d(i, 21, 727) * 1.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      paintMandalaHalo(ctx, 512, 268, 195, 0.52);
+
+      // Radiant Golden Trishul & Damaru Emblem with Crescent Moon
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.moveTo(512, 465);
+      ctx.lineTo(512, 145);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(512, 214, 52, 0.08 * Math.PI, 0.92 * Math.PI);
+      ctx.stroke();
+      // Silver crescent moon
+      ctx.fillStyle = '#e2e8f0';
+      ctx.beginPath();
+      ctx.arc(620, 140, 30, 0, Math.PI * 2);
       ctx.fill();
+      ctx.fillStyle = '#070b1a';
+      ctx.beginPath();
+      ctx.arc(632, 132, 26, 0, Math.PI * 2);
+      ctx.fill();
+
+      paintHimalayanPeaks(
+        ctx,
+        w,
+        540,
+        [
+          { x: 220, y: 360, w: 460, snowColor: '#94a3b8', shadeColor: '#0f172a', warmRim: '#7dd3fc' },
+          { x: 790, y: 345, w: 480, snowColor: '#94a3b8', shadeColor: '#0f172a', warmRim: '#7dd3fc' },
+          { x: 512, y: 315, w: 540, snowColor: '#cbd5e1', shadeColor: '#1e293b', warmRim: '#bae6fd' },
+        ],
+        733,
+      );
+
+      paintConiferTreeLine(ctx, w, 542, '#020617', 743);
+      const water = ctx.createLinearGradient(0, 540, 0, h);
+      water.addColorStop(0, '#0f172a');
+      water.addColorStop(1, '#020617');
+      ctx.fillStyle = water;
+      ctx.fillRect(0, 540, w, h - 540);
+      paintSacredLotusCluster(ctx, 512, 650, 1.35);
+    } else {
+      // 3: Annapurna & Machhapuchhre (Fishtail) Sunrise Horizon from Pumdikot over Phewa Lake
+      const sky = ctx.createLinearGradient(0, 0, 0, 500);
+      sky.addColorStop(0, '#1e293b');
+      sky.addColorStop(0.4, '#4338ca');
+      sky.addColorStop(0.75, '#e11d48');
+      sky.addColorStop(1, '#fde047');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, w, h);
+
+      const glow = ctx.createRadialGradient(512, 460, 15, 512, 460, 390);
+      glow.addColorStop(0, 'rgba(254, 249, 195, 0.8)');
+      glow.addColorStop(1, 'rgba(251, 146, 60, 0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, w, 520);
+
+      paintHimalayanPeaks(
+        ctx,
+        w,
+        495,
+        [
+          { x: 165, y: 225, w: 360, snowColor: '#fce7f3', shadeColor: '#475569', warmRim: '#fda4af' },
+          { x: 485, y: 148, w: 340, snowColor: '#fff1f2', shadeColor: '#334155', warmRim: '#fde047' },
+          { x: 575, y: 175, w: 280, snowColor: '#fff1f2', shadeColor: '#334155', warmRim: '#fde047' },
+          { x: 845, y: 210, w: 390, snowColor: '#fce7f3', shadeColor: '#475569', warmRim: '#fdba74' },
+        ],
+        809,
+      );
+
+      paintConiferTreeLine(ctx, w, 502, '#14532d', 823);
+
+      const phewa = ctx.createLinearGradient(0, 500, 0, h);
+      phewa.addColorStop(0, '#f59e0b');
+      phewa.addColorStop(0.28, '#0284c7');
+      phewa.addColorStop(1, '#082f49');
+      ctx.fillStyle = phewa;
+      ctx.fillRect(0, 500, w, h - 500);
+
+      for (let r = 0; r < 34; r++) {
+        ctx.fillStyle = `rgba(254, 240, 138, ${0.46 - r * 0.012})`;
+        ctx.fillRect(280 + r * 6, 514 + r * 6, 464 - r * 12, 2.2);
+      }
+
+      paintSacredLotusCluster(ctx, 210, 662, 1.2);
+      paintSacredLotusCluster(ctx, 814, 662, 1.2);
     }
 
-    // Sacred Mount Kailash snow-capped pyramid & shadowed ridge facets
-    ctx.fillStyle = '#f8fafc';
-    ctx.beginPath();
-    ctx.moveTo(32, 268);
-    ctx.lineTo(138, 128);
-    ctx.lineTo(256, 48);
-    ctx.lineTo(372, 122);
-    ctx.lineTo(480, 268);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.fillStyle = 'rgba(148, 163, 184, 0.55)';
-    ctx.beginPath();
-    ctx.moveTo(256, 48);
-    ctx.lineTo(372, 122);
-    ctx.lineTo(480, 268);
-    ctx.lineTo(276, 268);
-    ctx.closePath();
-    ctx.fill();
-
-    // Lake Manasarovar reflection with golden shimmer
-    const lake = ctx.createLinearGradient(0, 268, 0, 384);
-    lake.addColorStop(0, '#0369a1');
-    lake.addColorStop(1, '#082f49');
-    ctx.fillStyle = lake;
-    ctx.fillRect(0, 268, 512, 116);
-    ctx.fillStyle = 'rgba(253, 224, 71, 0.25)';
-    for (let r = 0; r < 10; r++) {
-      ctx.fillRect(150 + r * 6, 276 + r * 9, 212 - r * 12, 2.5);
-    }
-
-    // Golden Crescent, Om & Trishul emblem
-    ctx.strokeStyle = '#fbbf24';
-    ctx.lineWidth = 7;
-    ctx.beginPath();
-    ctx.moveTo(256, 336);
-    ctx.lineTo(256, 168);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(256, 198, 28, 0.08 * Math.PI, 0.92 * Math.PI);
-    ctx.stroke();
-
-    // Ornamental temple frame
-    ctx.strokeStyle = '#b45309';
-    ctx.lineWidth = 14;
-    ctx.strokeRect(7, 7, 498, 370);
-    ctx.strokeStyle = '#fde68a';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(16, 16, 480, 352);
+    paintMuralBorderAndWeave(ctx, w, h, 907 + variant * 17);
 
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 4;
+    tex.anisotropy = 8;
     return tex;
   });
 }
@@ -1133,7 +1554,19 @@ export function getPumdikotMaterials(textures: ProceduralTextureSet): PumdikotPb
   const stainedWindowTex = buildStainedWindowTexture();
   const signTex = buildSignboardTexture();
   const omTex = buildOmPedimentTexture();
-  const muralTex = buildKailashMuralTexture();
+  const muralTex0 = buildSacredMuralTexture(0);
+  const muralTex1 = buildSacredMuralTexture(1);
+  const muralTex2 = buildSacredMuralTexture(2);
+  const muralTex3 = buildSacredMuralTexture(3);
+  const kailashMuralMats = [muralTex0, muralTex1, muralTex2, muralTex3].map((tex, idx) =>
+    getCachedMaterial(textures, `pumdikot-kailash-mural-v3-${idx}`, () =>
+      new THREE.MeshStandardMaterial({
+        map: tex,
+        roughness: 0.48,
+        metalness: 0.04,
+      }),
+    ),
+  );
 
   return {
     diamondPlazaMat: getCachedMaterial(textures, 'pumdikot-diamond-plaza', () =>
@@ -1392,12 +1825,8 @@ export function getPumdikotMaterials(textures: ProceduralTextureSet): PumdikotPb
         metalness: 0.25,
       }),
     ),
-    kailashMuralMat: getCachedMaterial(textures, 'pumdikot-kailash-mural', () =>
-      new THREE.MeshStandardMaterial({
-        map: muralTex,
-        roughness: 0.55,
-      }),
-    ),
+    kailashMuralMat: kailashMuralMats[0],
+    kailashMuralMats,
     skylightGlassMat: getCachedMaterial(textures, 'pumdikot-skylight-glass', () =>
       new THREE.MeshStandardMaterial({
         color: 0x7dd3fc,
@@ -1783,4 +2212,333 @@ export function getPumdikotGateFenceMaterials(
     ),
   };
 }
+
+export interface PumdikotCobraRealisticMaterials {
+  scaleMat: THREE.MeshStandardMaterial;
+  hoodMat: THREE.MeshStandardMaterial;
+  bellyMat: THREE.MeshStandardMaterial;
+  headPlateMat: THREE.MeshStandardMaterial;
+  eyeMat: THREE.MeshPhysicalMaterial;
+  palateMat: THREE.MeshPhysicalMaterial;
+  fangMat: THREE.MeshPhysicalMaterial;
+  tongueMat: THREE.MeshPhysicalMaterial;
+}
+
+function buildPumdikotCobraScaleTextureSet(): {
+  dorsalMap: THREE.CanvasTexture;
+  dorsalNormal: THREE.CanvasTexture;
+  dorsalRough: THREE.CanvasTexture;
+  ventralMap: THREE.CanvasTexture;
+  ventralNormal: THREE.CanvasTexture;
+  eyeMap: THREE.CanvasTexture;
+} {
+  const dorsalMap = getCachedTexture('pumdikot-cobra-dorsal-map-v1', () => {
+    const size = 512;
+    const [c, ctx] = makeCanvas(size, size);
+    const [hC, hCtx] = makeCanvas(size, size);
+    const [rC, rCtx] = makeCanvas(size, size);
+
+    ctx.fillStyle = '#472d0b';
+    ctx.fillRect(0, 0, size, size);
+    hCtx.fillStyle = '#181818';
+    hCtx.fillRect(0, 0, size, size);
+    rCtx.fillStyle = '#888888';
+    rCtx.fillRect(0, 0, size, size);
+
+    const cols = 16;
+    const rows = 20;
+    const cw = size / cols;
+    const rh = size / rows;
+
+    for (let r = -1; r <= rows + 1; r++) {
+      const xShift = (r % 2) * (cw * 0.5);
+      for (let col = -1; col <= cols + 1; col++) {
+        const cx = col * cw + xShift;
+        const cy = r * rh;
+        const n = hash2d(col + 13, r + 29, 701);
+
+        // Diamond-lanceolate keeled cobra scale path
+        const drawScalePath = (tCtx: CanvasRenderingContext2D, inset = 0) => {
+          const w = cw * 0.54 - inset;
+          const h = rh * 0.72 - inset;
+          tCtx.beginPath();
+          tCtx.moveTo(cx, cy - h * 0.85);
+          tCtx.quadraticCurveTo(cx + w, cy - h * 0.12, cx + w * 0.76, cy + h * 0.52);
+          tCtx.quadraticCurveTo(cx, cy + h * 0.96, cx - w * 0.76, cy + h * 0.52);
+          tCtx.quadraticCurveTo(cx - w, cy - h * 0.12, cx, cy - h * 0.85);
+          tCtx.closePath();
+        };
+
+        const g = ctx.createRadialGradient(cx, cy - rh * 0.12, 2, cx, cy + rh * 0.1, cw * 0.62);
+        const warmShift = Math.round((n - 0.5) * 26);
+        g.addColorStop(0, `rgb(${232 + warmShift}, ${178 + Math.round(warmShift * 0.7)}, 58)`);
+        g.addColorStop(0.58, `rgb(${176 + warmShift}, ${118 + Math.round(warmShift * 0.5)}, 28)`);
+        g.addColorStop(1, '#4a2b09');
+        drawScalePath(ctx, 0.5);
+        ctx.fillStyle = g;
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(34, 18, 4, 0.85)';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+
+        // Central longitudinal keel ridge highlight
+        ctx.strokeStyle = 'rgba(255, 228, 145, 0.42)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - rh * 0.44);
+        ctx.lineTo(cx, cy + rh * 0.48);
+        ctx.stroke();
+
+        // Height map for convex scale dome + central keel
+        const hg = hCtx.createRadialGradient(cx, cy, 1, cx, cy, cw * 0.58);
+        hg.addColorStop(0, '#dcdcdc');
+        hg.addColorStop(0.65, '#8a8a8a');
+        hg.addColorStop(1, '#1e1e1e');
+        drawScalePath(hCtx, 0.8);
+        hCtx.fillStyle = hg;
+        hCtx.fill();
+        hCtx.strokeStyle = '#ffffff';
+        hCtx.lineWidth = 2.0;
+        hCtx.beginPath();
+        hCtx.moveTo(cx, cy - rh * 0.42);
+        hCtx.lineTo(cx, cy + rh * 0.44);
+        hCtx.stroke();
+
+        // Glossy center, rougher edges
+        const rg = rCtx.createRadialGradient(cx, cy, 1, cx, cy, cw * 0.56);
+        rg.addColorStop(0, '#363636');
+        rg.addColorStop(0.7, '#585858');
+        rg.addColorStop(1, '#b8b8b8');
+        drawScalePath(rCtx, 0.6);
+        rCtx.fillStyle = rg;
+        rCtx.fill();
+      }
+    }
+
+    // Cache derived normal & roughness canvases alongside
+    const nCanvas = heightCanvasToNormal(hC, 3.4);
+    const nTex = new THREE.CanvasTexture(nCanvas);
+    nTex.wrapS = nTex.wrapT = THREE.RepeatWrapping;
+    nTex.anisotropy = 4;
+    getCachedTexture('pumdikot-cobra-dorsal-normal-v1', () => nTex);
+
+    const rTex = new THREE.CanvasTexture(rC);
+    rTex.wrapS = rTex.wrapT = THREE.RepeatWrapping;
+    rTex.anisotropy = 4;
+    getCachedTexture('pumdikot-cobra-dorsal-rough-v1', () => rTex);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.anisotropy = 8;
+    return tex;
+  });
+
+  const dorsalNormal = getCachedTexture('pumdikot-cobra-dorsal-normal-v1', () => {
+    const [fallback] = makeCanvas(64, 64);
+    return new THREE.CanvasTexture(fallback);
+  });
+  const dorsalRough = getCachedTexture('pumdikot-cobra-dorsal-rough-v1', () => {
+    const [fallback] = makeCanvas(64, 64);
+    return new THREE.CanvasTexture(fallback);
+  });
+
+  const ventralMap = getCachedTexture('pumdikot-cobra-ventral-map-v1', () => {
+    const size = 512;
+    const [c, ctx] = makeCanvas(size, size);
+    const [hC, hCtx] = makeCanvas(size, size);
+
+    ctx.fillStyle = '#b48a46';
+    ctx.fillRect(0, 0, size, size);
+    hCtx.fillStyle = '#404040';
+    hCtx.fillRect(0, 0, size, size);
+
+    const bands = 22;
+    const bh = size / bands;
+    for (let i = 0; i < bands; i++) {
+      const y = i * bh;
+      const g = ctx.createLinearGradient(0, y, 0, y + bh);
+      g.addColorStop(0, '#4d3210');
+      g.addColorStop(0.14, '#ecd295');
+      g.addColorStop(0.55, '#f5e2b3');
+      g.addColorStop(0.88, '#cfa252');
+      g.addColorStop(1, '#5d3c14');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, y, size, bh);
+
+      // Subtle dark transverse scute crease & lateral specks
+      ctx.fillStyle = 'rgba(65, 40, 12, 0.35)';
+      ctx.fillRect(0, y + bh - 2, size, 2);
+
+      const hg = hCtx.createLinearGradient(0, y, 0, y + bh);
+      hg.addColorStop(0, '#222222');
+      hg.addColorStop(0.2, '#b8b8b8');
+      hg.addColorStop(0.75, '#e6e6e6');
+      hg.addColorStop(1, '#2a2a2a');
+      hCtx.fillStyle = hg;
+      hCtx.fillRect(0, y, size, bh);
+    }
+
+    const vnTex = new THREE.CanvasTexture(heightCanvasToNormal(hC, 2.8));
+    vnTex.wrapS = vnTex.wrapT = THREE.RepeatWrapping;
+    vnTex.anisotropy = 4;
+    getCachedTexture('pumdikot-cobra-ventral-normal-v1', () => vnTex);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.anisotropy = 8;
+    return tex;
+  });
+
+  const ventralNormal = getCachedTexture('pumdikot-cobra-ventral-normal-v1', () => {
+    const [fallback] = makeCanvas(64, 64);
+    return new THREE.CanvasTexture(fallback);
+  });
+
+  const eyeMap = getCachedTexture('pumdikot-cobra-eye-map-v1', () => {
+    const s = 256;
+    const [c, ctx] = makeCanvas(s, s);
+    ctx.fillStyle = '#120b04';
+    ctx.fillRect(0, 0, s, s);
+
+    // Outer dark limbal edge transitioning to fiery amber-gold iris
+    const iris = ctx.createRadialGradient(128, 128, 28, 128, 128, 118);
+    iris.addColorStop(0, '#fde047');
+    iris.addColorStop(0.45, '#f59e0b');
+    iris.addColorStop(0.82, '#92400e');
+    iris.addColorStop(0.95, '#1f1104');
+    iris.addColorStop(1, '#0c0703');
+    ctx.fillStyle = iris;
+    ctx.beginPath();
+    ctx.arc(128, 128, 118, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Radial iris muscle fibers
+    for (let i = 0; i < 64; i++) {
+      const a = (i / 64) * Math.PI * 2;
+      ctx.strokeStyle = i % 2 === 0 ? 'rgba(254, 240, 138, 0.35)' : 'rgba(120, 53, 15, 0.38)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(128 + Math.cos(a) * 34, 128 + Math.sin(a) * 34);
+      ctx.lineTo(128 + Math.cos(a) * 106, 128 + Math.sin(a) * 106);
+      ctx.stroke();
+    }
+
+    // Crisp jet-black vertical-elliptical cobra pupil + warm iris collar ring
+    ctx.strokeStyle = '#fef08a';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(128, 128, 29, 44, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = '#050507';
+    ctx.beginPath();
+    ctx.ellipse(128, 128, 25, 40, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Wet corneal specular highlight
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.beginPath();
+    ctx.arc(108, 102, 11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+    ctx.beginPath();
+    ctx.arc(146, 152, 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    return tex;
+  });
+
+  return { dorsalMap, dorsalNormal, dorsalRough, ventralMap, ventralNormal, eyeMap };
+}
+
+export function getPumdikotCobraRealisticMaterials(
+  mats: PumdikotPbrMaterials,
+): PumdikotCobraRealisticMaterials {
+  const tex = buildPumdikotCobraScaleTextureSet();
+  return {
+    scaleMat: getCachedMaterial(mats, 'pumdikot-cobra-scale-mat-v1', () =>
+      new THREE.MeshStandardMaterial({
+        map: tex.dorsalMap,
+        normalMap: tex.dorsalNormal,
+        normalScale: new THREE.Vector2(0.85, 0.85),
+        roughnessMap: tex.dorsalRough,
+        color: 0xf7cf68,
+        roughness: 0.34,
+        metalness: 0.78,
+      }),
+    ),
+    hoodMat: getCachedMaterial(mats, 'pumdikot-cobra-hood-mat-v1', () =>
+      new THREE.MeshStandardMaterial({
+        map: tex.dorsalMap,
+        normalMap: tex.dorsalNormal,
+        normalScale: new THREE.Vector2(0.75, 0.75),
+        roughnessMap: tex.dorsalRough,
+        color: 0xe6b64c,
+        roughness: 0.30,
+        metalness: 0.82,
+      }),
+    ),
+    bellyMat: getCachedMaterial(mats, 'pumdikot-cobra-belly-mat-v1', () =>
+      new THREE.MeshStandardMaterial({
+        map: tex.ventralMap,
+        normalMap: tex.ventralNormal,
+        normalScale: new THREE.Vector2(0.55, 0.55),
+        color: 0xf9e7bb,
+        roughness: 0.32,
+        metalness: 0.62,
+      }),
+    ),
+    headPlateMat: getCachedMaterial(mats, 'pumdikot-cobra-headplate-mat-v1', () =>
+      new THREE.MeshStandardMaterial({
+        normalMap: tex.dorsalNormal,
+        normalScale: new THREE.Vector2(0.32, 0.32),
+        color: 0xd99b2a,
+        roughness: 0.22,
+        metalness: 0.90,
+      }),
+    ),
+    eyeMat: getCachedMaterial(mats, 'pumdikot-cobra-eye-mat-v1', () =>
+      new THREE.MeshPhysicalMaterial({
+        map: tex.eyeMap,
+        roughness: 0.05,
+        metalness: 0.08,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.02,
+      }),
+    ),
+    palateMat: getCachedMaterial(mats, 'pumdikot-cobra-palate-mat-v1', () =>
+      new THREE.MeshPhysicalMaterial({
+        color: 0x6b101d,
+        roughness: 0.28,
+        metalness: 0.04,
+        clearcoat: 0.72,
+        clearcoatRoughness: 0.14,
+      }),
+    ),
+    fangMat: getCachedMaterial(mats, 'pumdikot-cobra-fang-mat-v1', () =>
+      new THREE.MeshPhysicalMaterial({
+        color: 0xfaf3e3,
+        roughness: 0.14,
+        metalness: 0.05,
+        clearcoat: 0.88,
+        clearcoatRoughness: 0.06,
+      }),
+    ),
+    tongueMat: getCachedMaterial(mats, 'pumdikot-cobra-tongue-mat-v1', () =>
+      new THREE.MeshPhysicalMaterial({
+        color: 0xb91c2c,
+        roughness: 0.22,
+        metalness: 0.05,
+        clearcoat: 0.75,
+        clearcoatRoughness: 0.08,
+      }),
+    ),
+  };
+}
+
 

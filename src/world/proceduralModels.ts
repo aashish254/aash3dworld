@@ -2578,8 +2578,6 @@ export function createInteractiveProps(textures: ProceduralTextureSet): Interact
     { x: -97.2, z: 154.6, kind: 'pot' },
     { x: 71.5, z: -22.5, kind: 'crate' },
     { x: 72.3, z: -23.3, kind: 'crate' },
-    { x: -59.5, z: -87.5, kind: 'case' },
-    { x: -60.2, z: -88.2, kind: 'case' },
     { x: 5.5, z: -102.5, kind: 'case' },
     { x: 6.4, z: -103.1, kind: 'case' },
     { x: 88.5, z: -90.5, kind: 'case' },

@@ -372,8 +372,9 @@ function buildSculptedBrassDamaru(mats: PumdikotPbrMaterials, scale = 1.0): THRE
   damaru.scale.setScalar(scale);
 
   const shellPts = [
-    new THREE.Vector2(0.001, -0.145),
-    new THREE.Vector2(0.115, -0.145),
+    new THREE.Vector2(0.001, -0.134),
+    new THREE.Vector2(0.106, -0.134),
+    new THREE.Vector2(0.115, -0.144),
     new THREE.Vector2(0.122, -0.125),
     new THREE.Vector2(0.072, -0.065),
     new THREE.Vector2(0.032, -0.015),
@@ -381,8 +382,9 @@ function buildSculptedBrassDamaru(mats: PumdikotPbrMaterials, scale = 1.0): THRE
     new THREE.Vector2(0.032, 0.015),
     new THREE.Vector2(0.072, 0.065),
     new THREE.Vector2(0.122, 0.125),
-    new THREE.Vector2(0.115, 0.145),
-    new THREE.Vector2(0.001, 0.145),
+    new THREE.Vector2(0.115, 0.144),
+    new THREE.Vector2(0.106, 0.134),
+    new THREE.Vector2(0.001, 0.134),
   ];
   const shellGeo = weldLatheSeamNormals(new THREE.LatheGeometry(shellPts, 28), 28);
   const shell = new THREE.Mesh(shellGeo, mats.polishedBrassMat);
@@ -390,12 +392,14 @@ function buildSculptedBrassDamaru(mats: PumdikotPbrMaterials, scale = 1.0): THRE
   damaru.add(shell);
 
   for (const sy of [-1, 1]) {
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.118, 0.014, 10, 28), mats.burnishedGoldMat);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.118, 0.015, 10, 28), mats.burnishedGoldMat);
     rim.rotation.x = Math.PI * 0.5;
-    rim.position.y = sy * 0.132;
-    const headSkin = new THREE.Mesh(new THREE.CylinderGeometry(0.110, 0.110, 0.008, 24), mats.ivoryMat);
-    headSkin.position.y = sy * 0.141;
-    damaru.add(rim, headSkin);
+    rim.position.y = sy * 0.140;
+    const headSkin = new THREE.Mesh(new THREE.CylinderGeometry(0.109, 0.109, 0.014, 28), mats.ivoryMat);
+    headSkin.position.y = sy * 0.144;
+    const syahiSpot = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.004, 18), mats.blackBasaltMat);
+    syahiSpot.position.y = sy * 0.152;
+    damaru.add(rim, headSkin, syahiSpot);
   }
 
   // Crimson silk waist wrap & brass band

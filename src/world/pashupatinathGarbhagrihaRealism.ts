@@ -546,6 +546,17 @@ export function createRealisticSerpentBodyGeometry(
   return geo;
 }
 
+function evalCobraHoodFrontZ(s: number, v: number): number {
+  const archForwardZ = Math.pow(v, 1.38) * 0.088;
+  const edgeCup = Math.pow(Math.abs(s), 1.85) * 0.036 * Math.sin(v * Math.PI);
+  const ribRelief =
+    Math.sin(v * Math.PI * 14.0 - Math.abs(s) * 2.4) *
+    0.0034 *
+    Math.sin(Math.abs(s) * Math.PI) *
+    Math.sin(v * Math.PI);
+  return archForwardZ + edgeCup + 0.007 * Math.sin(v * Math.PI) + 0.019 * (1 - v) + ribRelief;
+}
+
 /**
  * Generates an anatomical expanded Cobra Hood with sculpted cervical rib
  * undulations, concave cupped throat, dorsal spinal crest, and tapered occipital neck.
@@ -554,34 +565,31 @@ export function createRealisticCobraHoodGeometry(isBellyShield: boolean): THREE.
   if (isBellyShield) {
     const vSegs = 28;
     const uSegs = 20;
-    const height = 0.44;
+    const height = 0.43;
     const positions: number[] = [];
     const uvs: number[] = [];
     const indices: number[] = [];
 
     for (let iv = 0; iv <= vSegs; iv++) {
-      const v = iv / vSegs;
-      const y = 0.015 + v * height;
-      // Sleek pear/teardrop anatomical cobra hood flare (not circular balloon)
+      const vRaw = iv / vSegs;
+      const v = 0.04 + vRaw * 0.90;
+      const y = 0.02 + vRaw * height;
       const hoodFlare = Math.sin(Math.pow(v, 0.82) * Math.PI) * (0.65 + 0.35 * Math.sin(v * Math.PI * 0.72));
-      const halfW = 0.028 + 0.098 * Math.pow(Math.max(0, hoodFlare), 0.78);
-      const archForwardZ = Math.pow(v, 1.38) * 0.088;
+      const hoodHalfW = 0.038 + 0.132 * Math.pow(Math.max(0, hoodFlare), 0.78);
+      const shieldHalfW = hoodHalfW * 0.76 * (0.55 + 0.45 * Math.sin(vRaw * Math.PI));
 
       for (let iu = 0; iu <= uSegs; iu++) {
         const u = iu / uSegs;
-        const s = (u - 0.5) * 2;
-        const x = s * halfW;
-        const edgeCup = Math.pow(Math.abs(s), 1.85) * 0.030 * Math.sin(v * Math.PI);
-        const centralColumn = Math.exp(-Math.pow(s / 0.34, 2)) * 0.014 * Math.sin(v * Math.PI);
-        // Subtle 7-rib anatomical cervical rib flutes sweeping outward along hood
-        const ribFlute =
-          Math.sin(v * Math.PI * 14.0 - Math.abs(s) * 2.4) *
-          0.0032 *
-          Math.sin(Math.abs(s) * Math.PI) *
-          Math.sin(v * Math.PI);
-        const z = archForwardZ + edgeCup + centralColumn + ribFlute + 0.008;
+        const sLocal = (u - 0.5) * 2;
+        const x = sLocal * shieldHalfW;
+        const sOnHood = hoodHalfW > 1e-4 ? THREE.MathUtils.clamp(x / hoodHalfW, -0.95, 0.95) : 0;
+        const frontBaseZ = evalCobraHoodFrontZ(sOnHood, v);
+        // Strictly proud of hood front wall with smooth edge taper into hood surface (zero Z-fighting!)
+        const edgeDome = Math.sin(vRaw * Math.PI) * (1 - Math.pow(Math.abs(sLocal), 2.2));
+        const ventralScaleFlute = Math.sin(vRaw * Math.PI * 16.0) * 0.0018 * edgeDome;
+        const z = frontBaseZ + 0.004 + 0.011 * edgeDome + ventralScaleFlute;
         positions.push(x, y, z);
-        uvs.push(u, v * 1.4);
+        uvs.push(u, vRaw * 1.4);
       }
     }
 
@@ -640,11 +648,10 @@ export function createRealisticCobraHoodGeometry(isBellyShield: boolean): THREE.
       const spectacleBoss =
         dirZ < -0.25 ? Math.exp(-Math.pow((eyeSpotDist - 0.14) / 0.06, 2)) * 0.0045 : 0;
 
-      const zOffset =
-        dirZ > 0
-          ? dirZ * (0.007 * Math.sin(v * Math.PI) + 0.019 * (1 - v)) + ribRelief
-          : dirZ * halfThick - dorsalSpine - spectacleBoss - ribRelief * 0.6;
-      const z = archForwardZ + edgeCup + zOffset;
+      const frontZ = evalCobraHoodFrontZ(s, v);
+      const edgeMidZ = archForwardZ + edgeCup;
+      const backZ = edgeMidZ - halfThick - dorsalSpine - spectacleBoss - ribRelief * 0.6;
+      const z = dirZ >= 0 ? THREE.MathUtils.lerp(edgeMidZ, frontZ, dirZ) : THREE.MathUtils.lerp(edgeMidZ, backZ, -dirZ);
 
       positions.push(x, y, z);
       uvs.push(u * 1.8, v * 1.4);
@@ -713,12 +720,13 @@ export function createCobraMouthPalateGeometry(): THREE.BufferGeometry {
 }
 
 /**
- * Generates an anatomical venomous Cobra skull/head with flared temporal muscles,
- * overhanging supraocular brow ridges, deep orbital eye sockets, nostril pits,
- * sculpted rostral shield, and flat parietal cephalic plates.
+ * Generates an anatomical venomous Cobra skull/head with flared temporal venom-gland
+ * muscles, overhanging supraocular brow ridges, deep orbital eye sockets, carved
+ * 9-plate cephalic scale seams, loreal ridge, recessed nostril cavities, and
+ * sculpted supralabial lip scallops.
  */
 export function createRealisticCobraHeadGeometry(): THREE.BufferGeometry {
-  const geo = new THREE.SphereGeometry(0.086, 32, 24);
+  const geo = new THREE.SphereGeometry(0.086, 48, 34);
   const p = geo.attributes.position;
   for (let i = 0; i < p.count; i++) {
     let x = p.getX(i);
@@ -727,42 +735,74 @@ export function createRealisticCobraHeadGeometry(): THREE.BufferGeometry {
     const zNorm = THREE.MathUtils.clamp(z / 0.086, -1, 1); // -1 occiput .. +1 snout
     const xAbs = Math.abs(x / 0.086);
 
-    // Sharp triangular viper/cobra head taper: wide temporal jaws, blunt squared snout
+    // Lanceolate-triangular elapid head taper: wide temporal jaws, pinched loreal snout, blunt rostral tip
     const jawFlare =
       zNorm < 0.08
-        ? 1.24 - 0.22 * Math.abs(zNorm)
-        : 1.24 - 0.64 * Math.pow(zNorm, 1.18);
+        ? 1.28 - 0.24 * Math.abs(zNorm)
+        : 1.28 - 0.68 * Math.pow(zNorm, 1.14);
 
-    // Pronounced supraocular brow ridges shielding the eyes
+    // Muscular temporal venom-gland swells behind the eyes
+    const temporalSwell =
+      y > -0.015 && zNorm > -0.58 && zNorm < 0.14
+        ? 0.012 * Math.exp(-Math.pow((xAbs - 0.62) / 0.22, 2)) * Math.sin(((zNorm + 0.58) / 0.72) * Math.PI)
+        : 0;
+
+    // Pronounced overhanging supraocular brow ridges shielding the eyes
     const browRidge =
-      y > 0.008 && zNorm > -0.05 && zNorm < 0.62
-        ? 0.022 * Math.exp(-Math.pow((xAbs - 0.48) / 0.20, 2))
+      y > 0.006 && zNorm > -0.06 && zNorm < 0.64
+        ? 0.025 * Math.exp(-Math.pow((xAbs - 0.48) / 0.19, 2))
         : 0;
     // Deep recessed orbital eye sockets beneath the brow ridges
     const eyeHollow =
-      y > -0.015 && y < 0.024 && zNorm > 0.22 && zNorm < 0.56
-        ? -0.015 * Math.exp(-Math.pow((xAbs - 0.58) / 0.16, 2))
+      y > -0.016 && y < 0.025 && zNorm > 0.20 && zNorm < 0.58
+        ? -0.018 * Math.exp(-Math.pow((xAbs - 0.58) / 0.16, 2))
         : 0;
-    // Paired nostril pits near the snout tip
+    // Loreal pre-ocular furrow & paired nostril cavities near the snout tip
+    const lorealFurrow =
+      y > -0.008 && y < 0.024 && zNorm > 0.54 && zNorm < 0.74
+        ? -0.006 * Math.exp(-Math.pow((xAbs - 0.42) / 0.14, 2))
+        : 0;
     const nostrilPit =
       y > -0.006 && y < 0.022 && zNorm > 0.72 && zNorm < 0.92
-        ? -0.007 * Math.exp(-Math.pow((xAbs - 0.24) / 0.10, 2))
+        ? -0.0085 * Math.exp(-Math.pow((xAbs - 0.24) / 0.10, 2))
         : 0;
     // Subtle midline labial notch at snout front for tongue emergence
     const labialNotch =
-      y < -0.008 && zNorm > 0.80
-        ? 0.008 * Math.exp(-Math.pow(xAbs / 0.16, 2))
+      y < -0.006 && zNorm > 0.78
+        ? 0.009 * Math.exp(-Math.pow(xAbs / 0.16, 2))
         : 0;
-    // Flattened reptilian parietal crown shield
-    const crownPlate = y > 0.026 ? -0.018 * (y - 0.026) * 2.8 : 0;
-    // Subtle inter-ocular cranial groove
+    // Sculpted upper labial lip-plate scallops along maxillary margin
+    const labialScallop =
+      y > -0.020 && y < 0.008 && xAbs > 0.45 && zNorm > -0.10 && zNorm < 0.85
+        ? Math.sin(zNorm * Math.PI * 7.5) * 0.0028 * Math.sin(xAbs * Math.PI * 0.5)
+        : 0;
+    // Flattened reptilian parietal crown shield & crisp 9-plate cephalic shield sutures
+    const crownPlate = y > 0.024 ? -0.020 * (y - 0.024) * 2.8 : 0;
+    const frontalSeam =
+      y > 0.022 && zNorm > -0.18 && zNorm < 0.62
+        ? -0.0045 * Math.exp(-Math.pow(Math.abs(zNorm - 0.22) / 0.06, 2))
+        : 0;
+    const parietalSeam =
+      y > 0.020 && zNorm > -0.68 && zNorm < 0.12
+        ? -0.005 * Math.exp(-Math.pow((xAbs - 0.28) / 0.06, 2))
+        : 0;
     const midGroove =
-      y > 0.012 && zNorm > 0.12 && zNorm < 0.70
-        ? -0.006 * Math.exp(-Math.pow(xAbs / 0.14, 2))
+      y > 0.012 && zNorm > -0.42 && zNorm < 0.74
+        ? -0.0065 * Math.exp(-Math.pow(xAbs / 0.12, 2))
         : 0;
 
-    x *= 1.02 * jawFlare;
-    y = y * (y < 0 ? 0.34 : 0.68) + browRidge + eyeHollow + nostrilPit + labialNotch + crownPlate + midGroove;
+    x *= 1.02 * jawFlare + temporalSwell * 1.4 + labialScallop * 0.8;
+    y =
+      y * (y < 0 ? 0.34 : 0.68) +
+      browRidge +
+      eyeHollow +
+      lorealFurrow +
+      nostrilPit +
+      labialNotch +
+      crownPlate +
+      frontalSeam +
+      parietalSeam +
+      midGroove;
     z *= 1.62;
     p.setXYZ(i, x, y, z);
   }
@@ -771,20 +811,40 @@ export function createRealisticCobraHeadGeometry(): THREE.BufferGeometry {
 }
 
 /**
- * Generates an articulated tapered lower mandible jaw with chin mental groove.
+ * Generates an articulated tapered lower mandible jaw with muscular rear hinge,
+ * infralabial scale scallops, and recessed central mental chin groove.
  */
 export function createRealisticCobraJawGeometry(): THREE.BufferGeometry {
-  const geo = new THREE.SphereGeometry(0.068, 22, 16);
+  const geo = new THREE.SphereGeometry(0.068, 36, 24);
   const p = geo.attributes.position;
   for (let i = 0; i < p.count; i++) {
     let x = p.getX(i);
     let y = p.getY(i);
     let z = p.getZ(i);
     const zNorm = THREE.MathUtils.clamp(z / 0.068, -1, 1);
-    const taper = zNorm > 0 ? 1.05 - 0.54 * Math.pow(zNorm, 1.15) : 1.05;
-    x *= 0.88 * taper;
-    y *= y > 0 ? 0.14 : 0.32;
-    z *= 1.48;
+    const xAbs = Math.abs(x / 0.068);
+    // Taper smoothly toward chin tip (+Z) while rounding organically back into the gular throat (-Z)
+    const taper =
+      zNorm > 0
+        ? 1.08 - 0.56 * Math.pow(zNorm, 1.15)
+        : 1.08 - 0.24 * Math.pow(-zNorm, 1.45);
+    const lipScallop =
+      y > -0.012 && xAbs > 0.42 && zNorm > -0.25 && zNorm < 0.86
+        ? Math.sin(zNorm * Math.PI * 7.5) * 0.0024
+        : 0;
+    // Recessed central mental chin groove & paired raised genial chin-shield plates on underside
+    const mentalGroove =
+      y < 0 && zNorm > -0.25 && zNorm < 0.88
+        ? 0.0050 * Math.exp(-Math.pow(xAbs / 0.16, 2))
+        : 0;
+    const chinShield =
+      y < -0.004 && xAbs > 0.18 && xAbs < 0.62 && zNorm > -0.35 && zNorm < 0.72
+        ? -0.0026 * Math.sin(((zNorm + 0.35) / 1.07) * Math.PI) * (0.6 + 0.4 * Math.sin(zNorm * Math.PI * 6.0))
+        : 0;
+
+    x *= 0.88 * taper + lipScallop;
+    y = y * (y > 0 ? 0.14 : 0.36) + mentalGroove + chinShield;
+    z *= 1.54;
     p.setXYZ(i, x, y, z);
   }
   geo.computeVertexNormals();
@@ -804,9 +864,9 @@ export function createCurvedCobraFangGeometry(): THREE.BufferGeometry {
         new THREE.Vector2(0.0014, -0.023),
         new THREE.Vector2(0.0, -0.028),
       ],
-      10,
+      12,
     ),
-    10,
+    12,
   );
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
@@ -828,7 +888,7 @@ export function createForkedCobraTongueGeometry(): THREE.BufferGeometry {
     new THREE.Vector3(0, -0.006, 0.032),
     new THREE.Vector3(0, -0.015, 0.056),
   ]);
-  const stem = new THREE.TubeGeometry(stemCurve, 8, 0.0032, 6, false).toNonIndexed();
+  const stem = new THREE.TubeGeometry(stemCurve, 10, 0.0034, 7, false).toNonIndexed();
 
   const forkParts: THREE.BufferGeometry[] = [stem];
   for (const sx of [-1, 1]) {
@@ -837,7 +897,7 @@ export function createForkedCobraTongueGeometry(): THREE.BufferGeometry {
       new THREE.Vector3(sx * 0.008, -0.020, 0.072),
       new THREE.Vector3(sx * 0.017, -0.026, 0.086),
     ]);
-    const tine = new THREE.TubeGeometry(tineCurve, 6, 0.0018, 5, false).toNonIndexed();
+    const tine = new THREE.TubeGeometry(tineCurve, 8, 0.0019, 6, false).toNonIndexed();
     forkParts.push(tine);
   }
   const merged = mergeGeometries(forkParts, false)!;
@@ -895,6 +955,763 @@ export function createRealisticCobraDiademGeometry(): THREE.BufferGeometry {
   const merged = mergeGeometries(parts, false)!;
   merged.computeVertexNormals();
   return merged;
+}
+
+/**
+ * Generates raised sculpted 9-plate dorsal cobra cephalic head shields
+ * (frontal, paired supraocular brow shields, parietals, prefrontals, and rostral nose plate)
+ * catching crisp specular edges over the upper cobra skull.
+ */
+export function createCobraCephalicPlatesGeometry(): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  const extrudePlate = (pts: Array<[number, number]>, thick = 0.0055): THREE.BufferGeometry => {
+    const s = new THREE.Shape();
+    s.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) s.lineTo(pts[i][0], pts[i][1]);
+    s.closePath();
+    const g = new THREE.ExtrudeGeometry(s, {
+      depth: thick,
+      bevelEnabled: true,
+      bevelThickness: 0.0022,
+      bevelSize: 0.0022,
+      bevelSegments: 2,
+    });
+    g.rotateX(-Math.PI * 0.5);
+    return g.toNonIndexed();
+  };
+
+  // Large hexagonal central Frontal shield
+  const frontal = extrudePlate(
+    [
+      [0, -0.022],
+      [-0.022, -0.006],
+      [-0.018, 0.032],
+      [0, 0.044],
+      [0.018, 0.032],
+      [0.022, -0.006],
+    ],
+    0.0055,
+  );
+  frontal.translate(0, 0.043, 0.036);
+  parts.push(frontal);
+
+  // Paired Parietal shields behind frontal
+  for (const sx of [-1, 1]) {
+    const parietal = extrudePlate(
+      [
+        [sx * 0.003, -0.068],
+        [sx * 0.046, -0.052],
+        [sx * 0.042, 0.002],
+        [sx * 0.003, 0.010],
+      ],
+      0.0055,
+    );
+    parietal.rotateZ(-sx * 0.14);
+    parietal.rotateX(-0.08);
+    parietal.translate(0, 0.041, -0.024);
+    parts.push(parietal);
+
+    // Overhanging Supraocular brow armor plates shielding the orbital cavities
+    const brow = extrudePlate(
+      [
+        [sx * 0.020, -0.016],
+        [sx * 0.056, -0.008],
+        [sx * 0.054, 0.034],
+        [sx * 0.020, 0.040],
+      ],
+      0.0065,
+    );
+    brow.rotateZ(-sx * 0.28);
+    brow.rotateX(0.10);
+    brow.translate(0, 0.034, 0.046);
+    parts.push(brow);
+
+    // Paired Prefrontal & Internasal shields toward the snout
+    const prefrontal = extrudePlate(
+      [
+        [sx * 0.002, -0.014],
+        [sx * 0.032, -0.008],
+        [sx * 0.024, 0.024],
+        [sx * 0.002, 0.028],
+      ],
+      0.0048,
+    );
+    prefrontal.rotateZ(-sx * 0.16);
+    prefrontal.rotateX(0.22);
+    prefrontal.translate(0, 0.032, 0.082);
+    parts.push(prefrontal);
+  }
+
+  // Squared Rostral nose-tip shield
+  const rostral = new THREE.SphereGeometry(0.024, 14, 10).toNonIndexed();
+  rostral.scale(1.18, 0.68, 0.85);
+  rostral.translate(0, 0.004, 0.128);
+  parts.push(rostral);
+
+  const merged = mergeGeometries(parts, false)!;
+  parts.forEach((p) => p.dispose());
+  merged.computeVertexNormals();
+  return merged;
+}
+
+/**
+ * Generates paired sculpted upper labial lip-plates, raised narial nostril rims,
+ * and flared orbital eyelid bezels framing each cobra eye socket.
+ */
+export function createCobraUpperLabialScalesGeometry(): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  const labialBase = new THREE.SphereGeometry(0.013, 10, 8).toNonIndexed();
+  labialBase.scale(0.68, 0.72, 1.35);
+
+  for (const sx of [-1, 1]) {
+    // 6 overlapping supralabial scales curving along the maxillary lip edge
+    for (let k = 0; k < 6; k++) {
+      const t = k / 5;
+      const z = THREE.MathUtils.lerp(0.005, 0.114, t);
+      const zNorm = z / 0.139;
+      const jawW = zNorm < 0.08 ? 0.094 : 0.094 - 0.046 * Math.pow(zNorm, 1.12);
+      const scale = labialBase.clone();
+      scale.scale(1.0 - t * 0.25, 1.0 - t * 0.18, 1.0);
+      scale.rotateY(sx * (0.28 + t * 0.24));
+      scale.translate(sx * (jawW * 0.86), -0.014 + t * 0.005, z);
+      parts.push(scale);
+    }
+
+    // Raised narial rim ring framing the paired nostril pit
+    const nostrilRim = new THREE.TorusGeometry(0.0085, 0.0026, 7, 14).toNonIndexed();
+    nostrilRim.rotateY(sx * 0.62);
+    nostrilRim.rotateX(0.14);
+    nostrilRim.translate(sx * 0.025, 0.011, 0.116);
+    parts.push(nostrilRim);
+
+    // Sculpted orbital eyelid rim around the recessed eye globe
+    const eyeBezel = new THREE.TorusGeometry(0.0155, 0.0034, 7, 16).toNonIndexed();
+    eyeBezel.rotateY(sx * 0.64);
+    eyeBezel.rotateX(-0.08);
+    eyeBezel.translate(sx * 0.045, 0.008, 0.056);
+    parts.push(eyeBezel);
+  }
+  labialBase.dispose();
+
+  const merged = mergeGeometries(parts, false)!;
+  parts.forEach((p) => p.dispose());
+  merged.computeVertexNormals();
+  return merged;
+}
+
+/**
+ * Generates an anatomical keeled occipital neck collar bridging the upper hood
+ * cleanly into the rear cobra skull (replacing raw cylinder stubs).
+ */
+export function createCobraCrownNeckCollarGeometry(): THREE.BufferGeometry {
+  const curve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0.432, 0.078),
+    new THREE.Vector3(0, 0.464, 0.088),
+    new THREE.Vector3(0, 0.486, 0.086),
+  ]);
+  return createRealisticSerpentBodyGeometry(curve, 12, 14, (t) => THREE.MathUtils.lerp(0.052, 0.044, t));
+}
+
+/**
+ * Generates the iconic sculpted twin-ringed binocellate Cobra Spectacle emblem
+ * contoured strictly proud of the dorsal hood back (zero Z-fighting).
+ */
+export function createCobraHoodSpectacleGeometry(): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  const sampleDorsalHood = (s: number, v: number): THREE.Vector3 => {
+    const hoodFlare = Math.sin(Math.pow(v, 0.82) * Math.PI) * (0.65 + 0.35 * Math.sin(v * Math.PI * 0.72));
+    const halfW = 0.038 + 0.132 * Math.pow(Math.max(0, hoodFlare), 0.78);
+    const archForwardZ = Math.pow(v, 1.38) * 0.088;
+    const halfThick = 0.030 * (1 - 0.52 * v) + 0.011 * Math.sin(v * Math.PI);
+    const edgeCup = Math.pow(Math.abs(s), 1.85) * 0.036 * Math.sin(v * Math.PI);
+    const dorsalSpine = Math.exp(-Math.pow(s / 0.22, 2)) * 0.022 * Math.sin(v * Math.PI);
+    const eyeSpotDist = Math.hypot((Math.abs(s) - 0.38) * 1.1, (v - 0.62) * 2.1);
+    const spectacleBoss = Math.exp(-Math.pow((eyeSpotDist - 0.14) / 0.06, 2)) * 0.0045;
+    const backZ = archForwardZ + edgeCup - halfThick - dorsalSpine - spectacleBoss - 0.0055;
+    return new THREE.Vector3(s * halfW, v * 0.485, backZ);
+  };
+
+  // U-shaped spectacle yoke connecting left & right ocelli rings
+  const yokePts: THREE.Vector3[] = [];
+  const yokeSteps = 18;
+  for (let i = 0; i <= yokeSteps; i++) {
+    const t = i / yokeSteps;
+    const s = THREE.MathUtils.lerp(-0.44, 0.44, t);
+    const v = 0.47 + 0.10 * Math.pow(Math.abs(s) / 0.44, 1.6);
+    yokePts.push(sampleDorsalHood(s, v));
+  }
+  parts.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(yokePts), 22, 0.0052, 7, false).toNonIndexed());
+
+  // Paired left & right spectacle ocelli rings
+  for (const sx of [-1, 1]) {
+    const ringPts: THREE.Vector3[] = [];
+    const ringSteps = 16;
+    for (let i = 0; i < ringSteps; i++) {
+      const a = (i / ringSteps) * Math.PI * 2;
+      const s = sx * 0.38 + Math.cos(a) * 0.15;
+      const v = 0.62 + Math.sin(a) * 0.075;
+      ringPts.push(sampleDorsalHood(s, v));
+    }
+    parts.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ringPts, true), 20, 0.0050, 7, true).toNonIndexed());
+  }
+
+  const merged = mergeGeometries(parts, false)!;
+  parts.forEach((p) => p.dispose());
+  merged.computeVertexNormals();
+  return merged;
+}
+
+/**
+ * Generates an ornate, organic chased lotus-girdle & muscular serpent-shoulder collar
+ * bridging the main serpent trunk into the 5-headed Naga bifurcation hub (replacing
+ * raw flat CylinderGeometry stubs).
+ */
+export function createSculptedSerpentBifurcationHubGeometry(
+  baseR = 0.064,
+  shoulderR = 0.104,
+  height = 0.112,
+): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  const lathePts = [
+    new THREE.Vector2(0.001, -height * 0.48),
+    new THREE.Vector2(baseR * 0.88, -height * 0.46),
+    new THREE.Vector2(baseR * 1.08, -height * 0.28),
+    new THREE.Vector2(shoulderR * 0.86, -height * 0.06),
+    new THREE.Vector2(shoulderR * 1.02, height * 0.12),
+    new THREE.Vector2(shoulderR * 0.94, height * 0.30),
+    new THREE.Vector2(shoulderR * 0.72, height * 0.46),
+    new THREE.Vector2(shoulderR * 0.42, height * 0.56),
+    new THREE.Vector2(0.001, height * 0.60),
+  ];
+  const core = weldLatheSeamNormals(new THREE.LatheGeometry(lathePts, 28), 28).toNonIndexed();
+  parts.push(core);
+
+  // Scalloped chased lotus-petal girdle wrapping the shoulder collar
+  const petalCount = 10;
+  const petalGeo = new THREE.SphereGeometry(shoulderR * 0.26, 10, 8).toNonIndexed();
+  petalGeo.scale(0.92, 1.38, 0.46);
+  for (let i = 0; i < petalCount; i++) {
+    const a = (i / petalCount) * Math.PI * 2;
+    const petal = petalGeo.clone();
+    petal.rotateX(-0.34);
+    petal.translate(0, -height * 0.04, shoulderR * 0.88);
+    petal.rotateY(a);
+    parts.push(petal);
+  }
+  petalGeo.dispose();
+
+  // Beaded collar ring right beneath the lotus petals
+  const beadCount = 16;
+  const beadGeo = new THREE.SphereGeometry(shoulderR * 0.115, 7, 6).toNonIndexed();
+  for (let i = 0; i < beadCount; i++) {
+    const a = (i / beadCount) * Math.PI * 2;
+    const bead = beadGeo.clone();
+    bead.translate(Math.sin(a) * baseR * 1.05, -height * 0.28, Math.cos(a) * baseR * 1.05);
+    parts.push(bead);
+  }
+  beadGeo.dispose();
+
+  const merged = mergeGeometries(parts, false)!;
+  parts.forEach((p) => p.dispose());
+  merged.computeVertexNormals();
+  return merged;
+}
+
+export interface ContinuousCobraNeckHoodOptions {
+  /** Starting center point of the neck inside the bifurcation hub / trunk */
+  hubOrigin: THREE.Vector3;
+  /** Optional unit/non-unit tangent direction at hubOrigin (for helical pillar snakes) */
+  startTangent?: THREE.Vector3;
+  /** Optional forward (+Z-like) direction at hubOrigin (defaults to (0,0,1)) */
+  startForward?: THREE.Vector3;
+  /** Base position where the hood emerges */
+  hoodBasePos: THREE.Vector3;
+  /** Yaw rotation (radians around Y) of the cobra hood & head */
+  hoodYaw: number;
+  /** Forward pitch (radians around local X) of the hood plane (default 0.22) */
+  hoodPitch?: number;
+  /** Roll rotation (radians around local Z) of the hood (default 0) */
+  hoodRoll?: number;
+  /** Forward skull tilt relative to hood (default 0.24) */
+  headPitch?: number;
+  /** Uniform hood/head scale (e.g. 0.56..1.02) */
+  scale: number;
+  /** Neck radius at hubOrigin (default 0.046) */
+  baseNeckRadius?: number;
+  /** Muscular neck waist radius before hood flare (default 0.038 * scale) */
+  waistNeckRadius?: number;
+  /** Amplitude multiplier for the lower S-curve arch (default 1.0) */
+  sCurveArch?: number;
+}
+
+export interface ContinuousCobraNeckHoodResult {
+  dorsalGeo: THREE.BufferGeometry;
+  bellyGeo: THREE.BufferGeometry;
+  rimGeo: THREE.BufferGeometry;
+  spectacleGeo: THREE.BufferGeometry;
+  headAnchor: {
+    position: THREE.Vector3;
+    quaternion: THREE.Quaternion;
+    scale: number;
+  };
+}
+
+/**
+ * Generates a single continuous C2-smooth anatomical cobra neck -> cervical S-arch ->
+ * expanded ribbed hood -> occipital skull transition with seamless dorsal scales,
+ * continuous ventral belly scutes from neck root to chin, tapered lateral wing rims,
+ * and contoured dorsal spectacle emblem. Eliminates all flat hood cutoffs and tube joints.
+ */
+export function createContinuousCobraNeckAndHood(
+  opts: ContinuousCobraNeckHoodOptions,
+): ContinuousCobraNeckHoodResult {
+  const {
+    hubOrigin,
+    startTangent,
+    startForward,
+    hoodBasePos,
+    hoodYaw,
+    hoodPitch = 0.22,
+    hoodRoll = 0,
+    headPitch = 0.24,
+    scale,
+    baseNeckRadius = 0.046,
+    waistNeckRadius = 0.038 * scale,
+    sCurveArch = 1.0,
+  } = opts;
+
+  const hoodEuler = new THREE.Euler(hoodPitch, hoodYaw, hoodRoll, 'YXZ');
+  const hoodQuat = new THREE.Quaternion().setFromEuler(hoodEuler);
+  const localToWorld = (lx: number, ly: number, lz: number): THREE.Vector3 =>
+    new THREE.Vector3(lx * scale, ly * scale, lz * scale).applyQuaternion(hoodQuat).add(hoodBasePos);
+
+  const hoodFwd = new THREE.Vector3(0, 0, 1).applyQuaternion(hoodQuat).normalize();
+  const trunkFwd = (startForward ? startForward.clone() : new THREE.Vector3(0, 0, 1)).normalize();
+
+  const p0 = hubOrigin.clone();
+  const delta = hoodBasePos.clone().sub(hubOrigin);
+  const branchDist = Math.max(0.08, delta.length());
+
+  let p1: THREE.Vector3;
+  let p2: THREE.Vector3;
+  if (startTangent) {
+    const tan0 = startTangent.clone().normalize();
+    p1 = hubOrigin.clone().addScaledVector(tan0, Math.min(0.11, branchDist * 0.36));
+    p2 = hubOrigin
+      .clone()
+      .lerp(hoodBasePos, 0.68)
+      .addScaledVector(hoodFwd, -0.022 * scale * sCurveArch);
+  } else {
+    // Graceful muscular serpentine S-arch rising from the hub, bowing slightly back, then sweeping forward
+    p1 = hubOrigin
+      .clone()
+      .add(new THREE.Vector3(delta.x * 0.28, Math.max(0.065, delta.y * 0.36), -0.042 * sCurveArch));
+    p2 = hubOrigin
+      .clone()
+      .lerp(hoodBasePos, 0.68)
+      .add(new THREE.Vector3(delta.x * 0.14, -0.028 * sCurveArch, -0.048 * sCurveArch));
+  }
+
+  const p3 = localToWorld(0, 0.015, -0.005);
+  const p4 = localToWorld(0, 0.240, 0.012);
+  const p5 = localToWorld(0, 0.400, 0.056);
+  const p6 = localToWorld(0, 0.476, 0.096); // enters directly inside rear occipital skull
+
+  const spineCurve = new THREE.CatmullRomCurve3([p0, p1, p2, p3, p4, p5, p6], false, 'centripetal', 0.5);
+
+  // Locate exact curve parameter tHood0 corresponding to p3 (lower hood base)
+  let tHood0 = 0.38;
+  let bestD2 = Infinity;
+  for (let k = 0; k <= 80; k++) {
+    const tk = k / 80;
+    const d2 = spineCurve.getPointAt(tk).distanceToSquared(p3);
+    if (d2 < bestD2) {
+      bestD2 = d2;
+      tHood0 = tk;
+    }
+  }
+  const tFlareStart = Math.max(0.08, tHood0 * 0.64);
+
+  const tubularSegs = 68;
+  const thetaSegs = 40;
+
+  interface Station {
+    t: number;
+    hoodU: number;
+    hoodFlare: number;
+    P: THREE.Vector3;
+    T: THREE.Vector3;
+    Right: THREE.Vector3;
+    Fwd: THREE.Vector3;
+    halfW: number;
+    frontThick: number;
+    backThick: number;
+    edgeCupAmp: number;
+  }
+
+  const stations: Station[] = [];
+  const tmpFwd = new THREE.Vector3();
+  const prevRight = new THREE.Vector3();
+
+  for (let i = 0; i <= tubularSegs; i++) {
+    const t = i / tubularSegs;
+    const P = spineCurve.getPointAt(t);
+    const T = spineCurve.getTangentAt(t).normalize();
+
+    const fwdBlend = smoothStep(0.04, Math.max(0.24, tHood0), t);
+    tmpFwd.copy(trunkFwd).lerp(hoodFwd, fwdBlend).normalize();
+    // Tilt forward reference gently down near occiput to match headPitch
+    if (t > 0.80) {
+      const occBlend = smoothStep(0.80, 1.0, t);
+      const headFwd = new THREE.Vector3(0, -Math.sin(headPitch * 0.55), Math.cos(headPitch * 0.55))
+        .applyQuaternion(hoodQuat)
+        .normalize();
+      tmpFwd.lerp(headFwd, occBlend).normalize();
+    }
+
+    const Right = new THREE.Vector3().crossVectors(T, tmpFwd);
+    if (Right.lengthSq() < 1e-6) {
+      Right.copy(prevRight.lengthSq() > 0.1 ? prevRight : new THREE.Vector3(1, 0, 0));
+      Right.addScaledVector(T, -Right.dot(T)).normalize();
+    } else {
+      Right.normalize();
+      if (i > 0 && Right.dot(prevRight) < 0) Right.negate();
+    }
+    prevRight.copy(Right);
+    const Fwd = new THREE.Vector3().crossVectors(Right, T).normalize();
+
+    // Normalized coordinate across the flaring hood region [0..1]
+    const hoodU = THREE.MathUtils.clamp((t - tFlareStart) / (1.0 - tFlareStart), 0, 1);
+    const rawSine = Math.sin(Math.pow(hoodU, 0.86) * Math.PI);
+    const hoodFlare =
+      hoodU <= 0 || hoodU >= 1
+        ? 0
+        : Math.pow(Math.max(0, rawSine), 0.78) * (0.72 + 0.28 * Math.sin(hoodU * Math.PI * 0.72));
+
+    // Muscular neck radius tapering from hub -> waist -> occiput
+    const neckBlend = smoothStep(0, tFlareStart, t);
+    const rBaseToWaist = THREE.MathUtils.lerp(baseNeckRadius, waistNeckRadius, neckBlend);
+    const rNeckOcc = THREE.MathUtils.lerp(rBaseToWaist, 0.046 * scale, smoothStep(0.75, 1.0, hoodU));
+    const muscleRip = 1.0 + 0.022 * Math.sin(t * Math.PI * 14.0) * (1 - hoodFlare * 0.7);
+    const rCyl = rNeckOcc * muscleRip;
+
+    const halfW = THREE.MathUtils.lerp(rCyl, 0.168 * scale, hoodFlare);
+    const hoodFrontDepth = 0.022 * scale * (1 - 0.35 * hoodU) + 0.008 * scale * Math.sin(hoodU * Math.PI);
+    const hoodBackDepth = 0.032 * scale * (1 - 0.32 * hoodU) + 0.010 * scale * Math.sin(hoodU * Math.PI);
+    const flareMix = smoothStep(0.0, 0.28, hoodFlare);
+
+    const frontThick = THREE.MathUtils.lerp(rCyl, hoodFrontDepth, flareMix);
+    const backThick = THREE.MathUtils.lerp(rCyl, hoodBackDepth, flareMix);
+    const edgeCupAmp = 0.034 * scale * hoodFlare;
+
+    stations.push({
+      t,
+      hoodU,
+      hoodFlare,
+      P,
+      T,
+      Right,
+      Fwd,
+      halfW,
+      frontThick,
+      backThick,
+      edgeCupAmp,
+    });
+  }
+
+  const evalSectionZ = (st: Station, s: number, dirFwd: number): { edgeZ: number; frontMaxZ: number; backMaxZ: number; z: number } => {
+    const sAbs = Math.abs(s);
+    const edgeZ = Math.pow(sAbs, 1.85) * st.edgeCupAmp;
+    const ribRelief =
+      Math.sin(st.hoodU * Math.PI * 16.0 - sAbs * 2.2) *
+      0.0036 *
+      scale *
+      Math.sin(sAbs * Math.PI) *
+      st.hoodFlare;
+    const dorsalSpine =
+      dirFwd < 0
+        ? Math.exp(-Math.pow(s / 0.24, 2)) * (0.005 * scale + 0.020 * scale * st.hoodFlare)
+        : 0;
+    const eyeSpotDist = Math.hypot((sAbs - 0.38) * 1.1, (st.hoodU - 0.62) * 2.1);
+    const spectacleBoss =
+      dirFwd < -0.25
+        ? Math.exp(-Math.pow((eyeSpotDist - 0.14) / 0.06, 2)) * 0.0045 * scale * st.hoodFlare
+        : 0;
+
+    const frontMaxZ = edgeZ + st.frontThick + ribRelief;
+    const backMaxZ = edgeZ - st.backThick - dorsalSpine - spectacleBoss - ribRelief * 0.6;
+    const z =
+      dirFwd >= 0
+        ? THREE.MathUtils.lerp(edgeZ, frontMaxZ, dirFwd)
+        : THREE.MathUtils.lerp(edgeZ, backMaxZ, -dirFwd);
+    return { edgeZ, frontMaxZ, backMaxZ, z };
+  };
+
+  // 1. Build continuous Dorsal Neck + Flared Hood + Occipital Transition Geometry
+  const dPos: number[] = [];
+  const dUv: number[] = [];
+  const dIdx: number[] = [];
+
+  for (let i = 0; i <= tubularSegs; i++) {
+    const st = stations[i];
+    for (let j = 0; j <= thetaSegs; j++) {
+      const u = j / thetaSegs;
+      const theta = u * Math.PI * 2;
+      const s = Math.cos(theta);
+      const dirFwd = Math.sin(theta);
+      const xOff = s * st.halfW;
+      const { z } = evalSectionZ(st, s, dirFwd);
+
+      dPos.push(
+        st.P.x + st.Right.x * xOff + st.Fwd.x * z,
+        st.P.y + st.Right.y * xOff + st.Fwd.y * z,
+        st.P.z + st.Right.z * xOff + st.Fwd.z * z,
+      );
+      dUv.push(u * 1.7, st.t * 3.8);
+    }
+  }
+
+  const dStride = thetaSegs + 1;
+  for (let i = 0; i < tubularSegs; i++) {
+    for (let j = 0; j < thetaSegs; j++) {
+      const v00 = i * dStride + j;
+      const v10 = (i + 1) * dStride + j;
+      const v11 = (i + 1) * dStride + j + 1;
+      const v01 = i * dStride + j + 1;
+      // Right x T = Fwd -> (v10 - v00) x (v01 - v00) points outward CCW
+      dIdx.push(v00, v10, v01, v01, v10, v11);
+    }
+  }
+
+  // Close manifold caps cleanly inside hub & inside skull
+  const startCapIdx = dPos.length / 3;
+  const st0 = stations[0];
+  dPos.push(st0.P.x, st0.P.y, st0.P.z);
+  dUv.push(0.5, 0);
+  for (let j = 0; j < thetaSegs; j++) {
+    dIdx.push(startCapIdx, j, j + 1);
+  }
+  const endRingOffset = tubularSegs * dStride;
+  const endCapIdx = dPos.length / 3;
+  const stEnd = stations[tubularSegs];
+  dPos.push(stEnd.P.x, stEnd.P.y, stEnd.P.z);
+  dUv.push(0.5, 3.8);
+  for (let j = 0; j < thetaSegs; j++) {
+    dIdx.push(endRingOffset + j, endCapIdx, endRingOffset + j + 1);
+  }
+
+  const dorsalGeo = new THREE.BufferGeometry();
+  dorsalGeo.setAttribute('position', new THREE.Float32BufferAttribute(dPos, 3));
+  dorsalGeo.setAttribute('uv', new THREE.Float32BufferAttribute(dUv, 2));
+  dorsalGeo.setIndex(dIdx);
+  dorsalGeo.computeVertexNormals();
+
+  // 2. Build Continuous Ventral Belly Scutes from Lower Neck Throat -> Flared Throat -> Chin
+  const bPos: number[] = [];
+  const bUv: number[] = [];
+  const bIdx: number[] = [];
+  const bUSegs = 18;
+  const bellyStartI = 2; // starts just above hub origin cleanly
+  const bellyEndI = tubularSegs;
+  const bRows = bellyEndI - bellyStartI;
+
+  for (let i = bellyStartI; i <= bellyEndI; i++) {
+    const st = stations[i];
+    const tFadeIn = smoothStep(0.03, 0.17, st.t);
+    const tFadeOut = 1.0 - 0.34 * smoothStep(0.91, 1.0, st.t);
+    const bellyHalfW = st.halfW * (0.58 + 0.22 * st.hoodFlare) * tFadeIn * tFadeOut;
+
+    for (let iu = 0; iu <= bUSegs; iu++) {
+      const u = iu / bUSegs;
+      const sLocal = u * 2 - 1;
+      const xOff = sLocal * bellyHalfW;
+      const sOnBody = st.halfW > 1e-4 ? THREE.MathUtils.clamp(xOff / st.halfW, -0.96, 0.96) : 0;
+      const dirFwdAtX = Math.sqrt(Math.max(0, 1 - sOnBody * sOnBody));
+      const { z: frontSurfaceZ } = evalSectionZ(st, sOnBody, dirFwdAtX);
+
+      const centerDome = (1 - Math.pow(Math.abs(sLocal), 2.1)) * (0.0055 + 0.0065 * st.hoodFlare) * scale * tFadeIn;
+      const edgeTuck = Math.pow(Math.abs(sLocal), 3.2) * -0.0045 * scale;
+      const scuteFlute = Math.sin(st.t * Math.PI * 30.0) * 0.0018 * scale * (1 - sLocal * sLocal) * tFadeIn;
+      const zOff = frontSurfaceZ + centerDome + edgeTuck + scuteFlute + 0.0020 * scale * tFadeIn;
+
+      bPos.push(
+        st.P.x + st.Right.x * xOff + st.Fwd.x * zOff,
+        st.P.y + st.Right.y * xOff + st.Fwd.y * zOff,
+        st.P.z + st.Right.z * xOff + st.Fwd.z * zOff,
+      );
+      bUv.push(u, st.t * 1.9);
+    }
+  }
+
+  const bStride = bUSegs + 1;
+  for (let ir = 0; ir < bRows; ir++) {
+    for (let iu = 0; iu < bUSegs; iu++) {
+      const v00 = ir * bStride + iu;
+      const v10 = (ir + 1) * bStride + iu;
+      const v11 = (ir + 1) * bStride + iu + 1;
+      const v01 = ir * bStride + iu + 1;
+      // Right x T = +Fwd -> (v01 - v00) x (v10 - v00) faces +Fwd
+      bIdx.push(v00, v01, v10, v10, v01, v11);
+    }
+  }
+
+  const bellyGeo = new THREE.BufferGeometry();
+  bellyGeo.setAttribute('position', new THREE.Float32BufferAttribute(bPos, 3));
+  bellyGeo.setAttribute('uv', new THREE.Float32BufferAttribute(bUv, 2));
+  bellyGeo.setIndex(bIdx);
+  bellyGeo.computeVertexNormals();
+
+  // 3. Tapered Lateral Wing Piping (replaces the blunt bottom U-loop with zero bottom cut!)
+  const rimParts: THREE.BufferGeometry[] = [];
+  const rimStartU = 0.14;
+  const rimEndU = 0.90;
+  const rimSteps = 22;
+  const rimRadSegs = 7;
+
+  for (const sx of [-1, 1]) {
+    const rPos: number[] = [];
+    const rUv: number[] = [];
+    const rIdx: number[] = [];
+    const rimPts: THREE.Vector3[] = [];
+    const rimRadii: number[] = [];
+
+    for (let k = 0; k <= rimSteps; k++) {
+      const ku = k / rimSteps;
+      const targetHoodU = THREE.MathUtils.lerp(rimStartU, rimEndU, ku);
+      const targetT = THREE.MathUtils.lerp(tFlareStart, 1.0, targetHoodU);
+      const fIdx = THREE.MathUtils.clamp(targetT * tubularSegs, 0, tubularSegs - 1e-4);
+      const i0 = Math.floor(fIdx);
+      const frac = fIdx - i0;
+      const stA = stations[i0];
+      const stB = stations[Math.min(tubularSegs, i0 + 1)];
+
+      const P = stA.P.clone().lerp(stB.P, frac);
+      const Right = stA.Right.clone().lerp(stB.Right, frac).normalize();
+      const Fwd = stA.Fwd.clone().lerp(stB.Fwd, frac).normalize();
+      const hw = THREE.MathUtils.lerp(stA.halfW, stB.halfW, frac);
+      const cup = THREE.MathUtils.lerp(stA.edgeCupAmp, stB.edgeCupAmp, frac);
+      rimPts.push(P.addScaledVector(Right, sx * hw).addScaledVector(Fwd, cup));
+      rimRadii.push(0.0036 * scale * Math.sin(ku * Math.PI));
+    }
+
+    for (let k = 0; k <= rimSteps; k++) {
+      const pPrev = rimPts[Math.max(0, k - 1)];
+      const pNext = rimPts[Math.min(rimSteps, k + 1)];
+      const tRim = new THREE.Vector3().subVectors(pNext, pPrev).normalize();
+      const ref = Math.abs(tRim.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+      const nRim = new THREE.Vector3().crossVectors(tRim, ref).normalize();
+      const bRim = new THREE.Vector3().crossVectors(nRim, tRim).normalize();
+      const r = Math.max(0.0001, rimRadii[k]);
+
+      for (let j = 0; j <= rimRadSegs; j++) {
+        const u = j / rimRadSegs;
+        const a = u * Math.PI * 2;
+        const cosA = Math.cos(a);
+        const sinA = Math.sin(a);
+        rPos.push(
+          rimPts[k].x + (nRim.x * cosA + bRim.x * sinA) * r,
+          rimPts[k].y + (nRim.y * cosA + bRim.y * sinA) * r,
+          rimPts[k].z + (nRim.z * cosA + bRim.z * sinA) * r,
+        );
+        rUv.push(u, k / rimSteps);
+      }
+    }
+
+    const rStride = rimRadSegs + 1;
+    for (let k = 0; k < rimSteps; k++) {
+      for (let j = 0; j < rimRadSegs; j++) {
+        const v00 = k * rStride + j;
+        const v10 = (k + 1) * rStride + j;
+        const v11 = (k + 1) * rStride + j + 1;
+        const v01 = k * rStride + j + 1;
+        rIdx.push(v00, v10, v01, v01, v10, v11);
+      }
+    }
+
+    const rg = new THREE.BufferGeometry();
+    rg.setAttribute('position', new THREE.Float32BufferAttribute(rPos, 3));
+    rg.setAttribute('uv', new THREE.Float32BufferAttribute(rUv, 2));
+    rg.setIndex(rIdx);
+    rimParts.push(rg.toNonIndexed());
+    rg.dispose();
+  }
+  const rimGeo = mergeGeometries(rimParts, false)!;
+  rimParts.forEach((p) => p.dispose());
+  rimGeo.computeVertexNormals();
+
+  // 4. Dorsal Binocellate Cobra Spectacle Emblem contoured onto the exact curved dorsal hood
+  const sampleDorsalPoint = (s: number, targetHoodU: number): THREE.Vector3 => {
+    const targetT = THREE.MathUtils.lerp(tFlareStart, 1.0, THREE.MathUtils.clamp(targetHoodU, 0.05, 0.95));
+    const fIdx = THREE.MathUtils.clamp(targetT * tubularSegs, 0, tubularSegs - 1e-4);
+    const i0 = Math.floor(fIdx);
+    const frac = fIdx - i0;
+    const stA = stations[i0];
+    const stB = stations[Math.min(tubularSegs, i0 + 1)];
+    const stLerp: Station = {
+      t: THREE.MathUtils.lerp(stA.t, stB.t, frac),
+      hoodU: THREE.MathUtils.lerp(stA.hoodU, stB.hoodU, frac),
+      hoodFlare: THREE.MathUtils.lerp(stA.hoodFlare, stB.hoodFlare, frac),
+      P: stA.P.clone().lerp(stB.P, frac),
+      T: stA.T.clone().lerp(stB.T, frac).normalize(),
+      Right: stA.Right.clone().lerp(stB.Right, frac).normalize(),
+      Fwd: stA.Fwd.clone().lerp(stB.Fwd, frac).normalize(),
+      halfW: THREE.MathUtils.lerp(stA.halfW, stB.halfW, frac),
+      frontThick: THREE.MathUtils.lerp(stA.frontThick, stB.frontThick, frac),
+      backThick: THREE.MathUtils.lerp(stA.backThick, stB.backThick, frac),
+      edgeCupAmp: THREE.MathUtils.lerp(stA.edgeCupAmp, stB.edgeCupAmp, frac),
+    };
+    const dirFwd = -Math.sqrt(Math.max(0, 1 - s * s));
+    const { z } = evalSectionZ(stLerp, s, dirFwd);
+    return stLerp.P
+      .clone()
+      .addScaledVector(stLerp.Right, s * stLerp.halfW)
+      .addScaledVector(stLerp.Fwd, z - 0.0052 * scale);
+  };
+
+  const specParts: THREE.BufferGeometry[] = [];
+  const yokePts: THREE.Vector3[] = [];
+  for (let i = 0; i <= 18; i++) {
+    const u = i / 18;
+    const s = THREE.MathUtils.lerp(-0.44, 0.44, u);
+    const hv = 0.46 + 0.10 * Math.pow(Math.abs(s) / 0.44, 1.6);
+    yokePts.push(sampleDorsalPoint(s, hv));
+  }
+  const yokeGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(yokePts), 22, 0.0048 * scale, 7, false);
+  specParts.push(yokeGeo.toNonIndexed());
+  yokeGeo.dispose();
+
+  for (const sx of [-1, 1]) {
+    const ringPts: THREE.Vector3[] = [];
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      const s = sx * 0.38 + Math.cos(a) * 0.15;
+      const hv = 0.62 + Math.sin(a) * 0.075;
+      ringPts.push(sampleDorsalPoint(s, hv));
+    }
+    const ringGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ringPts, true), 20, 0.0046 * scale, 7, true);
+    specParts.push(ringGeo.toNonIndexed());
+    ringGeo.dispose();
+  }
+  const spectacleGeo = mergeGeometries(specParts, false)!;
+  specParts.forEach((p) => p.dispose());
+  spectacleGeo.computeVertexNormals();
+
+  const headPos = localToWorld(0, 0.474, 0.106);
+  const headQuat = hoodQuat
+    .clone()
+    .multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(headPitch, 0, 0, 'YXZ')));
+
+  return {
+    dorsalGeo,
+    bellyGeo,
+    rimGeo,
+    spectacleGeo,
+    headAnchor: {
+      position: headPos,
+      quaternion: headQuat,
+      scale,
+    },
+  };
 }
 
 // ============================================================================

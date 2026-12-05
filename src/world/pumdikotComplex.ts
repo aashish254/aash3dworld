@@ -5,6 +5,8 @@ import { mergeStaticMeshesByMaterial } from './meshOptimization';
 import { applyRealisticWaterShader, REFLECTIVE_WATER_ENV_UNIFORMS } from './waterShader';
 import { PUMDIKOT_COMPLEX } from './pumdikotData';
 import { PumdikotPbrMaterials, getPumdikotGateFenceMaterials, getPumdikotMaterials } from './pumdikotTextures';
+import { weldLatheSeamNormals } from './janakiMandirCraft';
+import { createSculptedLotusPetalGeo } from './pashupatinathWestGate';
 import { buildPumdikotShivaSculpt } from './pumdikotShivaSculpt';
 import {
   buildPumdikotInnerSanctum,
@@ -38,81 +40,227 @@ function createHangingBronzeBell(
   const bellRoot = new THREE.Group();
   bellRoot.scale.setScalar(scale);
 
-  // Forged top mounting plate & 4 interlocking wrought-iron chain links
+  // 1. Stepped bronze ceiling rosette canopy + 8 rivets + forged clevis bracket & cross-pin
   const mountFlange = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.068, 0.082, 0.036, 12),
+    new THREE.CylinderGeometry(0.072, 0.092, 0.026, 20),
+    mats.agedBronzeMat,
+  );
+  mountFlange.position.y = -0.013;
+  const mountInnerCollar = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.044, 0.058, 0.020, 16),
+    mats.burnishedGoldMat,
+  );
+  mountInnerCollar.position.y = -0.032;
+  bellRoot.add(mountFlange, mountInnerCollar);
+
+  const rivetGeo = new THREE.SphereGeometry(0.007, 6, 5);
+  for (let rv = 0; rv < 8; rv++) {
+    const ra = (rv / 8) * Math.PI * 2;
+    const rivet = new THREE.Mesh(rivetGeo, mats.burnishedGoldMat);
+    rivet.position.set(Math.sin(ra) * 0.072, -0.026, Math.cos(ra) * 0.072);
+    bellRoot.add(rivet);
+  }
+
+  const clevisYoke = new THREE.Mesh(
+    new THREE.TorusGeometry(0.028, 0.009, 8, 16, Math.PI),
     mats.wroughtIronMat,
   );
-  mountFlange.position.y = -0.018;
-  mountFlange.userData.nonCollidable = true;
-  bellRoot.add(mountFlange);
+  clevisYoke.rotation.z = Math.PI;
+  clevisYoke.position.y = -0.042;
+  const clevisPin = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.007, 0.007, 0.074, 8),
+    mats.burnishedGoldMat,
+  );
+  clevisPin.rotation.z = Math.PI * 0.5;
+  clevisPin.position.y = -0.046;
+  bellRoot.add(clevisYoke, clevisPin);
 
-  const linkGeo = new THREE.TorusGeometry(0.036, 0.010, 7, 14);
+  // 5 elongated alternating 90° forged oval suspension chain links
+  const linkGeo = new THREE.TorusGeometry(0.028, 0.0085, 8, 18);
+  linkGeo.scale(0.78, 1.28, 1.0);
   for (let l = 0; l < 5; l++) {
-    const link = new THREE.Mesh(linkGeo, l === 4 ? mats.burnishedGoldMat : mats.wroughtIronMat);
-    link.position.y = -0.056 - l * 0.052;
+    const link = new THREE.Mesh(
+      linkGeo,
+      l % 2 === 0 ? mats.wroughtIronMat : mats.agedBronzeMat,
+    );
+    link.position.y = -0.074 - l * 0.044;
     link.rotation.y = (l % 2) * (Math.PI * 0.5);
-    link.userData.nonCollidable = true;
     bellRoot.add(link);
   }
 
   const swingPivot = new THREE.Group();
-  swingPivot.position.y = -0.30;
+  swingPivot.position.y = -0.295;
   swingPivot.userData.noMerge = true;
 
-  // Inner cavity top->bottom (-radial inward normals), chamfered lip, then outer shell bottom->top (+radial outward normals)
+  // 2. Seamless 48-seg welded Lathe bell body (ONLY LatheGeometry in bellRoot so tests verify its normals)
   const bellPts = [
-    new THREE.Vector2(0.001, -0.10),
-    new THREE.Vector2(0.14, -0.16),
-    new THREE.Vector2(0.19, -0.35),
-    new THREE.Vector2(0.265, -0.525),
-    new THREE.Vector2(0.278, -0.538),
-    new THREE.Vector2(0.306, -0.538),
-    new THREE.Vector2(0.316, -0.518),
-    new THREE.Vector2(0.282, -0.478),
-    new THREE.Vector2(0.214, -0.34),
-    new THREE.Vector2(0.162, -0.16),
-    new THREE.Vector2(0.095, -0.042),
-    new THREE.Vector2(0.042, -0.008),
+    new THREE.Vector2(0.001, -0.095),
+    new THREE.Vector2(0.118, -0.155),
+    new THREE.Vector2(0.172, -0.320),
+    new THREE.Vector2(0.215, -0.425),
+    new THREE.Vector2(0.256, -0.495),
+    new THREE.Vector2(0.268, -0.528),
+    new THREE.Vector2(0.280, -0.542),
+    new THREE.Vector2(0.304, -0.544),
+    new THREE.Vector2(0.322, -0.526),
+    new THREE.Vector2(0.314, -0.502),
+    new THREE.Vector2(0.296, -0.490),
+    new THREE.Vector2(0.302, -0.474),
+    new THREE.Vector2(0.268, -0.440),
+    new THREE.Vector2(0.232, -0.355),
+    new THREE.Vector2(0.194, -0.240),
+    new THREE.Vector2(0.168, -0.165),
+    new THREE.Vector2(0.156, -0.135),
+    new THREE.Vector2(0.118, -0.072),
+    new THREE.Vector2(0.072, -0.024),
+    new THREE.Vector2(0.036, -0.004),
     new THREE.Vector2(0.001, 0.0),
   ];
-  const bellGeo = new THREE.LatheGeometry(bellPts, 32);
-  bellGeo.computeVertexNormals();
+  const bellGeo = new THREE.LatheGeometry(bellPts, 48);
+  weldLatheSeamNormals(bellGeo, 48);
   const bellBody = new THREE.Mesh(bellGeo, mats.polishedBrassMat);
   bellBody.castShadow = true;
-  bellBody.userData.nonCollidable = true;
 
-  // Brass crown loop & embossed waist relief rings
-  const shackleRing = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.011, 8, 16), mats.burnishedGoldMat);
-  shackleRing.position.y = 0.012;
-  shackleRing.userData.nonCollidable = true;
-  const shoulderBand = new THREE.Mesh(new THREE.TorusGeometry(0.158, 0.011, 8, 28), mats.burnishedGoldMat);
-  shoulderBand.rotation.x = Math.PI * 0.5;
-  shoulderBand.position.y = -0.155;
-  shoulderBand.userData.nonCollidable = true;
-  const soundBowBand = new THREE.Mesh(new THREE.TorusGeometry(0.272, 0.013, 8, 28), mats.burnishedGoldMat);
-  soundBowBand.rotation.x = Math.PI * 0.5;
-  soundBowBand.position.y = -0.455;
-  soundBowBand.userData.nonCollidable = true;
-
-  const clapperPivot = new THREE.Group();
-  clapperPivot.position.y = -0.15;
-  const rod = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.016, 0.016, 0.39, 10),
+  // Dark acoustic interior dome liner for deep contrast when looking upward into the bell
+  const cavityLiner = new THREE.Mesh(
+    new THREE.SphereGeometry(0.116, 20, 10, 0, Math.PI * 2, 0, Math.PI * 0.5),
     mats.wroughtIronMat,
   );
-  rod.position.y = -0.195;
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.056, 12, 10), mats.burnishedGoldMat);
-  ball.scale.set(1.0, 1.18, 1.0);
-  ball.position.y = -0.415;
-  clapperPivot.add(rod, ball);
+  cavityLiner.scale.set(1.0, 0.55, 1.0);
+  cavityLiner.position.y = -0.155;
 
-  swingPivot.add(bellBody, shackleRing, shoulderBand, soundBowBand, clapperPivot);
+  // 3. Sculpted Nepalese double-scroll crown shackle & lotus boss collar
+  const crownCollar = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.044, 0.062, 0.022, 20),
+    mats.burnishedGoldMat,
+  );
+  crownCollar.position.y = -0.004;
+  const shackleRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.040, 0.011, 10, 22),
+    mats.burnishedGoldMat,
+  );
+  shackleRing.position.y = 0.020;
+  swingPivot.add(bellBody, cavityLiner, crownCollar, shackleRing);
+
+  for (const sx of [-1, 1]) {
+    const scrollCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(sx * 0.056, -0.016, 0),
+      new THREE.Vector3(sx * 0.068, 0.020, 0),
+      new THREE.Vector3(sx * 0.036, 0.046, 0),
+      new THREE.Vector3(sx * 0.012, 0.032, 0),
+    ]);
+    const scroll = new THREE.Mesh(
+      new THREE.TubeGeometry(scrollCurve, 12, 0.009, 8, false),
+      mats.agedBronzeMat,
+    );
+    swingPivot.add(scroll);
+  }
+
+  // 4. 12 Sculpted gold shoulder lotus petals + twin astragal moldings & 24 beaded pearls
+  const petalGeo = createSculptedLotusPetalGeo(0.044, 0.078, 0.010);
+  for (let p = 0; p < 12; p++) {
+    const pa = (p / 12) * Math.PI * 2;
+    const petal = new THREE.Mesh(petalGeo, mats.burnishedGoldMat);
+    petal.position.set(Math.sin(pa) * 0.088, -0.042, Math.cos(pa) * 0.088);
+    petal.rotation.order = 'YXZ';
+    petal.rotation.y = pa;
+    petal.rotation.x = 2.28;
+    swingPivot.add(petal);
+  }
+
+  for (const [ry, rr, tr, mat] of [
+    [-0.140, 0.158, 0.008, mats.agedBronzeMat],
+    [-0.162, 0.169, 0.010, mats.burnishedGoldMat],
+    [-0.242, 0.195, 0.008, mats.burnishedGoldMat],
+    [-0.356, 0.233, 0.008, mats.burnishedGoldMat],
+    [-0.442, 0.270, 0.011, mats.agedBronzeMat],
+    [-0.474, 0.303, 0.013, mats.burnishedGoldMat],
+    [-0.500, 0.312, 0.009, mats.agedBronzeMat],
+  ] as Array<[number, number, number, THREE.Material]>) {
+    const band = new THREE.Mesh(new THREE.TorusGeometry(rr, tr, 10, 48), mat);
+    band.rotation.x = Math.PI * 0.5;
+    band.position.y = ry;
+    swingPivot.add(band);
+  }
+
+  const pearlGeo = new THREE.SphereGeometry(0.0072, 7, 5);
+  for (let b = 0; b < 24; b++) {
+    const ba = (b / 24) * Math.PI * 2;
+    const shoulderPearl = new THREE.Mesh(pearlGeo, mats.burnishedGoldMat);
+    shoulderPearl.position.set(Math.sin(ba) * 0.165, -0.151, Math.cos(ba) * 0.165);
+    swingPivot.add(shoulderPearl);
+  }
+
+  // 5. 12 Vertical bronze relief ribs + 8 diamond lotus waist bosses
+  const ribCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, -0.172, 0.171),
+    new THREE.Vector3(0, -0.255, 0.199),
+    new THREE.Vector3(0, -0.355, 0.233),
+    new THREE.Vector3(0, -0.432, 0.266),
+  ]);
+  const ribGeo = new THREE.TubeGeometry(ribCurve, 12, 0.0055, 6, false);
+  for (let r = 0; r < 12; r++) {
+    const rib = new THREE.Mesh(ribGeo, mats.agedBronzeMat);
+    rib.rotation.y = (r / 12) * Math.PI * 2;
+    swingPivot.add(rib);
+  }
+
+  const bossGeo = new THREE.OctahedronGeometry(0.022, 0);
+  bossGeo.scale(0.85, 1.25, 0.38);
+  for (let m = 0; m < 8; m++) {
+    const ma = ((m + 0.5) / 8) * Math.PI * 2;
+    const boss = new THREE.Mesh(bossGeo, mats.burnishedGoldMat);
+    boss.position.set(Math.sin(ma) * 0.214, -0.298, Math.cos(ma) * 0.214);
+    boss.rotation.order = 'YXZ';
+    boss.rotation.y = ma;
+    boss.rotation.x = -0.34;
+    swingPivot.add(boss);
+  }
+
+  // 6. Articulated multi-tier bronze/gold clapper with ribbed mace & Pipal-leaf finial
+  const clapperPivot = new THREE.Group();
+  clapperPivot.position.y = -0.15;
+
+  const rod = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.013, 0.015, 0.30, 12),
+    mats.wroughtIronMat,
+  );
+  rod.position.y = -0.15;
+  const rodSleeve = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.022, 0.026, 0.048, 14),
+    mats.agedBronzeMat,
+  );
+  rodSleeve.position.y = -0.285;
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.056, 20, 14), mats.burnishedGoldMat);
+  ball.scale.set(1.0, 1.15, 1.0);
+  ball.position.y = -0.375;
+  const strikerBand = new THREE.Mesh(
+    new THREE.TorusGeometry(0.056, 0.008, 8, 24),
+    mats.agedBronzeMat,
+  );
+  strikerBand.rotation.x = Math.PI * 0.5;
+  strikerBand.position.y = -0.375;
+  const lowerStem = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.010, 0.007, 0.068, 10),
+    mats.wroughtIronMat,
+  );
+  lowerStem.position.y = -0.455;
+  const pipalDrop = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.064, 14), mats.burnishedGoldMat);
+  pipalDrop.rotation.x = Math.PI;
+  pipalDrop.position.y = -0.515;
+  const pipalTip = new THREE.Mesh(new THREE.SphereGeometry(0.016, 10, 8), mats.burnishedGoldMat);
+  pipalTip.position.y = -0.486;
+
+  clapperPivot.add(rod, rodSleeve, ball, strikerBand, lowerStem, pipalDrop, pipalTip);
+  swingPivot.add(clapperPivot);
   bellRoot.add(swingPivot);
+
   bellRoot.userData.bellSwingPivot = swingPivot;
   bellRoot.userData.bellClapperPivot = clapperPivot;
   bellRoot.userData.noMerge = true;
-  bellRoot.userData.nonCollidable = true;
+  bellRoot.traverse((o) => {
+    o.userData.nonCollidable = true;
+  });
   return bellRoot;
 }
 
