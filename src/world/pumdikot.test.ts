@@ -509,3 +509,94 @@ test('Interactive terracotta Gagri pots have closed inner cavities with outward 
   assert.ok(inwardCount > 10, `Pot must have inward interior cavity normals (got ${inwardCount})`);
 });
 
+test('Pumdikot Shiva left hand and Trishul retain distinct non-overlapping collision boxes and zero shaft clipping', async () => {
+  const { reconcileHandAndTrishulCollisionBounds, sanitizeSceneGeometry } = await import('./physicsBvh');
+  const tex = new THREE.DataTexture(new Uint8Array([200, 180, 160, 255]), 1, 1, THREE.RGBAFormat);
+  tex.needsUpdate = true;
+  const mockTextures = new Proxy(
+    { plazaStoneMap: tex, stoneNormal: tex, roofTileMap: tex },
+    { get: (target, prop) => (prop in target ? (target as Record<string | symbol, unknown>)[prop] : tex) },
+  ) as unknown as import('./proceduralTextures').ProceduralTextureSet;
+
+  const built = createPumdikotComplex(mockTextures, true);
+  built.group.position.set(PUMDIKOT_COMPLEX.centerX, 0, PUMDIKOT_COMPLEX.centerZ);
+  const scene = new THREE.Scene();
+  scene.add(built.group);
+  scene.updateMatrixWorld(true);
+
+  const shiva = built.group.getObjectByName('PumdikotShivaColossus');
+  assert.ok(shiva, 'Expected PumdikotShivaColossus group');
+  const leftHand = shiva.getObjectByName('ShivaLeftHand');
+  const leftPalm = shiva.getObjectByName('ShivaLeftPalm') as THREE.Mesh | undefined;
+  const leftThumb = shiva.getObjectByName('ShivaLeftThumb') as THREE.Mesh | undefined;
+  const staff = shiva.getObjectByName('ShivaTrishulStaff') as THREE.Mesh | undefined;
+  assert.ok(leftHand && leftPalm && leftThumb && staff, 'Hand and Trishul nodes must stay unmerged and named');
+
+  const report = sanitizeSceneGeometry(scene, { excludeSnapCategories: true });
+  const bounds = reconcileHandAndTrishulCollisionBounds(scene, report);
+  assert.ok(bounds.handBoxes.length >= 4, `Expected >=4 distinct hand collision boxes, got ${bounds.handBoxes.length}`);
+  assert.ok(bounds.trishulBoxes.length >= 4, `Expected >=4 distinct Trishul collision boxes, got ${bounds.trishulBoxes.length}`);
+  assert.equal(bounds.overlaps, 0, 'Hand collision boxes must never overlap any Trishul bounding volume');
+
+  for (const hb of bounds.handBoxes) {
+    for (const tb of bounds.trishulBoxes) {
+      assert.equal(
+        hb.box.intersectsBox(tb.box),
+        false,
+        `${hb.name} collision box must not overlap ${tb.name}`,
+      );
+    }
+  }
+
+  const handBarriers = report.sanitizedBarrierBoxes.filter((b) => b.collisionRole === 'shiva-hand');
+  const trishulBarriers = report.sanitizedBarrierBoxes.filter((b) => b.collisionRole === 'shiva-trishul');
+  assert.ok(handBarriers.length >= 4 && trishulBarriers.length >= 4);
+  for (const hb of handBarriers) {
+    const hBox = new THREE.Box3(
+      new THREE.Vector3(hb.minX, hb.minY, hb.minZ),
+      new THREE.Vector3(hb.maxX, hb.maxY, hb.maxZ),
+    );
+    for (const tb of trishulBarriers) {
+      const tBox = new THREE.Box3(
+        new THREE.Vector3(tb.minX, tb.minY, tb.minZ),
+        new THREE.Vector3(tb.maxX, tb.maxY, tb.maxZ),
+      );
+      assert.equal(hBox.intersectsBox(tBox), false, `Barrier ${hb.name} must not intersect ${tb.name}`);
+    }
+  }
+
+  const staffWorld = new THREE.Vector3();
+  staff.getWorldPosition(staffWorld);
+  const v = new THREE.Vector3();
+  for (const partName of ['ShivaLeftPalm', 'ShivaLeftThumb', 'ShivaLeftFinger_0', 'ShivaLeftFinger_1', 'ShivaLeftFinger_2', 'ShivaLeftFinger_3']) {
+    const mesh = shiva.getObjectByName(partName) as THREE.Mesh;
+    assert.ok(mesh, `Missing mesh ${partName}`);
+    const pos = mesh.geometry.attributes.position as THREE.BufferAttribute;
+    let minShaftDist = Infinity;
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);
+      const d = Math.hypot(v.x - staffWorld.x, v.z - staffWorld.z);
+      if (d < minShaftDist) minShaftDist = d;
+    }
+    assert.ok(
+      minShaftDist >= 0.133,
+      `${partName} clipped Trishul shaft: min radial distance ${minShaftDist.toFixed(4)}m < 0.133m`,
+    );
+  }
+
+  // Verify reconcileHandAndTrishulCollisionBounds actively separates an intentionally overlapping collider
+  const synthScene = new THREE.Scene();
+  const synthStaff = new THREE.Mesh(new THREE.BoxGeometry(0.3, 4.0, 0.3), new THREE.MeshBasicMaterial());
+  synthStaff.name = 'ShivaTrishulStaff';
+  synthStaff.position.set(2, 2, 2);
+  const synthHand = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.4, 0.4), new THREE.MeshBasicMaterial());
+  synthHand.name = 'ShivaLeftHand';
+  synthHand.position.set(2, 2, 1.9);
+  synthScene.add(synthStaff, synthHand);
+  const synthRep = sanitizeSceneGeometry(synthScene);
+  const reconciled = reconcileHandAndTrishulCollisionBounds(synthScene, synthRep);
+  assert.ok(reconciled.adjustedCount >= 1);
+  assert.equal(reconciled.overlaps, 0);
+});
+
+

@@ -3254,51 +3254,52 @@ export function buildPumdikotMainDomeAndGanesh(
   cameraOccluders.push(domeHemisphere);
   domeGroup.add(domeHemisphere);
 
-  // 3 Concentric Marble & Gold Molding Belts with Golden Lotus Bosses wrapping the Dome
+  // 3 Concentric Marble & Gold Molding Belts with Golden Lotus Bosses wrapping cleanly outside the Dome Ribs
   for (const beltPhi of [1.3, 1.08, 0.86]) {
-    const beltR = c.domeRadius * Math.sin(beltPhi) + 0.025;
+    const baseR = c.domeRadius * Math.sin(beltPhi);
+    const beltR = baseR + 0.042;
     const beltY = 1.25 + c.domeRadius * 0.82 * Math.cos(beltPhi);
-    const belt = new THREE.Mesh(new THREE.TorusGeometry(beltR, 0.105, 10, 60), mats.whitePlasterMat);
+    const belt = new THREE.Mesh(new THREE.TorusGeometry(beltR, 0.082, 10, 60), mats.whitePlasterMat);
     belt.rotation.x = Math.PI * 0.5;
     belt.position.y = beltY;
     belt.userData.nonCollidable = true;
-    const goldFillet = new THREE.Mesh(new THREE.TorusGeometry(beltR + 0.075, 0.036, 8, 60), mats.burnishedGoldMat);
+    const goldFillet = new THREE.Mesh(new THREE.TorusGeometry(baseR + 0.112, 0.028, 8, 60), mats.burnishedGoldMat);
     goldFillet.rotation.x = Math.PI * 0.5;
     goldFillet.position.y = beltY + 0.045;
     goldFillet.userData.nonCollidable = true;
     domeGroup.add(belt, goldFillet);
 
-    const studCount = 48;
+    const studCount = 40;
     for (let s = 0; s < studCount; s++) {
-      const sa = (s / studCount) * Math.PI * 2;
-      const stud = new THREE.Mesh(new THREE.SphereGeometry(0.048, 6, 6), mats.goldMat);
-      stud.position.set(Math.sin(sa) * (beltR + 0.095), beltY + 0.01, Math.cos(sa) * (beltR + 0.095));
+      const sa = (s / studCount) * Math.PI * 2 + 0.15;
+      const stud = new THREE.Mesh(new THREE.SphereGeometry(0.042, 8, 6), mats.goldMat);
+      stud.position.set(Math.sin(sa) * (baseR + 0.128), beltY + 0.005, Math.cos(sa) * (baseR + 0.128));
       stud.userData.nonCollidable = true;
       domeGroup.add(stud);
     }
   }
 
-  // 24 Raised Double-Profiled Marble & Gold Meridian Ribs ascending from Drum into Harmika Crown Skirt
-  const ribCount = 24;
+  // 20 Raised Double-Profiled Marble & Gold Meridian Ribs centered symmetrically between the 10 Dormer Skylights
+  const ribCount = 20;
   for (let i = 0; i < ribCount; i++) {
-    const a = (i / ribCount) * Math.PI * 2;
+    const a = (i / ribCount) * Math.PI * 2 + 0.15 + Math.PI / ribCount;
     const ribPts: THREE.Vector3[] = [];
     const spinePts: THREE.Vector3[] = [];
     for (let s = 0; s <= 14; s++) {
       const phi = THREE.MathUtils.lerp(Math.PI * 0.495, 0.72, s / 14);
-      const r = c.domeRadius * Math.sin(phi) + 0.045;
+      const r = c.domeRadius * Math.sin(phi) + 0.018;
       const y = 1.25 + c.domeRadius * 0.82 * Math.cos(phi);
       ribPts.push(new THREE.Vector3(Math.sin(a) * r, y, Math.cos(a) * r));
-      spinePts.push(new THREE.Vector3(Math.sin(a) * (r + 0.055), y, Math.cos(a) * (r + 0.055)));
+      spinePts.push(new THREE.Vector3(Math.sin(a) * (r + 0.060), y, Math.cos(a) * (r + 0.060)));
     }
     const rib = new THREE.Mesh(
-      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ribPts), 16, 0.085, 6, false),
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ribPts), 16, 0.068, 8, false),
       mats.whitePlasterMat,
     );
     rib.castShadow = true;
     rib.userData.nonCollidable = true;
     const goldSpine = new THREE.Mesh(
-      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(spinePts), 16, 0.026, 6, false),
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(spinePts), 16, 0.020, 6, false),
       mats.burnishedGoldMat,
     );
     goldSpine.userData.nonCollidable = true;

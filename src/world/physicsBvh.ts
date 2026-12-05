@@ -43,6 +43,19 @@ export interface SanitizedBarrierBox {
   maxZ: number;
   isFloor: boolean;
   name?: string;
+  collisionRole?: string;
+}
+
+export interface NamedCollisionBox {
+  name: string;
+  box: THREE.Box3;
+}
+
+export interface HandTrishulCollisionBoundsReport {
+  handBoxes: NamedCollisionBox[];
+  trishulBoxes: NamedCollisionBox[];
+  adjustedCount: number;
+  overlaps: number;
 }
 
 export interface GeometrySanitizeOptions {
@@ -63,15 +76,17 @@ export interface GeometrySanitizeReport {
   sanitizedBarrierBoxes: SanitizedBarrierBox[];
 }
 
-interface BvhNode {
-  minX: number;
-  minY: number;
-  minZ: number;
-  maxX: number;
-  maxY: number;
-  maxZ: number;
-  leftOrStart: number;
-  rightOrCount: number; // > 0 => internal (right child index); <= 0 => leaf (-count)
+interface FlatBvh {
+  nodeCount: number;
+  minX: Float32Array;
+  minY: Float32Array;
+  minZ: Float32Array;
+  maxX: Float32Array;
+  maxY: Float32Array;
+  maxZ: Float32Array;
+  leftOrStart: Int32Array;
+  rightOrCount: Int32Array; // > 0 => internal (right child index); <= 0 => leaf (-count)
+  indices: Int32Array;
 }
 
 interface TriList {
@@ -110,7 +125,7 @@ interface InstancedCollider {
   radius: number;
 }
 
-const LEAF_MAX_PRIMS = 8;
+const LEAF_MAX_PRIMS = 16;
 const MAX_BVH_DEPTH = 24;
 const NAV_CELL_SIZE = 2.0;
 
@@ -216,6 +231,21 @@ function pushTri(
   list.centZ[i] = (az + bz + cz) / 3;
 }
 
+function emptyFlatBvh(): FlatBvh {
+  return {
+    nodeCount: 0,
+    minX: new Float32Array(0),
+    minY: new Float32Array(0),
+    minZ: new Float32Array(0),
+    maxX: new Float32Array(0),
+    maxY: new Float32Array(0),
+    maxZ: new Float32Array(0),
+    leftOrStart: new Int32Array(0),
+    rightOrCount: new Int32Array(0),
+    indices: new Int32Array(0),
+  };
+}
+
 function buildFlatBvh(
   count: number,
   minX: Float32Array,
@@ -227,15 +257,50 @@ function buildFlatBvh(
   centX: Float32Array,
   centY: Float32Array,
   centZ: Float32Array,
-): { nodes: BvhNode[]; indices: Int32Array } {
+): FlatBvh {
+  if (count === 0) return emptyFlatBvh();
+
   const indices = new Int32Array(count);
   for (let i = 0; i < count; i++) indices[i] = i;
-  if (count === 0) return { nodes: [], indices };
 
-  const nodes: BvhNode[] = [];
-  const stack: Array<{ nodeIdx: number; start: number; end: number; depth: number }> = [];
+  let cap = Math.max(64, Math.ceil((count / (LEAF_MAX_PRIMS * 0.5)) * 2 + 16));
+  let bMinXArr = new Float32Array(cap);
+  let bMinYArr = new Float32Array(cap);
+  let bMinZArr = new Float32Array(cap);
+  let bMaxXArr = new Float32Array(cap);
+  let bMaxYArr = new Float32Array(cap);
+  let bMaxZArr = new Float32Array(cap);
+  let leftOrStartArr = new Int32Array(cap);
+  let rightOrCountArr = new Int32Array(cap);
+  let nodeCount = 0;
 
-  const makeNodeBounds = (start: number, end: number): BvhNode => {
+  const ensureCap = (needed: number): void => {
+    if (needed <= cap) return;
+    const nextCap = Math.max(needed, cap * 2);
+    const growF = (src: Float32Array) => {
+      const dst = new Float32Array(nextCap);
+      dst.set(src);
+      return dst;
+    };
+    const growI = (src: Int32Array) => {
+      const dst = new Int32Array(nextCap);
+      dst.set(src);
+      return dst;
+    };
+    bMinXArr = growF(bMinXArr);
+    bMinYArr = growF(bMinYArr);
+    bMinZArr = growF(bMinZArr);
+    bMaxXArr = growF(bMaxXArr);
+    bMaxYArr = growF(bMaxYArr);
+    bMaxZArr = growF(bMaxZArr);
+    leftOrStartArr = growI(leftOrStartArr);
+    rightOrCountArr = growI(rightOrCountArr);
+    cap = nextCap;
+  };
+
+  const allocNodeBounds = (start: number, end: number): number => {
+    const nIdx = nodeCount++;
+    ensureCap(nodeCount);
     let bMinX = Infinity;
     let bMinY = Infinity;
     let bMinZ = Infinity;
@@ -244,32 +309,48 @@ function buildFlatBvh(
     let bMaxZ = -Infinity;
     for (let k = start; k < end; k++) {
       const idx = indices[k];
-      if (minX[idx] < bMinX) bMinX = minX[idx];
-      if (minY[idx] < bMinY) bMinY = minY[idx];
-      if (minZ[idx] < bMinZ) bMinZ = minZ[idx];
-      if (maxX[idx] > bMaxX) bMaxX = maxX[idx];
-      if (maxY[idx] > bMaxY) bMaxY = maxY[idx];
-      if (maxZ[idx] > bMaxZ) bMaxZ = maxZ[idx];
+      const x0 = minX[idx];
+      const y0 = minY[idx];
+      const z0 = minZ[idx];
+      const x1 = maxX[idx];
+      const y1 = maxY[idx];
+      const z1 = maxZ[idx];
+      if (x0 < bMinX) bMinX = x0;
+      if (y0 < bMinY) bMinY = y0;
+      if (z0 < bMinZ) bMinZ = z0;
+      if (x1 > bMaxX) bMaxX = x1;
+      if (y1 > bMaxY) bMaxY = y1;
+      if (z1 > bMaxZ) bMaxZ = z1;
     }
-    return {
-      minX: bMinX,
-      minY: bMinY,
-      minZ: bMinZ,
-      maxX: bMaxX,
-      maxY: bMaxY,
-      maxZ: bMaxZ,
-      leftOrStart: start,
-      rightOrCount: -(end - start),
-    };
+    bMinXArr[nIdx] = bMinX;
+    bMinYArr[nIdx] = bMinY;
+    bMinZArr[nIdx] = bMinZ;
+    bMaxXArr[nIdx] = bMaxX;
+    bMaxYArr[nIdx] = bMaxY;
+    bMaxZArr[nIdx] = bMaxZ;
+    leftOrStartArr[nIdx] = start;
+    rightOrCountArr[nIdx] = -(end - start);
+    return nIdx;
   };
 
-  nodes.push(makeNodeBounds(0, count));
-  stack.push({ nodeIdx: 0, start: 0, end: count, depth: 0 });
+  // Flat job stack: 4 ints per entry (nodeIdx, start, end, depth)
+  const stack = new Int32Array((MAX_BVH_DEPTH + 4) * 8);
+  let sp = 0;
 
-  while (stack.length > 0) {
-    const job = stack.pop()!;
-    const primCount = job.end - job.start;
-    if (primCount <= LEAF_MAX_PRIMS || job.depth >= MAX_BVH_DEPTH) continue;
+  allocNodeBounds(0, count);
+  stack[sp++] = 0;
+  stack[sp++] = 0;
+  stack[sp++] = count;
+  stack[sp++] = 0;
+
+  while (sp > 0) {
+    const depth = stack[--sp];
+    const end = stack[--sp];
+    const start = stack[--sp];
+    const nodeIdx = stack[--sp];
+
+    const primCount = end - start;
+    if (primCount <= LEAF_MAX_PRIMS || depth >= MAX_BVH_DEPTH) continue;
 
     // Centroid bounds to choose split axis
     let cMinX = Infinity;
@@ -278,11 +359,12 @@ function buildFlatBvh(
     let cMaxX = -Infinity;
     let cMaxY = -Infinity;
     let cMaxZ = -Infinity;
-    for (let k = job.start; k < job.end; k++) {
+    for (let k = start; k < end; k++) {
       const idx = indices[k];
       const cx = centX[idx];
       const cy = centY[idx];
       const cz = centZ[idx];
+      if (!Number.isFinite(cx) || !Number.isFinite(cy) || !Number.isFinite(cz)) continue;
       if (cx < cMinX) cMinX = cx;
       if (cy < cMinY) cMinY = cy;
       if (cz < cMinZ) cMinZ = cz;
@@ -294,56 +376,82 @@ function buildFlatBvh(
     const spanX = cMaxX - cMinX;
     const spanY = cMaxY - cMinY;
     const spanZ = cMaxZ - cMinZ;
-    let axis = 0;
     let centArr = centX;
     let midVal = (cMinX + cMaxX) * 0.5;
+    let activeSpan = spanX;
     if (spanY >= spanX && spanY >= spanZ) {
-      axis = 1;
       centArr = centY;
       midVal = (cMinY + cMaxY) * 0.5;
+      activeSpan = spanY;
     } else if (spanZ >= spanX && spanZ >= spanY) {
-      axis = 2;
       centArr = centZ;
       midVal = (cMinZ + cMaxZ) * 0.5;
+      activeSpan = spanZ;
     }
 
-    if ((axis === 0 ? spanX : axis === 1 ? spanY : spanZ) < 1e-5) {
+    if (!Number.isFinite(activeSpan) || !Number.isFinite(midVal) || activeSpan < 1e-5) {
       continue;
     }
 
-    // Partition in place around centroid midpoint
-    let left = job.start;
-    let right = job.end - 1;
+    // Partition in place around centroid midpoint with non-finite guard
+    let left = start;
+    let right = end - 1;
     while (left <= right) {
-      while (left <= right && centArr[indices[left]] < midVal) left++;
-      while (left <= right && centArr[indices[right]] >= midVal) right--;
+      while (left <= right) {
+        const cv = centArr[indices[left]];
+        if (!Number.isFinite(cv) || cv < midVal) left++;
+        else break;
+      }
+      while (left <= right) {
+        const cv = centArr[indices[right]];
+        if (Number.isFinite(cv) && cv >= midVal) right--;
+        else break;
+      }
       if (left < right) {
         const tmp = indices[left];
         indices[left] = indices[right];
         indices[right] = tmp;
         left++;
         right--;
+      } else {
+        break;
       }
     }
 
     let split = left;
-    if (split === job.start || split === job.end) {
-      split = (job.start + job.end) >> 1;
+    if (split <= start || split >= end) {
+      split = (start + end) >> 1;
     }
 
-    const leftIdx = nodes.length;
-    nodes.push(makeNodeBounds(job.start, split));
-    const rightIdx = nodes.length;
-    nodes.push(makeNodeBounds(split, job.end));
+    const leftIdx = allocNodeBounds(start, split);
+    const rightIdx = allocNodeBounds(split, end);
 
-    nodes[job.nodeIdx].leftOrStart = leftIdx;
-    nodes[job.nodeIdx].rightOrCount = rightIdx;
+    leftOrStartArr[nodeIdx] = leftIdx;
+    rightOrCountArr[nodeIdx] = rightIdx;
 
-    stack.push({ nodeIdx: rightIdx, start: split, end: job.end, depth: job.depth + 1 });
-    stack.push({ nodeIdx: leftIdx, start: job.start, end: split, depth: job.depth + 1 });
+    stack[sp++] = rightIdx;
+    stack[sp++] = split;
+    stack[sp++] = end;
+    stack[sp++] = depth + 1;
+
+    stack[sp++] = leftIdx;
+    stack[sp++] = start;
+    stack[sp++] = split;
+    stack[sp++] = depth + 1;
   }
 
-  return { nodes, indices };
+  return {
+    nodeCount,
+    minX: bMinXArr,
+    minY: bMinYArr,
+    minZ: bMinZArr,
+    maxX: bMaxXArr,
+    maxY: bMaxYArr,
+    maxZ: bMaxZArr,
+    leftOrStart: leftOrStartArr,
+    rightOrCount: rightOrCountArr,
+    indices,
+  };
 }
 
 // Pre-allocated scratch buffers for zero-allocation frame queries
@@ -593,7 +701,7 @@ function populateMissingUvsAndUv1(geo: THREE.BufferGeometry): boolean {
   }
   const uv1 = geo.getAttribute('uv1');
   if (!uv1 || uv1.count !== pos.count) {
-    geo.setAttribute('uv1', uv.clone());
+    geo.setAttribute('uv1', uv);
     return true;
   }
   return false;
@@ -611,58 +719,87 @@ function sanitizeBufferGeometry(geo: THREE.BufferGeometry): {
   }
 
   let repaired = false;
+  let geomModified = false;
   let strippedDegenerate = 0;
   let recomputedNormals = false;
 
+  const posArr =
+    (pos as THREE.BufferAttribute).isBufferAttribute &&
+    !(pos as unknown as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute &&
+    pos.itemSize === 3
+      ? pos.array
+      : null;
+
   // 1. Repair any non-finite vertex positions in place before checking triangles
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
-    const y = pos.getY(i);
-    const z = pos.getZ(i);
-    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) {
-      pos.setXYZ(i, Number.isFinite(x) ? x : 0, Number.isFinite(y) ? y : 0, Number.isFinite(z) ? z : 0);
-      repaired = true;
+  if (posArr) {
+    for (let i = 0, len = pos.count * 3; i < len; i += 3) {
+      const x = posArr[i];
+      const y = posArr[i + 1];
+      const z = posArr[i + 2];
+      if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) {
+        posArr[i] = Number.isFinite(x) ? x : 0;
+        posArr[i + 1] = Number.isFinite(y) ? y : 0;
+        posArr[i + 2] = Number.isFinite(z) ? z : 0;
+        repaired = true;
+      }
+    }
+  } else {
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const y = pos.getY(i);
+      const z = pos.getZ(i);
+      if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) {
+        pos.setXYZ(i, Number.isFinite(x) ? x : 0, Number.isFinite(y) ? y : 0, Number.isFinite(z) ? z : 0);
+        repaired = true;
+      }
     }
   }
-  if (repaired) pos.needsUpdate = true;
+  if (repaired) {
+    pos.needsUpdate = true;
+    geomModified = true;
+  }
 
   // 2. Strip zero-area degenerate triangles
   const index = geo.getIndex();
+  const idxArr =
+    index && !(index as unknown as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute
+      ? index.array
+      : null;
   if (index) {
     const triCount = Math.floor(index.count / 3);
     let hasDegenerate = false;
-    for (let t = 0; t < triCount; t++) {
-      const i0 = index.getX(t * 3);
-      const i1 = index.getX(t * 3 + 1);
-      const i2 = index.getX(t * 3 + 2);
-      if (i0 === i1 || i1 === i2 || i0 === i2) {
-        hasDegenerate = true;
-        break;
+    if (posArr && idxArr) {
+      for (let t = 0; t < triCount; t++) {
+        const b = t * 3;
+        const i0 = idxArr[b];
+        const i1 = idxArr[b + 1];
+        const i2 = idxArr[b + 2];
+        if (i0 === i1 || i1 === i2 || i0 === i2) {
+          hasDegenerate = true;
+          break;
+        }
+        const o0 = i0 * 3;
+        const o1 = i1 * 3;
+        const o2 = i2 * 3;
+        const x0 = posArr[o0], y0 = posArr[o0 + 1], z0 = posArr[o0 + 2];
+        const abx = posArr[o1] - x0, aby = posArr[o1 + 1] - y0, abz = posArr[o1 + 2] - z0;
+        const acx = posArr[o2] - x0, acy = posArr[o2 + 1] - y0, acz = posArr[o2 + 2] - z0;
+        const cx = aby * acz - abz * acy;
+        const cy = abz * acx - abx * acz;
+        const cz = abx * acy - aby * acx;
+        if (cx * cx + cy * cy + cz * cz < 1e-12) {
+          hasDegenerate = true;
+          break;
+        }
       }
-      const abx = pos.getX(i1) - pos.getX(i0);
-      const aby = pos.getY(i1) - pos.getY(i0);
-      const abz = pos.getZ(i1) - pos.getZ(i0);
-      const acx = pos.getX(i2) - pos.getX(i0);
-      const acy = pos.getY(i2) - pos.getY(i0);
-      const acz = pos.getZ(i2) - pos.getZ(i0);
-      const cx = aby * acz - abz * acy;
-      const cy = abz * acx - abx * acz;
-      const cz = abx * acy - aby * acx;
-      if (cx * cx + cy * cy + cz * cz < 1e-12) {
-        hasDegenerate = true;
-        break;
-      }
-    }
-
-    if (hasDegenerate) {
-      const validIndices: number[] = [];
+    } else {
       for (let t = 0; t < triCount; t++) {
         const i0 = index.getX(t * 3);
         const i1 = index.getX(t * 3 + 1);
         const i2 = index.getX(t * 3 + 2);
         if (i0 === i1 || i1 === i2 || i0 === i2) {
-          strippedDegenerate++;
-          continue;
+          hasDegenerate = true;
+          break;
         }
         const abx = pos.getX(i1) - pos.getX(i0);
         const aby = pos.getY(i1) - pos.getY(i0);
@@ -670,6 +807,32 @@ function sanitizeBufferGeometry(geo: THREE.BufferGeometry): {
         const acx = pos.getX(i2) - pos.getX(i0);
         const acy = pos.getY(i2) - pos.getY(i0);
         const acz = pos.getZ(i2) - pos.getZ(i0);
+        const cx = aby * acz - abz * acy;
+        const cy = abz * acx - abx * acz;
+        const cz = abx * acy - aby * acx;
+        if (cx * cx + cy * cy + cz * cz < 1e-12) {
+          hasDegenerate = true;
+          break;
+        }
+      }
+    }
+
+    if (hasDegenerate) {
+      const validIndices: number[] = [];
+      for (let t = 0; t < triCount; t++) {
+        const i0 = idxArr ? idxArr[t * 3] : index.getX(t * 3);
+        const i1 = idxArr ? idxArr[t * 3 + 1] : index.getX(t * 3 + 1);
+        const i2 = idxArr ? idxArr[t * 3 + 2] : index.getX(t * 3 + 2);
+        if (i0 === i1 || i1 === i2 || i0 === i2) {
+          strippedDegenerate++;
+          continue;
+        }
+        const abx = posArr ? posArr[i1 * 3] - posArr[i0 * 3] : pos.getX(i1) - pos.getX(i0);
+        const aby = posArr ? posArr[i1 * 3 + 1] - posArr[i0 * 3 + 1] : pos.getY(i1) - pos.getY(i0);
+        const abz = posArr ? posArr[i1 * 3 + 2] - posArr[i0 * 3 + 2] : pos.getZ(i1) - pos.getZ(i0);
+        const acx = posArr ? posArr[i2 * 3] - posArr[i0 * 3] : pos.getX(i2) - pos.getX(i0);
+        const acy = posArr ? posArr[i2 * 3 + 1] - posArr[i0 * 3 + 1] : pos.getY(i2) - pos.getY(i0);
+        const acz = posArr ? posArr[i2 * 3 + 2] - posArr[i0 * 3 + 2] : pos.getZ(i2) - pos.getZ(i0);
         const cx = aby * acz - abz * acy;
         const cy = abz * acx - abx * acz;
         const cz = abx * acy - aby * acx;
@@ -682,50 +845,137 @@ function sanitizeBufferGeometry(geo: THREE.BufferGeometry): {
       if (strippedDegenerate > 0 && validIndices.length >= 3) {
         geo.setIndex(validIndices);
         repaired = true;
+        geomModified = true;
       }
     }
   } else {
     const triCount = Math.floor(pos.count / 3);
-    const keepTri: number[] = [];
-    for (let t = 0; t < triCount; t++) {
-      const i0 = t * 3;
-      const i1 = t * 3 + 1;
-      const i2 = t * 3 + 2;
-      const abx = pos.getX(i1) - pos.getX(i0);
-      const aby = pos.getY(i1) - pos.getY(i0);
-      const abz = pos.getZ(i1) - pos.getZ(i0);
-      const acx = pos.getX(i2) - pos.getX(i0);
-      const acy = pos.getY(i2) - pos.getY(i0);
-      const acz = pos.getZ(i2) - pos.getZ(i0);
-      const cx = aby * acz - abz * acy;
-      const cy = abz * acx - abx * acz;
-      const cz = abx * acy - aby * acx;
-      if (cx * cx + cy * cy + cz * cz < 1e-12) {
-        strippedDegenerate++;
-      } else {
-        keepTri.push(t);
+    let hasDegenerate = false;
+    if (posArr) {
+      for (let t = 0; t < triCount; t++) {
+        const o0 = t * 9;
+        const o1 = o0 + 3;
+        const o2 = o0 + 6;
+        const x0 = posArr[o0], y0 = posArr[o0 + 1], z0 = posArr[o0 + 2];
+        const abx = posArr[o1] - x0, aby = posArr[o1 + 1] - y0, abz = posArr[o1 + 2] - z0;
+        const acx = posArr[o2] - x0, acy = posArr[o2 + 1] - y0, acz = posArr[o2 + 2] - z0;
+        const cx = aby * acz - abz * acy;
+        const cy = abz * acx - abx * acz;
+        const cz = abx * acy - aby * acx;
+        if (cx * cx + cy * cy + cz * cz < 1e-12) {
+          hasDegenerate = true;
+          break;
+        }
+      }
+    } else {
+      for (let t = 0; t < triCount; t++) {
+        const i0 = t * 3;
+        const i1 = t * 3 + 1;
+        const i2 = t * 3 + 2;
+        const abx = pos.getX(i1) - pos.getX(i0);
+        const aby = pos.getY(i1) - pos.getY(i0);
+        const abz = pos.getZ(i1) - pos.getZ(i0);
+        const acx = pos.getX(i2) - pos.getX(i0);
+        const acy = pos.getY(i2) - pos.getY(i0);
+        const acz = pos.getZ(i2) - pos.getZ(i0);
+        const cx = aby * acz - abz * acy;
+        const cy = abz * acx - abx * acz;
+        const cz = abx * acy - aby * acx;
+        if (cx * cx + cy * cy + cz * cz < 1e-12) {
+          hasDegenerate = true;
+          break;
+        }
       }
     }
-    if (strippedDegenerate > 0 && keepTri.length > 0) {
-      const nextCount = keepTri.length * 3;
-      for (const attrName of Object.keys(geo.attributes)) {
-        const attr = geo.getAttribute(attrName);
-        if (!attr || !('itemSize' in attr)) continue;
-        const itemSize = attr.itemSize;
-        const nextArr = new Float32Array(nextCount * itemSize);
-        let writeIdx = 0;
-        for (let k = 0; k < keepTri.length; k++) {
-          const base = keepTri[k] * 3;
-          for (let v = 0; v < 3; v++) {
-            const srcV = base + v;
-            for (let c = 0; c < itemSize; c++) {
-              nextArr[writeIdx++] = attr.array[srcV * itemSize + c];
-            }
+    if (hasDegenerate) {
+      const keepTri = new Uint32Array(triCount);
+      let keepCount = 0;
+      if (posArr) {
+        for (let t = 0; t < triCount; t++) {
+          const o0 = t * 9;
+          const o1 = o0 + 3;
+          const o2 = o0 + 6;
+          const x0 = posArr[o0], y0 = posArr[o0 + 1], z0 = posArr[o0 + 2];
+          const abx = posArr[o1] - x0, aby = posArr[o1 + 1] - y0, abz = posArr[o1 + 2] - z0;
+          const acx = posArr[o2] - x0, acy = posArr[o2 + 1] - y0, acz = posArr[o2 + 2] - z0;
+          const cx = aby * acz - abz * acy;
+          const cy = abz * acx - abx * acz;
+          const cz = abx * acy - aby * acx;
+          if (cx * cx + cy * cy + cz * cz < 1e-12) {
+            strippedDegenerate++;
+          } else {
+            keepTri[keepCount++] = t;
           }
         }
-        geo.setAttribute(attrName, new THREE.BufferAttribute(nextArr, itemSize));
+      } else {
+        for (let t = 0; t < triCount; t++) {
+          const i0 = t * 3;
+          const i1 = t * 3 + 1;
+          const i2 = t * 3 + 2;
+          const abx = pos.getX(i1) - pos.getX(i0);
+          const aby = pos.getY(i1) - pos.getY(i0);
+          const abz = pos.getZ(i1) - pos.getZ(i0);
+          const acx = pos.getX(i2) - pos.getX(i0);
+          const acy = pos.getY(i2) - pos.getY(i0);
+          const acz = pos.getZ(i2) - pos.getZ(i0);
+          const cx = aby * acz - abz * acy;
+          const cy = abz * acx - abx * acz;
+          const cz = abx * acy - aby * acx;
+          if (cx * cx + cy * cy + cz * cz < 1e-12) {
+            strippedDegenerate++;
+          } else {
+            keepTri[keepCount++] = t;
+          }
+        }
       }
-      repaired = true;
+      if (strippedDegenerate > 0 && keepCount > 0) {
+        const nextCount = keepCount * 3;
+        for (const attrName of Object.keys(geo.attributes)) {
+          const attr = geo.getAttribute(attrName);
+          if (!attr || !('itemSize' in attr)) continue;
+          const itemSize = attr.itemSize;
+          const stride = itemSize * 3;
+          const srcArr = attr.array;
+          const nextArr = new Float32Array(nextCount * itemSize);
+          if (stride === 9) {
+            for (let k = 0; k < keepCount; k++) {
+              const s = keepTri[k] * 9;
+              const d = k * 9;
+              nextArr[d] = srcArr[s];
+              nextArr[d + 1] = srcArr[s + 1];
+              nextArr[d + 2] = srcArr[s + 2];
+              nextArr[d + 3] = srcArr[s + 3];
+              nextArr[d + 4] = srcArr[s + 4];
+              nextArr[d + 5] = srcArr[s + 5];
+              nextArr[d + 6] = srcArr[s + 6];
+              nextArr[d + 7] = srcArr[s + 7];
+              nextArr[d + 8] = srcArr[s + 8];
+            }
+          } else if (stride === 6) {
+            for (let k = 0; k < keepCount; k++) {
+              const s = keepTri[k] * 6;
+              const d = k * 6;
+              nextArr[d] = srcArr[s];
+              nextArr[d + 1] = srcArr[s + 1];
+              nextArr[d + 2] = srcArr[s + 2];
+              nextArr[d + 3] = srcArr[s + 3];
+              nextArr[d + 4] = srcArr[s + 4];
+              nextArr[d + 5] = srcArr[s + 5];
+            }
+          } else {
+            let writeIdx = 0;
+            for (let k = 0; k < keepCount; k++) {
+              const srcStart = keepTri[k] * stride;
+              for (let c = 0; c < stride; c++) {
+                nextArr[writeIdx++] = srcArr[srcStart + c];
+              }
+            }
+          }
+          geo.setAttribute(attrName, new THREE.BufferAttribute(nextArr, itemSize));
+        }
+        repaired = true;
+        geomModified = true;
+      }
     }
   }
 
@@ -748,14 +998,15 @@ function sanitizeBufferGeometry(geo: THREE.BufferGeometry): {
     geo.computeVertexNormals();
     recomputedNormals = true;
     repaired = true;
+    geomModified = true;
   }
 
   // 4. Populate missing uv & uv1 so Three.js aoMap (channel 1) renders properly
   const addedUv1 = populateMissingUvsAndUv1(geo);
   if (addedUv1) repaired = true;
 
-  if (!geo.boundingBox || repaired) geo.computeBoundingBox();
-  if (!geo.boundingSphere || repaired) geo.computeBoundingSphere();
+  if (!geo.boundingBox || geomModified) geo.computeBoundingBox();
+  if (!geo.boundingSphere || geomModified) geo.computeBoundingSphere();
 
   return { repaired, strippedDegenerate, recomputedNormals, addedUv1 };
 }
@@ -798,21 +1049,30 @@ export function sanitizeSceneGeometry(
   let recomputedNormals = 0;
   let addedUv1Count = 0;
 
-  scene.traverse((obj) => {
-    if (!obj.visible && !obj.userData?.forceCollidable) return;
-    if (obj.layers.mask !== 1) return;
-    if ((obj as THREE.Points).isPoints || (obj as THREE.Line).isLine || (obj as THREE.Sprite).isSprite) {
-      return;
+  const visitStack: THREE.Object3D[] = [scene];
+  while (visitStack.length > 0) {
+    const obj = visitStack.pop()!;
+    if (excludeRoots.has(obj)) continue;
+    if (obj.userData?.nonCollidable) continue;
+    if (excludeSnapCategories && obj.userData?.snapCategory) continue;
+
+    for (let ci = obj.children.length - 1; ci >= 0; ci--) {
+      visitStack.push(obj.children[ci]);
     }
-    if (isObjectExcluded(obj, excludeRoots, excludeSnapCategories)) return;
+
+    if (!obj.visible && !obj.userData?.forceCollidable) continue;
+    if (obj.layers.mask !== 1) continue;
+    if ((obj as THREE.Points).isPoints || (obj as THREE.Line).isLine || (obj as THREE.Sprite).isSprite) {
+      continue;
+    }
 
     const mesh = obj as THREE.Mesh;
     const isInst = Boolean((obj as THREE.InstancedMesh).isInstancedMesh);
-    if (!mesh.isMesh && !isInst) return;
-    if (!mesh.geometry) return;
+    if (!mesh.isMesh && !isInst) continue;
+    if (!mesh.geometry) continue;
 
     const isReported = matchesReportedTarget(mesh, targetNames, targetObjects);
-    if (!isReported && !mesh.userData?.forceCollidable && !isMaterialCollidable(mesh.material)) return;
+    if (!isReported && !mesh.userData?.forceCollidable && !isMaterialCollidable(mesh.material)) continue;
 
     scannedMeshes++;
 
@@ -825,12 +1085,12 @@ export function sanitizeSceneGeometry(
       if (res.addedUv1) addedUv1Count++;
     }
 
-    if (isInst) return;
-    if (mesh.userData?.terrainGrid) return;
+    if (isInst) continue;
+    if (mesh.userData?.terrainGrid) continue;
 
     const geo = mesh.geometry;
     if (!geo.boundingBox) geo.computeBoundingBox();
-    if (!geo.boundingBox || geo.boundingBox.isEmpty()) return;
+    if (!geo.boundingBox || geo.boundingBox.isEmpty()) continue;
 
     _sanitizeLocalBox.copy(geo.boundingBox);
     _sanitizeWorldBox.copy(_sanitizeLocalBox).applyMatrix4(mesh.matrixWorld);
@@ -853,6 +1113,10 @@ export function sanitizeSceneGeometry(
     // and never boxify unforced PlaneGeometry decals/flags/surfaces.
     const isMergedBatch = Boolean(mesh.userData?.isMergedBatch);
     const isPlaneGeo = geo instanceof THREE.PlaneGeometry;
+    const forceBarrierBox = Boolean(mesh.userData?.forceBarrierBox);
+    const preserveExactBounds = Boolean(mesh.userData?.preserveExactBounds || forceBarrierBox);
+    const collisionRole =
+      typeof mesh.userData?.collisionRole === 'string' ? mesh.userData.collisionRole : undefined;
     const minHoriz = Math.min(dx, dz);
     const maxHoriz = Math.max(dx, dz);
     const isThinWall =
@@ -871,7 +1135,7 @@ export function sanitizeSceneGeometry(
       isPlaneGeo &&
       dy >= 0.35;
 
-    if (isReported || isThinWall || isNegativeDet || isSingleSidedPlane) {
+    if (isReported || isThinWall || isNegativeDet || isSingleSidedPlane || forceBarrierBox) {
       let bMinX = minX;
       let bMaxX = maxX;
       let bMinZ = minZ;
@@ -879,7 +1143,7 @@ export function sanitizeSceneGeometry(
       let bMinY = minY;
       const bMaxY = maxY;
 
-      if (dy < minFloorThickness && !(isReported && dy >= 0.35)) {
+      if (dy < minFloorThickness && !(isReported && dy >= 0.35) && !preserveExactBounds) {
         bMinY = Math.min(minY, maxY - minFloorThickness);
         sanitizedBarrierBoxes.push({
           minX: bMinX,
@@ -890,20 +1154,23 @@ export function sanitizeSceneGeometry(
           maxZ: bMaxZ,
           isFloor: true,
           name: mesh.name || undefined,
+          collisionRole,
         });
       } else {
-        if (dx < minWallThickness) {
-          const padX = (minWallThickness - dx) * 0.5;
-          bMinX -= padX;
-          bMaxX += padX;
-        }
-        if (dz < minWallThickness) {
-          const padZ = (minWallThickness - dz) * 0.5;
-          bMinZ -= padZ;
-          bMaxZ += padZ;
-        }
-        if (dy < minFloorThickness) {
-          bMinY = Math.min(minY, maxY - minFloorThickness);
+        if (!preserveExactBounds) {
+          if (dx < minWallThickness) {
+            const padX = (minWallThickness - dx) * 0.5;
+            bMinX -= padX;
+            bMaxX += padX;
+          }
+          if (dz < minWallThickness) {
+            const padZ = (minWallThickness - dz) * 0.5;
+            bMinZ -= padZ;
+            bMaxZ += padZ;
+          }
+          if (dy < minFloorThickness) {
+            bMinY = Math.min(minY, maxY - minFloorThickness);
+          }
         }
         sanitizedBarrierBoxes.push({
           minX: bMinX,
@@ -914,12 +1181,13 @@ export function sanitizeSceneGeometry(
           maxZ: bMaxZ,
           isFloor: false,
           name: mesh.name || undefined,
+          collisionRole,
         });
       }
 
       mesh.userData.sanitizedBarrier = true;
     }
-  });
+  }
 
   return {
     scannedMeshes,
@@ -932,6 +1200,240 @@ export function sanitizeSceneGeometry(
   };
 }
 
+const _reconcileInvWorld = new THREE.Matrix4();
+const _reconcileTmpBox = new THREE.Box3();
+const _reconcileVec = new THREE.Vector3();
+
+function isShivaHandColliderMesh(obj: THREE.Object3D): obj is THREE.Mesh {
+  if (!(obj as THREE.Mesh).isMesh) return false;
+  if (obj.userData?.nonCollidable) return false;
+  const role = obj.userData?.collisionRole;
+  if (role === 'shiva-hand') return true;
+  return (
+    obj.name === 'ShivaLeftHand' ||
+    obj.name === 'ShivaLeftPalm' ||
+    obj.name === 'ShivaLeftThumb' ||
+    obj.name === 'ShivaLeftHandOuterCollider' ||
+    obj.name === 'ShivaLeftHandFrontCollider'
+  );
+}
+
+function isShivaTrishulColliderPart(obj: THREE.Object3D): boolean {
+  if (obj.userData?.nonCollidable) return false;
+  if (obj.name === 'ShivaTrishulStaff' || obj.name === 'ShivaTrishulDamaru' || obj.name === 'ShivaTrishulDamaruStrap' || obj.name === 'ShivaTrishulHead') {
+    return true;
+  }
+  if (obj.name.startsWith('ShivaTrishulRing_')) return true;
+  if (obj.userData?.collisionRole === 'shiva-trishul' && (obj as THREE.Mesh).isMesh) return true;
+  return false;
+}
+
+function clampMeshLocalBoxOutsideWorldClearance(
+  mesh: THREE.Mesh,
+  targetWorldBox: THREE.Box3,
+  obstacleBox: THREE.Box3,
+  minGap: number,
+): boolean {
+  if (!targetWorldBox.intersectsBox(obstacleBox)) return false;
+
+  // Determine minimal outward push axis (respecting anatomical hand side when named)
+  const penNegZ = targetWorldBox.max.z - (obstacleBox.min.z - minGap);
+  const penPosZ = (obstacleBox.max.z + minGap) - targetWorldBox.min.z;
+  const penNegX = targetWorldBox.max.x - (obstacleBox.min.x - minGap);
+  const penPosX = (obstacleBox.max.x + minGap) - targetWorldBox.min.x;
+
+  type PushAxis = 'negZ' | 'posZ' | 'negX' | 'posX';
+  let axis: PushAxis = 'negZ';
+  if (mesh.name === 'ShivaLeftPalm' || mesh.name === 'ShivaLeftHand') {
+    axis = 'negZ';
+  } else if (mesh.name === 'ShivaLeftThumb') {
+    axis = 'negX';
+  } else if (mesh.name === 'ShivaLeftHandOuterCollider') {
+    axis = 'posX';
+  } else if (mesh.name === 'ShivaLeftHandFrontCollider') {
+    axis = 'posZ';
+  } else {
+    const candidates: Array<{ a: PushAxis; d: number }> = [
+      { a: 'negZ', d: penNegZ },
+      { a: 'posZ', d: penPosZ },
+      { a: 'negX', d: penNegX },
+      { a: 'posX', d: penPosX },
+    ];
+    candidates.sort((c1, c2) => c1.d - c2.d);
+    axis = candidates[0].a;
+  }
+
+  if (axis === 'negZ') {
+    targetWorldBox.max.z = Math.min(targetWorldBox.max.z, obstacleBox.min.z - minGap);
+    if (targetWorldBox.min.z >= targetWorldBox.max.z) {
+      targetWorldBox.min.z = targetWorldBox.max.z - 0.04;
+    }
+  } else if (axis === 'posZ') {
+    targetWorldBox.min.z = Math.max(targetWorldBox.min.z, obstacleBox.max.z + minGap);
+    if (targetWorldBox.max.z <= targetWorldBox.min.z) {
+      targetWorldBox.max.z = targetWorldBox.min.z + 0.04;
+    }
+  } else if (axis === 'negX') {
+    targetWorldBox.max.x = Math.min(targetWorldBox.max.x, obstacleBox.min.x - minGap);
+    if (targetWorldBox.min.x >= targetWorldBox.max.x) {
+      targetWorldBox.min.x = targetWorldBox.max.x - 0.04;
+    }
+  } else {
+    targetWorldBox.min.x = Math.max(targetWorldBox.min.x, obstacleBox.max.x + minGap);
+    if (targetWorldBox.max.x <= targetWorldBox.min.x) {
+      targetWorldBox.max.x = targetWorldBox.min.x + 0.04;
+    }
+  }
+
+  // Push clamped world bounds back into the mesh's local BufferGeometry vertices so its
+  // geometric bounding box and BVH triangles stay strictly non-overlapping.
+  mesh.updateMatrixWorld(true);
+  _reconcileInvWorld.copy(mesh.matrixWorld).invert();
+  const posAttr = mesh.geometry?.getAttribute('position') as THREE.BufferAttribute | undefined;
+  if (posAttr && posAttr.count > 0) {
+    let changed = false;
+    for (let i = 0; i < posAttr.count; i++) {
+      _reconcileVec.fromBufferAttribute(posAttr, i).applyMatrix4(mesh.matrixWorld);
+      const cx = THREE.MathUtils.clamp(_reconcileVec.x, targetWorldBox.min.x, targetWorldBox.max.x);
+      const cy = THREE.MathUtils.clamp(_reconcileVec.y, targetWorldBox.min.y, targetWorldBox.max.y);
+      const cz = THREE.MathUtils.clamp(_reconcileVec.z, targetWorldBox.min.z, targetWorldBox.max.z);
+      if (
+        Math.abs(cx - _reconcileVec.x) > 1e-6 ||
+        Math.abs(cy - _reconcileVec.y) > 1e-6 ||
+        Math.abs(cz - _reconcileVec.z) > 1e-6
+      ) {
+        _reconcileVec.set(cx, cy, cz).applyMatrix4(_reconcileInvWorld);
+        posAttr.setXYZ(i, _reconcileVec.x, _reconcileVec.y, _reconcileVec.z);
+        changed = true;
+      }
+    }
+    if (changed) {
+      posAttr.needsUpdate = true;
+      mesh.geometry.computeBoundingBox();
+      mesh.geometry.computeBoundingSphere();
+    }
+  }
+  return true;
+}
+
+/**
+ * Reconciles Shiva hand and Trishul collision bounding volumes in a scene so every hand
+ * collision box is distinct and strictly non-overlapping with every Trishul bounding volume,
+ * and updates `report.sanitizedBarrierBoxes` in sync.
+ */
+export function reconcileHandAndTrishulCollisionBounds(
+  scene: THREE.Object3D,
+  report?: GeometrySanitizeReport,
+  minGap = 0.005,
+): HandTrishulCollisionBoundsReport {
+  scene.updateMatrixWorld(true);
+
+  const handMeshes: THREE.Mesh[] = [];
+  const trishulObjects: THREE.Object3D[] = [];
+  const seenTrishul = new Set<THREE.Object3D>();
+
+  scene.traverse((obj) => {
+    if (isShivaHandColliderMesh(obj)) {
+      handMeshes.push(obj);
+      return;
+    }
+    if (isShivaTrishulColliderPart(obj)) {
+      let ancestorIncluded = false;
+      let p = obj.parent;
+      while (p) {
+        if (seenTrishul.has(p)) {
+          ancestorIncluded = true;
+          break;
+        }
+        p = p.parent;
+      }
+      if (!ancestorIncluded) {
+        seenTrishul.add(obj);
+        trishulObjects.push(obj);
+      }
+    }
+  });
+
+  const trishulBoxes: NamedCollisionBox[] = [];
+  for (const tObj of trishulObjects) {
+    _reconcileTmpBox.makeEmpty();
+    _reconcileTmpBox.setFromObject(tObj);
+    if (_reconcileTmpBox.isEmpty()) continue;
+    const box = _reconcileTmpBox.clone();
+    tObj.userData.collisionBox = box.clone();
+    trishulBoxes.push({ name: tObj.name || 'ShivaTrishulPart', box });
+  }
+
+  let adjustedCount = 0;
+  const handBoxes: NamedCollisionBox[] = [];
+  for (const hMesh of handMeshes) {
+    hMesh.geometry?.computeBoundingBox();
+    _reconcileTmpBox.setFromObject(hMesh);
+    if (_reconcileTmpBox.isEmpty()) continue;
+    const hBox = _reconcileTmpBox.clone();
+
+    for (const tEntry of trishulBoxes) {
+      if (hBox.intersectsBox(tEntry.box)) {
+        if (clampMeshLocalBoxOutsideWorldClearance(hMesh, hBox, tEntry.box, minGap)) {
+          adjustedCount++;
+        }
+      }
+    }
+
+    hMesh.userData.collisionBox = hBox.clone();
+    handBoxes.push({ name: hMesh.name || 'ShivaLeftHandPart', box: hBox });
+  }
+
+  if (report) {
+    // Replace or inject exact hand & trishul barrier boxes cleanly
+    const handNames = new Set(handBoxes.map((b) => b.name));
+    const trishulNames = new Set(trishulBoxes.map((b) => b.name));
+    report.sanitizedBarrierBoxes = report.sanitizedBarrierBoxes.filter(
+      (b) => !b.name || (!handNames.has(b.name) && !trishulNames.has(b.name)),
+    );
+    for (const hb of handBoxes) {
+      report.sanitizedBarrierBoxes.push({
+        minX: hb.box.min.x,
+        minY: hb.box.min.y,
+        minZ: hb.box.min.z,
+        maxX: hb.box.max.x,
+        maxY: hb.box.max.y,
+        maxZ: hb.box.max.z,
+        isFloor: false,
+        name: hb.name,
+        collisionRole: 'shiva-hand',
+      });
+    }
+    for (const tb of trishulBoxes) {
+      if (tb.name === 'ShivaTrishulStaff' || tb.name.startsWith('ShivaTrishul')) {
+        report.sanitizedBarrierBoxes.push({
+          minX: tb.box.min.x,
+          minY: tb.box.min.y,
+          minZ: tb.box.min.z,
+          maxX: tb.box.max.x,
+          maxY: tb.box.max.y,
+          maxZ: tb.box.max.z,
+          isFloor: false,
+          name: tb.name,
+          collisionRole: 'shiva-trishul',
+        });
+      }
+    }
+    report.sanitizedBarriers = report.sanitizedBarrierBoxes.length;
+  }
+
+  let overlaps = 0;
+  for (const hb of handBoxes) {
+    for (const tb of trishulBoxes) {
+      if (hb.box.intersectsBox(tb.box)) {
+        overlaps++;
+      }
+    }
+  }
+
+  return { handBoxes, trishulBoxes, adjustedCount, overlaps };
+}
+
 /**
  * Triangle-level + per-instance Static Bounding Volume Hierarchy (BVH) physics
  * and spatial-hashed Floor Navigation Mesh for WorldEngine.
@@ -939,23 +1441,15 @@ export function sanitizeSceneGeometry(
 export class StaticPhysicsWorld {
   private floorTris = createTriList(16384);
   private wallTris = createTriList(16384);
-  private floorBvh: { nodes: BvhNode[]; indices: Int32Array } = {
-    nodes: [],
-    indices: new Int32Array(0),
-  };
-  private wallBvh: { nodes: BvhNode[]; indices: Int32Array } = {
-    nodes: [],
-    indices: new Int32Array(0),
-  };
+  private floorBvh: FlatBvh = emptyFlatBvh();
+  private wallBvh: FlatBvh = emptyFlatBvh();
 
   private instancedColliders: InstancedCollider[] = [];
-  private instBvh: { nodes: BvhNode[]; indices: Int32Array } = {
-    nodes: [],
-    indices: new Int32Array(0),
-  };
+  private instBvh: FlatBvh = emptyFlatBvh();
 
   private navVertices: NavMeshVertex[] = [];
-  private navGrid = new Map<string, number[]>();
+  private navGrid = new Map<number, number[]>();
+  private navVoxelSeen = new Set<number>();
   private sanitizedBarriers: SanitizedBarrierBox[] = [];
 
   public setSanitizedBarriers(barriers: SanitizedBarrierBox[]): void {
@@ -1058,6 +1552,7 @@ export class StaticPhysicsWorld {
     this.instancedColliders = [];
     this.navVertices = [];
     this.navGrid.clear();
+    this.navVoxelSeen.clear();
 
     scene.updateMatrixWorld(true);
     this.extractSubtree(scene, excludeRoots, Boolean(options.excludeSnapCategories));
@@ -1069,11 +1564,18 @@ export class StaticPhysicsWorld {
     roots: THREE.Object3D[],
     excludeRoots: Set<THREE.Object3D> = new Set(),
   ): void {
+    const prevFloor = this.floorTris.count;
+    const prevWall = this.wallTris.count;
+    const prevInst = this.instancedColliders.length;
     for (const root of roots) {
       root.updateMatrixWorld(true);
       this.extractSubtree(root, excludeRoots, false);
     }
-    this.rebuildStructures();
+    this.rebuildStructures(
+      this.floorTris.count !== prevFloor,
+      this.wallTris.count !== prevWall,
+      this.instancedColliders.length !== prevInst,
+    );
   }
 
   private extractSubtree(
@@ -1081,23 +1583,32 @@ export class StaticPhysicsWorld {
     excludeRoots: Set<THREE.Object3D>,
     excludeSnapCategories: boolean,
   ): void {
-    root.traverse((obj) => {
-      if (!obj.visible && !obj.userData?.forceCollidable) return;
-      if (obj.layers.mask !== 1) return; // skip raycast hitMeshes (layers 1, 2)
-      if ((obj as THREE.Points).isPoints || (obj as THREE.Line).isLine || (obj as THREE.Sprite).isSprite) {
-        return;
+    const stack: THREE.Object3D[] = [root];
+    while (stack.length > 0) {
+      const obj = stack.pop()!;
+      if (excludeRoots.has(obj)) continue;
+      if (obj.userData?.nonCollidable) continue;
+      if (excludeSnapCategories && obj.userData?.snapCategory) continue;
+
+      for (let ci = obj.children.length - 1; ci >= 0; ci--) {
+        stack.push(obj.children[ci]);
       }
-      if (isObjectExcluded(obj, excludeRoots, excludeSnapCategories)) return;
+
+      if (!obj.visible && !obj.userData?.forceCollidable) continue;
+      if (obj.layers.mask !== 1) continue; // skip raycast hitMeshes (layers 1, 2)
+      if ((obj as THREE.Points).isPoints || (obj as THREE.Line).isLine || (obj as THREE.Sprite).isSprite) {
+        continue;
+      }
 
       if ((obj as THREE.InstancedMesh).isInstancedMesh) {
         this.extractInstancedMesh(obj as THREE.InstancedMesh);
-        return;
+        continue;
       }
 
       if ((obj as THREE.Mesh).isMesh) {
         this.extractMesh(obj as THREE.Mesh);
       }
-    });
+    }
   }
 
   private extractMesh(mesh: THREE.Mesh): void {
@@ -1111,6 +1622,7 @@ export class StaticPhysicsWorld {
       isTerrainGrid,
       skipNavMesh,
       skipNavSubdiv,
+      Boolean(mesh.userData?.forceCollidable),
     );
   }
 
@@ -1120,6 +1632,7 @@ export class StaticPhysicsWorld {
     isTerrainGrid: boolean,
     skipNavMesh: boolean,
     skipNavSubdiv: boolean,
+    forceCollidable = false,
   ): void {
     const pos = geometry.getAttribute('position');
     if (!pos || pos.count < 3) return;
@@ -1128,63 +1641,134 @@ export class StaticPhysicsWorld {
     const index = geometry.getIndex();
     const triCount = index ? Math.floor(index.count / 3) : Math.floor(pos.count / 3);
     if (triCount <= 0) return;
+    const minLenSq = !forceCollidable && triCount > 64 ? 1.5e-5 : 1e-10;
 
     const e = matWorld.elements;
     const m00 = e[0], m01 = e[4], m02 = e[8], m03 = e[12];
     const m10 = e[1], m11 = e[5], m12 = e[9], m13 = e[13];
     const m20 = e[2], m21 = e[6], m22 = e[10], m23 = e[14];
 
-    for (let t = 0; t < triCount; t++) {
-      const i0 = index ? index.getX(t * 3) : t * 3;
-      const i1 = index ? index.getX(t * 3 + 1) : t * 3 + 1;
-      const i2 = index ? index.getX(t * 3 + 2) : t * 3 + 2;
+    const posArr =
+      (pos as THREE.BufferAttribute).isBufferAttribute &&
+      !(pos as unknown as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute &&
+      pos.itemSize === 3
+        ? pos.array
+        : null;
+    const idxArr =
+      index && !(index as unknown as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute
+        ? index.array
+        : null;
 
-      const lx0 = pos.getX(i0), ly0 = pos.getY(i0), lz0 = pos.getZ(i0);
-      const lx1 = pos.getX(i1), ly1 = pos.getY(i1), lz1 = pos.getZ(i1);
-      const lx2 = pos.getX(i2), ly2 = pos.getY(i2), lz2 = pos.getZ(i2);
+    if (posArr) {
+      for (let t = 0; t < triCount; t++) {
+        const b = t * 3;
+        const i0 = idxArr ? idxArr[b] : index ? index.getX(b) : b;
+        const i1 = idxArr ? idxArr[b + 1] : index ? index.getX(b + 1) : b + 1;
+        const i2 = idxArr ? idxArr[b + 2] : index ? index.getX(b + 2) : b + 2;
 
-      const ax = m00 * lx0 + m01 * ly0 + m02 * lz0 + m03;
-      const ay = m10 * lx0 + m11 * ly0 + m12 * lz0 + m13;
-      const az = m20 * lx0 + m21 * ly0 + m22 * lz0 + m23;
+        const o0 = i0 * 3;
+        const o1 = i1 * 3;
+        const o2 = i2 * 3;
+        const lx0 = posArr[o0], ly0 = posArr[o0 + 1], lz0 = posArr[o0 + 2];
+        const lx1 = posArr[o1], ly1 = posArr[o1 + 1], lz1 = posArr[o1 + 2];
+        const lx2 = posArr[o2], ly2 = posArr[o2 + 1], lz2 = posArr[o2 + 2];
 
-      const bx = m00 * lx1 + m01 * ly1 + m02 * lz1 + m03;
-      const by = m10 * lx1 + m11 * ly1 + m12 * lz1 + m13;
-      const bz = m20 * lx1 + m21 * ly1 + m22 * lz1 + m23;
+        const ax = m00 * lx0 + m01 * ly0 + m02 * lz0 + m03;
+        const ay = m10 * lx0 + m11 * ly0 + m12 * lz0 + m13;
+        const az = m20 * lx0 + m21 * ly0 + m22 * lz0 + m23;
 
-      const cx = m00 * lx2 + m01 * ly2 + m02 * lz2 + m03;
-      const cy = m10 * lx2 + m11 * ly2 + m12 * lz2 + m13;
-      const cz = m20 * lx2 + m21 * ly2 + m22 * lz2 + m23;
+        const bx = m00 * lx1 + m01 * ly1 + m02 * lz1 + m03;
+        const by = m10 * lx1 + m11 * ly1 + m12 * lz1 + m13;
+        const bz = m20 * lx1 + m21 * ly1 + m22 * lz1 + m23;
 
-      const abx = bx - ax, aby = by - ay, abz = bz - az;
-      const acx = cx - ax, acy = cy - ay, acz = cz - az;
-      const nxRaw = (aby * acz - abz * acy) * detSign;
-      const nyRaw = (abz * acx - abx * acz) * detSign;
-      const nzRaw = (abx * acy - aby * acx) * detSign;
-      const lenSq = nxRaw * nxRaw + nyRaw * nyRaw + nzRaw * nzRaw;
-      if (lenSq < 1e-10) continue;
+        const cx = m00 * lx2 + m01 * ly2 + m02 * lz2 + m03;
+        const cy = m10 * lx2 + m11 * ly2 + m12 * lz2 + m13;
+        const cz = m20 * lx2 + m21 * ly2 + m22 * lz2 + m23;
 
-      const invLen = 1 / Math.sqrt(lenSq);
-      const nx = nxRaw * invLen;
-      const ny = nyRaw * invLen;
-      const nz = nzRaw * invLen;
+        const abx = bx - ax, aby = by - ay, abz = bz - az;
+        const acx = cx - ax, acy = cy - ay, acz = cz - az;
+        const nxRaw = (aby * acz - abz * acy) * detSign;
+        const nyRaw = (abz * acx - abx * acz) * detSign;
+        const nzRaw = (abx * acy - aby * acx) * detSign;
+        const lenSq = nxRaw * nxRaw + nyRaw * nyRaw + nzRaw * nzRaw;
+        if (!(lenSq > minLenSq)) continue;
 
-      if (ny >= 0.48) {
-        pushTri(this.floorTris, ax, ay, az, bx, by, bz, cx, cy, cz, ny);
-        if (!isTerrainGrid && !skipNavMesh) {
-          this.addNavMeshTriangleVertices(ax, ay, az, bx, by, bz, cx, cy, cz, nx, ny, nz, skipNavSubdiv);
+        const invLen = 1 / Math.sqrt(lenSq);
+        const nx = nxRaw * invLen;
+        const ny = nyRaw * invLen;
+        const nz = nzRaw * invLen;
+
+        if (ny >= 0.48) {
+          pushTri(this.floorTris, ax, ay, az, bx, by, bz, cx, cy, cz, ny);
+          if (!isTerrainGrid && !skipNavMesh) {
+            this.addNavMeshTriangleVertices(ax, ay, az, bx, by, bz, cx, cy, cz, nx, ny, nz, skipNavSubdiv);
+          }
+        }
+        if (Math.abs(ny) < 0.72) {
+          pushTri(this.wallTris, ax, ay, az, bx, by, bz, cx, cy, cz, ny);
         }
       }
-      if (Math.abs(ny) < 0.72) {
-        pushTri(this.wallTris, ax, ay, az, bx, by, bz, cx, cy, cz, ny);
+    } else {
+      for (let t = 0; t < triCount; t++) {
+        const i0 = index ? index.getX(t * 3) : t * 3;
+        const i1 = index ? index.getX(t * 3 + 1) : t * 3 + 1;
+        const i2 = index ? index.getX(t * 3 + 2) : t * 3 + 2;
+
+        const lx0 = pos.getX(i0), ly0 = pos.getY(i0), lz0 = pos.getZ(i0);
+        const lx1 = pos.getX(i1), ly1 = pos.getY(i1), lz1 = pos.getZ(i1);
+        const lx2 = pos.getX(i2), ly2 = pos.getY(i2), lz2 = pos.getZ(i2);
+
+        const ax = m00 * lx0 + m01 * ly0 + m02 * lz0 + m03;
+        const ay = m10 * lx0 + m11 * ly0 + m12 * lz0 + m13;
+        const az = m20 * lx0 + m21 * ly0 + m22 * lz0 + m23;
+
+        const bx = m00 * lx1 + m01 * ly1 + m02 * lz1 + m03;
+        const by = m10 * lx1 + m11 * ly1 + m12 * lz1 + m13;
+        const bz = m20 * lx1 + m21 * ly1 + m22 * lz1 + m23;
+
+        const cx = m00 * lx2 + m01 * ly2 + m02 * lz2 + m03;
+        const cy = m10 * lx2 + m11 * ly2 + m12 * lz2 + m13;
+        const cz = m20 * lx2 + m21 * ly2 + m22 * lz2 + m23;
+
+        const abx = bx - ax, aby = by - ay, abz = bz - az;
+        const acx = cx - ax, acy = cy - ay, acz = cz - az;
+        const nxRaw = (aby * acz - abz * acy) * detSign;
+        const nyRaw = (abz * acx - abx * acz) * detSign;
+        const nzRaw = (abx * acy - aby * acx) * detSign;
+        const lenSq = nxRaw * nxRaw + nyRaw * nyRaw + nzRaw * nzRaw;
+        if (!(lenSq > minLenSq)) continue;
+
+        const invLen = 1 / Math.sqrt(lenSq);
+        const nx = nxRaw * invLen;
+        const ny = nyRaw * invLen;
+        const nz = nzRaw * invLen;
+
+        if (ny >= 0.48) {
+          pushTri(this.floorTris, ax, ay, az, bx, by, bz, cx, cy, cz, ny);
+          if (!isTerrainGrid && !skipNavMesh) {
+            this.addNavMeshTriangleVertices(ax, ay, az, bx, by, bz, cx, cy, cz, nx, ny, nz, skipNavSubdiv);
+          }
+        }
+        if (Math.abs(ny) < 0.72) {
+          pushTri(this.wallTris, ax, ay, az, bx, by, bz, cx, cy, cz, ny);
+        }
       }
     }
 
     if (isTerrainGrid && !skipNavMesh) {
       const normAttr = geometry.getAttribute('normal');
+      const normArr =
+        normAttr &&
+        (normAttr as THREE.BufferAttribute).isBufferAttribute &&
+        !(normAttr as unknown as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute &&
+        normAttr.itemSize === 3
+          ? normAttr.array
+          : null;
       for (let vi = 0; vi < pos.count; vi++) {
-        const lx = pos.getX(vi);
-        const ly = pos.getY(vi);
-        const lz = pos.getZ(vi);
+        const vo = vi * 3;
+        const lx = posArr ? posArr[vo] : pos.getX(vi);
+        const ly = posArr ? posArr[vo + 1] : pos.getY(vi);
+        const lz = posArr ? posArr[vo + 2] : pos.getZ(vi);
         const wx = m00 * lx + m01 * ly + m02 * lz + m03;
         const wy = m10 * lx + m11 * ly + m12 * lz + m13;
         const wz = m20 * lx + m21 * ly + m22 * lz + m23;
@@ -1193,9 +1777,9 @@ export class StaticPhysicsWorld {
         let wny = 1;
         let wnz = 0;
         if (normAttr) {
-          const lnx = normAttr.getX(vi);
-          const lny = normAttr.getY(vi);
-          const lnz = normAttr.getZ(vi);
+          const lnx = normArr ? normArr[vo] : normAttr.getX(vi);
+          const lny = normArr ? normArr[vo + 1] : normAttr.getY(vi);
+          const lnz = normArr ? normArr[vo + 2] : normAttr.getZ(vi);
           const rx = m00 * lnx + m01 * lny + m02 * lnz;
           const ry = m10 * lnx + m11 * lny + m12 * lnz;
           const rz = m20 * lnx + m21 * lny + m22 * lnz;
@@ -1241,6 +1825,7 @@ export class StaticPhysicsWorld {
           false,
           skipNavMesh,
           true,
+          Boolean(inst.userData?.forceCollidable),
         );
         continue;
       }
@@ -1264,15 +1849,24 @@ export class StaticPhysicsWorld {
   }
 
   private pushNavVertex(x: number, y: number, z: number, nx: number, ny: number, nz: number): void {
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) return;
+    // Spatial voxel deduplication (0.40m XZ x 0.25m Y) using 50-bit safe integer key (zero string alloc)
+    const vx = Math.round(x * 2.5);
+    const vy = Math.round(y * 4.0);
+    const vz = Math.round(z * 2.5);
+    const voxelKey = ((vx + 65536) * 131072 + (vz + 65536)) * 65536 + (vy + 32768);
+    if (this.navVoxelSeen.has(voxelKey)) return;
+    this.navVoxelSeen.add(voxelKey);
+
     const idx = this.navVertices.length;
     this.navVertices.push({ x, y, z, nx, ny, nz });
     const gx = Math.floor(x / NAV_CELL_SIZE);
     const gz = Math.floor(z / NAV_CELL_SIZE);
-    const key = `${gx},${gz}`;
-    let bucket = this.navGrid.get(key);
+    const cellKey = (gx + 65536) * 131072 + (gz + 65536);
+    let bucket = this.navGrid.get(cellKey);
     if (!bucket) {
       bucket = [];
-      this.navGrid.set(key, bucket);
+      this.navGrid.set(cellKey, bucket);
     }
     bucket.push(idx);
   }
@@ -1331,59 +1925,69 @@ export class StaticPhysicsWorld {
     }
   }
 
-  private rebuildStructures(): void {
-    this.floorBvh = buildFlatBvh(
-      this.floorTris.count,
-      this.floorTris.minX,
-      this.floorTris.minY,
-      this.floorTris.minZ,
-      this.floorTris.maxX,
-      this.floorTris.maxY,
-      this.floorTris.maxZ,
-      this.floorTris.centX,
-      this.floorTris.centY,
-      this.floorTris.centZ,
-    );
+  private rebuildStructures(
+    rebuildFloor = true,
+    rebuildWall = true,
+    rebuildInst = true,
+  ): void {
+    if (rebuildFloor) {
+      this.floorBvh = buildFlatBvh(
+        this.floorTris.count,
+        this.floorTris.minX,
+        this.floorTris.minY,
+        this.floorTris.minZ,
+        this.floorTris.maxX,
+        this.floorTris.maxY,
+        this.floorTris.maxZ,
+        this.floorTris.centX,
+        this.floorTris.centY,
+        this.floorTris.centZ,
+      );
+    }
 
-    this.wallBvh = buildFlatBvh(
-      this.wallTris.count,
-      this.wallTris.minX,
-      this.wallTris.minY,
-      this.wallTris.minZ,
-      this.wallTris.maxX,
-      this.wallTris.maxY,
-      this.wallTris.maxZ,
-      this.wallTris.centX,
-      this.wallTris.centY,
-      this.wallTris.centZ,
-    );
+    if (rebuildWall) {
+      this.wallBvh = buildFlatBvh(
+        this.wallTris.count,
+        this.wallTris.minX,
+        this.wallTris.minY,
+        this.wallTris.minZ,
+        this.wallTris.maxX,
+        this.wallTris.maxY,
+        this.wallTris.maxZ,
+        this.wallTris.centX,
+        this.wallTris.centY,
+        this.wallTris.centZ,
+      );
+    }
 
-    const icCount = this.instancedColliders.length;
-    if (icCount > 0) {
-      const minX = new Float32Array(icCount);
-      const minY = new Float32Array(icCount);
-      const minZ = new Float32Array(icCount);
-      const maxX = new Float32Array(icCount);
-      const maxY = new Float32Array(icCount);
-      const maxZ = new Float32Array(icCount);
-      const centX = new Float32Array(icCount);
-      const centY = new Float32Array(icCount);
-      const centZ = new Float32Array(icCount);
-      for (let i = 0; i < icCount; i++) {
-        const c = this.instancedColliders[i];
-        minX[i] = c.cx - c.radius;
-        minY[i] = c.minY;
-        minZ[i] = c.cz - c.radius;
-        maxX[i] = c.cx + c.radius;
-        maxY[i] = c.maxY;
-        maxZ[i] = c.cz + c.radius;
-        centX[i] = c.cx;
-        centY[i] = (c.minY + c.maxY) * 0.5;
-        centZ[i] = c.cz;
+    if (rebuildInst) {
+      const icCount = this.instancedColliders.length;
+      if (icCount > 0) {
+        const minX = new Float32Array(icCount);
+        const minY = new Float32Array(icCount);
+        const minZ = new Float32Array(icCount);
+        const maxX = new Float32Array(icCount);
+        const maxY = new Float32Array(icCount);
+        const maxZ = new Float32Array(icCount);
+        const centX = new Float32Array(icCount);
+        const centY = new Float32Array(icCount);
+        const centZ = new Float32Array(icCount);
+        for (let i = 0; i < icCount; i++) {
+          const c = this.instancedColliders[i];
+          minX[i] = c.cx - c.radius;
+          minY[i] = c.minY;
+          minZ[i] = c.cz - c.radius;
+          maxX[i] = c.cx + c.radius;
+          maxY[i] = c.maxY;
+          maxZ[i] = c.cz + c.radius;
+          centX[i] = c.cx;
+          centY[i] = (c.minY + c.maxY) * 0.5;
+          centZ[i] = c.cz;
+        }
+        this.instBvh = buildFlatBvh(icCount, minX, minY, minZ, maxX, maxY, maxZ, centX, centY, centZ);
+      } else {
+        this.instBvh = emptyFlatBvh();
       }
-      this.instBvh = buildFlatBvh(icCount, minX, minY, minZ, maxX, maxY, maxZ, centX, centY, centZ);
-    } else {
-      this.instBvh = { nodes: [], indices: new Int32Array(0) };
     }
   }
 
@@ -1393,8 +1997,8 @@ export class StaticPhysicsWorld {
       wallTriangles: this.wallTris.count,
       instancedColliders: this.instancedColliders.length,
       navVertices: this.navVertices.length,
-      floorBvhNodes: this.floorBvh.nodes.length,
-      wallBvhNodes: this.wallBvh.nodes.length,
+      floorBvhNodes: this.floorBvh.nodeCount,
+      wallBvhNodes: this.wallBvh.nodeCount,
     };
   }
 
@@ -1402,10 +2006,18 @@ export class StaticPhysicsWorld {
    * Returns highest walkable floor triangle Y at (x, z) <= maxCeilingY.
    */
   public sampleFloorHeight(x: number, z: number, maxCeilingY = Infinity): number | null {
-    const nodes = this.floorBvh.nodes;
-    if (nodes.length === 0) return null;
+    const bvh = this.floorBvh;
+    if (bvh.nodeCount === 0) return null;
 
-    const indices = this.floorBvh.indices;
+    const indices = bvh.indices;
+    const bMinX = bvh.minX;
+    const bMinY = bvh.minY;
+    const bMinZ = bvh.minZ;
+    const bMaxX = bvh.maxX;
+    const bMaxY = bvh.maxY;
+    const bMaxZ = bvh.maxZ;
+    const leftOrStart = bvh.leftOrStart;
+    const rightOrCount = bvh.rightOrCount;
     const tris = this.floorTris;
     let bestY = -Infinity;
     let found = false;
@@ -1414,20 +2026,21 @@ export class StaticPhysicsWorld {
     _travStack[sp++] = 0;
 
     while (sp > 0) {
-      const node = nodes[_travStack[--sp]];
+      const nIdx = _travStack[--sp];
       if (
-        x < node.minX - 0.02 ||
-        x > node.maxX + 0.02 ||
-        z < node.minZ - 0.02 ||
-        z > node.maxZ + 0.02 ||
-        node.minY > maxCeilingY
+        x < bMinX[nIdx] - 0.02 ||
+        x > bMaxX[nIdx] + 0.02 ||
+        z < bMinZ[nIdx] - 0.02 ||
+        z > bMaxZ[nIdx] + 0.02 ||
+        bMinY[nIdx] > maxCeilingY
       ) {
         continue;
       }
 
-      if (node.rightOrCount <= 0) {
-        const count = -node.rightOrCount;
-        const start = node.leftOrStart;
+      const rc = rightOrCount[nIdx];
+      if (rc <= 0) {
+        const count = -rc;
+        const start = leftOrStart[nIdx];
         for (let k = 0; k < count; k++) {
           const idx = indices[start + k];
           if (
@@ -1459,8 +2072,8 @@ export class StaticPhysicsWorld {
         }
       } else {
         if (sp + 2 <= _travStack.length) {
-          _travStack[sp++] = node.rightOrCount;
-          _travStack[sp++] = node.leftOrStart;
+          _travStack[sp++] = rc;
+          _travStack[sp++] = leftOrStart[nIdx];
         }
       }
     }
@@ -1532,8 +2145,9 @@ export class StaticPhysicsWorld {
     let bestDist = Infinity;
 
     for (let gx = cx - cellRad; gx <= cx + cellRad; gx++) {
+      const cellRow = (gx + 65536) * 131072;
       for (let gz = cz - cellRad; gz <= cz + cellRad; gz++) {
-        const bucket = this.navGrid.get(`${gx},${gz}`);
+        const bucket = this.navGrid.get(cellRow + (gz + 65536));
         if (!bucket) continue;
         for (let i = 0; i < bucket.length; i++) {
           const vIdx = bucket[i];
@@ -1605,7 +2219,7 @@ export class StaticPhysicsWorld {
         let pushedInPass = false;
 
         // 1. Static wall triangle BVH push-out
-        if (this.wallBvh.nodes.length > 0) {
+        if (this.wallBvh.nodeCount > 0) {
           const res = this.resolveAgainstWallBvh(curX, curZ, clipMinY, clipMaxY, radius);
           if (res.pushed) {
             curX = res.x;
@@ -1618,7 +2232,7 @@ export class StaticPhysicsWorld {
         }
 
         // 2. Solid InstancedMesh colliders (tree trunks, boulders, courtyard columns)
-        if (this.instBvh.nodes.length > 0) {
+        if (this.instBvh.nodeCount > 0) {
           const iRes = this.resolveAgainstInstancedBvh(curX, curZ, clipMinY, clipMaxY, radius);
           if (iRes.pushed) {
             curX = iRes.x;
@@ -1679,8 +2293,16 @@ export class StaticPhysicsWorld {
     clipMaxY: number,
     radius: number,
   ): { x: number; z: number; pushed: boolean; nx: number; nz: number } {
-    const nodes = this.wallBvh.nodes;
-    const indices = this.wallBvh.indices;
+    const bvh = this.wallBvh;
+    const indices = bvh.indices;
+    const bMinX = bvh.minX;
+    const bMinY = bvh.minY;
+    const bMinZ = bvh.minZ;
+    const bMaxX = bvh.maxX;
+    const bMaxY = bvh.maxY;
+    const bMaxZ = bvh.maxZ;
+    const leftOrStart = bvh.leftOrStart;
+    const rightOrCount = bvh.rightOrCount;
     const tris = this.wallTris;
 
     let curX = cx;
@@ -1694,21 +2316,22 @@ export class StaticPhysicsWorld {
     _travStack[sp++] = 0;
 
     while (sp > 0) {
-      const node = nodes[_travStack[--sp]];
+      const nIdx = _travStack[--sp];
       if (
-        curX + radius < node.minX ||
-        curX - radius > node.maxX ||
-        curZ + radius < node.minZ ||
-        curZ - radius > node.maxZ ||
-        node.maxY <= clipMinY ||
-        node.minY >= clipMaxY
+        curX + radius < bMinX[nIdx] ||
+        curX - radius > bMaxX[nIdx] ||
+        curZ + radius < bMinZ[nIdx] ||
+        curZ - radius > bMaxZ[nIdx] ||
+        bMaxY[nIdx] <= clipMinY ||
+        bMinY[nIdx] >= clipMaxY
       ) {
         continue;
       }
 
-      if (node.rightOrCount <= 0) {
-        const count = -node.rightOrCount;
-        const start = node.leftOrStart;
+      const rc = rightOrCount[nIdx];
+      if (rc <= 0) {
+        const count = -rc;
+        const start = leftOrStart[nIdx];
         for (let k = 0; k < count; k++) {
           const idx = indices[start + k];
           if (
@@ -1835,8 +2458,8 @@ export class StaticPhysicsWorld {
         }
       } else {
         if (sp + 2 <= _travStack.length) {
-          _travStack[sp++] = node.rightOrCount;
-          _travStack[sp++] = node.leftOrStart;
+          _travStack[sp++] = rc;
+          _travStack[sp++] = leftOrStart[nIdx];
         }
       }
     }
@@ -1851,8 +2474,16 @@ export class StaticPhysicsWorld {
     clipMaxY: number,
     radius: number,
   ): { x: number; z: number; pushed: boolean; nx: number; nz: number } {
-    const nodes = this.instBvh.nodes;
-    const indices = this.instBvh.indices;
+    const bvh = this.instBvh;
+    const indices = bvh.indices;
+    const bMinX = bvh.minX;
+    const bMinY = bvh.minY;
+    const bMinZ = bvh.minZ;
+    const bMaxX = bvh.maxX;
+    const bMaxY = bvh.maxY;
+    const bMaxZ = bvh.maxZ;
+    const leftOrStart = bvh.leftOrStart;
+    const rightOrCount = bvh.rightOrCount;
 
     let curX = cx;
     let curZ = cz;
@@ -1864,21 +2495,22 @@ export class StaticPhysicsWorld {
     _travStack[sp++] = 0;
 
     while (sp > 0) {
-      const node = nodes[_travStack[--sp]];
+      const nIdx = _travStack[--sp];
       if (
-        curX + radius < node.minX ||
-        curX - radius > node.maxX ||
-        curZ + radius < node.minZ ||
-        curZ - radius > node.maxZ ||
-        node.maxY <= clipMinY ||
-        node.minY >= clipMaxY
+        curX + radius < bMinX[nIdx] ||
+        curX - radius > bMaxX[nIdx] ||
+        curZ + radius < bMinZ[nIdx] ||
+        curZ - radius > bMaxZ[nIdx] ||
+        bMaxY[nIdx] <= clipMinY ||
+        bMinY[nIdx] >= clipMaxY
       ) {
         continue;
       }
 
-      if (node.rightOrCount <= 0) {
-        const count = -node.rightOrCount;
-        const start = node.leftOrStart;
+      const rc = rightOrCount[nIdx];
+      if (rc <= 0) {
+        const count = -rc;
+        const start = leftOrStart[nIdx];
         for (let k = 0; k < count; k++) {
           const c = this.instancedColliders[indices[start + k]];
           if (c.maxY <= clipMinY || c.minY >= clipMaxY) continue;
@@ -1900,8 +2532,8 @@ export class StaticPhysicsWorld {
         }
       } else {
         if (sp + 2 <= _travStack.length) {
-          _travStack[sp++] = node.rightOrCount;
-          _travStack[sp++] = node.leftOrStart;
+          _travStack[sp++] = rc;
+          _travStack[sp++] = leftOrStart[nIdx];
         }
       }
     }

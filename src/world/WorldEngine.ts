@@ -146,8 +146,10 @@ import { soundEngine } from './soundEngine';
 import { BirdEnvironmentState, createAmbientWorldBirds } from './janakiMandirBirds';
 import {
   GeometrySanitizeReport,
+  HandTrishulCollisionBoundsReport,
   PhysicsWorldStats,
   StaticPhysicsWorld,
+  reconcileHandAndTrishulCollisionBounds,
   sanitizeSceneGeometry,
 } from './physicsBvh';
 import {
@@ -448,6 +450,7 @@ export class WorldEngine {
   private pashupatiPigeonGroup: THREE.Group | null = null;
   private snappedAssetsCount = 0;
   private lastSanitizeReport: GeometrySanitizeReport | null = null;
+  private lastHandTrishulBounds: HandTrishulCollisionBoundsReport | null = null;
 
   private footstepPoints!: THREE.Points;
   private footstepGeo!: THREE.BufferGeometry;
@@ -906,7 +909,7 @@ export class WorldEngine {
       const isWebGL2 = typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext;
       const composerRt = new THREE.WebGLRenderTarget(rtW, rtH, {
         type: THREE.HalfFloatType,
-        samples: isWebGL2 ? 4 : 0,
+        samples: isWebGL2 ? 2 : 0,
       });
 
       this.composer = new EffectComposer(this.renderer, composerRt);
@@ -1172,13 +1175,7 @@ export class WorldEngine {
       'janaki-mandir': () =>
         createJanakiMandir(this.textures, () => {
           if (this.disposed) return;
-          this.shadowForceDirty = true;
-          this.buildPhysicsBvhAndSnapAssets();
-          this.writeDataset('lanternsLoaded', 'true');
-          if (!this.isSoftwareGl) {
-            this.renderer.compileAsync?.(this.scene, this.camera).catch(() => undefined);
-          }
-          this.scheduleImmediateRender();
+          this.handleJanakiLanternsLoaded();
         }),
       'lumbini-buddha': () => createLumbiniBuddha(this.textures, this.isSoftwareGl),
       'vit-vellore-tower': () => createVitClockTower(this.textures),
@@ -3389,6 +3386,7 @@ export class WorldEngine {
       excludeSnapCategories,
       reportedTargets,
     });
+    this.lastHandTrishulBounds = reconcileHandAndTrishulCollisionBounds(this.scene, report);
     this.lastSanitizeReport = report;
     this.physicsWorld.setSanitizedBarriers(report.sanitizedBarrierBoxes);
 
@@ -3430,6 +3428,16 @@ export class WorldEngine {
 
   public getLastSanitizeReport(): GeometrySanitizeReport | null {
     return this.lastSanitizeReport;
+  }
+
+  public getShivaHandTrishulCollisionBounds(): HandTrishulCollisionBoundsReport | null {
+    if (!this.lastHandTrishulBounds) {
+      this.lastHandTrishulBounds = reconcileHandAndTrishulCollisionBounds(
+        this.scene,
+        this.lastSanitizeReport ?? undefined,
+      );
+    }
+    return this.lastHandTrishulBounds;
   }
 
   private refreshOccluderSpheres(): void {
@@ -3526,6 +3534,34 @@ export class WorldEngine {
     this.writeDataset('sanitizedBarriers', String(report.sanitizedBarriers));
     this.writeDataset('repairedGeometries', String(report.repairedGeometries));
     this.writeDataset('addedUv1', String(report.addedUv1Count));
+  }
+
+  private handleJanakiLanternsLoaded(): void {
+    const lanternsRoot = this.scene.getObjectByName('JanakiCourtyardBrassLanterns');
+    if (lanternsRoot) {
+      lanternsRoot.updateMatrixWorld(true);
+      const standingRoots: THREE.Object3D[] = [];
+      for (const child of lanternsRoot.children) {
+        if (child.userData?.snapCategory === 'lantern') {
+          this.snapObjectToFloorAndWalls(child, 'lantern');
+          standingRoots.push(child);
+        } else if (child.position.y > 1.5) {
+          // Hanging Akashdeep lanterns suspended 4m+ under arches never block ground movement
+          child.userData.nonCollidable = true;
+        }
+      }
+      sanitizeSceneGeometry(lanternsRoot, {
+        excludeRoots: this.collectPhysicsExcludeRoots(),
+        excludeSnapCategories: true,
+      });
+      if (standingRoots.length > 0) {
+        this.snappedAssetsCount += standingRoots.length;
+        this.writeDataset('snappedAssets', String(this.snappedAssetsCount));
+      }
+    }
+    this.shadowForceDirty = true;
+    this.writeDataset('lanternsLoaded', 'true');
+    this.scheduleImmediateRender();
   }
 
   /**

@@ -1510,14 +1510,24 @@ export function createPumdikotShiva(textures: ProceduralTextureSet): LandmarkBui
   const leftArmCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(0.54, 1.46, 0.04),
     new THREE.Vector3(0.76, 1.18, 0.12),
-    new THREE.Vector3(0.76, 1.48, 0.32),
+    new THREE.Vector3(0.76, 1.48, 0.19),
   ]);
   const leftArm = new THREE.Mesh(new THREE.TubeGeometry(leftArmCurve, 20, 0.108, 14, false), shivaSkinMat);
   leftArm.castShadow = true;
-  const leftGrip = new THREE.Mesh(new THREE.SphereGeometry(0.085, 14, 12), shivaSkinMat);
-  leftGrip.position.set(0.76, 1.50, 0.33);
+  const leftGrip = new THREE.Mesh(new THREE.SphereGeometry(0.082, 14, 12), shivaSkinMat);
+  leftGrip.name = 'ShivaLeftHand';
+  leftGrip.userData.noMerge = true;
+  leftGrip.userData.forceBarrierBox = true;
+  leftGrip.userData.preserveExactBounds = true;
+  leftGrip.userData.collisionRole = 'shiva-hand';
+  leftGrip.position.set(0.76, 1.50, 0.19);
 
   const trishulShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.042, 3.65, 16), goldMat);
+  trishulShaft.name = 'ShivaTrishulStaff';
+  trishulShaft.userData.noMerge = true;
+  trishulShaft.userData.forceBarrierBox = true;
+  trishulShaft.userData.preserveExactBounds = true;
+  trishulShaft.userData.collisionRole = 'shiva-trishul';
   trishulShaft.position.set(0.76, 1.88, 0.32);
   trishulShaft.castShadow = true;
   const trishulCollar = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.026, 8, 18), goldMat);

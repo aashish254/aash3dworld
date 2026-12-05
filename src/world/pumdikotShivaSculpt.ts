@@ -5171,51 +5171,99 @@ export function buildPumdikotShivaSculpt(
   sashMesh.receiveShadow = true;
   group.add(sashMesh);
 
-  // Carved tapered tiger-pelt shoulder fur locks hugging smoothly over the left deltoid (zero clipping!)
-  for (let f = 0; f < 9; f++) {
-    const ft = f / 8;
-    const thStart = THREE.MathUtils.lerp(1.98, 0.94, ft);
-    const p0 = evalTorsoPoint(8.18 + legLift, thStart);
-    const n0 = evalTorsoOutwardNormal(8.18 + legLift, thStart);
-    const p1 = evalTorsoPoint(7.92 + legLift, thStart);
-    const n1 = evalTorsoOutwardNormal(7.92 + legLift, thStart);
-    const angD = THREE.MathUtils.lerp(-0.56, 0.56, ft);
-    const projectDeltoidOuter = (pt: THREE.Vector3, targetScale = 0.855): [number, number, number] => {
-      const dx = (pt.x - 2.18) / 0.95;
-      const dy = (pt.y - (7.62 + legLift)) / 1.08;
-      const dz = (pt.z - 0.08) / 0.92;
+  // Continuous watertight sculpted tiger-pelt shoulder mantle hugging smoothly over the left deltoid (zero gaps or clipping)
+  {
+    const mRows = 18;
+    const mCols = 36;
+    const mPositions = new Float32Array((mRows + 1) * (mCols + 1) * 3);
+    const mColors = new Float32Array((mRows + 1) * (mCols + 1) * 3);
+    const mUvs = new Float32Array((mRows + 1) * (mCols + 1) * 2);
+    const mIndices: number[] = [];
+
+    const deltoidCenter = new THREE.Vector3(2.18, 7.62 + legLift, 0.08);
+    const evalMantlePt = (v: number, u: number): { pos: THREE.Vector3; shade: number } => {
+      const thStart = THREE.MathUtils.lerp(2.14, 0.80, u);
+      const pTop = evalTorsoPoint(8.26 + legLift, thStart);
+      const nTop = evalTorsoOutwardNormal(8.26 + legLift, thStart);
+      const topTarget = pTop.clone().addScaledVector(nTop, 0.056);
+
+      const angD = THREE.MathUtils.lerp(-0.84, 0.84, u);
+      const edgeU = Math.sin(u * Math.PI); // 0 at back/front borders, 1 over deltoid crest
+      const scallop = Math.sin(u * Math.PI * 6.0) * 0.065 * edgeU - (1 - edgeU) * 0.14;
+      const elev = THREE.MathUtils.lerp(0.96, -0.18 + scallop, v);
+      const rawCap = new THREE.Vector3(
+        deltoidCenter.x + Math.cos(elev) * Math.cos(angD * 0.88) * 0.95 * 0.83,
+        deltoidCenter.y + Math.sin(elev) * 1.08 * 0.83,
+        deltoidCenter.z + Math.cos(elev) * Math.sin(angD) * 0.92 * 0.83,
+      );
+
+      // Blend seamlessly from sash shoulder crest onto the deltoid cap
+      const capMix = THREE.MathUtils.smoothstep(v, 0.0, 0.38);
+      const basePos = topTarget.lerp(rawCap, capMix);
+
+      // Project smoothly onto expanded deltoid ellipsoid with tucked watertight edges
+      const dx = (basePos.x - deltoidCenter.x) / 0.95;
+      const dy = (basePos.y - deltoidCenter.y) / 1.08;
+      const dz = (basePos.z - deltoidCenter.z) / 0.92;
       const len = Math.hypot(dx, dy, dz) || 1;
-      const s = Math.max(len, targetScale) / len;
-      return [2.18 + dx * s * 0.95, 7.62 + legLift + dy * s * 1.08, 0.08 + dz * s * 0.92];
+
+      const foldWave =
+        Math.sin(u * Math.PI * 9.0 + Math.sin(v * 3.5) * 0.9) *
+        0.024 *
+        Math.sin(v * Math.PI) *
+        edgeU;
+      const sideTuck = u < 0.08 ? u / 0.08 : u > 0.92 ? (1 - u) / 0.08 : 1.0;
+      const hemTuck = v > 0.86 ? 1 - (v - 0.86) / 0.14 : 1.0;
+      const tuck = Math.min(sideTuck, hemTuck);
+      const targetScale = THREE.MathUtils.lerp(0.745, 0.842 + foldWave, Math.pow(tuck, 0.65));
+
+      const outScale = Math.max(len, 0.745);
+      const finalScale = THREE.MathUtils.lerp(outScale, targetScale, capMix * 0.85 + 0.15);
+      const pos = new THREE.Vector3(
+        deltoidCenter.x + (dx / len) * finalScale * 0.95,
+        deltoidCenter.y + (dy / len) * finalScale * 1.08,
+        deltoidCenter.z + (dz / len) * finalScale * 0.92,
+      );
+      const shade = THREE.MathUtils.clamp(0.92 + foldWave * 5.2 + edgeU * 0.06 - v * 0.05, 0.68, 1.12);
+      return { pos, shade };
     };
-    const tuftEnd: [number, number, number] = [
-      2.18 + Math.cos(angD) * 0.95 * 0.85,
-      7.62 + legLift - 0.14 - Math.abs(ft - 0.5) * 0.12,
-      0.08 + Math.sin(angD) * 0.92 * 0.85,
-    ];
-    const midPt = new THREE.Vector3(
-      (p1.x + tuftEnd[0]) * 0.5 + 0.08,
-      (p1.y + tuftEnd[1]) * 0.5 + 0.08,
-      (p1.z + tuftEnd[2]) * 0.5,
-    );
-    const tuftGeo = buildSculptedSplineLimb(
-      [
-        projectDeltoidOuter(p0.clone().addScaledVector(n0, 0.07), 0.83),
-        projectDeltoidOuter(p1.clone().addScaledVector(n1, 0.09), 0.855),
-        projectDeltoidOuter(midPt, 0.865),
-        tuftEnd,
-      ],
-      (t) => {
-        const r = THREE.MathUtils.lerp(0.11, 0.018, Math.pow(t, 0.88));
-        return { rx: r * 1.18, rz: r * 0.72, shade: 0.96 - t * 0.06 };
-      },
-      14,
-      8,
-      true,
-    );
-    const tuft = new THREE.Mesh(tuftGeo, tigerDrapeMat);
-    tuft.castShadow = true;
-    group.add(tuft);
+
+    const cols = mCols + 1;
+    for (let r = 0; r <= mRows; r++) {
+      const v = r / mRows;
+      for (let c = 0; c <= mCols; c++) {
+        const u = c / mCols;
+        const { pos, shade } = evalMantlePt(v, u);
+        const idx = r * cols + c;
+        mPositions[idx * 3] = pos.x;
+        mPositions[idx * 3 + 1] = pos.y;
+        mPositions[idx * 3 + 2] = pos.z;
+        mColors[idx * 3] = shade;
+        mColors[idx * 3 + 1] = shade;
+        mColors[idx * 3 + 2] = shade;
+        mUvs[idx * 2] = u * 2.2;
+        mUvs[idx * 2 + 1] = v * 1.8;
+      }
+    }
+    for (let r = 0; r < mRows; r++) {
+      for (let c = 0; c < mCols; c++) {
+        const a = r * cols + c;
+        const b = (r + 1) * cols + c;
+        const d = r * cols + (c + 1);
+        const e = (r + 1) * cols + (c + 1);
+        mIndices.push(a, d, b, b, d, e);
+      }
+    }
+    const mantleGeo = new THREE.BufferGeometry();
+    mantleGeo.setAttribute('position', new THREE.BufferAttribute(mPositions, 3));
+    mantleGeo.setAttribute('color', new THREE.BufferAttribute(mColors, 3));
+    mantleGeo.setAttribute('uv', new THREE.BufferAttribute(mUvs, 2));
+    mantleGeo.setIndex(mIndices);
+    mantleGeo.computeVertexNormals();
+    const shoulderMantle = new THREE.Mesh(mantleGeo, tigerDrapeMat);
+    shoulderMantle.castShadow = true;
+    shoulderMantle.receiveShadow = true;
+    group.add(shoulderMantle);
   }
 
   // -------------------------------------------------------------------------
@@ -5457,6 +5505,29 @@ export function buildPumdikotShivaSculpt(
   hairMantle.receiveShadow = true;
   headInner.add(hairMantle);
 
+  const clampLockPointClearOfShoulders = (pt: [number, number, number]): [number, number, number] => {
+    let [x, y, z] = pt;
+    for (const sx of [-1, 1]) {
+      const cx = sx * 2.18;
+      const cy = 7.62 + legLift;
+      const cz = 0.08;
+      const dx = (x - cx) / 0.95;
+      const dy = (y - cy) / 1.08;
+      // Bias slightly backward (-Z) so cascading locks drape behind the deltoid & tiger-pelt mantle cleanly
+      const dz = (z - cz) / 0.92;
+      const dist = Math.hypot(dx, dy, dz);
+      const minEllipsoid = sx > 0 ? 0.98 : 0.94;
+      if (dist < minEllipsoid && dist > 1e-4) {
+        const pushZ = dz <= 0.15 ? Math.min(dz, -0.32) : dz;
+        const pLen = Math.hypot(dx, dy, pushZ) || 1;
+        x = cx + (dx / pLen) * minEllipsoid * 0.95;
+        y = cy + (dy / pLen) * minEllipsoid * 1.08;
+        z = cz + (pushZ / pLen) * minEllipsoid * 0.92;
+      }
+    }
+    return [x, y, z];
+  };
+
   const lockGeos: THREE.BufferGeometry[] = [];
   const rearLockSlots = 15;
   for (let li = 0; li < rearLockSlots; li++) {
@@ -5477,7 +5548,7 @@ export function buildPumdikotShivaSculpt(
       [sinT * (1.28 + edgeProx * 0.36) + swaySign * 0.05, headBaseY + 0.38, -0.14 + cosT * 0.98],
       [sinT * (1.58 + edgeProx * 0.64) - swaySign * 0.05, 8.28 + legLift, -0.24 + cosT * 1.00],
       [sinT * (1.68 + edgeProx * 0.72) + curlTipX, yBot, -0.28 + cosT * 1.02],
-    ];
+    ].map((pt) => clampLockPointClearOfShoulders(pt as [number, number, number]));
     lockGeos.push(
       buildSculptedJataLockGeometry(
         lockPts,
@@ -5492,26 +5563,26 @@ export function buildPumdikotShivaSculpt(
     );
   }
 
-  // Secondary layered outer ringlets & shoulder-framing locks (visible from front & 3/4 sides)
+  // Secondary layered outer ringlets & rear-shoulder framing locks (strictly clear of shoulders & tiger mantle)
   for (const sx of [-1, 1]) {
     const sideLocks: Array<[Array<[number, number, number]>, number, number]> = [
       [
         [
-          [sx * 0.74, headBaseY + 2.08, -0.02],
-          [sx * 1.18, headBaseY + 1.10, -0.08],
-          [sx * 1.66, 8.85 + legLift, -0.12],
-          [sx * 2.06, 7.82 + legLift, -0.02],
-          [sx * 2.22, 7.56 + legLift, 0.12],
+          [sx * 0.74, headBaseY + 2.08, -0.12],
+          [sx * 1.18, headBaseY + 1.10, -0.24],
+          [sx * 1.62, 8.88 + legLift, -0.36],
+          [sx * 1.98, 8.05 + legLift, -0.48],
+          [sx * 2.12, 7.60 + legLift, -0.46],
         ],
         0.118,
         1.9,
       ],
       [
         [
-          [sx * 0.72, headBaseY + 1.92, -0.14],
-          [sx * 1.24, headBaseY + 0.88, -0.22],
-          [sx * 1.78, 8.65 + legLift, -0.28],
-          [sx * 2.18, 7.72 + legLift, -0.16],
+          [sx * 0.72, headBaseY + 1.92, -0.22],
+          [sx * 1.24, headBaseY + 0.88, -0.34],
+          [sx * 1.72, 8.68 + legLift, -0.46],
+          [sx * 2.04, 7.72 + legLift, -0.52],
         ],
         0.112,
         1.7,
@@ -5538,10 +5609,10 @@ export function buildPumdikotShivaSculpt(
       ],
       [
         [
-          [sx * 0.82, headBaseY + 1.64, -0.08],
-          [sx * 1.28, headBaseY + 0.66, -0.14],
-          [sx * 1.84, 8.48 + legLift, -0.06],
-          [sx * 2.12, 7.76 + legLift, 0.14],
+          [sx * 0.82, headBaseY + 1.64, -0.18],
+          [sx * 1.26, headBaseY + 0.66, -0.32],
+          [sx * 1.68, 8.56 + legLift, -0.44],
+          [sx * 1.88, 7.82 + legLift, -0.50],
         ],
         0.095,
         2.1,
@@ -5549,7 +5620,8 @@ export function buildPumdikotShivaSculpt(
     ];
     for (let si = 0; si < sideLocks.length; si++) {
       const [pts, rS, turns] = sideLocks[si];
-      lockGeos.push(buildSculptedJataLockGeometry(pts, rS, 0.011, 20, 10, turns, 0.14, sx * (si % 2 === 0 ? 1 : -1)));
+      const safePts = pts.map((pt) => clampLockPointClearOfShoulders(pt));
+      lockGeos.push(buildSculptedJataLockGeometry(safePts, rS, 0.011, 20, 10, turns, 0.14, sx * (si % 2 === 0 ? 1 : -1)));
     }
   }
 
@@ -5938,7 +6010,7 @@ export function buildPumdikotShivaSculpt(
     [2.72, 6.45 + legLift, 0.16],
     [3.12, 5.56 + legLift, 0.36],
     [3.64, 6.66 + legLift, 0.78],
-    [4.00, 7.68 + legLift, 1.08],
+    [4.00, 7.68 + legLift, 0.96],
   ];
   const leftArmRadius = (t: number) => {
     const elbowPinch = 1 - 0.06 * Math.exp(-Math.pow((t - 0.46) / 0.10, 2));
@@ -5959,6 +6031,7 @@ export function buildPumdikotShivaSculpt(
     true,
   );
   const leftArm = new THREE.Mesh(leftArmGeo, skinMat);
+  leftArm.name = 'ShivaLeftArm';
   leftArm.castShadow = true;
   leftArm.receiveShadow = true;
   group.add(leftArm);
@@ -5968,73 +6041,242 @@ export function buildPumdikotShivaSculpt(
   addArmCurveBand(group, leftArmPts, 0.94, leftArmRadius(0.94), 0.044, rudrakshaMat, kundalaBrassMat);
 
   // Sculpted Anatomical Left Trishul-Gripping Hand:
-  // Compact dorsal hand & metacarpal arch positioned left/behind the shaft so ALL 4 fingers & thumb wrap crisply in front!
+  // Continuous, unsegmented dorsal back-of-hand sweeping cleanly behind (-Z) the shaft at (4.42, 1.18)
+  // to the outer (+X) MCP knuckles, so the hand collision volume stays strictly disjoint from the Trishul shaft
+  // while all 4 fingers & thumb wrap crisply OUTSIDE the shaft cylinder with zero pass-through.
   const gripY = 8.16 + legLift;
-  const leftHandLoft = buildAnatomicalLoft(
-    [
-      { center: [4.00, gripY - 0.50, 1.08], rx: 0.21, rz: 0.16 },
-      { center: [4.06, gripY - 0.34, 1.11], rx: 0.22, rz: 0.15 },
-      {
-        center: [4.13, gripY - 0.14, 1.13],
-        rx: 0.22,
-        rz: 0.14,
-        modulate: (theta) => {
-          const sinT = Math.sin(theta);
-          const cosT = Math.cos(theta);
-          // Subtle extensor tendon swells on outer/front dorsum
-          const tendon = cosT > 0.15 && sinT < 0.1 ? Math.sin((theta + 0.5) * 6) * 0.010 : 0;
-          return {
-            dx: sinT > 0.3 ? 0.025 : 0,
-            dy: 0,
-            dz: tendon,
-            shade: 0.96 + tendon * 1.8,
-          };
-        },
-      },
-      {
-        center: [4.19, gripY + 0.08, 1.14],
-        rx: 0.21,
-        rz: 0.13,
-        modulate: (theta) => {
-          const sinT = Math.sin(theta);
-          const cosT = Math.cos(theta);
-          const knuckleArch = sinT > 0.25 ? Math.cos(theta * 3) * 0.012 : 0;
-          return {
-            dx: sinT > 0.35 ? 0.03 + knuckleArch : 0,
-            dy: 0,
-            dz: cosT > 0.3 ? 0.012 : 0,
-            shade: 0.97 + knuckleArch * 1.5,
-          };
-        },
-      },
-      { center: [4.20, gripY + 0.20, 1.14], rx: 0.16, rz: 0.10 },
-    ],
-    22,
-    true,
-  );
-  const leftPalm = new THREE.Mesh(leftHandLoft, skinMat);
-  leftPalm.castShadow = true;
-  leftPalm.receiveShadow = true;
-  group.add(leftPalm);
+  const shaftCx = 4.42;
+  const shaftCz = 1.18;
+  const shaftClearR = 0.1335; // strictly > 0.131m Trishul shaft radius at gripY
+  const staffBoxMinX = shaftCx - 0.145; // 4.275 (Trishul shaft Box3 minX)
+  const staffBoxMaxX = shaftCx + 0.145; // 4.565 (Trishul shaft Box3 maxX)
+  const staffBoxMinZ = shaftCz - 0.145; // 1.035 (Trishul shaft Box3 minZ)
+  const staffBoxMaxZ = shaftCz + 0.145; // 1.325 (Trishul shaft Box3 maxZ)
+  const handTrishulGap = 0.008;
 
-  // 4 High-Detail Articulated Gripping Fingers wrapping CLEARLY across front & right edge of Trishul shaft
+  const leftGripAssembly = new THREE.Group();
+  leftGripAssembly.name = 'ShivaLeftGripAssembly';
+  leftGripAssembly.userData.noMerge = true;
+
+  const leftHandGroup = new THREE.Group();
+  leftHandGroup.name = 'ShivaLeftHand';
+  leftHandGroup.userData.noMerge = true;
+  leftHandGroup.userData.collisionRole = 'shiva-hand';
+
+  const clampOutsideTrishulShaft = (geo: THREE.BufferGeometry, minRadius = shaftClearR): void => {
+    const posAttr = geo.attributes.position as THREE.BufferAttribute;
+    let changed = false;
+    for (let vi = 0; vi < posAttr.count; vi++) {
+      const vx = posAttr.getX(vi);
+      const vz = posAttr.getZ(vi);
+      const dx = vx - shaftCx;
+      const dz = vz - shaftCz;
+      const d = Math.hypot(dx, dz);
+      if (d < minRadius) {
+        const s = d > 1e-5 ? minRadius / d : 1;
+        const nx = d > 1e-5 ? dx * s : 0;
+        const nz = d > 1e-5 ? dz * s : -minRadius;
+        posAttr.setX(vi, shaftCx + nx);
+        posAttr.setZ(vi, shaftCz + nz);
+        changed = true;
+      }
+    }
+    if (changed) {
+      posAttr.needsUpdate = true;
+      geo.computeVertexNormals();
+    }
+  };
+
+  {
+    const palmSpine = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(4.00, gripY - 0.46, 0.935),
+      new THREE.Vector3(4.15, gripY - 0.25, 0.920),
+      new THREE.Vector3(4.36, gripY - 0.07, 0.930),
+      new THREE.Vector3(4.53, gripY - 0.01, 0.955),
+      new THREE.Vector3(4.61, gripY + 0.005, 0.978),
+    ]);
+    const pSegs = 22;
+    const pRing = 20;
+    const pCols = pRing + 1;
+    const pTotalVerts = (pSegs + 1) * pCols + 2;
+    const pPos = new Float32Array(pTotalVerts * 3);
+    const pCol = new Float32Array(pTotalVerts * 3);
+    const pUvs = new Float32Array(pTotalVerts * 2);
+    const pIdx: number[] = [];
+    const cPt = new THREE.Vector3();
+    const cTan = new THREE.Vector3();
+    const palmMaxZ = staffBoxMinZ - handTrishulGap; // 1.027 < 1.035
+
+    for (let i = 0; i <= pSegs; i++) {
+      const t = i / pSegs;
+      palmSpine.getPointAt(t, cPt);
+      palmSpine.getTangentAt(t, cTan);
+
+      // Horizontal curve perpendicular pointing away from shaft (-Z/+X dorsum)
+      const hx = -cTan.z;
+      const hz = cTan.x;
+      const hLen = Math.hypot(hx, hz) || 1;
+      // Ensure outDir points strictly away from shaft center (toward -Z on back of hand)
+      let outX = hx / hLen;
+      let outZ = hz / hLen;
+      if (outX * (cPt.x - shaftCx) + outZ * (cPt.z - shaftCz) < 0) {
+        outX = -outX;
+        outZ = -outZ;
+      }
+
+      // Vertical breadth expands smoothly from wrist (0.21) to full 4-finger MCP knuckle span (0.285)
+      const halfBreadth =
+        t < 0.25
+          ? THREE.MathUtils.lerp(0.21, 0.26, t / 0.25)
+          : t < 0.85
+            ? THREE.MathUtils.lerp(0.26, 0.288, (t - 0.25) / 0.60)
+            : THREE.MathUtils.lerp(0.288, 0.268, (t - 0.85) / 0.15);
+      // Half-thickness along palm-to-dorsum axis kept strictly clear of Trishul staff minZ
+      const halfThick =
+        t < 0.30
+          ? THREE.MathUtils.lerp(0.110, 0.068, t / 0.30)
+          : THREE.MathUtils.lerp(0.068, 0.052, (t - 0.30) / 0.70);
+
+      for (let j = 0; j <= pRing; j++) {
+        const u = j / pRing;
+        const theta = u * Math.PI * 2;
+        const cosT = Math.cos(theta); // +1 on dorsal back-of-hand, -1 on inner palm
+        const sinT = Math.sin(theta); // -1 little-finger bottom edge, +1 index-finger top edge
+
+        // Subtle anatomical knuckle arch at distal rim, completely smooth unsegmented dorsum
+        const dorsumArch = cosT > 0 ? Math.sin(t * Math.PI) * cosT * 0.009 : 0;
+        const localThick = cosT * (halfThick + dorsumArch);
+        const localY = sinT * halfBreadth;
+
+        let vx = cPt.x + outX * localThick;
+        const vy = cPt.y + localY;
+        let vz = cPt.z + outZ * localThick;
+
+        // Enforce strict clearance outside Trishul shaft cylinder AND strictly behind shaft Box3 minZ
+        const dxS = vx - shaftCx;
+        const dzS = vz - shaftCz;
+        const dS = Math.hypot(dxS, dzS);
+        if (dS < shaftClearR && dS > 1e-5) {
+          const push = shaftClearR / dS;
+          vx = shaftCx + dxS * push;
+          vz = shaftCz + dzS * push;
+        }
+        if (vz > palmMaxZ) {
+          vz = palmMaxZ;
+        }
+
+        const idx = i * pCols + j;
+        pPos[idx * 3] = vx;
+        pPos[idx * 3 + 1] = vy;
+        pPos[idx * 3 + 2] = vz;
+
+        const shade = cosT > 0 ? 0.98 + cosT * 0.04 : 0.90;
+        pCol[idx * 3] = shade;
+        pCol[idx * 3 + 1] = shade;
+        pCol[idx * 3 + 2] = shade;
+        pUvs[idx * 2] = u;
+        pUvs[idx * 2 + 1] = t;
+      }
+    }
+
+    for (let i = 0; i < pSegs; i++) {
+      for (let j = 0; j < pRing; j++) {
+        const a = i * pCols + j;
+        const b = (i + 1) * pCols + j;
+        const c = (i + 1) * pCols + (j + 1);
+        const d = i * pCols + (j + 1);
+        pIdx.push(a, d, b, b, d, c);
+      }
+    }
+
+    const startCap = (pSegs + 1) * pCols;
+    const endCap = startCap + 1;
+    const pStart = palmSpine.getPointAt(0);
+    const pEnd = palmSpine.getPointAt(1);
+    pPos[startCap * 3] = pStart.x;
+    pPos[startCap * 3 + 1] = pStart.y;
+    pPos[startCap * 3 + 2] = Math.min(pStart.z, palmMaxZ);
+    pPos[endCap * 3] = pEnd.x;
+    pPos[endCap * 3 + 1] = pEnd.y;
+    pPos[endCap * 3 + 2] = Math.min(pEnd.z, palmMaxZ);
+    for (const ci of [startCap, endCap]) {
+      pCol[ci * 3] = 0.96;
+      pCol[ci * 3 + 1] = 0.96;
+      pCol[ci * 3 + 2] = 0.96;
+      pUvs[ci * 2] = 0.5;
+      pUvs[ci * 2 + 1] = ci === startCap ? 0 : 1;
+    }
+    for (let j = 0; j < pRing; j++) {
+      pIdx.push(startCap, j + 1, j);
+      const er = pSegs * pCols;
+      pIdx.push(endCap, er + j, er + j + 1);
+    }
+
+    const leftPalmGeo = new THREE.BufferGeometry();
+    leftPalmGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+    leftPalmGeo.setAttribute('color', new THREE.BufferAttribute(pCol, 3));
+    leftPalmGeo.setAttribute('uv', new THREE.BufferAttribute(pUvs, 2));
+    leftPalmGeo.setIndex(pIdx);
+    leftPalmGeo.computeVertexNormals();
+    const nAttr = leftPalmGeo.attributes.normal as THREE.BufferAttribute;
+    const n0 = new THREE.Vector3();
+    const n1 = new THREE.Vector3();
+    for (let i = 0; i <= pSegs; i++) {
+      const i0 = i * pCols;
+      const i1 = i * pCols + pRing;
+      n0.fromBufferAttribute(nAttr, i0);
+      n1.fromBufferAttribute(nAttr, i1);
+      n0.add(n1).normalize();
+      nAttr.setXYZ(i0, n0.x, n0.y, n0.z);
+      nAttr.setXYZ(i1, n0.x, n0.y, n0.z);
+    }
+    nAttr.needsUpdate = true;
+    leftPalmGeo.computeBoundingBox();
+    leftPalmGeo.computeBoundingSphere();
+
+    const leftPalm = new THREE.Mesh(leftPalmGeo, skinMat);
+    leftPalm.name = 'ShivaLeftPalm';
+    leftPalm.userData.noMerge = true;
+    leftPalm.userData.forceBarrierBox = true;
+    leftPalm.userData.preserveExactBounds = true;
+    leftPalm.userData.collisionRole = 'shiva-hand';
+    leftPalm.castShadow = true;
+    leftPalm.receiveShadow = true;
+    leftHandGroup.add(leftPalm);
+  }
+  leftGripAssembly.add(leftHandGroup);
+
+  // 4 High-Detail Articulated Gripping Fingers emerging cleanly from the outer (+X) MCP knuckles
+  // and curling around the outside (+X -> +Z -> -X/+Z) of the Trishul shaft with zero clipping!
+  // Visual curved tubes stay nonCollidable while two tight disjoint BoxGeometry colliders cover the
+  // outer knuckle (+X) and front finger-pad (+Z) zones without overlapping the Trishul shaft Box3.
+  const leftFingersGroup = new THREE.Group();
+  leftFingersGroup.name = 'ShivaLeftHandFingers';
+  leftFingersGroup.userData.noMerge = true;
+
   const gripFingerSpecs: Array<[number, number, number, number]> = [
     // [fyOffset, baseR, tipR, yDropAcrossFront] — little at bottom up to index at top
-    [-0.22, 0.056, 0.039, -0.055],
-    [-0.075, 0.066, 0.044, -0.050],
-    [0.078, 0.072, 0.048, -0.045],
-    [0.232, 0.068, 0.046, -0.040],
+    [-0.215, 0.055, 0.039, -0.048],
+    [-0.072, 0.064, 0.044, -0.044],
+    [0.076, 0.069, 0.047, -0.040],
+    [0.222, 0.065, 0.045, -0.036],
   ];
-  for (const [fyOff, fBaseR, fTipR, yDrop] of gripFingerSpecs) {
+  const fingerAngles = [2.24, 1.72, 1.12, 0.48, -0.16, -0.78];
+  for (let fi = 0; fi < gripFingerSpecs.length; fi++) {
+    const [fyOff, fBaseR, fTipR, yDrop] = gripFingerSpecs[fi];
     const fy = gripY + fyOff;
+    const fingerPts: Array<[number, number, number]> = fingerAngles.map((ang, idx) => {
+      const u = idx / (fingerAngles.length - 1);
+      const localR = THREE.MathUtils.lerp(fBaseR, fTipR, Math.pow(u, 0.85));
+      const orbitR = shaftClearR + localR * 0.98 + 0.005;
+      return [
+        shaftCx + Math.sin(ang) * orbitR,
+        fy + yDrop * u,
+        shaftCz + Math.cos(ang) * orbitR,
+      ];
+    });
     const curledGeo = buildDetailedHandDigit(
-      [
-        [4.22, fy + 0.02, 1.18],
-        [4.32, fy + 0.005, 1.335],
-        [4.475, fy + yDrop * 0.55, 1.355],
-        [4.585, fy + yDrop * 0.85, 1.225],
-        [4.525, fy + yDrop, 1.045],
-      ],
+      fingerPts,
       fBaseR,
       fTipR,
       false,
@@ -6042,36 +6284,102 @@ export function buildPumdikotShivaSculpt(
       0.22,
       0.24,
     );
+    clampOutsideTrishulShaft(curledGeo, shaftClearR);
+    curledGeo.computeBoundingBox();
+    curledGeo.computeBoundingSphere();
     const curled = new THREE.Mesh(curledGeo, handPhalanxMat);
+    curled.name = `ShivaLeftFinger_${fi}`;
+    curled.userData.noMerge = true;
+    curled.userData.nonCollidable = true;
     curled.castShadow = true;
     curled.receiveShadow = true;
-    group.add(curled);
+    leftFingersGroup.add(curled);
   }
 
-  // Articulated Left Thumb rising seamlessly from upper-left palm & bracing left-front shoulder of shaft (`image_250823dd.png`)
+  const colliderDebugMat = new THREE.MeshBasicMaterial({ visible: false });
+  const outerMinX = staffBoxMaxX + handTrishulGap; // 4.573 > 4.565
+  const outerMaxX = 4.685;
+  const outerKnuckleCollider = new THREE.Mesh(
+    new THREE.BoxGeometry(outerMaxX - outerMinX, 0.56, 0.34),
+    colliderDebugMat,
+  );
+  outerKnuckleCollider.name = 'ShivaLeftHandOuterCollider';
+  outerKnuckleCollider.position.set((outerMinX + outerMaxX) * 0.5, gripY, shaftCz + 0.02);
+  outerKnuckleCollider.userData.noMerge = true;
+  outerKnuckleCollider.userData.forceCollidable = true;
+  outerKnuckleCollider.userData.forceBarrierBox = true;
+  outerKnuckleCollider.userData.preserveExactBounds = true;
+  outerKnuckleCollider.userData.collisionRole = 'shiva-hand';
+  leftFingersGroup.add(outerKnuckleCollider);
+
+  const frontMinZ = staffBoxMaxZ + handTrishulGap; // 1.333 > 1.325
+  const frontMaxZ = 1.425;
+  const frontGripCollider = new THREE.Mesh(
+    new THREE.BoxGeometry(0.30, 0.54, frontMaxZ - frontMinZ),
+    colliderDebugMat,
+  );
+  frontGripCollider.name = 'ShivaLeftHandFrontCollider';
+  frontGripCollider.position.set(shaftCx, gripY - 0.02, (frontMinZ + frontMaxZ) * 0.5);
+  frontGripCollider.userData.noMerge = true;
+  frontGripCollider.userData.forceCollidable = true;
+  frontGripCollider.userData.forceBarrierBox = true;
+  frontGripCollider.userData.preserveExactBounds = true;
+  frontGripCollider.userData.collisionRole = 'shiva-hand';
+  leftFingersGroup.add(frontGripCollider);
+  leftGripAssembly.add(leftFingersGroup);
+
+  // Articulated Left Thumb rising seamlessly from upper-inner palm & bracing left-front shoulder strictly outside shaft
   const leftThumbGeo = buildDetailedHandDigit(
     [
-      [4.16, gripY + 0.14, 1.14],
-      [4.20, gripY + 0.25, 1.20],
-      [4.25, gripY + 0.345, 1.25],
-      [4.305, gripY + 0.405, 1.255],
+      [4.08, gripY + 0.13, 1.02],
+      [4.12, gripY + 0.23, 1.10],
+      [4.16, gripY + 0.33, 1.18],
+      [4.205, gripY + 0.41, 1.25],
     ],
-    0.072,
-    0.048,
+    0.064,
+    0.044,
     true,
     -1,
     0.22,
     0.12,
   );
+  clampOutsideTrishulShaft(leftThumbGeo, shaftClearR);
+  const thumbMaxX = staffBoxMinX - handTrishulGap; // 4.267 < 4.275
+  {
+    const tPos = leftThumbGeo.attributes.position as THREE.BufferAttribute;
+    let tChanged = false;
+    for (let vi = 0; vi < tPos.count; vi++) {
+      if (tPos.getX(vi) > thumbMaxX) {
+        tPos.setX(vi, thumbMaxX);
+        tChanged = true;
+      }
+    }
+    if (tChanged) {
+      tPos.needsUpdate = true;
+      leftThumbGeo.computeVertexNormals();
+    }
+  }
+  leftThumbGeo.computeBoundingBox();
+  leftThumbGeo.computeBoundingSphere();
   const leftThumb = new THREE.Mesh(leftThumbGeo, handPhalanxMat);
+  leftThumb.name = 'ShivaLeftThumb';
+  leftThumb.userData.noMerge = true;
+  leftThumb.userData.forceBarrierBox = true;
+  leftThumb.userData.preserveExactBounds = true;
+  leftThumb.userData.collisionRole = 'shiva-hand';
   leftThumb.castShadow = true;
   leftThumb.receiveShadow = true;
-  group.add(leftThumb);
+  leftGripAssembly.add(leftThumb);
+
+  group.add(leftGripAssembly);
 
   // -------------------------------------------------------------------------
   // I. ICONIC PUMDIKOT TRISHUL (EXACT HAMMERED-GOLD STEPPED SILHOUETTE!)
   // -------------------------------------------------------------------------
   const trishulGroup = new THREE.Group();
+  trishulGroup.name = 'ShivaTrishul';
+  trishulGroup.userData.noMerge = true;
+  trishulGroup.userData.collisionRole = 'shiva-trishul';
   trishulGroup.position.set(4.42, 1.20, 1.18);
 
   const staffTopLocalY = 13.85;
@@ -6079,12 +6387,21 @@ export function buildPumdikotShivaSculpt(
     new THREE.CylinderGeometry(0.118, 0.145, staffTopLocalY, 20),
     trishulShaftMat,
   );
+  staff.name = 'ShivaTrishulStaff';
+  staff.userData.noMerge = true;
+  staff.userData.forceBarrierBox = true;
+  staff.userData.preserveExactBounds = true;
+  staff.userData.collisionRole = 'shiva-trishul';
   staff.position.y = staffTopLocalY * 0.5;
   staff.castShadow = true;
   trishulGroup.add(staff);
 
+  let ringIdx = 0;
   for (const ry of [1.2, 3.6, 6.2, 8.8, 11.4, 13.55]) {
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.175, 0.045, 8, 18), tridentGoldMat);
+    ring.name = `ShivaTrishulRing_${ringIdx++}`;
+    ring.userData.noMerge = true;
+    ring.userData.collisionRole = 'shiva-trishul';
     ring.rotation.x = Math.PI * 0.5;
     ring.position.y = ry;
     trishulGroup.add(ring);
@@ -6099,12 +6416,23 @@ export function buildPumdikotShivaSculpt(
     mats.crimsonGateMat,
     0.80,
   );
+  staffDamaru.name = 'ShivaTrishulDamaru';
+  staffDamaru.userData.noMerge = true;
+  staffDamaru.userData.collisionRole = 'shiva-trishul';
   staffDamaru.position.set(0, damaruLocalY, 0.16);
   staffDamaru.rotation.z = Math.PI * 0.5;
   const sdStrap = new THREE.Mesh(new THREE.TorusGeometry(0.185, 0.046, 8, 16), mats.crimsonGateMat);
+  sdStrap.name = 'ShivaTrishulDamaruStrap';
+  sdStrap.userData.noMerge = true;
+  sdStrap.userData.collisionRole = 'shiva-trishul';
   sdStrap.rotation.x = Math.PI * 0.5;
   sdStrap.position.set(0, damaruLocalY, 0.06);
   trishulGroup.add(staffDamaru, sdStrap);
+
+  const trishulHeadGroup = new THREE.Group();
+  trishulHeadGroup.name = 'ShivaTrishulHead';
+  trishulHeadGroup.userData.noMerge = true;
+  trishulHeadGroup.userData.collisionRole = 'shiva-trishul';
 
   // Turned Lotus Calyx Socket & Wide Golden Base Ring
   const calyxPts = [
@@ -6120,7 +6448,7 @@ export function buildPumdikotShivaSculpt(
   weldLatheSeamNormals(calyxGeo, 24);
   const calyx = new THREE.Mesh(calyxGeo, tridentGoldMat);
   calyx.position.y = staffTopLocalY - 0.25;
-  trishulGroup.add(calyx);
+  trishulHeadGroup.add(calyx);
 
   // Broad Faceted Central Spearhead with Tall Oval Crimson Ruby Emblem
   const tridentBaseY = staffTopLocalY + 0.36;
@@ -6157,7 +6485,7 @@ export function buildPumdikotShivaSculpt(
     4,
   );
   spineRib.scale.set(0.65, 1.0, 1.85);
-  trishulGroup.add(spineRib);
+  trishulHeadGroup.add(spineRib);
 
   for (const sz of [-1, 1]) {
     const jewelBezel = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.048, 8, 20), tridentGoldMat);
@@ -6166,9 +6494,9 @@ export function buildPumdikotShivaSculpt(
     const jewelCore = new THREE.Mesh(new THREE.SphereGeometry(0.19, 14, 12), mats.crimsonGateMat);
     jewelCore.scale.set(0.72, 1.24, 0.44);
     jewelCore.position.set(0, tridentBaseY + 0.66, sz * 0.188);
-    trishulGroup.add(jewelBezel, jewelCore);
+    trishulHeadGroup.add(jewelBezel, jewelCore);
   }
-  trishulGroup.add(centerBlade);
+  trishulHeadGroup.add(centerBlade);
 
   // Broad Stepped Hammered-Gold U-Prongs matching exact silhouette in `image_250823dd.png`
   for (const sx of [-1, 1]) {
@@ -6193,9 +6521,10 @@ export function buildPumdikotShivaSculpt(
     const prongMesh = new THREE.Mesh(prongGeo, tridentGoldMat);
     prongMesh.position.y = tridentBaseY + 0.08;
     prongMesh.castShadow = true;
-    trishulGroup.add(prongMesh);
+    trishulHeadGroup.add(prongMesh);
   }
 
+  trishulGroup.add(trishulHeadGroup);
   group.add(trishulGroup);
 
   mergeStaticMeshesByMaterial(group, { preserveCustomShaderMaterials: true });
