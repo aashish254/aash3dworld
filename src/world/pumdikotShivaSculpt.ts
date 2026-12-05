@@ -107,32 +107,44 @@ function ensureVertexColor<T extends THREE.BufferGeometry>(
  * and subtle stone-plaster Vibhuti mottling.
  */
 function buildShivaBodySkinTextures(): { map: THREE.CanvasTexture; normal: THREE.CanvasTexture } {
-  const map = getCachedTexture('pumdikot-shiva-skin-v6-map', () => {
-    const made = makeCanvas(512, 512);
+  const map = getCachedTexture('pumdikot-shiva-skin-v7-map', () => {
+    const made = makeCanvas(1024, 1024);
     if (!made) return fallbackTexture(THREE.SRGBColorSpace);
     const [c, ctx] = made;
-    const g = ctx.createLinearGradient(0, 0, 0, 512);
+    const g = ctx.createLinearGradient(0, 0, 0, 1024);
     g.addColorStop(0.0, '#bae0f5');
-    g.addColorStop(0.45, '#9ed0ee');
-    g.addColorStop(0.85, '#81bce0');
-    g.addColorStop(1.0, '#69a7d2');
+    g.addColorStop(0.42, '#9ed0ee');
+    g.addColorStop(0.82, '#82bce0');
+    g.addColorStop(1.0, '#6aa6d0');
     ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 512, 512);
+    ctx.fillRect(0, 0, 1024, 1024);
 
-    for (let i = 0; i < 320; i++) {
-      const cx = hash2d(i, 7, 17) * 512;
-      const cy = hash2d(i, 13, 29) * 512;
-      const rad = 18 + hash2d(i, 19, 31) * 48;
-      const rg = ctx.createRadialGradient(cx, cy, 2, cx, cy, rad);
-      if (i % 2 === 0) {
-        rg.addColorStop(0, 'rgba(232, 247, 255, 0.22)');
+    // Subtle weathered stone-paint Vibhuti & sculpted mineral mottling
+    for (let i = 0; i < 620; i++) {
+      const cx = hash2d(i, 7, 17) * 1024;
+      const cy = hash2d(i, 13, 29) * 1024;
+      const rad = 24 + hash2d(i, 19, 31) * 76;
+      const rg = ctx.createRadialGradient(cx, cy, 3, cx, cy, rad);
+      if (i % 3 === 0) {
+        rg.addColorStop(0, 'rgba(236, 248, 255, 0.24)');
+      } else if (i % 3 === 1) {
+        rg.addColorStop(0, 'rgba(54, 106, 156, 0.14)');
       } else {
-        rg.addColorStop(0, 'rgba(62, 118, 168, 0.13)');
+        rg.addColorStop(0, 'rgba(208, 232, 246, 0.16)');
       }
       rg.addColorStop(1, 'rgba(158, 208, 238, 0)');
       ctx.fillStyle = rg;
       ctx.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
     }
+
+    // Fine painted stone micro-grain
+    for (let i = 0; i < 5200; i++) {
+      const gx = hash2d(i, 5, 41) * 1024;
+      const gy = hash2d(i, 11, 43) * 1024;
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 255, 255, 0.05)' : 'rgba(32, 68, 108, 0.05)';
+      ctx.fillRect(gx, gy, 2, 2);
+    }
+
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
@@ -140,20 +152,20 @@ function buildShivaBodySkinTextures(): { map: THREE.CanvasTexture; normal: THREE
     return tex;
   });
 
-  const normal = getCachedTexture('pumdikot-shiva-skin-v6-normal', () => {
-    const made = makeCanvas(256, 256);
+  const normal = getCachedTexture('pumdikot-shiva-skin-v7-normal', () => {
+    const made = makeCanvas(512, 512);
     if (!made) return fallbackTexture();
     const [hc, hCtx] = made;
     hCtx.fillStyle = '#808080';
-    hCtx.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 2000; i++) {
-      const sx = hash2d(i, 3, 53) * 256;
-      const sy = hash2d(i, 11, 59) * 256;
-      const v = 123 + Math.round(hash2d(i, 17, 61) * 10);
+    hCtx.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 4200; i++) {
+      const sx = hash2d(i, 3, 53) * 512;
+      const sy = hash2d(i, 11, 59) * 512;
+      const v = 120 + Math.round(hash2d(i, 17, 61) * 16);
       hCtx.fillStyle = `rgb(${v},${v},${v})`;
       hCtx.fillRect(sx, sy, 2, 2);
     }
-    const tex = new THREE.CanvasTexture(heightCanvasToNormalCanvas(hc, 0.32));
+    const tex = new THREE.CanvasTexture(heightCanvasToNormalCanvas(hc, 0.42));
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
     return tex;
   });
@@ -957,35 +969,38 @@ function buildAbhayaPalmTextures(): {
  * granular woody ridges, and subtle sacred ash dust inside crevices.
  */
 function buildRudrakshaTextures(): { map: THREE.CanvasTexture; normal: THREE.CanvasTexture } {
-  const map = getCachedTexture('pumdikot-rudraksha-v8-map', () => {
+  const map = getCachedTexture('pumdikot-rudraksha-v9-map', () => {
     const made = makeCanvas(256, 256);
     if (!made) return fallbackTexture(THREE.SRGBColorSpace);
     const [c, ctx] = made;
-    ctx.fillStyle = '#4e2712';
+    ctx.fillStyle = '#6f4824';
     ctx.fillRect(0, 0, 256, 256);
 
     // Longitudinal 5-mukhi sutures
     for (let m = 0; m < 5; m++) {
       const mx = (m + 0.5) * (256 / 5);
       const rg = ctx.createLinearGradient(mx - 14, 0, mx + 14, 0);
-      rg.addColorStop(0.0, 'rgba(78, 39, 18, 0)');
-      rg.addColorStop(0.5, 'rgba(24, 10, 4, 0.86)');
-      rg.addColorStop(1.0, 'rgba(78, 39, 18, 0)');
+      rg.addColorStop(0.0, 'rgba(111, 72, 36, 0)');
+      rg.addColorStop(0.5, 'rgba(34, 17, 7, 0.88)');
+      rg.addColorStop(1.0, 'rgba(111, 72, 36, 0)');
       ctx.fillStyle = rg;
       ctx.fillRect(mx - 14, 0, 28, 256);
     }
 
-    // Organic woody warts & deep pitted crevices
-    for (let i = 0; i < 900; i++) {
+    // Organic woody warts, golden-brown sunlit crest ridges & deep pitted crevices
+    for (let i = 0; i < 1100; i++) {
       const px = hash2d(i, 1, 353) * 256;
       const py = hash2d(i, 2, 359) * 256;
-      const rad = 1.6 + hash2d(i, 3, 367) * 3.4;
-      const light = i % 3 === 0;
-      ctx.fillStyle = light
-        ? 'rgba(138, 86, 48, 0.42)'
-        : i % 3 === 1
-          ? 'rgba(26, 12, 5, 0.65)'
-          : 'rgba(176, 146, 118, 0.16)';
+      const rad = 1.6 + hash2d(i, 3, 367) * 3.6;
+      const tier = i % 4;
+      ctx.fillStyle =
+        tier === 0
+          ? 'rgba(176, 130, 78, 0.54)'
+          : tier === 1
+            ? 'rgba(36, 18, 7, 0.68)'
+            : tier === 2
+              ? 'rgba(142, 98, 52, 0.45)'
+              : 'rgba(204, 176, 138, 0.22)';
       ctx.beginPath();
       ctx.arc(px, py, rad, 0, Math.PI * 2);
       ctx.fill();
@@ -999,7 +1014,7 @@ function buildRudrakshaTextures(): { map: THREE.CanvasTexture; normal: THREE.Can
     return tex;
   });
 
-  const normal = getCachedTexture('pumdikot-rudraksha-v8-normal', () => {
+  const normal = getCachedTexture('pumdikot-rudraksha-v9-normal', () => {
     const made = makeCanvas(256, 256);
     if (!made) return fallbackTexture();
     const [hc, hCtx] = made;
@@ -1008,21 +1023,21 @@ function buildRudrakshaTextures(): { map: THREE.CanvasTexture; normal: THREE.Can
 
     for (let m = 0; m < 5; m++) {
       const mx = (m + 0.5) * (256 / 5);
-      hCtx.fillStyle = '#282828';
-      hCtx.fillRect(mx - 3, 0, 6, 256);
+      hCtx.fillStyle = '#202020';
+      hCtx.fillRect(mx - 3.5, 0, 7, 256);
     }
 
-    for (let i = 0; i < 950; i++) {
+    for (let i = 0; i < 1100; i++) {
       const px = hash2d(i, 1, 373) * 256;
       const py = hash2d(i, 2, 379) * 256;
-      const rad = 1.8 + hash2d(i, 3, 383) * 3.6;
-      hCtx.fillStyle = i % 2 === 0 ? '#dcdcdc' : '#3a3a3a';
+      const rad = 1.8 + hash2d(i, 3, 383) * 3.8;
+      hCtx.fillStyle = i % 2 === 0 ? '#e6e6e6' : '#323232';
       hCtx.beginPath();
       hCtx.arc(px, py, rad, 0, Math.PI * 2);
       hCtx.fill();
     }
 
-    const tex = new THREE.CanvasTexture(heightCanvasToNormalCanvas(hc, 2.2));
+    const tex = new THREE.CanvasTexture(heightCanvasToNormalCanvas(hc, 2.8));
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
     tex.anisotropy = 4;
@@ -1033,107 +1048,148 @@ function buildRudrakshaTextures(): { map: THREE.CanvasTexture; normal: THREE.Can
 }
 
 /**
- * Rich Sculpted Golden-Ochre, Ivory-Cream & Dark-Umber Carved Fur Pelt Texture
- * matching `image_250823dd.png`: deeply carved directional golden/ivory fur strands
- * with soft recessed umber fur valleys along UV `V` (never zebra stripes!).
+ * Rich Sculpted 1024x1024 Golden-Ochre, Ivory-Cream & Dark-Umber Carved Fur Pelt Texture
+ * matching `image_ae554e36.png`: long, deeply sculpted sweeping directional fur ridges,
+ * sunlit cream guard hairs, warm golden amber fur, and dark organic tiger stripe bands.
  */
-function buildTigerFurTextures(): { map: THREE.CanvasTexture; normal: THREE.CanvasTexture } {
-  const map = getCachedTexture('pumdikot-tiger-fur-v5-map', () => {
-    const made = makeCanvas(512, 512);
+function buildTigerFurTextures(): {
+  map: THREE.CanvasTexture;
+  normal: THREE.CanvasTexture;
+  roughness: THREE.CanvasTexture;
+} {
+  const map = getCachedTexture('pumdikot-tiger-fur-v10-map', () => {
+    const made = makeCanvas(1024, 1024);
     if (!made) return fallbackTexture(THREE.SRGBColorSpace);
     const [c, ctx] = made;
-    const grad = ctx.createLinearGradient(0, 0, 512, 512);
-    grad.addColorStop(0.0, '#b5802b');
-    grad.addColorStop(0.5, '#c8963c');
-    grad.addColorStop(1.0, '#9e6d20');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 512, 512);
+    const W = 1024;
+    const H = 1024;
 
-    // Sunlit ivory-cream fur patches (matching the pale fur highlights in image_250823dd.png)
-    for (let i = 0; i < 80; i++) {
-      const cx = hash2d(i, 3, 71) * 512;
-      const cy = hash2d(i, 9, 73) * 512;
-      const rad = 18 + hash2d(i, 15, 79) * 38;
-      const rg = ctx.createRadialGradient(cx, cy, 2, cx, cy, rad);
-      rg.addColorStop(0, 'rgba(246, 234, 200, 0.42)');
+    const grad = ctx.createLinearGradient(0, 0, W, H);
+    grad.addColorStop(0.0, '#b3761b');
+    grad.addColorStop(0.5, '#c98e2b');
+    grad.addColorStop(1.0, '#8d5912');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Sunlit cream-ivory guard-fur highlights along sculpted tuft bands
+    for (let i = 0; i < 130; i++) {
+      const cx = hash2d(i, 3, 71) * W;
+      const cy = hash2d(i, 9, 73) * H;
+      const rad = 24 + hash2d(i, 15, 79) * 58;
+      const rg = ctx.createRadialGradient(cx, cy, 4, cx, cy, rad);
+      rg.addColorStop(0, 'rgba(250, 240, 212, 0.50)');
       rg.addColorStop(1, 'rgba(200, 150, 60, 0)');
       ctx.fillStyle = rg;
       ctx.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
     }
 
-    // Feathered organic umber tiger markings (subtle broken shading, NOT horizontal zebra tape)
-    for (let s = 0; s < 16; s++) {
-      const sx = hash2d(s, 1, 223) * 460;
-      const sy = hash2d(s, 2, 227) * 512;
-      const len = 65 + hash2d(s, 3, 229) * 120;
-      const thick = 7 + hash2d(s, 4, 233) * 9;
-      const rg = ctx.createLinearGradient(sx, sy, sx + len, sy + 18);
-      rg.addColorStop(0, 'rgba(42, 26, 14, 0)');
-      rg.addColorStop(0.25, 'rgba(44, 26, 12, 0.52)');
-      rg.addColorStop(0.75, 'rgba(44, 26, 12, 0.52)');
-      rg.addColorStop(1, 'rgba(42, 26, 14, 0)');
+    // Bold organic carved tiger-pelt dark-umber stripe bands (feathered with fur strands)
+    for (let s = 0; s < 28; s++) {
+      const sx = hash2d(s, 1, 223) * (W - 140);
+      const sy = hash2d(s, 2, 227) * H;
+      const len = 95 + hash2d(s, 3, 229) * 195;
+      const thick = 11 + hash2d(s, 4, 233) * 17;
+      const dy = (hash2d(s, 5, 239) - 0.5) * 44;
+      const rg = ctx.createLinearGradient(sx, sy, sx + len, sy + dy);
+      rg.addColorStop(0, 'rgba(28, 16, 7, 0)');
+      rg.addColorStop(0.22, 'rgba(30, 17, 7, 0.72)');
+      rg.addColorStop(0.78, 'rgba(30, 17, 7, 0.72)');
+      rg.addColorStop(1, 'rgba(28, 16, 7, 0)');
       ctx.strokeStyle = rg;
       ctx.lineWidth = thick;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(sx, sy);
-      ctx.quadraticCurveTo(sx + len * 0.5, sy + (hash2d(s, 5) - 0.5) * 20, sx + len, sy + 10);
+      ctx.quadraticCurveTo(sx + len * 0.5, sy + dy * 0.4 + 14, sx + len, sy + dy);
       ctx.stroke();
     }
 
-    // Dense directional carved ivory-gold & dark-umber fur locks along drape flow
-    for (let i = 0; i < 8000; i++) {
-      const fx = hash2d(i, 1, 83) * 512;
-      const fy = hash2d(i, 2, 89) * 512;
-      const mode = i % 5;
+    // 18,000 crisp sweeping carved fur strands (ivory crests + golden midfur + deep umber valleys)
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 18000; i++) {
+      const fx = hash2d(i, 1, 83) * W;
+      const fy = hash2d(i, 2, 89) * H;
+      const len = 28 + hash2d(i, 6, 91) * 48;
+      const sway = (hash2d(i, 5, 87) - 0.5) * 10;
+      const mode = i % 6;
       if (mode === 0 || mode === 1) {
-        ctx.strokeStyle = 'rgba(252, 244, 218, 0.42)';
-        ctx.lineWidth = 1.6;
-      } else if (mode === 2) {
-        ctx.strokeStyle = 'rgba(220, 168, 72, 0.34)';
-        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = 'rgba(254, 248, 226, 0.58)';
+        ctx.lineWidth = 1.9;
+      } else if (mode === 2 || mode === 3) {
+        ctx.strokeStyle = 'rgba(216, 154, 48, 0.46)';
+        ctx.lineWidth = 2.0;
       } else {
-        ctx.strokeStyle = 'rgba(44, 26, 10, 0.32)';
-        ctx.lineWidth = 1.25;
+        ctx.strokeStyle = 'rgba(28, 16, 6, 0.54)';
+        ctx.lineWidth = 1.65;
       }
       ctx.beginPath();
       ctx.moveTo(fx, fy);
-      ctx.lineTo(fx + (hash2d(i, 5) - 0.5) * 3.5, fy + 16 + hash2d(i, 6) * 18);
+      ctx.quadraticCurveTo(fx + sway * 0.6, fy + len * 0.5, fx + sway, fy + len);
       ctx.stroke();
     }
 
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(2, 2);
+    tex.repeat.set(2.4, 2.0);
     tex.anisotropy = 8;
     return tex;
   });
 
-  const normal = getCachedTexture('pumdikot-tiger-fur-v5-normal', () => {
-    const made = makeCanvas(256, 256);
+  const normal = getCachedTexture('pumdikot-tiger-fur-v10-normal', () => {
+    const made = makeCanvas(512, 512);
     if (!made) return fallbackTexture();
     const [hc, hCtx] = made;
-    hCtx.fillStyle = '#808080';
-    hCtx.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 4200; i++) {
-      const fx = hash2d(i, 4, 97) * 256;
-      const fy = hash2d(i, 8, 101) * 256;
-      const v = 72 + Math.round(hash2d(i, 12, 103) * 116);
+    const W = 512;
+    const H = 512;
+    hCtx.fillStyle = '#787878';
+    hCtx.fillRect(0, 0, W, H);
+    hCtx.lineCap = 'round';
+    for (let i = 0; i < 9000; i++) {
+      const fx = hash2d(i, 4, 97) * W;
+      const fy = hash2d(i, 8, 101) * H;
+      const len = 18 + hash2d(i, 16, 107) * 28;
+      const sway = (hash2d(i, 10, 109) - 0.5) * 7;
+      const v = i % 3 === 0 ? 236 : 32 + Math.round(hash2d(i, 12, 103) * 155);
       hCtx.strokeStyle = `rgb(${v},${v},${v})`;
-      hCtx.lineWidth = 1.8;
+      hCtx.lineWidth = i % 3 === 0 ? 1.9 : 1.5;
       hCtx.beginPath();
       hCtx.moveTo(fx, fy);
-      hCtx.lineTo(fx, fy + 16);
+      hCtx.quadraticCurveTo(fx + sway * 0.5, fy + len * 0.5, fx + sway, fy + len);
       hCtx.stroke();
     }
-    const tex = new THREE.CanvasTexture(heightCanvasToNormalCanvas(hc, 2.4));
+    const tex = new THREE.CanvasTexture(heightCanvasToNormalCanvas(hc, 3.4));
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(2, 2);
+    tex.repeat.set(2.4, 2.0);
+    tex.anisotropy = 8;
     return tex;
   });
 
-  return { map, normal };
+  const roughness = getCachedTexture('pumdikot-tiger-fur-v10-rough', () => {
+    const made = makeCanvas(512, 512);
+    if (!made) return fallbackTexture();
+    const [c, ctx] = made;
+    ctx.fillStyle = '#c4c4c4';
+    ctx.fillRect(0, 0, 512, 512);
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 4800; i++) {
+      const fx = hash2d(i, 2, 113) * 512;
+      const fy = hash2d(i, 6, 117) * 512;
+      const len = 20 + hash2d(i, 14, 121) * 26;
+      ctx.strokeStyle = i % 2 === 0 ? '#8a8a8a' : '#dcdcdc';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(fx, fy);
+      ctx.lineTo(fx + (hash2d(i, 8, 119) - 0.5) * 5, fy + len);
+      ctx.stroke();
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(2.4, 2.0);
+    return tex;
+  });
+
+  return { map, normal, roughness };
 }
 
 function buildJataHairTextures(): {
@@ -3318,6 +3374,41 @@ function buildDetailedShivaHeadAndFace(
         rEnd: 0.088,
         turns: 1.3,
       },
+      // Snug retro-auricular Jata curtain flowing directly behind the ear & Kundala hoop (eliminates sky gap behind ears)
+      {
+        pts: [
+          facePt(sx * 0.88, 0.805, 0.010),
+          facePt(sx * 1.24, 0.690, 0.020),
+          [sx * 1.06, headBaseY + 1.08, -0.06],
+          [sx * 1.18, headBaseY + 0.50, -0.14],
+        ],
+        rStart: 0.072,
+        rEnd: 0.102,
+        turns: 1.5,
+      },
+      {
+        pts: [
+          facePt(sx * 1.02, 0.765, 0.012),
+          [sx * 0.96, headBaseY + 1.48, -0.10],
+          [sx * 1.04, headBaseY + 0.88, -0.12],
+          [sx * 1.22, headBaseY + 0.36, -0.16],
+        ],
+        rStart: 0.084,
+        rEnd: 0.114,
+        turns: 1.4,
+      },
+      // Inner curtain hair draping right behind the Kundala hoop and neck side (zero sky gap inside hoop)
+      {
+        pts: [
+          facePt(sx * 1.14, 0.710, -0.004),
+          [sx * 0.84, headBaseY + 1.05, -0.05],
+          [sx * 0.88, headBaseY + 0.64, -0.04],
+          [sx * 1.04, headBaseY + 0.14, -0.10],
+        ],
+        rStart: 0.076,
+        rEnd: 0.112,
+        turns: 1.4,
+      },
     ];
     for (let wi = 0; wi < waveSpecs.length; wi++) {
       const ws = waveSpecs[wi];
@@ -3344,64 +3435,139 @@ function buildDetailedShivaHeadAndFace(
     group.add(sweepMesh);
   }
 
-  // 4. Mirrored Anatomical Sculpted Ears (Helix Rim, Elongated Lobe) & Golden Kundalas
+  // 4. Mirrored High-Detail Anatomical Sculpted Ears (Helix, Antihelix, Concha, Tragus, Pierced Lobe) & Brass Kundalas
   for (const sx of [-1, 1]) {
-    const earGroup = new THREE.Group();
-    earGroup.position.set(sx * 0.84, headBaseY + 1.24, 0.04);
-    earGroup.rotation.y = sx > 0 ? 1.24 : Math.PI - 1.24;
-    earGroup.rotation.x = sx * -0.08;
+    const ex = sx * 0.78;
+    const ey = headBaseY + 1.24;
+    const ez = -0.01;
+    // Outward normal (~64 deg from +Z) & backward tangent hugging side of cranium
+    const outX = sx * 0.89;
+    const outZ = 0.456;
+    const backX = sx * 0.456;
+    const backZ = -0.89;
+    const toEarWorld = (uBack: number, vUp: number, wOut: number): [number, number, number] => [
+      ex + backX * uBack + outX * wOut,
+      ey + vUp,
+      ez + backZ * uBack + outZ * wOut,
+    ];
 
-    const earShape = new THREE.Shape();
-    earShape.moveTo(0, -0.38);
-    earShape.bezierCurveTo(0.18, -0.40, 0.26, -0.14, 0.24, 0.14);
-    earShape.bezierCurveTo(0.22, 0.36, 0.02, 0.42, -0.10, 0.26);
-    earShape.quadraticCurveTo(-0.14, -0.04, 0, -0.38);
-
-    const earGeo = ensureVertexColor(
-      new THREE.ExtrudeGeometry(earShape, {
-        depth: 0.08,
-        bevelEnabled: true,
-        bevelThickness: 0.035,
-        bevelSize: 0.028,
-        bevelSegments: 2,
-      }),
-      0.94,
-      0.94,
-      0.94,
-    );
-    earGeo.translate(0, 0, -0.04);
-    const earBody = new THREE.Mesh(earGeo, skinMat);
-    earBody.castShadow = true;
-
-    const helixRim = createPlainLimb(
+    // Sculpted solid ear base backing & shaded concha bowl
+    const earBackGeo = buildAnatomicalLoft(
       [
-        [-0.04, 0.22, sx * 0.035],
-        [0.14, 0.32, sx * 0.042],
-        [0.23, 0.08, sx * 0.042],
-        [0.18, -0.18, sx * 0.035],
-        [0.06, -0.36, sx * 0.025],
+        { center: toEarWorld(0.02, -0.34, 0.02), rx: 0.085, rz: 0.055 },
+        { center: toEarWorld(0.05, -0.14, 0.04), rx: 0.125, rz: 0.072 },
+        { center: toEarWorld(0.06, 0.12, 0.05), rx: 0.145, rz: 0.076 },
+        { center: toEarWorld(0.03, 0.30, 0.04), rx: 0.102, rz: 0.056 },
+      ].map((s) => ({
+        ...s,
+        modulate: (theta: number) => ({
+          dx: 0,
+          dy: 0,
+          dz: 0,
+          shade: THREE.MathUtils.clamp(0.84 + Math.cos(theta) * 0.10, 0.72, 0.98),
+        }),
+      })),
+      18,
+      true,
+    );
+    const earBackMesh = new THREE.Mesh(earBackGeo, skinMat);
+    earBackMesh.castShadow = true;
+    earBackMesh.receiveShadow = true;
+    group.add(earBackMesh);
+
+    // Recessed darkened concha acoustic cavity
+    const conchaGeo = ensureVertexColor(new THREE.SphereGeometry(0.105, 14, 12), 0.74, 0.74, 0.74);
+    const concha = new THREE.Mesh(conchaGeo, skinMat);
+    const cPos = toEarWorld(0.01, -0.02, 0.065);
+    concha.position.set(cPos[0], cPos[1], cPos[2]);
+    concha.scale.set(0.68, 1.38, 0.62);
+    concha.rotation.y = sx * 1.10;
+    group.add(concha);
+
+    // Outer rolled Helix Rim sweeping from anterior root over crown down into the lobe
+    const helixGeo = buildSculptedSplineLimb(
+      [
+        toEarWorld(-0.06, 0.16, 0.05),
+        toEarWorld(0.03, 0.32, 0.075),
+        toEarWorld(0.15, 0.24, 0.095),
+        toEarWorld(0.18, 0.02, 0.095),
+        toEarWorld(0.13, -0.18, 0.088),
+        toEarWorld(0.05, -0.32, 0.085),
       ],
-      0.036,
-      0.042,
-      skinMat,
+      (t) => {
+        const taper = 0.036 + Math.sin(t * Math.PI) * 0.018;
+        return { rx: taper, rz: taper * 0.88, shade: 0.98 };
+      },
+      20,
+      10,
+      true,
+    );
+    const helixMesh = new THREE.Mesh(helixGeo, skinMat);
+    helixMesh.castShadow = true;
+    group.add(helixMesh);
+
+    // Inner Antihelix Ridge + Tragus nodule framing the ear canal
+    const antihelixGeo = buildSculptedSplineLimb(
+      [
+        toEarWorld(0.02, 0.20, 0.075),
+        toEarWorld(0.08, 0.08, 0.088),
+        toEarWorld(0.07, -0.08, 0.086),
+        toEarWorld(0.02, -0.18, 0.078),
+      ],
+      (t) => {
+        const r = 0.028 + Math.sin(t * Math.PI) * 0.012;
+        return { rx: r, rz: r * 0.82, shade: 0.95 };
+      },
       12,
       8,
+      true,
     );
+    const antihelixMesh = new THREE.Mesh(antihelixGeo, skinMat);
+    group.add(antihelixMesh);
 
-    const lobeGeo = ensureVertexColor(new THREE.SphereGeometry(0.085, 10, 8), 0.94, 0.94, 0.94);
-    const lobe = new THREE.Mesh(lobeGeo, skinMat);
-    lobe.scale.set(0.82, 1.35, 0.72);
-    lobe.position.set(0.04, -0.35, sx * 0.01);
+    const tragusGeo = ensureVertexColor(new THREE.SphereGeometry(0.044, 10, 8), 0.96, 0.96, 0.96);
+    const tragus = new THREE.Mesh(tragusGeo, skinMat);
+    const tPos = toEarWorld(-0.07, -0.04, 0.078);
+    tragus.position.set(tPos[0], tPos[1], tPos[2]);
+    tragus.scale.set(0.76, 1.32, 0.65);
+    group.add(tragus);
 
-    earGroup.add(earBody, helixRim, lobe);
-    group.add(earGroup);
+    // Elongated Pierced Earlobe physically wrapping around the exact top arc of the Brass Kundala
+    const piercePt = toEarWorld(0.04, -0.33, 0.082);
+    const lobeLoopGeo = buildSculptedSplineLimb(
+      [
+        toEarWorld(-0.03, -0.18, 0.068),
+        toEarWorld(0.01, -0.30, 0.084),
+        [piercePt[0], piercePt[1] - 0.036, piercePt[2] + 0.012],
+        toEarWorld(0.09, -0.29, 0.088),
+        toEarWorld(0.13, -0.18, 0.082),
+      ],
+      (t) => {
+        const bulge = 0.046 + Math.sin(t * Math.PI) * 0.026;
+        return { rx: bulge, rz: bulge * 0.86, shade: 0.95 };
+      },
+      16,
+      10,
+      true,
+    );
+    const lobeLoop = new THREE.Mesh(lobeLoopGeo, skinMat);
+    lobeLoop.castShadow = true;
+    group.add(lobeLoop);
 
-    // Prominent Brass-Gold Kundala Ring suspended cleanly from elongated earlobe
-    const kundala = new THREE.Mesh(new THREE.TorusGeometry(0.245, 0.050, 12, 26), kundalaBrassMat);
-    kundala.rotation.y = sx * 0.22;
-    kundala.position.set(sx * 0.91, headBaseY + 0.74, 0.13);
+    // Prominent Brass-Gold Kundala Ring suspended with zero gap directly through the pierced earlobe
+    const kundalaR = 0.228;
+    const kundala = new THREE.Mesh(new THREE.TorusGeometry(kundalaR, 0.056, 16, 36), kundalaBrassMat);
+    kundala.rotation.y = sx * 0.26;
+    kundala.position.set(piercePt[0], piercePt[1] - kundalaR + 0.012, piercePt[2] + 0.010);
     kundala.castShadow = true;
     group.add(kundala);
+
+    // Hammered brass clasp saddle where the Kundala pierces the earlobe
+    const claspGeo = new THREE.TorusGeometry(0.064, 0.024, 10, 18);
+    const clasp = new THREE.Mesh(claspGeo, kundalaBrassMat);
+    clasp.rotation.x = Math.PI * 0.5;
+    clasp.position.set(piercePt[0], piercePt[1] - 0.016, piercePt[2] + 0.010);
+    group.add(clasp);
   }
 }
 
@@ -3489,9 +3655,9 @@ function buildRockyPlinthAndPelt(
     uvs[ci * 2 + 1] = 0.5;
   }
   for (let rs = 0; rs < rSegs; rs++) {
-    idx.push(botCenter, rs, rs + 1);
+    idx.push(botCenter, rs + 1, rs);
     const tr = vRings * cols;
-    idx.push(topCenter, tr + rs + 1, tr + rs);
+    idx.push(topCenter, tr + rs, tr + rs + 1);
   }
 
   const rockGeo = new THREE.BufferGeometry();
@@ -3533,16 +3699,16 @@ function buildRockyPlinthAndPelt(
     group.add(bMesh);
   }
 
-  // Draped Tiger Pelt Blanket sitting atop rock mound (y = 1.25 .. 1.92m)
+  // Draped Tiger Pelt Blanket sitting atop rock mound (y = 1.25 .. 1.92m, strict outward-upward Lathe winding)
   const peltPts = [
-    new THREE.Vector2(0.0, 1.90),
-    new THREE.Vector2(2.85, 1.88),
-    new THREE.Vector2(4.48, 1.78),
-    new THREE.Vector2(5.16, 1.62),
-    new THREE.Vector2(5.42, 1.32),
-    new THREE.Vector2(5.24, 1.18),
-    new THREE.Vector2(4.62, 1.24),
     new THREE.Vector2(0.0, 1.40),
+    new THREE.Vector2(4.62, 1.24),
+    new THREE.Vector2(5.24, 1.18),
+    new THREE.Vector2(5.42, 1.32),
+    new THREE.Vector2(5.16, 1.62),
+    new THREE.Vector2(4.48, 1.78),
+    new THREE.Vector2(2.85, 1.88),
+    new THREE.Vector2(0.0, 1.90),
   ];
   const peltGeo = ensureVertexColor(new THREE.LatheGeometry(peltPts, 48));
   const pPos = peltGeo.attributes.position;
@@ -4315,13 +4481,26 @@ export function buildPumdikotShivaSculpt(
     }),
   );
 
-  const tigerFurMat = getCachedMaterial(mats, 'pumdikot-sculpt-tiger-v5', () =>
+  const tigerFurMat = getCachedMaterial(mats, 'pumdikot-sculpt-tiger-v9', () =>
     new THREE.MeshStandardMaterial({
       map: tigerFurTex.map,
       normalMap: tigerFurTex.normal,
-      normalScale: new THREE.Vector2(0.65, 0.65),
-      roughness: 0.72,
+      normalScale: new THREE.Vector2(0.95, 0.95),
+      roughnessMap: tigerFurTex.roughness,
+      roughness: 0.92,
       metalness: 0.02,
+    }),
+  );
+
+  const tigerDrapeMat = getCachedMaterial(mats, 'pumdikot-sculpt-tiger-drape-v9', () =>
+    new THREE.MeshStandardMaterial({
+      map: tigerFurTex.map,
+      normalMap: tigerFurTex.normal,
+      normalScale: new THREE.Vector2(1.05, 1.05),
+      roughnessMap: tigerFurTex.roughness,
+      roughness: 0.90,
+      metalness: 0.02,
+      vertexColors: true,
     }),
   );
 
@@ -4452,12 +4631,12 @@ export function buildPumdikotShivaSculpt(
     }),
   );
 
-  const rudrakshaMat = getCachedMaterial(mats, 'pumdikot-sculpt-rudraksha-v8', () =>
+  const rudrakshaMat = getCachedMaterial(mats, 'pumdikot-sculpt-rudraksha-v9', () =>
     new THREE.MeshStandardMaterial({
       map: rudrakshaTex.map,
       normalMap: rudrakshaTex.normal,
-      normalScale: new THREE.Vector2(0.55, 0.55),
-      roughness: 0.78,
+      normalScale: new THREE.Vector2(0.88, 0.88),
+      roughness: 0.68,
       metalness: 0.03,
       vertexColors: true,
     }),
@@ -4722,20 +4901,84 @@ export function buildPumdikotShivaSculpt(
     return pz + dz;
   };
 
+  // Exact torso + left-deltoid outer surface evaluator (guarantees zero sash/mala clipping)
+  const evalTorsoPoint = (py: number, theta: number): THREE.Vector3 => {
+    const [pz, rx, rz] = torsoRadiusAt(py);
+    const localY = py - legLift;
+    const cosT = Math.cos(theta);
+    const absT = Math.abs(theta);
+    let dz = 0;
+
+    if (localY >= 6.0 && localY <= 8.0 && cosT > 0.15) {
+      const pecV = Math.sin(((localY - 6.0) / 2.0) * Math.PI);
+      const pecSide = Math.exp(-Math.pow((absT - 0.56) / 0.38, 2));
+      const sternumCleft = Math.exp(-Math.pow(theta / 0.14, 2));
+      dz += pecV * pecSide * 0.21 - pecV * sternumCleft * 0.10;
+    }
+    if (localY >= 3.8 && localY < 6.1 && cosT > 0.2) {
+      const absMask = Math.exp(-Math.pow((absT - 0.24) / 0.18, 2));
+      const lineaAlba = Math.exp(-Math.pow(theta / 0.09, 2));
+      dz += absMask * 0.07 - lineaAlba * 0.05;
+    }
+    if (localY >= 7.85 && localY <= 8.75 && cosT > 0.25) {
+      const clavBand =
+        Math.exp(-Math.pow((localY - 8.22) / 0.14, 2)) *
+        Math.exp(-Math.pow((absT - 0.52) / 0.36, 2));
+      const throatHollow =
+        Math.exp(-Math.pow((localY - 8.42) / 0.18, 2)) *
+        Math.exp(-Math.pow(theta / 0.18, 2));
+      dz += clavBand * 0.09 - throatHollow * 0.11;
+    }
+    if (cosT < -0.3 && localY < 8.4) {
+      const spineDip = Math.exp(-Math.pow((absT - Math.PI) / 0.18, 2));
+      dz += spineDip * 0.12;
+    }
+
+    const pt = new THREE.Vector3(Math.sin(theta) * rx, py, pz + cosT * rz + dz);
+    // Smoothly wrap over left deltoid ellipsoid if vertex approaches left shoulder
+    if (pt.x > 1.35 && pt.y > 6.75 + legLift && pt.y < 8.55 + legLift) {
+      const dxD = (pt.x - 2.18) / 0.95;
+      const dyD = (pt.y - (7.62 + legLift)) / 1.08;
+      const dzD = (pt.z - 0.08) / 0.92;
+      const distD = Math.hypot(dxD, dyD, dzD);
+      if (distD < 0.79 && distD > 1e-4) {
+        const s = 0.79 / distD;
+        pt.set(2.18 + dxD * s * 0.95, 7.62 + legLift + dyD * s * 1.08, 0.08 + dzD * s * 0.92);
+      }
+    }
+    return pt;
+  };
+
+  const evalTorsoOutwardNormal = (py: number, theta: number): THREE.Vector3 => {
+    const epsT = 0.03;
+    const epsY = 0.04;
+    const pT0 = evalTorsoPoint(py, theta - epsT);
+    const pT1 = evalTorsoPoint(py, theta + epsT);
+    const pY0 = evalTorsoPoint(py - epsY, theta);
+    const pY1 = evalTorsoPoint(py + epsY, theta);
+    const dTheta = pT1.sub(pT0);
+    const dY = pY1.sub(pY0);
+    // theta increases +Z -> +X on front chest; dTheta x dY = (+X) x (+Y) = +Z (strictly outward!)
+    return new THREE.Vector3().crossVectors(dTheta, dY).normalize();
+  };
+
   // -------------------------------------------------------------------------
-  // D. SCULPTED TIGER-PELT WAIST DHOTI & HIGH-RELIEF DRAPED SHOULDER SASH
+  // D. SCULPTED TIGER-PELT WAIST DHOTI & SURFACE-CONFORMING CARVED SHOULDER SASH
   // -------------------------------------------------------------------------
   const dhotiPts = [
-    new THREE.Vector2(0.0, 1.82),
-    new THREE.Vector2(2.30, 1.82),
-    new THREE.Vector2(2.26, 2.22),
-    new THREE.Vector2(2.14, 2.68),
-    new THREE.Vector2(1.96, 3.22),
-    new THREE.Vector2(1.76, 3.68 + legLift),
-    new THREE.Vector2(0.0, 3.68 + legLift),
+    new THREE.Vector2(0.0, 1.66),
+    new THREE.Vector2(2.46, 1.66),
+    new THREE.Vector2(2.42, 1.96),
+    new THREE.Vector2(2.28, 2.38),
+    new THREE.Vector2(2.14, 2.86),
+    new THREE.Vector2(1.96, 3.34),
+    new THREE.Vector2(1.86, 3.64 + legLift),
+    new THREE.Vector2(1.72, 3.76 + legLift),
+    new THREE.Vector2(0.0, 3.76 + legLift),
   ];
-  const dhotiGeo = new THREE.LatheGeometry(dhotiPts, 48);
+  const dhotiGeo = ensureVertexColor(new THREE.LatheGeometry(dhotiPts, 72));
   const dPos = dhotiGeo.attributes.position;
+  const dCol = dhotiGeo.attributes.color as THREE.BufferAttribute;
   for (let i = 0; i < dPos.count; i++) {
     const x = dPos.getX(i);
     const y = dPos.getY(i);
@@ -4743,185 +4986,348 @@ export function buildPumdikotShivaSculpt(
     const r = Math.hypot(x, z);
     if (r > 1.0) {
       const a = Math.atan2(x, z);
-      const furPleat = Math.sin(a * 22 + y * 4.2) * 0.048;
-      const topWave = y > 3.4 + legLift ? Math.sin(a * 7) * 0.05 : 0;
-      dPos.setXYZ(i, x + Math.sin(a) * furPleat, y + topWave, z + Math.cos(a) * furPleat);
+      // Rich deeply sculpted horizontal & sweeping diagonal waist folds matching image_ae554e36.png
+      const primaryFold = Math.sin(y * 8.6 + Math.sin(a * 2.5) * 1.65) * 0.062;
+      const secondaryFur = Math.sin(a * 20 + y * 5.2) * 0.026;
+      const waistRoll = y > 3.30 + legLift ? Math.sin(((y - (3.30 + legLift)) / 0.86) * Math.PI) * 0.072 : 0;
+      const topWave = y > 3.55 + legLift ? Math.sin(a * 6 + 0.6) * 0.045 : 0;
+      const radialAdd = primaryFold + secondaryFur + waistRoll;
+      dPos.setXYZ(i, x + Math.sin(a) * radialAdd, y + topWave, z + Math.cos(a) * radialAdd);
+      const shade = THREE.MathUtils.clamp(0.90 + primaryFold * 3.1 + secondaryFur * 2.0 + waistRoll * 1.1, 0.64, 1.14);
+      dCol.setXYZ(i, shade, shade, shade);
     }
   }
-  weldLatheSeamNormals(dhotiGeo, 48);
-  const dhotiWrap = new THREE.Mesh(dhotiGeo, tigerFurMat);
+  weldLatheSeamNormals(dhotiGeo, 72);
+  const dhotiWrap = new THREE.Mesh(dhotiGeo, tigerDrapeMat);
   dhotiWrap.scale.set(1.08, 1.0, 0.80);
   dhotiWrap.position.set(0, 0.0, 0.06);
   dhotiWrap.castShadow = true;
   dhotiWrap.receiveShadow = true;
   group.add(dhotiWrap);
 
-  const sashPts: Array<[number, number, number]> = [
-    [1.38, 7.68 + legLift, -0.82],
-    [1.76, 8.06 + legLift, -0.24],
-    [1.78, 7.98 + legLift, 0.56],
-    [1.28, 7.05 + legLift, frontTorsoSurfaceZ(1.28, 7.05 + legLift) + 0.04],
-    [0.54, 5.75 + legLift, frontTorsoSurfaceZ(0.54, 5.75 + legLift) + 0.04],
-    [-0.36, 4.45 + legLift, frontTorsoSurfaceZ(-0.36, 4.45 + legLift) + 0.04],
-    [-1.24, 3.48 + legLift, frontTorsoSurfaceZ(-1.24, 3.48 + legLift) + 0.04],
-    [-1.65, 3.16 + legLift, -0.24],
+  // Surface-Conforming Sculpted Tiger-Skin Shoulder Sash parameterized cleanly on (py, theta)
+  // so every single vertex floats STRICTLY OUTSIDE the chest, collarbone & left deltoid!
+  const sashSurfaceStops: Array<[number, number, number]> = [
+    // [py, theta, halfAngularSpan(rad)]
+    [7.28 + legLift, 2.38, 0.24],
+    [8.02 + legLift, 1.88, 0.34],
+    [8.30 + legLift, 1.38, 0.38],
+    [8.04 + legLift, 0.90, 0.36],
+    [7.05 + legLift, 0.56, 0.34],
+    [5.80 + legLift, 0.24, 0.34],
+    [4.62 + legLift, -0.18, 0.33],
+    [3.76 + legLift, -0.74, 0.30],
+    [3.42 + legLift, -1.56, 0.24],
   ];
-  const sashPath = new THREE.CatmullRomCurve3(sashPts.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
-  const sashSegs = 44;
-  const sashWidthSegs = 20;
-  const sCols = sashWidthSegs + 1;
-  const sPositions = new Float32Array((sashSegs + 1) * sCols * 3);
-  const sUvs = new Float32Array((sashSegs + 1) * sCols * 2);
+  const sashCurve2D = new THREE.CatmullRomCurve3(
+    sashSurfaceStops.map(([py, th, hw]) => new THREE.Vector3(py, th, hw)),
+  );
+  const sashSegs = 68;
+  const sashRingSegs = 36;
+  const sCols = sashRingSegs + 1;
+  const sRingVerts = (sashSegs + 1) * sCols;
+  const sTotalVerts = sRingVerts + 2;
+  const sPositions = new Float32Array(sTotalVerts * 3);
+  const sColors = new Float32Array(sTotalVerts * 3);
+  const sUvs = new Float32Array(sTotalVerts * 2);
   const sIdx: number[] = [];
-  const sPt = new THREE.Vector3();
-  const sTan = new THREE.Vector3();
-  const sNorm = new THREE.Vector3();
-  const sBinorm = new THREE.Vector3();
+  const sashOuterSamples: Array<[number, number, number]> = [];
+
+  const c0 = new THREE.Vector3();
+  const c1 = new THREE.Vector3();
+  const cTan = new THREE.Vector3();
 
   for (let i = 0; i <= sashSegs; i++) {
     const t = i / sashSegs;
-    sashPath.getPointAt(t, sPt);
-    sashPath.getTangentAt(t, sTan).normalize();
-    sNorm.set(sPt.x, 0, sPt.z - 0.08).normalize();
-    if (sPt.y > 7.5 + legLift) {
-      sNorm.set(sPt.x * 0.42, 0.88, sPt.z * 0.35).normalize();
-    }
-    sBinorm.crossVectors(sTan, sNorm).normalize();
+    sashCurve2D.getPointAt(t, c0);
+    sashCurve2D.getTangentAt(t, cTan);
 
-    const halfWidth = 0.58 + Math.sin(t * Math.PI) * 0.22;
+    const centerPy = c0.x;
+    const centerTheta = c0.y;
+    const endPinch = Math.pow(Math.sin(THREE.MathUtils.lerp(0.05, 0.95, t) * Math.PI), 0.30);
+    const halfSpan = c0.z * endPinch;
 
-    for (let j = 0; j <= sashWidthSegs; j++) {
-      const wFrac = (j / sashWidthSegs) * 2 - 1;
-      const furFolds = Math.sin(wFrac * Math.PI * 6 + Math.sin(t * 10) * 0.9) * 0.055;
-      const edgeTuck = Math.pow(Math.abs(wFrac), 2.2) * 0.065;
-      const thicknessOffset = 0.058 + furFolds - edgeTuck;
+    // Perpendicular direction across cloth width in (py, theta) parameter space
+    const dPyRaw = -cTan.y * 2.1; // scale factor between py meters and theta radians
+    const dThRaw = cTan.x * 0.48;
+    const len2D = Math.hypot(dPyRaw, dThRaw) || 1;
+    const wPyDir = dPyRaw / len2D;
+    const wThDir = dThRaw / len2D;
+
+    const baseLift = 0.056; // strict clearance above torso & deltoid skin
+    const thickArch = 0.072 * endPinch;
+
+    for (let j = 0; j <= sashRingSegs; j++) {
+      const u = j / sashRingSegs;
+      const phi = u * Math.PI * 2;
+      const cosP = Math.cos(phi);
+      const sinP = Math.sin(phi);
+      const isOuter = sinP >= 0;
+      const edgeFade = Math.max(0, sinP);
+
+      // High-relief 3D sculpted diagonal fur folds + secondary fur lock grooves (fade smoothly at borders!)
+      const macroFold = isOuter
+        ? Math.sin(cosP * Math.PI * 5.0 + Math.sin(t * 13.0) * 0.85) * 0.044 * edgeFade
+        : 0;
+      const microFur = isOuter
+        ? Math.sin(cosP * Math.PI * 13.0 + t * 20.0) * 0.012 * edgeFade
+        : 0;
+      const foldSum = macroFold + microFur;
+
+      // Subtle organic scalloped pelt border wave along edges
+      const edgeWave = 1.0 + Math.sin(t * Math.PI * 18.0 + cosP * 2.0) * 0.055;
+      const wOff = cosP * halfSpan * edgeWave;
+      const vPy = THREE.MathUtils.clamp(centerPy + wPyDir * wOff * 1.45, 2.35, 8.62 + legLift);
+      const vTheta = centerTheta + wThDir * wOff;
+
+      const surfPt = evalTorsoPoint(vPy, vTheta);
+      const surfNorm = evalTorsoOutwardNormal(vPy, vTheta);
+
+      const radialOut = isOuter
+        ? baseLift + sinP * thickArch + foldSum
+        : Math.max(0.030, baseLift + sinP * 0.022);
+
+      const vx = surfPt.x + surfNorm.x * radialOut;
+      const vy = surfPt.y + surfNorm.y * radialOut;
+      const vz = surfPt.z + surfNorm.z * radialOut;
 
       const idx = i * sCols + j;
-      sPositions[idx * 3] = sPt.x + sBinorm.x * wFrac * halfWidth + sNorm.x * thicknessOffset;
-      sPositions[idx * 3 + 1] = sPt.y + sBinorm.y * wFrac * halfWidth + sNorm.y * thicknessOffset;
-      sPositions[idx * 3 + 2] = sPt.z + sBinorm.z * wFrac * halfWidth + sNorm.z * thicknessOffset;
+      sPositions[idx * 3] = vx;
+      sPositions[idx * 3 + 1] = vy;
+      sPositions[idx * 3 + 2] = vz;
 
-      sUvs[idx * 2] = j / sashWidthSegs;
-      sUvs[idx * 2 + 1] = t * 2.5;
+      // Crisp sculpted shadow valleys & sunlit ivory fold crests matching image_ae554e36.png
+      const shade = isOuter
+        ? THREE.MathUtils.clamp(0.92 + foldSum * 4.6 + edgeFade * 0.08, 0.64, 1.14)
+        : 0.72;
+      sColors[idx * 3] = shade;
+      sColors[idx * 3 + 1] = shade;
+      sColors[idx * 3 + 2] = shade;
+
+      sUvs[idx * 2] = cosP * 0.55 + 0.55;
+      sUvs[idx * 2 + 1] = t * 3.8;
+
+      if (isOuter && vz > 0.0) {
+        sashOuterSamples.push([vx, vy, vz]);
+      }
     }
   }
   for (let i = 0; i < sashSegs; i++) {
-    for (let j = 0; j < sashWidthSegs; j++) {
+    for (let j = 0; j < sashRingSegs; j++) {
       const a = i * sCols + j;
       const b = (i + 1) * sCols + j;
       const c = (i + 1) * sCols + j + 1;
       const d = i * sCols + j + 1;
-      sIdx.push(a, d, b, b, d, c);
+      sIdx.push(a, b, d, b, c, d);
     }
   }
+  const sStartCap = sRingVerts;
+  const sEndCap = sRingVerts + 1;
+  sashCurve2D.getPointAt(0, c0);
+  const pStart = evalTorsoPoint(c0.x, c0.y).addScaledVector(evalTorsoOutwardNormal(c0.x, c0.y), 0.056);
+  sPositions[sStartCap * 3] = pStart.x;
+  sPositions[sStartCap * 3 + 1] = pStart.y;
+  sPositions[sStartCap * 3 + 2] = pStart.z;
+  sashCurve2D.getPointAt(1, c1);
+  const pEnd = evalTorsoPoint(c1.x, c1.y).addScaledVector(evalTorsoOutwardNormal(c1.x, c1.y), 0.056);
+  sPositions[sEndCap * 3] = pEnd.x;
+  sPositions[sEndCap * 3 + 1] = pEnd.y;
+  sPositions[sEndCap * 3 + 2] = pEnd.z;
+  for (const ci of [sStartCap, sEndCap]) {
+    sColors[ci * 3] = 0.85;
+    sColors[ci * 3 + 1] = 0.85;
+    sColors[ci * 3 + 2] = 0.85;
+    sUvs[ci * 2] = 0.5;
+    sUvs[ci * 2 + 1] = ci === sStartCap ? 0 : 1;
+  }
+  for (let j = 0; j < sashRingSegs; j++) {
+    sIdx.push(sStartCap, j + 1, j);
+    const er = sashSegs * sCols;
+    sIdx.push(sEndCap, er + j, er + j + 1);
+  }
+
   const sashGeo = new THREE.BufferGeometry();
   sashGeo.setAttribute('position', new THREE.BufferAttribute(sPositions, 3));
+  sashGeo.setAttribute('color', new THREE.BufferAttribute(sColors, 3));
   sashGeo.setAttribute('uv', new THREE.BufferAttribute(sUvs, 2));
   sashGeo.setIndex(sIdx);
   sashGeo.computeVertexNormals();
-  const sashMatDouble = getCachedMaterial(mats, 'pumdikot-sculpt-tiger-sash-v5', () => {
-    const m = (tigerFurMat as THREE.MeshStandardMaterial).clone();
-    m.side = THREE.DoubleSide;
-    return m;
-  });
-  const sashMesh = new THREE.Mesh(sashGeo, sashMatDouble);
+  const sNormAttr = sashGeo.attributes.normal as THREE.BufferAttribute;
+  const sn0 = new THREE.Vector3();
+  const sn1 = new THREE.Vector3();
+  for (let i = 0; i <= sashSegs; i++) {
+    const i0 = i * sCols;
+    const i1 = i * sCols + sashRingSegs;
+    sn0.fromBufferAttribute(sNormAttr, i0);
+    sn1.fromBufferAttribute(sNormAttr, i1);
+    sn0.add(sn1).normalize();
+    sNormAttr.setXYZ(i0, sn0.x, sn0.y, sn0.z);
+    sNormAttr.setXYZ(i1, sn0.x, sn0.y, sn0.z);
+  }
+  sNormAttr.needsUpdate = true;
+
+  const sashMesh = new THREE.Mesh(sashGeo, tigerDrapeMat);
   sashMesh.castShadow = true;
   sashMesh.receiveShadow = true;
   group.add(sashMesh);
 
-  for (let f = 0; f < 6; f++) {
-    const ft = f / 5;
-    const fringe = createPlainLimb(
-      [
-        [2.05, 7.85 + legLift - ft * 0.12, -0.32 + ft * 0.22],
-        [2.42, 7.45 + legLift - ft * 0.10, -0.20 + ft * 0.20],
-        [2.58, 6.95 + legLift - ft * 0.08, -0.08 + ft * 0.18],
-      ],
-      0.135,
-      0.042,
-      tigerFurMat,
-      8,
-      6,
+  // Carved tapered tiger-pelt shoulder fur locks hugging smoothly over the left deltoid (zero clipping!)
+  for (let f = 0; f < 9; f++) {
+    const ft = f / 8;
+    const thStart = THREE.MathUtils.lerp(1.98, 0.94, ft);
+    const p0 = evalTorsoPoint(8.18 + legLift, thStart);
+    const n0 = evalTorsoOutwardNormal(8.18 + legLift, thStart);
+    const p1 = evalTorsoPoint(7.92 + legLift, thStart);
+    const n1 = evalTorsoOutwardNormal(7.92 + legLift, thStart);
+    const angD = THREE.MathUtils.lerp(-0.56, 0.56, ft);
+    const projectDeltoidOuter = (pt: THREE.Vector3, targetScale = 0.855): [number, number, number] => {
+      const dx = (pt.x - 2.18) / 0.95;
+      const dy = (pt.y - (7.62 + legLift)) / 1.08;
+      const dz = (pt.z - 0.08) / 0.92;
+      const len = Math.hypot(dx, dy, dz) || 1;
+      const s = Math.max(len, targetScale) / len;
+      return [2.18 + dx * s * 0.95, 7.62 + legLift + dy * s * 1.08, 0.08 + dz * s * 0.92];
+    };
+    const tuftEnd: [number, number, number] = [
+      2.18 + Math.cos(angD) * 0.95 * 0.85,
+      7.62 + legLift - 0.14 - Math.abs(ft - 0.5) * 0.12,
+      0.08 + Math.sin(angD) * 0.92 * 0.85,
+    ];
+    const midPt = new THREE.Vector3(
+      (p1.x + tuftEnd[0]) * 0.5 + 0.08,
+      (p1.y + tuftEnd[1]) * 0.5 + 0.08,
+      (p1.z + tuftEnd[2]) * 0.5,
     );
-    group.add(fringe);
+    const tuftGeo = buildSculptedSplineLimb(
+      [
+        projectDeltoidOuter(p0.clone().addScaledVector(n0, 0.07), 0.83),
+        projectDeltoidOuter(p1.clone().addScaledVector(n1, 0.09), 0.855),
+        projectDeltoidOuter(midPt, 0.865),
+        tuftEnd,
+      ],
+      (t) => {
+        const r = THREE.MathUtils.lerp(0.11, 0.018, Math.pow(t, 0.88));
+        return { rx: r * 1.18, rz: r * 0.72, shade: 0.96 - t * 0.06 };
+      },
+      14,
+      8,
+      true,
+    );
+    const tuft = new THREE.Mesh(tuftGeo, tigerDrapeMat);
+    tuft.castShadow = true;
+    group.add(tuft);
   }
 
   // -------------------------------------------------------------------------
-  // E. CONTINUOUS TOUCHING RUDRAKSHA MALAS (4 DISTINCT STRANDS AS IN PHOTO)
+  // E. CONTINUOUS TOUCHING RUDRAKSHA MALAS (ZERO INTER-STRAND & SASH COLLISION)
   // -------------------------------------------------------------------------
-  const chestMalaZ = (x: number, y: number, extra = 0.10): number => {
-    const baseZ = frontTorsoSurfaceZ(x, y);
-    const sashX = THREE.MathUtils.lerp(-1.25, 1.55, THREE.MathUtils.clamp((y - (3.5 + legLift)) / 4.2, 0, 1));
-    const onSash = Math.exp(-Math.pow((x - sashX) / 0.88, 2));
-    return baseZ + extra + onSash * 0.165;
+  const chestMalaZ = (x: number, y: number, beadR = 0.070, extra = 0.074): number => {
+    const [, rx] = torsoRadiusAt(y);
+    const theta = Math.asin(THREE.MathUtils.clamp(x / rx, -0.95, 0.95));
+    const surfPt = evalTorsoPoint(y, theta);
+    let minZ = Math.max(frontTorsoSurfaceZ(x, y), surfPt.z) + beadR + extra;
+    // Also guard against clavicle bulge slightly below neck drop
+    if (y > 8.15 + legLift) {
+      const [, rxC] = torsoRadiusAt(8.24 + legLift);
+      const thC = Math.asin(THREE.MathUtils.clamp(x / rxC, -0.95, 0.95));
+      const clavZ = evalTorsoPoint(8.24 + legLift, thC).z + beadR + extra * 0.90;
+      if (clavZ > minZ) minZ = clavZ;
+    }
+    for (let si = 0; si < sashOuterSamples.length; si++) {
+      const [sx, sy, sz] = sashOuterSamples[si];
+      const d = Math.hypot(x - sx, y - sy);
+      if (d < 0.36) {
+        const reqZ = sz + beadR + 0.056;
+        if (reqZ > minZ) minZ = reqZ;
+      }
+    }
+    // Keep neck/collar end-points safely in front of torso center depth
+    if (y > 8.35 + legLift && minZ < 0.24) minZ = 0.24;
+    return minZ;
   };
 
-  // 1. Snug collar mala right below Vasuki neck coil
+  // 1. Snug collar mala right below Vasuki neck coil (r = 0.064)
   addSculptedRudrakshaMala(
     group,
     [
-      [-0.72, 8.65 + legLift, 0.25],
-      [-0.50, 8.15 + legLift, chestMalaZ(-0.50, 8.15 + legLift, 0.07)],
-      [0.0, 7.98 + legLift, chestMalaZ(0, 7.98 + legLift, 0.07)],
-      [0.50, 8.15 + legLift, chestMalaZ(0.50, 8.15 + legLift, 0.07)],
-      [0.72, 8.65 + legLift, 0.25],
+      [-0.52, 8.50 + legLift, chestMalaZ(-0.52, 8.50 + legLift, 0.064, 0.068)],
+      [-0.45, 8.24 + legLift, chestMalaZ(-0.45, 8.24 + legLift, 0.064, 0.068)],
+      [-0.36, 8.04 + legLift, chestMalaZ(-0.36, 8.04 + legLift, 0.064, 0.068)],
+      [0.0, 7.86 + legLift, chestMalaZ(0.0, 7.86 + legLift, 0.064, 0.068)],
+      [0.36, 8.04 + legLift, chestMalaZ(0.36, 8.04 + legLift, 0.064, 0.068)],
+      [0.45, 8.24 + legLift, chestMalaZ(0.45, 8.24 + legLift, 0.064, 0.068)],
+      [0.52, 8.50 + legLift, chestMalaZ(0.52, 8.50 + legLift, 0.064, 0.068)],
     ],
     0,
-    0.074,
+    0.064,
     rudrakshaMat,
     kundalaBrassMat,
   );
 
-  // 2. Medium Upper-Chest Mala
+  // 2. Medium Upper-Chest Mala (r = 0.066, cleanly separated from #1 & #3)
   addSculptedRudrakshaMala(
     group,
     [
-      [-0.84, 8.48 + legLift, 0.24],
-      [-0.72, 7.45 + legLift, chestMalaZ(-0.72, 7.45 + legLift)],
-      [-0.36, 6.95 + legLift, chestMalaZ(-0.36, 6.95 + legLift)],
-      [0.0, 6.80 + legLift, chestMalaZ(0, 6.80 + legLift)],
-      [0.36, 6.95 + legLift, chestMalaZ(0.36, 6.95 + legLift)],
-      [0.72, 7.45 + legLift, chestMalaZ(0.72, 7.45 + legLift)],
-      [0.84, 8.48 + legLift, 0.24],
+      [-0.70, 8.46 + legLift, chestMalaZ(-0.70, 8.46 + legLift, 0.066)],
+      [-0.66, 8.22 + legLift, chestMalaZ(-0.66, 8.22 + legLift, 0.066)],
+      [-0.58, 7.62 + legLift, chestMalaZ(-0.58, 7.62 + legLift, 0.066)],
+      [-0.32, 7.20 + legLift, chestMalaZ(-0.32, 7.20 + legLift, 0.066)],
+      [0.0, 7.06 + legLift, chestMalaZ(0.0, 7.06 + legLift, 0.066)],
+      [0.32, 7.20 + legLift, chestMalaZ(0.32, 7.20 + legLift, 0.066)],
+      [0.58, 7.62 + legLift, chestMalaZ(0.58, 7.62 + legLift, 0.066)],
+      [0.66, 8.22 + legLift, chestMalaZ(0.66, 8.22 + legLift, 0.066)],
+      [0.70, 8.46 + legLift, chestMalaZ(0.70, 8.46 + legLift, 0.066)],
     ],
     0,
-    0.078,
+    0.066,
     rudrakshaMat,
     kundalaBrassMat,
   );
 
-  // 3. Long Hanging Chest Mala #1 (paired vertical-drape look matching image_250823dd.png)
+  // 3. Inner Long Hanging Chest Mala #1 (r = 0.068, nested cleanly >= 0.22m inside #4 & outside #2)
   addSculptedRudrakshaMala(
     group,
     [
-      [-0.94, 8.34 + legLift, 0.22],
-      [-0.82, 6.82 + legLift, chestMalaZ(-0.82, 6.82 + legLift)],
-      [-0.48, 5.25 + legLift, chestMalaZ(-0.48, 5.25 + legLift)],
-      [0.0, 4.76 + legLift, chestMalaZ(0, 4.76 + legLift)],
-      [0.48, 5.25 + legLift, chestMalaZ(0.48, 5.25 + legLift)],
-      [0.82, 6.82 + legLift, chestMalaZ(0.82, 6.82 + legLift)],
-      [0.94, 8.34 + legLift, 0.22],
+      [-0.88, 8.40 + legLift, chestMalaZ(-0.88, 8.40 + legLift, 0.068)],
+      [-0.86, 8.18 + legLift, chestMalaZ(-0.86, 8.18 + legLift, 0.068)],
+      [-0.82, 7.50 + legLift, chestMalaZ(-0.82, 7.50 + legLift, 0.068)],
+      [-0.63, 6.24 + legLift, chestMalaZ(-0.63, 6.24 + legLift, 0.068)],
+      [-0.42, 5.20 + legLift, chestMalaZ(-0.42, 5.20 + legLift, 0.068)],
+      [-0.21, 4.86 + legLift, chestMalaZ(-0.21, 4.86 + legLift, 0.068)],
+      [0.0, 4.80 + legLift, chestMalaZ(0.0, 4.80 + legLift, 0.068)],
+      [0.21, 4.86 + legLift, chestMalaZ(0.21, 4.86 + legLift, 0.068)],
+      [0.42, 5.20 + legLift, chestMalaZ(0.42, 5.20 + legLift, 0.068)],
+      [0.63, 6.24 + legLift, chestMalaZ(0.63, 6.24 + legLift, 0.068)],
+      [0.82, 7.50 + legLift, chestMalaZ(0.82, 7.50 + legLift, 0.068)],
+      [0.86, 8.18 + legLift, chestMalaZ(0.86, 8.18 + legLift, 0.068)],
+      [0.88, 8.40 + legLift, chestMalaZ(0.88, 8.40 + legLift, 0.068)],
     ],
     0,
-    0.084,
+    0.068,
     rudrakshaMat,
     kundalaBrassMat,
   );
 
-  // 4. Outer Paired Long Hanging Chest Mala #2
+  // 4. Outer Paired Long Hanging Chest Mala #2 (r = 0.070, parallel twin strictly >= 0.22m outside #3)
   addSculptedRudrakshaMala(
     group,
     [
-      [-1.08, 8.20 + legLift, 0.18],
-      [-0.96, 6.52 + legLift, chestMalaZ(-0.96, 6.52 + legLift)],
-      [-0.60, 4.90 + legLift, chestMalaZ(-0.60, 4.90 + legLift)],
-      [0.0, 4.32 + legLift, chestMalaZ(0, 4.32 + legLift)],
-      [0.60, 4.90 + legLift, chestMalaZ(0.60, 4.90 + legLift)],
-      [0.96, 6.52 + legLift, chestMalaZ(0.96, 6.52 + legLift)],
-      [1.08, 8.20 + legLift, 0.18],
+      [-1.08, 8.28 + legLift, chestMalaZ(-1.08, 8.28 + legLift, 0.070)],
+      [-1.08, 8.04 + legLift, chestMalaZ(-1.08, 8.04 + legLift, 0.070)],
+      [-1.05, 7.42 + legLift, chestMalaZ(-1.05, 7.42 + legLift, 0.070)],
+      [-0.86, 6.14 + legLift, chestMalaZ(-0.86, 6.14 + legLift, 0.070)],
+      [-0.64, 4.98 + legLift, chestMalaZ(-0.64, 4.98 + legLift, 0.070)],
+      [-0.32, 4.52 + legLift, chestMalaZ(-0.32, 4.52 + legLift, 0.070)],
+      [0.0, 4.42 + legLift, chestMalaZ(0.0, 4.42 + legLift, 0.070)],
+      [0.32, 4.52 + legLift, chestMalaZ(0.32, 4.52 + legLift, 0.070)],
+      [0.64, 4.98 + legLift, chestMalaZ(0.64, 4.98 + legLift, 0.070)],
+      [0.86, 6.14 + legLift, chestMalaZ(0.86, 6.14 + legLift, 0.070)],
+      [1.05, 7.42 + legLift, chestMalaZ(1.05, 7.42 + legLift, 0.070)],
+      [1.08, 8.04 + legLift, chestMalaZ(1.08, 8.04 + legLift, 0.070)],
+      [1.08, 8.28 + legLift, chestMalaZ(1.08, 8.28 + legLift, 0.070)],
     ],
     0,
-    0.084,
+    0.070,
     rudrakshaMat,
     kundalaBrassMat,
   );
