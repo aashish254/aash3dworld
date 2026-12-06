@@ -27,9 +27,13 @@ import {
   isOnLumbiniSacredBridge,
 } from './worldLogic';
 import {
+  BOUDHA_COMPLEX,
   isInBoudhaHardSurface,
   isInBoudhaPrecinct,
 } from './boudhanathData';
+import {
+  PASHUPATI_COMPLEX,
+} from './pashupatinathData';
 import {
   PUMDIKOT_COMPLEX,
   isInPumdikotHardSurface,
@@ -1094,11 +1098,18 @@ export function createInstancedGrassField(terrainMesh?: THREE.Mesh): AnimatedGra
   const roadSamples = sampleRoadPoints();
   const roadGrid = buildRoadSampleGrid(roadSamples, 10);
   const plazas = [
-    { x: SPAWN_POSITION.x, z: SPAWN_POSITION.z, r: 8.5 },
+    { x: SPAWN_POSITION.x, z: SPAWN_POSITION.z, r: 8.8 },
     ...LANDMARKS.filter((lm) => lm.id !== 'boudhanath-stupa').map((lm) => ({
       x: lm.position.x,
       z: lm.position.z,
-      r: lm.id === 'janaki-mandir' ? 32 : lm.id === 'lumbini-buddha' ? 60 : 11,
+      r:
+        lm.id === 'janaki-mandir'
+          ? 32
+          : lm.id === 'lumbini-buddha'
+            ? 60
+            : lm.id === 'vit-vellore-tower'
+              ? 12.2
+              : 11.4,
     })),
   ];
 
@@ -1321,12 +1332,29 @@ export function createInstancedGrassField(terrainMesh?: THREE.Mesh): AnimatedGra
     ) {
       return { excluded: true, roadD: 99, distRiver };
     }
-    // Keep Pashupatinath courtyard, Western Plaza, Bagmati River & Pandra Shivalaya free of wild grass while keeping Sleshmantak Forest grassy
-    if (px >= -102 && px <= 63 && pz >= 230 && pz <= 370) {
+    // Keep Pashupatinath courtyard, Western Plaza, Bagmati River, Pandra Shivalaya & East Bank fence clear while keeping Sleshmantak Forest grassy
+    if (px >= -102.5 && px <= PASHUPATI_COMPLEX.eastBankMaxX + 1.5 && pz >= 230 && pz <= 370) {
       return { excluded: true, roadD: 99, distRiver };
     }
-    // Keep Boudhanath Kora & Pumdikot View Plazas free of wild grass
-    if (isInBoudhaHardSurface(px, pz) || isInPumdikotHardSurface(px, pz)) {
+    // Keep Boudhanath Kora & Pumdikot View Plazas (including outer fence plinths and gate aprons) free of wild grass
+    const bLx = px - BOUDHA_COMPLEX.centerX;
+    const bLz = pz - BOUDHA_COMPLEX.centerZ;
+    const inBoudhaGateApron =
+      (Math.abs(bLx) <= 5.8 && bLz >= BOUDHA_COMPLEX.halfSize && bLz <= BOUDHA_COMPLEX.halfSize + 7.6) ||
+      (Math.abs(bLz) <= 5.4 && bLx >= BOUDHA_COMPLEX.halfSize && bLx <= BOUDHA_COMPLEX.halfSize + 7.6) ||
+      (Math.abs(bLx) <= 5.4 && bLz <= -BOUDHA_COMPLEX.halfSize && bLz >= -BOUDHA_COMPLEX.halfSize - 7.6);
+    const inPumdikotGateApron =
+      Math.abs(px - PUMDIKOT_COMPLEX.centerX) <= 4.8 &&
+      pz >= PUMDIKOT_COMPLEX.centerZ &&
+      pz <= PUMDIKOT_COMPLEX.centerZ + PUMDIKOT_COMPLEX.halfZ + 7.2;
+    if (
+      isInBoudhaPrecinct(px, pz, 1.4) ||
+      inBoudhaGateApron ||
+      isInBoudhaHardSurface(px, pz) ||
+      isInPumdikotPrecinct(px, pz, 1.4) ||
+      inPumdikotGateApron ||
+      isInPumdikotHardSurface(px, pz)
+    ) {
       return { excluded: true, roadD: 99, distRiver };
     }
     for (const art of OUTER_TEMPLE_ARTIFACT_SPOTS) {
@@ -1358,7 +1386,7 @@ export function createInstancedGrassField(terrainMesh?: THREE.Mesh): AnimatedGra
     const x = Math.cos(angle) * radius + jx;
     const z = Math.sin(angle) * radius + jz;
 
-    const check = isExcludedFloraPoint(x, z, 3.15);
+    const check = isExcludedFloraPoint(x, z, 3.45);
     if (check.excluded) continue;
 
     const riverCenterX = getRiverCenterX(z);
@@ -1383,7 +1411,7 @@ export function createInstancedGrassField(terrainMesh?: THREE.Mesh): AnimatedGra
     if (!nearRiver && (i % 10 === 0 || (meadowInfo.inMeadow && i % 6 === 0)) && flowerSpots.length < 1500) {
       const fx = x + 0.14 * Math.cos(i);
       const fz = z + 0.14 * Math.sin(i);
-      if (!isExcludedFloraPoint(fx, fz, 3.15).excluded) {
+      if (!isExcludedFloraPoint(fx, fz, 3.45).excluded) {
         flowerSpots.push({
           x: fx,
           z: fz,
@@ -1398,7 +1426,7 @@ export function createInstancedGrassField(terrainMesh?: THREE.Mesh): AnimatedGra
     if ((nearVerge || nearRiver) && i % 18 === 0 && pebbleSpots.length < 360) {
       const px = x - 0.14;
       const pz = z + 0.14;
-      if (!isExcludedFloraPoint(px, pz, 3.15).excluded) {
+      if (!isExcludedFloraPoint(px, pz, 3.45).excluded) {
         pebbleSpots.push({
           x: px,
           z: pz,

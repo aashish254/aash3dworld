@@ -847,12 +847,12 @@ export function createJanakiMandir(
     const lintelEave = new THREE.Mesh(new THREE.BoxGeometry(5.22, 0.16, 1.46), terracottaTrimMat);
     lintelEave.position.set(0, 5.10, 0);
 
-    // Carved brass lotus rosettes in upper arch spandrels
-    for (const sx of [-2.12, 2.12]) {
-      for (const sz of [0.40, -0.40]) {
-        const medallion = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.04, 16), goldMat);
+    // Carved brass lotus rosettes mounted cleanly onto upper arch spandrels
+    for (const sx of [-2.22, 2.22]) {
+      for (const sz of [0.385, -0.385]) {
+        const medallion = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.125, 0.05, 16), goldMat);
         medallion.rotation.x = Math.PI / 2;
-        medallion.position.set(sx, 3.85, sz);
+        medallion.position.set(sx, 4.38, sz);
         gate.add(medallion);
       }
     }

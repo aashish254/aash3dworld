@@ -12,8 +12,10 @@ import {
   isBoudhanathWalkable,
   isInsideBoudhaMandalaTier,
 } from './boudhanathData';
+import { StaticPhysicsWorld, sanitizeSceneGeometry } from './physicsBvh';
 import {
   WORLD_RADIUS,
+  clampToWalkable,
   computeContextualWorldAction,
   getFootstepSurfaceKind,
   getLandmarkApproachPoint,
@@ -22,6 +24,7 @@ import {
   isWalkablePosition,
 } from './worldLogic';
 import { createBoudhanathComplex } from './boudhanathComplex';
+import { createExplorerCharacter } from './proceduralModels';
 import { ProceduralTextureSet } from './proceduralTextures';
 
 function makeMockTextureSet(): ProceduralTextureSet {
@@ -83,6 +86,12 @@ test('Boudhanath 3-tier climbable Mandala, 4 cardinal stairs, 108 Kora wheels, a
   assert.equal(isBoudhanathWalkable(cx + 22, cz + BOUDHA_COMPLEX.halfSize), false, 'South fence solid');
   assert.equal(isBoudhanathWalkable(cx - BOUDHA_COMPLEX.halfSize, cz + 14), false, 'West fence solid');
 
+  // 3-step entrance ramp smoothly climbs groundY -> plazaY
+  const yRampOuter = getBoudhanathSurfaceY(cx, cz + 66.0)!;
+  const yApronMid = getBoudhanathSurfaceY(cx, cz + 61.5)!;
+  assert.ok(yRampOuter >= BOUDHA_COMPLEX.groundY && yRampOuter <= BOUDHA_COMPLEX.plazaY);
+  assert.ok(Math.abs(yApronMid - BOUDHA_COMPLEX.plazaY) < 0.01);
+
   // Plaza sits cleanly at 0.35m and South cardinal stairs climb smoothly up Tiers 1 -> 2 -> 3
   assert.ok(Math.abs((getBoudhanathSurfaceY(cx, cz + 35) ?? 0) - BOUDHA_COMPLEX.plazaY) < 0.01);
   const yMid1 = getBoudhanathSurfaceY(cx, cz + 23.9)!;
@@ -141,10 +150,12 @@ test('Contextual [E] actions trigger cleanly around Boudhanath Kora Plaza', () =
   assert.equal(bowlAction?.kind, 'ring-boudha-singing-bowl');
 });
 
-test('3D builder createBoudhanathComplex assembles full geometry & interactive hooks cleanly', () => {
+test('3D builder createBoudhanathComplex has clean gatehouse geometry, positive determinants, and zero BVH walkthrough obstructions', () => {
   const tex = makeMockTextureSet();
   const boudhaRes = createBoudhanathComplex(tex);
-
+  const cx = BOUDHA_COMPLEX.centerX;
+  const cz = BOUDHA_COMPLEX.centerZ;
+  boudhaRes.group.position.set(cx, 0, cz);
   boudhaRes.group.updateMatrixWorld(true);
 
   const bBox = new THREE.Box3().setFromObject(boudhaRes.group);
@@ -154,6 +165,17 @@ test('3D builder createBoudhanathComplex assembles full geometry & interactive h
   assert.equal(boudhaRes.group.userData.boudhaKoraBrassInst.count, 108);
   assert.equal(typeof boudhaRes.group.userData.triggerBoudhaKoraWave, 'function');
   assert.equal(typeof boudhaRes.group.userData.triggerGompaBlessing, 'function');
+
+  // Verify every static & dynamic mesh inside Boudhanath complex has positive determinant (zero inverted normals)
+  boudhaRes.group.traverse((obj) => {
+    const m = obj as THREE.Mesh;
+    if (m.isMesh) {
+      assert.ok(
+        m.matrixWorld.determinant() > 0,
+        `Mesh ${m.name || 'unnamed'} in Boudhanath must have positive world matrix determinant`,
+      );
+    }
+  });
 
   const fence = boudhaRes.group.getObjectByName('BoudhanathDetailedPerimeterFence');
   assert.ok(fence, 'Expected BoudhanathDetailedPerimeterFence');
@@ -185,4 +207,126 @@ test('3D builder createBoudhanathComplex assembles full geometry & interactive h
       assert.ok(gateDist >= 5.0, `North/East fence pillar at dist=${gateDist.toFixed(2)} clips gatehouse`);
     }
   }
+
+  // Verify sculpted South Kora Dwar and East/North Cardinal Gatehouses exist with clear walkways
+  const southGate = boudhaRes.group.getObjectByName('BoudhanathSouthKoraDwar');
+  const eastOrNorthGates: THREE.Object3D[] = [];
+  boudhaRes.group.traverse((obj) => {
+    if (obj.name === 'BoudhanathCardinalGatehouse') eastOrNorthGates.push(obj);
+  });
+  assert.ok(southGate, 'Expected BoudhanathSouthKoraDwar');
+  assert.equal(eastOrNorthGates.length, 2, 'Expected East and North BoudhanathCardinalGatehouse portals');
+
+  for (const gateObj of [southGate, ...eastOrNorthGates]) {
+    const localMeshBox = new THREE.Box3();
+    gateObj.updateMatrixWorld(true);
+    const invGate = new THREE.Matrix4().copy(gateObj.matrixWorld).invert();
+    gateObj.traverse((child) => {
+      const m = child as THREE.Mesh;
+      if (!m.isMesh || !m.geometry) return;
+      m.geometry.computeBoundingBox();
+      if (!m.geometry.boundingBox) return;
+      const matLocalToGate = new THREE.Matrix4().multiplyMatrices(invGate, m.matrixWorld);
+      localMeshBox.copy(m.geometry.boundingBox).applyMatrix4(matLocalToGate);
+      const inCenterX = localMeshBox.max.x > -2.0 && localMeshBox.min.x < 2.0;
+      const inCenterZ = localMeshBox.max.z > -1.0 && localMeshBox.min.z < 1.0;
+      const hangsInAirway = localMeshBox.min.y < 3.6 && localMeshBox.max.y > 0.08;
+      assert.equal(
+        inCenterX && inCenterZ && hangsInAirway,
+        false,
+        `Gatehouse ${gateObj.name} has hanging obstruction in portal walkway: minY=${localMeshBox.min.y.toFixed(2)}, maxY=${localMeshBox.max.y.toFixed(2)}`,
+      );
+    });
+  }
+
+  // Build real StaticPhysicsWorld BVH over Boudhanath and simulate full player walkthroughs!
+  const scene = new THREE.Scene();
+  scene.add(boudhaRes.group);
+  const sanitizeRep = sanitizeSceneGeometry(scene, { excludeSnapCategories: true });
+  const bvh = new StaticPhysicsWorld();
+  bvh.setSanitizedBarriers(sanitizeRep.sanitizedBarrierBoxes);
+  bvh.buildFromScene(scene, new Set(), { excludeSnapCategories: true });
+
+  const simulateWalk = (
+    startLx: number,
+    startLz: number,
+    endLx: number,
+    endLz: number,
+    label: string,
+  ) => {
+    let px = cx + startLx;
+    let pz = cz + startLz;
+    let py = getSurfaceHeightAt(px, pz, 0);
+    const steps = Math.max(20, Math.ceil(Math.hypot(endLx - startLx, endLz - startLz) / 0.32));
+    for (let s = 1; s <= steps; s++) {
+      const tx = cx + startLx + ((endLx - startLx) * s) / steps;
+      const tz = cz + startLz + ((endLz - startLz) * s) / steps;
+      const clamped = clampToWalkable(px, pz, tx, tz, py);
+      const resolved = bvh.resolveHorizontalCollision(px, pz, clamped.x, clamped.z, py, 1.75, 0.4, 0.26);
+      assert.equal(
+        resolved.collided,
+        false,
+        `${label} collided unexpectedly at step ${s} local=(${(resolved.x - cx).toFixed(2)}, ${(resolved.z - cz).toFixed(2)}) py=${py.toFixed(2)}`,
+      );
+      px = resolved.x;
+      pz = resolved.z;
+      const bvhFloor = bvh.sampleFloorHeight(px, pz, py + 0.34);
+      const surfY = getSurfaceHeightAt(px, pz, py);
+      py = bvhFloor !== null ? Math.max(surfY, bvhFloor) : surfY;
+    }
+    assert.ok(
+      Math.hypot(px - (cx + endLx), pz - (cz + endLz)) < 0.5,
+      `${label} failed to reach destination (${endLx}, ${endLz}); stopped at (${(px - cx).toFixed(2)}, ${(pz - cz).toFixed(2)})`,
+    );
+    return py;
+  };
+
+  // 1. Walk from outer approach ramps cleanly through South, East, and North gatehouses onto Kora plaza
+  simulateWalk(0, 68, 0, 42, 'South Kora Dwar entrance');
+  simulateWalk(68, 0, 42, 0, 'East Cardinal Gate entrance');
+  simulateWalk(0, -68, 0, -53, 'North Cardinal Gate entrance');
+
+  // 2. Walk up ALL 4 Cardinal Mandala Stairways onto Tier 3 (y=5.65m) without BVH step blockage!
+  const ySouthTop = simulateWalk(0, 29, 0, 15.0, 'South Mandala Stairway');
+  const yNorthTop = simulateWalk(0, -29, 0, -15.0, 'North Mandala Stairway');
+  const yEastTop = simulateWalk(29, 0, 15.0, 0, 'East Mandala Stairway');
+  const yWestTop = simulateWalk(-29, 0, -15.0, 0, 'West Mandala Stairway');
+  for (const [name, yTop] of [
+    ['South', ySouthTop],
+    ['North', yNorthTop],
+    ['East', yEastTop],
+    ['West', yWestTop],
+  ] as const) {
+    assert.ok(
+      Math.abs(yTop - BOUDHA_COMPLEX.tier3Y) < 0.08,
+      `${name} stair climber should stand on Tier 3 (5.65m), got ${yTop.toFixed(3)}m`,
+    );
+  }
+
+  // 3. Walk up Northern Gompa steps and through doorway into monastery hall
+  const yGompa = simulateWalk(0, -32, 0, -43.5, 'Northern Gompa entrance');
+  assert.ok(Math.abs(yGompa - BOUDHA_COMPLEX.gompaFloorY) < 0.08);
+});
+
+test('Explorer character rig has gap-free pelvis-to-leg joints and grounded boot soles', () => {
+  const tex = makeMockTextureSet();
+  const rig = createExplorerCharacter(tex);
+  rig.root.updateMatrixWorld(true);
+
+  const leftLegBox = new THREE.Box3().setFromObject(rig.leftLeg);
+  assert.ok(Math.abs(leftLegBox.min.y) < 0.05, `Boot sole should touch y=0, got min.y=${leftLegBox.min.y.toFixed(3)}`);
+
+  // Pelvis/jacket meshes inside bodyGroup (excluding legs/arms/head) must overlap leftLeg top cleanly
+  let torsoMinY = Infinity;
+  for (const child of rig.bodyGroup.children) {
+    if (child === rig.leftLeg || child === rig.rightLeg || child === rig.leftArm || child === rig.rightArm || child === rig.headGroup) {
+      continue;
+    }
+    const childBox = new THREE.Box3().setFromObject(child);
+    if (!childBox.isEmpty()) torsoMinY = Math.min(torsoMinY, childBox.min.y);
+  }
+  assert.ok(
+    torsoMinY <= leftLegBox.max.y - 0.1,
+    `Torso/pelvis min.y (${torsoMinY.toFixed(3)}) must overlap leg max.y (${leftLegBox.max.y.toFixed(3)}) with zero daylight gap`,
+  );
 });

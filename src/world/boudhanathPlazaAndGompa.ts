@@ -2,10 +2,16 @@ import * as THREE from 'three';
 import { BOUDHA_COMPLEX } from './boudhanathData';
 import { buildDetailedBoudhanathFence } from './boudhanathFenceCraft';
 import {
+  buildDetailedBoudhaGatehouse,
+  buildDetailedKoraHouse,
+  buildTibetanGoldenGajur,
+} from './boudhanathGateCraft';
+import {
   createCornerKinkiniBellGeo,
-  createPillarKalashGajurGeo,
   createSquareConcavePagodaCapGeo,
+  createUvScaledBox,
 } from './pashupatinathFenceCraft';
+import { createRectangularConcavePagodaRoofGeo } from './pumdikotGateCraft';
 import { StupaPbrMaterials } from './stupaTextures';
 
 export interface BoudhaPlazaBuild {
@@ -21,46 +27,6 @@ export interface BoudhaPlazaBuild {
   triggerAjimaOffering: () => void;
 }
 
-function buildSnowLionStatue(
-  whiteMat: THREE.Material,
-  goldMat: THREE.Material,
-  turquoiseMat: THREE.Material,
-  scale = 1.0,
-): THREE.Group {
-  const lion = new THREE.Group();
-  const plinth = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.56, 1.38), whiteMat);
-  plinth.position.y = 0.28;
-  plinth.castShadow = true;
-  plinth.receiveShadow = true;
-  const trim = new THREE.Mesh(new THREE.BoxGeometry(1.26, 0.10, 1.46), goldMat);
-  trim.position.y = 0.59;
-
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.62, 0.94), whiteMat);
-  torso.position.set(0, 1.02, -0.06);
-  torso.rotation.x = -0.32;
-  torso.castShadow = true;
-
-  const chest = new THREE.Mesh(new THREE.SphereGeometry(0.36, 10, 8), whiteMat);
-  chest.position.set(0, 1.28, 0.24);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), whiteMat);
-  head.position.set(0, 1.62, 0.34);
-
-  // Turquoise & Gold Tibetan Snow Lion mane curls
-  const mane = new THREE.Mesh(new THREE.DodecahedronGeometry(0.34, 0), turquoiseMat);
-  mane.scale.set(1.12, 1.05, 0.85);
-  mane.position.set(0, 1.56, 0.21);
-  const crown = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.22, 6), goldMat);
-  crown.position.set(0, 1.94, 0.34);
-
-  for (const sx of [-0.20, 0.20]) {
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.10, 0.62, 8), whiteMat);
-    leg.position.set(sx, 0.96, 0.32);
-    lion.add(leg);
-  }
-  lion.add(plinth, trim, torso, chest, head, mane, crown);
-  lion.scale.setScalar(scale);
-  return lion;
-}
 
 function buildTempleBellGroup(goldMat: THREE.Material, frameMat: THREE.Material): THREE.Group {
   const bellGroup = new THREE.Group();
@@ -86,85 +52,6 @@ function buildTempleBellGroup(goldMat: THREE.Material, frameMat: THREE.Material)
   return bellGroup;
 }
 
-function buildNewariKoraHouse(
-  width: number,
-  depth: number,
-  stories: number,
-  mats: StupaPbrMaterials,
-  accentColorHex: number,
-): THREE.Group {
-  const house = new THREE.Group();
-  const storyH = 3.15;
-  const totalH = stories * storyH;
-
-  const facadeMat = new THREE.MeshStandardMaterial({
-    color: accentColorHex,
-    roughness: 0.85,
-    metalness: 0.02,
-  });
-
-  // Ground stone plinth
-  const plinth = new THREE.Mesh(
-    new THREE.BoxGeometry(width + 0.3, 0.45, depth + 0.3),
-    mats.mossyCarvedStoneMat,
-  );
-  plinth.position.y = 0.225;
-  plinth.receiveShadow = true;
-  house.add(plinth);
-
-  // Main multi-story Tibetan/Newari townhouse block
-  const body = new THREE.Mesh(new THREE.BoxGeometry(width, totalH, depth), facadeMat);
-  body.position.y = 0.45 + totalH * 0.5;
-  body.castShadow = true;
-  body.receiveShadow = true;
-  house.add(body);
-
-  // Ground-floor Tibetan shop awning + wooden cornice bands per story
-  for (let s = 1; s <= stories; s++) {
-    const band = new THREE.Mesh(
-      new THREE.BoxGeometry(width + 0.24, 0.18, depth + 0.24),
-      mats.tibetanVermilionWoodMat,
-    );
-    band.position.y = 0.45 + s * storyH - 0.1;
-    house.add(band);
-  }
-
-  // Carved timber window bays on both wide faces
-  const winCount = Math.max(2, Math.floor(width / 3.2));
-  for (let s = 0; s < stories; s++) {
-    const wy = 0.45 + s * storyH + 1.55;
-    for (let w = 0; w < winCount; w++) {
-      const wx = ((w + 0.5) / winCount - 0.5) * (width - 1.6);
-      for (const zSide of [-depth * 0.5 - 0.05, depth * 0.5 + 0.05]) {
-        const frame = new THREE.Mesh(
-          new THREE.BoxGeometry(1.18, 1.32, 0.14),
-          mats.deepTeakWoodMat,
-        );
-        frame.position.set(wx, wy, zSide);
-        const glass = new THREE.Mesh(
-          new THREE.BoxGeometry(0.84, 0.96, 0.18),
-          mats.butterFlameMat,
-        );
-        glass.position.set(wx, wy, zSide);
-        house.add(frame, glass);
-      }
-    }
-  }
-
-  // Pitched clay-tile & gold cornice rooftop with rooftop Mani banner finial
-  const roof = new THREE.Mesh(
-    new THREE.ConeGeometry(Math.max(width, depth) * 0.72, 2.2, 4),
-    mats.jhingatiRoofMat,
-  );
-  roof.rotation.y = Math.PI * 0.25;
-  roof.scale.set(width / Math.max(width, depth), 1.0, depth / Math.max(width, depth));
-  roof.position.y = 0.45 + totalH + 1.05;
-  roof.castShadow = true;
-  const finial = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.95, 8), mats.gildedCopperMat);
-  finial.position.y = 0.45 + totalH + 2.45;
-  house.add(roof, finial);
-  return house;
-}
 
 /**
  * Builds the 116m x 116m Boudhanath Granite Kora Plaza, matching Dachi-brick & wrought-iron
@@ -180,12 +67,6 @@ export function buildBoudhanathPlazaAndGompa(mats: StupaPbrMaterials): BoudhaPla
   const animatedNodes: THREE.Object3D[] = [];
   const templeBells: THREE.Group[] = [];
   const prayerWheelSpinners: THREE.Object3D[] = [];
-
-  const turquoiseMat = new THREE.MeshStandardMaterial({
-    color: 0x0f766e,
-    roughness: 0.46,
-    metalness: 0.15,
-  });
 
   // =========================================================================
   // 1. GRANITE KORA PLAZA DECK & GATE ENTRANCE APRONS
@@ -205,7 +86,10 @@ export function buildBoudhanathPlazaAndGompa(mats: StupaPbrMaterials): BoudhaPla
     [0, -c.halfSize - 3.252, 8.4, 6.5],
   ];
   for (const [ax, az, aw, ad] of aprons) {
-    const apron = new THREE.Mesh(new THREE.BoxGeometry(aw, 0.22, ad), mats.graniteFlagstoneMat);
+    const apron = new THREE.Mesh(
+      createUvScaledBox(aw, 0.22, ad, 2.4, 2.4),
+      mats.graniteFlagstoneMat,
+    );
     apron.position.set(ax, c.plazaY - 0.11, az);
     apron.receiveShadow = true;
     staticGroup.add(apron);
@@ -222,214 +106,26 @@ export function buildBoudhanathPlazaAndGompa(mats: StupaPbrMaterials): BoudhaPla
   // =========================================================================
   const hs = c.halfSize; // 58m
   const gateCapBellGeo = createCornerKinkiniBellGeo();
-  const gateGajurGeo = createPillarKalashGajurGeo();
 
-  const buildGatehouse = (
-    gx: number,
-    gz: number,
-    rotY: number,
-    isMainSouth: boolean,
-  ) => {
-    const gate = new THREE.Group();
-    gate.position.set(gx, c.plazaY, gz);
-    gate.rotation.y = rotY;
-    const spanHalf = isMainSouth ? 4.45 : 3.95;
-
-    for (const sx of [-spanHalf, spanHalf]) {
-      const pierPlinth = new THREE.Mesh(
-        new THREE.BoxGeometry(1.66, 0.36, 1.76),
-        mats.mossyCarvedStoneMat,
-      );
-      pierPlinth.position.set(sx, 0.18, 0);
-      pierPlinth.receiveShadow = true;
-      const pier = new THREE.Mesh(
-        new THREE.BoxGeometry(1.45, isMainSouth ? 5.2 : 4.2, 1.55),
-        mats.dachiBrickMat,
-      );
-      pier.position.set(sx, isMainSouth ? 2.6 : 2.1, 0);
-      pier.castShadow = true;
-      pier.receiveShadow = true;
-      const band = new THREE.Mesh(
-        new THREE.BoxGeometry(1.62, 0.28, 1.72),
-        mats.whiteStuccoMat,
-      );
-      band.position.set(sx, isMainSouth ? 4.8 : 3.9, 0);
-      const collar = new THREE.Mesh(
-        new THREE.BoxGeometry(1.56, 0.14, 1.66),
-        mats.sandstoneCopingMat,
-      );
-      collar.position.set(sx, 0.42, 0);
-
-      const sign = sx < 0 ? -1 : 1;
-      const sideShoulderWall = new THREE.Mesh(
-        new THREE.BoxGeometry(0.18, 2.46, 1.32),
-        mats.dachiBrickMat,
-      );
-      sideShoulderWall.position.set(sx + sign * 0.74, 1.23, 0);
-      sideShoulderWall.castShadow = true;
-      sideShoulderWall.receiveShadow = true;
-      const sideShoulderPlinth = new THREE.Mesh(
-        new THREE.BoxGeometry(0.18, 0.34, 1.48),
-        mats.mossyCarvedStoneMat,
-      );
-      sideShoulderPlinth.position.set(sx + sign * 0.74, 0.17, 0);
-
-      gate.add(pierPlinth, collar, pier, band, sideShoulderWall, sideShoulderPlinth);
-    }
-
-    const lintel = new THREE.Mesh(
-      new THREE.BoxGeometry(spanHalf * 2 + 1.8, 0.88, 1.75),
-      mats.tibetanVermilionWoodMat,
+  for (const [gx, gz, rotY, isMain] of [
+    [0, hs, 0, true],
+    [hs, 0, Math.PI * 0.5, false],
+    [0, -hs, Math.PI, false],
+  ] as Array<[number, number, number, boolean]>) {
+    staticGroup.add(
+      buildDetailedBoudhaGatehouse({
+        gx,
+        gz,
+        rotY,
+        isMainSouth: isMain,
+        plazaY: c.plazaY,
+        mats,
+        dynamicGroup,
+        beaconLights,
+        prayerWheelSpinners,
+      }),
     );
-    lintel.position.set(0, isMainSouth ? 5.35 : 4.35, 0);
-    lintel.castShadow = true;
-    gate.add(lintel);
-
-    // Sculpted Horseshoe Gilded Torana Tympanum above archway
-    const toranaY = isMainSouth ? 5.79 : 4.79;
-    const toranaR = isMainSouth ? 1.55 : 1.18;
-    const toranaGroup = new THREE.Group();
-    toranaGroup.position.set(0, toranaY, 0.90);
-    const toranaBack = new THREE.Mesh(
-      new THREE.CylinderGeometry(toranaR - 0.08, toranaR - 0.08, 0.08, 20, 1, false, 0, Math.PI),
-      mats.tibetanVermilionWoodMat,
-    );
-    toranaBack.rotation.z = Math.PI * 0.5;
-    toranaBack.rotation.x = Math.PI * 0.5;
-    toranaBack.scale.set(0.75, 1, 1);
-    const toranaRim = new THREE.Mesh(
-      new THREE.TorusGeometry(toranaR, 0.11, 10, 24, Math.PI),
-      mats.gildedCopperMat,
-    );
-    toranaRim.scale.set(1.22, 0.78, 1);
-    const toranaSpire = new THREE.Mesh(gateGajurGeo, mats.gildedCopperMat);
-    toranaSpire.scale.setScalar(isMainSouth ? 1.1 : 0.85);
-    toranaSpire.position.set(0, toranaR * 0.78 + 0.04, 0);
-    toranaGroup.add(toranaBack, toranaRim, toranaSpire);
-    for (let b = 1; b <= 5; b++) {
-      const ang = (b / 6) * Math.PI;
-      const boss = new THREE.Mesh(
-        new THREE.SphereGeometry(0.085, 8, 8),
-        b === 3 ? turquoiseMat : mats.prayerWheelBrassMat,
-      );
-      boss.position.set(Math.cos(ang) * toranaR * 1.22, Math.sin(ang) * toranaR * 0.78, 0.08);
-      toranaGroup.add(boss);
-    }
-    gate.add(toranaGroup);
-
-    // Swept Concave Jhingati Pagoda Roof Tier 1 + Corner Kinkini Bells
-    const roof1HalfX = spanHalf + 1.65;
-    const roof1HalfZ = 2.45;
-    const roof1BaseY = isMainSouth ? 5.82 : 4.82;
-    const roof1H = 1.85;
-    const roof1 = new THREE.Mesh(
-      createSquareConcavePagodaCapGeo(1.0, 0.28, roof1H, 0.24, 14),
-      mats.jhingatiRoofMat,
-    );
-    roof1.scale.set(roof1HalfX, 1, roof1HalfZ);
-    roof1.position.set(0, roof1BaseY, 0);
-    roof1.castShadow = true;
-    gate.add(roof1);
-
-    for (const sx of [-1, 1]) {
-      for (const sz of [-1, 1]) {
-        const bell = new THREE.Mesh(gateCapBellGeo, mats.prayerWheelBrassMat);
-        bell.scale.setScalar(1.35);
-        bell.position.set(sx * (roof1HalfX - 0.18), roof1BaseY - 0.02, sz * (roof1HalfZ - 0.16));
-        gate.add(bell);
-      }
-    }
-
-    if (isMainSouth) {
-      const upperBox = new THREE.Mesh(
-        new THREE.BoxGeometry(6.6, 1.5, 2.4),
-        mats.whiteStuccoMat,
-      );
-      upperBox.position.set(0, 7.65, 0);
-      const roof2HalfX = 4.35;
-      const roof2HalfZ = 1.95;
-      const roof2BaseY = 8.38;
-      const roof2H = 1.48;
-      const roof2 = new THREE.Mesh(
-        createSquareConcavePagodaCapGeo(1.0, 0.16, roof2H, 0.20, 12),
-        mats.gildedCopperMat,
-      );
-      roof2.scale.set(roof2HalfX, 1, roof2HalfZ);
-      roof2.position.set(0, roof2BaseY, 0);
-      roof2.castShadow = true;
-      const gajur = new THREE.Mesh(gateGajurGeo, mats.gildedCopperMat);
-      gajur.scale.setScalar(2.6);
-      gajur.position.set(0, roof2BaseY + roof2H - 0.02, 0);
-      gate.add(upperBox, roof2, gajur);
-
-      // Flanking Snow Lions inside main South entrance
-      for (const sx of [-3.6, 3.6]) {
-        const lion = buildSnowLionStatue(mats.whiteStuccoMat, mats.gildedCopperMat, turquoiseMat, 0.96);
-        lion.position.set(sx, 0, -2.6);
-        lion.rotation.y = Math.PI;
-        gate.add(lion);
-      }
-
-      // Prayer-wheel racks mounted inside left & right of South Gate
-      for (const side of [-1, 1]) {
-        const rx = side * 6.4;
-        const rackFrame = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.65, 0.48), mats.tibetanVermilionWoodMat);
-        rackFrame.position.set(rx, 0.85, -1.8);
-        rackFrame.castShadow = true;
-        gate.add(rackFrame);
-        for (let w = 0; w < 3; w++) {
-          const wheel = new THREE.Group();
-          const cyl = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.19, 0.19, 0.44, 12),
-            mats.prayerWheelBrassMat,
-          );
-          const cap = new THREE.Mesh(
-            new THREE.ConeGeometry(0.20, 0.10, 12),
-            mats.gildedCopperMat,
-          );
-          cap.position.y = 0.27;
-          wheel.add(cyl, cap);
-          wheel.position.set(rx - 0.8 + w * 0.8, 0.96, -1.8);
-          wheel.userData.noMerge = true;
-          wheel.userData.prayerWheel = { angle: w * 0.6, velocity: 0.25 };
-          dynamicGroup.add(wheel);
-          gate.updateMatrixWorld(true);
-          // Re-anchor wheel cleanly into dynamicGroup in Boudha-local coords
-          wheel.position.set(gx + rx - 0.8 + w * 0.8, c.plazaY + 0.96, gz - 1.8);
-          prayerWheelSpinners.push(wheel);
-        }
-      }
-
-      // Prominent Heritage Plaque centered on Kora Dwar South lintel + flanking brick stand
-      const lintelPlaque = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 0.82), mats.boudhaPlaqueMat);
-      lintelPlaque.position.set(0, 5.36, 0.92);
-      const plaqueStand = new THREE.Mesh(new THREE.BoxGeometry(1.75, 2.25, 0.24), mats.dachiBrickMat);
-      plaqueStand.position.set(4.8, 1.12, -4.8);
-      plaqueStand.castShadow = true;
-      const plaqueFace = new THREE.Mesh(new THREE.PlaneGeometry(1.52, 0.78), mats.boudhaPlaqueMat);
-      plaqueFace.position.set(4.8, 1.48, -4.67);
-      const plaqueBack = plaqueFace.clone();
-      plaqueBack.rotation.y = Math.PI;
-      plaqueBack.position.z = -4.93;
-      gate.add(lintelPlaque, plaqueStand, plaqueFace, plaqueBack);
-
-      const gateLight = new THREE.PointLight(0xffb454, 4.5, 22, 1.8);
-      gateLight.position.set(gx, c.plazaY + 4.4, gz - 1.2);
-      beaconLights.push(gateLight);
-      dynamicGroup.add(gateLight);
-    } else {
-      const gajur = new THREE.Mesh(gateGajurGeo, mats.gildedCopperMat);
-      gajur.scale.setScalar(2.1);
-      gajur.position.set(0, roof1BaseY + roof1H - 0.02, 0);
-      gate.add(gajur);
-    }
-
-    staticGroup.add(gate);
-  };
-
-  buildGatehouse(0, hs, 0, true);
-  buildGatehouse(hs, 0, Math.PI * 0.5, false);
-  buildGatehouse(0, -hs, Math.PI, false);
+  }
 
   // =========================================================================
   // 4. OUTER 3-STORY NEWARI-TIBETAN KORA HOUSES & THANGKA STALLS
@@ -446,7 +142,7 @@ export function buildBoudhanathPlazaAndGompa(mats: StupaPbrMaterials): BoudhaPla
     [34.0, -45.0, 14.6, 9.6, 3, Math.PI, 0xc87050],
   ];
   for (const [hx, hz, w, d, stories, ry, colorHex] of houseSpecs) {
-    const house = buildNewariKoraHouse(w, d, stories, mats, colorHex);
+    const house = buildDetailedKoraHouse(w, d, stories, mats, colorHex);
     house.position.set(hx, c.plazaY, hz);
     house.rotation.y = ry;
     staticGroup.add(house);
@@ -509,8 +205,13 @@ export function buildBoudhanathPlazaAndGompa(mats: StupaPbrMaterials): BoudhaPla
     mats.gildedCopperMat,
   );
   aRoof2.position.y = 5.60;
-  const aGajur = new THREE.Mesh(gateGajurGeo, mats.gildedCopperMat);
-  aGajur.scale.setScalar(2.05);
+  const aGajur = buildTibetanGoldenGajur(
+    1.18,
+    0.22,
+    mats.buddhaGoldMat,
+    mats.agedBronzeMat,
+    mats.turquoiseCabochonMat,
+  );
   aGajur.position.y = 6.64;
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
@@ -617,19 +318,34 @@ export function buildBoudhanathPlazaAndGompa(mats: StupaPbrMaterials): BoudhaPla
   gompa.add(doorHeader);
 
   // Two-tier Golden & Crimson Tibetan Gompa Roof overhead (no ceiling drop occlusion)
-  const gRoof1 = new THREE.Mesh(new THREE.BoxGeometry(gHalfX * 2 + 1.8, 0.48, 17.6), mats.tibetanVermilionWoodMat);
+  const gRoof1 = new THREE.Mesh(
+    createUvScaledBox(gHalfX * 2 + 1.8, 0.48, 17.6, 2.2, 0.5),
+    mats.tibetanFriezeWoodMat,
+  );
   gRoof1.position.set(0, gFloorY + wallH + 0.24, gz);
-  const gUpper = new THREE.Mesh(new THREE.BoxGeometry(15.0, 2.2, 10.0), mats.whiteStuccoMat);
+  const gUpper = new THREE.Mesh(
+    createUvScaledBox(15.0, 2.2, 10.0, 2.2, 1.0),
+    mats.whiteStuccoMat,
+  );
   gUpper.position.set(0, gFloorY + wallH + 1.5, gz);
-  const gRoof2 = new THREE.Mesh(new THREE.ConeGeometry(9.2, 2.4, 4), mats.gildedCopperMat);
-  gRoof2.rotation.y = Math.PI * 0.25;
-  gRoof2.scale.set(1.3, 1.0, 0.85);
-  gRoof2.position.set(0, gFloorY + wallH + 3.6, gz);
+  const gRoof2 = new THREE.Mesh(
+    createRectangularConcavePagodaRoofGeo(10.8, 7.2, 4.2, 1.8, 2.45, 0.28, 16, 10),
+    mats.gildedCopperMat,
+  );
+  gRoof2.position.set(0, gFloorY + wallH + 2.55, gz);
   gRoof2.castShadow = true;
+  const gGajur = buildTibetanGoldenGajur(
+    1.75,
+    0.34,
+    mats.buddhaGoldMat,
+    mats.agedBronzeMat,
+    mats.turquoiseCabochonMat,
+  );
+  gGajur.position.set(0, gFloorY + wallH + 4.98, gz);
   // Dharmachakra & Twin Deer crest on Gompa rooftop
   const dharmaWheel = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.10, 8, 20), mats.gildedCopperMat);
   dharmaWheel.position.set(0, gFloorY + wallH + 1.55, c.gompaMaxZ + 0.1);
-  gompa.add(gRoof1, gUpper, gRoof2, dharmaWheel);
+  gompa.add(gRoof1, gUpper, gRoof2, gGajur, dharmaWheel);
 
   // Interior Red-and-Gold Lacquer Columns + Silk Thangkas
   for (const px of [-4.6, 4.6]) {

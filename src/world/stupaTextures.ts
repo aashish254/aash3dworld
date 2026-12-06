@@ -29,6 +29,16 @@ export interface StupaPbrMaterials {
   marigoldMat: THREE.MeshStandardMaterial;
   sindoorMat: THREE.MeshStandardMaterial;
   newariWallPlasterMat: THREE.MeshStandardMaterial;
+  carvedTeakWoodMat: THREE.MeshStandardMaterial;
+  carvedBasaltMat: THREE.MeshStandardMaterial;
+  graniteCurbMat: THREE.MeshStandardMaterial;
+  agedBronzeMat: THREE.MeshStandardMaterial;
+  turquoiseCabochonMat: THREE.MeshStandardMaterial;
+  coralCabochonMat: THREE.MeshStandardMaterial;
+  koraHouseWindowGlassMat: THREE.MeshStandardMaterial;
+  amberLanternGlassMat: THREE.MeshStandardMaterial;
+  snowLionMarbleMat: THREE.MeshStandardMaterial;
+  tibetanFriezeWoodMat: THREE.MeshStandardMaterial;
 }
 
 function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
@@ -647,11 +657,11 @@ export function getStupaPbrMaterials(textures: ProceduralTextureSet): StupaPbrMa
     return buildTex(c, true, 3, 3);
   });
 
-  // 8. Red Dachi Appa Brick (matching Pashupatinath / Lumbini / Janaki perimeter fence dwarf wall)
-  const brickAlbedo = getCachedTexture('stupa-dachi-brick-albedo', () => {
+  // 8. Red Dachi Appa Brick (tapered polished clay bricks + fine recessed lime-surkhi mortar)
+  const brickAlbedo = getCachedTexture('stupa-dachi-brick-albedo-v2', () => {
     const s = 512;
     const [c, ctx] = makeCanvas(s, s);
-    ctx.fillStyle = '#241511';
+    ctx.fillStyle = '#22120e';
     ctx.fillRect(0, 0, s, s);
     const rows = 16;
     const cols = 6;
@@ -661,41 +671,174 @@ export function getStupaPbrMaterials(textures: ProceduralTextureSet): StupaPbrMa
       const stagger = (r % 2) * (bw * 0.5);
       for (let col = -1; col <= cols; col++) {
         const n = hash2d(col, r, 17);
-        const red = Math.round(122 + n * 38);
-        const grn = Math.round(36 + n * 18);
-        const blu = Math.round(25 + n * 14);
+        const n2 = hash2d(col, r, 53);
+        const red = Math.round(118 + n * 36 + (n2 - 0.5) * 14);
+        const grn = Math.round(34 + n * 16);
+        const blu = Math.round(24 + n * 11);
+        const bx = col * bw + stagger + 1.5;
+        const by = r * bh + 1.5;
+        const w = bw - 3.0;
+        const h = bh - 3.0;
         ctx.fillStyle = `rgb(${red},${grn},${blu})`;
-        ctx.fillRect(col * bw + stagger + 1.5, r * bh + 1.5, bw - 3.0, bh - 3.0);
+        ctx.fillRect(bx, by, w, h);
+        // Subtle kiln-fired highlight along upper bevel & kiln soot edge
+        ctx.fillStyle = 'rgba(255, 196, 160, 0.08)';
+        ctx.fillRect(bx + 1, by + 1, w - 2, 2.5);
+        ctx.fillStyle = 'rgba(20, 6, 4, 0.16)';
+        ctx.fillRect(bx + 1, by + h - 2.5, w - 2, 2.0);
+      }
+    }
+    return buildTex(c, true, 1, 1);
+  });
+  const dachiBrickHeight = (() => {
+    const s = 512;
+    const [c, ctx] = makeCanvas(s, s);
+    ctx.fillStyle = '#282828';
+    ctx.fillRect(0, 0, s, s);
+    const rows = 16;
+    const cols = 6;
+    const bh = s / rows;
+    const bw = s / cols;
+    for (let r = 0; r < rows; r++) {
+      const stagger = (r % 2) * (bw * 0.5);
+      for (let col = -1; col <= cols; col++) {
+        const hv = Math.round(186 + hash2d(col, r, 17) * 44);
+        ctx.fillStyle = `rgb(${hv},${hv},${hv})`;
+        ctx.fillRect(col * bw + stagger + 1.8, r * bh + 1.8, bw - 3.6, bh - 3.6);
+      }
+    }
+    return c;
+  })();
+  const brickNormal = getCachedTexture('stupa-dachi-brick-normal-v2', () =>
+    buildTex(heightCanvasToNormal(dachiBrickHeight, 2.35), false, 1, 1),
+  );
+  const brickRough = getCachedTexture('stupa-dachi-brick-rough-v2', () => {
+    const s = 256;
+    const [c, ctx] = makeCanvas(s, s);
+    ctx.fillStyle = '#b8b8b8';
+    ctx.fillRect(0, 0, s, s);
+    for (let i = 0; i < 650; i++) {
+      const v = Math.round(168 + hash2d(i, 3, 91) * 52);
+      ctx.fillStyle = `rgb(${v},${v},${v})`;
+      ctx.fillRect(hash2d(i, 1, 97) * s, hash2d(i, 2, 101) * s, 6, 3);
+    }
+    return buildTex(c, false, 1, 1);
+  });
+
+  // 8b. Overlapping Scalloped Jhingati Terracotta Clay Roof Tiles (Albedo + Normal + Roughness)
+  const jhingatiAlbedo = getCachedTexture('stupa-jhingati-tile-albedo-v2', () => {
+    const s = 512;
+    const [c, ctx] = makeCanvas(s, s);
+    ctx.fillStyle = '#3c1b15';
+    ctx.fillRect(0, 0, s, s);
+    const rows = 16;
+    const cols = 14;
+    const th = s / rows;
+    const tw = s / cols;
+    for (let r = 0; r < rows; r++) {
+      const y = r * th;
+      const stagger = (r % 2) * (tw * 0.5);
+      for (let col = -1; col <= cols; col++) {
+        const x = col * tw + stagger;
+        const n = hash2d(col, r, 151);
+        const n2 = hash2d(col, r, 211);
+        const red = Math.round(98 + n * 38);
+        const grn = Math.round(44 + n * 18);
+        const blu = Math.round(32 + n * 13);
+        const tileGrad = ctx.createLinearGradient(x, y, x + tw, y);
+        tileGrad.addColorStop(0.0, `rgb(${Math.round(red * 0.72)}, ${Math.round(grn * 0.72)}, ${Math.round(blu * 0.72)})`);
+        tileGrad.addColorStop(0.45, `rgb(${red}, ${grn}, ${blu})`);
+        tileGrad.addColorStop(0.85, `rgb(${Math.round(red * 0.85)}, ${Math.round(grn * 0.85)}, ${Math.round(blu * 0.85)})`);
+        tileGrad.addColorStop(1.0, `rgb(${Math.round(red * 0.58)}, ${Math.round(grn * 0.58)}, ${Math.round(blu * 0.58)})`);
+        ctx.fillStyle = tileGrad;
+        ctx.beginPath();
+        ctx.moveTo(x + 1, y + 1);
+        ctx.lineTo(x + tw - 1, y + 1);
+        ctx.lineTo(x + tw - 1, y + th - 4);
+        ctx.quadraticCurveTo(x + tw * 0.5, y + th + 3, x + 1, y + th - 4);
+        ctx.closePath();
+        ctx.fill();
+        if (n2 > 0.76) {
+          ctx.fillStyle = 'rgba(54, 72, 34, 0.24)';
+          ctx.fillRect(x + 3, y + th * 0.55, tw * 0.45, th * 0.35);
+        }
       }
     }
     return buildTex(c, true, 3, 2);
   });
-  const brickNormal = getCachedTexture('stupa-dachi-brick-normal', () =>
-    buildTex(heightCanvasToNormal(flagstoneHeight, 2.2), false, 3, 2),
-  );
-
-  // 9. Tibetan Monastery Vermilion Wood + Gold Leaf Geometric Trim
-  const tibetanWoodTex = getCachedTexture('stupa-tibetan-vermilion-wood', () => {
+  const jhingatiHeight = (() => {
     const s = 512;
     const [c, ctx] = makeCanvas(s, s);
-    ctx.fillStyle = '#7c1a16';
+    ctx.fillStyle = '#323232';
     ctx.fillRect(0, 0, s, s);
-    for (let x = 0; x < s; x += 4) {
-      const v = hash2d(x, 2, 121);
-      ctx.fillStyle = v > 0.5 ? 'rgba(155, 36, 26, 0.35)' : 'rgba(56, 10, 8, 0.38)';
-      ctx.fillRect(x, 0, 2, s);
+    const rows = 16;
+    const cols = 14;
+    const th = s / rows;
+    const tw = s / cols;
+    for (let r = 0; r < rows; r++) {
+      const y = r * th;
+      const stagger = (r % 2) * (tw * 0.5);
+      for (let col = -1; col <= cols; col++) {
+        const x = col * tw + stagger;
+        const g = ctx.createLinearGradient(x, y, x + tw, y);
+        g.addColorStop(0.0, '#6a6a6a');
+        g.addColorStop(0.5, '#dcdcdc');
+        g.addColorStop(1.0, '#5a5a5a');
+        ctx.fillStyle = g;
+        ctx.fillRect(x + 1, y + 1, tw - 2, th - 2);
+        ctx.fillStyle = 'rgba(20,20,20,0.5)';
+        ctx.fillRect(x, y + th - 2.5, tw, 2.5);
+      }
     }
-    // Gold-leaf Tibetan decorative frieze bands top & bottom
-    ctx.fillStyle = '#d99e26';
-    ctx.fillRect(0, 0, s, 26);
-    ctx.fillRect(0, s - 26, s, 26);
-    ctx.strokeStyle = '#60120c';
-    ctx.lineWidth = 4;
-    for (let x = 16; x < s; x += 32) {
-      ctx.strokeRect(x, 4, 20, 18);
-      ctx.strokeRect(x, s - 22, 20, 18);
+    return c;
+  })();
+  const jhingatiNormal = getCachedTexture('stupa-jhingati-tile-normal-v2', () =>
+    buildTex(heightCanvasToNormal(jhingatiHeight, 2.4), false, 3, 2),
+  );
+
+  // 9. Tibetan Monastery Vermilion Lacquered Wood (clean horizontal wood grain, zero tartan stretch!)
+  const tibetanWoodTex = getCachedTexture('stupa-tibetan-vermilion-wood-v2', () => {
+    const s = 512;
+    const [c, ctx] = makeCanvas(s, s);
+    ctx.fillStyle = '#741914';
+    ctx.fillRect(0, 0, s, s);
+    // Natural horizontal grain planks & fine wood pores
+    for (let y = 0; y < s; y += 3) {
+      const v = hash2d(y, 7, 121);
+      ctx.fillStyle = v > 0.52 ? 'rgba(138, 34, 24, 0.24)' : 'rgba(54, 11, 8, 0.26)';
+      ctx.fillRect(0, y, s, 2);
     }
-    return buildTex(c, true, 2, 1);
+    for (let y = 64; y < s; y += 64) {
+      ctx.fillStyle = 'rgba(38, 8, 6, 0.42)';
+      ctx.fillRect(0, y, s, 2.5);
+    }
+    return buildTex(c, true, 1, 1);
+  });
+
+  // 9b. Carved Tibetan Gold-and-Crimson Entablature Frieze Wood (used specifically on frieze trim bands)
+  const tibetanFriezeTex = getCachedTexture('stupa-tibetan-frieze-wood-v2', () => {
+    const s = 512;
+    const [c, ctx] = makeCanvas(s, s);
+    ctx.fillStyle = '#681510';
+    ctx.fillRect(0, 0, s, s);
+    ctx.fillStyle = '#d49b28';
+    ctx.fillRect(0, 0, s, 42);
+    ctx.fillRect(0, s - 42, s, 42);
+    ctx.fillStyle = '#420d09';
+    for (let x = 16; x < s; x += 48) {
+      ctx.fillRect(x, 10, 28, 22);
+      ctx.fillRect(x, s - 32, 28, 22);
+      // Decorative lotus/endless-knot motif along mid-band
+      ctx.strokeStyle = '#dfaa38';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(x + 2, s * 0.5 - 38, 28, 76);
+      ctx.fillStyle = '#dfaa38';
+      ctx.beginPath();
+      ctx.arc(x + 16, s * 0.5, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#420d09';
+    }
+    return buildTex(c, true, 1, 1);
   });
 
   // 10. Silk Thangka Scroll Painting Texture for Gompa Pillars/Walls
@@ -878,13 +1021,14 @@ export function getStupaPbrMaterials(textures: ProceduralTextureSet): StupaPbrMa
         metalness: 0.03,
       }),
     ),
-    dachiBrickMat: getCachedMaterial(textures, 'stupa-dachi-brick-mat', () =>
+    dachiBrickMat: getCachedMaterial(textures, 'stupa-dachi-brick-mat-v2', () =>
       new THREE.MeshStandardMaterial({
         map: brickAlbedo,
         normalMap: brickNormal,
-        normalScale: new THREE.Vector2(0.8, 0.8),
-        roughness: 0.78,
-        metalness: 0.04,
+        normalScale: new THREE.Vector2(0.58, 0.58),
+        roughnessMap: brickRough,
+        roughness: 0.86,
+        metalness: 0.02,
       }),
     ),
     sandstoneCopingMat: getCachedMaterial(textures, 'stupa-sandstone-coping-mat', () =>
@@ -895,11 +1039,12 @@ export function getStupaPbrMaterials(textures: ProceduralTextureSet): StupaPbrMa
         metalness: 0.02,
       }),
     ),
-    jhingatiRoofMat: getCachedMaterial(textures, 'stupa-jhingati-roof-mat', () =>
+    jhingatiRoofMat: getCachedMaterial(textures, 'stupa-jhingati-roof-mat-v2', () =>
       new THREE.MeshStandardMaterial({
-        color: 0x6e3528,
-        normalMap: brickNormal,
-        roughness: 0.76,
+        map: jhingatiAlbedo,
+        normalMap: jhingatiNormal,
+        normalScale: new THREE.Vector2(0.75, 0.75),
+        roughness: 0.78,
         metalness: 0.04,
         side: THREE.DoubleSide,
       }),
@@ -911,13 +1056,22 @@ export function getStupaPbrMaterials(textures: ProceduralTextureSet): StupaPbrMa
         metalness: 0.86,
       }),
     ),
-    tibetanVermilionWoodMat: getCachedMaterial(textures, 'stupa-tibetan-vermilion-mat', () =>
+    tibetanVermilionWoodMat: getCachedMaterial(textures, 'stupa-tibetan-vermilion-mat-v2', () =>
       new THREE.MeshStandardMaterial({
         map: tibetanWoodTex,
         normalMap: textures.woodNormal,
-        normalScale: new THREE.Vector2(0.65, 0.65),
+        normalScale: new THREE.Vector2(0.45, 0.45),
+        roughness: 0.56,
+        metalness: 0.04,
+      }),
+    ),
+    tibetanFriezeWoodMat: getCachedMaterial(textures, 'stupa-tibetan-frieze-mat-v2', () =>
+      new THREE.MeshStandardMaterial({
+        map: tibetanFriezeTex,
+        normalMap: textures.woodNormal,
+        normalScale: new THREE.Vector2(0.45, 0.45),
         roughness: 0.48,
-        metalness: 0.06,
+        metalness: 0.14,
       }),
     ),
     deepTeakWoodMat: getCachedMaterial(textures, 'stupa-deep-teak-mat', () =>
@@ -927,6 +1081,88 @@ export function getStupaPbrMaterials(textures: ProceduralTextureSet): StupaPbrMa
         color: 0x5c3621,
         roughness: 0.62,
         metalness: 0.04,
+      }),
+    ),
+    carvedTeakWoodMat: getCachedMaterial(textures, 'stupa-carved-teak-mat-v1', () =>
+      new THREE.MeshStandardMaterial({
+        map: textures.woodMap,
+        normalMap: textures.woodNormal,
+        normalScale: new THREE.Vector2(0.6, 0.6),
+        color: 0x422515,
+        roughness: 0.64,
+        metalness: 0.04,
+      }),
+    ),
+    carvedBasaltMat: getCachedMaterial(textures, 'stupa-carved-basalt-mat-v1', () =>
+      new THREE.MeshStandardMaterial({
+        normalMap: textures.sandstoneNormal,
+        normalScale: new THREE.Vector2(0.42, 0.42),
+        color: 0x353942,
+        roughness: 0.62,
+        metalness: 0.06,
+      }),
+    ),
+    graniteCurbMat: getCachedMaterial(textures, 'stupa-granite-curb-mat-v1', () =>
+      new THREE.MeshStandardMaterial({
+        normalMap: textures.sandstoneNormal,
+        normalScale: new THREE.Vector2(0.45, 0.45),
+        color: 0x9aa2ad,
+        roughness: 0.78,
+        metalness: 0.03,
+      }),
+    ),
+    agedBronzeMat: getCachedMaterial(textures, 'stupa-aged-bronze-mat-v1', () =>
+      new THREE.MeshStandardMaterial({
+        map: copperAlbedo,
+        normalMap: copperNormal,
+        normalScale: new THREE.Vector2(0.45, 0.45),
+        color: 0x7c5c2a,
+        metalness: 0.84,
+        roughness: 0.36,
+      }),
+    ),
+    turquoiseCabochonMat: getCachedMaterial(textures, 'stupa-turquoise-cabochon-mat-v1', () =>
+      new THREE.MeshStandardMaterial({
+        color: 0x0f8a82,
+        roughness: 0.24,
+        metalness: 0.14,
+      }),
+    ),
+    coralCabochonMat: getCachedMaterial(textures, 'stupa-coral-cabochon-mat-v1', () =>
+      new THREE.MeshStandardMaterial({
+        color: 0xb92b24,
+        roughness: 0.28,
+        metalness: 0.08,
+      }),
+    ),
+    koraHouseWindowGlassMat: getCachedMaterial(textures, 'stupa-kora-window-glass-mat-v1', () =>
+      new THREE.MeshStandardMaterial({
+        color: 0x4b2a14,
+        emissive: 0xd97706,
+        emissiveIntensity: 0.36,
+        roughness: 0.26,
+        metalness: 0.12,
+      }),
+    ),
+    amberLanternGlassMat: getCachedMaterial(textures, 'stupa-amber-lantern-glass-mat-v1', () =>
+      new THREE.MeshStandardMaterial({
+        color: 0xffd584,
+        emissive: 0xff9b28,
+        emissiveIntensity: 1.25,
+        transparent: true,
+        opacity: 0.46,
+        roughness: 0.14,
+        metalness: 0.08,
+        side: THREE.DoubleSide,
+      }),
+    ),
+    snowLionMarbleMat: getCachedMaterial(textures, 'stupa-snow-lion-marble-mat-v1', () =>
+      new THREE.MeshStandardMaterial({
+        normalMap: limeStuccoNormal,
+        normalScale: new THREE.Vector2(0.28, 0.28),
+        color: 0xf1ede4,
+        roughness: 0.48,
+        metalness: 0.03,
       }),
     ),
     monasteryFloorMat: getCachedMaterial(textures, 'stupa-monastery-floor-mat', () =>

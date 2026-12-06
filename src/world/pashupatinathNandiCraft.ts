@@ -1155,8 +1155,63 @@ function buildContouredSaddleCloth(
   const uvs: number[] = [];
   const colors: number[] = [];
   const indices: number[] = [];
-  const padOffset = 0.026;
+  const padOffset = 0.018;
+  const innerOffset = -0.004;
 
+  const pushShellVertex = (
+    p: THREE.Vector3,
+    dorsal: THREE.Vector3,
+    right: THREE.Vector3,
+    sec: ReturnType<typeof sampleNandiTorsoSection>,
+    theta: number,
+    radialLift: number,
+    fu: number,
+    fv: number,
+    shade: number,
+  ): number => {
+    const idx = positions.length / 3;
+    const dCoord = Math.cos(theta) * (sec.dorsalR + radialLift) + sec.dorsalShift;
+    const rCoord = Math.sin(theta) * (sec.lateralR + radialLift);
+    _vC.copy(p).addScaledVector(dorsal, dCoord).addScaledVector(right, rCoord);
+    positions.push(_vC.x, _vC.y, _vC.z);
+    uvs.push(fu, fv);
+    colors.push(shade, shade, shade);
+    return idx;
+  };
+
+  // 1) Outer brocade surface (wound outward)
+  for (let i = 0; i <= uSteps; i++) {
+    const fu = i / uSteps;
+    const u = THREE.MathUtils.lerp(uMin, uMax, fu);
+    const p = spine.getPointAt(u);
+    const tangent = spine.getTangentAt(u).normalize();
+    const dorsal = _vA.crossVectors(rightRef, tangent).normalize();
+    const right = _vB.crossVectors(tangent, dorsal).normalize();
+    const thLim = thetaLimitAtFu(fu);
+    const edgeDrop = Math.sin(fu * Math.PI) * 0.010;
+
+    for (let j = 0; j <= vSteps; j++) {
+      const fv = j / vSteps;
+      const theta = THREE.MathUtils.lerp(-thLim, thLim, fv);
+      const sec = sampleNandiTorsoSection(u, theta);
+      const edgeShade = 0.72 + 0.28 * Math.sin(fu * Math.PI) * Math.sin(fv * Math.PI);
+      pushShellVertex(p, dorsal, right, sec, theta, padOffset + edgeDrop, fu, fv, edgeShade);
+    }
+  }
+
+  const stride = vSteps + 1;
+  for (let i = 0; i < uSteps; i++) {
+    for (let j = 0; j < vSteps; j++) {
+      const a = i * stride + j;
+      const b = (i + 1) * stride + j;
+      const c = (i + 1) * stride + (j + 1);
+      const d = i * stride + (j + 1);
+      indices.push(a, d, b, b, d, c);
+    }
+  }
+
+  // 2) Inner underside surface tucked snugly onto/into torso (wound inward, zero air gap)
+  const innerBase = positions.length / 3;
   for (let i = 0; i <= uSteps; i++) {
     const fu = i / uSteps;
     const u = THREE.MathUtils.lerp(uMin, uMax, fu);
@@ -1170,26 +1225,78 @@ function buildContouredSaddleCloth(
       const fv = j / vSteps;
       const theta = THREE.MathUtils.lerp(-thLim, thLim, fv);
       const sec = sampleNandiTorsoSection(u, theta);
-      const edgeDrop = Math.sin(fu * Math.PI) * 0.012;
-      const dCoord = Math.cos(theta) * (sec.dorsalR + padOffset + edgeDrop) + sec.dorsalShift;
-      const rCoord = Math.sin(theta) * (sec.lateralR + padOffset + edgeDrop);
-
-      _vC.copy(p).addScaledVector(dorsal, dCoord).addScaledVector(right, rCoord);
-      positions.push(_vC.x, _vC.y, _vC.z);
-      uvs.push(fu, fv);
-      const edgeShade = 0.72 + 0.28 * Math.sin(fu * Math.PI) * Math.sin(fv * Math.PI);
-      colors.push(edgeShade, edgeShade, edgeShade);
+      pushShellVertex(p, dorsal, right, sec, theta, innerOffset, fu, fv, 0.56);
     }
   }
 
-  const stride = vSteps + 1;
   for (let i = 0; i < uSteps; i++) {
     for (let j = 0; j < vSteps; j++) {
-      const a = i * stride + j;
-      const b = (i + 1) * stride + j;
-      const c = (i + 1) * stride + (j + 1);
-      const d = i * stride + (j + 1);
-      indices.push(a, d, b, b, d, c);
+      const a = innerBase + i * stride + j;
+      const b = innerBase + (i + 1) * stride + j;
+      const c = innerBase + (i + 1) * stride + (j + 1);
+      const d = innerBase + i * stride + (j + 1);
+      indices.push(a, b, d, b, c, d);
+    }
+  }
+
+  // 3) Dedicated sealed perimeter skirt walls along all 4 edges (sharp normals, watertight)
+  const cloneVertexAt = (srcIdx: number, shade: number): number => {
+    const idx = positions.length / 3;
+    positions.push(
+      positions[srcIdx * 3],
+      positions[srcIdx * 3 + 1],
+      positions[srcIdx * 3 + 2],
+    );
+    uvs.push(uvs[srcIdx * 2], uvs[srcIdx * 2 + 1]);
+    colors.push(shade, shade, shade);
+    return idx;
+  };
+
+  // Back edge wall (i = 0) & Front edge wall (i = uSteps)
+  for (const [edgeI, flipWinding] of [
+    [0, false],
+    [uSteps, true],
+  ] as const) {
+    const wallTop: number[] = [];
+    const wallBot: number[] = [];
+    for (let j = 0; j <= vSteps; j++) {
+      wallTop.push(cloneVertexAt(edgeI * stride + j, 0.68));
+      wallBot.push(cloneVertexAt(innerBase + edgeI * stride + j, 0.52));
+    }
+    for (let j = 0; j < vSteps; j++) {
+      const t0 = wallTop[j];
+      const t1 = wallTop[j + 1];
+      const b0 = wallBot[j];
+      const b1 = wallBot[j + 1];
+      if (flipWinding) {
+        indices.push(t0, t1, b0, b0, t1, b1);
+      } else {
+        indices.push(t0, b0, t1, b0, b1, t1);
+      }
+    }
+  }
+
+  // Left flank edge wall (j = 0) & Right flank edge wall (j = vSteps)
+  for (const [edgeJ, flipWinding] of [
+    [0, true],
+    [vSteps, false],
+  ] as const) {
+    const wallTop: number[] = [];
+    const wallBot: number[] = [];
+    for (let i = 0; i <= uSteps; i++) {
+      wallTop.push(cloneVertexAt(i * stride + edgeJ, 0.68));
+      wallBot.push(cloneVertexAt(innerBase + i * stride + edgeJ, 0.52));
+    }
+    for (let i = 0; i < uSteps; i++) {
+      const t0 = wallTop[i];
+      const t1 = wallTop[i + 1];
+      const b0 = wallBot[i];
+      const b1 = wallBot[i + 1];
+      if (flipWinding) {
+        indices.push(t0, t1, b0, b0, t1, b1);
+      } else {
+        indices.push(t0, b0, t1, b0, b1, t1);
+      }
     }
   }
 
@@ -1212,7 +1319,7 @@ function buildContouredSaddleCloth(
     const right = new THREE.Vector3().crossVectors(tangent, dorsal).normalize();
     const sec = sampleNandiTorsoSection(u, theta);
     const fu = THREE.MathUtils.clamp((u - uMin) / (uMax - uMin), 0, 1);
-    const edgeDrop = Math.sin(fu * Math.PI) * 0.012;
+    const edgeDrop = Math.sin(fu * Math.PI) * 0.010;
     const dCoord = Math.cos(theta) * (sec.dorsalR + padOffset + edgeDrop + lift) + sec.dorsalShift;
     const rCoord = Math.sin(theta) * (sec.lateralR + padOffset + edgeDrop + lift);
     return p.clone().addScaledVector(dorsal, dCoord).addScaledVector(right, rCoord);
@@ -1222,21 +1329,21 @@ function buildContouredSaddleCloth(
   const perimeterPts: THREE.Vector3[] = [];
   for (let j = 0; j <= 14; j++) {
     const th = THREE.MathUtils.lerp(-thetaLimitAtFu(0), thetaLimitAtFu(0), j / 14);
-    perimeterPts.push(sampleClothPt(uMin, th, 0.010));
+    perimeterPts.push(sampleClothPt(uMin, th, 0.004));
   }
   for (let i = 1; i <= 14; i++) {
     const fu = i / 14;
     const u = THREE.MathUtils.lerp(uMin, uMax, fu);
-    perimeterPts.push(sampleClothPt(u, thetaLimitAtFu(fu), 0.010));
+    perimeterPts.push(sampleClothPt(u, thetaLimitAtFu(fu), 0.004));
   }
   for (let j = 13; j >= 0; j--) {
     const th = THREE.MathUtils.lerp(-thetaLimitAtFu(1), thetaLimitAtFu(1), j / 14);
-    perimeterPts.push(sampleClothPt(uMax, th, 0.010));
+    perimeterPts.push(sampleClothPt(uMax, th, 0.004));
   }
   for (let i = 13; i >= 1; i--) {
     const fu = i / 14;
     const u = THREE.MathUtils.lerp(uMin, uMax, fu);
-    perimeterPts.push(sampleClothPt(u, -thetaLimitAtFu(fu), 0.010));
+    perimeterPts.push(sampleClothPt(u, -thetaLimitAtFu(fu), 0.004));
   }
 
   const pipingCurve = new THREE.CatmullRomCurve3(perimeterPts, true);
@@ -1251,7 +1358,7 @@ function buildContouredSaddleCloth(
     for (let s = 0; s <= 12; s++) {
       const fu = s / 12;
       const u = THREE.MathUtils.lerp(uMin, uMax, fu);
-      const pt = sampleClothPt(u, sideSign * thetaLimitAtFu(fu), 0.022);
+      const pt = sampleClothPt(u, sideSign * thetaLimitAtFu(fu), 0.016);
       const stud = new THREE.Mesh(studGeo, brightGoldMat);
       stud.position.copy(pt);
       saddle.add(stud);
@@ -1896,6 +2003,7 @@ function buildNandiMonumentCore(theme: NandiMonumentTheme): THREE.Group {
         vertexColors: true,
         roughness: 0.76,
         metalness: 0.06,
+        side: THREE.DoubleSide,
       });
     });
 

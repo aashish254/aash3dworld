@@ -4,22 +4,27 @@ import {
   BOUDHA_HIGHLIGHTS,
   getBoudha108PrayerWheelPlacements,
 } from './boudhanathData';
+import {
+  buildDetailedVotiveChaitya,
+  buildSculptedTibetanSnowLion,
+} from './boudhanathGateCraft';
 import { buildBoudhanathPlazaAndGompa } from './boudhanathPlazaAndGompa';
 import { mergeStaticMeshesByMaterial } from './meshOptimization';
+import { createSquareConcavePagodaCapGeo } from './pashupatinathFenceCraft';
 import { createWavingPrayerFlagGarland } from './prayerFlags';
 import { LandmarkBuildResult } from './proceduralModels';
 import { ProceduralTextureSet } from './proceduralTextures';
-import { getStupaPbrMaterials } from './stupaTextures';
+import { getStupaPbrMaterials, StupaPbrMaterials } from './stupaTextures';
 
 function addMandalaTierGeometry(
   group: THREE.Group,
   outerR: number,
   yBottom: number,
   yTop: number,
-  whiteMat: THREE.Material,
-  goldMat: THREE.Material,
+  mats: StupaPbrMaterials,
   stairHalfW: number,
 ): void {
+  const whiteMat = mats.whiteStuccoMat;
   const height = yTop - yBottom;
   const a = outerR * 0.54;
   const b = outerR * 0.74;
@@ -74,7 +79,7 @@ function addMandalaTierGeometry(
   slab.receiveShadow = true;
   group.add(slab);
 
-  // Low whitewashed terrace parapet curbs along outer wings (leaving cardinal stairs open)
+  // Low whitewashed terrace parapet curbs with sandstone coping along outer wings (leaving cardinal stairs open)
   const parapetH = 0.44;
   const parapetY = yTop + parapetH * 0.5;
   const wingSpan = outerR * 0.54 - stairHalfW - 0.15;
@@ -86,41 +91,37 @@ function addMandalaTierGeometry(
           whiteMat,
         );
         segZ.position.set(side * (stairHalfW + wingSpan * 0.5 + 0.12), parapetY, dir * (outerR - 0.18));
+        const copeZ = new THREE.Mesh(
+          new THREE.BoxGeometry(wingSpan + 0.08, 0.08, 0.38),
+          mats.sandstoneCopingMat,
+        );
+        copeZ.position.set(side * (stairHalfW + wingSpan * 0.5 + 0.12), yTop + parapetH + 0.04, dir * (outerR - 0.18));
+
         const segX = new THREE.Mesh(
           new THREE.BoxGeometry(0.32, parapetH, wingSpan),
           whiteMat,
         );
         segX.position.set(dir * (outerR - 0.18), parapetY, side * (stairHalfW + wingSpan * 0.5 + 0.12));
-        group.add(segZ, segX);
+        const copeX = new THREE.Mesh(
+          new THREE.BoxGeometry(0.38, 0.08, wingSpan + 0.08),
+          mats.sandstoneCopingMat,
+        );
+        copeX.position.set(dir * (outerR - 0.18), yTop + parapetH + 0.04, side * (stairHalfW + wingSpan * 0.5 + 0.12));
+
+        group.add(segZ, copeZ, segX, copeX);
       }
     }
   }
 
-  // Corner miniature golden/white votive chaitya finials seated cleanly on diagonal Mandala corners
+  // Sculpted Newari Votive Chaitya finials seated cleanly on diagonal Mandala corners
   const diag = outerR * 0.74 - 0.52;
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
-      const miniBase = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.65, 0.92), whiteMat);
-      miniBase.position.set(sx * diag, yTop + 0.325, sz * diag);
-      const miniSpire = new THREE.Mesh(new THREE.ConeGeometry(0.38, 1.05, 8), goldMat);
-      miniSpire.position.set(sx * diag, yTop + 1.15, sz * diag);
-      group.add(miniBase, miniSpire);
+      const chaitya = buildDetailedVotiveChaitya(mats, 1.05);
+      chaitya.position.set(sx * diag, yTop, sz * diag);
+      group.add(chaitya);
     }
   }
-}
-
-function buildMandalaGuardianLion(whiteMat: THREE.Material, goldMat: THREE.Material): THREE.Group {
-  const g = new THREE.Group();
-  const base = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.42, 0.88), whiteMat);
-  base.position.y = 0.21;
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.52, 0.65), whiteMat);
-  body.position.set(0, 0.65, 0);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 8), whiteMat);
-  head.position.set(0, 1.05, 0.22);
-  const crest = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.18, 6), goldMat);
-  crest.position.set(0, 1.32, 0.22);
-  g.add(base, body, head, crest);
-  return g;
 }
 
 /**
@@ -155,8 +156,7 @@ export function createBoudhanathComplex(textures: ProceduralTextureSet): Landmar
     c.tier1Radius,
     c.plazaY,
     c.tier1Y,
-    mats.whiteStuccoMat,
-    mats.gildedCopperMat,
+    mats,
     c.stairHalfW,
   );
   addMandalaTierGeometry(
@@ -164,8 +164,7 @@ export function createBoudhanathComplex(textures: ProceduralTextureSet): Landmar
     c.tier2Radius,
     c.tier1Y,
     c.tier2Y,
-    mats.whiteStuccoMat,
-    mats.gildedCopperMat,
+    mats,
     c.stairHalfW,
   );
   addMandalaTierGeometry(
@@ -173,8 +172,7 @@ export function createBoudhanathComplex(textures: ProceduralTextureSet): Landmar
     c.tier3Radius,
     c.tier2Y,
     c.tier3Y,
-    mats.whiteStuccoMat,
-    mats.gildedCopperMat,
+    mats,
     c.stairHalfW,
   );
 
@@ -228,12 +226,22 @@ export function createBoudhanathComplex(textures: ProceduralTextureSet): Landmar
 
   const dummy = new THREE.Object3D();
   const nicheFrameInst = new THREE.InstancedMesh(
-    new THREE.BoxGeometry(0.66, 0.88, 0.14),
-    mats.mossyCarvedStoneMat,
+    new THREE.BoxGeometry(0.72, 0.94, 0.16),
+    mats.sandstoneCopingMat,
+    nichePositions.length,
+  );
+  const nicheArchInst = new THREE.InstancedMesh(
+    new THREE.TorusGeometry(0.30, 0.065, 6, 14, Math.PI),
+    mats.tibetanVermilionWoodMat,
     nichePositions.length,
   );
   const nicheBuddhaInst = new THREE.InstancedMesh(
-    new THREE.CylinderGeometry(0.14, 0.24, 0.52, 8),
+    new THREE.CylinderGeometry(0.14, 0.25, 0.52, 10),
+    mats.buddhaGoldMat,
+    nichePositions.length,
+  );
+  const nicheHeadInst = new THREE.InstancedMesh(
+    new THREE.SphereGeometry(0.11, 8, 8),
     mats.buddhaGoldMat,
     nichePositions.length,
   );
@@ -241,18 +249,33 @@ export function createBoudhanathComplex(textures: ProceduralTextureSet): Landmar
     const n = nichePositions[i];
     dummy.position.set(n.x, n.y, n.z);
     dummy.rotation.set(0, n.rotY, 0);
+    dummy.scale.set(1, 1, 1);
     dummy.updateMatrix();
     nicheFrameInst.setMatrixAt(i, dummy.matrix);
 
-    dummy.position.set(n.x, n.y - 0.05, n.z);
+    dummy.position.set(n.x + Math.sin(n.rotY) * 0.04, n.y + 0.42, n.z + Math.cos(n.rotY) * 0.04);
+    dummy.rotation.set(0, n.rotY, 0);
+    dummy.updateMatrix();
+    nicheArchInst.setMatrixAt(i, dummy.matrix);
+
+    dummy.position.set(n.x + Math.sin(n.rotY) * 0.04, n.y - 0.10, n.z + Math.cos(n.rotY) * 0.04);
+    dummy.rotation.set(0, n.rotY, 0);
     dummy.updateMatrix();
     nicheBuddhaInst.setMatrixAt(i, dummy.matrix);
+
+    dummy.position.set(n.x + Math.sin(n.rotY) * 0.04, n.y + 0.22, n.z + Math.cos(n.rotY) * 0.04);
+    dummy.updateMatrix();
+    nicheHeadInst.setMatrixAt(i, dummy.matrix);
   }
   nicheFrameInst.instanceMatrix.needsUpdate = true;
+  nicheArchInst.instanceMatrix.needsUpdate = true;
   nicheBuddhaInst.instanceMatrix.needsUpdate = true;
+  nicheHeadInst.instanceMatrix.needsUpdate = true;
   nicheFrameInst.computeBoundingSphere();
+  nicheArchInst.computeBoundingSphere();
   nicheBuddhaInst.computeBoundingSphere();
-  dynamicGroup.add(nicheFrameInst, nicheBuddhaInst);
+  nicheHeadInst.computeBoundingSphere();
+  dynamicGroup.add(nicheFrameInst, nicheArchInst, nicheBuddhaInst, nicheHeadInst);
 
   // =========================================================================
   // 2. FOUR CARDINAL CEREMONIAL STAIRWAYS + GUARDIAN SNOW LIONS
@@ -267,7 +290,7 @@ export function createBoudhanathComplex(textures: ProceduralTextureSet): Landmar
       const stepD = span / steps;
       const stepH = (yHigh - yLow) / steps;
       for (let i = 0; i < steps; i++) {
-        const sy = yLow + (i + 0.5) * stepH;
+        const sy = yLow + (i + 0.5) * stepH - 0.04;
         const sz = zOuter - (i + 0.5) * stepD;
         const tread = new THREE.Mesh(
           new THREE.BoxGeometry(stairW, stepH + 0.08, stepD + 0.05),
@@ -278,7 +301,7 @@ export function createBoudhanathComplex(textures: ProceduralTextureSet): Landmar
         tread.castShadow = true;
         stair.add(tread);
       }
-      // Cheek walls flanking stair corridor (outside |perp| > 2.05)
+      // Cheek walls with sandstone coping flanking stair corridor (outside |perp| > 2.05)
       for (const side of [-1, 1]) {
         const cheek = new THREE.Mesh(
           new THREE.BoxGeometry(0.56, yHigh - yLow + 0.55, span + 0.3),
@@ -286,17 +309,22 @@ export function createBoudhanathComplex(textures: ProceduralTextureSet): Landmar
         );
         cheek.position.set(side * (c.stairHalfW + 0.34), (yLow + yHigh) * 0.5 + 0.15, (zOuter + zInner) * 0.5);
         cheek.castShadow = true;
-        stair.add(cheek);
+        const cheekCap = new THREE.Mesh(
+          new THREE.BoxGeometry(0.64, 0.10, span + 0.36),
+          mats.sandstoneCopingMat,
+        );
+        cheekCap.position.set(side * (c.stairHalfW + 0.34), yHigh + 0.44, (zOuter + zInner) * 0.5);
+        stair.add(cheek, cheekCap);
       }
     };
 
-    buildFlight(25.8, 22.0, c.plazaY, c.tier1Y, 8);
-    buildFlight(21.2, 18.8, c.tier1Y, c.tier2Y, 7);
-    buildFlight(18.1, 16.0, c.tier2Y, c.tier3Y, 7);
+    buildFlight(25.8, 22.0, c.plazaY, c.tier1Y, 10);
+    buildFlight(21.2, 18.8, c.tier1Y, c.tier2Y, 10);
+    buildFlight(18.1, 16.0, c.tier2Y, c.tier3Y, 9);
 
-    // Flanking Snow Lions at the lower stair portal
+    // Sculpted Tibetan Guardian Snow Lions flanking the lower stair portal
     for (const side of [-1, 1]) {
-      const lion = buildMandalaGuardianLion(mats.whiteStuccoMat, mats.gildedCopperMat);
+      const lion = buildSculptedTibetanSnowLion(mats, { scale: 0.78, compactPedestal: true });
       lion.position.set(side * (c.stairHalfW + 0.52), c.plazaY, 26.2);
       stair.add(lion);
     }
@@ -325,31 +353,49 @@ export function createBoudhanathComplex(textures: ProceduralTextureSet): Landmar
     void bayWall;
   }
 
-  // Exact per-wheel stone housing & spinning brass Mani cylinder using InstancedMesh
+  // Exact per-wheel carved stone & vermilion-frame housing + concave pagoda eave + spinning Mani wheel
+  const koraPlinthInst = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(1.22, 0.24, 0.74),
+    mats.graniteCurbMat,
+    koraPlacements.length,
+  );
   const koraHousingInst = new THREE.InstancedMesh(
-    new THREE.BoxGeometry(1.12, 1.52, 0.56),
+    new THREE.BoxGeometry(1.12, 1.38, 0.54),
     mats.whiteStuccoMat,
     koraPlacements.length,
   );
+  const koraArchFrameInst = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(0.76, 1.06, 0.34),
+    mats.tibetanVermilionWoodMat,
+    koraPlacements.length,
+  );
   const koraRoofInst = new THREE.InstancedMesh(
-    new THREE.BoxGeometry(1.18, 0.16, 0.72),
+    createSquareConcavePagodaCapGeo(0.66, 0.18, 0.26, 0.06, 6),
     mats.jhingatiRoofMat,
     koraPlacements.length,
   );
   const koraBrassInst = new THREE.InstancedMesh(
-    new THREE.CylinderGeometry(0.18, 0.18, 0.44, 12),
+    new THREE.CylinderGeometry(0.18, 0.18, 0.44, 14),
     mats.prayerWheelBrassMat,
     koraPlacements.length,
   );
   const koraTopCapInst = new THREE.InstancedMesh(
-    new THREE.ConeGeometry(0.19, 0.10, 10),
+    new THREE.ConeGeometry(0.19, 0.11, 12),
     mats.gildedCopperMat,
     koraPlacements.length,
   );
+  const koraBotCapInst = new THREE.InstancedMesh(
+    new THREE.CylinderGeometry(0.14, 0.08, 0.09, 12),
+    mats.agedBronzeMat,
+    koraPlacements.length,
+  );
+  koraPlinthInst.receiveShadow = true;
   koraHousingInst.castShadow = true;
   koraHousingInst.receiveShadow = true;
+  koraRoofInst.castShadow = true;
   koraBrassInst.userData.noMerge = true;
   koraTopCapInst.userData.noMerge = true;
+  koraBotCapInst.userData.noMerge = true;
 
   const koraWheelStates = koraPlacements.map((p, idx) => ({
     ...p,
@@ -359,20 +405,29 @@ export function createBoudhanathComplex(textures: ProceduralTextureSet): Landmar
 
   for (let i = 0; i < koraPlacements.length; i++) {
     const w = koraPlacements[i];
-    // Push outer stone housing slightly outside r=28.4 along outward radial
     const lenR = Math.hypot(w.localX, w.localZ) || 1;
     const ux = w.localX / lenR;
     const uz = w.localZ / lenR;
 
-    dummy.position.set(w.localX + ux * 0.24, c.plazaY + 0.76, w.localZ + uz * 0.24);
+    dummy.position.set(w.localX + ux * 0.18, c.plazaY + 0.12, w.localZ + uz * 0.18);
     dummy.rotation.set(0, w.yaw, 0);
     dummy.scale.set(1, 1, 1);
     dummy.updateMatrix();
+    koraPlinthInst.setMatrixAt(i, dummy.matrix);
+
+    dummy.position.set(w.localX + ux * 0.24, c.plazaY + 0.88, w.localZ + uz * 0.24);
+    dummy.updateMatrix();
     koraHousingInst.setMatrixAt(i, dummy.matrix);
 
-    dummy.position.set(w.localX + ux * 0.18, c.plazaY + 1.56, w.localZ + uz * 0.18);
+    dummy.position.set(w.localX + ux * 0.06, c.plazaY + 0.94, w.localZ + uz * 0.06);
+    dummy.updateMatrix();
+    koraArchFrameInst.setMatrixAt(i, dummy.matrix);
+
+    dummy.position.set(w.localX + ux * 0.14, c.plazaY + 1.54, w.localZ + uz * 0.14);
+    dummy.scale.set(1.0, 1.0, 0.68);
     dummy.updateMatrix();
     koraRoofInst.setMatrixAt(i, dummy.matrix);
+    dummy.scale.set(1, 1, 1);
 
     dummy.position.set(w.localX - ux * 0.08, w.localY, w.localZ - uz * 0.08);
     dummy.rotation.set(0, w.yaw + koraWheelStates[i].angle, 0);
@@ -382,16 +437,34 @@ export function createBoudhanathComplex(textures: ProceduralTextureSet): Landmar
     dummy.position.set(w.localX - ux * 0.08, w.localY + 0.26, w.localZ - uz * 0.08);
     dummy.updateMatrix();
     koraTopCapInst.setMatrixAt(i, dummy.matrix);
+
+    dummy.position.set(w.localX - ux * 0.08, w.localY - 0.26, w.localZ - uz * 0.08);
+    dummy.updateMatrix();
+    koraBotCapInst.setMatrixAt(i, dummy.matrix);
   }
+  koraPlinthInst.instanceMatrix.needsUpdate = true;
   koraHousingInst.instanceMatrix.needsUpdate = true;
+  koraArchFrameInst.instanceMatrix.needsUpdate = true;
   koraRoofInst.instanceMatrix.needsUpdate = true;
   koraBrassInst.instanceMatrix.needsUpdate = true;
   koraTopCapInst.instanceMatrix.needsUpdate = true;
+  koraBotCapInst.instanceMatrix.needsUpdate = true;
+  koraPlinthInst.computeBoundingSphere();
   koraHousingInst.computeBoundingSphere();
+  koraArchFrameInst.computeBoundingSphere();
   koraRoofInst.computeBoundingSphere();
   koraBrassInst.computeBoundingSphere();
   koraTopCapInst.computeBoundingSphere();
-  dynamicGroup.add(koraHousingInst, koraRoofInst, koraBrassInst, koraTopCapInst);
+  koraBotCapInst.computeBoundingSphere();
+  dynamicGroup.add(
+    koraPlinthInst,
+    koraHousingInst,
+    koraArchFrameInst,
+    koraRoofInst,
+    koraBrassInst,
+    koraTopCapInst,
+    koraBotCapInst,
+  );
 
   // Cascading wave spin across neighboring Kora wheels when interacted with
   let waveCenterIdx = -1;

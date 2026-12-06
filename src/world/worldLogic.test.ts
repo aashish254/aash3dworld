@@ -3506,6 +3506,189 @@ test('Watertight pagoda caps seal underside corner eaves and Pumdikot grand entr
   }
 });
 
+test('Janaki Chowk Torana brass medallions attach solidly onto the upper marble arch spandrels', async () => {
+  const THREE = await import('three');
+  const { createCuspedArchSpandrelGeo } = await import('./janakiMandirCraft');
+  const { createJanakiMandir } = await import('./janakiMandir');
+
+  // 1. Exact geometric verification against the Chowk Torana cusped spandrel profile
+  const spandrelGeo = createCuspedArchSpandrelGeo(5.24, 2.15, 4.76, 1.62, 0.76);
+  const spandrelMesh = new THREE.Mesh(spandrelGeo, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+  spandrelMesh.position.set(0, 3.05, 0);
+  spandrelMesh.updateMatrixWorld(true);
+
+  const raycaster = new THREE.Raycaster();
+  const radius = 0.125;
+  for (const sx of [-2.22, 2.22]) {
+    for (let i = 0; i <= 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      const px = sx + (i === 16 ? 0 : Math.cos(a) * radius);
+      const py = 4.38 + (i === 16 ? 0 : Math.sin(a) * radius);
+      raycaster.set(new THREE.Vector3(px, py, 2.0), new THREE.Vector3(0, 0, -1));
+      const hits = raycaster.intersectObject(spandrelMesh);
+      assert.ok(hits.length > 0, `Medallion perimeter (${px.toFixed(3)}, ${py.toFixed(3)}) must rest on solid spandrel marble`);
+    }
+  }
+
+  // 2. Built Janaki Mandir Chowk Torana gates (South z=+57.5, East x=+38.1) mount gold medallions flush on marble spandrels
+  const tex = new THREE.DataTexture(new Uint8Array([200, 180, 160, 255]), 1, 1, THREE.RGBAFormat);
+  tex.needsUpdate = true;
+  const mockTextures = new Proxy(
+    {
+      createSignTexture: () => tex,
+      janaki: new Proxy({}, { get: () => tex }),
+      lumbini: new Proxy({}, { get: () => tex }),
+    },
+    { get: (target, prop) => (prop in target ? (target as Record<string | symbol, unknown>)[prop] : tex) },
+  ) as unknown as import('./proceduralTextures').ProceduralTextureSet;
+
+  const built = createJanakiMandir(mockTextures);
+  built.group.updateMatrixWorld(true);
+  const builtMeshes: THREE.Mesh[] = [];
+  built.group.traverse((obj) => {
+    if (obj instanceof THREE.Mesh) builtMeshes.push(obj);
+  });
+
+  const plazaY = -0.80;
+  const gateSpecs = [
+    { name: 'South Chowk Torana', gx: 0, gz: 57.5, rotY: 0 },
+    { name: 'East Chowk Torana', gx: 38.1, gz: 36.5, rotY: Math.PI / 2 },
+  ];
+  const gateMat4 = new THREE.Matrix4();
+  const originLocal = new THREE.Vector3();
+  const dirLocal = new THREE.Vector3();
+  const worldOrigin = new THREE.Vector3();
+  const worldDir = new THREE.Vector3();
+
+  for (const g of gateSpecs) {
+    gateMat4.compose(
+      new THREE.Vector3(g.gx, plazaY, g.gz),
+      new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), g.rotY),
+      new THREE.Vector3(1, 1, 1),
+    );
+    for (const sx of [-2.12, 2.12]) {
+      originLocal.set(sx, 3.85, 0.52);
+      dirLocal.set(0, 0, -1);
+      worldOrigin.copy(originLocal).applyMatrix4(gateMat4);
+      worldDir.copy(dirLocal).transformDirection(gateMat4);
+      raycaster.set(worldOrigin, worldDir);
+      const oldHits = raycaster.intersectObjects(builtMeshes, false).filter((h) => h.distance < 0.35);
+      assert.equal(oldHits.length, 0, `${g.name} old floating spot (${sx}, 3.85) must remain open sky`);
+    }
+    for (const sx of [-2.22, 2.22]) {
+      originLocal.set(sx, 4.38, 0.52);
+      dirLocal.set(0, 0, -1);
+      worldOrigin.copy(originLocal).applyMatrix4(gateMat4);
+      worldDir.copy(dirLocal).transformDirection(gateMat4);
+      raycaster.set(worldOrigin, worldDir);
+      const hits = raycaster.intersectObjects(builtMeshes, false).filter((h) => h.distance < 0.35);
+      assert.ok(hits.length >= 2, `${g.name} medallion at (${sx}, 4.38) must hit medallion AND backing marble spandrel`);
+      assert.ok(hits[0].distance <= 0.14, `${g.name} gold medallion face must sit proud on spandrel (d=${hits[0].distance.toFixed(3)})`);
+    }
+  }
+});
+
+test('createInstancedGrassField excludes Pashupatinath East Bank promenade, fences, temple precincts, and road surfaces', async () => {
+  const THREE = await import('three');
+  const { createInstancedGrassField } = await import('./mountainAndTerrain');
+  const { PASHUPATI_COMPLEX } = await import('./pashupatinathData');
+  const { BOUDHA_COMPLEX, isInBoudhaHardSurface, isInBoudhaPrecinct } = await import('./boudhanathData');
+  const { PUMDIKOT_COMPLEX, isInPumdikotHardSurface, isInPumdikotPrecinct } = await import('./pumdikotData');
+
+  const grassCtrl = createInstancedGrassField();
+  const instMeshes: THREE.InstancedMesh[] = [];
+  grassCtrl.group.traverse((obj) => {
+    if (obj instanceof THREE.InstancedMesh) instMeshes.push(obj);
+  });
+  assert.ok(instMeshes.length >= 2, 'Expected grass and flower instanced meshes');
+
+  const mat4 = new THREE.Matrix4();
+  const pos = new THREE.Vector3();
+  let sleshmantakCount = 0;
+
+  for (const im of instMeshes) {
+    for (let i = 0; i < im.count; i++) {
+      im.getMatrixAt(i, mat4);
+      pos.setFromMatrixPosition(mat4);
+      const { x, z } = pos;
+
+      // 1. Pashupatinath courtyard, West Plaza, Bagmati & East Bank Pandra Shivalaya promenade/fence must be 100% free of flora
+      const inPashuHardZone =
+        x >= -102.5 &&
+        x <= PASHUPATI_COMPLEX.eastBankMaxX + 1.5 &&
+        z >= 230 &&
+        z <= 370;
+      assert.equal(
+        inPashuHardZone,
+        false,
+        `Flora instance (${x.toFixed(2)}, ${z.toFixed(2)}) must not spawn on Pashupatinath / East Bank paved promenade or fence plinth`,
+      );
+
+      if (
+        x > PASHUPATI_COMPLEX.eastBankMaxX + 1.5 &&
+        x <= PASHUPATI_COMPLEX.sleshmantakMaxX &&
+        z >= 260 &&
+        z <= 340
+      ) {
+        sleshmantakCount++;
+      }
+
+      // 2. Boudhanath & Pumdikot precincts (+1.4m outer plinth clearance) and hard surfaces must be free of flora
+      assert.equal(
+        isInBoudhaPrecinct(x, z, 1.4) || isInBoudhaHardSurface(x, z),
+        false,
+        `Flora instance (${x.toFixed(2)}, ${z.toFixed(2)}) must not clip Boudhanath precinct or Kora plaza`,
+      );
+      assert.equal(
+        isInPumdikotPrecinct(x, z, 1.4) || isInPumdikotHardSurface(x, z),
+        false,
+        `Flora instance (${x.toFixed(2)}, ${z.toFixed(2)}) must not clip Pumdikot precinct or View plaza`,
+      );
+
+      // Boudhanath & Pumdikot constants remain referenced for outer gate apron checks
+      const bLx = x - BOUDHA_COMPLEX.centerX;
+      const bLz = z - BOUDHA_COMPLEX.centerZ;
+      assert.equal(
+        Math.abs(bLx) <= 5.8 && bLz >= BOUDHA_COMPLEX.halfSize && bLz <= BOUDHA_COMPLEX.halfSize + 7.6,
+        false,
+        `Flora instance (${x.toFixed(2)}, ${z.toFixed(2)}) must not spawn on Boudhanath south gate apron`,
+      );
+      assert.equal(
+        Math.abs(x - PUMDIKOT_COMPLEX.centerX) <= 4.8 &&
+          z >= PUMDIKOT_COMPLEX.centerZ &&
+          z <= PUMDIKOT_COMPLEX.centerZ + PUMDIKOT_COMPLEX.halfZ + 7.2,
+        false,
+        `Flora instance (${x.toFixed(2)}, ${z.toFixed(2)}) must not spawn on Pumdikot south gate apron`,
+      );
+
+      // 3. Janaki Mandir & Lumbini fenced compounds must stay clear
+      assert.equal(
+        x > -152 && x < -50 && z > 54.5 && z < 153,
+        false,
+        `Flora instance (${x.toFixed(2)}, ${z.toFixed(2)}) must not spawn inside Janaki Mandir compound`,
+      );
+      assert.equal(
+        x >= LUMBINI_FENCE_BOUNDS.minX - 2.5 &&
+          x <= LUMBINI_FENCE_BOUNDS.maxX + 2.5 &&
+          z >= LUMBINI_FENCE_BOUNDS.minZ - 2.5 &&
+          z <= LUMBINI_FENCE_BOUNDS.maxZ + 2.5,
+        false,
+        `Flora instance (${x.toFixed(2)}, ${z.toFixed(2)}) must not spawn inside Lumbini fenced garden`,
+      );
+
+      // 4. VIT Vellore stone plaza apron stays clear
+      const vit = LANDMARKS.find((l) => l.id === 'vit-vellore-tower')!;
+      assert.ok(
+        Math.hypot(x - vit.position.x, z - vit.position.z) >= 12.2,
+        `Flora instance (${x.toFixed(2)}, ${z.toFixed(2)}) must clear VIT Vellore stone plaza`,
+      );
+    }
+  }
+
+  assert.ok(sleshmantakCount >= 20, `Expected Sleshmantak Forest east of fence to remain grassy, got ${sleshmantakCount}`);
+});
+
+
 
 
 

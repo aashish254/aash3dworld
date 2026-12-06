@@ -153,20 +153,27 @@ export function getBoudhanathSurfaceY(x: number, z: number): number | null {
   const lx = x - c.centerX;
   const lz = z - c.centerZ;
 
-  // Include outer gate approach aprons up to +6.5m beyond fence
-  if (Math.abs(lx) > c.halfSize + 6.5 || Math.abs(lz) > c.halfSize + 6.5) {
+  // Include outer gate approach aprons + 3-step entrance ramps up to +8.25m beyond fence
+  if (Math.abs(lx) > c.halfSize + 8.3 || Math.abs(lz) > c.halfSize + 8.3) {
     return null;
   }
 
-  // Outside fence: only South, East, North gate entrance aprons
+  // Outside fence: only South, East, North gate entrance aprons and their 3-step ramps
   if (Math.abs(lx) > c.halfSize || Math.abs(lz) > c.halfSize) {
-    const onSouthApron = Math.abs(lx) <= 4.6 && lz >= c.halfSize && lz <= c.halfSize + 6.5;
-    const onEastApron = Math.abs(lz) <= 4.2 && lx >= c.halfSize && lx <= c.halfSize + 6.5;
-    const onNorthApron = Math.abs(lx) <= 4.2 && lz <= -c.halfSize && lz >= -c.halfSize - 6.5;
-    if (onSouthApron || onEastApron || onNorthApron) {
-      return c.plazaY;
-    }
-    return null;
+    const evalApronRamp = (along: number, perpAbs: number, maxPerp: number): number | null => {
+      if (perpAbs > maxPerp || along < c.halfSize) return null;
+      if (along <= c.halfSize + 6.5) return c.plazaY;
+      if (along <= c.halfSize + 8.22) {
+        const t = 1 - (along - (c.halfSize + 6.5)) / 1.72;
+        return c.groundY + (c.plazaY - c.groundY) * Math.max(0, Math.min(1, t));
+      }
+      return null;
+    };
+    return (
+      evalApronRamp(lz, Math.abs(lx), 4.6) ??
+      evalApronRamp(lx, Math.abs(lz), 4.2) ??
+      evalApronRamp(-lz, Math.abs(lx), 4.2)
+    );
   }
 
   // 1. Check Northern Gompa interior & South approach steps
@@ -223,6 +230,27 @@ export function isBoudhanathWalkable(x: number, z: number): boolean {
   const c = BOUDHA_COMPLEX;
   const lx = x - c.centerX;
   const lz = z - c.centerZ;
+  if (Math.abs(lx) > c.halfSize + 7.2 || Math.abs(lz) > c.halfSize + 7.2) {
+    return true;
+  }
+
+  // Outer gate apron curbs & stone bollards
+  const checkApronEdges = (along: number, perpAbs: number, curbX: number) => {
+    if (along >= c.halfSize + 1.2 && along <= c.halfSize + 6.5 && Math.abs(perpAbs - curbX) <= 0.34) {
+      return true;
+    }
+    if (along >= c.halfSize + 5.8 && along <= c.halfSize + 6.6 && Math.abs(perpAbs - curbX) <= 0.45) {
+      return true;
+    }
+    return false;
+  };
+  if (
+    checkApronEdges(lz, Math.abs(lx), 4.38) ||
+    checkApronEdges(lx, Math.abs(lz), 3.98) ||
+    checkApronEdges(-lz, Math.abs(lx), 3.98)
+  ) {
+    return false;
+  }
   if (Math.abs(lx) > c.halfSize + 1.0 || Math.abs(lz) > c.halfSize + 1.0) {
     return true;
   }
@@ -236,13 +264,14 @@ export function isBoudhanathWalkable(x: number, z: number): boolean {
     return false;
   }
 
-  // Main Kora Dwar Gatehouse flanking piers & Snow Lions
-  if (Math.abs(Math.abs(lx) - 4.45) <= 0.85 && Math.abs(lz - c.halfSize) <= 1.25) return false;
+  // Main Kora Dwar Gatehouse flanking piers, Snow Lions, Prayer Wheel Racks & Heritage Plaque
+  if (Math.abs(Math.abs(lx) - 4.45) <= 0.95 && Math.abs(lz - c.halfSize) <= 1.25) return false;
   if (Math.abs(Math.abs(lx) - 3.6) <= 0.65 && Math.abs(lz - (c.halfSize - 2.6)) <= 0.75) return false;
-  if (Math.abs(lx - 4.8) <= 0.85 && Math.abs(lz - (c.halfSize - 4.8)) <= 0.55) return false; // Heritage plaque
+  if (Math.abs(Math.abs(lx) - 6.4) <= 1.85 && Math.abs(lz - (c.halfSize - 1.8)) <= 0.48) return false;
+  if (Math.abs(lx - 4.8) <= 0.95 && Math.abs(lz - (c.halfSize - 4.8)) <= 0.55) return false; // Heritage plaque
   // East & North Gate piers
-  if (Math.abs(lx - c.halfSize) <= 0.85 && Math.abs(Math.abs(lz) - 3.95) <= 0.75) return false;
-  if (Math.abs(lz + c.halfSize) <= 0.85 && Math.abs(Math.abs(lx) - 3.95) <= 0.75) return false;
+  if (Math.abs(lx - c.halfSize) <= 1.05 && Math.abs(Math.abs(lz) - 3.95) <= 0.95) return false;
+  if (Math.abs(lz + c.halfSize) <= 1.05 && Math.abs(Math.abs(lx) - 3.95) <= 0.95) return false;
 
   // 2. Massive White Stupa Dome (Anda) core
   if (Math.hypot(lx, lz) <= c.domeRadius + 0.35) {
@@ -251,7 +280,7 @@ export function isBoudhanathWalkable(x: number, z: number): boolean {
 
   // 3. Cardinal stair cheek walls / Snow Lion balustrades (stair corridor |perp| <= 2.05 stays open!)
   const checkCheek = (along: number, perpAbs: number) =>
-    along >= 15.8 && along <= 25.8 && perpAbs > c.stairHalfW && perpAbs <= c.stairHalfW + 0.95;
+    along >= 15.8 && along <= 26.85 && perpAbs > c.stairHalfW && perpAbs <= c.stairHalfW + 1.05;
   if (
     checkCheek(lz, Math.abs(lx)) ||
     checkCheek(-lz, Math.abs(lx)) ||

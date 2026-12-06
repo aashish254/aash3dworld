@@ -1028,6 +1028,22 @@ test('Detailed Golden Nandi Bull builds anatomically sculpted statue, Padmapitha
   assert.ok(bullMeshes >= 80, `Expected ultra-detailed sculpted Nandi statue (>=80 meshes), got ${bullMeshes}`);
   assert.ok(totalMeshes >= 150, `Expected full monument + Padmapitha pedestal + ornaments (>=150 meshes), got ${totalMeshes}`);
 
+  const saddleCloth = bull.getObjectByName('NandiSaddleCloth') as THREE.Mesh | undefined;
+  assert.ok(saddleCloth instanceof THREE.Mesh, 'Expected NandiSaddleCloth mesh on Nandi bull');
+  const saddleMat = saddleCloth.material as THREE.MeshStandardMaterial;
+  assert.equal(saddleMat.side, THREE.DoubleSide, 'NandiSaddleCloth material must be DoubleSide so underside is never see-through');
+  assert.equal(saddleMat.transparent, false, 'NandiSaddleCloth must be opaque');
+  assert.ok(
+    saddleCloth.geometry.getAttribute('position').count > 2000,
+    'NandiSaddleCloth must be a closed multi-wall solid shell (outer, inner, and sealed rim walls)',
+  );
+  const rcCloth = new THREE.Raycaster();
+  rcCloth.set(new THREE.Vector3(-0.3, 1.66 + 0.58, 0), new THREE.Vector3(0, 1, 0));
+  assert.ok(
+    rcCloth.intersectObject(saddleCloth, false).length >= 2,
+    'Rays from inside/underneath Nandi must intersect both inner and outer walls of NandiSaddleCloth',
+  );
+
   // Confirm all 8 brass guardrail posts sit flush on Tier 1 cornice and clear Tier 2 cornice (no wall collision / floating)
   const tier2Cornice = nandi.getObjectByName('NandiTier2Cornice');
   assert.ok(tier2Cornice, 'Expected NandiTier2Cornice');
