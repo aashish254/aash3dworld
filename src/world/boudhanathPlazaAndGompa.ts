@@ -2,15 +2,16 @@ import * as THREE from 'three';
 import { BOUDHA_COMPLEX } from './boudhanathData';
 import { buildDetailedBoudhanathFence } from './boudhanathFenceCraft';
 import {
+  buildDetailedAjimaShrine,
   buildDetailedBoudhaGatehouse,
   buildDetailedKoraHouse,
+  buildDetailedTibetanMerchantStall,
+  buildDharmachakraAndTwinDeer,
+  buildSculptedDhyaniBuddha,
+  buildSculptedTempleBellPavilion,
   buildTibetanGoldenGajur,
 } from './boudhanathGateCraft';
-import {
-  createCornerKinkiniBellGeo,
-  createSquareConcavePagodaCapGeo,
-  createUvScaledBox,
-} from './pashupatinathFenceCraft';
+import { createUvScaledBox } from './pashupatinathFenceCraft';
 import { createRectangularConcavePagodaRoofGeo } from './pumdikotGateCraft';
 import { StupaPbrMaterials } from './stupaTextures';
 
@@ -25,31 +26,6 @@ export interface BoudhaPlazaBuild {
   ajimaHitTarget: THREE.Mesh;
   triggerGompaBlessing: () => void;
   triggerAjimaOffering: () => void;
-}
-
-
-function buildTempleBellGroup(goldMat: THREE.Material, frameMat: THREE.Material): THREE.Group {
-  const bellGroup = new THREE.Group();
-  const postL = new THREE.Mesh(new THREE.BoxGeometry(0.11, 1.55, 0.11), frameMat);
-  postL.position.set(-0.42, 0.78, 0);
-  const postR = postL.clone();
-  postR.position.x = 0.42;
-  const beam = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.14, 0.16), frameMat);
-  beam.position.y = 1.55;
-  const swingPivot = new THREE.Group();
-  swingPivot.position.y = 1.48;
-  const bellBody = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.24, 0.40, 12), goldMat);
-  bellBody.position.y = -0.26;
-  const clapperPivot = new THREE.Group();
-  clapperPivot.position.y = -0.32;
-  const clapper = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), goldMat);
-  clapper.position.y = -0.14;
-  clapperPivot.add(clapper);
-  swingPivot.add(bellBody, clapperPivot);
-  bellGroup.add(postL, postR, beam, swingPivot);
-  bellGroup.userData.bellSwingPivot = swingPivot;
-  bellGroup.userData.bellClapperPivot = clapperPivot;
-  return bellGroup;
 }
 
 
@@ -105,7 +81,6 @@ export function buildBoudhanathPlazaAndGompa(mats: StupaPbrMaterials): BoudhaPla
   // 3. GRAND TIBETAN-NEWARI SOUTH ENTRANCE ARCHWAY (KORA DWAR) + EAST/NORTH GATES
   // =========================================================================
   const hs = c.halfSize; // 58m
-  const gateCapBellGeo = createCornerKinkiniBellGeo();
 
   for (const [gx, gz, rotY, isMain] of [
     [0, hs, 0, true],
@@ -149,93 +124,43 @@ export function buildBoudhanathPlazaAndGompa(mats: StupaPbrMaterials): BoudhaPla
   }
 
   // Four Thangka & Singing-Bowl Merchant Stalls along the Kora diagonals
-  for (const [sx, sz] of [
+  const stallCoords: Array<[number, number]> = [
     [-33.5, 21.5],
     [33.5, 21.5],
     [-33.5, -21.5],
     [33.5, -21.5],
-  ] as Array<[number, number]>) {
-    const stall = new THREE.Group();
+  ];
+  for (let sIdx = 0; sIdx < stallCoords.length; sIdx++) {
+    const [sx, sz] = stallCoords[sIdx];
+    const stall = buildDetailedTibetanMerchantStall(mats, sIdx);
     stall.position.set(sx, c.plazaY, sz);
     stall.rotation.y = Math.atan2(-sx, -sz);
-    const counter = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.92, 1.35), mats.deepTeakWoodMat);
-    counter.position.y = 0.46;
-    const canopy = new THREE.Mesh(
-      new THREE.BoxGeometry(4.5, 0.14, 2.2),
-      mats.valanceClothMat,
-    );
-    canopy.position.set(0, 2.55, 0.25);
-    canopy.rotation.x = 0.18;
-    for (const px of [-1.95, 1.95]) {
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.5, 0.14), mats.tibetanVermilionWoodMat);
-      post.position.set(px, 1.25, -0.55);
-      stall.add(post);
-    }
-    const thangka = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.65), mats.thangkaArtMat);
-    thangka.position.set(-0.9, 1.72, -0.45);
-    const bowl1 = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.14, 0.16, 14), mats.gildedCopperMat);
-    bowl1.position.set(0.65, 1.0, 0.15);
-    const bowl2 = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.10, 0.13, 14), mats.prayerWheelBrassMat);
-    bowl2.position.set(1.2, 0.99, 0.15);
-    stall.add(counter, canopy, thangka, bowl1, bowl2);
     staticGroup.add(stall);
   }
 
   // =========================================================================
   // 5. AJIMA (HARITI) TWO-TIER PAGODA SHRINE (OFF-AXIS -14.5, +34.5)
   // =========================================================================
-  const ajima = new THREE.Group();
-  ajima.position.set(c.ajimaLocalX, c.plazaY, c.ajimaLocalZ);
-  const aBase = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.65, 5.2), mats.mossyCarvedStoneMat);
-  aBase.position.y = 0.325;
-  aBase.receiveShadow = true;
-  const aSanctum = new THREE.Mesh(new THREE.BoxGeometry(3.5, 2.75, 3.5), mats.dachiBrickMat);
-  aSanctum.position.y = 2.02;
-  aSanctum.castShadow = true;
-  const aRoof1 = new THREE.Mesh(
-    createSquareConcavePagodaCapGeo(2.75, 1.05, 1.15, 0.24, 12),
-    mats.gildedCopperMat,
-  );
-  aRoof1.position.y = 3.38;
-  aRoof1.castShadow = true;
-  const aUpper = new THREE.Mesh(new THREE.BoxGeometry(2.35, 1.45, 2.35), mats.tibetanVermilionWoodMat);
-  aUpper.position.y = 4.9;
-  const aRoof2 = new THREE.Mesh(
-    createSquareConcavePagodaCapGeo(2.05, 0.36, 1.05, 0.20, 10),
-    mats.gildedCopperMat,
-  );
-  aRoof2.position.y = 5.60;
-  const aGajur = buildTibetanGoldenGajur(
-    1.18,
-    0.22,
-    mats.buddhaGoldMat,
-    mats.agedBronzeMat,
-    mats.turquoiseCabochonMat,
-  );
-  aGajur.position.y = 6.64;
-  for (const sx of [-1, 1]) {
-    for (const sz of [-1, 1]) {
-      const bell1 = new THREE.Mesh(gateCapBellGeo, mats.prayerWheelBrassMat);
-      bell1.scale.setScalar(1.2);
-      bell1.position.set(sx * 2.48, 3.36, sz * 2.48);
-      const bell2 = new THREE.Mesh(gateCapBellGeo, mats.prayerWheelBrassMat);
-      bell2.position.set(sx * 1.85, 5.58, sz * 1.85);
-      ajima.add(bell1, bell2);
-    }
-  }
-  // Front brass lamp stand & glowing incense bowl
-  const aLampStand = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 0.85, 12), mats.prayerWheelBrassMat);
-  aLampStand.position.set(0, 0.85, 2.7);
-  const aFlame = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), mats.butterFlameMat);
-  aFlame.position.set(0, 1.38, 2.7);
-  aFlame.userData.noMerge = true;
-  ajima.add(aBase, aSanctum, aRoof1, aUpper, aRoof2, aGajur, aLampStand);
-  staticGroup.add(ajima);
-  aFlame.position.set(c.ajimaLocalX, c.plazaY + 1.38, c.ajimaLocalZ + 2.7);
-  dynamicGroup.add(aFlame);
+  const ajimaBuilt = buildDetailedAjimaShrine(mats);
+  ajimaBuilt.staticGroup.position.set(c.ajimaLocalX, c.plazaY, c.ajimaLocalZ);
+  staticGroup.add(ajimaBuilt.staticGroup);
 
-  const ajimaBell = buildTempleBellGroup(mats.gildedCopperMat, mats.deepTeakWoodMat);
-  ajimaBell.position.set(c.ajimaLocalX + 2.6, c.plazaY + 0.55, c.ajimaLocalZ + 2.2);
+  for (const flameNode of ajimaBuilt.flameNodes) {
+    flameNode.position.set(
+      c.ajimaLocalX + flameNode.position.x,
+      c.plazaY + flameNode.position.y,
+      c.ajimaLocalZ + flameNode.position.z,
+    );
+    dynamicGroup.add(flameNode);
+  }
+
+  const ajimaLight = new THREE.PointLight(0xffa940, 2.8, 12, 1.8);
+  ajimaLight.position.set(c.ajimaLocalX, c.plazaY + 2.15, c.ajimaLocalZ + 2.45);
+  beaconLights.push(ajimaLight);
+  dynamicGroup.add(ajimaLight);
+
+  const ajimaBell = buildSculptedTempleBellPavilion(mats);
+  ajimaBell.position.set(c.ajimaLocalX + 3.10, c.plazaY, c.ajimaLocalZ + 2.08);
   dynamicGroup.add(ajimaBell);
   templeBells.push(ajimaBell);
 
@@ -342,10 +267,14 @@ export function buildBoudhanathPlazaAndGompa(mats: StupaPbrMaterials): BoudhaPla
     mats.turquoiseCabochonMat,
   );
   gGajur.position.set(0, gFloorY + wallH + 4.98, gz);
-  // Dharmachakra & Twin Deer crest on Gompa rooftop
-  const dharmaWheel = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.10, 8, 20), mats.gildedCopperMat);
-  dharmaWheel.position.set(0, gFloorY + wallH + 1.55, c.gompaMaxZ + 0.1);
-  gompa.add(gRoof1, gUpper, gRoof2, gGajur, dharmaWheel);
+  // Dharmachakra & Twin Deer crest seated solidly on a stepped roof pedestal above gRoof1
+  const gompaCrestPlinth = new THREE.Mesh(new THREE.BoxGeometry(2.58, 0.24, 0.78), mats.agedBronzeMat);
+  gompaCrestPlinth.position.set(0, gFloorY + wallH + 0.60, c.gompaMaxZ - 0.15);
+  const gompaCrestCap = new THREE.Mesh(new THREE.BoxGeometry(2.72, 0.08, 0.86), mats.gildedCopperMat);
+  gompaCrestCap.position.set(0, gFloorY + wallH + 0.74, c.gompaMaxZ - 0.15);
+  const dharmaCrest = buildDharmachakraAndTwinDeer(mats, 1.02);
+  dharmaCrest.position.set(0, gFloorY + wallH + 0.78, c.gompaMaxZ - 0.15);
+  gompa.add(gRoof1, gUpper, gRoof2, gGajur, gompaCrestPlinth, gompaCrestCap, dharmaCrest);
 
   // Interior Red-and-Gold Lacquer Columns + Silk Thangkas
   for (const px of [-4.6, 4.6]) {
@@ -378,20 +307,12 @@ export function buildBoudhanathPlazaAndGompa(mats: StupaPbrMaterials): BoudhaPla
   gompa.add(altarPlinth);
 
   const buildAltarBuddha = (bx: number, scale: number) => {
-    const fig = new THREE.Group();
-    const lotus = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.62, 0.38, 14), mats.crimsonCushionMat);
-    lotus.position.y = 0.19;
-    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.68, 1.35, 12), mats.buddhaGoldMat);
-    torso.position.y = 1.02;
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 10), mats.buddhaGoldMat);
-    head.position.y = 1.94;
-    const ushnisha = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), mats.buddhaGoldMat);
-    ushnisha.position.y = 2.26;
-    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.92, 0.07, 8, 24), mats.gildedCopperMat);
-    halo.position.set(0, 1.55, -0.25);
-    fig.add(lotus, torso, head, ushnisha, halo);
-    fig.scale.setScalar(scale);
-    fig.position.set(bx, gFloorY + 1.15, -49.4);
+    const fig = buildSculptedDhyaniBuddha(mats, {
+      scale: scale * 2.75,
+      reliefFlattenZ: 1.0,
+      includePrabhamandala: false,
+    });
+    fig.position.set(bx, gFloorY + 1.15, -49.18);
     gompa.add(fig);
   };
   buildAltarBuddha(0, 1.38); // Center Shakyamuni Buddha
@@ -470,10 +391,20 @@ export function buildBoudhanathPlazaAndGompa(mats: StupaPbrMaterials): BoudhaPla
   lampFlamesInst.computeBoundingSphere();
   dynamicGroup.add(lampCupsInst, lampFlamesInst);
 
-  const gompaLight = new THREE.PointLight(0xffaa44, 7.5, 22, 1.7);
-  gompaLight.position.set(0, gFloorY + 3.4, -46.8);
+  // Warm spotlight illuminating the Shakyamuni Buddha statue from above and in front with soft shadows
+  const altarSpotTarget = new THREE.Object3D();
+  altarSpotTarget.position.set(0, gFloorY + 2.55, -49.18);
+  const altarSpot = new THREE.SpotLight(0xffe1a8, 5.2, 16, Math.PI * 0.24, 0.55, 1.4);
+  altarSpot.position.set(0, gFloorY + 5.2, -45.6);
+  altarSpot.target = altarSpotTarget;
+  altarSpot.castShadow = true;
+  altarSpot.shadow.mapSize.set(1024, 1024);
+  altarSpot.shadow.bias = -0.0008;
+
+  const gompaLight = new THREE.PointLight(0xffb45a, 3.8, 22, 1.6);
+  gompaLight.position.set(0, gFloorY + 4.4, -46.2);
   beaconLights.push(gompaLight);
-  dynamicGroup.add(gompaLight);
+  dynamicGroup.add(altarSpotTarget, altarSpot, gompaLight);
 
   let bowlBoostUntil = -10;
   const triggerGompaBlessing = () => {
@@ -490,8 +421,8 @@ export function buildBoudhanathPlazaAndGompa(mats: StupaPbrMaterials): BoudhaPla
   flameAnimNode.userData.noMerge = true;
   flameAnimNode.userData.onFlickerUpdate = (elapsed: number, lanternIntensity: number) => {
     const nowSec = performance.now() / 1000;
-    const boosted = nowSec < bowlBoostUntil ? 1.55 : 1.0;
-    gompaLight.intensity = (4.8 + Math.sin(elapsed * 5.2) * 0.65) * boosted * Math.max(0.85, lanternIntensity);
+    const boosted = nowSec < bowlBoostUntil ? 1.45 : 1.0;
+    gompaLight.intensity = (3.4 + Math.sin(elapsed * 5.2) * 0.45) * boosted * Math.max(0.85, lanternIntensity);
     for (let i = 0; i < lampCount; i++) {
       const f = flameOrigins[i];
       const fPulse = 0.82 + 0.28 * Math.sin(elapsed * 8.4 + f.phase);

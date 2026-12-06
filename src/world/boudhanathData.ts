@@ -266,7 +266,7 @@ export function isBoudhanathWalkable(x: number, z: number): boolean {
 
   // Main Kora Dwar Gatehouse flanking piers, Snow Lions, Prayer Wheel Racks & Heritage Plaque
   if (Math.abs(Math.abs(lx) - 4.45) <= 0.95 && Math.abs(lz - c.halfSize) <= 1.25) return false;
-  if (Math.abs(Math.abs(lx) - 3.6) <= 0.65 && Math.abs(lz - (c.halfSize - 2.6)) <= 0.75) return false;
+  if (Math.abs(Math.abs(lx) - 3.52) <= 0.68 && Math.abs(lz - (c.halfSize - 2.96)) <= 0.72) return false;
   if (Math.abs(Math.abs(lx) - 6.4) <= 1.85 && Math.abs(lz - (c.halfSize - 1.8)) <= 0.48) return false;
   if (Math.abs(lx - 4.8) <= 0.95 && Math.abs(lz - (c.halfSize - 4.8)) <= 0.55) return false; // Heritage plaque
   // East & North Gate piers
@@ -322,8 +322,12 @@ export function isBoudhanathWalkable(x: number, z: number): boolean {
     if (Math.abs(lx + 8.6) <= 1.25 && lz >= -48.5 && lz <= -38.5) return false;
   }
 
-  // 6. Ajima (Hariti) Southern Pagoda Shrine off-axis (-14.5, +34.5)
-  if (Math.abs(lx - c.ajimaLocalX) <= 2.95 && Math.abs(lz - c.ajimaLocalZ) <= 2.95) {
+  // 6. Ajima (Hariti) Southern Pagoda Shrine & Bell Pavilion off-axis (-14.5, +34.5)
+  if (
+    lx >= c.ajimaLocalX - 2.95 &&
+    lx <= c.ajimaLocalX + 3.72 &&
+    Math.abs(lz - c.ajimaLocalZ) <= 3.12
+  ) {
     return false;
   }
 
@@ -353,7 +357,14 @@ export function isBoudhanathWalkable(x: number, z: number): boolean {
     [33.5, -21.5],
   ];
   for (const [sx, sz] of stalls) {
-    if (Math.abs(lx - sx) <= 2.4 && Math.abs(lz - sz) <= 1.7) return false;
+    const ry = Math.atan2(-sx, -sz);
+    const dx = lx - sx;
+    const dz = lz - sz;
+    const cosR = Math.cos(ry);
+    const sinR = Math.sin(ry);
+    const stallLocalX = dx * cosR - dz * sinR;
+    const stallLocalZ = dx * sinR + dz * cosR;
+    if (Math.abs(stallLocalX) <= 2.34 && Math.abs(stallLocalZ) <= 0.94) return false;
   }
 
   return true;
