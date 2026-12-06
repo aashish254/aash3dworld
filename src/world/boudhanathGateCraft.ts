@@ -60,8 +60,19 @@ interface BoudhaGateSharedCache {
   winEarBracketGeo: THREE.BufferGeometry;
   winCrestScrollGeo: THREE.BufferGeometry;
   singingBowlGeo: THREE.BufferGeometry;
-  strikerMalletGeo: THREE.BufferGeometry;
+  strikerWoodHandleGeo: THREE.BufferGeometry;
+  strikerSuedeWrapGeo: THREE.BufferGeometry;
   choemeLampGeo: THREE.BufferGeometry;
+  ghantaBellGeo: THREE.BufferGeometry;
+  wheelHandleGeo: THREE.BufferGeometry;
+  wheelCounterweightGeo: THREE.BufferGeometry;
+  wheelCrownGeo: THREE.BufferGeometry;
+  pleatedBannerGeo: THREE.BufferGeometry;
+  flameCardGeo: THREE.BufferGeometry;
+  flameHaloQuadGeo: THREE.BufferGeometry;
+  smokeRibbonGeo: THREE.BufferGeometry;
+  incenseBoatGeo: THREE.BufferGeometry;
+  dorjeProngGeo: THREE.BufferGeometry;
 }
 
 let cachedBoudhaGateGeos: BoudhaGateSharedCache | null = null;
@@ -254,38 +265,42 @@ function getBoudhaGateSharedCache(): BoudhaGateSharedCache {
     12,
   );
 
+  // High-resolution 36-segment concave pagoda lantern hood with scalloped lower drip lip
   const lanternHoodGeo = weldLatheSeamNormals(
     new THREE.LatheGeometry(
       [
-        new THREE.Vector2(0.02, 0.12),
-        new THREE.Vector2(0.08, 0.095),
-        new THREE.Vector2(0.18, 0.04),
-        new THREE.Vector2(0.24, 0.0),
-        new THREE.Vector2(0.22, -0.02),
-        new THREE.Vector2(0.14, 0.02),
-        new THREE.Vector2(0.02, 0.06),
+        new THREE.Vector2(0.032, 0.135),
+        new THREE.Vector2(0.078, 0.102),
+        new THREE.Vector2(0.148, 0.056),
+        new THREE.Vector2(0.222, 0.018),
+        new THREE.Vector2(0.254, 0.004),
+        new THREE.Vector2(0.250, -0.014),
+        new THREE.Vector2(0.226, -0.010),
+        new THREE.Vector2(0.155, 0.022),
+        new THREE.Vector2(0.035, 0.068),
       ],
-      10,
+      36,
     ),
-    10,
+    36,
   );
-  const lanternGlassGeo = new THREE.CylinderGeometry(0.135, 0.105, 0.23, 8);
+  // 6-sided hexagonal translucent Lokta rice-paper lantern shade aligned to corner cage struts
+  const lanternGlassGeo = new THREE.CylinderGeometry(0.130, 0.102, 0.226, 6, 1, false);
   const lanternUrnGeo = weldLatheSeamNormals(
     new THREE.LatheGeometry(
       [
-        new THREE.Vector2(0.01, 0.0),
-        new THREE.Vector2(0.048, 0.015),
-        new THREE.Vector2(0.062, 0.055),
-        new THREE.Vector2(0.028, 0.095),
-        new THREE.Vector2(0.042, 0.115),
-        new THREE.Vector2(0.01, 0.13),
+        new THREE.Vector2(0.012, 0.0),
+        new THREE.Vector2(0.048, 0.018),
+        new THREE.Vector2(0.064, 0.054),
+        new THREE.Vector2(0.030, 0.094),
+        new THREE.Vector2(0.046, 0.118),
+        new THREE.Vector2(0.012, 0.136),
       ],
-      14,
+      24,
     ),
-    14,
+    24,
   );
-  const lanternLinkGeo = new THREE.TorusGeometry(0.016, 0.0045, 6, 12);
-  lanternLinkGeo.scale(0.68, 1.28, 0.68);
+  const lanternLinkGeo = new THREE.TorusGeometry(0.016, 0.0042, 8, 16);
+  lanternLinkGeo.scale(0.68, 1.30, 0.68);
 
   const chaityaDomeGeo = weldLatheSeamNormals(
     new THREE.LatheGeometry(
@@ -813,66 +828,245 @@ function getBoudhaGateSharedCache(): BoudhaGateSharedCache {
   winCrestScrollGeo.translate(0, 0, -0.018);
   winCrestScrollGeo.computeVertexNormals();
 
-  // Hand-hammered Tibetan singing bowl profile (outer curve + rounded lip + hollow inner belly)
+  // 44-segment hand-hammered Tibetan singing bowl profile with engraved rim band & lotus-boss belly
   const singingBowlGeo = weldLatheSeamNormals(
     new THREE.LatheGeometry(
       [
         new THREE.Vector2(0.004, 0.0),
-        new THREE.Vector2(0.46, 0.0),
-        new THREE.Vector2(0.56, 0.06),
-        new THREE.Vector2(0.76, 0.18),
-        new THREE.Vector2(0.92, 0.36),
-        new THREE.Vector2(1.00, 0.58),
-        new THREE.Vector2(0.98, 0.67),
-        new THREE.Vector2(0.93, 0.67),
-        new THREE.Vector2(0.89, 0.56),
-        new THREE.Vector2(0.81, 0.35),
-        new THREE.Vector2(0.64, 0.18),
-        new THREE.Vector2(0.42, 0.09),
-        new THREE.Vector2(0.004, 0.075),
+        new THREE.Vector2(0.45, 0.0),
+        new THREE.Vector2(0.55, 0.055),
+        new THREE.Vector2(0.75, 0.175),
+        new THREE.Vector2(0.91, 0.355),
+        new THREE.Vector2(0.985, 0.565),
+        new THREE.Vector2(0.972, 0.610), // subtle engraved rim groove
+        new THREE.Vector2(1.002, 0.648), // thickened rolled lip shoulder
+        new THREE.Vector2(0.978, 0.682),
+        new THREE.Vector2(0.928, 0.674),
+        new THREE.Vector2(0.892, 0.562),
+        new THREE.Vector2(0.812, 0.355),
+        new THREE.Vector2(0.645, 0.185),
+        new THREE.Vector2(0.425, 0.092),
+        new THREE.Vector2(0.18, 0.082),
+        new THREE.Vector2(0.004, 0.092), // gentle raised center belly inside bowl
+      ],
+      44,
+    ),
+    44,
+  );
+
+  // Split 2-piece singing bowl striker: turned rosewood handle + rubbed suede head
+  const strikerWoodHandleGeo = weldLatheSeamNormals(
+    new THREE.LatheGeometry(
+      [
+        new THREE.Vector2(0.004, 0.0),
+        new THREE.Vector2(0.014, 0.006),
+        new THREE.Vector2(0.018, 0.022), // pommel bead
+        new THREE.Vector2(0.011, 0.036),
+        new THREE.Vector2(0.012, 0.115),
+        new THREE.Vector2(0.016, 0.132), // grip ring
+        new THREE.Vector2(0.013, 0.148),
+        new THREE.Vector2(0.015, 0.188),
+        new THREE.Vector2(0.004, 0.192),
       ],
       22,
     ),
     22,
   );
-
-  // Turned wooden singing bowl mallet / striker
-  const strikerMalletGeo = weldLatheSeamNormals(
+  const strikerSuedeWrapGeo = weldLatheSeamNormals(
     new THREE.LatheGeometry(
       [
-        new THREE.Vector2(0.003, 0.0),
-        new THREE.Vector2(0.016, 0.015),
-        new THREE.Vector2(0.012, 0.09),
-        new THREE.Vector2(0.015, 0.16),
-        new THREE.Vector2(0.028, 0.21),
-        new THREE.Vector2(0.029, 0.265),
-        new THREE.Vector2(0.014, 0.285),
-        new THREE.Vector2(0.003, 0.29),
+        new THREE.Vector2(0.004, 0.182),
+        new THREE.Vector2(0.023, 0.192),
+        new THREE.Vector2(0.030, 0.228),
+        new THREE.Vector2(0.031, 0.268),
+        new THREE.Vector2(0.022, 0.288),
+        new THREE.Vector2(0.004, 0.294),
       ],
-      12,
+      24,
     ),
-    12,
+    24,
   );
 
-  // Classic Nepali brass Choeme butter-lamp goblet
+  // Classic 36-segment Nepali brass Choeme butter-lamp goblet with stepped foot & wide lotus cup
   const choemeLampGeo = weldLatheSeamNormals(
     new THREE.LatheGeometry(
       [
-        new THREE.Vector2(0.003, 0.0),
-        new THREE.Vector2(0.056, 0.006),
-        new THREE.Vector2(0.044, 0.025),
-        new THREE.Vector2(0.016, 0.055),
-        new THREE.Vector2(0.026, 0.088),
-        new THREE.Vector2(0.016, 0.112),
-        new THREE.Vector2(0.068, 0.145),
-        new THREE.Vector2(0.072, 0.172),
-        new THREE.Vector2(0.062, 0.172),
-        new THREE.Vector2(0.050, 0.135),
-        new THREE.Vector2(0.003, 0.125),
+        new THREE.Vector2(0.004, 0.0),
+        new THREE.Vector2(0.060, 0.004),
+        new THREE.Vector2(0.056, 0.015),
+        new THREE.Vector2(0.042, 0.028),
+        new THREE.Vector2(0.017, 0.052),
+        new THREE.Vector2(0.029, 0.078), // central baluster collar
+        new THREE.Vector2(0.016, 0.104),
+        new THREE.Vector2(0.024, 0.116),
+        new THREE.Vector2(0.070, 0.146),
+        new THREE.Vector2(0.076, 0.172),
+        new THREE.Vector2(0.064, 0.174),
+        new THREE.Vector2(0.055, 0.146),
+        new THREE.Vector2(0.044, 0.130),
+        new THREE.Vector2(0.004, 0.124),
       ],
-      14,
+      36,
     ),
+    36,
+  );
+
+  // Authentic Tibetan Ghanta ritual bell skirt (flared mouth, relief bands & hollow cavity)
+  const ghantaBellGeo = weldLatheSeamNormals(
+    new THREE.LatheGeometry(
+      [
+        new THREE.Vector2(0.054, 0.008),
+        new THREE.Vector2(0.058, 0.0),
+        new THREE.Vector2(0.068, 0.0),
+        new THREE.Vector2(0.070, 0.012),
+        new THREE.Vector2(0.058, 0.022),
+        new THREE.Vector2(0.051, 0.046),
+        new THREE.Vector2(0.054, 0.052), // horizontal relief cord
+        new THREE.Vector2(0.047, 0.060),
+        new THREE.Vector2(0.042, 0.088),
+        new THREE.Vector2(0.045, 0.094),
+        new THREE.Vector2(0.032, 0.108),
+        new THREE.Vector2(0.014, 0.118),
+        new THREE.Vector2(0.004, 0.120),
+        new THREE.Vector2(0.004, 0.096), // inner hollow bell ceiling
+        new THREE.Vector2(0.034, 0.082),
+        new THREE.Vector2(0.046, 0.045),
+        new THREE.Vector2(0.054, 0.008),
+      ],
+      36,
+    ),
+    36,
+  );
+
+  // Turned Rosewood Table Prayer Wheel Baluster Handle
+  const wheelHandleGeo = weldLatheSeamNormals(
+    new THREE.LatheGeometry(
+      [
+        new THREE.Vector2(0.004, 0.0),
+        new THREE.Vector2(0.022, 0.006),
+        new THREE.Vector2(0.015, 0.024),
+        new THREE.Vector2(0.021, 0.068), // ergonomic hand swell
+        new THREE.Vector2(0.013, 0.114),
+        new THREE.Vector2(0.018, 0.132), // upper neck collar
+        new THREE.Vector2(0.010, 0.144),
+        new THREE.Vector2(0.004, 0.146),
+      ],
+      24,
+    ),
+    24,
+  );
+
+  // Teardrop hammered bronze counterweight for prayer wheel chain
+  const wheelCounterweightGeo = weldLatheSeamNormals(
+    new THREE.LatheGeometry(
+      [
+        new THREE.Vector2(0.002, -0.022),
+        new THREE.Vector2(0.013, -0.012),
+        new THREE.Vector2(0.015, 0.0),
+        new THREE.Vector2(0.009, 0.015),
+        new THREE.Vector2(0.004, 0.024),
+        new THREE.Vector2(0.002, 0.026),
+      ],
+      20,
+    ),
+    20,
+  );
+
+  // Multi-tiered lotus crown cap for tabletop Mani prayer wheel
+  const wheelCrownGeo = weldLatheSeamNormals(
+    new THREE.LatheGeometry(
+      [
+        new THREE.Vector2(0.052, 0.0),
+        new THREE.Vector2(0.058, 0.006),
+        new THREE.Vector2(0.054, 0.014),
+        new THREE.Vector2(0.038, 0.030),
+        new THREE.Vector2(0.026, 0.044),
+        new THREE.Vector2(0.030, 0.050),
+        new THREE.Vector2(0.016, 0.064),
+        new THREE.Vector2(0.012, 0.076),
+        new THREE.Vector2(0.003, 0.088),
+      ],
+      28,
+    ),
+    28,
+  );
+
+  // 3D sinuous pleated five-color Tibetan silk banner cloth with swallowtail notch
+  const pleatedBannerGeo = new THREE.PlaneGeometry(0.165, 0.90, 14, 24);
+  const pbPos = pleatedBannerGeo.attributes.position;
+  for (let i = 0; i < pbPos.count; i++) {
+    const x = pbPos.getX(i);
+    let y = pbPos.getY(i);
+    const uNorm = x / 0.165 + 0.5; // 0..1 across width
+    const vDown = 0.5 - y / 0.90; // 0 top .. 1 bottom
+    // Crisp folded fabric pleats deepening gradually down the silk drape + gentle wind billow
+    const pleatZ =
+      Math.sin(uNorm * Math.PI * 5.0) * 0.013 * (0.18 + 0.82 * vDown) +
+      Math.sin(vDown * Math.PI * 1.4) * 0.012;
+    // Slight inward pinch at top yoke + swallowtail V-cut at lower edge
+    const xPinch = x * (1.0 - 0.10 * (1.0 - vDown));
+    if (vDown > 0.88) {
+      const notchT = 1.0 - Math.abs(uNorm - 0.5) * 2.0; // 1 at center, 0 at edges
+      y += notchT * 0.075 * ((vDown - 0.88) / 0.12);
+    }
+    pbPos.setXYZ(i, xPinch, y, pleatZ);
+  }
+  pleatedBannerGeo.computeVertexNormals();
+
+  // Softly bowed flame quad anchored at y=0..1 for volumetric multi-plane fire cluster
+  const flameCardGeo = new THREE.PlaneGeometry(1.0, 1.0, 2, 4);
+  flameCardGeo.translate(0, 0.5, 0);
+  const fcPos = flameCardGeo.attributes.position;
+  for (let i = 0; i < fcPos.count; i++) {
+    const x = fcPos.getX(i);
+    const y = fcPos.getY(i);
+    fcPos.setZ(i, (0.5 - Math.abs(x)) * 0.16 * Math.sin(y * Math.PI));
+  }
+  flameCardGeo.computeVertexNormals();
+
+  const flameHaloQuadGeo = new THREE.PlaneGeometry(1.0, 1.0);
+
+  // Subtle wavy twisted ribbon for rising incense smoke plume
+  const smokeRibbonGeo = new THREE.PlaneGeometry(0.065, 0.26, 2, 14);
+  smokeRibbonGeo.translate(0, 0.13, 0);
+  const srPos = smokeRibbonGeo.attributes.position;
+  for (let i = 0; i < srPos.count; i++) {
+    const y = srPos.getY(i);
+    const t = y / 0.26;
+    srPos.setX(i, srPos.getX(i) + Math.sin(t * Math.PI * 2.5) * 0.014 * t);
+    srPos.setZ(i, Math.cos(t * Math.PI * 2.0) * 0.010 * t);
+  }
+  smokeRibbonGeo.computeVertexNormals();
+
+  // Carved Tibetan boat-shaped incense holder (Dhup-dan)
+  const boatShape = new THREE.Shape();
+  boatShape.moveTo(-0.14, 0);
+  boatShape.quadraticCurveTo(-0.08, 0.036, 0.0, 0.038);
+  boatShape.quadraticCurveTo(0.08, 0.036, 0.14, 0);
+  boatShape.quadraticCurveTo(0.08, -0.036, 0.0, -0.038);
+  boatShape.quadraticCurveTo(-0.08, -0.036, -0.14, 0);
+  const incenseBoatGeo = new THREE.ExtrudeGeometry(boatShape, {
+    depth: 0.022,
+    bevelEnabled: true,
+    bevelSegments: 3,
+    bevelSize: 0.004,
+    bevelThickness: 0.005,
+    curveSegments: 16,
+  });
+  incenseBoatGeo.rotateX(-Math.PI * 0.5);
+
+  // Curved outer prong for 5-pronged Tibetan Dorje (Vajra)
+  const dorjeProngGeo = new THREE.TubeGeometry(
+    new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.0, 0.011, 0.0),
+      new THREE.Vector3(0.015, 0.017, 0.0),
+      new THREE.Vector3(0.038, 0.015, 0.0),
+      new THREE.Vector3(0.056, 0.004, 0.0),
+    ]),
     14,
+    0.0026,
+    8,
+    false,
   );
 
   cachedBoudhaGateGeos = {
@@ -925,8 +1119,19 @@ function getBoudhaGateSharedCache(): BoudhaGateSharedCache {
     winEarBracketGeo,
     winCrestScrollGeo,
     singingBowlGeo,
-    strikerMalletGeo,
+    strikerWoodHandleGeo,
+    strikerSuedeWrapGeo,
     choemeLampGeo,
+    ghantaBellGeo,
+    wheelHandleGeo,
+    wheelCounterweightGeo,
+    wheelCrownGeo,
+    pleatedBannerGeo,
+    flameCardGeo,
+    flameHaloQuadGeo,
+    smokeRibbonGeo,
+    incenseBoatGeo,
+    dorjeProngGeo,
   };
   return cachedBoudhaGateGeos;
 }
@@ -1322,55 +1527,185 @@ export function buildSculptedTibetanSnowLion(
 }
 
 /**
- * Builds an ornate hanging brass Sukunda/Chhatri temple oil lantern suspended from the gate soffit.
+ * Builds a realistic multi-layered volumetric oil/butter flame (braided cotton wick,
+ * brass wick-holder spiral, hot blue-white combustion core, feathered translucent amber-orange
+ * flame tongue planes, and soft atmospheric glow halo).
+ */
+function buildRealisticFlameCluster(
+  flameScale: number,
+  mats: StupaPbrMaterials,
+  includeWick = true,
+): THREE.Group {
+  const g = getBoudhaGateSharedCache();
+  const fg = new THREE.Group();
+  fg.userData.noMerge = true;
+
+  if (includeWick) {
+    const wickHolder = new THREE.Mesh(
+      new THREE.TorusGeometry(0.0065 * flameScale, 0.0018 * flameScale, 6, 12),
+      mats.hammeredBronzeBowlMat,
+    );
+    wickHolder.rotation.x = Math.PI * 0.5;
+    wickHolder.position.y = 0.002 * flameScale;
+
+    const cottonWick = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.0018 * flameScale, 0.0030 * flameScale, 0.015 * flameScale, 8),
+      mats.wroughtIronMat,
+    );
+    cottonWick.position.y = 0.0065 * flameScale;
+    fg.add(wickHolder, cottonWick);
+  }
+
+  const baseWickY = includeWick ? 0.008 * flameScale : 0;
+
+  // 3-angle intersecting translucent outer amber flame planes
+  for (let a = 0; a < 3; a++) {
+    const outer = new THREE.Mesh(g.flameCardGeo, mats.flameOuterMat);
+    outer.scale.set(0.032 * flameScale, 0.056 * flameScale, 1);
+    outer.position.y = baseWickY - 0.002 * flameScale;
+    outer.rotation.y = (a / 3) * Math.PI + (a === 1 ? 0.18 : 0);
+    outer.renderOrder = 2;
+    fg.add(outer);
+
+    const core = new THREE.Mesh(g.flameCardGeo, mats.flameCoreMat);
+    core.scale.set(0.018 * flameScale, 0.034 * flameScale, 1);
+    core.position.y = baseWickY;
+    core.rotation.y = (a / 3) * Math.PI + 0.12;
+    core.renderOrder = 3;
+    fg.add(core);
+  }
+
+  // Crossed soft light-bloom atmospheric aura quads
+  for (let h = 0; h < 2; h++) {
+    const halo = new THREE.Mesh(g.flameHaloQuadGeo, mats.flameHaloMat);
+    halo.scale.setScalar(0.095 * flameScale);
+    halo.position.y = baseWickY + 0.022 * flameScale;
+    halo.rotation.y = h * Math.PI * 0.5 + 0.35;
+    halo.renderOrder = 4;
+    fg.add(halo);
+  }
+
+  return fg;
+}
+
+/**
+ * Builds an ornate hanging brass Sukunda/Chhatri temple oil lantern suspended cleanly
+ * by linked chain, hexagonal brass lattice cage, handmade Lokta paper shade, interior
+ * oil flame, upturned pagoda eaves with corner bells, and crimson silk drop tassel.
  */
 function buildGateHangingLantern(dropLen: number, mats: StupaPbrMaterials): THREE.Group {
   const g = getBoudhaGateSharedCache();
   const root = new THREE.Group();
   const bronze = mats.agedBronzeMat;
-  const gold = mats.gildedCopperMat;
+  const gold = mats.hammeredBronzeBowlMat;
 
-  const hook = new THREE.Mesh(new THREE.TorusGeometry(0.028, 0.007, 6, 14), bronze);
-  hook.position.y = -0.015;
-  root.add(hook);
+  const hookMount = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.034, 0.016, 12), bronze);
+  hookMount.position.y = -0.006;
+  const hook = new THREE.Mesh(new THREE.TorusGeometry(0.024, 0.006, 8, 16), bronze);
+  hook.position.y = -0.024;
+  root.add(hookMount, hook);
 
-  const linkCount = Math.max(4, Math.round(dropLen / 0.042));
+  const linkCount = Math.max(3, Math.round(dropLen / 0.038));
   const step = dropLen / linkCount;
   for (let i = 0; i < linkCount; i++) {
     const link = new THREE.Mesh(g.lanternLinkGeo, i % 2 === 0 ? bronze : gold);
-    link.position.y = -0.02 - (i + 0.5) * step;
+    link.position.y = -0.028 - (i + 0.5) * step;
     if (i % 2 === 1) link.rotation.y = Math.PI * 0.5;
     root.add(link);
   }
 
   const body = new THREE.Group();
-  body.position.y = -dropLen - 0.14;
+  body.position.y = -dropLen - 0.145;
+
+  // Top urn finial seated cleanly atop pagoda canopy & touching lowest chain link
   const urn = new THREE.Mesh(g.lanternUrnGeo, gold);
-  urn.position.y = 0.10;
-  const hood = new THREE.Mesh(g.lanternHoodGeo, bronze);
-  const glass = new THREE.Mesh(g.lanternGlassGeo, mats.amberLanternGlassMat);
-  glass.position.y = -0.115;
-  const flame = new THREE.Mesh(new THREE.SphereGeometry(0.042, 8, 8), mats.butterFlameMat);
-  flame.scale.set(0.85, 1.55, 0.85);
-  flame.position.y = -0.13;
-  const lowerRing = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.014, 6, 16), gold);
+  urn.position.y = 0.095;
+  const topLoop = new THREE.Mesh(new THREE.TorusGeometry(0.016, 0.0045, 8, 14), gold);
+  topLoop.position.y = 0.225;
+
+  // Smooth 36-segment hammered bronze pagoda roof canopy + 6 corner eave ribs + bells
+  const hood = new THREE.Mesh(g.lanternHoodGeo, gold);
+
+  // Hexagonal translucent rice-paper shade
+  const glass = new THREE.Mesh(g.lanternGlassGeo, mats.ricePaperLanternMat);
+  glass.position.y = -0.112;
+
+  // Real interior brass oil cup + multi-layer glowing oil flame (no solid stark-white ball!)
+  const interiorCup = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.028, 0.024, 16), bronze);
+  interiorCup.position.y = -0.195;
+  const interiorOil = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.004, 16), mats.meltedGheeMat);
+  interiorOil.position.y = -0.184;
+  const flame = buildRealisticFlameCluster(1.25, mats, true);
+  flame.position.y = -0.182;
+
+  // Molded upper & lower hexagonal brass cage collars
+  const upperCollar = new THREE.Mesh(new THREE.TorusGeometry(0.132, 0.011, 8, 6), bronze);
+  upperCollar.rotation.x = Math.PI * 0.5;
+  upperCollar.rotation.z = Math.PI / 6;
+  upperCollar.position.y = 0.002;
+
+  const lowerRing = new THREE.Mesh(new THREE.TorusGeometry(0.106, 0.013, 8, 6), gold);
   lowerRing.rotation.x = Math.PI * 0.5;
-  lowerRing.position.y = -0.228;
-  const drop = new THREE.Mesh(g.lotusDropGeo, gold);
+  lowerRing.rotation.z = Math.PI / 6;
+  lowerRing.position.y = -0.224;
+
+  // Inverted lotus cup finial + crimson silk drop tassel
+  const drop = new THREE.Mesh(g.lanternUrnGeo, bronze);
   drop.rotation.x = Math.PI;
-  drop.position.y = -0.23;
+  drop.scale.setScalar(0.85);
+  drop.position.y = -0.216;
+  const tasselCap = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.016, 0.018, 12), gold);
+  tasselCap.position.y = -0.338;
+  const tasselCord = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.088, 14), mats.crimsonBrocadeMat);
+  tasselCord.position.y = -0.388;
 
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2;
-    const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.24, 6), bronze);
-    strut.position.set(Math.cos(a) * 0.13, -0.115, Math.sin(a) * 0.13);
+    const ca = Math.cos(a);
+    const sa = Math.sin(a);
+    // Corner bronze mullion post
+    const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.007, 0.232, 8), bronze);
+    strut.position.set(ca * 0.118, -0.112, sa * 0.118);
+    strut.rotation.z = Math.sin(a) * 0.04;
+    strut.rotation.x = -Math.cos(a) * 0.04;
+    strut.rotation.order = 'YXZ';
+    strut.rotation.y = -a;
+    strut.rotation.set(0, -a, -0.125);
+
+    // Delicate Tibetan horizontal fretwork lattice bars between corner posts
+    const aNext = ((i + 1) / 6) * Math.PI * 2;
+    const midX = (ca + Math.cos(aNext)) * 0.5 * 0.118;
+    const midZ = (sa + Math.sin(aNext)) * 0.5 * 0.118;
+    const barMid = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.008, 0.114), bronze);
+    barMid.position.set(midX, -0.112, midZ);
+    barMid.rotation.y = -(a + Math.PI / 6);
+
+    // Upturned pagoda eave rib + corner tinkling Kinkini bell
+    const rib = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.012, 0.014), gold);
+    rib.position.set(ca * 0.175, 0.036, sa * 0.175);
+    rib.rotation.y = -a;
+    rib.rotation.z = -0.28;
+
     const kBell = new THREE.Mesh(g.kinkiniBellGeo, gold);
-    kBell.scale.setScalar(0.65);
-    kBell.position.set(Math.cos(a) * 0.22, -0.03, Math.sin(a) * 0.22);
-    body.add(strut, kBell);
+    kBell.scale.setScalar(0.58);
+    kBell.position.set(ca * 0.232, -0.025, sa * 0.232);
+    body.add(strut, barMid, rib, kBell);
   }
 
-  body.add(urn, hood, glass, flame, lowerRing, drop);
+  body.add(
+    urn,
+    topLoop,
+    hood,
+    glass,
+    interiorCup,
+    interiorOil,
+    flame,
+    upperCollar,
+    lowerRing,
+    drop,
+    tasselCap,
+    tasselCord,
+  );
   root.add(body);
   return root;
 }
@@ -3674,11 +4009,11 @@ export function buildDetailedAjimaShrine(mats: StupaPbrMaterials): AjimaShrineBu
     ),
     18,
   );
-  const lampStand = new THREE.Mesh(lampStemGeo, mats.prayerWheelBrassMat);
+  const lampStand = new THREE.Mesh(lampStemGeo, mats.hammeredBronzeBowlMat);
   lampStand.position.y = 0.12;
   lampStand.castShadow = true;
 
-  const lampTrim = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.018, 6, 18), gold);
+  const lampTrim = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.018, 8, 28), gold);
   lampTrim.rotation.x = Math.PI * 0.5;
   lampTrim.position.y = 0.86;
 
@@ -3693,12 +4028,14 @@ export function buildDetailedAjimaShrine(mats: StupaPbrMaterials): AjimaShrineBu
     const a = (w / 5) * Math.PI * 2;
     const fx = Math.cos(a) * 0.22;
     const fz = Math.sin(a) * 0.22;
-    const wickCup = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.020, 0.04, 8), gold);
+    const wickCup = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.022, 0.042, 16), mats.hammeredBronzeBowlMat);
     wickCup.position.set(fx, 0.80, 2.74 + fz);
-    root.add(wickCup);
+    const cupOil = new THREE.Mesh(new THREE.CylinderGeometry(0.031, 0.031, 0.006, 16), mats.meltedGheeMat);
+    cupOil.position.set(fx, 0.820, 2.74 + fz);
+    root.add(wickCup, cupOil);
 
-    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.085, 8), mats.butterFlameMat);
-    flame.position.set(fx, 0.86, 2.74 + fz);
+    const flame = buildRealisticFlameCluster(1.55, mats, true);
+    flame.position.set(fx, 0.822, 2.74 + fz);
     flame.userData.noMerge = true;
     flameNodes.push(flame);
   }
@@ -3808,10 +4145,11 @@ export function buildDetailedTibetanMerchantStall(
   const bronze = mats.agedBronzeMat;
   const basalt = mats.carvedBasaltMat;
   const granite = mats.graniteCurbMat;
-  const cushion = mats.crimsonCushionMat;
-  const turq = mats.turquoiseCabochonMat;
-  const coral = mats.coralCabochonMat;
+  const cushion = mats.crimsonBrocadeMat;
+  const turq = mats.turquoiseVeinedMat;
+  const coral = mats.coralNaturalMat;
   const iron = mats.wroughtIronMat;
+  const bronzeCraft = mats.hammeredBronzeBowlMat;
 
   const flipLayout = variantIdx % 2 === 1 ? -1 : 1;
 
@@ -3827,7 +4165,6 @@ export function buildDetailedTibetanMerchantStall(
   stonePlinth.receiveShadow = true;
   root.add(stonePlinth);
 
-  // Main carved teakwood cabinet body & stepped overhanging countertop
   const counterCore = new THREE.Mesh(
     createUvScaledBox(4.02, 0.76, 1.24, 2.0, 0.6),
     teak,
@@ -3848,7 +4185,6 @@ export function buildDetailedTibetanMerchantStall(
   tableTop.receiveShadow = true;
   root.add(counterCore, bottomRail, upperRail, topGoldFillet, tableTop);
 
-  // Vertical counter pilasters & 3 recessed vermilion-and-gilt rosette bays (front & back)
   for (const sx of [-1.96, -0.68, 0.68, 1.96]) {
     const stile = new THREE.Mesh(createUvScaledBox(0.14, 0.72, 1.30, 0.2, 0.6), deepTeak);
     stile.position.set(sx, 0.50, 0);
@@ -3863,7 +4199,6 @@ export function buildDetailedTibetanMerchantStall(
       panel.position.set(bx, 0.50, zBase);
       root.add(panel);
 
-      // 4-piece gilt frame trim around recessed bay (zero overlap/Z-fighting)
       for (const sy of [-1, 1]) {
         const trimH = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.024, 0.026), gold);
         trimH.position.set(bx, 0.50 + sy * 0.26, zBase + zDir * 0.012);
@@ -3875,11 +4210,10 @@ export function buildDetailedTibetanMerchantStall(
         root.add(trimV);
       }
 
-      // Central carved Lotus Rosette + Turquoise Cabochon
-      const rosette = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.014, 6, 16), gold);
+      const rosette = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.014, 8, 22), gold);
       rosette.position.set(bx, 0.50, zBase + zDir * 0.018);
       const jewel = new THREE.Mesh(
-        new THREE.SphereGeometry(0.032, 8, 6),
+        new THREE.SphereGeometry(0.032, 12, 10),
         (b + variantIdx) % 2 === 0 ? turq : coral,
       );
       jewel.scale.set(1, 1, 0.55);
@@ -3900,11 +4234,10 @@ export function buildDetailedTibetanMerchantStall(
     }
   }
 
-  // Carved side end panels (x = ±2.02)
   for (const sx of [-1, 1]) {
     const sidePanel = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.52, 1.02), vermilion);
     sidePanel.position.set(sx * 2.02, 0.50, 0);
-    const sideRing = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.014, 6, 16), gold);
+    const sideRing = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.014, 8, 22), gold);
     sideRing.rotation.y = Math.PI * 0.5;
     sideRing.position.set(sx * 2.038, 0.50, 0);
     root.add(sidePanel, sideRing);
@@ -3928,7 +4261,7 @@ export function buildDetailedTibetanMerchantStall(
   root.add(runnerFrontDrop, runnerHem);
 
   for (let t = -6; t <= 6; t++) {
-    const tassel = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.068, 6), brightGold);
+    const tassel = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.068, 10), brightGold);
     tassel.rotation.x = Math.PI;
     tassel.position.set(t * 0.22, 0.545, 0.732);
     root.add(tassel);
@@ -3947,42 +4280,43 @@ export function buildDetailedTibetanMerchantStall(
       [frontZ, frontTopY],
       [backZ, backTopY],
     ] as Array<[number, number]>) {
-      // Corner basalt shoe + bronze collar anchored directly on granite plinth
       const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.24), basalt);
       shoe.position.set(px, 0.20, pz);
-      const shoeRing = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.105, 0.06, 10), bronze);
+      const shoeRing = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.105, 0.06, 16), bronze);
       shoeRing.position.set(px, 0.30, pz);
       root.add(shoe, shoeRing);
 
-      // Lower square teak post section & upper carved vermilion octagonal column
       const lowerPost = new THREE.Mesh(new THREE.BoxGeometry(0.145, 0.72, 0.145), deepTeak);
       lowerPost.position.set(px, 0.62, pz);
       const upperLen = topY - 0.96;
       const upperPost = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.068, 0.074, upperLen, 8),
+        new THREE.CylinderGeometry(0.068, 0.074, upperLen, 16),
         vermilion,
       );
       upperPost.position.set(px, 0.96 + upperLen * 0.5, pz);
       upperPost.castShadow = true;
 
-      const waistRing = new THREE.Mesh(new THREE.TorusGeometry(0.078, 0.014, 6, 12), gold);
+      // Carved decorative bronze & gold post collars + mid-shaft lotus band
+      const waistRing = new THREE.Mesh(new THREE.TorusGeometry(0.078, 0.014, 10, 20), gold);
       waistRing.rotation.x = Math.PI * 0.5;
       waistRing.position.set(px, 1.00, pz);
 
-      const upperRing = new THREE.Mesh(new THREE.TorusGeometry(0.074, 0.013, 6, 12), gold);
+      const midRing = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.011, 8, 20), bronze);
+      midRing.rotation.x = Math.PI * 0.5;
+      midRing.position.set(px, 0.96 + upperLen * 0.48, pz);
+
+      const upperRing = new THREE.Mesh(new THREE.TorusGeometry(0.074, 0.013, 10, 20), gold);
       upperRing.rotation.x = Math.PI * 0.5;
       upperRing.position.set(px, topY - 0.14, pz);
 
-      // Stepped Newari Meth Corbel Capital cradling the purlins
       const corbelX = new THREE.Mesh(createUvScaledBox(0.42, 0.09, 0.17, 0.4, 0.2), teak);
       corbelX.position.set(px, topY - 0.04, pz);
       const corbelZ = new THREE.Mesh(createUvScaledBox(0.17, 0.08, 0.44, 0.2, 0.4), vermilion);
       corbelZ.position.set(px, topY - 0.10, pz);
 
-      root.add(lowerPost, upperPost, waistRing, upperRing, corbelX, corbelZ);
+      root.add(lowerPost, upperPost, waistRing, midRing, upperRing, corbelX, corbelZ);
     }
 
-    // Side gable tie beam connecting front & rear posts cleanly
     const tieMidY = (frontTopY + backTopY) * 0.5 - 0.14;
     const tieLen = frontZ - backZ;
     const sideTie = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.09, tieLen), deepTeak);
@@ -3991,7 +4325,6 @@ export function buildDetailedTibetanMerchantStall(
     root.add(sideTie);
   }
 
-  // Front & Back Horizontal Purlin Beams
   const frontPurlin = new THREE.Mesh(createUvScaledBox(4.44, 0.11, 0.12, 2.2, 0.2), teak);
   frontPurlin.position.set(0, frontTopY, frontZ);
   frontPurlin.castShadow = true;
@@ -4001,13 +4334,11 @@ export function buildDetailedTibetanMerchantStall(
   backPurlin.castShadow = true;
   root.add(frontPurlin, backPurlin);
 
-  // Sloped Rafter & Tibetan Canopy Roof Assembly seated solidly onto Front & Back Purlins
   const slopeAngle = Math.atan2(backTopY - frontTopY, frontZ - backZ);
   const roofPivot = new THREE.Group();
-  roofPivot.position.set(0, (frontTopY + backTopY) * 0.5 + 0.065, 0); // 2.635m -> embeds ~1cm on purlin tops
+  roofPivot.position.set(0, (frontTopY + backTopY) * 0.5 + 0.065, 0);
   roofPivot.rotation.x = slopeAngle;
 
-  // 7 Sloped Timber Rafters (Dhalin) with brass end-caps
   for (let r = -3; r <= 3; r++) {
     const rx = r * 0.64;
     const rafter = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.085, 2.22), deepTeak);
@@ -4018,26 +4349,23 @@ export function buildDetailedTibetanMerchantStall(
     roofPivot.add(rafter, rafterCap);
   }
 
-  // 3 Longitudinal Purlin Battens atop the rafters
   for (const bz of [-0.68, 0.14, 0.92]) {
     const batten = new THREE.Mesh(new THREE.BoxGeometry(4.48, 0.036, 0.055), teak);
     batten.position.set(0, 0.056, bz);
     roofPivot.add(batten);
   }
 
-  // Underside warm crimson canvas liner + top Five-Color Tibetan Striped Canopy Deck
   const canopyLiner = new THREE.Mesh(new THREE.BoxGeometry(4.52, 0.022, 2.22), cushion);
   canopyLiner.position.set(0, 0.082, 0.12);
 
   const canopyTop = new THREE.Mesh(
     createUvScaledBox(4.56, 0.042, 2.26, 2.0, 1.0),
-    mats.valanceClothMat,
+    mats.pleatedBannerClothMat,
   );
   canopyTop.position.set(0, 0.112, 0.12);
   canopyTop.castShadow = true;
   canopyTop.receiveShadow = true;
 
-  // Gilded copper rear crest ridge & side wooden bargeboard trims
   const ridgeCap = new THREE.Mesh(new THREE.BoxGeometry(4.58, 0.052, 0.085), gold);
   ridgeCap.position.set(0, 0.126, -0.99);
   const frontEaveTrim = new THREE.Mesh(new THREE.BoxGeometry(4.58, 0.044, 0.048), frieze);
@@ -4051,12 +4379,11 @@ export function buildDetailedTibetanMerchantStall(
   }
   root.add(roofPivot);
 
-  // Vertical Tibetan Eave Pelmet Curtain (Jhalar) hanging cleanly from Front Eave (y_eave ~ 2.18m)
   const eaveWorldZ = 1.14;
   const eaveWorldY = 2.635 - eaveWorldZ * Math.tan(slopeAngle);
   const frontPelmet = new THREE.Mesh(
-    createUvScaledBox(4.56, 0.17, 0.020, 2.2, 0.3),
-    mats.valanceClothMat,
+    createUvScaledBox(4.56, 0.17, 0.020, 3.0, 1.0),
+    mats.pleatedBannerClothMat,
   );
   frontPelmet.position.set(0, eaveWorldY - 0.06, eaveWorldZ);
   const pelmetHem = new THREE.Mesh(new THREE.BoxGeometry(4.56, 0.028, 0.024), gold);
@@ -4064,40 +4391,62 @@ export function buildDetailedTibetanMerchantStall(
   root.add(frontPelmet, pelmetHem);
 
   for (let i = -7; i <= 7; i++) {
-    const drop = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.048, 6), brightGold);
+    const drop = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.048, 10), brightGold);
     drop.rotation.x = Math.PI;
     drop.position.set(i * 0.29, eaveWorldY - 0.185, eaveWorldZ);
     root.add(drop);
   }
 
-  // Twin Hanging Brass Sukunda Oil Lanterns suspended from front eave corners
+  // Twin Detailed Hanging Temple Lanterns + Pleated Five-Color Silk Streamer Banners
   for (const sx of [-1, 1]) {
     const lx = sx * 2.10;
     const lz = 0.96;
-    const hookY = 2.635 - lz * Math.tan(slopeAngle) - 0.02;
+    const hookY = 2.635 - lz * Math.tan(slopeAngle) - 0.015;
 
-    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.26, 6), iron);
-    rod.position.set(lx, hookY - 0.13, lz);
-    const hood = new THREE.Mesh(g.lanternHoodGeo, gold);
-    hood.scale.setScalar(0.62);
-    hood.position.set(lx, hookY - 0.28, lz);
-    const lGlass = new THREE.Mesh(g.lanternGlassGeo, mats.amberLanternGlassMat);
-    lGlass.scale.setScalar(0.58);
-    lGlass.position.set(lx, hookY - 0.36, lz);
-    const lCore = new THREE.Mesh(new THREE.SphereGeometry(0.032, 6, 6), mats.butterFlameMat);
-    lCore.position.set(lx, hookY - 0.36, lz);
-    const lBase = new THREE.Mesh(g.lanternUrnGeo, bronze);
-    lBase.scale.setScalar(0.62);
-    lBase.position.set(lx, hookY - 0.51, lz);
-    root.add(rod, hood, lGlass, lCore, lBase);
+    const lantern = buildGateHangingLantern(0.18, mats);
+    lantern.scale.setScalar(0.76);
+    lantern.position.set(lx, hookY, lz);
+    root.add(lantern);
 
-    // Vertical Five-Color Tibetan Silk Streamer Banner tied to each front post
-    const banner = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.86, 0.018), mats.valanceClothMat);
-    banner.position.set(sx * 2.02, 1.76, frontZ + 0.04);
-    banner.rotation.z = -sx * 0.04;
-    const bannerRing = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.032, 0.028), gold);
-    bannerRing.position.set(sx * 2.02, 2.19, frontZ + 0.04);
-    root.add(banner, bannerRing);
+    // Ornate 3D Sinuous Pleated Five-Color Silk Streamer Banner mounted on gilt arm
+    const bannerWrap = new THREE.Group();
+    bannerWrap.position.set(sx * 2.02, 2.20, frontZ + 0.04);
+
+    // Bracket arm & ring connecting cleanly into post top collar
+    const hangerArm = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.20, 12), bronze);
+    hangerArm.rotation.z = Math.PI * 0.5;
+    hangerArm.position.set(-sx * 0.02, 0.02, 0);
+    const topRod = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.21, 14), gold);
+    topRod.rotation.z = Math.PI * 0.5;
+    for (const kx of [-0.11, 0.11]) {
+      const endKnob = new THREE.Mesh(new THREE.SphereGeometry(0.016, 12, 10), brightGold);
+      endKnob.position.set(kx, 0, 0);
+      bannerWrap.add(endKnob);
+    }
+
+    // Crimson brocade top collar hood
+    const hoodBox = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.065, 0.026), cushion);
+    hoodBox.position.set(0, -0.04, 0);
+
+    // 3D pleated silk cloth mesh
+    const silkCloth = new THREE.Mesh(g.pleatedBannerGeo, mats.pleatedBannerClothMat);
+    silkCloth.position.set(0, -0.49, 0);
+    silkCloth.rotation.z = -sx * 0.018;
+
+    // Lower weighted gilt stabilizer rod & 3 silk tassels
+    const botRod = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.185, 12), bronze);
+    botRod.rotation.z = Math.PI * 0.5;
+    botRod.position.set(0, -0.89, 0);
+    for (let tx = -1; tx <= 1; tx++) {
+      const tCap = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.010, 0.014, 10), brightGold);
+      tCap.position.set(tx * 0.056, -0.925, 0);
+      const tCord = new THREE.Mesh(new THREE.ConeGeometry(0.013, 0.056, 10), cushion);
+      tCord.position.set(tx * 0.056, -0.96, 0);
+      bannerWrap.add(tCap, tCord);
+    }
+
+    bannerWrap.add(hangerArm, topRod, hoodBox, silkCloth, botRod);
+    root.add(bannerWrap);
   }
 
   // =========================================================================
@@ -4105,10 +4454,10 @@ export function buildDetailedTibetanMerchantStall(
   // =========================================================================
   const rackZ = -0.45;
   const rackBarY = 2.48;
-  const rackBar = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 3.88, 12), deepTeak);
+  const rackBar = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 3.88, 16), deepTeak);
   rackBar.rotation.z = Math.PI * 0.5;
   rackBar.position.set(0, rackBarY, rackZ);
-  const lowerSteadyBar = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 3.80, 10), teak);
+  const lowerSteadyBar = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 3.80, 14), teak);
   lowerSteadyBar.rotation.z = Math.PI * 0.5;
   lowerSteadyBar.position.set(0, 1.12, rackZ - 0.03);
   root.add(rackBar, lowerSteadyBar);
@@ -4116,7 +4465,7 @@ export function buildDetailedTibetanMerchantStall(
   for (const sx of [-1, 1]) {
     const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 0.14), iron);
     bracket.position.set(sx * 1.92, rackBarY, -0.50);
-    const finial = new THREE.Mesh(new THREE.SphereGeometry(0.042, 8, 8), brightGold);
+    const finial = new THREE.Mesh(new THREE.SphereGeometry(0.042, 12, 12), brightGold);
     finial.position.set(sx * 1.98, rackBarY, rackZ);
     root.add(bracket, finial);
   }
@@ -4133,37 +4482,34 @@ export function buildDetailedTibetanMerchantStall(
     sg.position.set(cx, cy, cz);
     sg.rotation.y = yaw;
 
-    // Solid cloth/wood backing board so rear view looks authentic
     const backing = new THREE.Mesh(new THREE.BoxGeometry(tw, th, 0.016), deepTeak);
     const silkFace = new THREE.Mesh(new THREE.PlaneGeometry(tw - 0.02, th - 0.02), mats.thangkaArtMat);
-    silkFace.position.z = 0.010; // strictly 2mm proud of backing front (+0.008)
+    silkFace.position.z = 0.010;
     sg.add(backing, silkFace);
 
-    // Top & bottom carved wooden/gilded roller dowels with brass end-knobs
     for (const sy of [-1, 1]) {
       const dy = sy * (th * 0.5 + 0.018);
-      const dowel = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.020, tw + 0.14, 10), gold);
+      const dowel = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.020, tw + 0.14, 14), gold);
       dowel.rotation.z = Math.PI * 0.5;
       dowel.position.set(0, dy, 0.004);
       sg.add(dowel);
 
       for (const sx of [-1, 1]) {
-        const knob = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 8), brightGold);
+        const knob = new THREE.Mesh(new THREE.SphereGeometry(0.028, 12, 10), brightGold);
         knob.position.set(sx * (tw * 0.5 + 0.075), dy, 0.004);
         sg.add(knob);
       }
     }
 
-    // Twin crimson silk V-cords rising cleanly to the horizontal display rod
     const cordTopY = rackBarY - cy;
     const cordBotY = th * 0.5 + 0.022;
     const cordSpanY = Math.max(0.10, cordTopY - cordBotY);
     const cordLen = Math.hypot(tw * 0.34, cordSpanY);
     for (const sx of [-1, 1]) {
-      const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, cordLen, 6), cushion);
+      const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, cordLen, 8), cushion);
       cord.position.set(sx * tw * 0.19, cordBotY + cordSpanY * 0.5, 0.004);
       cord.rotation.z = sx * Math.atan2(tw * 0.34, cordSpanY);
-      const tassel = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.065, 6), brightGold);
+      const tassel = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.065, 10), brightGold);
       tassel.rotation.x = Math.PI;
       tassel.position.set(sx * (tw * 0.44), -th * 0.5 - 0.055, 0.004);
       sg.add(cord, tassel);
@@ -4171,46 +4517,122 @@ export function buildDetailedTibetanMerchantStall(
     return sg;
   };
 
-  // Curated 3-scroll gallery arrangement slightly varied per corner stall
   root.add(
     buildFramedThangkaScroll(0.96, 1.32, 0.0, 1.68, rackZ + 0.02, 0),
     buildFramedThangkaScroll(0.72, 1.06, -1.16, 1.78, rackZ + 0.05, 0.08),
     buildFramedThangkaScroll(0.72, 1.06, 1.16, 1.78, rackZ + 0.05, -0.08),
   );
 
-  // Carved Wooden Scroll Basket holding 4 rolled silk Thangkas tied with ribbons
+  // Carved Staved Rosewood Scroll Jar with Brass Barrel Hoops, Lion Ring Bosses & Silk-Tied Rolls
+  const counterY = 0.960;
+  const runnerY = 0.974;
   const basketX = flipLayout * 1.68;
   const basketZ = -0.14;
-  const scrollBucket = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.13, 0.34, 12), deepTeak);
-  scrollBucket.position.set(basketX, 1.13, basketZ);
-  const bucketRim = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.014, 6, 14), gold);
-  bucketRim.rotation.x = Math.PI * 0.5;
-  bucketRim.position.set(basketX, 1.29, basketZ);
-  root.add(scrollBucket, bucketRim);
+  const scrollJar = new THREE.Group();
+  scrollJar.position.set(basketX, counterY, basketZ);
 
-  for (let r = 0; r < 4; r++) {
-    const rx = basketX + ((r % 2) - 0.5) * 0.10;
-    const rz = basketZ + (Math.floor(r / 2) - 0.5) * 0.10;
-    const roll = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.036, 0.036, 0.62 + (r % 2) * 0.10, 10),
-      r % 2 === 0 ? cushion : mats.valanceClothMat,
-    );
-    roll.position.set(rx, 1.32, rz);
-    roll.rotation.z = (r - 1.5) * 0.08;
-    roll.rotation.x = 0.08;
-    const ribbon = new THREE.Mesh(new THREE.TorusGeometry(0.038, 0.008, 6, 10), brightGold);
-    ribbon.rotation.x = Math.PI * 0.5;
-    ribbon.position.set(rx, 1.40, rz);
-    root.add(roll, ribbon);
+  const jarFoot = new THREE.Mesh(new THREE.CylinderGeometry(0.142, 0.155, 0.036, 32), teak);
+  jarFoot.position.y = 0.018;
+  const jarBody = new THREE.Mesh(new THREE.CylinderGeometry(0.162, 0.132, 0.31, 32), deepTeak);
+  jarBody.position.y = 0.175;
+  jarBody.castShadow = true;
+  const jarInnerWell = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.144, 0.144, 0.012, 24),
+    mats.carvedBasaltMat,
+  );
+  jarInnerWell.position.y = 0.324;
+
+  // Molded gilt upper lip + twin riveted bronze barrel hoops
+  const bucketRim = new THREE.Mesh(new THREE.TorusGeometry(0.162, 0.014, 12, 32), bronzeCraft);
+  bucketRim.rotation.x = Math.PI * 0.5;
+  bucketRim.position.y = 0.332;
+  for (const hy of [0.10, 0.25]) {
+    const hr = 0.136 + ((hy - 0.02) / 0.31) * 0.026;
+    const hoop = new THREE.Mesh(new THREE.TorusGeometry(hr, 0.008, 10, 32), bronze);
+    hoop.rotation.x = Math.PI * 0.5;
+    hoop.position.y = hy;
+    scrollJar.add(hoop);
   }
+  // 12 vertical carved stave ribs around jar exterior + twin bronze ring handles
+  for (let s = 0; s < 12; s++) {
+    const a = (s / 12) * Math.PI * 2;
+    const rib = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.29, 0.010), teak);
+    rib.position.set(Math.cos(a) * 0.146, 0.175, Math.sin(a) * 0.146);
+    rib.rotation.y = -a;
+    rib.rotation.z = -0.09;
+    scrollJar.add(rib);
+  }
+  for (const hx of [-1, 1]) {
+    const plate = new THREE.Mesh(new THREE.SphereGeometry(0.022, 12, 10), bronzeCraft);
+    plate.scale.set(0.45, 1.0, 1.0);
+    plate.position.set(hx * 0.156, 0.22, 0);
+    const ringH = new THREE.Mesh(new THREE.TorusGeometry(0.024, 0.0045, 8, 18), brightGold);
+    ringH.rotation.y = Math.PI * 0.5;
+    ringH.position.set(hx * 0.164, 0.198, 0);
+    scrollJar.add(plate, ringH);
+  }
+  scrollJar.add(jarFoot, jarBody, jarInnerWell, bucketRim);
+
+  // 4 rolled Thangkas tied snugly with silk sashes & turned ivory/brass roller knobs (ZERO floating rings!)
+  const parchmentMat = mats.whiteStuccoMat;
+  for (let r = 0; r < 4; r++) {
+    const rollWrap = new THREE.Group();
+    const rx = ((r % 2) - 0.5) * 0.11;
+    const rz = (Math.floor(r / 2) - 0.5) * 0.11;
+    const rollLen = 0.58 + (r % 2) * 0.10;
+
+    rollWrap.position.set(rx, 0.12, rz);
+    rollWrap.rotation.z = -rx * 0.72;
+    rollWrap.rotation.x = rz * 0.72;
+
+    const rollCloth = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.034, 0.034, rollLen, 20),
+      r % 2 === 0 ? cushion : mats.pleatedBannerClothMat,
+    );
+    rollCloth.position.y = rollLen * 0.5;
+    rollCloth.castShadow = true;
+
+    // Rolled parchment spiral core & turned wooden/gilt roller rod emerging from top
+    const parchmentEnd = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.024, 0.024, rollLen + 0.014, 16),
+      parchmentMat,
+    );
+    parchmentEnd.position.y = rollLen * 0.5;
+    const centerAxle = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.0085, 0.0085, rollLen + 0.075, 12),
+      teak,
+    );
+    centerAxle.position.y = rollLen * 0.5 + 0.015;
+    const topEndKnob = new THREE.Mesh(new THREE.SphereGeometry(0.013, 12, 10), brightGold);
+    topEndKnob.position.y = rollLen + 0.056;
+
+    // Snug tied silk ribbon collar (no air gap!) + bow knot + hanging ribbon tails
+    const sashY = rollLen * 0.70;
+    const ribbonCollar = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.0358, 0.0358, 0.022, 20),
+      r % 2 === 0 ? brightGold : cushion,
+    );
+    ribbonCollar.position.y = sashY;
+    const bowKnot = new THREE.Mesh(new THREE.SphereGeometry(0.011, 10, 8), brightGold);
+    bowKnot.position.set(0, sashY, 0.036);
+    for (const bx of [-1, 1]) {
+      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.010, 0.075, 0.004), brightGold);
+      tail.position.set(bx * 0.012, sashY - 0.035, 0.036);
+      tail.rotation.z = bx * 0.22;
+      tail.rotation.x = -0.10;
+      rollWrap.add(tail);
+    }
+
+    rollWrap.add(rollCloth, parchmentEnd, centerAxle, topEndKnob, ribbonCollar, bowKnot);
+    scrollJar.add(rollWrap);
+  }
+  root.add(scrollJar);
 
   // =========================================================================
   // 4. COUNTERTOP ARTISAN MERCHANDISE (SEATED FLUSH ON y = 0.960 / 0.974)
   // =========================================================================
-  const counterY = 0.960;
-  const runnerY = 0.974;
 
-  // A. Two-Stepped Carved Teak Riser Shelf with Miniature Buddha, Votive Chaitya & Prayer Wheels
+  // A. Two-Stepped Carved Teak Riser Shelf with Miniature Buddha, Votive Chaitya & Detailed Mani Wheels
   const riserX = -flipLayout * 0.98;
   const riserZ = 0.04;
   const riserStep1 = new THREE.Mesh(createUvScaledBox(1.18, 0.11, 0.38, 0.8, 0.2), teak);
@@ -4221,7 +4643,6 @@ export function buildDetailedTibetanMerchantStall(
   riserTrim.position.set(riserX, runnerY + 0.23, riserZ - 0.05);
   root.add(riserStep1, riserStep2, riserTrim);
 
-  // Miniature Sculpted Golden Buddha Statuette on top riser (y = runnerY + 0.239)
   const miniBuddha = buildSculptedDhyaniBuddha(mats, {
     scale: 0.44,
     reliefFlattenZ: 0.92,
@@ -4230,7 +4651,6 @@ export function buildDetailedTibetanMerchantStall(
   miniBuddha.position.set(riserX - flipLayout * 0.16, runnerY + 0.239, riserZ - 0.05);
   root.add(miniBuddha);
 
-  // Miniature Brass Votive Chaitya Stupa beside Buddha
   const chaityaX = riserX + flipLayout * 0.19;
   const chaityaPlinth = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.04, 0.18), bronze);
   chaityaPlinth.position.set(chaityaX, runnerY + 0.259, riserZ - 0.05);
@@ -4241,24 +4661,68 @@ export function buildDetailedTibetanMerchantStall(
   chaityaSpire.position.set(chaityaX, runnerY + 0.375, riserZ - 0.05);
   root.add(chaityaPlinth, chaityaDome, chaityaSpire);
 
-  // Pair of Standing Hand-Spun Brass Mani Prayer Wheels on Lower Riser Shelf (y = runnerY + 0.11)
+  // Pair of Hyper-Detailed Table Prayer Wheels (Turned Rosewood Handle, Engraved Mantra Drum,
+  // Lotus Pearl Collars, Multi-Tier Crown & Linked Brass Counterweight Chain)
   for (const wOffset of [-0.46, 0.46]) {
-    const wx = riserX + wOffset;
-    const wz = riserZ + 0.06;
-    const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.068, 0.028, 10), deepTeak);
-    stand.position.set(wx, runnerY + 0.124, wz);
-    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.018, 0.14, 8), teak);
-    handle.position.set(wx, runnerY + 0.20, wz);
-    const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.095, 14), brass);
-    drum.position.set(wx, runnerY + 0.31, wz);
-    const drumCap = new THREE.Mesh(new THREE.ConeGeometry(0.052, 0.045, 12), gold);
-    drumCap.position.set(wx, runnerY + 0.38, wz);
-    const chainWeight = new THREE.Mesh(new THREE.SphereGeometry(0.014, 6, 6), brightGold);
-    chainWeight.position.set(wx + 0.056, runnerY + 0.29, wz);
-    root.add(stand, handle, drum, drumCap, chainWeight);
+    const mw = new THREE.Group();
+    mw.position.set(riserX + wOffset, runnerY + 0.11, riserZ + 0.06);
+
+    // Stepped carved rosewood & bronze foot seated flush at y = 0
+    const footWood = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.064, 0.022, 24), deepTeak);
+    footWood.position.y = 0.011;
+    const footCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.044, 0.014, 24), bronzeCraft);
+    footCollar.position.y = 0.028;
+
+    // Turned rosewood baluster grip handle + brass ferrule rings
+    const handle = new THREE.Mesh(g.wheelHandleGeo, teak);
+    handle.position.y = 0.032;
+    const gripFerrule = new THREE.Mesh(new THREE.TorusGeometry(0.017, 0.004, 8, 18), bronzeCraft);
+    gripFerrule.rotation.x = Math.PI * 0.5;
+    gripFerrule.position.y = 0.162;
+
+    // Engraved brass drum bearing Om Mani Padme Hum script + beaded pearl rings
+    const drum = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.048, 0.048, 0.096, 32),
+      mats.engravedManiBrassMat,
+    );
+    drum.position.y = 0.226;
+    const botPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.053, 0.048, 0.012, 32), bronzeCraft);
+    botPlate.position.y = 0.176;
+
+    // 14 embossed gold pearl beads around top & bottom collars of drum
+    for (const py of [0.180, 0.272]) {
+      for (let b = 0; b < 14; b++) {
+        const a = (b / 14) * Math.PI * 2;
+        const pearl = new THREE.Mesh(new THREE.SphereGeometry(0.0042, 8, 6), brightGold);
+        pearl.position.set(Math.cos(a) * 0.051, py, Math.sin(a) * 0.051);
+        mw.add(pearl);
+      }
+    }
+
+    // Multi-tier sculpted conical lotus crown & Kalash bud finial
+    const crown = new THREE.Mesh(g.wheelCrownGeo, bronzeCraft);
+    crown.position.y = 0.274;
+    const apexJewel = new THREE.Mesh(new THREE.SphereGeometry(0.007, 10, 8), turq);
+    apexJewel.position.y = 0.362;
+
+    // Brass eyelet loop on drum shoulder + 3 vertical brass chain links + teardrop counterweight
+    const eyelet = new THREE.Mesh(new THREE.TorusGeometry(0.009, 0.0025, 8, 14), brightGold);
+    eyelet.position.set(0.054, 0.246, 0);
+    for (let c = 0; c < 3; c++) {
+      const link = new THREE.Mesh(new THREE.TorusGeometry(0.0065, 0.0018, 6, 12), brightGold);
+      link.scale.set(0.65, 1.35, 0.65);
+      link.position.set(0.060, 0.232 - c * 0.013, 0);
+      if (c % 2 === 1) link.rotation.y = Math.PI * 0.5;
+      mw.add(link);
+    }
+    const weight = new THREE.Mesh(g.wheelCounterweightGeo, bronzeCraft);
+    weight.position.set(0.060, 0.178, 0);
+
+    mw.add(footWood, footCollar, handle, gripFerrule, drum, botPlate, crown, apexJewel, eyelet, weight);
+    root.add(mw);
   }
 
-  // B. Graduated Hand-Hammered Tibetan Singing Bowls on Quilted Cushions + Wooden Mallets
+  // B. Graduated Hand-Hammered Tibetan Singing Bowls + Quilted Brocade Cushions + Suede Mallets
   const bowlClusterX = flipLayout * 0.42;
   const bowlSpecs: Array<{
     dx: number;
@@ -4267,9 +4731,9 @@ export function buildDetailedTibetanMerchantStall(
     mat: THREE.Material;
     strikerAngle?: number;
   }> = [
-    { dx: 0.0, dz: 0.12, radius: 0.22, mat: gold, strikerAngle: 0.32 },
-    { dx: flipLayout * 0.48, dz: 0.20, radius: 0.165, mat: brass, strikerAngle: -0.45 },
-    { dx: flipLayout * 0.34, dz: -0.14, radius: 0.13, mat: bronze },
+    { dx: 0.0, dz: 0.12, radius: 0.22, mat: bronzeCraft, strikerAngle: 0.32 },
+    { dx: flipLayout * 0.48, dz: 0.20, radius: 0.165, mat: mats.engravedManiBrassMat, strikerAngle: -0.45 },
+    { dx: flipLayout * 0.34, dz: -0.14, radius: 0.13, mat: bronzeCraft },
     { dx: -flipLayout * 0.38, dz: 0.24, radius: 0.105, mat: brightGold, strikerAngle: 0.65 },
   ];
 
@@ -4279,117 +4743,420 @@ export function buildDetailedTibetanMerchantStall(
     const isOnRunner = Math.abs(bx) <= 1.42;
     const baseSurfaceY = isOnRunner ? runnerY : counterY;
 
-    // Quilted circular crimson brocade ring cushion
+    // Plump quilted crimson brocade ring cushion + corded radial gold pleats + center button pad
+    const cushionGroup = new THREE.Group();
+    cushionGroup.position.set(bx, baseSurfaceY, bz);
+
     const cushionRing = new THREE.Mesh(
-      new THREE.TorusGeometry(bs.radius * 0.56, bs.radius * 0.14, 8, 18),
+      new THREE.TorusGeometry(bs.radius * 0.55, bs.radius * 0.145, 16, 36),
       cushion,
     );
     cushionRing.rotation.x = Math.PI * 0.5;
-    cushionRing.position.set(bx, baseSurfaceY + bs.radius * 0.12, bz);
-    root.add(cushionRing);
+    cushionRing.position.y = bs.radius * 0.135;
+    cushionGroup.add(cushionRing);
 
-    // Sculpted Lathe singing bowl nested firmly into the cushion
+    const centerPad = new THREE.Mesh(
+      new THREE.CylinderGeometry(bs.radius * 0.46, bs.radius * 0.48, bs.radius * 0.14, 24),
+      cushion,
+    );
+    centerPad.position.y = bs.radius * 0.075;
+    cushionGroup.add(centerPad);
+
+    for (let q = 0; q < 10; q++) {
+      const qa = (q / 10) * Math.PI * 2;
+      const cord = new THREE.Mesh(
+        new THREE.TorusGeometry(bs.radius * 0.15, bs.radius * 0.016, 6, 14),
+        brightGold,
+      );
+      cord.position.set(
+        Math.cos(qa) * bs.radius * 0.55,
+        bs.radius * 0.135,
+        Math.sin(qa) * bs.radius * 0.55,
+      );
+      cord.rotation.y = -qa;
+      cushionGroup.add(cord);
+    }
+    for (let t = 0; t < 4; t++) {
+      const ta = (t / 4) * Math.PI * 2 + Math.PI * 0.25;
+      const cTassel = new THREE.Mesh(
+        new THREE.ConeGeometry(bs.radius * 0.055, bs.radius * 0.16, 8),
+        brightGold,
+      );
+      cTassel.rotation.z = -Math.cos(ta) * 1.15;
+      cTassel.rotation.x = Math.sin(ta) * 1.15;
+      cTassel.position.set(
+        Math.cos(ta) * bs.radius * 0.73,
+        bs.radius * 0.08,
+        Math.sin(ta) * bs.radius * 0.73,
+      );
+      cushionGroup.add(cTassel);
+    }
+    root.add(cushionGroup);
+
+    // High-resolution 44-segment hand-hammered singing bowl seated cleanly into cushion (NO oval stretching!)
     const bowl = new THREE.Mesh(g.singingBowlGeo, bs.mat);
     bowl.scale.setScalar(bs.radius);
-    bowl.position.set(bx, baseSurfaceY + bs.radius * 0.08, bz);
+    bowl.position.set(bx, baseSurfaceY + bs.radius * 0.09, bz);
     bowl.castShadow = true;
     root.add(bowl);
 
-    // Turned wooden & suede striker mallet resting alongside
+    // Inner engraved dharma center medallion on large bowls
+    const innerDisc = new THREE.Mesh(
+      new THREE.RingGeometry(bs.radius * 0.14, bs.radius * 0.24, 24),
+      brightGold,
+    );
+    innerDisc.rotation.x = -Math.PI * 0.5;
+    innerDisc.position.set(bx, baseSurfaceY + bs.radius * 0.184, bz);
+    root.add(innerDisc);
+
+    // 2-Piece Rosewood & Cognac Suede Mallet resting cleanly beside bowl on notched teak cradle (ZERO clipping!)
     if (bs.strikerAngle !== undefined) {
-      const mallet = new THREE.Mesh(g.strikerMalletGeo, deepTeak);
-      mallet.scale.setScalar(0.86);
-      mallet.rotation.z = Math.PI * 0.5;
-      mallet.rotation.y = bs.strikerAngle;
-      mallet.position.set(
-        bx + bs.radius * 0.72,
-        baseSurfaceY + 0.025,
-        bz + bs.radius * 0.86,
+      const malletGroup = new THREE.Group();
+      const offsetDist = bs.radius + 0.068;
+      malletGroup.position.set(
+        bx + Math.sin(bs.strikerAngle) * offsetDist * 0.65,
+        baseSurfaceY,
+        bz + Math.cos(bs.strikerAngle) * offsetDist,
       );
-      root.add(mallet);
+      malletGroup.rotation.y = bs.strikerAngle + Math.PI * 0.15;
+
+      // Tiny notched teak mallet rest block seated flush on counter/runner
+      const restBlock = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.016, 0.026), deepTeak);
+      restBlock.position.set(-0.02, 0.008, 0);
+
+      // Horizontal rosewood handle + suede-wrapped striker barrel resting neatly at y = 0.028
+      const malletBody = new THREE.Group();
+      malletBody.position.set(-0.115, 0.028, 0);
+      malletBody.rotation.z = -Math.PI * 0.5;
+      malletBody.scale.setScalar(0.82);
+      const handleMesh = new THREE.Mesh(g.strikerWoodHandleGeo, teak);
+      const suedeMesh = new THREE.Mesh(g.strikerSuedeWrapGeo, mats.suedeLeatherMat);
+      const brassFerrule = new THREE.Mesh(new THREE.CylinderGeometry(0.023, 0.017, 0.010, 18), brightGold);
+      brassFerrule.position.y = 0.186;
+      malletBody.add(handleMesh, suedeMesh, brassFerrule);
+
+      malletGroup.add(restBlock, malletBody);
+      root.add(malletGroup);
     }
   }
 
-  // C. Ritual Brass Ghanta Bell & Five-Pronged Dorje (Vajra) on Brocade Velvet Tray
+  // C. Ritual Bronze Ghanta Bell & 5-Pronged Dorje (Vajra) on Brass-Rimmed Brocade Tray
   const ritualX = -flipLayout * 0.34;
   const ritualZ = 0.48;
-  const ritualTray = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.022, 0.22), deepTeak);
-  ritualTray.position.set(ritualX, runnerY + 0.011, ritualZ);
-  const ritualPad = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.012, 0.18), cushion);
-  ritualPad.position.set(ritualX, runnerY + 0.024, ritualZ);
-  const ghantaBell = new THREE.Mesh(g.kinkiniBellGeo, brightGold);
-  ghantaBell.scale.setScalar(0.88);
-  ghantaBell.position.set(ritualX - 0.08, runnerY + 0.032, ritualZ);
-  const ghantaHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.014, 0.085, 8), gold);
-  ghantaHandle.position.set(ritualX - 0.08, runnerY + 0.140, ritualZ);
-  const ghantaLoop = new THREE.Mesh(new THREE.TorusGeometry(0.016, 0.004, 6, 10), brightGold);
-  ghantaLoop.position.set(ritualX - 0.08, runnerY + 0.192, ritualZ);
-  const vajraBar = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, 0.15, 8), brightGold);
-  vajraBar.rotation.z = Math.PI * 0.5;
-  vajraBar.rotation.y = 0.28;
-  vajraBar.position.set(ritualX + 0.08, runnerY + 0.044, ritualZ);
-  const vajraCore = new THREE.Mesh(new THREE.SphereGeometry(0.020, 8, 6), gold);
-  vajraCore.position.set(ritualX + 0.08, runnerY + 0.044, ritualZ);
-  root.add(ritualTray, ritualPad, ghantaBell, ghantaHandle, ghantaLoop, vajraBar, vajraCore);
+  const ritualGroup = new THREE.Group();
+  ritualGroup.position.set(ritualX, runnerY, ritualZ);
 
-  // D. Tilted Velvet Prayer-Bead (Mala) Display Easel with Turquoise, Coral & Sandalwood Beads
+  const ritualTray = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.020, 0.24), deepTeak);
+  ritualTray.position.y = 0.010;
+  for (const rz of [-0.115, 0.115]) {
+    const lipH = new THREE.Mesh(new THREE.BoxGeometry(0.424, 0.012, 0.012), bronzeCraft);
+    lipH.position.set(0, 0.024, rz);
+    ritualGroup.add(lipH);
+  }
+  for (const rx of [-0.205, 0.205]) {
+    const lipV = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.012, 0.24), bronzeCraft);
+    lipV.position.set(rx, 0.024, 0);
+    ritualGroup.add(lipV);
+  }
+  const ritualPad = new THREE.Mesh(new THREE.BoxGeometry(0.37, 0.012, 0.19), cushion);
+  ritualPad.position.y = 0.024;
+  ritualGroup.add(ritualTray, ritualPad);
+
+  // Detailed Tibetan Ghanta Bell (36-seg skirt + 8 embossed petals + inner clapper + vase handle + vajra crown)
+  const ghantaGroup = new THREE.Group();
+  ghantaGroup.position.set(-0.088, 0.030, 0);
+  const bellSkirt = new THREE.Mesh(g.ghantaBellGeo, bronzeCraft);
+  const innerClapperRod = new THREE.Mesh(new THREE.CylinderGeometry(0.0025, 0.0025, 0.075, 8), bronze);
+  innerClapperRod.position.y = 0.056;
+  const innerClapperBall = new THREE.Mesh(new THREE.SphereGeometry(0.012, 10, 8), brightGold);
+  innerClapperBall.position.y = 0.022;
+  for (let p = 0; p < 8; p++) {
+    const pa = (p / 8) * Math.PI * 2;
+    const pet = new THREE.Mesh(g.petalGeo, brightGold);
+    pet.scale.set(0.14, 0.18, 0.14);
+    pet.position.set(Math.cos(pa) * 0.044, 0.072, Math.sin(pa) * 0.044);
+    pet.rotation.y = -pa + Math.PI * 0.5;
+    pet.rotation.x = 0.35;
+    ghantaGroup.add(pet);
+  }
+  const handleBaseCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.019, 0.018, 16), brightGold);
+  handleBaseCollar.position.y = 0.126;
+  const handleVase = new THREE.Mesh(new THREE.SphereGeometry(0.017, 16, 12), gold);
+  handleVase.scale.set(0.85, 1.35, 0.85);
+  handleVase.position.y = 0.152;
+  const handleNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.012, 0.028, 14), bronzeCraft);
+  handleNeck.position.y = 0.180;
+  // Miniature 4-prong half-vajra handle crown + top loop
+  for (let vp = 0; vp < 4; vp++) {
+    const va = (vp / 4) * Math.PI * 2;
+    const prong = new THREE.Mesh(g.dorjeProngGeo, brightGold);
+    prong.scale.setScalar(0.52);
+    prong.rotation.order = 'YXZ';
+    prong.rotation.set(0, va, Math.PI * 0.5);
+    prong.position.y = 0.194;
+    ghantaGroup.add(prong);
+  }
+  const crownTip = new THREE.Mesh(new THREE.TorusGeometry(0.014, 0.0036, 8, 16), brightGold);
+  crownTip.position.y = 0.228;
+  ghantaGroup.add(bellSkirt, innerClapperRod, innerClapperBall, handleBaseCollar, handleVase, handleNeck, crownTip);
+  ritualGroup.add(ghantaGroup);
+
+  // Authentic 5-Pronged Tibetan Dorje / Vajra resting horizontally on pad
+  const dorjeGroup = new THREE.Group();
+  dorjeGroup.position.set(0.088, 0.050, 0.005);
+  dorjeGroup.rotation.y = 0.28;
+
+  const dorjeCenter = new THREE.Mesh(new THREE.SphereGeometry(0.017, 16, 12), bronzeCraft);
+  const centerBelt = new THREE.Mesh(new THREE.TorusGeometry(0.0175, 0.0028, 8, 20), brightGold);
+  centerBelt.rotation.y = Math.PI * 0.5;
+  dorjeGroup.add(dorjeCenter, centerBelt);
+
+  // Both symmetrical ends (central tapered spear + 4 curved outer prongs + lotus calyx ring)
+  for (const dir of [-1, 1]) {
+    const calyxBase = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.009, 0.010, 16), gold);
+    calyxBase.rotation.z = -dir * Math.PI * 0.5;
+    calyxBase.position.x = dir * 0.021;
+
+    const beadCollar = new THREE.Mesh(new THREE.TorusGeometry(0.014, 0.003, 8, 18), brightGold);
+    beadCollar.rotation.y = Math.PI * 0.5;
+    beadCollar.position.x = dir * 0.027;
+
+    const innerShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.0018, 0.0042, 0.062, 12), brightGold);
+    innerShaft.rotation.z = -dir * Math.PI * 0.5;
+    innerShaft.position.x = dir * 0.056;
+
+    const endTip = new THREE.Mesh(new THREE.ConeGeometry(0.0045, 0.018, 12), brightGold);
+    endTip.rotation.z = -dir * Math.PI * 0.5;
+    endTip.position.x = dir * 0.090;
+
+    dorjeGroup.add(calyxBase, beadCollar, innerShaft, endTip);
+
+    for (let p = 0; p < 4; p++) {
+      const pa = (p / 4) * Math.PI * 2 + Math.PI * 0.25;
+      const prong = new THREE.Mesh(g.dorjeProngGeo, bronzeCraft);
+      if (dir === -1) {
+        prong.rotation.y = Math.PI;
+        prong.rotation.x = pa;
+      } else {
+        prong.rotation.x = pa;
+      }
+      prong.position.x = dir * 0.028;
+      dorjeGroup.add(prong);
+    }
+  }
+  ritualGroup.add(dorjeGroup);
+  root.add(ritualGroup);
+
+  // D. Brass-Framed Velvet Mala Display Easel with Twin Hanging Knotted 32-Bead Turquoise & Coral Malas
   const easelX = flipLayout * 1.48;
   const easelZ = 0.34;
   const easelWrap = new THREE.Group();
   easelWrap.position.set(easelX, counterY, easelZ);
   easelWrap.rotation.y = -flipLayout * 0.32;
 
-  const easelLeg = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.28, 0.04), deepTeak);
-  easelLeg.position.set(0, 0.13, -0.10);
-  easelLeg.rotation.x = 0.45;
-  const easelBoard = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.38, 0.024), deepTeak);
+  const easelLeg = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.27, 0.036), deepTeak);
+  easelLeg.position.set(0, 0.125, -0.098);
+  easelLeg.rotation.x = 0.44;
+  const easelBoard = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.39, 0.022), deepTeak);
   easelBoard.position.set(0, 0.175, 0);
   easelBoard.rotation.x = -0.40;
-  const easelVelvet = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.34, 0.028), cushion);
-  easelVelvet.position.set(0, 0.175, 0.002);
+  const easelVelvet = new THREE.Mesh(new THREE.BoxGeometry(0.305, 0.345, 0.026), cushion);
+  easelVelvet.position.set(0, 0.175, 0.003);
   easelVelvet.rotation.x = -0.40;
   easelWrap.add(easelLeg, easelBoard, easelVelvet);
 
-  // 2 Draping Mala Loops (Turquoise & Red Coral) mounted onto the velvet easel plane
   const malaHolder = new THREE.Group();
-  malaHolder.position.set(0, 0.175, 0.018);
+  malaHolder.position.set(0, 0.175, 0.017);
   malaHolder.rotation.x = -0.40;
-  for (const [mIdx, beadMat, offsetX, radX, radY] of [
-    [0, turq, -0.065, 0.055, 0.125],
-    [1, coral, 0.065, 0.055, 0.125],
-  ] as Array<[number, THREE.Material, number, number, number]>) {
-    for (let b = 0; b < 14; b++) {
-      const a = (b / 14) * Math.PI * 2;
-      const bead = new THREE.Mesh(new THREE.SphereGeometry(0.0125, 6, 6), beadMat);
-      bead.position.set(offsetX + Math.cos(a) * radX, Math.sin(a) * radY, 0.004);
-      malaHolder.add(bead);
+
+  // Raised gilt bezel border on velvet board
+  for (const sy of [-0.176, 0.176]) {
+    const fH = new THREE.Mesh(new THREE.BoxGeometry(0.325, 0.012, 0.010), bronzeCraft);
+    fH.position.set(0, sy, 0.002);
+    malaHolder.add(fH);
+  }
+  for (const sx of [-0.156, 0.156]) {
+    const fV = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.36, 0.010), bronzeCraft);
+    fV.position.set(sx, 0, 0.002);
+    malaHolder.add(fV);
+  }
+
+  for (const [mIdx, beadMat, spacerMat, offsetX] of [
+    [0, turq, coral, -0.072],
+    [1, coral, turq, 0.072],
+  ] as Array<[number, THREE.Material, THREE.Material, number]>) {
+    // Brass hanging display peg at top of board
+    const peg = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0055, 0.026, 10), brightGold);
+    peg.rotation.x = Math.PI * 0.5;
+    peg.position.set(offsetX, 0.125, 0.012);
+    const pegCap = new THREE.Mesh(new THREE.SphereGeometry(0.007, 10, 8), brightGold);
+    pegCap.position.set(offsetX, 0.125, 0.024);
+    malaHolder.add(peg, pegCap);
+
+    // Build smooth closed teardrop catenary path draping naturally from peg to Guru bead
+    const loopPts: THREE.Vector3[] = [];
+    const totalPts = 36;
+    for (let i = 0; i < totalPts; i++) {
+      const a = (i / totalPts) * Math.PI * 2;
+      const pinchTop = 0.65 + 0.35 * (1.0 - Math.sin(a) * 0.55);
+      const px = offsetX + Math.cos(a) * 0.048 * pinchTop;
+      const py = 0.015 + Math.sin(a) * 0.110;
+      loopPts.push(new THREE.Vector3(px, py, 0.009));
     }
-    const guruBead = new THREE.Mesh(new THREE.SphereGeometry(0.017, 7, 6), brightGold);
-    guruBead.position.set(offsetX, -radY - 0.012, 0.006);
-    malaHolder.add(guruBead);
-    void mIdx;
+    const malaCurve = new THREE.CatmullRomCurve3(loopPts, true);
+
+    // Continuous braided crimson/gold silk cord linking all beads physically
+    const cordGeo = new THREE.TubeGeometry(malaCurve, 56, 0.0022, 6, true);
+    const cordMesh = new THREE.Mesh(cordGeo, mIdx === 0 ? brightGold : cushion);
+    malaHolder.add(cordMesh);
+
+    // 32 tightly kissing beads along the curve + filigree brass/gemstone marker beads every 8th slot
+    const beadCount = 32;
+    for (let b = 0; b < beadCount; b++) {
+      const t = b / beadCount;
+      const pt = malaCurve.getPointAt(t);
+      const isBottomSlot = Math.abs(t - 0.75) < 0.032; // Guru stupa occupies bottom apex
+      if (isBottomSlot) continue;
+
+      const isMarker = b % 8 === 0;
+      const beadR = isMarker ? 0.0102 : 0.0094;
+      const bead = new THREE.Mesh(
+        new THREE.SphereGeometry(beadR, 12, 10),
+        isMarker ? spacerMat : beadMat,
+      );
+      bead.position.copy(pt);
+      malaHolder.add(bead);
+
+      if (isMarker) {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.0098, 0.0018, 6, 12), brightGold);
+        ring.position.copy(pt);
+        malaHolder.add(ring);
+      }
+    }
+
+    // 3-tier brass Guru stupa bead at bottom apex (y = 0.015 - 0.110 = -0.095) + twin silk tassels
+    const guruPos = malaCurve.getPointAt(0.75);
+    const guruCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.012, 0.010, 12), brightGold);
+    guruCollar.position.set(guruPos.x, guruPos.y + 0.004, guruPos.z);
+    const guruSphere = new THREE.Mesh(new THREE.SphereGeometry(0.014, 14, 10), bronzeCraft);
+    guruSphere.position.set(guruPos.x, guruPos.y - 0.008, guruPos.z);
+    const guruCap = new THREE.Mesh(new THREE.ConeGeometry(0.009, 0.014, 12), brightGold);
+    guruCap.rotation.x = Math.PI;
+    guruCap.position.set(guruPos.x, guruPos.y - 0.022, guruPos.z);
+    malaHolder.add(guruCollar, guruSphere, guruCap);
+
+    for (const tx of [-1, 1]) {
+      const bellCap = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.006, 0.008, 10), brightGold);
+      bellCap.position.set(guruPos.x + tx * 0.009, guruPos.y - 0.032, guruPos.z);
+      const tassel = new THREE.Mesh(
+        new THREE.ConeGeometry(0.009, 0.036, 10),
+        mIdx === 0 ? cushion : brightGold,
+      );
+      tassel.position.set(guruPos.x + tx * 0.011, guruPos.y - 0.052, guruPos.z);
+      tassel.rotation.z = tx * 0.14;
+      malaHolder.add(bellCap, tassel);
+    }
   }
   easelWrap.add(malaHolder);
   root.add(easelWrap);
 
-  // E. Brass Choeme Butter Lamp & Carved Incense Burner Box (front corner)
+  // E. Detailed Choeme Brass Butter Lamp (Melted Ghee, Wick & Realistic Multi-Layer Fire)
+  //    + Carved Boat Incense Burner (Dhup-dan) with Pale Ash Bed, Cherry Ember & Smoke Wisps
   const lampX = -flipLayout * 1.66;
   const lampZ = 0.38;
-  const butterLamp = new THREE.Mesh(g.choemeLampGeo, brightGold);
+  const butterLamp = new THREE.Mesh(g.choemeLampGeo, bronzeCraft);
   butterLamp.position.set(lampX, counterY, lampZ);
-  const lampFlame = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.048, 7), mats.butterFlameMat);
-  lampFlame.position.set(lampX, counterY + 0.17, lampZ);
+  butterLamp.castShadow = true;
 
-  const incenseBox = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.048, 0.075), teak);
-  incenseBox.position.set(lampX + flipLayout * 0.24, counterY + 0.024, lampZ + 0.10);
-  incenseBox.rotation.y = flipLayout * 0.22;
-  const incenseStick = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.20, 5), bronze);
-  incenseStick.rotation.z = Math.PI * 0.44;
-  incenseStick.position.set(lampX + flipLayout * 0.24, counterY + 0.068, lampZ + 0.10);
-  const emberTip = new THREE.Mesh(new THREE.SphereGeometry(0.008, 6, 6), mats.butterFlameMat);
-  emberTip.position.set(lampX + flipLayout * 0.14, counterY + 0.088, lampZ + 0.10);
+  // Golden melted clarified butter oil surface disc nested inside goblet
+  const gheePool = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.054, 0.048, 0.008, 28),
+    mats.meltedGheeMat,
+  );
+  gheePool.position.set(lampX, counterY + 0.145, lampZ);
 
-  root.add(butterLamp, lampFlame, incenseBox, incenseStick, emberTip);
+  const lampFlame = buildRealisticFlameCluster(1.05, mats, true);
+  lampFlame.position.set(lampX, counterY + 0.149, lampZ);
+
+  // Carved bronze & teak boat-shaped incense holder seated cleanly on 4 brass bun feet
+  const burnerGroup = new THREE.Group();
+  burnerGroup.position.set(lampX + flipLayout * 0.24, counterY, lampZ + 0.11);
+  burnerGroup.rotation.y = flipLayout * 0.22;
+
+  for (const fx of [-0.085, 0.085]) {
+    for (const fz of [-0.020, 0.020]) {
+      const foot = new THREE.Mesh(new THREE.SphereGeometry(0.0065, 8, 6), brightGold);
+      foot.position.set(fx, 0.005, fz);
+      burnerGroup.add(foot);
+    }
+  }
+
+  const boatHull = new THREE.Mesh(g.incenseBoatGeo, bronzeCraft);
+  boatHull.position.y = 0.006;
+  boatHull.castShadow = true;
+  // Recessed ash trough & sculpted pale grey ash mound
+  const ashBed = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.20, 12), mats.incenseAshMat);
+  ashBed.rotation.z = Math.PI * 0.5;
+  ashBed.scale.set(0.35, 1.0, 0.85);
+  ashBed.position.set(0, 0.030, 0);
+
+  // Lotus incense stick nozzle at one end + two thin realistic sandalwood incense sticks
+  const stickHolderBoss = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.014, 0.016, 12), brightGold);
+  stickHolderBoss.position.set(0.098, 0.038, 0);
+  burnerGroup.add(boatHull, ashBed, stickHolderBoss);
+
+  const incenseSticks = [
+    { rotZ: 0.24, rotY: 0.08, len: 0.21, lit: true },
+    { rotZ: 0.30, rotY: -0.10, len: 0.17, lit: false },
+  ];
+  for (const st of incenseSticks) {
+    const stickPivot = new THREE.Group();
+    stickPivot.position.set(0.098, 0.042, 0);
+    stickPivot.rotation.set(0, st.rotY, st.rotZ);
+
+    // Bamboo split tail inside brass socket
+    const bambooTail = new THREE.Mesh(new THREE.CylinderGeometry(0.0018, 0.0018, 0.035, 8), gold);
+    bambooTail.rotation.z = Math.PI * 0.5;
+    bambooTail.position.x = -0.017;
+
+    // Slender fragrant brown sandalwood incense stick
+    const sandStick = new THREE.Mesh(new THREE.CylinderGeometry(0.0028, 0.0030, st.len, 8), teak);
+    sandStick.rotation.z = Math.PI * 0.5;
+    sandStick.position.x = -0.035 - st.len * 0.5;
+    stickPivot.add(bambooTail, sandStick);
+
+    if (st.lit) {
+      // Delicate flaky grey burnt ash collar + tiny cherry-red glowing ember tip (NO glowing lightbulb!)
+      const ashTip = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.0029, 0.0030, 0.008, 8),
+        mats.incenseAshMat,
+      );
+      ashTip.rotation.z = Math.PI * 0.5;
+      ashTip.position.x = -0.035 - st.len - 0.003;
+
+      const emberTip = new THREE.Mesh(
+        new THREE.SphereGeometry(0.0031, 8, 8),
+        mats.incenseEmberMat,
+      );
+      emberTip.position.x = -0.035 - st.len - 0.008;
+
+      // Translucent curling dual-ribbon smoke plume rising straight up from ember in world Y
+      const smokeGroup = new THREE.Group();
+      smokeGroup.userData.noMerge = true;
+      smokeGroup.position.set(-0.035 - st.len - 0.008, 0, 0);
+      smokeGroup.rotation.z = -st.rotZ;
+      for (let sm = 0; sm < 2; sm++) {
+        const wisp = new THREE.Mesh(g.smokeRibbonGeo, mats.incenseSmokeMat);
+        wisp.rotation.y = sm * Math.PI * 0.5 + 0.4;
+        wisp.renderOrder = 3;
+        smokeGroup.add(wisp);
+      }
+      stickPivot.add(ashTip, emberTip, smokeGroup);
+    }
+    burnerGroup.add(stickPivot);
+  }
+
+  root.add(butterLamp, gheePool, lampFlame, burnerGroup);
 
   return root;
 }

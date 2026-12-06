@@ -43,6 +43,21 @@ export interface StupaPbrMaterials {
   buddhaIndigoHairMat: THREE.MeshStandardMaterial;
   buddhaBrocadeTrimMat: THREE.MeshStandardMaterial;
   buddhaPedestalGrooveMat: THREE.MeshStandardMaterial;
+  hammeredBronzeBowlMat: THREE.MeshStandardMaterial;
+  engravedManiBrassMat: THREE.MeshStandardMaterial;
+  crimsonBrocadeMat: THREE.MeshStandardMaterial;
+  pleatedBannerClothMat: THREE.MeshStandardMaterial;
+  ricePaperLanternMat: THREE.MeshStandardMaterial;
+  meltedGheeMat: THREE.MeshPhysicalMaterial;
+  flameCoreMat: THREE.MeshBasicMaterial;
+  flameOuterMat: THREE.MeshBasicMaterial;
+  flameHaloMat: THREE.MeshBasicMaterial;
+  incenseEmberMat: THREE.MeshStandardMaterial;
+  incenseAshMat: THREE.MeshStandardMaterial;
+  incenseSmokeMat: THREE.MeshBasicMaterial;
+  suedeLeatherMat: THREE.MeshStandardMaterial;
+  turquoiseVeinedMat: THREE.MeshStandardMaterial;
+  coralNaturalMat: THREE.MeshStandardMaterial;
 }
 
 function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
@@ -1441,6 +1456,417 @@ export function getStupaPbrMaterials(textures: ProceduralTextureSet): StupaPbrMa
     return buildTex(c, true, 4, 1);
   });
 
+  // 14. Fine Hand-Hammered Tibetan Singing Bowl Bronze (dense circular peens, zero stretched ovals!)
+  const hammeredBronzeHeight = (() => {
+    const s = 512;
+    const [c, ctx] = makeCanvas(s, s);
+    ctx.fillStyle = '#808080';
+    ctx.fillRect(0, 0, s, s);
+    // Subtle concentric hand-lathed brush grooves along U
+    for (let y = 0; y < s; y += 3) {
+      const v = Math.round(124 + (hash2d(1, y, 71) - 0.5) * 14);
+      ctx.fillStyle = `rgb(${v},${v},${v})`;
+      ctx.fillRect(0, y, s, 2);
+    }
+    // 3,200 tiny isotropic hammered peen indentations (pre-compressed horizontally by 0.55 to compensate 2:1 lathe UV circumference)
+    for (let i = 0; i < 3200; i++) {
+      const px = hash2d(i, 2, 11) * s;
+      const py = hash2d(i, 5, 23) * s;
+      const rx = 2.0 + hash2d(i, 7, 37) * 2.2;
+      const ry = rx * 1.75;
+      const grad = ctx.createRadialGradient(px, py, 0, px, py, ry);
+      grad.addColorStop(0, 'rgba(72,72,72,0.42)');
+      grad.addColorStop(0.75, 'rgba(155,155,155,0.22)');
+      grad.addColorStop(1, 'rgba(128,128,128,0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.ellipse(px, py, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    return c;
+  })();
+  const hammeredBronzeNormal = getCachedTexture('stupa-hammered-bowl-normal-v2', () =>
+    buildTex(heightCanvasToNormal(hammeredBronzeHeight, 1.35), false, 3, 1.5),
+  );
+  const hammeredBronzeAlbedo = getCachedTexture('stupa-hammered-bowl-albedo-v2', () => {
+    const s = 512;
+    const [c, ctx] = makeCanvas(s, s);
+    const g = ctx.createLinearGradient(0, 0, s, s);
+    g.addColorStop(0, '#c89228');
+    g.addColorStop(0.5, '#e6b84c');
+    g.addColorStop(1, '#b67d1b');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, s, s);
+    // Warm subtle patina & spinning sheen bands
+    for (let y = 0; y < s; y += 6) {
+      ctx.fillStyle = y % 12 === 0 ? 'rgba(255, 240, 180, 0.08)' : 'rgba(92, 54, 10, 0.08)';
+      ctx.fillRect(0, y, s, 3);
+    }
+    for (let i = 0; i < 1600; i++) {
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,235,165,0.09)' : 'rgba(85,48,8,0.09)';
+      ctx.beginPath();
+      ctx.arc(hash2d(i, 3, 91) * s, hash2d(i, 9, 97) * s, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    return buildTex(c, true, 3, 1.5);
+  });
+
+  // 15. Engraved Nepalese Brass Prayer Wheel Drum Texture (Om Mani Padme Hum glyphs + beaded borders)
+  const engravedManiTex = getCachedTexture('stupa-engraved-mani-brass-v2', () => {
+    const w = 512;
+    const h = 256;
+    const [c, ctx] = makeCanvas(w, h);
+    const bg = ctx.createLinearGradient(0, 0, w, 0);
+    bg.addColorStop(0.0, '#9c6b17');
+    bg.addColorStop(0.3, '#e4b748');
+    bg.addColorStop(0.65, '#f2cc62');
+    bg.addColorStop(1.0, '#9a6814');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+
+    // Top & bottom deep cinnabar lacquer recesses framed by raised gold pearl moldings
+    for (const cy of [18, h - 18]) {
+      ctx.fillStyle = '#5e1410';
+      ctx.fillRect(0, cy - 12, w, 24);
+      ctx.fillStyle = '#f5d26b';
+      for (let x = 8; x < w; x += 16) {
+        ctx.beginPath();
+        ctx.arc(x, cy - 13, 3.5, 0, Math.PI * 2);
+        ctx.arc(x, cy + 13, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Center oxidized recessed frieze band holding stylized embossed Tibetan mantra glyphs
+    ctx.fillStyle = '#3b2009';
+    ctx.fillRect(0, 48, w, h - 96);
+    ctx.fillStyle = '#7c4c12';
+    ctx.fillRect(0, 44, w, 5);
+    ctx.fillRect(0, h - 49, w, 5);
+
+    // Six ornate mantra glyph cartouches around circumference
+    const glyphs = ['ॐ', 'म', 'णि', 'प', 'द्मे', 'हूँ'];
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const bayW = w / 6;
+    for (let i = 0; i < 6; i++) {
+      const gx = (i + 0.5) * bayW;
+      // Cartouche filigree arch
+      ctx.strokeStyle = '#c89228';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(i * bayW + 6, 56, bayW - 12, h - 112);
+
+      // Raised gold mantra calligraphy with dark relief shadow
+      ctx.font = 'bold 64px Georgia, serif';
+      ctx.fillStyle = '#1f1003';
+      ctx.fillText(glyphs[i], gx + 2, h * 0.5 + 3);
+      ctx.fillStyle = '#f7d56e';
+      ctx.fillText(glyphs[i], gx, h * 0.5);
+
+      // Tiny corner lotus studs
+      for (const sx of [-1, 1]) {
+        for (const sy of [-1, 1]) {
+          ctx.fillStyle = '#e5b84b';
+          ctx.beginPath();
+          ctx.arc(gx + sx * (bayW * 0.5 - 12), h * 0.5 + sy * 54, 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+    return buildTex(c, true, 1, 1);
+  });
+
+  // 16. Woven Silk Damask Normal & Crimson Brocade Cushion/Pad Albedo
+  const silkWeaveHeight = (() => {
+    const s = 256;
+    const [c, ctx] = makeCanvas(s, s);
+    ctx.fillStyle = '#808080';
+    ctx.fillRect(0, 0, s, s);
+    for (let y = 0; y < s; y += 4) {
+      ctx.fillStyle = y % 8 === 0 ? '#9c9c9c' : '#6a6a6a';
+      ctx.fillRect(0, y, s, 2);
+    }
+    for (let x = 0; x < s; x += 4) {
+      ctx.fillStyle = x % 8 === 0 ? 'rgba(175,175,175,0.45)' : 'rgba(90,90,90,0.45)';
+      ctx.fillRect(x, 0, 2, s);
+    }
+    return c;
+  })();
+  const silkWeaveNormal = getCachedTexture('stupa-silk-weave-normal-v2', () =>
+    buildTex(heightCanvasToNormal(silkWeaveHeight, 0.9), false, 4, 4),
+  );
+
+  const crimsonBrocadeAlbedo = getCachedTexture('stupa-crimson-brocade-v2', () => {
+    const s = 512;
+    const [c, ctx] = makeCanvas(s, s);
+    const bg = ctx.createRadialGradient(s * 0.5, s * 0.5, 40, s * 0.5, s * 0.5, s * 0.7);
+    bg.addColorStop(0, '#9b1c1f');
+    bg.addColorStop(1, '#5d0f12');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, s, s);
+
+    // Repeating Tibetan gold-thread lotus medallion brocade pattern
+    const step = 128;
+    for (let gy = step * 0.5; gy < s; gy += step) {
+      for (let gx = step * 0.5; gx < s; gx += step) {
+        ctx.strokeStyle = 'rgba(232, 184, 64, 0.42)';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(gx, gy, 38, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(gx, gy, 22, 0, Math.PI * 2);
+        ctx.stroke();
+        for (let p = 0; p < 8; p++) {
+          const a = (p / 8) * Math.PI * 2;
+          ctx.fillStyle = 'rgba(245, 204, 88, 0.28)';
+          ctx.beginPath();
+          ctx.ellipse(gx + Math.cos(a) * 30, gy + Math.sin(a) * 30, 8, 4, a, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = 'rgba(250, 214, 106, 0.52)';
+        ctx.beginPath();
+        ctx.arc(gx, gy, 6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    // Fine silk threads
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.12)';
+    for (let y = 0; y < s; y += 4) ctx.fillRect(0, y, s, 1);
+    return buildTex(c, true, 2, 2);
+  });
+
+  // 17. Five-Color Tibetan Pleated Silk Temple Banner (Crisp Brocade Bands, Zero Blurry Stretching!)
+  const pleatedBannerTex = getCachedTexture('stupa-pleated-banner-silk-v2', () => {
+    const w = 512;
+    const h = 512;
+    const [c, ctx] = makeCanvas(w, h);
+    const colors = ['#1e3a8a', '#f5f2e8', '#991b1b', '#166534', '#d97706'];
+    const bandW = w / 5;
+    for (let i = 0; i < 5; i++) {
+      const x = i * bandW;
+      ctx.fillStyle = colors[i];
+      ctx.fillRect(x, 0, bandW + 1, h);
+
+      // Subtle fabric fold shading + gold brocade stripe divider
+      const g = ctx.createLinearGradient(x, 0, x + bandW, 0);
+      g.addColorStop(0.0, 'rgba(0,0,0,0.22)');
+      g.addColorStop(0.35, 'rgba(255,255,255,0.12)');
+      g.addColorStop(0.75, 'rgba(0,0,0,0.06)');
+      g.addColorStop(1.0, 'rgba(0,0,0,0.24)');
+      ctx.fillStyle = g;
+      ctx.fillRect(x, 0, bandW, h);
+
+      // Faint tonal lotus-cloud damask inside each color strip
+      ctx.strokeStyle = 'rgba(255, 240, 190, 0.16)';
+      ctx.lineWidth = 2;
+      for (let cy = 88; cy < h - 64; cy += 74) {
+        ctx.beginPath();
+        ctx.arc(x + bandW * 0.5, cy, 16, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Gold satin piping separating stripes
+      ctx.fillStyle = '#e5b84b';
+      ctx.fillRect(x, 0, 3, h);
+    }
+    // Ornate top gold-and-crimson header yoke & lower brocade border
+    ctx.fillStyle = '#7f1d1d';
+    ctx.fillRect(0, 0, w, 46);
+    ctx.fillStyle = '#e5b84b';
+    ctx.fillRect(0, 44, w, 6);
+    ctx.fillStyle = '#7f1d1d';
+    ctx.fillRect(0, h - 54, w, 54);
+    ctx.fillStyle = '#e5b84b';
+    ctx.fillRect(0, h - 56, w, 6);
+    for (let x = 24; x < w; x += 48) {
+      ctx.beginPath();
+      ctx.arc(x, 22, 8, 0, Math.PI * 2);
+      ctx.arc(x, h - 26, 9, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    return buildTex(c, true, 1, 1, true);
+  });
+
+  // 18. Handmade Nepali Lokta Rice-Paper Lantern Panel Texture
+  const ricePaperTex = getCachedTexture('stupa-lokta-rice-paper-v2', () => {
+    const s = 256;
+    const [c, ctx] = makeCanvas(s, s);
+    const rg = ctx.createRadialGradient(s * 0.5, s * 0.56, 12, s * 0.5, s * 0.5, s * 0.65);
+    rg.addColorStop(0.0, '#fff7dc');
+    rg.addColorStop(0.45, '#fde2a4');
+    rg.addColorStop(0.82, '#e8a852');
+    rg.addColorStop(1.0, '#b56e28');
+    ctx.fillStyle = rg;
+    ctx.fillRect(0, 0, s, s);
+    // Delicate natural mulberry paper filaments
+    ctx.lineWidth = 1.1;
+    for (let i = 0; i < 260; i++) {
+      const fx = hash2d(i, 1, 31) * s;
+      const fy = hash2d(i, 2, 47) * s;
+      const ang = hash2d(i, 3, 61) * Math.PI * 2;
+      const len = 8 + hash2d(i, 4, 73) * 18;
+      ctx.strokeStyle = i % 2 === 0 ? 'rgba(255,250,235,0.32)' : 'rgba(130,78,26,0.20)';
+      ctx.beginPath();
+      ctx.moveTo(fx, fy);
+      ctx.quadraticCurveTo(
+        fx + Math.cos(ang + 0.3) * len * 0.5,
+        fy + Math.sin(ang + 0.3) * len * 0.5,
+        fx + Math.cos(ang) * len,
+        fy + Math.sin(ang) * len,
+      );
+      ctx.stroke();
+    }
+    return buildTex(c, true, 1, 1, true);
+  });
+
+  // 19. Realistic Multi-Layer Fire Textures (Inner Core + Feathered Flame Tongue + Atmospheric Glow + Smoke)
+  const flameCoreTex = getCachedTexture('stupa-flame-core-tex-v2', () => {
+    const w = 128;
+    const h = 256;
+    const [c, ctx] = makeCanvas(w, h);
+    ctx.clearRect(0, 0, w, h);
+    const fg = ctx.createRadialGradient(w * 0.5, h * 0.64, 4, w * 0.5, h * 0.54, h * 0.44);
+    fg.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
+    fg.addColorStop(0.32, 'rgba(254, 248, 210, 0.95)');
+    fg.addColorStop(0.62, 'rgba(253, 210, 90, 0.65)');
+    fg.addColorStop(0.84, 'rgba(130, 195, 255, 0.25)');
+    fg.addColorStop(1.0, 'rgba(0, 0, 0, 0.0)');
+    ctx.fillStyle = fg;
+    ctx.beginPath();
+    ctx.moveTo(w * 0.5, h * 0.06);
+    ctx.bezierCurveTo(w * 0.85, h * 0.48, w * 0.84, h * 0.90, w * 0.5, h * 0.95);
+    ctx.bezierCurveTo(w * 0.16, h * 0.90, w * 0.15, h * 0.48, w * 0.5, h * 0.06);
+    ctx.closePath();
+    ctx.fill();
+    // Subtle hot blue-violet combustion bowl at flame base
+    const baseBlue = ctx.createRadialGradient(w * 0.5, h * 0.82, 2, w * 0.5, h * 0.82, 28);
+    baseBlue.addColorStop(0, 'rgba(96, 165, 250, 0.9)');
+    baseBlue.addColorStop(1, 'rgba(96, 165, 250, 0)');
+    ctx.fillStyle = baseBlue;
+    ctx.beginPath();
+    ctx.arc(w * 0.5, h * 0.82, 28, 0, Math.PI * 2);
+    ctx.fill();
+    return buildTex(c, true, 1, 1, true);
+  });
+
+  const flameOuterTex = getCachedTexture('stupa-flame-outer-tex-v2', () => {
+    const w = 128;
+    const h = 256;
+    const [c, ctx] = makeCanvas(w, h);
+    ctx.clearRect(0, 0, w, h);
+    const og = ctx.createLinearGradient(0, h * 0.95, 0, h * 0.04);
+    og.addColorStop(0.0, 'rgba(255, 190, 60, 0.20)');
+    og.addColorStop(0.22, 'rgba(255, 152, 28, 0.92)');
+    og.addColorStop(0.55, 'rgba(249, 98, 18, 0.78)');
+    og.addColorStop(0.82, 'rgba(210, 48, 12, 0.34)');
+    og.addColorStop(1.0, 'rgba(160, 20, 4, 0.0)');
+    ctx.fillStyle = og;
+    ctx.beginPath();
+    ctx.moveTo(w * 0.50, h * 0.04);
+    ctx.bezierCurveTo(w * 0.64, h * 0.24, w * 0.92, h * 0.52, w * 0.88, h * 0.82);
+    ctx.bezierCurveTo(w * 0.82, h * 0.97, w * 0.18, h * 0.97, w * 0.12, h * 0.82);
+    ctx.bezierCurveTo(w * 0.08, h * 0.52, w * 0.36, h * 0.24, w * 0.50, h * 0.04);
+    ctx.closePath();
+    ctx.fill();
+    return buildTex(c, true, 1, 1, true);
+  });
+
+  const flameHaloTex = getCachedTexture('stupa-flame-halo-tex-v2', () => {
+    const s = 128;
+    const [c, ctx] = makeCanvas(s, s);
+    ctx.clearRect(0, 0, s, s);
+    const rg = ctx.createRadialGradient(s * 0.5, s * 0.5, 2, s * 0.5, s * 0.5, s * 0.48);
+    rg.addColorStop(0.0, 'rgba(255, 224, 140, 0.85)');
+    rg.addColorStop(0.28, 'rgba(255, 154, 44, 0.42)');
+    rg.addColorStop(0.65, 'rgba(234, 88, 12, 0.12)');
+    rg.addColorStop(1.0, 'rgba(234, 88, 12, 0.0)');
+    ctx.fillStyle = rg;
+    ctx.fillRect(0, 0, s, s);
+    return buildTex(c, true, 1, 1, true);
+  });
+
+  const incenseSmokeTex = getCachedTexture('stupa-incense-smoke-tex-v2', () => {
+    const w = 128;
+    const h = 256;
+    const [c, ctx] = makeCanvas(w, h);
+    ctx.clearRect(0, 0, w, h);
+    const sg = ctx.createLinearGradient(0, h, 0, 0);
+    sg.addColorStop(0.0, 'rgba(203, 213, 225, 0.0)');
+    sg.addColorStop(0.14, 'rgba(218, 226, 236, 0.55)');
+    sg.addColorStop(0.55, 'rgba(200, 212, 226, 0.36)');
+    sg.addColorStop(1.0, 'rgba(180, 195, 210, 0.0)');
+    ctx.strokeStyle = sg;
+    ctx.lineCap = 'round';
+    // Dual intertwined wisps
+    for (let k = 0; k < 2; k++) {
+      ctx.lineWidth = k === 0 ? 12 : 7;
+      ctx.beginPath();
+      ctx.moveTo(w * 0.5, h * 0.94);
+      ctx.bezierCurveTo(
+        w * (k === 0 ? 0.25 : 0.72),
+        h * 0.68,
+        w * (k === 0 ? 0.76 : 0.28),
+        h * 0.36,
+        w * (k === 0 ? 0.42 : 0.58),
+        h * 0.06,
+      );
+      ctx.stroke();
+    }
+    return buildTex(c, true, 1, 1, true);
+  });
+
+  // 20. Veined Tibetan Turquoise & Natural Oxblood Coral Bead Textures
+  const turquoiseVeinedTex = getCachedTexture('stupa-turquoise-veined-v2', () => {
+    const s = 256;
+    const [c, ctx] = makeCanvas(s, s);
+    const tg = ctx.createRadialGradient(s * 0.4, s * 0.35, 16, s * 0.5, s * 0.5, s * 0.7);
+    tg.addColorStop(0, '#2dd4bf');
+    tg.addColorStop(0.55, '#0d9488');
+    tg.addColorStop(1, '#0f5c58');
+    ctx.fillStyle = tg;
+    ctx.fillRect(0, 0, s, s);
+    // Natural mineral matrix veins
+    ctx.strokeStyle = 'rgba(22, 28, 36, 0.46)';
+    ctx.lineWidth = 2.0;
+    for (let i = 0; i < 42; i++) {
+      const vx = hash2d(i, 2, 17) * s;
+      const vy = hash2d(i, 5, 29) * s;
+      ctx.beginPath();
+      ctx.moveTo(vx, vy);
+      ctx.quadraticCurveTo(
+        vx + (hash2d(i, 6, 41) - 0.5) * 44,
+        vy + (hash2d(i, 7, 53) - 0.5) * 44,
+        vx + (hash2d(i, 8, 67) - 0.5) * 64,
+        vy + (hash2d(i, 9, 79) - 0.5) * 64,
+      );
+      ctx.stroke();
+    }
+    return buildTex(c, true, 1, 1);
+  });
+
+  const coralNaturalTex = getCachedTexture('stupa-coral-natural-v2', () => {
+    const s = 256;
+    const [c, ctx] = makeCanvas(s, s);
+    const cg = ctx.createRadialGradient(s * 0.38, s * 0.35, 12, s * 0.5, s * 0.5, s * 0.7);
+    cg.addColorStop(0, '#ef4444');
+    cg.addColorStop(0.55, '#b91c1c');
+    cg.addColorStop(1, '#7f1d1d');
+    ctx.fillStyle = cg;
+    ctx.fillRect(0, 0, s, s);
+    // Subtle natural organic coral grain striations
+    ctx.strokeStyle = 'rgba(254, 202, 202, 0.14)';
+    ctx.lineWidth = 1.5;
+    for (let i = 0; i < 36; i++) {
+      const y = hash2d(i, 3, 19) * s;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.quadraticCurveTo(s * 0.5, y + (hash2d(i, 4, 23) - 0.5) * 18, s, y);
+      ctx.stroke();
+    }
+    return buildTex(c, true, 1, 1);
+  });
+
   // Materials (globally cached singletons)
   return {
     stupaDomeChhyonMat: getCachedMaterial(textures, 'stupa-dome-chhyon-mat', () =>
@@ -1798,6 +2224,155 @@ export function getStupaPbrMaterials(textures: ProceduralTextureSet): StupaPbrMa
         color: 0xe6d6bc,
         roughness: 0.84,
         metalness: 0.02,
+      }),
+    ),
+    hammeredBronzeBowlMat: getCachedMaterial(textures, 'stupa-hammered-bowl-mat-v2', () =>
+      new THREE.MeshStandardMaterial({
+        map: hammeredBronzeAlbedo,
+        normalMap: hammeredBronzeNormal,
+        normalScale: new THREE.Vector2(0.28, 0.28),
+        color: 0xf0ca68,
+        metalness: 0.92,
+        roughness: 0.23,
+        side: THREE.DoubleSide,
+      }),
+    ),
+    engravedManiBrassMat: getCachedMaterial(textures, 'stupa-engraved-mani-brass-mat-v2', () =>
+      new THREE.MeshStandardMaterial({
+        map: engravedManiTex,
+        normalMap: hammeredBronzeNormal,
+        normalScale: new THREE.Vector2(0.18, 0.18),
+        color: 0xf7d674,
+        metalness: 0.88,
+        roughness: 0.26,
+      }),
+    ),
+    crimsonBrocadeMat: getCachedMaterial(textures, 'stupa-crimson-brocade-mat-v2', () =>
+      new THREE.MeshStandardMaterial({
+        map: crimsonBrocadeAlbedo,
+        normalMap: silkWeaveNormal,
+        normalScale: new THREE.Vector2(0.42, 0.42),
+        color: 0xffffff,
+        roughness: 0.72,
+        metalness: 0.14,
+        side: THREE.DoubleSide,
+      }),
+    ),
+    pleatedBannerClothMat: getCachedMaterial(textures, 'stupa-pleated-banner-cloth-mat-v2', () =>
+      new THREE.MeshStandardMaterial({
+        map: pleatedBannerTex,
+        normalMap: silkWeaveNormal,
+        normalScale: new THREE.Vector2(0.45, 0.45),
+        color: 0xffffff,
+        roughness: 0.68,
+        metalness: 0.06,
+        side: THREE.DoubleSide,
+      }),
+    ),
+    ricePaperLanternMat: getCachedMaterial(textures, 'stupa-rice-paper-lantern-mat-v2', () =>
+      new THREE.MeshStandardMaterial({
+        map: ricePaperTex,
+        emissiveMap: ricePaperTex,
+        color: 0xffe8c2,
+        emissive: 0xff9326,
+        emissiveIntensity: 0.78,
+        roughness: 0.90,
+        metalness: 0.0,
+        transparent: true,
+        opacity: 0.86,
+        side: THREE.DoubleSide,
+      }),
+    ),
+    meltedGheeMat: getCachedMaterial(textures, 'stupa-melted-ghee-mat-v2', () =>
+      new THREE.MeshPhysicalMaterial({
+        color: 0xdca024,
+        emissive: 0x5c3204,
+        emissiveIntensity: 0.28,
+        roughness: 0.08,
+        metalness: 0.02,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.08,
+      }),
+    ),
+    flameCoreMat: getCachedMaterial(textures, 'stupa-flame-core-mat-v2', () =>
+      new THREE.MeshBasicMaterial({
+        map: flameCoreTex,
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        toneMapped: false,
+      }),
+    ),
+    flameOuterMat: getCachedMaterial(textures, 'stupa-flame-outer-mat-v2', () =>
+      new THREE.MeshBasicMaterial({
+        map: flameOuterTex,
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        toneMapped: false,
+      }),
+    ),
+    flameHaloMat: getCachedMaterial(textures, 'stupa-flame-halo-mat-v2', () =>
+      new THREE.MeshBasicMaterial({
+        map: flameHaloTex,
+        transparent: true,
+        opacity: 0.56,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        toneMapped: false,
+      }),
+    ),
+    incenseEmberMat: getCachedMaterial(textures, 'stupa-incense-ember-mat-v2', () =>
+      new THREE.MeshStandardMaterial({
+        color: 0x260904,
+        emissive: 0xff2b00,
+        emissiveIntensity: 2.35,
+        roughness: 0.90,
+        metalness: 0.0,
+      }),
+    ),
+    incenseAshMat: getCachedMaterial(textures, 'stupa-incense-ash-mat-v2', () =>
+      new THREE.MeshStandardMaterial({
+        color: 0x9ca3af,
+        roughness: 0.96,
+        metalness: 0.0,
+      }),
+    ),
+    incenseSmokeMat: getCachedMaterial(textures, 'stupa-incense-smoke-mat-v2', () =>
+      new THREE.MeshBasicMaterial({
+        map: incenseSmokeTex,
+        transparent: true,
+        opacity: 0.34,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      }),
+    ),
+    suedeLeatherMat: getCachedMaterial(textures, 'stupa-suede-leather-mat-v2', () =>
+      new THREE.MeshStandardMaterial({
+        normalMap: limeStuccoNormal,
+        normalScale: new THREE.Vector2(0.18, 0.18),
+        color: 0x7c4421,
+        roughness: 0.92,
+        metalness: 0.0,
+      }),
+    ),
+    turquoiseVeinedMat: getCachedMaterial(textures, 'stupa-turquoise-veined-mat-v2', () =>
+      new THREE.MeshStandardMaterial({
+        map: turquoiseVeinedTex,
+        color: 0xffffff,
+        roughness: 0.22,
+        metalness: 0.08,
+      }),
+    ),
+    coralNaturalMat: getCachedMaterial(textures, 'stupa-coral-natural-mat-v2', () =>
+      new THREE.MeshStandardMaterial({
+        map: coralNaturalTex,
+        color: 0xffffff,
+        roughness: 0.20,
+        metalness: 0.05,
       }),
     ),
   };
