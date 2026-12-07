@@ -1017,6 +1017,26 @@ function sanitizeBufferGeometry(geo: THREE.BufferGeometry): {
  * repairs normals, populates `uv1` for AO maps, and builds solid watertight physical
  * barrier boxes for thin single-sided, inverted, or pass-through meshes.
  */
+export function ensureAoMapUv1(root: THREE.Object3D): number {
+  let added = 0;
+  const seen = new Set<THREE.BufferGeometry>();
+  root.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    const isInst = Boolean((obj as THREE.InstancedMesh).isInstancedMesh);
+    if (!mesh.isMesh && !isInst) return;
+    if (!mesh.geometry || seen.has(mesh.geometry)) return;
+    const matField = mesh.material;
+    const mats = Array.isArray(matField) ? matField : [matField];
+    const usesAo = mats.some((m) => Boolean((m as THREE.MeshStandardMaterial | undefined)?.aoMap));
+    if (!usesAo) return;
+    seen.add(mesh.geometry);
+    if (populateMissingUvsAndUv1(mesh.geometry)) {
+      added++;
+    }
+  });
+  return added;
+}
+
 export function sanitizeSceneGeometry(
   scene: THREE.Object3D,
   options: GeometrySanitizeOptions = {},
@@ -1053,6 +1073,20 @@ export function sanitizeSceneGeometry(
   while (visitStack.length > 0) {
     const obj = visitStack.pop()!;
     if (excludeRoots.has(obj)) continue;
+
+    // Even nonCollidable or transparent/aoMap subtrees need uv1 populated when their material binds aoMap
+    const anyMesh = obj as THREE.Mesh;
+    const isInstObj = Boolean((obj as THREE.InstancedMesh).isInstancedMesh);
+    if ((anyMesh.isMesh || isInstObj) && anyMesh.geometry && !seenGeos.has(anyMesh.geometry)) {
+      const matField = anyMesh.material;
+      const mats = Array.isArray(matField) ? matField : [matField];
+      if (mats.some((m) => Boolean((m as THREE.MeshStandardMaterial | undefined)?.aoMap))) {
+        if (populateMissingUvsAndUv1(anyMesh.geometry)) {
+          addedUv1Count++;
+        }
+      }
+    }
+
     if (obj.userData?.nonCollidable) continue;
     if (excludeSnapCategories && obj.userData?.snapCategory) continue;
 

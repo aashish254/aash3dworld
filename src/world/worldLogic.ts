@@ -1270,7 +1270,7 @@ export function isWalkablePosition(x: number, z: number, refY = 0): boolean {
       }
     }
   }
-  // Block clipping straight into the vertical northern cascade waterfall cliff alcove (plunge pool in front stays wadeable)
+  // Block clipping straight into the northern glacial iceberg meltwater basin (pool in front stays wadeable)
   const riverCenterX = getRiverCenterX(z);
   const distToRiver = Math.abs(x - riverCenterX);
   if (z >= -176 && z <= -154.5 && distToRiver < 8.8) {

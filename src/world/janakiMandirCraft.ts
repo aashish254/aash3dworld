@@ -632,7 +632,8 @@ function getSharedFlameRigParts() {
     // 5 curved & subtly twisted overlapping flame tongue ribbons (no flat quad cross look)
     const ribbonParts: THREE.BufferGeometry[] = [];
     for (let i = 0; i < 5; i++) {
-      const p = new THREE.PlaneGeometry(1.0, 1.68, 4, 14).toNonIndexed();
+      const pRaw = new THREE.PlaneGeometry(1.0, 1.68, 4, 14);
+      const p = pRaw.index ? pRaw.toNonIndexed() : pRaw;
       const pos = p.getAttribute('position');
       const angOffset = i * 1.37;
       for (let k = 0; k < pos.count; k++) {
@@ -991,7 +992,7 @@ function getCauldronEmberShaderMat(): THREE.ShaderMaterial {
         vec2 c = gl_PointCoord * 2.0 - 1.0;
         float r2 = dot(c, c);
         if (r2 > 1.0) discard;
-        float glow = pow(1.0 - r2, 2.2);
+        float glow = pow(max(1.0 - r2, 0.0001), 2.2);
         float alpha = glow * sin(vLife * 3.14159) * vTwinkle;
         vec3 col = mix(vec3(1.0, 0.82, 0.30), vec3(1.0, 0.26, 0.02), smoothstep(0.15, 0.85, vLife));
         gl_FragColor = vec4(col, alpha);
@@ -1036,7 +1037,7 @@ function getCauldronSmokeShaderMat(): THREE.ShaderMaterial {
         vec2 c = gl_PointCoord * 2.0 - 1.0;
         float r2 = dot(c, c);
         if (r2 > 1.0) discard;
-        float soft = pow(1.0 - r2, 2.4);
+        float soft = pow(max(1.0 - r2, 0.0001), 2.4);
         float env = smoothstep(0.0, 0.25, vLife) * (1.0 - smoothstep(0.45, 1.0, vLife));
         float alpha = soft * env * 0.13;
         if (alpha < 0.004) discard;

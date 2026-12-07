@@ -833,20 +833,21 @@ export function buildPashupatinathMainPagoda(
     new THREE.Vector2(0.055, 0.04),
     new THREE.Vector2(0.0, 0.07),
   ];
-  const bellShell = weldLatheSeamNormals(new THREE.LatheGeometry(kinkiniProfile, 24), 24).toNonIndexed();
+  const toNI = (g: THREE.BufferGeometry): THREE.BufferGeometry => (g.index ? g.toNonIndexed() : g);
+  const bellShell = toNI(weldLatheSeamNormals(new THREE.LatheGeometry(kinkiniProfile, 24), 24));
   const crownLoop = new THREE.TorusGeometry(0.022, 0.007, 8, 16);
   crownLoop.translate(0, 0.168, 0);
-  const crownLoopNI = crownLoop.toNonIndexed();
+  const crownLoopNI = toNI(crownLoop);
   const hangerStem = new THREE.CylinderGeometry(0.006, 0.006, 0.085, 8);
   hangerStem.translate(0, 0.215, 0);
-  const hangerStemNI = hangerStem.toNonIndexed();
+  const hangerStemNI = toNI(hangerStem);
   const shoulderRing = new THREE.TorusGeometry(0.062, 0.008, 8, 20);
   shoulderRing.rotateX(Math.PI * 0.5);
   shoulderRing.translate(0, 0.095, 0);
-  const shoulderRingNI = shoulderRing.toNonIndexed();
+  const shoulderRingNI = toNI(shoulderRing);
   const clapperStem = new THREE.CylinderGeometry(0.005, 0.005, 0.24, 8);
   clapperStem.translate(0, -0.11, 0);
-  const clapperStemNI = clapperStem.toNonIndexed();
+  const clapperStemNI = toNI(clapperStem);
 
   // Traditional Nepalese Pipal-leaf wind-clapper vane hanging beneath each Kinkini bell
   const pipalShape = new THREE.Shape();
@@ -865,7 +866,7 @@ export function buildPashupatinathMainPagoda(
   });
   pipalLeaf.translate(0, -0.21, -0.004);
   pipalLeaf.computeVertexNormals();
-  const pipalLeafNI = pipalLeaf.toNonIndexed();
+  const pipalLeafNI = toNI(pipalLeaf);
 
   const kinkiniGeo = mergeGeometries(
     [bellShell, crownLoopNI, hangerStemNI, shoulderRingNI, clapperStemNI, pipalLeafNI],
@@ -1078,7 +1079,8 @@ export function buildPashupatinathMainPagoda(
       void main() {
         float d = length(gl_PointCoord - 0.5);
         if (d > 0.5) discard;
-        float glow = pow(1.0 - d * 2.0, 2.0);
+        float glowEdge = max(0.0, 1.0 - d * 2.0);
+        float glow = glowEdge * glowEdge;
         gl_FragColor = vec4(1.0, 0.84, 0.45, glow * vAlpha);
       }
     `,

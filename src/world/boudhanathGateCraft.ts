@@ -1046,7 +1046,8 @@ function getBoudhaGateSharedCache(): BoudhaGateSharedCache {
   // High-res dual crossed S-twisted ribbon mesh for silky laminar-to-turbulent incense smoke filament
   const ribbonParts: THREE.BufferGeometry[] = [];
   for (let r = 0; r < 2; r++) {
-    const p = new THREE.PlaneGeometry(0.052, 0.36, 6, 36).toNonIndexed();
+    const pRaw = new THREE.PlaneGeometry(0.052, 0.36, 6, 36);
+    const p = pRaw.index ? pRaw.toNonIndexed() : pRaw;
     p.translate(0, 0.18, 0);
     p.rotateY(r * Math.PI * 0.5 + 0.35);
     ribbonParts.push(p);
@@ -2032,10 +2033,12 @@ function getIncenseSmokeFilamentMat(): THREE.ShaderMaterial {
                          + (warp - 0.5) * 0.56 * smoothstep(0.14, 0.95, h);
         float strandWidth = mix(0.26, 0.11, laminarMix);
         float distMain = abs(uCentered - centerSway);
-        float threadMain = exp(-pow(distMain / strandWidth, 2.0) * 2.6);
+        float dMainN = distMain / strandWidth;
+        float threadMain = exp(-(dMainN * dMainN) * 2.6);
 
         float distTwin = abs(uCentered + centerSway * 0.65 - 0.18 * sin(h * 11.0 - uTime * 2.1));
-        float threadTwin = exp(-pow(distTwin / (strandWidth * 1.25), 2.0) * 2.4) * (1.0 - laminarMix);
+        float dTwinN = distTwin / (strandWidth * 1.25);
+        float threadTwin = exp(-(dTwinN * dTwinN) * 2.4) * (1.0 - laminarMix);
 
         float wisp = max(threadMain, threadTwin * 0.72) * (0.42 + turb * 0.88);
 

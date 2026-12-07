@@ -199,7 +199,7 @@ export function createReflectivePondSurface(
         float dist = length(dVec);
         float radius = cycle * 0.27;
         float ringDelta = dist - radius;
-        float fade = smoothstep(0.0, 0.07, cycle) * pow(max(0.0, 1.0 - cycle), 1.35);
+        float fade = smoothstep(0.0, 0.07, cycle) * pow(max(0.0001, 1.0 - cycle), 1.35);
         float env = exp(-ringDelta * ringDelta * 260.0) * fade;
         float ringWave = cos(ringDelta * 46.0) * env;
         float crest = smoothstep(0.28, 0.92, sin(ringDelta * 46.0)) * env;
@@ -292,7 +292,7 @@ export function createReflectivePondSurface(
         vec3 V = toCam / max(camDist, 0.0001);
 
         float ndv = clamp(dot(N, V), 0.0, 1.0);
-        float fresnel = 0.05 + 0.90 * pow(1.0 - ndv, 4.1);
+        float fresnel = 0.05 + 0.90 * pow(max(1.0 - ndv, 0.0001), 4.1);
 
         // Edge-distance parameter from UV perimeter for brick-step depth absorption & organic shoreline lap
         float edgeDist = clamp(min(min(vPondUv.x, 1.0 - vPondUv.x), min(vPondUv.y, 1.0 - vPondUv.y)), 0.0, 0.5);
@@ -332,8 +332,8 @@ export function createReflectivePondSurface(
         vec3 L = normalize(uSunDir);
         vec3 H = normalize(L + V);
         float sunHeight = smoothstep(0.02, 0.25, L.y);
-        float specSharp = pow(max(dot(N, H), 0.0), 220.0) * sunHeight;
-        float specSheen = pow(max(dot(N, H), 0.0), 38.0) * sunHeight * 0.14;
+        float specSharp = pow(max(dot(N, H), 0.0001), 220.0) * sunHeight;
+        float specSheen = pow(max(dot(N, H), 0.0001), 38.0) * sunHeight * 0.14;
         col += uSunColor * (specSharp * 0.95 + specSheen);
 
         // Interactive splash, shoreline & raindrop ring foam highlights
@@ -351,7 +351,7 @@ export function createReflectivePondSurface(
           float snellMask = smoothstep(0.58, 0.80, ndvUnder);
           float causticUnder = clamp(cFilamentA * 0.65 + cFilamentB * 0.50, 0.0, 1.0);
           vec3 tirCol = mix(uDeepColor * 0.72, uShallowColor * 0.96, 0.25 + 0.45 * causticUnder);
-          vec3 skyWindowCol = mix(uSkyColor * 0.92, uSunColor, 0.22 * causticUnder + 0.28 * pow(ndvUnder, 3.0));
+          vec3 skyWindowCol = mix(uSkyColor * 0.92, uSunColor, 0.22 * causticUnder + 0.28 * pow(max(ndvUnder, 0.0001), 3.0));
           vec3 underCol = mix(tirCol, skyWindowCol, snellMask);
           underCol += vec3(0.04, 0.14, 0.13) * causticUnder * 0.65;
           underCol = mix(underCol, vec3(0.86, 0.96, 0.96), clamp(interactiveFoam * 0.75 + shoreFoam * 0.45, 0.0, 0.72));
@@ -607,7 +607,7 @@ export function applyRealisticWaterShader(
            float dist = length(dVec);
            float radius = cycle * 0.27;
            float ringDelta = dist - radius;
-           float fade = smoothstep(0.0, 0.07, cycle) * pow(max(0.0, 1.0 - cycle), 1.35);
+           float fade = smoothstep(0.0, 0.07, cycle) * pow(max(0.0001, 1.0 - cycle), 1.35);
            float env = exp(-ringDelta * ringDelta * 260.0) * fade;
            float ringWave = cos(ringDelta * 46.0) * env;
            float crest = smoothstep(0.28, 0.92, sin(ringDelta * 46.0)) * env;
@@ -724,7 +724,7 @@ export function applyRealisticWaterShader(
          ${
            modeCode === 0
              ? `
-         vec3 waterCol = mix(uWaterShallow, uWaterDeep, pow(depthT, 0.85));
+         vec3 waterCol = mix(uWaterShallow, uWaterDeep, pow(max(depthT, 0.0001), 0.85));
          waterCol = mix(waterCol, waterCol * vec3(0.88, 1.06, 1.08), macroFlowA * 0.35);
          // Dual-layer refracted glacial river caustics (visible cleanly in clear shallows & sunlit current)
          float rCausA = 1.0 - smoothstep(0.0, 0.34, abs(sin(wpR.x * 2.15 + cos(wpR.y * 1.85 - wt * 0.82)) + cos(wpR.y * 2.10 - wt * 0.96 - sin(wpR.x * 1.75))));
@@ -736,7 +736,7 @@ export function applyRealisticWaterShader(
          vec3 foamColor = vec3(0.92, 0.97, 0.99);
          diffuseColor.rgb = mix(waterCol, foamColor, totalFoam);
          // Beer-Lambert clarity without edge alpha cutout: physical 3D banks seal the shoreline cleanly
-         riverDepthAlpha = clamp(mix(0.64, 0.92, pow(depthT, 0.72)) + totalFoam * 0.34, 0.58, 0.96);`
+         riverDepthAlpha = clamp(mix(0.64, 0.92, pow(max(depthT, 0.0001), 0.72)) + totalFoam * 0.34, 0.58, 0.96);`
              : clearBasin
                ? `
          vec3 waterCol = mix(uWaterDeep, uWaterShallow, smoothstep(0.32, 0.96, edgeNorm) * 0.42);
@@ -808,21 +808,27 @@ export function applyRealisticWaterShader(
            vec3 rippleViewN = normalize((viewMatrix * vec4(rippleWorldN, 0.0)).xyz);
            normal = ${modeCode === 0 || clearBasin ? 'rippleViewN' : 'normalize(mix(normal, rippleViewN, 0.65))'};
 
-           vec3 viewDirW = normalize(vViewPosition);
+           float viewLenW = length(vViewPosition);
+           vec3 viewDirW = viewLenW > 1e-5 ? vViewPosition / viewLenW : vec3(0.0, 0.0, 1.0);
            float ndv = clamp(dot(normal, viewDirW), 0.0, 1.0);
-           float fresnel = pow(1.0 - ndv, ${modeCode === 0 ? '3.2' : clearBasin ? '3.8' : '3.4'});
+           float fresnel = pow(max(1.0 - ndv, 0.0001), ${modeCode === 0 ? '3.2' : clearBasin ? '3.8' : '3.4'});
            ${
              modeCode === 0
                ? `
-           vec3 worldViewDir = normalize(cameraPosition - vWaterWorldPos);
+           vec3 toWorldCam = cameraPosition - vWaterWorldPos;
+           float worldCamLen = length(toWorldCam);
+           vec3 worldViewDir = worldCamLen > 1e-5 ? toWorldCam / worldCamLen : vec3(0.0, 1.0, 0.0);
            float worldNdv = clamp(dot(rippleWorldN, worldViewDir), 0.0, 1.0);
-           float worldFresnel = mix(0.04, 0.92, pow(1.0 - worldNdv, 3.6));
+           float worldFresnel = mix(0.04, 0.92, pow(max(1.0 - worldNdv, 0.0001), 3.6));
            vec3 skyReflect = mix(uSkyColor * 0.85, vec3(0.62, 0.78, 0.88), 0.28);
            diffuseColor.rgb = mix(diffuseColor.rgb, skyReflect, worldFresnel * 0.66 * (1.0 - totalFoam * 0.72));
-           vec3 sunDirN = normalize(uSunDir);
-           vec3 halfSun = normalize(sunDirN + worldViewDir);
-           float specMain = pow(max(dot(rippleWorldN, halfSun), 0.0), 110.0);
-           float specGlint = pow(max(dot(rippleWorldN, halfSun), 0.0), 28.0) * 0.16;
+           float sunDirLen = length(uSunDir);
+           vec3 sunDirN = sunDirLen > 1e-5 ? uSunDir / sunDirLen : vec3(0.0, 1.0, 0.0);
+           vec3 halfSum = sunDirN + worldViewDir;
+           float halfLen = length(halfSum);
+           vec3 halfSun = halfLen > 1e-5 ? halfSum / halfLen : vec3(0.0, 1.0, 0.0);
+           float specMain = pow(max(dot(rippleWorldN, halfSun), 0.0001), 110.0);
+           float specGlint = pow(max(dot(rippleWorldN, halfSun), 0.0001), 28.0) * 0.16;
            diffuseColor.rgb += uSunColor * (specMain * 1.15 + specGlint) * max(0.15, sunDirN.y + 0.25) * (1.0 - totalFoam * 0.6);
            diffuseColor.a = clamp(max(riverDepthAlpha, worldFresnel * 0.80), 0.58, 0.96);`
                : clearBasin
@@ -833,13 +839,13 @@ export function applyRealisticWaterShader(
            float bMeniscus = smoothstep(0.0, 0.04, bOuter) * smoothstep(1.0, 0.96, bOuter);
            vec3 skyReflect = mix(vec3(0.46, 0.66, 0.78), uSkyColor, 0.45);
            diffuseColor.rgb = mix(diffuseColor.rgb, skyReflect, fresnel * 0.26);
-           float sunSparkle = pow(clamp(max(0.0, vWaveCrest * 36.0) + max(0.0, abs(gx) + abs(gz)) * 6.5, 0.0, 1.0), 4.0);
+           float sunSparkle = pow(clamp(max(0.0, vWaveCrest * 36.0) + max(0.0, abs(gx) + abs(gz)) * 6.5, 0.0001, 1.0), 4.0);
            diffuseColor.rgb += uSunColor * 0.20 * sunSparkle;
            diffuseColor.a = clamp(mix(0.42, 0.88, fresnel) * mix(0.55, 1.0, bMeniscus) + interactiveFoam * 0.42, 0.28, 0.92);`
                  : `
            vec3 skyReflect = mix(vec3(0.42, 0.60, 0.70), uSkyColor, 0.50);
            diffuseColor.rgb = mix(diffuseColor.rgb, skyReflect, fresnel * 0.36);
-           float sunSparkle = pow(clamp(max(0.0, vWaveCrest * 18.0) + max(0.0, abs(gx) + abs(gz)) * 3.2, 0.0, 1.0), 3.2);
+           float sunSparkle = pow(clamp(max(0.0, vWaveCrest * 18.0) + max(0.0, abs(gx) + abs(gz)) * 3.2, 0.0001, 1.0), 3.2);
            diffuseColor.rgb += uSunColor * 0.12 * sunSparkle;`
            }
 

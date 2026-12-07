@@ -107,7 +107,7 @@ export function applyVolumetricHazeShader(mat: THREE.MeshStandardMaterial): void
         float heightAtten = exp(-max(0.0, avgH + 1.5) * uHeightFalloff);
         float opticalDepth = max(0.0, fragDist - 18.0) * uHazeDensity * (0.34 + 0.66 * heightAtten);
         float hazeFactor = clamp(1.0 - exp(-opticalDepth), 0.0, uMaxHaze);
-        float sunScatter = pow(max(dot(rayDir, normalize(uSunDir)), 0.0), 5.0);
+        float sunScatter = pow(max(dot(rayDir, normalize(uSunDir)), 0.0001), 5.0);
         vec3 aerialTint = mix(uHazeColor, mix(uHazeColor, uSunColor, 0.42), sunScatter * 0.65);
         gl_FragColor.rgb = mix(gl_FragColor.rgb, aerialTint, hazeFactor);
       }`,
@@ -354,7 +354,7 @@ export function applyTerrainMultiLayerShader(
           float heightAtten = exp(-max(0.0, avgH + 1.5) * uHeightFalloff);
           float opticalDepth = max(0.0, fragDist - 18.0) * uHazeDensity * (0.34 + 0.66 * heightAtten);
           float hazeFactor = clamp(1.0 - exp(-opticalDepth), 0.0, uMaxHaze);
-          float sunScatter = pow(max(dot(rayDir, normalize(uSunDir)), 0.0), 5.0);
+          float sunScatter = pow(max(dot(rayDir, normalize(uSunDir)), 0.0001), 5.0);
           vec3 aerialTint = mix(uHazeColor, mix(uHazeColor, uSunColor, 0.42), sunScatter * 0.65);
           gl_FragColor.rgb = mix(gl_FragColor.rgb, aerialTint, hazeFactor);
         }`,
@@ -539,6 +539,41 @@ export function createMountainClouds(): MountainCloudController {
     return tex;
   });
 
+  const spindriftTex = getCachedTexture('mountain-spindrift-tex', () => {
+    const cCanvas = document.createElement('canvas');
+    cCanvas.width = 256;
+    cCanvas.height = 128;
+    const ctx = cCanvas.getContext('2d')!;
+    ctx.clearRect(0, 0, 256, 128);
+    // Multi-lobed wispy jet-stream spindrift streamer tapering eastward
+    const puffs: Array<[number, number, number, number, number]> = [
+      [48, 66, 36, 18, 0.72],
+      [78, 60, 48, 22, 0.58],
+      [112, 54, 58, 24, 0.44],
+      [150, 48, 64, 22, 0.30],
+      [192, 43, 56, 18, 0.18],
+      [96, 72, 44, 15, 0.36],
+      [142, 66, 52, 16, 0.22],
+    ];
+    for (const [px, py, rx, ry, alpha] of puffs) {
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.scale(rx / 50, ry / 50);
+      const g = ctx.createRadialGradient(0, 0, 4, 0, 0, 50);
+      g.addColorStop(0, `rgba(246, 250, 255, ${alpha})`);
+      g.addColorStop(0.5, `rgba(232, 242, 255, ${(alpha * 0.45).toFixed(2)})`);
+      g.addColorStop(1, 'rgba(220, 234, 252, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(0, 0, 52, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    const tex = new THREE.CanvasTexture(cCanvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  });
+
   const cloudMat = new THREE.MeshBasicMaterial({
     map: mistTex,
     color: 0xffffff,
@@ -552,10 +587,10 @@ export function createMountainClouds(): MountainCloudController {
   mistMat.opacity = 0.24;
 
   const spindriftMat = new THREE.MeshBasicMaterial({
-    map: mistTex,
-    color: 0xf4f8ff,
+    map: spindriftTex,
+    color: 0xf7fbff,
     transparent: true,
-    opacity: 0.36,
+    opacity: 0.48,
     depthWrite: false,
     side: THREE.DoubleSide,
   });
@@ -609,8 +644,8 @@ export function createMountainClouds(): MountainCloudController {
     });
   }
 
-  // Subtle summit snow spindrift plumes & right-saddle volumetric mist drifting between Nuptse & Everest
-  const spindriftGeo = new THREE.PlaneGeometry(42, 9);
+  // Summit snow spindrift plumes streaming off Everest apex & high ridges + right-saddle volumetric mist
+  const spindriftGeo = new THREE.PlaneGeometry(76, 22);
   const spindriftPlumes: Array<{
     mesh: THREE.Mesh;
     anchorX: number;
@@ -620,8 +655,9 @@ export function createMountainClouds(): MountainCloudController {
     span: number;
   }> = [];
   const summitPlumeAnchors: Array<[number, number, number, number]> = [
-    [EVEREST_MASSIF_ANCHORS.everestApex.x + 12, EVEREST_MASSIF_ANCHORS.everestApex.y - 6, EVEREST_MASSIF_ANCHORS.everestApex.z, 1.55],
-    [EVEREST_MASSIF_ANCHORS.lhotseShoulder.x + 6, EVEREST_MASSIF_ANCHORS.lhotseShoulder.y - 6, EVEREST_MASSIF_ANCHORS.lhotseShoulder.z, 1.4],
+    [EVEREST_MASSIF_ANCHORS.everestApex.x + 28, EVEREST_MASSIF_ANCHORS.everestApex.y - 4, EVEREST_MASSIF_ANCHORS.everestApex.z - 8, 1.85],
+    [EVEREST_MASSIF_ANCHORS.everestApex.x + 56, EVEREST_MASSIF_ANCHORS.everestApex.y - 16, EVEREST_MASSIF_ANCHORS.everestApex.z - 14, 1.55],
+    [EVEREST_MASSIF_ANCHORS.lhotseShoulder.x + 22, EVEREST_MASSIF_ANCHORS.lhotseShoulder.y - 5, EVEREST_MASSIF_ANCHORS.lhotseShoulder.z - 6, 1.45],
     [-820, 342, -1240, 1.8], // Machapuchare twin spire
     [-560, 338, -1480, 1.8], // Ama Dablam spire
     [860, 340, -1270, 1.8],  // Makalu massif
@@ -629,9 +665,9 @@ export function createMountainClouds(): MountainCloudController {
   summitPlumeAnchors.forEach(([ax, ay, az, sc], idx) => {
     const plume = new THREE.Mesh(spindriftGeo, spindriftMat);
     plume.position.set(ax, ay, az);
-    plume.scale.set(sc, sc * 0.82, 1);
+    plume.scale.set(sc, sc * 0.75, 1);
     plume.rotation.y = 0.14 + idx * 0.04;
-    plume.rotation.z = -0.04;
+    plume.rotation.z = -0.34 + (idx % 2) * 0.06;
     group.add(plume);
     spindriftPlumes.push({
       mesh: plume,
@@ -639,7 +675,7 @@ export function createMountainClouds(): MountainCloudController {
       anchorY: ay,
       anchorZ: az,
       phase: idx * 1.37,
-      span: 10 * sc,
+      span: 14 * sc,
     });
   });
 
@@ -702,10 +738,11 @@ export function createMountainClouds(): MountainCloudController {
       const isFoggy = weather === 'foggy';
       const isMist = weather === 'mist';
       const isSnow = weather === 'snow';
-      cloudMat.opacity = isFoggy ? 0.62 : isMist ? 0.50 : isSnow ? 0.44 : 0.30;
-      mistMat.opacity = isFoggy ? 0.54 : isMist ? 0.42 : isSnow ? 0.34 : 0.20;
-      spindriftMat.opacity = isSnow ? 0.68 : isFoggy ? 0.46 : 0.32;
-      saddleBillowMat.opacity = isFoggy ? 0.68 : isMist ? 0.58 : isSnow ? 0.50 : 0.42;
+      const dayLightScale = Math.min(1.0, Math.max(0.24, WORLD_HAZE_UNIFORMS.uSunColor.value.r * 0.5 + WORLD_HAZE_UNIFORMS.uSunColor.value.b * 0.5 + 0.18));
+      cloudMat.opacity = (isFoggy ? 0.62 : isMist ? 0.50 : isSnow ? 0.44 : 0.30) * dayLightScale;
+      mistMat.opacity = (isFoggy ? 0.54 : isMist ? 0.42 : isSnow ? 0.34 : 0.20) * dayLightScale;
+      spindriftMat.opacity = (isSnow ? 0.62 : isFoggy ? 0.40 : 0.26) * dayLightScale;
+      saddleBillowMat.opacity = (isFoggy ? 0.64 : isMist ? 0.54 : isSnow ? 0.46 : 0.38) * dayLightScale;
 
       if (alpenglowColor) {
         baseTint.setHex(0xffffff).lerp(alpenglowColor, 0.42);
@@ -714,10 +751,11 @@ export function createMountainClouds(): MountainCloudController {
         spindriftMat.color.setHex(0xf6f9ff).lerp(alpenglowColor, 0.35);
         saddleBillowMat.color.setHex(0xf6f9ff).lerp(alpenglowColor, 0.28);
       } else {
-        cloudMat.color.setHex(0xffffff);
-        mistMat.color.setHex(0xffffff);
-        spindriftMat.color.setHex(0xf4f8ff);
-        saddleBillowMat.color.setHex(0xf4f8ff);
+        baseTint.setHex(0xf4f8ff).lerp(WORLD_HAZE_UNIFORMS.uHazeColor.value, 0.35);
+        cloudMat.color.copy(baseTint);
+        mistMat.color.copy(baseTint);
+        spindriftMat.color.copy(baseTint);
+        saddleBillowMat.color.copy(baseTint);
       }
 
       for (const b of banks) {
@@ -1412,6 +1450,7 @@ export function createInstancedGrassField(terrainMesh?: THREE.Mesh): AnimatedGra
     const riverCenterX = getRiverCenterX(pz);
     const distRiver = Math.abs(px - riverCenterX);
     if (distRiver < 8.1) return { excluded: true, roadD: 99, distRiver };
+    if (pz >= -180 && pz <= -154 && distRiver < 13.8) return { excluded: true, roadD: 99, distRiver };
     if (Math.hypot(px - GLACIAL_LAKE.x, pz - GLACIAL_LAKE.z) < GLACIAL_LAKE.basinRadius + 1.1) {
       return { excluded: true, roadD: 99, distRiver };
     }

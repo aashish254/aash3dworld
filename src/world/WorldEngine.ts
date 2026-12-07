@@ -142,6 +142,7 @@ import {
   HandTrishulCollisionBoundsReport,
   PhysicsWorldStats,
   StaticPhysicsWorld,
+  ensureAoMapUv1,
   reconcileHandAndTrishulCollisionBounds,
   sanitizeSceneGeometry,
 } from './physicsBvh';
@@ -969,9 +970,9 @@ export class WorldEngine {
         void main() {
           vec3 dir = normalize(vWorldPos);
           float h = dir.y;
-          float t = pow(max(h, 0.0), 0.58);
+          float t = pow(max(h, 0.0001), 0.58);
           vec3 sky = mix(horizonColor, topColor, t);
-          float sunDot = max(dot(dir, normalize(sunDir)), 0.0);
+          float sunDot = max(dot(dir, normalize(sunDir)), 0.0001);
           float halo = pow(sunDot, 12.0) * 0.22 + pow(sunDot, 160.0) * 0.55;
           sky += sunColor * halo;
           // High-altitude atmospheric cirrus wisps
@@ -2275,7 +2276,7 @@ export class WorldEngine {
           float yScale = mix(1.0, 0.92, uStreak);
           float d = length(vec2(p.x * xScale, p.y * yScale)) * 2.0;
 
-          float radial = smoothstep(1.0, 0.1, d);
+          float radial = max(smoothstep(1.0, 0.1, d), 0.0001);
           float shape = mix(pow(radial, 1.25), pow(radial, 0.95), uStreak);
           float core = smoothstep(0.42, 0.0, d) * uGlow;
           vec3 color = uColor + vec3(core * 0.35);
@@ -3377,6 +3378,7 @@ export class WorldEngine {
       excludeSnapCategories,
       reportedTargets,
     });
+    report.addedUv1Count += ensureAoMapUv1(this.scene);
     this.lastHandTrishulBounds = reconcileHandAndTrishulCollisionBounds(this.scene, report);
     this.lastSanitizeReport = report;
     this.physicsWorld.setSanitizedBarriers(report.sanitizedBarrierBoxes);
@@ -3545,6 +3547,7 @@ export class WorldEngine {
         excludeRoots: this.collectPhysicsExcludeRoots(),
         excludeSnapCategories: true,
       });
+      ensureAoMapUv1(lanternsRoot);
       if (standingRoots.length > 0) {
         this.snappedAssetsCount += standingRoots.length;
         this.writeDataset('snappedAssets', String(this.snappedAssetsCount));

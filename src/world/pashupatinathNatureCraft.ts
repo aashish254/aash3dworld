@@ -1188,7 +1188,7 @@ export function buildDetailedChautaraTree(
       (twigAnchor.z + stemEnd.z) * 0.5 + swayZ * 0.35,
     );
 
-    const pedicel = new THREE.TubeGeometry(
+    const pedicelRaw = new THREE.TubeGeometry(
       new THREE.CatmullRomCurve3([
         new THREE.Vector3(twigAnchor.x, twigAnchor.y + 0.006, twigAnchor.z),
         stemMid,
@@ -1198,11 +1198,15 @@ export function buildDetailedChautaraTree(
       0.0055,
       5,
       false,
-    ).toNonIndexed();
+    );
+    const pedicel = pedicelRaw.index ? pedicelRaw.toNonIndexed() : pedicelRaw;
+    if (pedicel !== pedicelRaw) pedicelRaw.dispose();
     stemParts.push(pedicel);
 
     // 5-lobed botanical calyx cap clutching the top of every hanging fruit
-    const calyx = new THREE.CylinderGeometry(0.008, effR * 0.48, 0.014, 5).toNonIndexed();
+    const calyxRaw = new THREE.CylinderGeometry(0.008, effR * 0.48, 0.014, 5);
+    const calyx = calyxRaw.index ? calyxRaw.toNonIndexed() : calyxRaw;
+    if (calyx !== calyxRaw) calyxRaw.dispose();
     calyx.translate(stemEnd.x, stemEnd.y, stemEnd.z);
     stemParts.push(calyx);
 
@@ -1674,7 +1678,13 @@ function getNestGeometryBundle(): NestGeometryBundle {
     new THREE.Vector2(0.108, 0.052),
     new THREE.Vector2(0.0, 0.040),
   ];
-  const basePad = new THREE.LatheGeometry(basePadPts, 22).toNonIndexed();
+  const toNI = (g: THREE.BufferGeometry): THREE.BufferGeometry => {
+    if (!g.index) return g;
+    const ni = g.toNonIndexed();
+    g.dispose();
+    return ni;
+  };
+  const basePad = toNI(new THREE.LatheGeometry(basePadPts, 22));
   const bp = basePad.getAttribute('position');
   for (let i = 0; i < bp.count; i++) {
     const x = bp.getX(i);
@@ -1689,7 +1699,7 @@ function getNestGeometryBundle(): NestGeometryBundle {
 
   for (let m = 0; m < 16; m++) {
     const ma = (m / 16) * Math.PI * 2 + 0.2;
-    const tuft = new THREE.IcosahedronGeometry(0.022 + hash2(m, 3, 71) * 0.014, 1).toNonIndexed();
+    const tuft = toNI(new THREE.IcosahedronGeometry(0.022 + hash2(m, 3, 71) * 0.014, 1));
     tuft.scale(1.25, 0.62, 1.05);
     tuft.rotateY(ma);
     tuft.translate(Math.cos(ma) * 0.148, 0.058 + hash2(m, 9, 81) * 0.015, Math.sin(ma) * 0.148);
@@ -1716,7 +1726,7 @@ function getNestGeometryBundle(): NestGeometryBundle {
         new THREE.Vector3(Math.cos(a0 + span * 0.72) * (rMid - 0.008), y1 + 0.006, Math.sin(a0 + span * 0.72) * (rMid - 0.008)),
         new THREE.Vector3(Math.cos(a0 + span) * (r1 + 0.018), y1 - 0.006, Math.sin(a0 + span) * (r1 + 0.018)),
       ]);
-      const twig = new THREE.TubeGeometry(curve, 10, thick * (0.82 + hash2(i, seedOffset, 113) * 0.4), 5, false).toNonIndexed();
+      const twig = toNI(new THREE.TubeGeometry(curve, 10, thick * (0.82 + hash2(i, seedOffset, 113) * 0.4), 5, false));
       parts.push(twig);
     }
     const merged = mergeGeometries(parts, false)!;
@@ -1733,7 +1743,7 @@ function getNestGeometryBundle(): NestGeometryBundle {
   for (let f = 0; f < 18; f++) {
     const fa = (f / 18) * Math.PI * 2 + 0.15;
     const fr = 0.045 + hash2(f, 5, 199) * 0.055;
-    const plume = new THREE.SphereGeometry(0.018, 6, 5).toNonIndexed();
+    const plume = toNI(new THREE.SphereGeometry(0.018, 6, 5));
     plume.scale(1.5, 0.35, 0.85);
     plume.rotateY(fa + 0.7);
     plume.rotateX(0.18);
@@ -1792,7 +1802,7 @@ function getNestGeometryBundle(): NestGeometryBundle {
   );
 
   // Organic gnarled Y-fork bark cradle for tree-branch-mounted nests
-  const forkLimbA = createCurvedTaperedBranchGeometry(
+  const forkLimbA = toNI(createCurvedTaperedBranchGeometry(
     [
       new THREE.Vector3(-0.24, -0.07, -0.06),
       new THREE.Vector3(-0.08, -0.02, -0.01),
@@ -1804,8 +1814,8 @@ function getNestGeometryBundle(): NestGeometryBundle {
     10,
     7,
     true,
-  ).toNonIndexed();
-  const forkLimbB = createCurvedTaperedBranchGeometry(
+  ));
+  const forkLimbB = toNI(createCurvedTaperedBranchGeometry(
     [
       new THREE.Vector3(-0.04, -0.02, -0.01),
       new THREE.Vector3(0.08, 0.012, -0.09),
@@ -1816,7 +1826,7 @@ function getNestGeometryBundle(): NestGeometryBundle {
     8,
     6,
     true,
-  ).toNonIndexed();
+  ));
   const branchForkGeo = mergeGeometries([forkLimbA, forkLimbB], false)!;
   forkLimbA.dispose();
   forkLimbB.dispose();
@@ -1824,7 +1834,7 @@ function getNestGeometryBundle(): NestGeometryBundle {
   const wrapParts: THREE.BufferGeometry[] = [];
   for (let m = 0; m < 10; m++) {
     const ma = (m / 10) * Math.PI * 2;
-    const cl = new THREE.IcosahedronGeometry(0.030 + hash2(m, 4, 88) * 0.015, 1).toNonIndexed();
+    const cl = toNI(new THREE.IcosahedronGeometry(0.030 + hash2(m, 4, 88) * 0.015, 1));
     cl.scale(1.3, 0.75, 1.1);
     cl.translate(Math.cos(ma) * 0.135, 0.014 + (m % 2) * 0.01, Math.sin(ma) * 0.135);
     wrapParts.push(cl);

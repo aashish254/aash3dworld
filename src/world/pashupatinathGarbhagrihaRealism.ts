@@ -882,13 +882,20 @@ export function createCurvedCobraFangGeometry(): THREE.BufferGeometry {
 /**
  * Generates a realistic Y-forked serpent tongue geometry (single merged mesh).
  */
+const safeToNonIndexed = (g: THREE.BufferGeometry, disposeSource = false): THREE.BufferGeometry => {
+  if (!g.index) return g;
+  const ni = g.toNonIndexed();
+  if (disposeSource) g.dispose();
+  return ni;
+};
+
 export function createForkedCobraTongueGeometry(): THREE.BufferGeometry {
   const stemCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(0, 0, 0),
     new THREE.Vector3(0, -0.006, 0.032),
     new THREE.Vector3(0, -0.015, 0.056),
   ]);
-  const stem = new THREE.TubeGeometry(stemCurve, 10, 0.0034, 7, false).toNonIndexed();
+  const stem = safeToNonIndexed(new THREE.TubeGeometry(stemCurve, 10, 0.0034, 7, false), true);
 
   const forkParts: THREE.BufferGeometry[] = [stem];
   for (const sx of [-1, 1]) {
@@ -897,7 +904,7 @@ export function createForkedCobraTongueGeometry(): THREE.BufferGeometry {
       new THREE.Vector3(sx * 0.008, -0.020, 0.072),
       new THREE.Vector3(sx * 0.017, -0.026, 0.086),
     ]);
-    const tine = new THREE.TubeGeometry(tineCurve, 8, 0.0019, 6, false).toNonIndexed();
+    const tine = safeToNonIndexed(new THREE.TubeGeometry(tineCurve, 8, 0.0019, 6, false), true);
     forkParts.push(tine);
   }
   const merged = mergeGeometries(forkParts, false)!;
@@ -911,19 +918,22 @@ export function createForkedCobraTongueGeometry(): THREE.BufferGeometry {
  */
 export function createRealisticCobraDiademGeometry(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
-  const band = weldLatheSeamNormals(
-    new THREE.LatheGeometry(
-      [
-        new THREE.Vector2(0.036, 0.0),
-        new THREE.Vector2(0.044, 0.008),
-        new THREE.Vector2(0.041, 0.022),
-        new THREE.Vector2(0.032, 0.026),
-        new THREE.Vector2(0.0, 0.024),
-      ],
+  const band = safeToNonIndexed(
+    weldLatheSeamNormals(
+      new THREE.LatheGeometry(
+        [
+          new THREE.Vector2(0.036, 0.0),
+          new THREE.Vector2(0.044, 0.008),
+          new THREE.Vector2(0.041, 0.022),
+          new THREE.Vector2(0.032, 0.026),
+          new THREE.Vector2(0.0, 0.024),
+        ],
+        18,
+      ),
       18,
     ),
-    18,
-  ).toNonIndexed();
+    true,
+  );
   parts.push(band);
 
   // 5 scalloped lotus-leaf crestlets around the front/sides of the diadem
@@ -932,14 +942,17 @@ export function createRealisticCobraDiademGeometry(): THREE.BufferGeometry {
   petalShape.quadraticCurveTo(-0.015, 0.022, 0, 0.038);
   petalShape.quadraticCurveTo(0.015, 0.022, 0.012, 0);
   petalShape.closePath();
-  const basePetal = new THREE.ExtrudeGeometry(petalShape, {
-    depth: 0.006,
-    bevelEnabled: true,
-    bevelThickness: 0.002,
-    bevelSize: 0.002,
-    bevelSegments: 1,
-    curveSegments: 6,
-  }).toNonIndexed();
+  const basePetal = safeToNonIndexed(
+    new THREE.ExtrudeGeometry(petalShape, {
+      depth: 0.006,
+      bevelEnabled: true,
+      bevelThickness: 0.002,
+      bevelSize: 0.002,
+      bevelSegments: 1,
+      curveSegments: 6,
+    }),
+    true,
+  );
 
   for (let i = 0; i < 5; i++) {
     const a = ((i - 2) / 2) * 0.72;
@@ -977,7 +990,7 @@ export function createCobraCephalicPlatesGeometry(): THREE.BufferGeometry {
       bevelSegments: 2,
     });
     g.rotateX(-Math.PI * 0.5);
-    return g.toNonIndexed();
+    return safeToNonIndexed(g, true);
   };
 
   // Large hexagonal central Frontal shield
@@ -1043,7 +1056,7 @@ export function createCobraCephalicPlatesGeometry(): THREE.BufferGeometry {
   }
 
   // Squared Rostral nose-tip shield
-  const rostral = new THREE.SphereGeometry(0.024, 14, 10).toNonIndexed();
+  const rostral = safeToNonIndexed(new THREE.SphereGeometry(0.024, 14, 10), true);
   rostral.scale(1.18, 0.68, 0.85);
   rostral.translate(0, 0.004, 0.128);
   parts.push(rostral);
@@ -1060,7 +1073,7 @@ export function createCobraCephalicPlatesGeometry(): THREE.BufferGeometry {
  */
 export function createCobraUpperLabialScalesGeometry(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
-  const labialBase = new THREE.SphereGeometry(0.013, 10, 8).toNonIndexed();
+  const labialBase = safeToNonIndexed(new THREE.SphereGeometry(0.013, 10, 8), true);
   labialBase.scale(0.68, 0.72, 1.35);
 
   for (const sx of [-1, 1]) {
@@ -1078,14 +1091,14 @@ export function createCobraUpperLabialScalesGeometry(): THREE.BufferGeometry {
     }
 
     // Raised narial rim ring framing the paired nostril pit
-    const nostrilRim = new THREE.TorusGeometry(0.0085, 0.0026, 7, 14).toNonIndexed();
+    const nostrilRim = safeToNonIndexed(new THREE.TorusGeometry(0.0085, 0.0026, 7, 14), true);
     nostrilRim.rotateY(sx * 0.62);
     nostrilRim.rotateX(0.14);
     nostrilRim.translate(sx * 0.025, 0.011, 0.116);
     parts.push(nostrilRim);
 
     // Sculpted orbital eyelid rim around the recessed eye globe
-    const eyeBezel = new THREE.TorusGeometry(0.0155, 0.0034, 7, 16).toNonIndexed();
+    const eyeBezel = safeToNonIndexed(new THREE.TorusGeometry(0.0155, 0.0034, 7, 16), true);
     eyeBezel.rotateY(sx * 0.64);
     eyeBezel.rotateX(-0.08);
     eyeBezel.translate(sx * 0.045, 0.008, 0.056);
@@ -1140,7 +1153,7 @@ export function createCobraHoodSpectacleGeometry(): THREE.BufferGeometry {
     const v = 0.47 + 0.10 * Math.pow(Math.abs(s) / 0.44, 1.6);
     yokePts.push(sampleDorsalHood(s, v));
   }
-  parts.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(yokePts), 22, 0.0052, 7, false).toNonIndexed());
+  parts.push(safeToNonIndexed(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(yokePts), 22, 0.0052, 7, false), true));
 
   // Paired left & right spectacle ocelli rings
   for (const sx of [-1, 1]) {
@@ -1152,7 +1165,7 @@ export function createCobraHoodSpectacleGeometry(): THREE.BufferGeometry {
       const v = 0.62 + Math.sin(a) * 0.075;
       ringPts.push(sampleDorsalHood(s, v));
     }
-    parts.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ringPts, true), 20, 0.0050, 7, true).toNonIndexed());
+    parts.push(safeToNonIndexed(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ringPts, true), 20, 0.0050, 7, true), true));
   }
 
   const merged = mergeGeometries(parts, false)!;
@@ -1183,12 +1196,12 @@ export function createSculptedSerpentBifurcationHubGeometry(
     new THREE.Vector2(shoulderR * 0.42, height * 0.56),
     new THREE.Vector2(0.001, height * 0.60),
   ];
-  const core = weldLatheSeamNormals(new THREE.LatheGeometry(lathePts, 28), 28).toNonIndexed();
+  const core = safeToNonIndexed(weldLatheSeamNormals(new THREE.LatheGeometry(lathePts, 28), 28), true);
   parts.push(core);
 
   // Scalloped chased lotus-petal girdle wrapping the shoulder collar
   const petalCount = 10;
-  const petalGeo = new THREE.SphereGeometry(shoulderR * 0.26, 10, 8).toNonIndexed();
+  const petalGeo = safeToNonIndexed(new THREE.SphereGeometry(shoulderR * 0.26, 10, 8), true);
   petalGeo.scale(0.92, 1.38, 0.46);
   for (let i = 0; i < petalCount; i++) {
     const a = (i / petalCount) * Math.PI * 2;
@@ -1202,7 +1215,7 @@ export function createSculptedSerpentBifurcationHubGeometry(
 
   // Beaded collar ring right beneath the lotus petals
   const beadCount = 16;
-  const beadGeo = new THREE.SphereGeometry(shoulderR * 0.115, 7, 6).toNonIndexed();
+  const beadGeo = safeToNonIndexed(new THREE.SphereGeometry(shoulderR * 0.115, 7, 6), true);
   for (let i = 0; i < beadCount; i++) {
     const a = (i / beadCount) * Math.PI * 2;
     const bead = beadGeo.clone();
@@ -1632,8 +1645,7 @@ export function createContinuousCobraNeckAndHood(
     rg.setAttribute('position', new THREE.Float32BufferAttribute(rPos, 3));
     rg.setAttribute('uv', new THREE.Float32BufferAttribute(rUv, 2));
     rg.setIndex(rIdx);
-    rimParts.push(rg.toNonIndexed());
-    rg.dispose();
+    rimParts.push(safeToNonIndexed(rg, true));
   }
   const rimGeo = mergeGeometries(rimParts, false)!;
   rimParts.forEach((p) => p.dispose());
@@ -1677,7 +1689,7 @@ export function createContinuousCobraNeckAndHood(
     yokePts.push(sampleDorsalPoint(s, hv));
   }
   const yokeGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(yokePts), 22, 0.0048 * scale, 7, false);
-  specParts.push(yokeGeo.toNonIndexed());
+  specParts.push(yokeGeo.index ? yokeGeo.toNonIndexed() : yokeGeo.clone());
   yokeGeo.dispose();
 
   for (const sx of [-1, 1]) {
@@ -1689,7 +1701,7 @@ export function createContinuousCobraNeckAndHood(
       ringPts.push(sampleDorsalPoint(s, hv));
     }
     const ringGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ringPts, true), 20, 0.0046 * scale, 7, true);
-    specParts.push(ringGeo.toNonIndexed());
+    specParts.push(ringGeo.index ? ringGeo.toNonIndexed() : ringGeo.clone());
     ringGeo.dispose();
   }
   const spectacleGeo = mergeGeometries(specParts, false)!;
@@ -1938,7 +1950,8 @@ export function createAnimatedMilkPoolMaterial(): {
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.84, 0.65, 0.48), _rimFactor * 0.46);
 
         // Frothy aeration foam halo around central stream impact
-        float _foamRing = exp(-pow((_dist - 0.024) / 0.022, 2.0));
+        float _foamD = (_dist - 0.024) / 0.022;
+        float _foamRing = exp(-(_foamD * _foamD));
         float _foamNoise = sin(_ang * 14.0 + uTime * 3.2) * cos(_dist * 165.0 - uTime * 6.0);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.996, 0.985), clamp(_foamRing * (0.48 + 0.38 * _foamNoise), 0.0, 0.80));
         `,
@@ -2241,7 +2254,7 @@ export function createMultiPetalMarigoldGeometry(
     pGeo.setAttribute('color', new THREE.Float32BufferAttribute(pCol, 3));
     pGeo.setAttribute('uv', new THREE.Float32BufferAttribute(pUv, 2));
     pGeo.setIndex(pIdx);
-    const nonIdx = pGeo.toNonIndexed();
+    const nonIdx = pGeo.index ? pGeo.toNonIndexed() : pGeo.clone();
     pGeo.dispose();
     parts.push(nonIdx);
   }
@@ -2321,7 +2334,7 @@ export function createRealisticJasmineBlossomGeometry(radius = 0.032): THREE.Buf
       pGeo.setAttribute('color', new THREE.Float32BufferAttribute(pCol, 3));
       pGeo.setAttribute('uv', new THREE.Float32BufferAttribute(pUv, 2));
       pGeo.setIndex(pIdx);
-      const nonIdx = pGeo.toNonIndexed();
+      const nonIdx = pGeo.index ? pGeo.toNonIndexed() : pGeo.clone();
       pGeo.dispose();
       parts.push(nonIdx);
     }

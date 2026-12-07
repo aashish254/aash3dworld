@@ -1155,13 +1155,10 @@ export function buildDetailedVasukiNathPagoda(
     new THREE.Vector2(0.032, 0.025),
     new THREE.Vector2(0.0, 0.045),
   ];
-  const bellShell = weldLatheSeamNormals(new THREE.LatheGeometry(bellProfile, 16), 16).toNonIndexed();
-  const stemNI = new THREE.CylinderGeometry(0.005, 0.005, 0.07, 6)
-    .translate(0, 0.12, 0)
-    .toNonIndexed();
-  const clapperNI = new THREE.CylinderGeometry(0.004, 0.004, 0.16, 6)
-    .translate(0, -0.07, 0)
-    .toNonIndexed();
+  const toNI = (g: THREE.BufferGeometry): THREE.BufferGeometry => (g.index ? g.toNonIndexed() : g);
+  const bellShell = toNI(weldLatheSeamNormals(new THREE.LatheGeometry(bellProfile, 16), 16));
+  const stemNI = toNI(new THREE.CylinderGeometry(0.005, 0.005, 0.07, 6).translate(0, 0.12, 0));
+  const clapperNI = toNI(new THREE.CylinderGeometry(0.004, 0.004, 0.16, 6).translate(0, -0.07, 0));
 
   const pipalShape = new THREE.Shape();
   pipalShape.moveTo(0, 0);
@@ -1169,13 +1166,12 @@ export function buildDetailedVasukiNathPagoda(
   pipalShape.lineTo(0, -0.112);
   pipalShape.lineTo(-0.014, -0.078);
   pipalShape.bezierCurveTo(-0.034, -0.045, -0.030, -0.012, 0, 0);
-  const pipalGeo = new THREE.ExtrudeGeometry(pipalShape, {
+  const pipalRaw = new THREE.ExtrudeGeometry(pipalShape, {
     depth: 0.006,
     bevelEnabled: false,
     curveSegments: 6,
-  })
-    .translate(0, -0.145, -0.003)
-    .toNonIndexed();
+  }).translate(0, -0.145, -0.003);
+  const pipalGeo = toNI(pipalRaw);
 
   const kinkiniGeo = mergeGeometries([bellShell, stemNI, clapperNI, pipalGeo], false)!;
   kinkiniGeo.computeVertexNormals();

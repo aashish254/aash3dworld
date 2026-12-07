@@ -761,7 +761,8 @@ export function getFloralBlossomGeos(): FloralBlossomGeoCache {
   for (const hp of headParts) hp.dispose();
 
   // 2. Spiky Crimson Makhamali Globe Amaranth Rosette
-  const makRaw = new THREE.IcosahedronGeometry(0.020, 1).toNonIndexed();
+  const makRawInit = new THREE.IcosahedronGeometry(0.020, 1);
+  const makRaw = makRawInit.index ? makRawInit.toNonIndexed() : makRawInit;
   const makPos = makRaw.getAttribute('position');
   for (let i = 0; i < makPos.count; i++) {
     const x = makPos.getX(i);
@@ -2714,14 +2715,15 @@ function createOrganicBranchGeo(
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geo.setIndex(indices);
-  const nonIdx = geo.toNonIndexed();
+  const nonIdx = geo.index ? geo.toNonIndexed() : geo.clone();
   geo.dispose();
   nonIdx.computeVertexNormals();
   return nonIdx;
 }
 
 function createOrganicFoliageLobeGeo(radius: number, seed: number): THREE.BufferGeometry {
-  const geo = new THREE.IcosahedronGeometry(radius, 2).toNonIndexed();
+  const geoRaw = new THREE.IcosahedronGeometry(radius, 2);
+  const geo = geoRaw.index ? geoRaw.toNonIndexed() : geoRaw;
   const pos = geo.getAttribute('position');
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);

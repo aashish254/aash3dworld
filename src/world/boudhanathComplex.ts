@@ -299,8 +299,36 @@ export function createBoudhanathComplex(textures: ProceduralTextureSet): Landmar
         tread.position.set(0, sy, sz);
         tread.receiveShadow = true;
         tread.castShadow = true;
+        tread.userData.nonCollidable = true;
         stair.add(tread);
       }
+      // Smooth continuous stair ramp collider (100% floorTris with ny >= 0.75 + flat top landing before zInner)
+      const hw = c.stairHalfW;
+      const rise = yHigh - yLow;
+      const topLandingZ = zInner + 0.45;
+      const startZ = Math.max(zOuter + 0.08, topLandingZ + rise * 1.15);
+      const rampPositions = new Float32Array([
+        // Flat top landing into tier terrace (zInner - 0.10 .. topLandingZ)
+        -hw, yHigh, zInner - 0.10,
+        hw, yHigh, zInner - 0.10,
+        hw, yHigh, topLandingZ,
+        -hw, yHigh, topLandingZ,
+        // Sloped ramp (topLandingZ .. startZ) with ny >= 0.754
+        hw, yLow, startZ,
+        -hw, yLow, startZ,
+      ]);
+      const rampGeo = new THREE.BufferGeometry();
+      rampGeo.setAttribute('position', new THREE.BufferAttribute(rampPositions, 3));
+      rampGeo.setIndex([0, 3, 2, 0, 2, 1, 3, 5, 4, 3, 4, 2]);
+      rampGeo.computeVertexNormals();
+      const rampCollider = new THREE.Mesh(
+        rampGeo,
+        new THREE.MeshBasicMaterial({ visible: false }),
+      );
+      rampCollider.visible = false;
+      rampCollider.userData.forceCollidable = true;
+      rampCollider.userData.noMerge = true;
+      stair.add(rampCollider);
       // Cheek walls with sandstone coping flanking stair corridor (outside |perp| > 2.05)
       for (const side of [-1, 1]) {
         const cheek = new THREE.Mesh(

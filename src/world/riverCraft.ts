@@ -10,7 +10,9 @@ import {
   getRiverSteppingStones,
   groundHeightAt,
 } from './worldLogic';
-import { AnimatedWaterController, sampleTerrainMeshHeight } from './mountainAndTerrain';
+import { AnimatedWaterController, WORLD_HAZE_UNIFORMS, sampleTerrainMeshHeight } from './mountainAndTerrain';
+import { applyRealisticWaterShader } from './waterShader';
+import { getCachedTexture } from './meshOptimization';
 
 const _vec3 = new THREE.Vector3();
 const _quat = new THREE.Quaternion();
@@ -396,158 +398,557 @@ export function createDetailedRiverEcosystem(
   const boulderGeoB = createSculptedRiverRockGeometry(4.7, false);
   const rockMat = createWetRiverRockMaterial(textures);
 
-  // 1. Northern Himalayan Cascade Headwaters Cliff Alcove + 3-Tiered Waterfall (z = -172..-152)
+  // 1. Himalayan Glacial Moraine & Slowly Melting Fallen Iceberg Headwaters (z = -176..-153)
   const headX = getRiverCenterX(-166);
   const headGroup = new THREE.Group();
-  const cliffBlocks: Array<[number, number, number, number, number, number, number]> = [
-    [headX, 3.2, -172.0, 9.5, 4.6, 4.2, 0.08],
-    [headX - 8.6, 2.8, -167.2, 4.8, 4.2, 5.4, 0.36],
-    [headX + 8.6, 2.7, -166.8, 4.8, 4.1, 5.4, -0.34],
-    [headX - 5.2, 1.4, -165.4, 3.4, 2.5, 3.2, 0.22],
-    [headX + 5.2, 1.3, -165.1, 3.4, 2.4, 3.2, -0.25],
-    [headX - 2.6, 0.65, -164.0, 2.4, 1.35, 2.2, 0.15],
-    [headX + 2.8, 0.72, -163.8, 2.5, 1.45, 2.2, -0.18],
-    [headX - 7.8, 0.55, -159.5, 2.6, 1.4, 2.8, 0.45],
-    [headX + 7.9, 0.58, -159.0, 2.7, 1.4, 2.9, -0.42],
-  ];
-  for (const [cx, cy, cz, sx, sy, sz, ry] of cliffBlocks) {
-    const cliff = new THREE.Mesh(boulderGeoA, rockMat);
-    cliff.position.set(cx, cy, cz);
-    cliff.scale.set(sx, sy, sz);
-    cliff.rotation.set(0.06, ry, 0.04);
-    cliff.castShadow = true;
-    cliff.receiveShadow = true;
-    headGroup.add(cliff);
-  }
+  headGroup.name = 'glacial-iceberg-headwaters';
 
-  // Waterfall curtain shader (3 scrolling frothy water ribbons pouring into the plunge pool)
-  const cascadeMat = new THREE.MeshStandardMaterial({
-    color: 0xdff5f7,
-    roughness: 0.28,
-    metalness: 0.05,
+  // 1a. Glacial meltwater tarn basin feeding smoothly into the river channel
+  const tarnMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    normalMap: textures.waterNormal ?? undefined,
+    normalScale: new THREE.Vector2(0.32, 0.32),
+    roughness: 0.08,
+    metalness: 0.14,
+    envMapIntensity: 0.24,
     transparent: true,
-    opacity: 0.88,
-    side: THREE.DoubleSide,
+    opacity: 0.94,
+    depthWrite: false,
   });
-  cascadeMat.customProgramCacheKey = () => 'river-headwater-cascade-v1';
-  cascadeMat.onBeforeCompile = (shader) => {
-    shader.uniforms.uCascadeTime = uTime;
-    shader.vertexShader = `
-      varying vec2 vCasUv;
-      ${shader.vertexShader}
-    `.replace(
-      '#include <begin_vertex>',
-      `#include <begin_vertex>
-       vCasUv = uv;`,
-    );
-    shader.fragmentShader = `
-      uniform float uCascadeTime;
-      varying vec2 vCasUv;
-      ${shader.fragmentShader}
-    `.replace(
-      '#include <color_fragment>',
-      `#include <color_fragment>
-       float ct = uCascadeTime * 2.4;
-       float streamA = sin(vCasUv.x * 26.0 + sin(vCasUv.y * 8.0 + ct * 1.4) * 1.3) * 0.5 + 0.5;
-       float streamB = cos(vCasUv.x * 42.0 - vCasUv.y * 14.0 - ct * 2.2) * 0.5 + 0.5;
-       float fallBand = sin(vCasUv.y * 18.0 + ct * 3.1 + streamA * 1.6) * 0.5 + 0.5;
-       float edgeFade = smoothstep(0.0, 0.14, vCasUv.x) * (1.0 - smoothstep(0.86, 1.0, vCasUv.x));
-       float bottomSplash = smoothstep(0.24, 0.0, vCasUv.y);
-       float whiteFoam = clamp(streamA * 0.42 + streamB * 0.34 + fallBand * 0.38 + bottomSplash * 0.65, 0.0, 1.0);
-       vec3 turquoiseBody = vec3(0.16, 0.52, 0.58);
-       vec3 foamCol = vec3(0.92, 0.98, 1.0);
-       diffuseColor.rgb = mix(turquoiseBody, foamCol, smoothstep(0.25, 0.88, whiteFoam));
-       diffuseColor.a = clamp((0.56 + whiteFoam * 0.40) * edgeFade, 0.0, 0.94);`,
-    );
+  applyRealisticWaterShader(tarnMat, uTime, {
+    mode: 'lake',
+    maxRadius: 12.2,
+    flowSpeed: 0.95,
+    deepTint: 0x0b5264,
+    shallowTint: 0x3ea4b4,
+  });
+  const tarnMesh = new THREE.Mesh(new THREE.CircleGeometry(11.6, 36), tarnMat);
+  tarnMesh.rotation.x = -Math.PI / 2;
+  tarnMesh.position.set(headX, RIVER_EXTENT.waterY - 0.002, -166.2);
+  tarnMesh.receiveShadow = true;
+  tarnMesh.userData.nonCollidable = true;
+  headGroup.add(tarnMesh);
+
+  // 1b. Frost-shattered angular moraine granite boulders grounded solidly in the basin & rim
+  const createFracturedMoraineGeo = (seed: number): THREE.BufferGeometry => {
+    const geo = new THREE.IcosahedronGeometry(1.0, 2);
+    const pos = geo.attributes.position;
+    // Deterministic planar rock fracture normals
+    const planes: Array<[number, number, number, number]> = [
+      [Math.sin(seed * 1.7), 0.72, Math.cos(seed * 1.7), 0.68],
+      [-Math.cos(seed * 2.3), 0.42, Math.sin(seed * 2.3), 0.74],
+      [Math.sin(seed * 3.1 + 1.1), -0.35, Math.cos(seed * 3.1 + 1.1), 0.70],
+      [Math.cos(seed * 4.3), 0.18, -Math.sin(seed * 4.3), 0.76],
+    ];
+    for (let i = 0; i < pos.count; i++) {
+      let vx = pos.getX(i);
+      let vy = pos.getY(i);
+      let vz = pos.getZ(i);
+      for (const [px, py, pz, limit] of planes) {
+        const len = Math.hypot(px, py, pz) || 1;
+        const nx = px / len;
+        const ny = py / len;
+        const nz = pz / len;
+        const d = vx * nx + vy * ny + vz * nz;
+        if (d > limit) {
+          const push = (d - limit) * 0.78;
+          vx -= nx * push;
+          vy -= ny * push;
+          vz -= nz * push;
+        }
+      }
+      const crag = 0.88 + 0.14 * Math.sin(vx * 3.9 + seed) * Math.cos(vz * 4.1 - vy * 2.7);
+      vx *= crag * 1.12;
+      vy *= crag * 0.82;
+      vz *= crag * 1.06;
+      if (vy < -0.45) vy = -0.45 + (vy + 0.45) * 0.45;
+      pos.setXYZ(i, vx, vy, vz);
+    }
+    geo.computeVertexNormals();
+    if (geo.attributes.uv) geo.setAttribute('uv1', geo.attributes.uv.clone());
+    return geo;
   };
 
-  const tmpCascadePlane = new THREE.PlaneGeometry(6.8, 6.4, 16, 20);
-  const cPos = tmpCascadePlane.attributes.position;
-  for (let i = 0; i < cPos.count; i++) {
-    const px = cPos.getX(i);
-    const py = cPos.getY(i);
-    const t = (3.2 - py) / 6.4;
-    // Parabolic waterfall arc projecting forward (+Z) as water drops from cliff lip into pool
-    const bulgeZ = Math.sin(t * Math.PI * 0.55) * 2.6 + Math.cos(px * 0.7) * 0.24;
-    cPos.setZ(i, bulgeZ);
+  const moraineGeoA = createFracturedMoraineGeo(2.4);
+  const moraineGeoB = createFracturedMoraineGeo(7.9);
+  const moraineRocks: Array<[number, number, number, number, number, number, number]> = [
+    // [wx, wz, sx, sy, sz, rotY, embedDepth] — grounded cleanly on terrain/bed, never floating
+    [headX - 10.6, -169.5, 2.8, 1.9, 2.4, 0.45, 0.55],
+    [headX + 10.8, -169.0, 2.9, 2.0, 2.6, -0.52, 0.55],
+    [headX - 6.8, -173.4, 3.2, 2.3, 2.7, 0.95, 0.65],
+    [headX + 6.4, -173.0, 3.1, 2.2, 2.5, -0.88, 0.65],
+    [headX - 0.6, -174.6, 3.6, 2.5, 2.8, 0.22, 0.72],
+    [headX - 11.4, -163.2, 2.2, 1.3, 2.1, 1.24, 0.42],
+    [headX + 11.2, -162.8, 2.3, 1.4, 2.0, -1.12, 0.42],
+    [headX - 9.2, -157.8, 1.7, 0.95, 1.6, 0.72, 0.35],
+    [headX + 9.4, -157.4, 1.8, 1.0, 1.6, -0.64, 0.35],
+    [headX - 4.8, -161.2, 1.35, 0.72, 1.25, 2.1, 0.28],
+    [headX + 5.1, -160.5, 1.4, 0.75, 1.3, 0.8, 0.28],
+  ];
+  moraineRocks.forEach(([rx, rz, sx, sy, sz, ry, embed], idx) => {
+    const mRock = new THREE.Mesh(idx % 2 === 0 ? moraineGeoA : moraineGeoB, rockMat);
+    const baseGround = sampleActualBedY(rx, rz, 0.4);
+    mRock.position.set(rx, baseGround + sy * 0.36 - embed, rz);
+    mRock.scale.set(sx, sy, sz);
+    mRock.rotation.set(0.06 * ((idx % 3) - 1), ry, -0.05 * ((idx % 2) * 2 - 1));
+    mRock.castShadow = true;
+    mRock.receiveShadow = true;
+    headGroup.add(mRock);
+  });
+
+  // 1c. Procedural Glacial Iceberg Geometry (faceted serac spires + conchoidal melt scallops + deep submerged keel)
+  const createGlacialIcebergGeo = (
+    seed: number,
+    heightRatio: number,
+    leanX: number,
+    leanZ: number,
+  ): THREE.BufferGeometry => {
+    const geo = new THREE.IcosahedronGeometry(1.0, 3);
+    const pos = geo.attributes.position;
+    const cleavagePlanes: Array<[number, number, number, number]> = [
+      [Math.sin(seed * 1.3) * 0.72, 0.45, Math.cos(seed * 1.3) * 0.52, 0.64],
+      [-Math.cos(seed * 2.1) * 0.68, 0.32, Math.sin(seed * 2.1) * 0.66, 0.62],
+      [Math.sin(seed * 3.7) * 0.55, 0.18, -Math.cos(seed * 3.7) * 0.78, 0.66],
+      [Math.cos(seed * 4.9) * 0.80, -0.15, Math.sin(seed * 4.9) * 0.45, 0.72],
+    ];
+    for (let i = 0; i < pos.count; i++) {
+      let vx = pos.getX(i);
+      let vy = pos.getY(i);
+      let vz = pos.getZ(i);
+
+      // Taper upper spire into angular glacial serac wedge while keeping broad submerged keel
+      const upT = Math.max(0, Math.min(1, (vy + 1.0) * 0.5));
+      const spireTaper = 1.08 - Math.pow(upT, 1.35) * 0.66;
+      vx *= spireTaper;
+      vz *= spireTaper * (0.86 + 0.18 * Math.sin(seed + vy * 1.5));
+
+      // Sharp cleavage fracture planes (authentic calved glacial facets)
+      for (const [px, py, pz, limit] of cleavagePlanes) {
+        const plen = Math.hypot(px, py, pz) || 1;
+        const nx = px / plen;
+        const ny = py / plen;
+        const nz = pz / plen;
+        const d = vx * nx + vy * ny + vz * nz;
+        if (d > limit) {
+          const push = (d - limit) * 0.88;
+          vx -= nx * push;
+          vy -= ny * push;
+          vz -= nz * push;
+        }
+      }
+
+      // Conchoidal melt-scallops + vertical melt runnel flutes carved by slow melting
+      const scallopA = Math.abs(Math.sin(vx * 3.6 + seed * 1.9) * Math.cos(vy * 3.2 - vz * 2.8));
+      const scallopB = Math.abs(Math.sin(vz * 4.8 - seed * 2.4) * Math.sin(vy * 4.1 + vx * 2.1));
+      const meltCut = (1.0 - scallopA) * 0.11 + (1.0 - scallopB) * 0.07;
+      const flute = Math.pow(Math.abs(Math.sin(Math.atan2(vz, vx) * 7.0 + seed)), 1.6) * 0.08 * upT;
+      vx *= 1.0 - meltCut * 0.45 + flute;
+      vz *= 1.0 - meltCut * 0.45 + flute;
+
+      // Natural calving lean + deep bottom keel
+      vy = vy * heightRatio + 0.35 * heightRatio;
+      vx += Math.max(0, vy) * leanX;
+      vz += Math.max(0, vy) * leanZ;
+      pos.setXYZ(i, vx, vy, vz);
+    }
+    geo.computeVertexNormals();
+    if (geo.attributes.uv) geo.setAttribute('uv1', geo.attributes.uv.clone());
+    return geo;
+  };
+
+  // 1d. Photorealistic Glacial Ice Material: translucent cyan-cobalt ice core, frosted snow shelves,
+  //     conchoidal micro-normal relief, and animated shimmering meltwater streams running down the ice!
+  const iceMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.22,
+    metalness: 0.06,
+    envMapIntensity: 0.85,
+  });
+  iceMat.customProgramCacheKey = () => 'glacial-melting-iceberg-v1';
+  iceMat.onBeforeCompile = (shader) => {
+    shader.uniforms.uIceTime = uTime;
+    shader.uniforms.uIceSunDir = WORLD_HAZE_UNIFORMS.uSunDir;
+    shader.uniforms.uIceSunColor = WORLD_HAZE_UNIFORMS.uSunColor;
+    shader.vertexShader = `
+      varying vec3 vIceWorldPos;
+      varying vec3 vIceWorldNorm;
+      vec3 iceSafeNormV(vec3 v) {
+        float l = length(v);
+        return l > 1e-5 ? v / l : vec3(0.0, 1.0, 0.0);
+      }
+      ${shader.vertexShader}
+    `.replace(
+      '#include <project_vertex>',
+      `#ifdef USE_INSTANCING
+         vec4 iceWp = modelMatrix * instanceMatrix * vec4(transformed, 1.0);
+         vIceWorldNorm = iceSafeNormV(mat3(modelMatrix) * mat3(instanceMatrix) * objectNormal);
+       #else
+         vec4 iceWp = modelMatrix * vec4(transformed, 1.0);
+         vIceWorldNorm = iceSafeNormV(mat3(modelMatrix) * objectNormal);
+       #endif
+       vIceWorldPos = iceWp.xyz;
+       #include <project_vertex>`,
+    );
+
+    shader.fragmentShader = `
+      uniform float uIceTime;
+      uniform vec3 uIceSunDir;
+      uniform vec3 uIceSunColor;
+      varying vec3 vIceWorldPos;
+      varying vec3 vIceWorldNorm;
+
+      vec3 iceSafeNorm(vec3 v) {
+        float l = length(v);
+        return l > 1e-5 ? v / l : vec3(0.0, 1.0, 0.0);
+      }
+
+      float iceHash(vec2 p) {
+        p = fract(p * vec2(127.1, 311.7));
+        p += dot(p, p + 37.1);
+        return fract(p.x * p.y);
+      }
+
+      float iceNoise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(iceHash(i), iceHash(i + vec2(1.0, 0.0)), u.x),
+          mix(iceHash(i + vec2(0.0, 1.0)), iceHash(i + vec2(1.0, 1.0)), u.x),
+          u.y
+        );
+      }
+
+      float iceScallopField(vec3 wp) {
+        float n1 = 1.0 - abs(iceNoise(wp.xy * 1.45 + wp.zy * 0.9) * 2.0 - 1.0);
+        float n2 = 1.0 - abs(iceNoise(wp.zy * 3.1 - wp.xy * 1.8) * 2.0 - 1.0);
+        float runnel = 1.0 - abs(iceNoise(vec2((wp.x + wp.z * 0.6) * 4.2, wp.y * 0.85)) * 2.0 - 1.0);
+        return pow(max(n1, 0.0001), 1.5) * 0.45 + pow(max(n2, 0.0001), 1.4) * 0.30 + pow(max(runnel, 0.0001), 1.8) * 0.25;
+      }
+      ${shader.fragmentShader}
+    `
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+         vec3 wp = vIceWorldPos;
+         vec3 wN = iceSafeNorm(vIceWorldNorm);
+         vec3 viewD = iceSafeNorm(cameraPosition - wp);
+         vec3 sunD = iceSafeNorm(uIceSunDir);
+
+         // Analytical 3D glacial facet & conchoidal melt-scallop normal relief
+         float eps = 0.07;
+         float sC = iceScallopField(wp);
+         float sX = iceScallopField(wp + vec3(eps, 0.0, 0.0));
+         float sY = iceScallopField(wp + vec3(0.0, eps, 0.0));
+         float sZ = iceScallopField(wp + vec3(0.0, 0.0, eps));
+         vec3 sGrad = vec3(sX - sC, sY - sC, sZ - sC) / eps;
+         vec3 pN = iceSafeNorm(wN - sGrad * 0.26);
+
+         float snowTop = smoothstep(0.38, 0.72, pN.y + (iceNoise(wp.xz * 2.4) - 0.5) * 0.25);
+         float waterH = ${RIVER_EXTENT.waterY.toFixed(2)};
+         float waterlineWet = 1.0 - smoothstep(waterH - 0.05, waterH + 0.52, wp.y);
+
+         // Animated shimmering meltwater film trickling down vertical ice faces
+         float dripChannel = iceNoise(vec2((wp.x * 1.4 + wp.z * 0.9) * 2.6, wp.y * 0.35 + uIceTime * 0.55));
+         float dripStream = smoothstep(0.58, 0.84, dripChannel) * (1.0 - snowTop * 0.82) * smoothstep(waterH - 0.1, waterH + 2.8, wp.y);
+
+         // Compressed glacial sapphire-cyan core vs aerated rime snow cap
+         vec3 deepGlacialBlue = vec3(0.11, 0.42, 0.68);
+         vec3 clearCyanIce    = vec3(0.36, 0.74, 0.92);
+         vec3 frostWhite      = vec3(0.88, 0.95, 1.00);
+         vec3 iceAlbedo = mix(deepGlacialBlue, clearCyanIce, smoothstep(0.25, 0.85, sC));
+         iceAlbedo = mix(iceAlbedo, frostWhite, snowTop * 0.84);
+         // Wet dark-blue translucency right at the waterline & along melting rivulets
+         iceAlbedo = mix(iceAlbedo, vec3(0.09, 0.36, 0.56), max(waterlineWet * 0.55, dripStream * 0.35));
+
+         // Subsurface glacial light scattering (scaled naturally by ambient/sun brightness)
+         float sunEnergy = clamp(max(uIceSunColor.r, max(uIceSunColor.g, uIceSunColor.b)), 0.16, 1.0);
+         float fresnel = pow(max(1.0 - max(dot(pN, viewD), 0.0), 0.0001), 2.3);
+         float backScatterBase = clamp(dot(-sunD, viewD) * 0.5 + 0.5, 0.0, 1.0);
+         float backScatter = backScatterBase * backScatterBase;
+         vec3 sssGlow = vec3(0.18, 0.64, 0.86) * (fresnel * 0.45 + backScatter * 0.28) * sunEnergy;
+         float sparkle = step(0.92, iceNoise(wp.xy * 9.5 + wp.xz * 7.2)) * snowTop * sunEnergy;
+
+         diffuseColor.rgb = iceAlbedo + sssGlow + uIceSunColor * (sparkle * 0.22);`,
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+         float wH2 = ${RIVER_EXTENT.waterY.toFixed(2)};
+         float wetZone = 1.0 - smoothstep(wH2 - 0.05, wH2 + 0.55, vIceWorldPos.y);
+         float snowRough = smoothstep(0.42, 0.75, iceSafeNorm(vIceWorldNorm).y);
+         float meltRun = smoothstep(0.58, 0.84, iceNoise(vec2((vIceWorldPos.x * 1.4 + vIceWorldPos.z * 0.9) * 2.6, vIceWorldPos.y * 0.35 + uIceTime * 0.55)));
+         roughnessFactor = mix(mix(0.14, 0.42, snowRough), 0.05, max(wetZone * 0.9, meltRun * 0.75));`,
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+         float epsN = 0.07;
+         float nC = iceScallopField(vIceWorldPos);
+         float nX = iceScallopField(vIceWorldPos + vec3(epsN, 0.0, 0.0));
+         float nY = iceScallopField(vIceWorldPos + vec3(0.0, epsN, 0.0));
+         float nZ = iceScallopField(vIceWorldPos + vec3(0.0, 0.0, epsN));
+         vec3 icePerturb = -vec3(nX - nC, nY - nC, nZ - nC) / epsN;
+         normal = iceSafeNorm(normal + (mat3(viewMatrix) * icePerturb) * 0.22);`,
+      );
+  };
+
+  // 1e. Arrange Hero Fallen Serac Icebergs + Calved Melting Ice Blocks + Drifting Brash Ice
+  const bergGeoA = createGlacialIcebergGeo(1.4, 1.35, 0.14, 0.10);
+  const bergGeoB = createGlacialIcebergGeo(3.8, 1.15, -0.11, 0.14);
+  const bergGeoC = createGlacialIcebergGeo(6.2, 0.92, 0.08, -0.09);
+
+  const heroIcebergs: Array<{
+    x: number;
+    z: number;
+    sx: number;
+    sy: number;
+    sz: number;
+    ry: number;
+    tiltX: number;
+    tiltZ: number;
+    variant: number;
+  }> = [
+    // 3 monumental tilted fallen serac icebergs resting in the northern glacial tarn
+    { x: headX - 2.6, z: -169.8, sx: 3.1, sy: 2.8, sz: 2.7, ry: 0.42, tiltX: 0.12, tiltZ: -0.08, variant: 0 },
+    { x: headX + 2.8, z: -168.4, sx: 2.7, sy: 2.4, sz: 2.4, ry: -0.68, tiltX: 0.16, tiltZ: 0.11, variant: 1 },
+    { x: headX + 0.1, z: -171.8, sx: 3.5, sy: 3.2, sz: 2.9, ry: 1.15, tiltX: 0.08, tiltZ: 0.05, variant: 0 },
+    // 6 medium calved melting ice blocks stepping down into the meltwater pool
+    { x: headX - 5.4, z: -165.4, sx: 1.9, sy: 1.5, sz: 1.7, ry: 0.92, tiltX: -0.14, tiltZ: 0.18, variant: 2 },
+    { x: headX + 5.6, z: -164.6, sx: 1.8, sy: 1.35, sz: 1.65, ry: -1.18, tiltX: 0.10, tiltZ: -0.15, variant: 1 },
+    { x: headX - 1.2, z: -164.2, sx: 1.6, sy: 1.18, sz: 1.45, ry: 2.15, tiltX: 0.18, tiltZ: 0.09, variant: 2 },
+    { x: headX + 2.1, z: -162.8, sx: 1.45, sy: 1.05, sz: 1.35, ry: 0.35, tiltX: -0.09, tiltZ: 0.14, variant: 2 },
+    { x: headX - 4.0, z: -160.8, sx: 1.3, sy: 0.92, sz: 1.2, ry: 1.62, tiltX: 0.11, tiltZ: -0.12, variant: 1 },
+    { x: headX + 4.2, z: -159.4, sx: 1.25, sy: 0.85, sz: 1.15, ry: -0.44, tiltX: -0.12, tiltZ: 0.08, variant: 2 },
+  ];
+
+  const trickleAnchors: Array<{ x: number; y: number; z: number }> = [];
+  for (const b of heroIcebergs) {
+    const geo = b.variant === 0 ? bergGeoA : b.variant === 1 ? bergGeoB : bergGeoC;
+    const mesh = new THREE.Mesh(geo, iceMat);
+    const bedY = Math.min(RIVER_EXTENT.waterY - 0.35, sampleActualBedY(b.x, b.z, 0.3));
+    mesh.position.set(b.x, bedY + b.sy * 0.42, b.z);
+    mesh.scale.set(b.sx, b.sy, b.sz);
+    mesh.rotation.set(b.tiltX, b.ry, b.tiltZ);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    headGroup.add(mesh);
+
+    // Register overhanging melt-drip & rivulet anchor points on the sunlit/front side of larger icebergs
+    if (b.sy >= 1.15) {
+      trickleAnchors.push({
+        x: b.x + Math.sin(b.ry) * b.sx * 0.35,
+        y: bedY + b.sy * 1.18,
+        z: b.z + b.sz * 0.48,
+      });
+    }
   }
-  tmpCascadePlane.computeVertexNormals();
-  const cascadeGeo = new THREE.BufferGeometry();
-  cascadeGeo.setAttribute('position', tmpCascadePlane.getAttribute('position').clone());
-  cascadeGeo.setAttribute('normal', tmpCascadePlane.getAttribute('normal').clone());
-  cascadeGeo.setAttribute('uv', tmpCascadePlane.getAttribute('uv').clone());
-  if (tmpCascadePlane.index) cascadeGeo.setIndex(tmpCascadePlane.index.clone());
-  tmpCascadePlane.dispose();
 
-  const cascadeMesh = new THREE.Mesh(cascadeGeo, cascadeMat);
-  cascadeMesh.position.set(headX, 2.3, -167.2);
-  cascadeMesh.userData.nonCollidable = true;
-  headGroup.add(cascadeMesh);
+  // Smaller floating/semi-grounded brash ice chunks gently bobbing in the meltwater head
+  const brashCount = 14;
+  const brashInst = new THREE.InstancedMesh(bergGeoC, iceMat, brashCount);
+  brashInst.castShadow = true;
+  brashInst.receiveShadow = true;
+  brashInst.userData.nonCollidable = true;
+  const brashMeta: Array<{ x: number; z: number; sx: number; sy: number; sz: number; ry: number; phase: number }> = [];
+  for (let i = 0; i < brashCount; i++) {
+    const z = -163.5 + (i / brashCount) * 10.5;
+    const bx = getRiverCenterX(z) + Math.sin(i * 4.3 + 0.7) * 4.6;
+    const sc = 0.36 + (i % 5) * 0.14;
+    brashMeta.push({
+      x: bx,
+      z,
+      sx: sc * 1.25,
+      sy: sc * 0.52,
+      sz: sc * 1.05,
+      ry: i * 1.37,
+      phase: i * 0.91,
+    });
+  }
+  headGroup.add(brashInst);
 
-  // Churning whitewater plunge pool apron at waterfall base
-  const plungeFoamGeo = new THREE.CircleGeometry(6.2, 28);
-  plungeFoamGeo.rotateX(-Math.PI / 2);
-  const plungeFoamMat = new THREE.MeshBasicMaterial({
-    color: 0xeef9fc,
+  // 1f. Thin Shimmering Meltwater Trickle Ribbons flowing down the ice faces into the river pool
+  const meltStreamMat = new THREE.MeshStandardMaterial({
+    color: 0xdff7fc,
+    roughness: 0.12,
+    metalness: 0.08,
     transparent: true,
     opacity: 0.72,
     depthWrite: false,
+    side: THREE.DoubleSide,
   });
-  plungeFoamMat.customProgramCacheKey = () => 'river-plunge-foam-v1';
-  plungeFoamMat.onBeforeCompile = (shader) => {
-    shader.uniforms.uPlungeTime = uTime;
+  meltStreamMat.customProgramCacheKey = () => 'glacial-melt-stream-v1';
+  meltStreamMat.onBeforeCompile = (shader) => {
+    shader.uniforms.uMeltTime = uTime;
     shader.vertexShader = `
-      varying vec3 vPPos;
+      varying vec2 vMeltUv;
       ${shader.vertexShader}
     `.replace(
       '#include <begin_vertex>',
       `#include <begin_vertex>
-       vPPos = position;`,
+       vMeltUv = uv;`,
     );
     shader.fragmentShader = `
-      uniform float uPlungeTime;
-      varying vec3 vPPos;
+      uniform float uMeltTime;
+      varying vec2 vMeltUv;
       ${shader.fragmentShader}
     `.replace(
       '#include <color_fragment>',
       `#include <color_fragment>
-       float r = length(vPPos.xz) / 6.2;
-       float ang = atan(vPPos.z, vPPos.x);
-       float ring = sin(r * 22.0 - uPlungeTime * 4.5 + sin(ang * 5.0) * 0.9) * 0.5 + 0.5;
-       float churn = cos(vPPos.x * 2.8 - uPlungeTime * 2.2) * sin(vPPos.z * 2.6 + uPlungeTime * 2.7) * 0.5 + 0.5;
-       float mask = (1.0 - smoothstep(0.18, 0.98, r)) * smoothstep(0.32, 0.85, ring * 0.65 + churn * 0.55);
-       diffuseColor.a *= clamp(mask * 0.92, 0.0, 0.85);`,
+       float mt = uMeltTime * 1.65;
+       float rill = sin(vMeltUv.x * 18.0 + sin(vMeltUv.y * 6.0 + mt) * 1.1) * 0.5 + 0.5;
+       float pulse = sin(vMeltUv.y * 14.0 + mt * 2.2) * 0.5 + 0.5;
+       float edge = smoothstep(0.0, 0.25, vMeltUv.x) * (1.0 - smoothstep(0.75, 1.0, vMeltUv.x));
+       float topBotFade = smoothstep(1.0, 0.75, vMeltUv.y) * smoothstep(0.0, 0.18, vMeltUv.y);
+       diffuseColor.rgb = mix(vec3(0.45, 0.85, 0.94), vec3(0.92, 0.99, 1.0), rill * 0.55 + pulse * 0.35);
+       diffuseColor.a = clamp((0.35 + pulse * 0.45) * edge * topBotFade, 0.0, 0.78);`,
     );
   };
-  const plungeFoamMesh = new THREE.Mesh(plungeFoamGeo, plungeFoamMat);
-  plungeFoamMesh.position.set(headX, -0.322, -162.8);
-  plungeFoamMesh.userData.nonCollidable = true;
-  headGroup.add(plungeFoamMesh);
 
-  // Rising waterfall mist spray puffs
-  const mistCount = 26;
-  const mistGeo = new THREE.PlaneGeometry(1.5, 1.5);
-  const mistMat = new THREE.MeshBasicMaterial({
-    color: 0xeaf6fa,
+  const createTrickleRibbonGeo = (w: number, h: number, segX: number, segY: number): THREE.BufferGeometry => {
+    const cols = segX + 1;
+    const rows = segY + 1;
+    const vertCount = cols * rows;
+    const positions = new Float32Array(vertCount * 3);
+    const uvs = new Float32Array(vertCount * 2);
+    const indices: number[] = [];
+    for (let iy = 0; iy < rows; iy++) {
+      const v = iy / segY; // 0 bottom -> 1 top (matching PlaneGeometry UV.y = 1 - iy/segY or vice versa)
+      const py = (0.5 - iy / segY) * h;
+      const t = THREE.MathUtils.clamp((h * 0.5 - py) / h, 0, 1);
+      const pz = Math.pow(t, 1.4) * 0.65;
+      for (let ix = 0; ix < cols; ix++) {
+        const u = ix / segX;
+        const px = (u - 0.5) * w;
+        const idx = iy * cols + ix;
+        positions[idx * 3] = px;
+        positions[idx * 3 + 1] = py;
+        positions[idx * 3 + 2] = pz;
+        uvs[idx * 2] = u;
+        uvs[idx * 2 + 1] = 1 - v;
+      }
+    }
+    for (let iy = 0; iy < segY; iy++) {
+      for (let ix = 0; ix < segX; ix++) {
+        const a = iy * cols + ix;
+        const b = (iy + 1) * cols + ix;
+        const c = (iy + 1) * cols + (ix + 1);
+        const d = iy * cols + (ix + 1);
+        indices.push(a, b, d, b, c, d);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    return geo;
+  };
+
+  for (let i = 0; i < Math.min(5, trickleAnchors.length); i++) {
+    const ta = trickleAnchors[i];
+    const spanH = Math.max(0.8, ta.y - RIVER_EXTENT.waterY);
+    const streamGeo = createTrickleRibbonGeo(0.42 + (i % 2) * 0.18, spanH, 4, 8);
+    const sMesh = new THREE.Mesh(streamGeo, meltStreamMat);
+    sMesh.position.set(ta.x, RIVER_EXTENT.waterY + spanH * 0.5, ta.z);
+    sMesh.rotation.y = ((i % 3) - 1) * 0.22;
+    sMesh.userData.nonCollidable = true;
+    headGroup.add(sMesh);
+  }
+
+  // 1g. Expanding Concentric Meltwater Drip Ripples on the Tarn Surface
+  const dripRingGeo = new THREE.RingGeometry(0.18, 0.34, 20);
+  dripRingGeo.rotateX(-Math.PI / 2);
+  const dripRingMat = new THREE.MeshBasicMaterial({
+    color: 0xe6f8fc,
     transparent: true,
-    opacity: 0.24,
+    opacity: 0.44,
     depthWrite: false,
     side: THREE.DoubleSide,
   });
-  const mistInst = new THREE.InstancedMesh(mistGeo, mistMat, mistCount);
+  const dripRingCount = Math.max(6, trickleAnchors.length);
+  const dripRings = new THREE.InstancedMesh(dripRingGeo, dripRingMat, dripRingCount);
+  dripRings.userData.nonCollidable = true;
+  const dripRingMeta = Array.from({ length: dripRingCount }, (_, i) => {
+    const a = trickleAnchors[i % trickleAnchors.length] ?? { x: headX, y: 1.0, z: -165 };
+    return {
+      x: a.x + Math.sin(i * 2.1) * 0.25,
+      z: a.z + 0.58,
+      phase: (i / dripRingCount) * 1.0,
+      speed: 0.42 + (i % 3) * 0.12,
+    };
+  });
+  headGroup.add(dripRings);
+
+  // 1h. Slow Falling Meltwater Droplets dripping off overhanging ice shelves
+  const mistCount = 28;
+  const dropletGeo = new THREE.SphereGeometry(0.036, 6, 6);
+  dropletGeo.scale(1, 1.9, 1);
+  const dropletMat = new THREE.MeshStandardMaterial({
+    color: 0xe6f8ff,
+    roughness: 0.08,
+    metalness: 0.1,
+    transparent: true,
+    opacity: 0.78,
+  });
+  const mistInst = new THREE.InstancedMesh(dropletGeo, dropletMat, mistCount);
   mistInst.userData.nonCollidable = true;
-  const mistMeta: Array<{ ox: number; oz: number; phase: number; speed: number; scale: number }> = [];
+  const mistMeta: Array<{ ax: number; ay: number; az: number; phase: number; speed: number }> = [];
   for (let i = 0; i < mistCount; i++) {
+    const a = trickleAnchors[i % Math.max(1, trickleAnchors.length)] ?? { x: headX, y: 1.4, z: -166 };
     mistMeta.push({
-      ox: (Math.sin(i * 7.3) * 0.5) * 6.4,
-      oz: -164.6 + (Math.cos(i * 4.1) * 0.5 + 0.5) * 3.8,
-      phase: (i / mistCount) * Math.PI * 2,
-      speed: 0.45 + (i % 4) * 0.14,
-      scale: 0.85 + (i % 5) * 0.28,
+      ax: a.x + Math.sin(i * 5.7) * 0.45,
+      ay: a.y + 0.25 + (i % 3) * 0.25,
+      az: a.z + 0.32 + Math.cos(i * 3.1) * 0.22,
+      phase: (i / mistCount),
+      speed: 0.52 + (i % 4) * 0.14,
     });
   }
-  mistInst.computeBoundingSphere();
   headGroup.add(mistInst);
+
+  // 1i. Low-lying Cold Glacial Vapor Wisps hugging the icy tarn & melting bergs
+  const vaporTex = getCachedTexture('glacial-ice-vapor-tex', () => {
+    if (typeof document === 'undefined') {
+      const dt = new THREE.DataTexture(new Uint8Array([220, 240, 255, 140]), 1, 1);
+      dt.needsUpdate = true;
+      return dt;
+    }
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const ctx = c.getContext('2d')!;
+    const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
+    g.addColorStop(0, 'rgba(225, 244, 255, 0.55)');
+    g.addColorStop(0.5, 'rgba(205, 232, 248, 0.22)');
+    g.addColorStop(1, 'rgba(195, 226, 246, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(64, 64, 62, 0, Math.PI * 2);
+    ctx.fill();
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  });
+  const vaporMat = new THREE.MeshBasicMaterial({
+    map: vaporTex,
+    color: 0xdff2fc,
+    transparent: true,
+    opacity: 0.20,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const vaporCount = 16;
+  const vaporInst = new THREE.InstancedMesh(new THREE.PlaneGeometry(3.8, 1.6), vaporMat, vaporCount);
+  vaporInst.userData.nonCollidable = true;
+  const vaporMeta = Array.from({ length: vaporCount }, (_, i) => ({
+    ox: Math.sin(i * 3.9) * 5.8,
+    oz: -170.5 + (i / vaporCount) * 14.5,
+    phase: i * 0.63,
+    speed: 0.16 + (i % 4) * 0.04,
+    scale: 0.9 + (i % 4) * 0.32,
+  }));
+  headGroup.add(vaporInst);
+
   group.add(headGroup);
 
   // 2. Walkable Rustic Nepali Timber-and-Stone Arched Footbridges (z = 115, 435)
@@ -914,49 +1315,103 @@ export function createDetailedRiverEcosystem(
     floatingLeaves.setColorAt(i, _color);
   }
   if (floatingLeaves.instanceColor) floatingLeaves.instanceColor.needsUpdate = true;
-  floatingLeaves.computeBoundingSphere();
   group.add(floatingLeaves);
+
+  const applyDynamicTransforms = (elapsed: number): void => {
+    uTime.value = elapsed;
+
+    // Gently bob floating brash ice fragments in the meltwater headwaters
+    for (let i = 0; i < brashCount; i++) {
+      const b = brashMeta[i];
+      const bob = Math.sin(elapsed * 1.15 + b.phase) * 0.032;
+      _vec3.set(b.x, RIVER_EXTENT.waterY - 0.04 + bob, b.z);
+      _quat.setFromEuler(
+        _euler.set(
+          Math.sin(elapsed * 0.8 + b.phase) * 0.04,
+          b.ry + Math.sin(elapsed * 0.25 + b.phase) * 0.08,
+          Math.cos(elapsed * 0.7 + b.phase) * 0.04,
+        ),
+      );
+      _scale.set(b.sx, b.sy, b.sz);
+      _mat4.compose(_vec3, _quat, _scale);
+      brashInst.setMatrixAt(i, _mat4);
+    }
+    brashInst.instanceMatrix.needsUpdate = true;
+
+    // Animate expanding melt-drip concentric ripples on glacial tarn surface
+    for (let i = 0; i < dripRingCount; i++) {
+      const dr = dripRingMeta[i];
+      const cyc = (elapsed * dr.speed + dr.phase) % 1.0;
+      const sc = 0.35 + cyc * 3.2;
+      _vec3.set(dr.x, RIVER_EXTENT.waterY + 0.014, dr.z);
+      _quat.setFromEuler(_euler.set(0, 0, 0));
+      _scale.set(sc, 1.0, sc);
+      _mat4.compose(_vec3, _quat, _scale);
+      dripRings.setMatrixAt(i, _mat4);
+    }
+    dripRings.instanceMatrix.needsUpdate = true;
+
+    // Animate slow falling meltwater droplets dripping off iceberg overhangs
+    for (let i = 0; i < mistCount; i++) {
+      const m = mistMeta[i];
+      const cycle = (elapsed * m.speed + m.phase) % 1.0;
+      const fallDist = Math.max(0.45, m.ay - RIVER_EXTENT.waterY);
+      const y = m.ay - Math.pow(Math.max(0, cycle), 1.75) * fallDist;
+      const sc = cycle > 0.94 ? 0.01 : 1.0;
+      _vec3.set(m.ax, y, m.az);
+      _quat.setFromEuler(_euler.set(0, 0, 0));
+      _scale.setScalar(sc);
+      _mat4.compose(_vec3, _quat, _scale);
+      mistInst.setMatrixAt(i, _mat4);
+    }
+    mistInst.instanceMatrix.needsUpdate = true;
+
+    // Animate low cold glacial vapor wisps drifting slowly down over the melting ice
+    for (let i = 0; i < vaporCount; i++) {
+      const vp = vaporMeta[i];
+      const cyc = (elapsed * vp.speed + vp.phase) % 1.0;
+      const y = RIVER_EXTENT.waterY + 0.32 + Math.sin(cyc * Math.PI) * 0.42;
+      const sc = vp.scale * (0.65 + Math.sin(cyc * Math.PI) * 0.55);
+      _vec3.set(headX + vp.ox + Math.sin(elapsed * 0.45 + vp.phase) * 0.9, y, vp.oz + cyc * 3.8);
+      _quat.setFromEuler(_euler.set(0, 0.12 * Math.sin(vp.phase), 0));
+      _scale.set(sc, sc * 0.72, 1);
+      _mat4.compose(_vec3, _quat, _scale);
+      vaporInst.setMatrixAt(i, _mat4);
+    }
+    vaporInst.instanceMatrix.needsUpdate = true;
+
+    // Animate drifting leaves downstream
+    const minLeafZ = RIVER_EXTENT.minZ + 8;
+    for (let i = 0; i < leafCount; i++) {
+      const m = leafMeta[i];
+      const z = ((m.zBase + elapsed * m.speed - minLeafZ) % leafSpan) + minLeafZ;
+      const x = getRiverCenterX(z) + m.offset + Math.sin(elapsed * 0.9 + m.phase) * 0.45;
+      const y = RIVER_EXTENT.waterY + 0.025 + Math.sin(elapsed * 2.2 + m.phase) * 0.012;
+      _vec3.set(x, y, z);
+      _quat.setFromEuler(
+        _euler.set(
+          0.05 * Math.sin(elapsed * 2 + m.phase),
+          m.rot + elapsed * 0.35,
+          0.04 * Math.cos(elapsed * 1.7 + m.phase),
+        ),
+      );
+      _scale.setScalar(1.0);
+      _mat4.compose(_vec3, _quat, _scale);
+      floatingLeaves.setMatrixAt(i, _mat4);
+    }
+    floatingLeaves.instanceMatrix.needsUpdate = true;
+  };
+
+  // Initialize non-zero instance matrices immediately before renderer.compile() & initial render
+  applyDynamicTransforms(0);
+  brashInst.computeBoundingSphere();
+  dripRings.computeBoundingSphere();
+  mistInst.computeBoundingSphere();
+  vaporInst.computeBoundingSphere();
+  floatingLeaves.computeBoundingSphere();
 
   return {
     group,
-    update: (elapsed: number) => {
-      uTime.value = elapsed;
-
-      // Animate waterfall mist spray puffs
-      for (let i = 0; i < mistCount; i++) {
-        const m = mistMeta[i];
-        const cycle = (elapsed * m.speed + m.phase) % 1.0;
-        const y = -0.15 + cycle * 2.4;
-        const spread = 1.0 + cycle * 1.1;
-        const sc = m.scale * Math.sin(cycle * Math.PI) * 1.15;
-        _vec3.set(headX + m.ox * spread, y, m.oz + cycle * 1.8);
-        _quat.setFromEuler(_euler.set(0, elapsed * 0.4 + m.phase, 0));
-        _scale.setScalar(Math.max(0.01, sc));
-        _mat4.compose(_vec3, _quat, _scale);
-        mistInst.setMatrixAt(i, _mat4);
-      }
-      mistInst.instanceMatrix.needsUpdate = true;
-
-      // Animate drifting leaves downstream
-      const minLeafZ = RIVER_EXTENT.minZ + 8;
-      for (let i = 0; i < leafCount; i++) {
-        const m = leafMeta[i];
-        const z = ((m.zBase + elapsed * m.speed - minLeafZ) % leafSpan) + minLeafZ;
-        const x = getRiverCenterX(z) + m.offset + Math.sin(elapsed * 0.9 + m.phase) * 0.45;
-        const y = RIVER_EXTENT.waterY + 0.025 + Math.sin(elapsed * 2.2 + m.phase) * 0.012;
-        _vec3.set(x, y, z);
-        _quat.setFromEuler(
-          _euler.set(
-            0.05 * Math.sin(elapsed * 2 + m.phase),
-            m.rot + elapsed * 0.35,
-            0.04 * Math.cos(elapsed * 1.7 + m.phase),
-          ),
-        );
-        _scale.setScalar(1.0);
-        _mat4.compose(_vec3, _quat, _scale);
-        floatingLeaves.setMatrixAt(i, _mat4);
-      }
-      floatingLeaves.instanceMatrix.needsUpdate = true;
-    },
+    update: applyDynamicTransforms,
   };
 }
