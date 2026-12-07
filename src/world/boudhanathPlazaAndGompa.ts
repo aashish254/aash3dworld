@@ -353,13 +353,38 @@ export function buildBoudhanathPlazaAndGompa(mats: StupaPbrMaterials): BoudhaPla
 
   // 108 Flickering Butter Lamps in 3 brass racks along the Altar shelf (InstancedMesh!)
   const lampCount = 108;
+  const gompaCupGeo = new THREE.LatheGeometry(
+    [
+      new THREE.Vector2(0.002, -0.04),
+      new THREE.Vector2(0.036, -0.04),
+      new THREE.Vector2(0.015, -0.015),
+      new THREE.Vector2(0.020, 0.002),
+      new THREE.Vector2(0.052, 0.032),
+      new THREE.Vector2(0.056, 0.042),
+      new THREE.Vector2(0.046, 0.042),
+      new THREE.Vector2(0.038, 0.022),
+      new THREE.Vector2(0.002, 0.018),
+    ],
+    16,
+  );
+  const gompaFlameGeo = new THREE.LatheGeometry(
+    [
+      new THREE.Vector2(0.001, -0.032),
+      new THREE.Vector2(0.028, -0.018),
+      new THREE.Vector2(0.032, 0.002),
+      new THREE.Vector2(0.018, 0.034),
+      new THREE.Vector2(0.005, 0.056),
+      new THREE.Vector2(0.001, 0.064),
+    ],
+    14,
+  );
   const lampCupsInst = new THREE.InstancedMesh(
-    new THREE.CylinderGeometry(0.055, 0.032, 0.08, 8),
+    gompaCupGeo,
     mats.prayerWheelBrassMat,
     lampCount,
   );
   const lampFlamesInst = new THREE.InstancedMesh(
-    new THREE.SphereGeometry(0.042, 6, 6),
+    gompaFlameGeo,
     mats.butterFlameMat,
     lampCount,
   );

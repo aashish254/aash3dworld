@@ -223,19 +223,24 @@ export function createPillarKalashGajurGeo(): THREE.BufferGeometry {
  */
 export function createCornerKinkiniBellGeo(): THREE.BufferGeometry {
   const pts: THREE.Vector2[] = [
-    new THREE.Vector2(0.0, 0.085),
+    new THREE.Vector2(0.0, 0.086),
     new THREE.Vector2(0.008, 0.082),
-    new THREE.Vector2(0.014, 0.066),
-    new THREE.Vector2(0.022, 0.045),
-    new THREE.Vector2(0.029, 0.016),
-    new THREE.Vector2(0.036, 0.002),
-    new THREE.Vector2(0.028, 0.0),
-    new THREE.Vector2(0.009, 0.008),
-    new THREE.Vector2(0.009, -0.018),
+    new THREE.Vector2(0.013, 0.070),
+    new THREE.Vector2(0.017, 0.056),
+    new THREE.Vector2(0.021, 0.044),
+    new THREE.Vector2(0.024, 0.032),
+    new THREE.Vector2(0.027, 0.020),
+    new THREE.Vector2(0.033, 0.009),
+    new THREE.Vector2(0.037, 0.003),
+    new THREE.Vector2(0.032, 0.0),
+    new THREE.Vector2(0.024, 0.005),
+    new THREE.Vector2(0.016, 0.022),
+    new THREE.Vector2(0.009, 0.014),
+    new THREE.Vector2(0.008, -0.016),
     new THREE.Vector2(0.0, -0.024),
   ];
-  const geo = new THREE.LatheGeometry(pts, 10);
-  weldLatheSeamNormals(geo, 10);
+  const geo = new THREE.LatheGeometry(pts, 24);
+  weldLatheSeamNormals(geo, 24);
   return geo;
 }
 

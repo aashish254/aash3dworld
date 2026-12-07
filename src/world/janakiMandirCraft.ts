@@ -226,19 +226,19 @@ function addBeadedBrassCollar(
 let cachedFlameGeo: THREE.LatheGeometry | null = null;
 export function getSacredTeardropFlameGeo(): THREE.LatheGeometry {
   if (cachedFlameGeo) return cachedFlameGeo;
-  const pts: THREE.Vector2[] = [
-    new THREE.Vector2(0.0, 0.0),
+  const spline = new THREE.SplineCurve([
+    new THREE.Vector2(0.001, 0.0),
     new THREE.Vector2(0.36, 0.08),
     new THREE.Vector2(0.49, 0.23),
     new THREE.Vector2(0.44, 0.44),
     new THREE.Vector2(0.31, 0.70),
     new THREE.Vector2(0.18, 0.98),
     new THREE.Vector2(0.08, 1.26),
-    new THREE.Vector2(0.02, 1.42),
-    new THREE.Vector2(0.0, 1.48),
-  ];
-  cachedFlameGeo = new THREE.LatheGeometry(pts, 24);
-  cachedFlameGeo.computeVertexNormals();
+    new THREE.Vector2(0.022, 1.42),
+    new THREE.Vector2(0.001, 1.48),
+  ]);
+  const pts = spline.getPoints(22);
+  cachedFlameGeo = weldLatheSeamNormals(new THREE.LatheGeometry(pts, 36), 36);
   return cachedFlameGeo;
 }
 

@@ -425,7 +425,7 @@ export function buildDetailedBoudhanathFence(
   );
   const kinkiniInst = new THREE.InstancedMesh(
     createCornerKinkiniBellGeo(),
-    mats.prayerWheelBrassMat,
+    mats.hammeredBronzeBowlMat,
     pCount * 4,
   );
   const dentilInst = new THREE.InstancedMesh(
