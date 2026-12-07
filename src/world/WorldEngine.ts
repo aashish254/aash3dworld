@@ -19,6 +19,7 @@ import {
   MeditationButterflyState,
   OUTER_TEMPLE_ARTIFACT_SPOTS,
   OuterTempleArtifactSpot,
+  RIVER_EXTENT,
   SPAWN_POSITION,
   TimeLightingState,
   TimePreset,
@@ -49,6 +50,7 @@ import {
   getMeadowZoneAt,
   getPresetHour,
   getRiverCenterX,
+  getRiverSteppingStoneY,
   getSurfaceHeightAt,
   getWorldTreeSpots,
   groundHeightAt,
@@ -56,6 +58,7 @@ import {
   isOnBridgeDeck,
   isOnLumbiniCanalBridge,
   isOnLumbiniSacredBridge,
+  isOnRiverFootbridge,
   recordFootprintDecal,
   resolveThirdPersonCameraFloorClearance,
   stepFootprintDecalPool,
@@ -87,18 +90,7 @@ import {
   sampleTerrainMeshHeight,
 } from './mountainAndTerrain';
 import { HIMALAYA_TERRAIN_UNIFORMS } from './himalayaAmphitheater';
-import {
-  SAGARMATHA_PEAK_CENTER,
-  TREK_CHECKPOINTS,
-  TREK_KEY_SPOTS,
-  TREK_PLATEAUS,
-  TREK_TELESCOPE_TARGETS,
-  TrekCheckpointId,
-  computeHimalayaTrekAmbience,
-  computeSagarmathaPeakVisualHeight,
-  isInsideTrekMountainFootprint,
-} from './himalayaTrekData';
-import { SagarmathaTrekController, createSagarmathaTrekPeak } from './himalayaTrekPeak';
+import { createEverestMassif } from './himalayaEverestMassif';
 import { REFLECTIVE_WATER_ENV_UNIFORMS, triggerWaterRipple } from './waterShader';
 import { updateSacredFlameTime } from './janakiMandirCraft';
 import { createPashupatinathComplex } from './pashupatinathComplex';
@@ -108,6 +100,7 @@ import {
   PASHUPATI_INTERACTIVE_SPOTS,
   getPashupatinathSurfaceY,
   getPashupatinathWaterAt,
+  isOnPashupatiBagmatiBridge,
 } from './pashupatinathData';
 import type { ChautaraTreeBuild } from './pashupatinathNatureCraft';
 import { createBoudhanathComplex } from './boudhanathComplex';
@@ -190,8 +183,6 @@ export interface WorldHudSnapshot {
   timeState: TimeLightingState;
   coords: { x: number; z: number };
   altitudeM: number;
-  telescopeActive: boolean;
-  telescopeTargetIndex: number;
   contextualAction: ContextualWorldAction | null;
   isMeditating: boolean;
 }
@@ -219,8 +210,6 @@ export interface WorldEngineCallbacks {
   onPerfUpdate?: (metrics: WorldPerfMetrics) => void;
   onPlaceWaypointRequest: (x: number, z: number) => void;
   onInspectHighlight?: (highlight: { title: string; subtitle: string; description: string }) => void;
-  onTrekCheckpointUnlocked?: (id: TrekCheckpointId) => void;
-  onSummitHoisted?: () => void;
   onBellRing?: () => void;
   onWebglError?: (message: string) => void;
 }
@@ -306,13 +295,8 @@ export class WorldEngine {
   private maxMovingPropSpeed = 0;
   private lastHudTickAt = -10;
   private lastDiscreteHud: DiscreteHudState | null = null;
-  private trekController: SagarmathaTrekController | null = null;
-  private telescopeActive = false;
-  private telescopeTargetIndex = 0;
-  private lastEmittedTelescopeState = '';
   private lastEmittedAltRounded = -1;
   private baseCameraFov = 42;
-  private unlockedTrekCheckpoints = new Set<TrekCheckpointId>();
   private lastSyncDatasetFlushAt = -10;
   private lastSimDatasetFlushAt = -10;
   private datasetCache: Record<string, string> = {};
@@ -1082,8 +1066,9 @@ export class WorldEngine {
     );
     this.scene.add(this.milkyWayPoints);
 
-    // Sculpted Real-World Himalayan Range + Drifting Clouds
+    // Sculpted 360-degree Himalayan Amphitheater + 3-Layer Everest Massif + Drifting Saddle Mist & Clouds
     this.scene.add(createSculptedHimalayas(this.textures));
+    this.scene.add(createEverestMassif(this.textures).group);
     this.cloudController = createMountainClouds();
     this.scene.add(this.cloudController.group);
   }
@@ -1092,7 +1077,7 @@ export class WorldEngine {
     this.terrainMesh = createDioramaTerrain(this.textures);
     this.scene.add(this.terrainMesh);
 
-    this.riverController = createAnimatedRiver(this.textures);
+    this.riverController = createAnimatedRiver(this.textures, this.terrainMesh);
     this.scene.add(this.riverController.group);
 
     this.glacialLakeController = createGlacialLakeAndWaterfall(this.textures);
@@ -1186,19 +1171,6 @@ export class WorldEngine {
     };
 
     for (const lm of LANDMARKS) {
-      if (lm.id === 'himalayan-trek') {
-        const trekBuilt = createSagarmathaTrekPeak(this.textures, this.isSoftwareGl);
-        this.trekController = trekBuilt;
-        trekBuilt.hitMesh.userData.landmarkId = lm.id;
-        trekBuilt.summitHitMesh.userData.landmarkId = lm.id;
-        this.scene.add(trekBuilt.group);
-        this.landmarkHitTargets.push(trekBuilt.hitMesh, trekBuilt.summitHitMesh);
-        this.beaconLights.push(...trekBuilt.beaconLights);
-        this.prayerFlags.push(...trekBuilt.prayerFlags);
-        this.cameraOccluders.push(trekBuilt.mountainOccludeMesh);
-        continue;
-      }
-
       const builder = builders[lm.id];
       if (!builder) continue;
 
@@ -2456,6 +2428,16 @@ export class WorldEngine {
         this.fsColors[i3 + 2] = 1.0;
         this.fsSizes[idx] = isLanding ? 42 : 30;
         this.fsLifetimes[idx] = 0.56 + Math.random() * 0.2;
+      } else if (surface === 'water') {
+        this.fsKinds[idx] = 0;
+        this.fsVel[i3] = Math.cos(angle) * speed * 1.45;
+        this.fsVel[i3 + 2] = Math.sin(angle) * speed * 1.45;
+        this.fsVel[i3 + 1] = (isLanding ? 1.85 : 1.15) + Math.random() * 0.68;
+        this.fsColors[i3] = 0.78 + Math.random() * 0.18;
+        this.fsColors[i3 + 1] = 0.92 + Math.random() * 0.08;
+        this.fsColors[i3 + 2] = 0.98;
+        this.fsSizes[idx] = isLanding ? 36 : 26;
+        this.fsLifetimes[idx] = 0.42 + Math.random() * 0.16;
       } else {
         this.fsKinds[idx] = 0;
         this.fsVel[i3 + 1] = (isLanding ? 0.56 : 0.32) + Math.random() * 0.32;
@@ -2470,15 +2452,17 @@ export class WorldEngine {
     }
     this.fsActive = true;
     this.footstepBurstCount += 1;
-    recordFootprintDecal(
-      this.footprintPool,
-      this.playerPos.x,
-      this.playerPos.y,
-      this.playerPos.z,
-      this.playerYaw,
-      stepSide === 0 ? 1 : (stepSide > 0 ? 1 : -1),
-      surface,
-    );
+    if (surface !== 'water') {
+      recordFootprintDecal(
+        this.footprintPool,
+        this.playerPos.x,
+        this.playerPos.y,
+        this.playerPos.z,
+        this.playerYaw,
+        stepSide === 0 ? 1 : (stepSide > 0 ? 1 : -1),
+        surface,
+      );
+    }
     this.writeDataset('footstepCount', String(this.footstepBurstCount));
     this.writeDataset('footstepActive', 'true');
     this.writeDataset('footprintDecals', String(this.footprintPool.totalSpawned));
@@ -3195,18 +3179,25 @@ export class WorldEngine {
     x: number,
     z: number,
   ): { inWater: boolean; surfaceY: number; bedY: number; flowX: number; flowZ: number } {
-    if (isOnBridgeDeck(x, z)) {
+    if (
+      isOnBridgeDeck(x, z) ||
+      isOnPashupatiBagmatiBridge(x, z) ||
+      (isOnRiverFootbridge(x, z) && this.playerPos.y >= -0.18) ||
+      getRiverSteppingStoneY(x, z) !== null
+    ) {
       return { inWater: false, surfaceY: -999, bedY: 0, flowX: 0, flowZ: 0 };
     }
-    const rx = getRiverCenterX(z);
-    if (Math.abs(x - rx) < 6.4) {
-      return {
-        inWater: true,
-        surfaceY: -0.34,
-        bedY: groundHeightAt(x, z),
-        flowX: Math.cos(z * 0.028) * 6.5 * 0.028 * 1.45,
-        flowZ: 1.45,
-      };
+    if (z >= RIVER_EXTENT.minZ - 2 && z <= RIVER_EXTENT.maxZ + 2) {
+      const rx = getRiverCenterX(z);
+      if (Math.abs(x - rx) < 6.8) {
+        return {
+          inWater: true,
+          surfaceY: RIVER_EXTENT.waterY,
+          bedY: groundHeightAt(x, z),
+          flowX: Math.cos(z * 0.028) * 6.5 * 0.028 * 1.45,
+          flowZ: 1.45,
+        };
+      }
     }
     if (Math.hypot(x - GLACIAL_LAKE.x, z - GLACIAL_LAKE.z) < GLACIAL_LAKE.waterRadius - 0.3) {
       return {
@@ -3909,7 +3900,7 @@ export class WorldEngine {
       const aspect = w / h;
       this.camera.aspect = aspect;
       this.baseCameraFov = aspect < 1 ? Math.min(62, 42 / Math.pow(aspect, 0.42)) : 42;
-      this.camera.fov = this.telescopeActive ? 16 : this.baseCameraFov;
+      this.camera.fov = this.baseCameraFov;
       this.camera.updateProjectionMatrix();
       this.renderer.setSize(w, h);
       if (this.composer) {
@@ -4251,20 +4242,16 @@ export class WorldEngine {
 
     this.raycaster.layers.set(0);
     this.raycaster.setFromCamera(_pointer, this.camera);
-    const groundTargets: THREE.Object3D[] = this.trekController
-      ? [this.terrainMesh, this.trekController.mountainOccludeMesh]
-      : [this.terrainMesh];
-    const groundHits = this.raycaster.intersectObjects(groundTargets, false);
+    const groundHits = this.raycaster.intersectObject(this.terrainMesh, false);
     if (groundHits.length > 0) {
       const pt = groundHits[0].point;
-      const onMountain = pt.y > 1.5 || isInsideTrekMountainFootprint(pt.x, pt.z, pt.y);
-      if (!onMountain && Math.hypot(pt.x, pt.z) > WORLD_RADIUS - 3) return;
+      if (Math.hypot(pt.x, pt.z) > WORLD_RADIUS - 3) return;
       if (this.placementMode) {
         this.placementMode = false;
         this.callbacks.onPlaceWaypointRequest(pt.x, pt.z);
         return;
       }
-      const walkY = getSurfaceHeightAt(pt.x, pt.z, onMountain ? pt.y : this.playerPos.y);
+      const walkY = getSurfaceHeightAt(pt.x, pt.z, this.playerPos.y);
       this.walkTarget = new THREE.Vector3(pt.x, walkY, pt.z);
       this.walkMarkerMesh.position.set(pt.x, walkY + 0.08, pt.z);
       this.walkMarkerMesh.visible = true;
@@ -4625,110 +4612,6 @@ export class WorldEngine {
     this.callbacks.onInspectHighlight?.(PUMDIKOT_HIGHLIGHTS.colossalShiva);
   }
 
-  private snapTelescopeCamera(): void {
-    const target =
-      TREK_TELESCOPE_TARGETS[this.telescopeTargetIndex % TREK_TELESCOPE_TARGETS.length];
-    this.character.root.visible = false;
-    const tel = TREK_KEY_SPOTS.teahouseTelescope;
-    this.currentCamPos.set(tel.x, tel.y + 1.58, tel.z + 0.85);
-    this.currentLookAt.set(target.x, target.y, target.z);
-    this.camera.position.copy(this.currentCamPos);
-    this.camera.lookAt(this.currentLookAt);
-  }
-
-  public openTelescope(): void {
-    this.telescopeActive = true;
-    this.character.root.visible = false;
-    this.camera.fov = 16;
-    this.camera.updateProjectionMatrix();
-    this.snapTelescopeCamera();
-    soundEngine.playTelescopeClick();
-    this.emitHud(true);
-    this.scheduleImmediateRender();
-  }
-
-  public cycleTelescopeTarget(delta: number): void {
-    const len = TREK_TELESCOPE_TARGETS.length;
-    this.telescopeTargetIndex = ((this.telescopeTargetIndex + delta) % len + len) % len;
-    if (this.telescopeActive) {
-      this.snapTelescopeCamera();
-    }
-    soundEngine.playTelescopeClick();
-    this.emitHud(true);
-    this.scheduleImmediateRender();
-  }
-
-  public closeTelescope(): void {
-    if (!this.telescopeActive) return;
-    this.telescopeActive = false;
-    this.camera.fov = this.baseCameraFov;
-    this.camera.updateProjectionMatrix();
-    this.character.root.visible = Boolean(this.focusedLandmark) || this.cameraMode !== 'first-person';
-    this.currentLookAt.set(this.playerPos.x, this.playerPos.y + 1.5, this.playerPos.z);
-    const horiz = Math.cos(this.cameraPitch) * this.cameraDistance;
-    const vert = Math.sin(this.cameraPitch) * this.cameraDistance;
-    this.currentCamPos.set(
-      this.playerPos.x + Math.sin(this.cameraYaw) * horiz,
-      this.playerPos.y + vert + 1.5,
-      this.playerPos.z + Math.cos(this.cameraYaw) * horiz,
-    );
-    this.applyCameraOcclusion(this.currentLookAt, this.currentCamPos);
-    this.camera.position.copy(this.currentCamPos);
-    this.camera.lookAt(this.currentLookAt);
-    soundEngine.playTelescopeClick();
-    this.emitHud(true);
-    this.scheduleImmediateRender();
-  }
-
-  public syncSummitFlagHoisted(hoisted: boolean): void {
-    if (hoisted) {
-      this.trekController?.hoistSummitFlag();
-    }
-  }
-
-  public syncUnlockedTrekCheckpoints(ids: TrekCheckpointId[]): void {
-    this.unlockedTrekCheckpoints = new Set(ids);
-  }
-
-  public drinkYakButterTea(): void {
-    this.trekController?.triggerButterTeaWarmth();
-    soundEngine.playButterTeaWarmup();
-    this.callbacks.onInspectHighlight?.({
-      title: 'Hot Yak Butter Tea · Sagarmatha View Lodge',
-      subtitle: 'Zone 5 · Altitude 142m',
-      description:
-        'Steaming Po Cha (churned yak butter, Tibetan brick tea, and Himalayan rock salt) warms you for the glacial high-camp ascent ahead.',
-    });
-    this.emitHud(true);
-  }
-
-  public restAtHighCamp(): void {
-    soundEngine.playTibetanSingingBowl();
-    this.callbacks.onInspectHighlight?.({
-      title: 'Acclimatization Rest · Himalayan High Camp',
-      subtitle: 'Zone 6 · Altitude 176m',
-      description:
-        'You catch your breath beside the windbreak stone wall as oxygen tanks gleam and wind hums across the pale-blue ice seracs above.',
-    });
-    this.emitHud(true);
-  }
-
-  public hoistSummitPrayerFlag(): void {
-    this.trekController?.hoistSummitFlag();
-    soundEngine.playSummitVictoryChord();
-    this.markLandmarkDiscovered('himalayan-trek');
-    this.callbacks.onTrekCheckpointUnlocked?.('summit');
-    this.callbacks.onSummitHoisted?.();
-    this.callbacks.onInspectHighlight?.({
-      title: 'Summit Prayer Flag Hoisted · 216m Peak',
-      subtitle: 'Zone 7 · Sagarmatha Summit Spire',
-      description:
-        'Five-element Lungta prayer flags unfurl into the crisp Himalayan gale beside the golden Trishul above the entire Kathmandu and Pokhara valley.',
-    });
-    this.emitHud(true);
-    this.scheduleImmediateRender();
-  }
-
   private getContextualAction(): ContextualWorldAction | null {
     const nearest = findNearestLandmark(this.playerPos.x, this.playerPos.z);
 
@@ -4884,26 +4767,6 @@ export class WorldEngine {
       this.tossPebble(action.index);
       return;
     }
-    if (action.kind === 'drink-butter-tea') {
-      this.drinkYakButterTea();
-      return;
-    }
-    if (action.kind === 'use-scenic-telescope') {
-      if (this.telescopeActive) {
-        this.closeTelescope();
-      } else {
-        this.openTelescope();
-      }
-      return;
-    }
-    if (action.kind === 'rest-high-camp') {
-      this.restAtHighCamp();
-      return;
-    }
-    if (action.kind === 'hoist-summit-flag') {
-      this.hoistSummitPrayerFlag();
-      return;
-    }
     if (action.kind === 'sit-meditate' && typeof action.index === 'number') {
       this.toggleMeditation(action.index);
       return;
@@ -4924,27 +4787,6 @@ export class WorldEngine {
     lookOut: THREE.Vector3,
     camOut: THREE.Vector3,
   ): void {
-    if (lm.id === 'himalayan-trek') {
-      if (this.playerPos.y > 160) {
-        const sum = TREK_PLATEAUS.summit;
-        lookOut.set(sum.x, sum.y + 3.5, sum.z);
-        camOut.set(
-          lookOut.x + Math.sin(this.cameraYaw + 0.35) * 18,
-          lookOut.y + 6.5,
-          lookOut.z + Math.cos(this.cameraYaw + 0.35) * 18,
-        );
-      } else {
-        const pk = SAGARMATHA_PEAK_CENTER;
-        const th = TREK_PLATEAUS.trailhead;
-        lookOut.set(pk.x, 78, pk.z + 90);
-        camOut.set(
-          pk.x + Math.sin(this.cameraYaw + 0.25) * 115,
-          64,
-          th.z + 85 + Math.cos(this.cameraYaw + 0.25) * 85,
-        );
-      }
-      return;
-    }
     const ly = groundHeightAt(lm.position.x, lm.position.z);
     const id = lm.id;
     const isTallTower = id === 'vit-vellore-tower';
@@ -5040,14 +4882,7 @@ export class WorldEngine {
   private sampleCameraFloorHeight(x: number, z: number, refY: number): number {
     const surfaceY = getSurfaceHeightAt(x, z, refY);
     const bvhY = this.physicsWorld.sampleFloorHeight(x, z, refY);
-    let best = bvhY !== null ? Math.max(surfaceY, bvhY) : surfaceY;
-    if (isInsideTrekMountainFootprint(x, z)) {
-      const mH = computeSagarmathaPeakVisualHeight(x, z);
-      if (mH > best && mH - refY < 16.0) {
-        best = mH;
-      }
-    }
-    return best;
+    return bvhY !== null ? Math.max(surfaceY, bvhY) : surfaceY;
   }
 
   private applyCameraOcclusion(lookAt: THREE.Vector3, camPos: THREE.Vector3): void {
@@ -5090,30 +4925,6 @@ export class WorldEngine {
             const hitDist = hits[0].distance;
             const safeDist = Math.min(Math.max(0.28, hitDist - 0.34), Math.max(0.16, hitDist - 0.16));
             camPos.copy(lookAt).addScaledVector(_camRayDir, safeDist);
-          }
-        }
-
-        // Heightfield cliff-wall guard: march along lookAt -> camPos so steep mountain walls
-        // always pull the camera boom forward instead of letting backface-culled terrain hide the player
-        const clippedDist = camPos.distanceTo(lookAt);
-        if (
-          clippedDist > 0.85 &&
-          (isInsideTrekMountainFootprint(lookAt.x, lookAt.z) ||
-            isInsideTrekMountainFootprint(camPos.x, camPos.z))
-        ) {
-          const steps = 14;
-          for (let s = 2; s <= steps; s++) {
-            const d = (s / steps) * clippedDist;
-            const rx = lookAt.x + _camRayDir.x * d;
-            const ry = lookAt.y + _camRayDir.y * d;
-            const rz = lookAt.z + _camRayDir.z * d;
-            if (!isInsideTrekMountainFootprint(rx, rz)) continue;
-            const mH = computeSagarmathaPeakVisualHeight(rx, rz);
-            if (ry < mH + 0.42) {
-              const safeDist = Math.max(0.95, d - 0.65);
-              camPos.copy(lookAt).addScaledVector(_camRayDir, safeDist);
-              break;
-            }
           }
         }
       }
@@ -5330,7 +5141,6 @@ export class WorldEngine {
   }
 
   public teleportToPoint3D(x: number, y: number, z: number, yaw = Math.PI): void {
-    this.closeTelescope();
     this.playerPos.set(x, y, z);
     this.playerVelY = 0;
     this.isGrounded = true;
@@ -5357,14 +5167,7 @@ export class WorldEngine {
     this.scheduleImmediateRender();
   }
 
-  public teleportToTrekCheckpoint(id: TrekCheckpointId): void {
-    const cp = TREK_CHECKPOINTS[id];
-    if (!cp) return;
-    this.teleportToPoint3D(cp.x, cp.y, cp.z, cp.yaw);
-  }
-
   public resetToSpawn(): void {
-    this.closeTelescope();
     this.teleportTo(SPAWN_POSITION.x, SPAWN_POSITION.z);
     this.playerYaw = Math.PI;
     this.cameraYaw = 0;
@@ -5936,9 +5739,6 @@ export class WorldEngine {
       HIMALAYA_TERRAIN_UNIFORMS.uAlpenglowStrength.value > 0.05
         ? HIMALAYA_TERRAIN_UNIFORMS.uAlpenglowColor.value
         : undefined,
-    );
-    this.trekController?.update(elapsed, dt, this.playerPos, this.weather, () =>
-      soundEngine.playSuspensionBridgeCreak(),
     );
 
     const weatherAnchor = this.gameState === 'title' ? this.currentLookAt : this.playerPos;
@@ -6757,9 +6557,6 @@ export class WorldEngine {
     if (hasManualInput) {
       this.walkTarget = null;
       this.walkMarkerMesh.visible = false;
-      if (this.telescopeActive) {
-        this.closeTelescope();
-      }
       if (this.isMeditating) {
         this.isMeditating = false;
         this.meditationTarget = null;
@@ -6768,7 +6565,8 @@ export class WorldEngine {
 
     const isSprinting =
       this.keysPressed.has('ShiftLeft') || this.keysPressed.has('ShiftRight');
-    const moveSpeed = isSprinting ? 18.5 : 9.4;
+    const wadingSpeedMul = surfaceKind === 'water' ? 0.78 : 1.0;
+    const moveSpeed = (isSprinting ? 18.5 : 9.4) * wadingSpeedMul;
 
     let stepDx = 0;
     let stepDz = 0;
@@ -6837,6 +6635,12 @@ export class WorldEngine {
           if (strideIdx !== this.lastFootstepStrideIdx) {
             this.lastFootstepStrideIdx = strideIdx;
             this.spawnFootstepBurst(surfaceKind, false, strideIdx % 2 === 0 ? 1 : -1);
+            if (surfaceKind === 'water') {
+              const pWater = this.getWaterSurfaceAt(this.playerPos.x, this.playerPos.z);
+              if (pWater.inWater) {
+                this.spawnWaterSplash(this.playerPos.x, pWater.surfaceY + 0.03, this.playerPos.z, 0.42);
+              }
+            }
             const edgeRipple = findWaterEdgeRippleOrigin(
               this.playerPos.x,
               this.playerPos.z,
@@ -6972,51 +6776,7 @@ export class WorldEngine {
       }
     }
 
-    if (this.gameState === 'playing') {
-      const cpTh = TREK_CHECKPOINTS.trailhead;
-      if (
-        !this.unlockedTrekCheckpoints.has('trailhead') &&
-        Math.hypot(this.playerPos.x - cpTh.x, this.playerPos.z - cpTh.z) < 12
-      ) {
-        this.unlockedTrekCheckpoints.add('trailhead');
-        this.callbacks.onTrekCheckpointUnlocked?.('trailhead');
-      }
-      const cpTea = TREK_CHECKPOINTS.teahouse;
-      if (
-        !this.unlockedTrekCheckpoints.has('teahouse') &&
-        this.playerPos.y >= 136 &&
-        Math.hypot(this.playerPos.x - cpTea.x, this.playerPos.z - cpTea.z) < 15
-      ) {
-        this.unlockedTrekCheckpoints.add('teahouse');
-        this.callbacks.onTrekCheckpointUnlocked?.('teahouse');
-      }
-      const cpSum = TREK_CHECKPOINTS.summit;
-      if (
-        !this.unlockedTrekCheckpoints.has('summit') &&
-        this.playerPos.y >= 210 &&
-        Math.hypot(this.playerPos.x - cpSum.x, this.playerPos.z - cpSum.z) < 11
-      ) {
-        this.unlockedTrekCheckpoints.add('summit');
-        this.callbacks.onTrekCheckpointUnlocked?.('summit');
-      }
-    }
-
-    if (this.telescopeActive) {
-      const target =
-        TREK_TELESCOPE_TARGETS[this.telescopeTargetIndex % TREK_TELESCOPE_TARGETS.length];
-      const tel = TREK_KEY_SPOTS.teahouseTelescope;
-      this.character.root.visible = false;
-      if (this.camera.fov !== 16) {
-        this.camera.fov = 16;
-        this.camera.updateProjectionMatrix();
-      }
-      _camTargetPos.set(tel.x, tel.y + 1.58, tel.z + 0.85);
-      _camLookTarget.set(target.x, target.y, target.z);
-      this.currentCamPos.copy(_camTargetPos);
-      this.currentLookAt.copy(_camLookTarget);
-      this.camera.position.copy(this.currentCamPos);
-      this.camera.lookAt(this.currentLookAt);
-    } else if (this.focusedLandmark) {
+    if (this.focusedLandmark) {
       this.character.root.visible = true;
       this.computeFocusedCameraTargets(this.focusedLandmark, _camLookTarget, _camTargetPos);
     } else if (this.isMeditating && this.meditationTarget) {
@@ -7074,16 +6834,14 @@ export class WorldEngine {
       this.applyCameraOcclusion(_camLookTarget, _camTargetPos);
     }
 
-    if (!this.telescopeActive) {
-      const camDamp = 1 - Math.exp(-(this.cameraMode === 'first-person' ? 18.0 : 10.5) * dt);
-      this.currentCamPos.lerp(_camTargetPos, camDamp);
-      this.currentLookAt.lerp(_camLookTarget, camDamp);
-      if (!this.focusedLandmark && this.cameraMode !== 'first-person') {
-        this.applyCameraOcclusion(this.currentLookAt, this.currentCamPos);
-      }
-      this.camera.position.copy(this.currentCamPos);
-      this.camera.lookAt(this.currentLookAt);
+    const camDamp = 1 - Math.exp(-(this.cameraMode === 'first-person' ? 18.0 : 10.5) * dt);
+    this.currentCamPos.lerp(_camTargetPos, camDamp);
+    this.currentLookAt.lerp(_camLookTarget, camDamp);
+    if (!this.focusedLandmark && this.cameraMode !== 'first-person') {
+      this.applyCameraOcclusion(this.currentLookAt, this.currentCamPos);
     }
+    this.camera.position.copy(this.currentCamPos);
+    this.camera.lookAt(this.currentLookAt);
 
     this.lastContextualAction = this.getContextualAction();
     this.emitHud(false);
@@ -7094,22 +6852,12 @@ export class WorldEngine {
     const tickDue = force || this.lastHudTickAt < 0 || elapsed - this.lastHudTickAt >= 0.25;
 
     const altitudeM = Math.max(0, Math.round(this.playerPos.y));
-    const trekAmb = computeHimalayaTrekAmbience(
-      this.playerPos.x,
-      this.playerPos.y,
-      this.playerPos.z,
-    );
     const nearest = findNearestLandmark(this.playerPos.x, this.playerPos.z);
-    const zoneName =
-      trekAmb.onMountain &&
-      trekAmb.zone &&
-      (this.playerPos.y >= 3.0 || isInsideTrekMountainFootprint(this.playerPos.x, this.playerPos.z))
-        ? trekAmb.zone.name
-        : nearest
-          ? nearest.landmark.zoneName
-          : this.playerPos.x > getRiverCenterX(this.playerPos.z)
-            ? 'Vellore Foothills'
-            : 'Kathmandu Valley';
+    const zoneName = nearest
+      ? nearest.landmark.zoneName
+      : this.playerPos.x > getRiverCenterX(this.playerPos.z)
+        ? 'Vellore Foothills'
+        : 'Kathmandu Valley';
 
     const action = this.lastContextualAction ?? this.getContextualAction();
     const showLumbiniPresets =
@@ -7127,11 +6875,9 @@ export class WorldEngine {
       showLumbiniPresets,
     };
 
-    const telescopeKey = `${this.telescopeActive}:${this.telescopeTargetIndex}`;
     const discreteChanged =
       force ||
       hasDiscreteHudChanged(this.lastDiscreteHud, nextDiscrete) ||
-      telescopeKey !== this.lastEmittedTelescopeState ||
       Math.abs(altitudeM - this.lastEmittedAltRounded) >= 2;
     if (!tickDue && !discreteChanged) return;
 
@@ -7159,7 +6905,6 @@ export class WorldEngine {
 
     if (discreteChanged) {
       this.lastDiscreteHud = nextDiscrete;
-      this.lastEmittedTelescopeState = telescopeKey;
       this.lastEmittedAltRounded = altitudeM;
       const snap: WorldHudSnapshot = {
         zoneName,
@@ -7171,8 +6916,6 @@ export class WorldEngine {
           z: Math.round(this.playerPos.z),
         },
         altitudeM,
-        telescopeActive: this.telescopeActive,
-        telescopeTargetIndex: this.telescopeTargetIndex,
         contextualAction: action,
         isMeditating: this.isMeditating,
       };

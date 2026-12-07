@@ -26,15 +26,6 @@ import {
   isInPumdikotPrecinct,
   isPumdikotWalkable,
 } from './pumdikotData';
-import {
-  TREK_KEY_SPOTS,
-  TREK_PLATEAUS,
-  computeHimalayaTrekAmbience,
-  getTrekFootstepSurface,
-  getTrekSurfaceHeightAt,
-  isInsideTrekMountainFootprint,
-  isTrekPositionWalkable,
-} from './himalayaTrekData';
 
 export type WeatherKind = 'clear' | 'mist' | 'foggy' | 'rain' | 'snow';
 export type TimePreset = 'live' | 'dawn' | 'noon' | 'dusk' | 'night';
@@ -162,6 +153,51 @@ export const BRIDGE_BOUNDS = {
   deckY: 1.05,
 };
 
+export const RIVER_EXTENT = {
+  minZ: -168,
+  maxZ: 640,
+  waterY: -0.34,
+  halfWidth: 8.6,
+} as const;
+
+export interface RiverFootbridgeSpec {
+  id: string;
+  centerZ: number;
+  halfWidth: number;
+  spanHalfX: number;
+  baseY: number;
+  archLift: number;
+}
+
+export const RIVER_FOOTBRIDGES: RiverFootbridgeSpec[] = [
+  {
+    id: 'mid-valley-footbridge',
+    centerZ: 115,
+    halfWidth: 2.15,
+    spanHalfX: 10.5,
+    baseY: 0.22,
+    archLift: 1.02,
+  },
+  {
+    id: 'south-valley-footbridge',
+    centerZ: 435,
+    halfWidth: 2.15,
+    spanHalfX: 10.5,
+    baseY: 0.22,
+    archLift: 1.02,
+  },
+];
+
+export interface RiverSteppingStone {
+  fordId: string;
+  x: number;
+  z: number;
+  radius: number;
+  topY: number;
+}
+
+export const RIVER_STEPPING_FORD_Z = [-85, 18, 185, 505] as const;
+
 export const GLACIAL_LAKE = {
   x: -132,
   z: -120,
@@ -255,8 +291,6 @@ export const ROAD_PATHS: Array<Array<[number, number]>> = [
   [[-212.0, 301.0], [-228.0, 336.0], [-244.0, 368.0], [-276.0, 376.0], [-302.0, 375.0], [-308.0, 371.0], [-308.0, 366.0]],
   // Pumdikot Mahadev South Crimson Gate Approach Spur meeting the outer gate apron toe (-50, -22.55)
   [[-48, -19.2], [-49.2, -20.8], [-50, -22.55]],
-  // North Himalayan Trailhead Approach Spur connecting Spawn Vista directly to Sagarmatha Trek Gate (8, -328)
-  [[0, 6], [4, -55], [6, -135], [8, -235], [8, -326]],
 ];
 
 export const ROAD_LANTERN_COORDS: Array<[number, number]> = [];
@@ -430,6 +464,11 @@ export function getWorldTreeSpots(): TreeSpot[] {
     const nearSpawn = Math.hypot(x - SPAWN_POSITION.x, z - SPAWN_POSITION.z) < 12.5;
     const riverCenterX = getRiverCenterX(z);
     const nearRiver = Math.abs(x - riverCenterX) < 10.2;
+    const nearFootbridgeApproach = RIVER_FOOTBRIDGES.some(
+      (fb) =>
+        Math.abs(z - fb.centerZ) < 5.5 &&
+        Math.abs(x - getRiverCenterX(fb.centerZ)) < fb.spanHalfX + 4.2,
+    );
     const nearLake = Math.hypot(x - GLACIAL_LAKE.x, z - GLACIAL_LAKE.z) < GLACIAL_LAKE.basinRadius + 4.2;
     const nearPeaceCanal =
       x >= LUMBINI_PEACE_CANAL.minX - 6.5 &&
@@ -440,20 +479,17 @@ export function getWorldTreeSpots(): TreeSpot[] {
       x >= -370 && x <= -324 && Math.abs(z - LUMBINI_PEACE_CANAL.bridgeCenterZ) < 6.2;
     const nearRoad = minDistToRoadSamples(x, z, roadSamples) < 4.6;
     const nearArtifact = OUTER_TEMPLE_ARTIFACT_SPOTS.some((a) => Math.hypot(x - a.x, z - a.z) < 3.0);
-    const inSagarmathaPeak =
-      isInsideTrekMountainFootprint(x, z) ||
-      Math.hypot(x - TREK_PLATEAUS.trailhead.x, z - TREK_PLATEAUS.trailhead.z) < 16;
 
     if (
       nearLandmark ||
       nearSpawn ||
       nearRiver ||
+      nearFootbridgeApproach ||
       nearLake ||
       nearPeaceCanal ||
       nearWestCanalWalk ||
       nearRoad ||
-      nearArtifact ||
-      inSagarmathaPeak
+      nearArtifact
     ) {
       continue;
     }
@@ -534,12 +570,24 @@ export function getWorldBoulderSpots(): BoulderSpot[] {
     );
     const nearSpawn = Math.hypot(rx - SPAWN_POSITION.x, rz - SPAWN_POSITION.z) < 12;
     const riverCenterX = getRiverCenterX(rz);
-    const nearRiver = Math.abs(rx - riverCenterX) < 8.5;
+    const nearRiver = Math.abs(rx - riverCenterX) < 11.2;
+    const nearFootbridgeApproach = RIVER_FOOTBRIDGES.some(
+      (fb) =>
+        Math.abs(rz - fb.centerZ) < 5.5 &&
+        Math.abs(rx - getRiverCenterX(fb.centerZ)) < fb.spanHalfX + 4.0,
+    );
     const nearLake = Math.hypot(rx - GLACIAL_LAKE.x, rz - GLACIAL_LAKE.z) < GLACIAL_LAKE.basinRadius + 2.5;
     const nearPeaceParkland = rx >= -376 && rx <= -210 && rz >= 24 && rz <= 176;
     const nearRoad = minDistToRoadSamples(rx, rz, roadSamples) < 4.5;
-    const inSagarmathaPeak = isInsideTrekMountainFootprint(rx, rz);
-    if (nearLandmark || nearSpawn || nearRiver || nearLake || nearPeaceParkland || nearRoad || inSagarmathaPeak) continue;
+    if (
+      nearLandmark ||
+      nearSpawn ||
+      nearRiver ||
+      nearFootbridgeApproach ||
+      nearLake ||
+      nearPeaceParkland ||
+      nearRoad
+    ) continue;
     rockSpots.push({ x: rx, z: rz, idx: i });
   }
   cachedBoulderSpots = rockSpots;
@@ -571,6 +619,92 @@ export function isOnBridgeDeck(x: number, z: number): boolean {
     x <= BRIDGE_BOUNDS.maxX &&
     Math.abs(z - BRIDGE_BOUNDS.centerZ) <= BRIDGE_BOUNDS.halfWidth
   );
+}
+
+let cachedRiverSteppingStones: RiverSteppingStone[] | null = null;
+
+export function getRiverSteppingStones(): RiverSteppingStone[] {
+  if (cachedRiverSteppingStones) return cachedRiverSteppingStones;
+  const stones: RiverSteppingStone[] = [];
+  const dxPattern = [-5.0, -3.05, -1.02, 1.02, 3.05, 5.0];
+  const dzPattern = [-0.52, 0.56, -0.44, 0.48, -0.56, 0.46];
+  for (let fi = 0; fi < RIVER_STEPPING_FORD_Z.length; fi++) {
+    const fz = RIVER_STEPPING_FORD_Z[fi];
+    const rcX = getRiverCenterX(fz);
+    const sign = fi % 2 === 0 ? 1 : -1;
+    for (let si = 0; si < dxPattern.length; si++) {
+      stones.push({
+        fordId: `ford-${fz}`,
+        x: rcX + dxPattern[si],
+        z: fz + dzPattern[si] * sign,
+        radius: 0.96,
+        topY: -0.14,
+      });
+    }
+  }
+  cachedRiverSteppingStones = stones;
+  return stones;
+}
+
+export function getRiverSteppingStoneY(x: number, z: number): number | null {
+  const stones = getRiverSteppingStones();
+  for (let i = 0; i < stones.length; i++) {
+    const s = stones[i];
+    if (Math.hypot(x - s.x, z - s.z) <= s.radius) {
+      return s.topY;
+    }
+  }
+  return null;
+}
+
+export function getRiverFootbridgeBounds(spec: RiverFootbridgeSpec): {
+  centerX: number;
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+} {
+  const centerX = getRiverCenterX(spec.centerZ);
+  return {
+    centerX,
+    minX: centerX - spec.spanHalfX,
+    maxX: centerX + spec.spanHalfX,
+    minZ: spec.centerZ - spec.halfWidth,
+    maxZ: spec.centerZ + spec.halfWidth,
+  };
+}
+
+export function isOnRiverFootbridge(x: number, z: number): boolean {
+  for (let i = 0; i < RIVER_FOOTBRIDGES.length; i++) {
+    const fb = RIVER_FOOTBRIDGES[i];
+    if (Math.abs(z - fb.centerZ) <= fb.halfWidth) {
+      const cx = getRiverCenterX(fb.centerZ);
+      if (Math.abs(x - cx) <= fb.spanHalfX) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+export function getRiverFootbridgeDeckY(x: number, z: number): number | null {
+  for (let i = 0; i < RIVER_FOOTBRIDGES.length; i++) {
+    const fb = RIVER_FOOTBRIDGES[i];
+    if (Math.abs(z - fb.centerZ) <= fb.halfWidth) {
+      const cx = getRiverCenterX(fb.centerZ);
+      if (Math.abs(x - cx) <= fb.spanHalfX) {
+        const t = Math.max(0, Math.min(1, (x - (cx - fb.spanHalfX)) / (2 * fb.spanHalfX)));
+        return fb.baseY + Math.sin(t * Math.PI) * fb.archLift;
+      }
+    }
+  }
+  return null;
+}
+
+export function isInNaturalRiverChannel(x: number, z: number): boolean {
+  if (z < RIVER_EXTENT.minZ || z > RIVER_EXTENT.maxZ) return false;
+  if (z >= 236 && z <= 364 && x >= 26 && x <= 42) return false;
+  return Math.abs(x - getRiverCenterX(z)) < RIVER_EXTENT.halfWidth;
 }
 
 export function isOnLumbiniCanalBridge(x: number, z: number): boolean {
@@ -674,10 +808,9 @@ export function groundHeightAt(x: number, z: number): number {
     const outerSkirt = smoothstep(805, 860, radial);
     h = lerp(h, -3.5, outerSkirt);
   }
-  if (z < -342) {
-    const trailFade = smoothstep(8.5, 18.0, Math.hypot(x - TREK_PLATEAUS.trailhead.x, z - TREK_PLATEAUS.trailhead.z));
-    const underMountain = smoothstep(-342, -415, z) * trailFade;
-    h = lerp(h, -3.2, underMountain);
+  if (z < -480) {
+    const underMountain = smoothstep(-480, -610, z);
+    h = lerp(h, -3.5, underMountain);
   }
 
   // Flatten spawn plaza and landmark terraces smoothly
@@ -824,12 +957,50 @@ export function groundHeightAt(x: number, z: number): number {
     h = lerp(h, -1.85, lakeBlend);
   }
 
-  // Carve serene mountain river channel winding through the valley south of Sagarmatha Trek Peak spring
+  // Carve serene mountain river channel winding through the valley south of Himalayan Cascade spring
   const riverCenterX = getRiverCenterX(z);
   const distToRiver = Math.abs(x - riverCenterX);
-  if (z >= -156 && distToRiver < 8.4) {
-    const bankBlend = 1 - smoothstep(3.2, 8.4, distToRiver);
-    h = lerp(h, -1.85, bankBlend);
+  const inPashupatiPrecinctArea =
+    z >= 222 && z <= 378 && x >= -102 && x <= 68;
+  if (z >= RIVER_EXTENT.minZ - 4 && z <= RIVER_EXTENT.maxZ + 12) {
+    // Keep natural riverbank shoulders cleanly above water (-0.34m) outside Pashupatinath courtyard decks
+    if (!inPashupatiPrecinctArea && distToRiver >= 7.8 && distToRiver < 16.5) {
+      const shoulderLift =
+        (1 - smoothstep(8.2, 16.5, distToRiver)) *
+        smoothstep(RIVER_EXTENT.minZ - 2, RIVER_EXTENT.minZ + 10, z) *
+        (1 - smoothstep(RIVER_EXTENT.maxZ - 12, RIVER_EXTENT.maxZ + 12, z));
+      const minBankH = 0.02 + (1 - smoothstep(8.2, 13.5, distToRiver)) * 0.16;
+      if (h < minBankH) {
+        h = lerp(h, minBankH, shoulderLift);
+      }
+    }
+
+    // Gentle approach apron grade at the 2 rustic timber footbridge heads (z = 115, 435)
+    for (let fi = 0; fi < RIVER_FOOTBRIDGES.length; fi++) {
+      const fb = RIVER_FOOTBRIDGES[fi];
+      const dz = Math.abs(z - fb.centerZ);
+      if (dz < 6.0 && distToRiver >= fb.spanHalfX - 1.2 && distToRiver <= fb.spanHalfX + 4.5) {
+        const apronBlend =
+          (1 - smoothstep(2.4, 6.0, dz)) *
+          (1 - smoothstep(fb.spanHalfX + 1.0, fb.spanHalfX + 4.5, distToRiver));
+        h = lerp(h, fb.baseY - 0.04, apronBlend);
+      }
+    }
+
+    // Double-terraced natural wading riverbed: shallow gravel verge (-0.34..-0.58) + central channel (-0.74..-0.92)
+    if (distToRiver < RIVER_EXTENT.halfWidth) {
+      const endTaper =
+        smoothstep(RIVER_EXTENT.minZ - 4, RIVER_EXTENT.minZ + 2, z) *
+        (1 - smoothstep(RIVER_EXTENT.maxZ + 2, RIVER_EXTENT.maxZ + 12, z));
+      const vergeBlend = (1 - smoothstep(4.2, RIVER_EXTENT.halfWidth, distToRiver)) * endTaper;
+      const centerChannel = 1 - smoothstep(1.2, 5.2, distToRiver);
+      const barUndulation =
+        Math.sin(z * 0.095 + x * 0.13) * 0.065 + Math.cos(z * 0.21 - x * 0.19) * 0.035;
+      const bedTarget = lerp(-0.56, -0.84 + barUndulation, centerChannel);
+      const headPoolBlend = 1 - smoothstep(-160, -148, z);
+      const finalBedTarget = lerp(bedTarget, -1.16, headPoolBlend);
+      h = lerp(h, finalBedTarget, vergeBlend);
+    }
   }
 
   // Carve monumental 108m x 124m Pashupatinath courtyard, Bagmati River channel, and East Bank Pandra Shivalaya
@@ -898,14 +1069,15 @@ export function getSurfaceHeightAt(x: number, z: number, refY = 0): number {
   if (isOnLumbiniSacredBridge(x, z)) {
     return base;
   }
+  const footbridgeY = getRiverFootbridgeDeckY(x, z);
+  if (footbridgeY !== null && refY >= -0.18) {
+    return footbridgeY;
+  }
 
   let surfaceY = base;
-
-  if (isInsideTrekMountainFootprint(x, z, refY)) {
-    const trekY = getTrekSurfaceHeightAt(x, z, refY);
-    if (trekY !== null) {
-      return trekY;
-    }
+  const steppingStoneY = getRiverSteppingStoneY(x, z);
+  if (steppingStoneY !== null && refY <= 0.65) {
+    surfaceY = Math.max(surfaceY, steppingStoneY);
   }
 
   const pashupatiY = getPashupatinathSurfaceY(x, z);
@@ -1042,9 +1214,6 @@ export function getSurfaceHeightAt(x: number, z: number, refY = 0): number {
  * solid palace masonry walls, or outside the open-world boundary.
  */
 export function isWalkablePosition(x: number, z: number, refY = 0): boolean {
-  if (isInsideTrekMountainFootprint(x, z, refY)) {
-    return isTrekPositionWalkable(x, z, refY);
-  }
   if (Math.hypot(x, z) > WORLD_RADIUS - 3.0) return false;
   if (isOnBridgeDeck(x, z)) {
     // Bridge end truss pylons flanking the deck entry at ±3.2m
@@ -1086,9 +1255,27 @@ export function isWalkablePosition(x: number, z: number, refY = 0): boolean {
   if (Math.hypot(x - GLACIAL_LAKE.x, z - GLACIAL_LAKE.z) < GLACIAL_LAKE.waterRadius - 0.6) {
     return false;
   }
+  // Rustic timber-and-stone arch river footbridges (side railings block stepping off the sides; open deck is walkable)
+  for (let fi = 0; fi < RIVER_FOOTBRIDGES.length; fi++) {
+    const fb = RIVER_FOOTBRIDGES[fi];
+    const cx = getRiverCenterX(fb.centerZ);
+    const adx = Math.abs(x - cx);
+    const adz = Math.abs(z - fb.centerZ);
+    if (adx <= fb.spanHalfX && adz <= fb.halfWidth + 0.12) {
+      if (refY >= -0.18) {
+        if (adz > fb.halfWidth - 0.34 && adx <= fb.spanHalfX - 0.75) {
+          return false;
+        }
+        return true;
+      }
+    }
+  }
+  // Block clipping straight into the vertical northern cascade waterfall cliff alcove (plunge pool in front stays wadeable)
   const riverCenterX = getRiverCenterX(z);
   const distToRiver = Math.abs(x - riverCenterX);
-  if (distToRiver < 4.6) return false;
+  if (z >= -176 && z <= -154.5 && distToRiver < 8.8) {
+    return false;
+  }
 
   // Spawn Plaza Monuments: 3D Name Sign (-1.5, -1.2) & Trail Kiosk (5.15, 3.2)
   if (Math.abs(x + 1.5) <= 2.0 && Math.abs(z + 1.2) <= 0.7) return false;
@@ -2475,7 +2662,7 @@ export function decodeWaypointsFromHash(hash: string): CustomWaypoint[] {
   }
 }
 
-export type FootstepSurfaceKind = 'stone' | 'wood' | 'grass' | 'snow' | 'ice';
+export type FootstepSurfaceKind = 'stone' | 'wood' | 'grass' | 'snow' | 'ice' | 'water';
 
 export interface ForestLandmarkArea {
   id: string;
@@ -2771,13 +2958,25 @@ function pointToSegmentDist(
  * Classifies ground surface at (x, z) for footstep dust vs grass-displacement effects and audio.
  */
 export function getFootstepSurfaceKind(x: number, z: number, refY = 0): FootstepSurfaceKind {
-  if (isInsideTrekMountainFootprint(x, z, refY)) {
-    const trekSurf = getTrekFootstepSurface(x, refY, z);
-    if (trekSurf) return trekSurf;
-  }
   if (isOnBridgeDeck(x, z)) return 'wood';
+  if (isOnRiverFootbridge(x, z) && refY >= -0.18) return 'wood';
+  if (getRiverSteppingStoneY(x, z) !== null) return 'stone';
   if (isOnLumbiniCanalBridge(x, z) || isOnLumbiniSacredBridge(x, z)) return 'stone';
   if (isOnPashupatiBagmatiBridge(x, z)) return 'stone';
+  if (
+    z >= RIVER_EXTENT.minZ - 2 &&
+    z <= RIVER_EXTENT.maxZ + 2 &&
+    Math.abs(x - getRiverCenterX(z)) < 6.8 &&
+    groundHeightAt(x, z) < RIVER_EXTENT.waterY - 0.02
+  ) {
+    return 'water';
+  }
+  if (
+    Math.hypot(x - GLACIAL_LAKE.x, z - GLACIAL_LAKE.z) < GLACIAL_LAKE.waterRadius - 0.3 &&
+    groundHeightAt(x, z) < GLACIAL_LAKE.waterLevel - 0.02
+  ) {
+    return 'water';
+  }
   const pashuY = getPashupatinathSurfaceY(x, z);
   if (pashuY !== null && x <= PASHUPATI_COMPLEX.eastBankMaxX) return 'stone';
   if (isInBoudhaHardSurface(x, z)) return 'stone';
@@ -2906,14 +3105,12 @@ export function computeSpatialAmbienceMix(
       ? Math.abs(x - LUMBINI_PEACE_CANAL.centerX)
       : 999;
 
-  const trekAmbience = computeHimalayaTrekAmbience(x, elevation, z);
   const ridgeFactor = Math.max(
     1 - smoothstep(10, 38, dPumdikot),
     1 - smoothstep(10, 38, Math.hypot(x + 108, z + 74)),
     1 - smoothstep(24, 52, dLake),
     smoothstep(-95, -145, z) * 0.72,
     smoothstep(1.1, 3.0, elevation) * 0.58,
-    trekAmbience.onMountain ? trekAmbience.windStrength : 0,
   );
   const peaceGardenFactor = Math.max(
     1 - smoothstep(14, 54, dLumbini),
@@ -2988,7 +3185,6 @@ export function computeSpatialAmbienceMix(
         (1 - smoothstep(20, 44, dLake)) * 0.85,
         nearJanakiWater,
         peaceCanalWaterFactor,
-        trekAmbience.waterfallGain * 0.98,
       ),
     ),
   );
@@ -4094,16 +4290,6 @@ export const LANDMARK_APPROACH_CUE_SPECS: Record<string, LandmarkApproachCueSpec
     shimmerRatio: 2.0,
     baseGain: 0.03,
   },
-  'himalayan-trek': {
-    landmarkId: 'himalayan-trek',
-    motifName: 'Sagarmatha Alpine Horn',
-    notesHz: [293.66, 392.0, 587.33],
-    waveType: 'sine',
-    stepSec: 0.2,
-    noteDurSec: 1.15,
-    shimmerRatio: 2.0,
-    baseGain: 0.032,
-  },
 };
 
 export function getLandmarkApproachCueRadius(lm: (typeof LANDMARKS)[number]): number {
@@ -4693,12 +4879,14 @@ export function findWaterEdgeRippleOrigin(
     };
   }
 
-  // Bagmati River (only when wading inside channel, never on north or Pashupatinath bridge decks)
+  // Bagmati River (only when wading inside channel, never dry-walking on bridges or stepping stones)
   if (
-    playerZ >= -220 &&
-    playerZ <= 420 &&
+    playerZ >= RIVER_EXTENT.minZ - 4 &&
+    playerZ <= RIVER_EXTENT.maxZ + 4 &&
     !isOnBridgeDeck(playerX, playerZ) &&
-    !isOnPashupatiBagmatiBridge(playerX, playerZ)
+    !isOnPashupatiBagmatiBridge(playerX, playerZ) &&
+    !isOnRiverFootbridge(playerX, playerZ) &&
+    getRiverSteppingStoneY(playerX, playerZ) === null
   ) {
     const riverX = getRiverCenterX(playerZ);
     if (Math.abs(playerX - riverX) < 6.4) {
@@ -4840,10 +5028,6 @@ export type ContextualWorldActionKind =
   | 'ring-temple-bell'
   | 'toss-pebble'
   | 'sit-meditate'
-  | 'drink-butter-tea'
-  | 'use-scenic-telescope'
-  | 'rest-high-camp'
-  | 'hoist-summit-flag'
   | 'landmark';
 
 export interface ContextualWorldAction {
@@ -4903,46 +5087,7 @@ export function computeContextualWorldAction(
   } = {},
   playerY = 0,
 ): ContextualWorldAction | null {
-  // 00. Sagarmatha Trek High-Altitude Interactions (Zone 5 Teahouse, Zone 6 High Camp, Zone 7 Summit Spire)
-  if (playerY >= 209.0 && Math.hypot(playerX - TREK_PLATEAUS.summit.x, playerZ - TREK_PLATEAUS.summit.z) <= 6.2) {
-    return {
-      kind: 'hoist-summit-flag',
-      label: 'Hoist Prayer Flag & Celebrate Summit',
-      targetX: TREK_KEY_SPOTS.summitPlaque.x,
-      targetZ: TREK_KEY_SPOTS.summitPlaque.z,
-    };
-  }
-  if (
-    playerY >= 168.0 &&
-    playerY <= 185.0 &&
-    Math.hypot(playerX - TREK_KEY_SPOTS.highCampTent.x, playerZ - TREK_KEY_SPOTS.highCampTent.z) <= 6.5
-  ) {
-    return {
-      kind: 'rest-high-camp',
-      label: 'Rest at Himalayan High Camp (176m)',
-      targetX: TREK_KEY_SPOTS.highCampTent.x,
-      targetZ: TREK_KEY_SPOTS.highCampTent.z,
-    };
-  }
-  if (playerY >= 134.0 && playerY <= 151.0) {
-    if (Math.hypot(playerX - TREK_KEY_SPOTS.teahouseTelescope.x, playerZ - TREK_KEY_SPOTS.teahouseTelescope.z) <= 3.6) {
-      return {
-        kind: 'use-scenic-telescope',
-        label: 'Look Through Brass Scenic Telescope',
-        targetX: TREK_KEY_SPOTS.teahouseTelescope.x,
-        targetZ: TREK_KEY_SPOTS.teahouseTelescope.z,
-      };
-    }
-    if (Math.hypot(playerX - TREK_KEY_SPOTS.teahouseKettle.x, playerZ - TREK_KEY_SPOTS.teahouseKettle.z) <= 4.6) {
-      return {
-        kind: 'drink-butter-tea',
-        label: 'Drink Hot Yak Butter Tea & Warm Up',
-        targetX: TREK_KEY_SPOTS.teahouseKettle.x,
-        targetZ: TREK_KEY_SPOTS.teahouseKettle.z,
-      };
-    }
-  }
-
+  void playerY;
   // 0a. Boudhanath Interactive Ritual Spots
   const gompaBowl = BOUDHA_INTERACTIVE_SPOTS.gompaBowl;
   if (Math.hypot(playerX - gompaBowl.x, playerZ - gompaBowl.z) <= 3.6) {
@@ -5292,13 +5437,15 @@ export function recordFootprintDecal(
   slot.side = side;
   slot.age = 0;
   slot.maxAge =
-    surfaceKind === 'wood'
-      ? 4.8
-      : surfaceKind === 'snow' || surfaceKind === 'ice'
-        ? 9.2
-        : surfaceKind === 'grass'
-          ? 6.8
-          : 8.2;
+    surfaceKind === 'water'
+      ? 0.25
+      : surfaceKind === 'wood'
+        ? 4.8
+        : surfaceKind === 'snow' || surfaceKind === 'ice'
+          ? 9.2
+          : surfaceKind === 'grass'
+            ? 6.8
+            : 8.2;
   slot.surfaceKind = surfaceKind;
   slot.active = true;
   return slot;

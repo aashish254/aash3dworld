@@ -2290,6 +2290,25 @@ class SoundEngine {
       if (surface === 'ice') {
         this.playTone(1650 + Math.random() * 220, 0.035, 'triangle', 0.016);
       }
+    } else if (surface === 'water') {
+      const buf = this.createPinkNoiseBuffer(ctx, 0.16);
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(950 + Math.random() * 450, t);
+      bp.frequency.exponentialRampToValueAtTime(380, t + 0.14);
+      bp.Q.value = 1.05;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.055, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(ctx.destination);
+      src.start(t);
+      src.stop(t + 0.155);
+      this.playTone(320 + Math.random() * 140, 0.045, 'sine', 0.018);
+      this.playTone(540 + Math.random() * 180, 0.032, 'sine', 0.012);
     } else {
       const pitch = 148 + (Math.random() - 0.5) * 24;
       this.playTone(pitch, 0.048, 'triangle', 0.036);

@@ -10,6 +10,8 @@ import {
   LUMBINI_PEACE_CANAL,
   LUMBINI_SACRED_POND,
   OUTER_TEMPLE_ARTIFACT_SPOTS,
+  RIVER_EXTENT,
+  RIVER_FOOTBRIDGES,
   ROAD_PATHS,
   SPAWN_POSITION,
   TreeSpecies,
@@ -39,11 +41,16 @@ import {
   isInPumdikotHardSurface,
   isInPumdikotPrecinct,
 } from './pumdikotData';
-import { applyRealisticWaterShader, createReflectivePondSurface } from './waterShader';
+import {
+  REFLECTIVE_WATER_ENV_UNIFORMS,
+  applyRealisticWaterShader,
+  createReflectivePondSurface,
+} from './waterShader';
 import { buildMuseumCausewayBridge } from './lumbiniBridgeAndToranaCraft';
 import { getCachedMaterial, getCachedTexture, mergeStaticMeshesByMaterial } from './meshOptimization';
 import { createHimalayanAmphitheater } from './himalayaAmphitheater';
-import { SAGARMATHA_PEAK_CENTER, isInsideTrekMountainFootprint } from './himalayaTrekData';
+import { EVEREST_MASSIF_ANCHORS } from './himalayaEverestMassif';
+import { createDetailedRiverEcosystem } from './riverCraft';
 
 export const WORLD_HAZE_UNIFORMS = {
   uHazeColor: { value: new THREE.Color('#c9dfef') },
@@ -120,7 +127,7 @@ export function applyTerrainMultiLayerShader(
 ): void {
   const isHimalayas = Boolean(opts.isHimalayas);
   mat.customProgramCacheKey = () =>
-    isHimalayas ? 'himalaya-multilayer-v1' : 'terrain-multilayer-v1';
+    isHimalayas ? 'himalaya-multilayer-v1' : 'terrain-multilayer-v2';
 
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uHazeColor = WORLD_HAZE_UNIFORMS.uHazeColor;
@@ -129,6 +136,7 @@ export function applyTerrainMultiLayerShader(
     shader.uniforms.uHazeDensity = WORLD_HAZE_UNIFORMS.uHazeDensity;
     shader.uniforms.uHeightFalloff = WORLD_HAZE_UNIFORMS.uHeightFalloff;
     shader.uniforms.uMaxHaze = WORLD_HAZE_UNIFORMS.uMaxHaze;
+    shader.uniforms.uTerrainWaterTime = REFLECTIVE_WATER_ENV_UNIFORMS.uWaterTime;
 
     shader.uniforms.uGrassMap = { value: textures.meadowMap };
     shader.uniforms.uGrassNormal = { value: textures.meadowNormal };
@@ -190,6 +198,7 @@ export function applyTerrainMultiLayerShader(
       uniform sampler2D uRockRough;
       uniform sampler2D uRockAo;
       uniform float uIsHimalayas;
+      uniform float uTerrainWaterTime;
 
       varying vec3 vHazeWorldPos;
       varying vec3 vTerrainWorldPos;
@@ -289,6 +298,21 @@ export function applyTerrainMultiLayerShader(
              terrainBlendRough = mix(terrainBlendRough, 0.74, snowMask);
              terrainBlendMapN = normalize(mix(terrainBlendMapN, snowDriftN, snowMask * 0.85));
              terrainBlendAo = mix(terrainBlendAo, 0.96, snowMask * 0.72);
+           } else {
+             // Wet shoreline darkening + glossy water-film roughness & underwater riverbed caustics
+             float waterZone = smoothstep(0.22, 0.65, wLayer.y + wLayer.z * 0.45);
+             float dampMask = (1.0 - smoothstep(-0.34, 0.08, vTerrainWorldPos.y)) * waterZone;
+             float submergeMask = (1.0 - smoothstep(-0.46, -0.32, vTerrainWorldPos.y)) * waterZone;
+             layerAlbedo *= mix(1.0, 0.44, dampMask);
+             layerAlbedo = mix(layerAlbedo, layerAlbedo * vec3(0.68, 0.94, 0.96), submergeMask * 0.48);
+             terrainBlendRough = mix(terrainBlendRough, 0.19, dampMask * 0.86);
+             if (submergeMask > 0.01) {
+               float ct = uTerrainWaterTime * 1.9;
+               float ca = 1.0 - smoothstep(0.0, 0.34, abs(sin(tPos.x * 2.1 + cos(tPos.y * 1.8 + ct)) + cos(tPos.y * 2.2 - sin(tPos.x * 1.7 - ct * 0.8))));
+               float cb = 1.0 - smoothstep(0.0, 0.36, abs(cos(tPos.x * 2.9 - sin(tPos.y * 2.5 - ct * 0.9)) - sin(tPos.y * 2.6 + cos(tPos.x * 2.3 + ct * 0.7))));
+               float bedCaustics = clamp(ca * 0.55 + cb * 0.48, 0.0, 1.0) * submergeMask;
+               layerAlbedo += vec3(0.05, 0.13, 0.13) * bedCaustics;
+             }
            }
 
            diffuseColor.rgb *= layerAlbedo;
@@ -547,24 +571,30 @@ export function createMountainClouds(): MountainCloudController {
     isLow: boolean;
   }> = [];
 
-  // 360-degree gorge & mid-mountain cloud rings weaving between Sagarmatha Peak & Great Himalaya wall
+  // 360-degree gorge & lower-foothill mist bands (keep upper northern Everest sky crystal clear)
   for (let i = 0; i < 18; i++) {
     const isLow = i >= 10;
     const angle = (i / (isLow ? 8 : 10)) * Math.PI * 2 + (isLow ? 0.35 : 0.12);
-    const radius = isLow ? 740 + (i % 3) * 85 : 1040 + (i % 4) * 95;
-    const baseY = isLow ? 44 + (i % 3) * 16 : 112 + (i % 4) * 28;
-    const scale = isLow ? 1.55 + (i % 2) * 0.4 : 2.15 + (i % 3) * 0.55;
+    const radius = isLow ? 760 + (i % 3) * 85 : 1080 + (i % 4) * 95;
+    const zCheck = Math.sin(angle) * radius;
+    const xCheck = Math.cos(angle) * radius;
+    // Skip high mid-sky ribbons directly in the northern Everest vista corridor
+    if (!isLow && zCheck < -350 && Math.abs(xCheck) < 760) {
+      continue;
+    }
+    const baseY = isLow ? 42 + (i % 3) * 14 : 104 + (i % 4) * 24;
+    const scale = isLow ? 1.35 + (i % 2) * 0.35 : 1.75 + (i % 3) * 0.42;
     const mat = isLow ? mistMat : cloudMat;
 
     const cluster = new THREE.Group();
-    cluster.position.set(Math.cos(angle) * radius, baseY, Math.sin(angle) * radius);
+    cluster.position.set(xCheck, baseY, zCheck);
     cluster.lookAt(0, baseY, 0);
 
     const p1 = new THREE.Mesh(ribbonGeo, mat);
-    p1.scale.set(scale, scale * 0.92, 1);
+    p1.scale.set(scale, scale * 0.85, 1);
     const p2 = new THREE.Mesh(ribbonGeo, mat);
-    p2.position.set(28 * scale, isLow ? 3.5 : 6.0, -14);
-    p2.scale.set(scale * 0.78, scale * 0.74, 1);
+    p2.position.set(24 * scale, isLow ? 2.5 : 4.5, -12);
+    p2.scale.set(scale * 0.74, scale * 0.68, 1);
     cluster.add(p1, p2);
     group.add(cluster);
 
@@ -579,8 +609,8 @@ export function createMountainClouds(): MountainCloudController {
     });
   }
 
-  // Summit wind-blown snow spindrift plumes streaming off Sagarmatha Trek Peak & Great Himalaya spires
-  const spindriftGeo = new THREE.PlaneGeometry(54, 11);
+  // Subtle summit snow spindrift plumes & right-saddle volumetric mist drifting between Nuptse & Everest
+  const spindriftGeo = new THREE.PlaneGeometry(42, 9);
   const spindriftPlumes: Array<{
     mesh: THREE.Mesh;
     anchorX: number;
@@ -590,19 +620,18 @@ export function createMountainClouds(): MountainCloudController {
     span: number;
   }> = [];
   const summitPlumeAnchors: Array<[number, number, number, number]> = [
-    [SAGARMATHA_PEAK_CENTER.x, 218, SAGARMATHA_PEAK_CENTER.z, 0.95], // Flagship Sagarmatha Trek Peak summit
-    [SAGARMATHA_PEAK_CENTER.x - 8, 226, SAGARMATHA_PEAK_CENTER.z - 11, 0.9], // NW summit pinnacle horn
-    [-45, 480, -1545, 2.7], // Great Himalaya Sagarmatha spire
-    [-790, 420, -1240, 2.4], // Machapuchare twin spire
-    [-345, 442, -1440, 2.5], // Ama Dablam spire
-    [315, 456, -1505, 2.5], // Lhotse massif
+    [EVEREST_MASSIF_ANCHORS.everestApex.x + 12, EVEREST_MASSIF_ANCHORS.everestApex.y - 6, EVEREST_MASSIF_ANCHORS.everestApex.z, 1.55],
+    [EVEREST_MASSIF_ANCHORS.lhotseShoulder.x + 6, EVEREST_MASSIF_ANCHORS.lhotseShoulder.y - 6, EVEREST_MASSIF_ANCHORS.lhotseShoulder.z, 1.4],
+    [-820, 342, -1240, 1.8], // Machapuchare twin spire
+    [-560, 338, -1480, 1.8], // Ama Dablam spire
+    [860, 340, -1270, 1.8],  // Makalu massif
   ];
   summitPlumeAnchors.forEach(([ax, ay, az, sc], idx) => {
     const plume = new THREE.Mesh(spindriftGeo, spindriftMat);
     plume.position.set(ax, ay, az);
-    plume.scale.set(sc, sc * 0.85, 1);
-    plume.rotation.y = 0.28 + idx * 0.08;
-    plume.rotation.z = -0.06;
+    plume.scale.set(sc, sc * 0.82, 1);
+    plume.rotation.y = 0.14 + idx * 0.04;
+    plume.rotation.z = -0.04;
     group.add(plume);
     spindriftPlumes.push({
       mesh: plume,
@@ -610,7 +639,58 @@ export function createMountainClouds(): MountainCloudController {
       anchorY: ay,
       anchorZ: az,
       phase: idx * 1.37,
-      span: 14 * sc,
+      span: 10 * sc,
+    });
+  });
+
+  // Volumetric cloud/mist layers drifting gently across the right saddle between Nuptse Ridge & Everest Pyramid
+  const saddleBillowMat = new THREE.MeshBasicMaterial({
+    map: mistTex,
+    color: 0xf4f8ff,
+    transparent: true,
+    opacity: 0.42,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const saddleGeo = new THREE.PlaneGeometry(118, 44);
+  const saddlePuffs: Array<{
+    mesh: THREE.Mesh;
+    baseX: number;
+    baseY: number;
+    baseZ: number;
+    driftAmp: number;
+    speed: number;
+    phase: number;
+  }> = [];
+  const saddleCenter = EVEREST_MASSIF_ANCHORS.rightSaddleMistCenter;
+  const saddleOffsets: Array<[number, number, number, number, number]> = [
+    [-72, -18, 35, 1.35, 0.0],
+    [-24, -4, 14, 1.55, 0.9],
+    [28, 12, -12, 1.85, 1.8],
+    [86, 26, -34, 2.1, 2.6],
+    [138, 18, -58, 1.95, 3.5],
+    [48, -14, 28, 1.65, 4.3],
+    [108, -2, -6, 1.8, 5.1],
+    [-10, 22, -48, 1.45, 5.8],
+  ];
+  saddleOffsets.forEach(([ox, oy, oz, sc, phase], idx) => {
+    const puff = new THREE.Mesh(saddleGeo, saddleBillowMat);
+    const bx = saddleCenter.x + ox;
+    const by = saddleCenter.y + oy;
+    const bz = saddleCenter.z + oz;
+    puff.position.set(bx, by, bz);
+    puff.scale.set(sc, sc * 0.96, 1);
+    puff.rotation.y = (idx % 2 === 0 ? 1 : -1) * 0.14;
+    puff.rotation.z = Math.sin(idx) * 0.08;
+    group.add(puff);
+    saddlePuffs.push({
+      mesh: puff,
+      baseX: bx,
+      baseY: by,
+      baseZ: bz,
+      driftAmp: 22 + (idx % 3) * 8,
+      speed: 0.11 + (idx % 4) * 0.025,
+      phase,
     });
   });
 
@@ -625,16 +705,19 @@ export function createMountainClouds(): MountainCloudController {
       cloudMat.opacity = isFoggy ? 0.62 : isMist ? 0.50 : isSnow ? 0.44 : 0.30;
       mistMat.opacity = isFoggy ? 0.54 : isMist ? 0.42 : isSnow ? 0.34 : 0.20;
       spindriftMat.opacity = isSnow ? 0.68 : isFoggy ? 0.46 : 0.32;
+      saddleBillowMat.opacity = isFoggy ? 0.68 : isMist ? 0.58 : isSnow ? 0.50 : 0.42;
 
       if (alpenglowColor) {
         baseTint.setHex(0xffffff).lerp(alpenglowColor, 0.42);
         cloudMat.color.copy(baseTint);
         mistMat.color.copy(baseTint);
         spindriftMat.color.setHex(0xf6f9ff).lerp(alpenglowColor, 0.35);
+        saddleBillowMat.color.setHex(0xf6f9ff).lerp(alpenglowColor, 0.28);
       } else {
         cloudMat.color.setHex(0xffffff);
         mistMat.color.setHex(0xffffff);
         spindriftMat.color.setHex(0xf4f8ff);
+        saddleBillowMat.color.setHex(0xf4f8ff);
       }
 
       for (const b of banks) {
@@ -652,6 +735,12 @@ export function createMountainClouds(): MountainCloudController {
           p.anchorY + Math.sin(elapsed * 1.6 + p.phase) * 1.4 - cycle * 1.5,
           p.anchorZ - cycle * 3.5,
         );
+      }
+
+      for (const sp of saddlePuffs) {
+        const driftX = Math.sin(elapsed * sp.speed + sp.phase) * sp.driftAmp;
+        const liftY = Math.cos(elapsed * sp.speed * 0.8 + sp.phase) * 4.5;
+        sp.mesh.position.set(sp.baseX + driftX, sp.baseY + liftY, sp.baseZ);
       }
     },
   };
@@ -891,16 +980,22 @@ export function createDioramaTerrain(textures: ProceduralTextureSet): THREE.Mesh
           if (landmarkClear <= 0.001) break;
         }
       }
-      const riverBridgeClear =
+      let riverBridgeClear =
         (x > BRIDGE_BOUNDS.minX - 6 &&
           x < BRIDGE_BOUNDS.maxX + 6 &&
           Math.abs(z - BRIDGE_BOUNDS.centerZ) < 6.5) ||
         (x > 25.0 && x < 44.0 && Math.abs(z - 300.0) < 7.5)
           ? 0
           : 1;
+      for (let fi = 0; fi < RIVER_FOOTBRIDGES.length && riverBridgeClear > 0; fi++) {
+        const fb = RIVER_FOOTBRIDGES[fi];
+        if (Math.abs(z - fb.centerZ) < 6.0 && distRiver < fb.spanHalfX + 4.5) {
+          riverBridgeClear = 0;
+        }
+      }
       const roadFade = THREE.MathUtils.smoothstep(roadDist, 3.6, 7.2);
       const lakeFade = THREE.MathUtils.smoothstep(distLake, GLACIAL_LAKE.basinRadius + 1.5, GLACIAL_LAKE.basinRadius + 7);
-      const riverFade = THREE.MathUtils.smoothstep(distRiver, 3.5, 9.5);
+      const riverFade = THREE.MathUtils.smoothstep(distRiver, 7.5, 13.5);
       const parkScale = inPark ? 0.0 : 1.0;
       const reliefMask = landmarkClear * roadFade * lakeFade * riverFade * riverBridgeClear * parkScale;
 
@@ -952,15 +1047,22 @@ export function createDioramaTerrain(textures: ProceduralTextureSet): THREE.Mesh
     } else if (clearFlag === 3) {
       wPebble = 0.08;
       wRock = THREE.MathUtils.smoothstep(slope, 0.14, 0.42) * 0.52;
-    } else if (distRiver < 9.6 || distLake < GLACIAL_LAKE.basinRadius + 2.4) {
+    } else if (
+      (distRiver < 9.6 && z >= RIVER_EXTENT.minZ - 6 && z <= RIVER_EXTENT.maxZ + 8) ||
+      distLake < GLACIAL_LAKE.basinRadius + 2.4
+    ) {
+      const inRiverSpan = z >= RIVER_EXTENT.minZ - 6 && z <= RIVER_EXTENT.maxZ + 8;
       const riverPeb =
-        distRiver < 9.6 ? 1 - THREE.MathUtils.smoothstep(distRiver, 5.2, 9.6) : 0;
+        inRiverSpan && distRiver < 9.6 ? 1 - THREE.MathUtils.smoothstep(distRiver, 5.4, 9.6) : 0;
       const lakePeb =
         distLake < GLACIAL_LAKE.basinRadius + 2.4
           ? 1 - THREE.MathUtils.smoothstep(distLake, GLACIAL_LAKE.basinRadius - 1.2, GLACIAL_LAKE.basinRadius + 2.4)
           : 0;
       wPebble = Math.max(riverPeb, lakePeb);
-      wRock = THREE.MathUtils.smoothstep(slope, 0.045, 0.18) * 0.72;
+      wRock =
+        inRiverSpan && distRiver < 5.6
+          ? 0
+          : THREE.MathUtils.smoothstep(slope, 0.045, 0.18) * 0.58;
     } else {
       if (roadDist >= 1.5 && roadDist < 4.5 && clearFlag === 0) {
         const shoulderBand =
@@ -1320,6 +1422,15 @@ export function createInstancedGrassField(terrainMesh?: THREE.Mesh): AnimatedGra
     ) {
       return { excluded: true, roadD: 99, distRiver };
     }
+    for (let fi = 0; fi < RIVER_FOOTBRIDGES.length; fi++) {
+      const fb = RIVER_FOOTBRIDGES[fi];
+      if (
+        Math.abs(pz - fb.centerZ) < 4.4 &&
+        Math.abs(px - getRiverCenterX(fb.centerZ)) < fb.spanHalfX + 3.6
+      ) {
+        return { excluded: true, roadD: 99, distRiver };
+      }
+    }
     // Keep ENTIRE Janaki Mandir compound and entire expanded fenced Lumbini Sacred Garden + Peace Canal free of wild grass, flowers & pebbles
     if (px > -152 && px < -50 && pz > 54.5 && pz < 153) {
       return { excluded: true, roadD: 99, distRiver };
@@ -1366,9 +1477,6 @@ export function createInstancedGrassField(terrainMesh?: THREE.Mesh): AnimatedGra
       if (Math.hypot(px - pl.x, pz - pl.z) < pl.r) {
         return { excluded: true, roadD: 99, distRiver };
       }
-    }
-    if (isInsideTrekMountainFootprint(px, pz)) {
-      return { excluded: true, roadD: 99, distRiver };
     }
     const roadD = minDistanceToRoadsFast(px, pz, roadGrid);
     if (roadD < roadClearDist) return { excluded: true, roadD, distRiver };
@@ -1688,38 +1796,41 @@ export function createInstancedGrassField(terrainMesh?: THREE.Mesh): AnimatedGra
  * Natural Himalayan Glacial Meltwater River with Fresnel reflection tinting,
  * stony shallows, submerged riverbed boulders breaking the current, and whitewater ripples.
  */
-export function createAnimatedRiver(textures: ProceduralTextureSet): AnimatedWaterController {
+export function createAnimatedRiver(
+  textures: ProceduralTextureSet,
+  terrainMesh?: THREE.Mesh,
+): AnimatedWaterController {
   const group = new THREE.Group();
 
-  const geo = new THREE.PlaneGeometry(14.5, 636, 36, 1272);
+  const riverLen = RIVER_EXTENT.maxZ - RIVER_EXTENT.minZ;
+  const riverMidZ = (RIVER_EXTENT.minZ + RIVER_EXTENT.maxZ) * 0.5;
+  const geo = new THREE.PlaneGeometry(22.0, riverLen, 56, 1616);
   geo.rotateX(-Math.PI / 2);
-  geo.translate(0, 0, 164);
+  geo.translate(0, 0, riverMidZ);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const rx = pos.getX(i);
     const rz = pos.getZ(i);
     pos.setX(i, rx + getRiverCenterX(rz));
-    if (rz < -142) {
-      pos.setY(i, -((-142 - rz) * 0.08));
-    }
   }
   geo.computeVertexNormals();
 
   const uTime = { value: 0 };
   const riverNormal = textures.waterNormal ? textures.waterNormal.clone() : null;
   if (riverNormal) {
-    riverNormal.repeat.set(6, 260);
+    riverNormal.repeat.set(7, 320);
     riverNormal.needsUpdate = true;
   }
   const mat = new THREE.MeshStandardMaterial({
-    color: 0x153e46,
+    color: 0xffffff,
     normalMap: riverNormal,
-    normalScale: new THREE.Vector2(0.28, 0.28),
-    roughness: 0.38,
-    metalness: 0.05,
-    envMapIntensity: 0.16,
+    normalScale: new THREE.Vector2(0.35, 0.35),
+    roughness: 0.08,
+    metalness: 0.14,
+    envMapIntensity: 0.22,
     transparent: true,
     opacity: 0.94,
+    depthWrite: false,
     polygonOffset: true,
     polygonOffsetFactor: 1,
     polygonOffsetUnits: 1,
@@ -1727,130 +1838,26 @@ export function createAnimatedRiver(textures: ProceduralTextureSet): AnimatedWat
 
   applyRealisticWaterShader(mat, uTime, {
     mode: 'river',
-    maxRadius: 7.25,
-    flowSpeed: 2.1,
-    deepTint: 0x07262d,
-    shallowTint: 0x14454b,
+    maxRadius: 11.0,
+    flowSpeed: 2.25,
+    deepTint: 0x0a4a56,
+    shallowTint: 0x26898a,
   });
 
   const waterMesh = new THREE.Mesh(geo, mat);
-  waterMesh.position.y = -0.34;
+  waterMesh.position.y = RIVER_EXTENT.waterY;
   waterMesh.receiveShadow = true;
   waterMesh.userData.nonCollidable = true;
   group.add(waterMesh);
 
-  const stoneGeo = new THREE.IcosahedronGeometry(0.82, 3);
-  if (stoneGeo.attributes.uv) {
-    stoneGeo.setAttribute('uv1', stoneGeo.attributes.uv.clone());
-  }
-  const sPos = stoneGeo.attributes.position;
-  for (let i = 0; i < sPos.count; i++) {
-    const vx = sPos.getX(i);
-    const vy = sPos.getY(i);
-    const vz = sPos.getZ(i);
-    const n =
-      0.82 +
-      0.22 * Math.sin(vx * 3.1 + vy * 2.4) * Math.cos(vz * 3.5) +
-      0.08 * Math.sin(vx * 7.2 - vz * 6.4);
-    sPos.setXYZ(i, vx * n, vy * n * 0.68, vz * n);
-  }
-  stoneGeo.computeVertexNormals();
-
-  const riverStoneMat = new THREE.MeshStandardMaterial({
-    map: textures.rockMap ?? textures.meadowMap,
-    normalMap: textures.rockNormal,
-    normalScale: new THREE.Vector2(0.95, 0.95),
-    roughnessMap: textures.rockRough ?? textures.meadowRough,
-    aoMap: textures.rockAo,
-    aoMapIntensity: 0.78,
-    color: 0xbcbab4,
-    roughness: 0.52,
-    metalness: 0.04,
-  });
-
-  const stoneCoords: Array<{ x: number; y: number; z: number; s: number }> = [];
-  for (let i = 0; i < 196; i++) {
-    const z = -150 + i * 3.15 + Math.sin(i * 1.9) * 0.75;
-    if (Math.abs(z - BRIDGE_BOUNDS.centerZ) < 6.5) continue;
-    if (z >= 220 && z <= 382) continue;
-    const rcX = getRiverCenterX(z);
-    const maxOffset = 4.2;
-    const offset = Math.sin(i * 2.71) * maxOffset;
-    const x = rcX + offset;
-    const bedY = groundHeightAt(x, z);
-    const s = 0.68 + (i % 5) * 0.26;
-    const halfH = s * 0.72 * 0.56;
-    stoneCoords.push({
-      x,
-      y: bedY + halfH * 0.45,
-      z,
-      s,
-    });
-  }
-
-  const riverStones = new THREE.InstancedMesh(stoneGeo, riverStoneMat, stoneCoords.length);
-  riverStones.castShadow = true;
-  riverStones.receiveShadow = true;
-  stoneCoords.forEach((sc, idx) => {
-    _vec3.set(sc.x, sc.y, sc.z);
-    _quat.setFromEuler(_euler.set(idx * 0.4, idx * 1.1, idx * 0.25));
-    _scale.set(sc.s * 1.15, sc.s * 0.72, sc.s);
-    _mat4.compose(_vec3, _quat, _scale);
-    riverStones.setMatrixAt(idx, _mat4);
-    const tone = 0.36 + (idx % 4) * 0.06;
-    _color.setRGB(tone, tone * 0.98, tone * 0.95);
-    riverStones.setColorAt(idx, _color);
-  });
-  riverStones.instanceMatrix.needsUpdate = true;
-  if (riverStones.instanceColor) riverStones.instanceColor.needsUpdate = true;
-  riverStones.computeBoundingSphere();
-  group.add(riverStones);
-
-  // Drifting stylized autumn & sakura leaves riding the river current
-  const leafCount = 96;
-  const leafGeo = new THREE.PlaneGeometry(0.24, 0.14);
-  leafGeo.rotateX(-Math.PI / 2);
-  const leafMat = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    roughness: 0.65,
-    side: THREE.DoubleSide,
-  });
-  const floatingLeaves = new THREE.InstancedMesh(leafGeo, leafMat, leafCount);
-  floatingLeaves.userData.nonCollidable = true;
-  const leafMeta: Array<{ offset: number; zBase: number; speed: number; rot: number; phase: number }> = [];
-  const leafColors = [0xd95338, 0xe88d3a, 0xf2b5c8, 0xd4a438, 0xc7402a];
-  for (let i = 0; i < leafCount; i++) {
-    leafMeta.push({
-      offset: (Math.sin(i * 19.37) * 0.65) * 4.5,
-      zBase: -150 + (i / leafCount) * 600,
-      speed: 1.35 + (i % 5) * 0.22,
-      rot: i * 1.4,
-      phase: i * 0.87,
-    });
-    _color.setHex(leafColors[i % leafColors.length]);
-    floatingLeaves.setColorAt(i, _color);
-  }
-  if (floatingLeaves.instanceColor) floatingLeaves.instanceColor.needsUpdate = true;
-  floatingLeaves.computeBoundingSphere();
-  group.add(floatingLeaves);
+  const ecosystem = createDetailedRiverEcosystem(textures, uTime, terrainMesh);
+  group.add(ecosystem.group);
 
   return {
     group,
     update: (elapsed: number) => {
       uTime.value = elapsed;
-      for (let i = 0; i < leafCount; i++) {
-        const m = leafMeta[i];
-        const span = 600;
-        const z = ((m.zBase + elapsed * m.speed + 150) % span) - 150;
-        const x = getRiverCenterX(z) + m.offset + Math.sin(elapsed * 0.9 + m.phase) * 0.45;
-        const y = -0.305 + Math.sin(elapsed * 2.2 + m.phase) * 0.014;
-        _vec3.set(x, y, z);
-        _quat.setFromEuler(_euler.set(0.05 * Math.sin(elapsed * 2 + m.phase), m.rot + elapsed * 0.35, 0.04 * Math.cos(elapsed * 1.7 + m.phase)));
-        _scale.setScalar(1.0);
-        _mat4.compose(_vec3, _quat, _scale);
-        floatingLeaves.setMatrixAt(i, _mat4);
-      }
-      floatingLeaves.instanceMatrix.needsUpdate = true;
+      ecosystem.update(elapsed);
     },
   };
 }

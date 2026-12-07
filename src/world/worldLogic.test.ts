@@ -10,6 +10,10 @@ import {
   LUMBINI_PEACE_CANAL,
   LUMBINI_PUSHKARINI_POND,
   LUMBINI_SACRED_POND,
+  OUTER_TEMPLE_ARTIFACT_SPOTS,
+  RIVER_EXTENT,
+  RIVER_FOOTBRIDGES,
+  RIVER_STEPPING_FORD_Z,
   ROAD_LANTERN_COORDS,
   ROAD_PATHS,
   SPAWN_POSITION,
@@ -41,6 +45,9 @@ import {
   getLandmarkApproachCueRadius,
   getLandmarkApproachPoint,
   getRiverCenterX,
+  getRiverFootbridgeBounds,
+  getRiverFootbridgeDeckY,
+  getRiverSteppingStones,
   getSurfaceHeightAt,
   groundHeightAt,
   isInLumbiniPushkariniPond,
@@ -48,6 +55,7 @@ import {
   isOnLumbiniBridgeAbutmentPier,
   isOnLumbiniCanalBridge,
   isOnLumbiniSacredBridge,
+  isOnRiverFootbridge,
   isWalkablePosition,
   mapWmoToWeather,
   sampleBirdFlightState,
@@ -60,7 +68,7 @@ test('spawn and all landmark plazas sit on walkable terrain above water', () => 
   assert.equal(WORLD_RADIUS, 560);
   assert.equal(isWalkablePosition(SPAWN_POSITION.x, SPAWN_POSITION.z), true);
   assert.ok(groundHeightAt(SPAWN_POSITION.x, SPAWN_POSITION.z) > -0.2);
-  assert.equal(LANDMARKS.length, 11);
+  assert.equal(LANDMARKS.length, 10);
 
   for (const lm of LANDMARKS) {
     assert.ok(
@@ -219,17 +227,20 @@ test('Janaki Mandir front staircase, Simha Dwar gateway arch, and inner Prangan 
   assert.equal(ROAD_LANTERN_COORDS.length, 0);
 });
 
-test('suspension bridge connects Kathmandu west bank to VIT Vellore east bank', () => {
+test('suspension bridge and natural shallow river allow crossing between west and east banks', () => {
   for (let x = BRIDGE_BOUNDS.minX; x <= BRIDGE_BOUNDS.maxX; x += 0.5) {
     assert.equal(isWalkablePosition(x, BRIDGE_BOUNDS.centerZ), true);
     assert.ok(groundHeightAt(x, BRIDGE_BOUNDS.centerZ) >= BRIDGE_BOUNDS.deckY);
   }
-  // River off-bridge is blocked from walking into deep water
+  // Natural river outside Pashupatinath has shallow wadeable gravel channel (-0.95..-0.35m)
   const riverX = getRiverCenterX(4);
-  assert.equal(isWalkablePosition(riverX, 4), false);
+  assert.equal(isWalkablePosition(riverX, 4), true);
+  assert.equal(getFootstepSurfaceKind(riverX, 4), 'water');
+  const bedY = groundHeightAt(riverX, 4);
+  assert.ok(bedY < RIVER_EXTENT.waterY && bedY > -1.05, `Expected shallow wadeable riverbed, got ${bedY}`);
   const safeBankX = riverX - 8;
-  const clamped = clampToWalkable(safeBankX, 4, riverX, 4);
-  assert.equal(clamped.x, safeBankX);
+  const crossed = clampToWalkable(safeBankX, 4, riverX + 8, 4);
+  assert.ok(crossed.x > riverX + 4, 'Player should wade smoothly across the natural river from west to east bank');
 });
 
 test('time-of-day solar cycle produces distinct day, dusk, and night lighting', () => {
@@ -462,8 +473,7 @@ test('world obstacles prevent walking through trees, boulders, lanterns, kiosks,
     if (
       lm.id !== 'janaki-mandir' &&
       lm.id !== 'lumbini-buddha' &&
-      lm.id !== 'pumdikot-shiva' &&
-      lm.id !== 'himalayan-trek'
+      lm.id !== 'pumdikot-shiva'
     ) {
       assert.equal(
         isWalkablePosition(lm.position.x, lm.position.z),
@@ -3688,8 +3698,77 @@ test('createInstancedGrassField excludes Pashupatinath East Bank promenade, fenc
   assert.ok(sleshmantakCount >= 20, `Expected Sleshmantak Forest east of fence to remain grassy, got ${sleshmantakCount}`);
 });
 
+test('river water covers full valley (-168..640), banks stay above water, and rustic footbridges + stepping-stone fords cross cleanly', async () => {
+  const THREE = await import('three');
+  const { createAnimatedRiver } = await import('./mountainAndTerrain');
+  const { StaticPhysicsWorld } = await import('./physicsBvh');
 
+  // 1. Riverbanks stay dry above -0.34m water across south river (z = 440..540) where valley previously dipped
+  for (const z of [40, 115, 190, 435, 495, 520, 540]) {
+    const cx = getRiverCenterX(z);
+    assert.ok(groundHeightAt(cx, z) < RIVER_EXTENT.waterY - 0.15, `River channel at z=${z} submerged`);
+    assert.ok(groundHeightAt(cx - 10.5, z) > RIVER_EXTENT.waterY + 0.08, `West bank at z=${z} above water`);
+    assert.ok(groundHeightAt(cx + 10.5, z) > RIVER_EXTENT.waterY + 0.08, `East bank at z=${z} above water`);
+  }
 
+  // 2. Both rustic footbridges are walkable bank-to-bank with timber arch height & side guard rails
+  for (const fb of RIVER_FOOTBRIDGES) {
+    const bounds = getRiverFootbridgeBounds(fb);
+    assert.equal(isOnRiverFootbridge(bounds.centerX, fb.centerZ), true);
+    const midDeckY = getRiverFootbridgeDeckY(bounds.centerX, fb.centerZ)!;
+    assert.ok(midDeckY > 1.15, `Footbridge ${fb.id} center arch rises cleanly over water (${midDeckY})`);
+    for (let x = bounds.minX; x <= bounds.maxX; x += 0.5) {
+      assert.equal(isWalkablePosition(x, fb.centerZ, 0.25), true, `Footbridge deck walkable at x=${x}, z=${fb.centerZ}`);
+      assert.equal(getFootstepSurfaceKind(x, fb.centerZ, midDeckY), 'wood');
+      assert.equal(findWaterEdgeRippleOrigin(x, fb.centerZ, 3), null);
+    }
+    // Side parapet rail blocks plunging off bridge side
+    assert.equal(isWalkablePosition(bounds.centerX, fb.centerZ + fb.halfWidth - 0.15, midDeckY), false);
+    // Wading under arch still works cleanly
+    assert.ok(getSurfaceHeightAt(bounds.centerX, fb.centerZ, -0.78) < RIVER_EXTENT.waterY);
+  }
 
+  // 3. Stepping-stone fords keep player dry above -0.34m water across all 4 ford crossings
+  const stones = getRiverSteppingStones();
+  assert.equal(stones.length, RIVER_STEPPING_FORD_Z.length * 6);
+  for (const st of stones) {
+    assert.equal(isWalkablePosition(st.x, st.z, -0.14), true);
+    assert.ok(getSurfaceHeightAt(st.x, st.z, -0.14) >= -0.15);
+    assert.equal(getFootstepSurfaceKind(st.x, st.z, -0.14), 'stone');
+    assert.equal(findWaterEdgeRippleOrigin(st.x, st.z, 2), null);
+  }
 
+  // 4. Built river mesh covers z = -168..640 cleanly & physics floor supports walking across south footbridge
+  const tex = new THREE.DataTexture(new Uint8Array([200, 180, 160, 255]), 1, 1, THREE.RGBAFormat);
+  tex.needsUpdate = true;
+  const mockTextures = new Proxy(
+    {},
+    { get: () => tex },
+  ) as unknown as import('./proceduralTextures').ProceduralTextureSet;
+  const river = createAnimatedRiver(mockTextures);
+  river.group.updateMatrixWorld(true);
+  river.update(1.5);
 
+  let waterPlane: THREE.Mesh | null = null;
+  let totalInstancedMeshes = 0;
+  river.group.traverse((obj) => {
+    if (obj instanceof THREE.InstancedMesh) {
+      totalInstancedMeshes++;
+    } else if (obj instanceof THREE.Mesh && obj.geometry instanceof THREE.PlaneGeometry) {
+      if ((obj.geometry.parameters.height ?? 0) > 700) {
+        waterPlane = obj;
+      }
+    }
+  });
+  assert.ok(waterPlane, 'Continuous river PlaneGeometry > 700m must exist');
+  const box = new THREE.Box3().setFromObject(waterPlane);
+  assert.ok(box.min.z <= -167 && box.max.z >= 639, `River water must span z=-168..640, got ${box.min.z}..${box.max.z}`);
+  assert.ok(totalInstancedMeshes >= 7, 'River ecosystem should include cobbles, boulders, wakes, reeds, driftwood, stepping stones, and leaves');
+
+  const physics = new StaticPhysicsWorld();
+  physics.buildFromScene(river.group);
+  const southFb = RIVER_FOOTBRIDGES[1];
+  const southCx = getRiverCenterX(southFb.centerZ);
+  const floorMid = physics.sampleFloorHeight(southCx, southFb.centerZ, 3.0);
+  assert.ok(floorMid !== null && floorMid > 1.0, `South footbridge deck floor height should be > 1.0m, got ${floorMid}`);
+});
