@@ -24,7 +24,6 @@ import {
   TimeLightingState,
   TimePreset,
   TreeSpecies,
-  WORLD_RADIUS,
   WeatherKind,
   clampCameraPitch,
   clampToWalkable,
@@ -59,6 +58,7 @@ import {
   isOnLumbiniCanalBridge,
   isOnLumbiniSacredBridge,
   isOnRiverFootbridge,
+  isWithinExplorableBounds,
   recordFootprintDecal,
   resolveThirdPersonCameraFloorClearance,
   stepFootprintDecalPool,
@@ -294,6 +294,22 @@ export class WorldEngine {
   private shadowForceDirty = true;
   private lastShadowTargetY = 0;
   private maxMovingPropSpeed = 0;
+  private complexMicroBuckets: Array<{
+    anchorX: number;
+    anchorZ: number;
+    radiusSq: number;
+    objects: THREE.Object3D[];
+    visible: boolean;
+  }> = [];
+  private microLodTmpBox = new THREE.Box3();
+  private microLodLocalBox = new THREE.Box3();
+  private lastEmissiveScale = -1;
+  private lastActiveFootprintCount = -1;
+  private propSleeping = new Uint8Array(0);
+  private propCachedFloorY = new Float64Array(0);
+  private propLastCheckX = new Float64Array(0);
+  private propLastCheckY = new Float64Array(0);
+  private propLastCheckZ = new Float64Array(0);
   private lastHudTickAt = -10;
   private lastDiscreteHud: DiscreteHudState | null = null;
   private lastEmittedAltRounded = -1;
@@ -314,6 +330,15 @@ export class WorldEngine {
   private wheelSpotsScratch: Array<{ x: number; z: number }> = [];
   private bellSpotsScratch: Array<{ x: number; z: number }> = [];
   private lampSpotsScratch: Array<{ x: number; z: number; isLit: boolean }> = [];
+  private gheeLampRacksScratch = PASHUPATI_INTERACTIVE_SPOTS.gheeLampRacks.map((r) => ({
+    x: r.x,
+    z: r.z,
+    lit: false,
+  }));
+  private pashupatiContextScratch = {
+    gheeLampRacks: this.gheeLampRacksScratch,
+    aaratiTerrace: PASHUPATI_INTERACTIVE_SPOTS.aaratiTerraceCenter,
+  };
   private listenerPoseScratch = { x: 0, y: 0, z: 0, forwardX: 0, forwardY: 0, forwardZ: -1 };
   private beaconPosX = new Float64Array(0);
   private beaconPosZ = new Float64Array(0);
@@ -1455,6 +1480,101 @@ export class WorldEngine {
       }
 
       // Proximity inspection prompts are surfaced cleanly in the HUD without floating ground circles.
+      if (
+        lm.id === 'kathmandu-stupa' ||
+        lm.id === 'boudhanath-stupa' ||
+        lm.id === 'pumdikot-shiva' ||
+        lm.id === 'janaki-mandir' ||
+        lm.id === 'lumbini-buddha'
+      ) {
+        this.registerComplexMicroDetails(built.group, lm.position.x, lm.position.z);
+      }
+    }
+  }
+
+  private registerComplexMicroDetails(
+    rootGroup: THREE.Object3D,
+    anchorX: number,
+    anchorZ: number,
+  ): void {
+    rootGroup.updateMatrixWorld(true);
+    const microObjects: THREE.Object3D[] = [];
+    const flameObjects: THREE.Object3D[] = [];
+
+    const visit = (obj: THREE.Object3D) => {
+      if (obj.layers.mask !== 1 || obj.userData?.isReflectiveWater) return;
+      if (obj.userData?.isDiyoFireRig) {
+        for (const child of obj.children) {
+          if (child.userData?.noMerge) {
+            flameObjects.push(child);
+          } else {
+            visit(child);
+          }
+        }
+        return;
+      }
+      if ((obj as THREE.Mesh).isMesh) {
+        const mesh = obj as THREE.Mesh;
+        if (!mesh.geometry) return;
+        const isInst = Boolean((mesh as THREE.InstancedMesh).isInstancedMesh);
+        if (isInst) {
+          const im = mesh as THREE.InstancedMesh;
+          if (!im.boundingBox) im.computeBoundingBox();
+          if (im.boundingBox && !im.boundingBox.isEmpty()) {
+            this.microLodLocalBox.copy(im.boundingBox);
+            this.microLodTmpBox.copy(this.microLodLocalBox).applyMatrix4(im.matrixWorld);
+            const dy = this.microLodTmpBox.max.y - this.microLodTmpBox.min.y;
+            if (dy < 3.5 && this.microLodTmpBox.max.y < 7.5 && im.count >= 16 && !im.userData?.keepFarVisible) {
+              microObjects.push(im);
+            }
+          }
+          return;
+        }
+        if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+        if (mesh.geometry.boundingBox && !mesh.geometry.boundingBox.isEmpty()) {
+          this.microLodLocalBox.copy(mesh.geometry.boundingBox);
+          this.microLodTmpBox.copy(this.microLodLocalBox).applyMatrix4(mesh.matrixWorld);
+          const dx = this.microLodTmpBox.max.x - this.microLodTmpBox.min.x;
+          const dy = this.microLodTmpBox.max.y - this.microLodTmpBox.min.y;
+          const dz = this.microLodTmpBox.max.z - this.microLodTmpBox.min.z;
+          const maxDim = Math.max(dx, dy, dz);
+          if (mesh.castShadow && maxDim < 0.34) {
+            mesh.castShadow = false;
+          }
+          if (
+            !mesh.userData?.isMergedBatch &&
+            !mesh.userData?.keepFarVisible &&
+            maxDim < 2.2 &&
+            this.microLodTmpBox.max.y < 9.5
+          ) {
+            microObjects.push(mesh);
+          }
+        }
+      }
+      for (let i = 0; i < obj.children.length; i++) {
+        visit(obj.children[i]);
+      }
+    };
+
+    visit(rootGroup);
+
+    if (microObjects.length > 0) {
+      this.complexMicroBuckets.push({
+        anchorX,
+        anchorZ,
+        radiusSq: 155 * 155,
+        objects: microObjects,
+        visible: true,
+      });
+    }
+    if (flameObjects.length > 0) {
+      this.complexMicroBuckets.push({
+        anchorX,
+        anchorZ,
+        radiusSq: 118 * 118,
+        objects: flameObjects,
+        visible: true,
+      });
     }
   }
 
@@ -2143,8 +2263,19 @@ export class WorldEngine {
   private buildInteractiveProps(): void {
     this.interactiveProps = createInteractiveProps(this.textures);
     this.propHitTargets = [];
-    this.propSoundCooldowns = new Array(this.interactiveProps.length).fill(0);
-    for (const p of this.interactiveProps) {
+    const nProps = this.interactiveProps.length;
+    this.propSoundCooldowns = new Array(nProps).fill(0);
+    this.propSleeping = new Uint8Array(nProps);
+    this.propCachedFloorY = new Float64Array(nProps);
+    this.propLastCheckX = new Float64Array(nProps);
+    this.propLastCheckY = new Float64Array(nProps);
+    this.propLastCheckZ = new Float64Array(nProps);
+    for (let i = 0; i < nProps; i++) {
+      const p = this.interactiveProps[i];
+      this.propCachedFloorY[i] = p.y;
+      this.propLastCheckX[i] = p.x;
+      this.propLastCheckY[i] = p.y;
+      this.propLastCheckZ[i] = p.z;
       this.scene.add(p.mesh);
       this.propHitTargets.push(...p.hitMeshes);
     }
@@ -2520,6 +2651,10 @@ export class WorldEngine {
   private updateFootprintDecals(dt: number): void {
     if (!this.footprintInst) return;
     const activeCount = stepFootprintDecalPool(this.footprintPool, dt);
+    if (activeCount === 0 && this.lastActiveFootprintCount === 0) {
+      return;
+    }
+    this.lastActiveFootprintCount = activeCount;
     const slots = this.footprintPool.slots;
     for (let i = 0; i < slots.length; i++) {
       const s = slots[i];
@@ -3552,6 +3687,7 @@ export class WorldEngine {
         this.snappedAssetsCount += standingRoots.length;
         this.writeDataset('snappedAssets', String(this.snappedAssetsCount));
       }
+      this.registerComplexMicroDetails(lanternsRoot, -92, 92);
     }
     this.shadowForceDirty = true;
     this.writeDataset('lanternsLoaded', 'true');
@@ -4245,10 +4381,10 @@ export class WorldEngine {
 
     this.raycaster.layers.set(0);
     this.raycaster.setFromCamera(_pointer, this.camera);
-    const groundHits = this.raycaster.intersectObject(this.terrainMesh, false);
+    const groundHits = this.raycaster.intersectObject(this.terrainMesh, true);
     if (groundHits.length > 0) {
       const pt = groundHits[0].point;
-      if (Math.hypot(pt.x, pt.z) > WORLD_RADIUS - 3) return;
+      if (!isWithinExplorableBounds(pt.x, pt.z)) return;
       if (this.placementMode) {
         this.placementMode = false;
         this.callbacks.onPlaceWaypointRequest(pt.x, pt.z);
@@ -4661,6 +4797,10 @@ export class WorldEngine {
       }
     }
 
+    for (let i = 0; i < this.gheeLampRacksScratch.length; i++) {
+      this.gheeLampRacksScratch[i].lit = Boolean(this.pashupatiGheeRackLit[i]);
+    }
+
     return computeContextualWorldAction(
       this.playerPos.x,
       this.playerPos.z,
@@ -4670,14 +4810,7 @@ export class WorldEngine {
       this.pebbleSpots,
       this.meditationSpots,
       this.lampSpotsScratch,
-      {
-        gheeLampRacks: PASHUPATI_INTERACTIVE_SPOTS.gheeLampRacks.map((r, idx) => ({
-          x: r.x,
-          z: r.z,
-          lit: Boolean(this.pashupatiGheeRackLit[idx]),
-        })),
-        aaratiTerrace: PASHUPATI_INTERACTIVE_SPOTS.aaratiTerraceCenter,
-      },
+      this.pashupatiContextScratch,
       this.playerPos.y,
     );
   }
@@ -5218,9 +5351,25 @@ export class WorldEngine {
     const lx = this.currentLookAt.x;
     const ly = this.currentLookAt.y;
     const lz = this.currentLookAt.z;
-    this.sunLight.target.position.set(lx, ly, lz);
+    const shadowTexel = 136 / Math.max(512, this.sunLight.shadow.mapSize.x || 2048);
+    const snapLx = Math.round(lx / shadowTexel) * shadowTexel;
+    const snapLz = Math.round(lz / shadowTexel) * shadowTexel;
+    this.sunLight.target.position.set(snapLx, ly, snapLz);
     this.sunLight.target.updateMatrixWorld();
-    this.sunLight.position.set(lx + sunOffX, ly + sunOffY, lz + sunOffZ);
+    this.sunLight.position.set(snapLx + sunOffX, ly + sunOffY, snapLz + sunOffZ);
+
+    for (let i = 0; i < this.complexMicroBuckets.length; i++) {
+      const bucket = this.complexMicroBuckets[i];
+      const bdx = lx - bucket.anchorX;
+      const bdz = lz - bucket.anchorZ;
+      const shouldShow = bdx * bdx + bdz * bdz <= bucket.radiusSq;
+      if (shouldShow !== bucket.visible) {
+        bucket.visible = shouldShow;
+        for (let k = 0; k < bucket.objects.length; k++) {
+          bucket.objects[k].visible = shouldShow;
+        }
+      }
+    }
 
     const sunDirLen = Math.hypot(sunOffX, sunOffY, sunOffZ) || 1;
     const sunDirX = sunOffX / sunDirLen;
@@ -5228,8 +5377,8 @@ export class WorldEngine {
     const sunDirZ = sunOffZ / sunDirLen;
     if (!this.isSoftwareGl && this.renderer?.shadowMap.enabled) {
       const nextShadowState: ShadowUpdateCheckInput = {
-        targetX: lx,
-        targetZ: lz,
+        targetX: snapLx,
+        targetZ: snapLz,
         sunDirX,
         sunDirY,
         sunDirZ,
@@ -5240,6 +5389,7 @@ export class WorldEngine {
           nextShadowState,
           this.shadowForceDirty || Math.abs(ly - this.lastShadowTargetY) > 6,
           this.maxMovingPropSpeed,
+          3.5,
         )
       ) {
         this.renderer.shadowMap.needsUpdate = true;
@@ -5247,8 +5397,8 @@ export class WorldEngine {
         if (!this.shadowPrevState) {
           this.shadowPrevState = nextShadowState;
         } else {
-          this.shadowPrevState.targetX = lx;
-          this.shadowPrevState.targetZ = lz;
+          this.shadowPrevState.targetX = snapLx;
+          this.shadowPrevState.targetZ = snapLz;
           this.shadowPrevState.sunDirX = sunDirX;
           this.shadowPrevState.sunDirY = sunDirY;
           this.shadowPrevState.sunDirZ = sunDirZ;
@@ -5466,9 +5616,12 @@ export class WorldEngine {
       this.bloomPass.radius = state.bloomRadius;
       this.bloomPass.threshold = state.bloomThreshold;
     }
-    for (let i = 0; i < this.emissiveRegistry.length; i++) {
-      const entry = this.emissiveRegistry[i];
-      entry.mat.emissiveIntensity = entry.baseIntensity * state.emissiveScale;
+    if (Math.abs(state.emissiveScale - this.lastEmissiveScale) > 0.0005) {
+      this.lastEmissiveScale = state.emissiveScale;
+      for (let i = 0; i < this.emissiveRegistry.length; i++) {
+        const entry = this.emissiveRegistry[i];
+        entry.mat.emissiveIntensity = entry.baseIntensity * state.emissiveScale;
+      }
     }
 
     const fireflyIntensity = computeLumbiniFireflyIntensity(
@@ -6157,7 +6310,29 @@ export class WorldEngine {
 
       const dx = prop.x - this.playerPos.x;
       const dz = prop.z - this.playerPos.z;
-      const dist = Math.hypot(dx, dz);
+      const distSq = dx * dx + dz * dz;
+      const wakeDist = prop.radius + 1.85;
+      const movedExternally =
+        Math.abs(prop.x - this.propLastCheckX[i]) > 0.002 ||
+        Math.abs(prop.y - this.propLastCheckY[i]) > 0.002 ||
+        Math.abs(prop.z - this.propLastCheckZ[i]) > 0.002;
+      const hasVelocity =
+        Math.abs(prop.vx) > 0.02 ||
+        Math.abs(prop.vz) > 0.02 ||
+        Math.abs(prop.vy) > 0.02 ||
+        prop.angVel.lengthSq() > 0.002;
+
+      if (
+        this.propSleeping[i] === 1 &&
+        !hasVelocity &&
+        !movedExternally &&
+        !prop.inWater &&
+        distSq > wakeDist * wakeDist
+      ) {
+        continue;
+      }
+
+      const dist = Math.sqrt(distSq);
       const propTop = prop.y + prop.halfHeight * 2;
 
       if (this.gameState === 'playing') {
@@ -6236,6 +6411,8 @@ export class WorldEngine {
 
         // Overlapping vertically as well -> 3D impulse resolution
         if (prop.y < oTop - 0.05 && pTop > other.y + 0.05 && pdist > 0.001) {
+          this.propSleeping[i] = 0;
+          this.propSleeping[j] = 0;
           const nx = pdx / pdist;
           const nz = pdz / pdist;
           const overlap = minSep - pdist;
@@ -6278,25 +6455,29 @@ export class WorldEngine {
         }
       }
 
-      // Compute exact center floor support (BVH terrain/plinth + lower stacked props) so props never hover on slopes
-      const bvhCenterFloor = this.physicsWorld.sampleFloorHeight(
-        prop.x,
-        prop.z,
-        prop.y + 0.45,
-      );
-      let surfaceFloor =
-        bvhCenterFloor !== null ? bvhCenterFloor : getSurfaceHeightAt(prop.x, prop.z);
+      // Compute exact center floor support only when moving / awake / displaced
+      let surfaceFloor = this.propCachedFloorY[i];
+      if (this.propSleeping[i] === 0 || hasVelocity || movedExternally) {
+        const bvhCenterFloor = this.physicsWorld.sampleFloorHeight(
+          prop.x,
+          prop.z,
+          prop.y + 0.45,
+        );
+        surfaceFloor =
+          bvhCenterFloor !== null ? bvhCenterFloor : getSurfaceHeightAt(prop.x, prop.z);
 
-      for (let j = 0; j < this.interactiveProps.length; j++) {
-        if (i === j) continue;
-        const lower = this.interactiveProps[j];
-        const lowerTop = lower.y + lower.halfHeight * 2;
-        if (lowerTop <= prop.y + 0.14) {
-          const d = Math.hypot(prop.x - lower.x, prop.z - lower.z);
-          if (d < (prop.radius + lower.radius) * 0.74) {
-            surfaceFloor = Math.max(surfaceFloor, lowerTop);
+        for (let j = 0; j < this.interactiveProps.length; j++) {
+          if (i === j) continue;
+          const lower = this.interactiveProps[j];
+          const lowerTop = lower.y + lower.halfHeight * 2;
+          if (lowerTop <= prop.y + 0.14) {
+            const d = Math.hypot(prop.x - lower.x, prop.z - lower.z);
+            if (d < (prop.radius + lower.radius) * 0.74) {
+              surfaceFloor = Math.max(surfaceFloor, lowerTop);
+            }
           }
         }
+        this.propCachedFloorY[i] = surfaceFloor;
       }
 
       const water = this.getWaterSurfaceAt(prop.x, prop.z);
@@ -6310,11 +6491,21 @@ export class WorldEngine {
         angSpeedSq > 0.002 ||
         isSubmerged;
 
-      if (isMoving) {
+      if (!isMoving) {
+        this.propSleeping[i] = 1;
+        this.propLastCheckX[i] = prop.x;
+        this.propLastCheckY[i] = prop.y;
+        this.propLastCheckZ[i] = prop.z;
+      } else {
+        this.propSleeping[i] = 0;
         const nextX = prop.x + prop.vx * dt;
         const nextZ = prop.z + prop.vz * dt;
         const propSpeed = Math.hypot(prop.vx, prop.vz);
-        this.maxMovingPropSpeed = Math.max(this.maxMovingPropSpeed, propSpeed, Math.abs(prop.vy));
+        const sdx = prop.x - this.currentLookAt.x;
+        const sdz = prop.z - this.currentLookAt.z;
+        if (sdx * sdx + sdz * sdz <= 3844) {
+          this.maxMovingPropSpeed = Math.max(this.maxMovingPropSpeed, propSpeed, Math.abs(prop.vy));
+        }
 
         // Allow buoyant props to slide/roll smoothly into river & lake basins instead of bouncing off walkable shore boundary
         const nextWater = this.getWaterSurfaceAt(nextX, nextZ);
@@ -6526,6 +6717,9 @@ export class WorldEngine {
         _eulerTmp.setFromQuaternion(prop.quat);
         prop.rotX = _eulerTmp.x;
         prop.rotZ = _eulerTmp.z;
+        this.propLastCheckX[i] = prop.x;
+        this.propLastCheckY[i] = prop.y;
+        this.propLastCheckZ[i] = prop.z;
       }
     }
 
@@ -6744,8 +6938,13 @@ export class WorldEngine {
     for (const [id, ring] of this.landmarkRings.entries()) {
       const mat = ring.material as THREE.MeshBasicMaterial;
       const active = nearest?.landmark.id === id;
-      mat.opacity = active ? 0.45 : 0.14;
-      ring.scale.setScalar(active ? 1.04 + Math.sin(elapsed * 4) * 0.025 : 1);
+      if (active) {
+        mat.opacity = 0.45;
+        ring.scale.setScalar(1.04 + Math.sin(elapsed * 4) * 0.025);
+      } else if (mat.opacity !== 0.14 || ring.scale.x !== 1) {
+        mat.opacity = 0.14;
+        ring.scale.setScalar(1);
+      }
     }
 
     const inMayaDeviInterior =
@@ -6834,7 +7033,6 @@ export class WorldEngine {
         this.playerPos.y + vert + 1.5,
         this.playerPos.z + Math.cos(this.cameraYaw) * horiz,
       );
-      this.applyCameraOcclusion(_camLookTarget, _camTargetPos);
     }
 
     const camDamp = 1 - Math.exp(-(this.cameraMode === 'first-person' ? 18.0 : 10.5) * dt);

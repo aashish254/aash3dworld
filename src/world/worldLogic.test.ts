@@ -3738,7 +3738,7 @@ test('river water covers full valley (-168..640), banks stay above water, and ru
     assert.equal(findWaterEdgeRippleOrigin(st.x, st.z, 2), null);
   }
 
-  // 4. Built river mesh covers z = -168..640 cleanly & physics floor supports walking across south footbridge
+  // 4. Built river mesh covers z = -412..640 cleanly & physics floor supports walking across south footbridge
   const tex = new THREE.DataTexture(new Uint8Array([200, 180, 160, 255]), 1, 1, THREE.RGBAFormat);
   tex.needsUpdate = true;
   const mockTextures = new Proxy(
@@ -3762,7 +3762,7 @@ test('river water covers full valley (-168..640), banks stay above water, and ru
   });
   assert.ok(waterPlane, 'Continuous river PlaneGeometry > 700m must exist');
   const box = new THREE.Box3().setFromObject(waterPlane);
-  assert.ok(box.min.z <= -167 && box.max.z >= 639, `River water must span z=-168..640, got ${box.min.z}..${box.max.z}`);
+  assert.ok(box.min.z <= -411 && box.max.z >= 639, `River water must span z=-412..640, got ${box.min.z}..${box.max.z}`);
   assert.ok(totalInstancedMeshes >= 7, 'River ecosystem should include cobbles, boulders, wakes, reeds, driftwood, stepping stones, and leaves');
 
   const physics = new StaticPhysicsWorld();
@@ -3772,3 +3772,155 @@ test('river water covers full valley (-168..640), banks stay above water, and ru
   const floorMid = physics.sampleFloorHeight(southCx, southFb.centerZ, 3.0);
   assert.ok(floorMid !== null && floorMid > 1.0, `South footbridge deck floor height should be > 1.0m, got ${floorMid}`);
 });
+
+test('glacial ice blocks, high-detail moraine rocks, and connected meltwater streams span mountain foot with zero pass-through and zero ground clipping', async () => {
+  const THREE = await import('three');
+  const {
+    GLACIAL_MORAINE_ROCK_SPECS,
+    GLACIAL_SHARD_SPECS,
+    GLACIAL_SHARD_SOURCE_BOUNDS,
+    GLACIAL_STREAM_BRANCHES,
+    getGlacialStreamWaterY,
+    evaluateGlacialMeltwaterField,
+  } = await import('./worldLogic');
+  const { createAnimatedRiver, createDioramaTerrain, sampleTerrainMeshHeight } = await import('./mountainAndTerrain');
+  const { StaticPhysicsWorld } = await import('./physicsBvh');
+
+  // 1. Mid-valley spot around z = -168 must be unobstructed natural river (no icebergs)
+  const midCx = getRiverCenterX(-168);
+  assert.equal(isWalkablePosition(midCx, -168), true, 'Mid-valley river at z=-168 should be walkable with icebergs removed');
+  assert.equal(getFootstepSurfaceKind(midCx, -168), 'water');
+  assert.ok(groundHeightAt(midCx, -168) < RIVER_EXTENT.waterY - 0.15);
+
+  // 2. Ice blocks span West, Center, and East mountain gray slopes & green valley with progressive melting scale
+  assert.ok(GLACIAL_SHARD_SPECS.length >= 44);
+  const archetypes = new Set(GLACIAL_SHARD_SPECS.map((s) => s.archetype));
+  assert.ok(archetypes.size >= 5, 'Should feature varied crystalline shard archetypes');
+  assert.ok(GLACIAL_SHARD_SPECS.some((s) => s.x <= -95), 'Should place large ice blocks on far-west mountain apron');
+  assert.ok(GLACIAL_SHARD_SPECS.some((s) => s.x >= 125), 'Should place large ice blocks on far-east mountain apron');
+
+  const upperBlocks = GLACIAL_SHARD_SPECS.filter((s) => s.z <= -520);
+  const lowerBlocks = GLACIAL_SHARD_SPECS.filter((s) => s.z >= -455);
+  const upperAvgH = upperBlocks.reduce((acc, b) => acc + b.sy, 0) / upperBlocks.length;
+  const lowerAvgH = lowerBlocks.reduce((acc, b) => acc + b.sy, 0) / lowerBlocks.length;
+  assert.ok(upperAvgH >= 8.5, `Upper mountain-foot blocks should be huge (>=8.5m avg), got ${upperAvgH.toFixed(2)}`);
+  assert.ok(lowerAvgH <= 2.4, `Near-river melting blocks should shrink (<=2.4m avg), got ${lowerAvgH.toFixed(2)}`);
+
+  for (const sh of GLACIAL_SHARD_SPECS) {
+    assert.ok(
+      sh.x >= GLACIAL_SHARD_SOURCE_BOUNDS.minX &&
+        sh.x <= GLACIAL_SHARD_SOURCE_BOUNDS.maxX &&
+        sh.z >= GLACIAL_SHARD_SOURCE_BOUNDS.minZ &&
+        sh.z <= GLACIAL_SHARD_SOURCE_BOUNDS.maxZ,
+      `Shard ${sh.id} must lie inside mountain-foot source bounds`,
+    );
+    assert.equal(isWalkablePosition(sh.x, sh.z), false, `Ice block ${sh.id} must block player pass-through`);
+  }
+  for (const rk of GLACIAL_MORAINE_ROCK_SPECS) {
+    assert.equal(isWalkablePosition(rk.x, rk.z), false, `Moraine boulder ${rk.id} must block player pass-through`);
+  }
+
+  // 3. Connected meltwater threads slope downhill monotonically into RIVER_EXTENT.waterY and carve wide gravel beds
+  assert.ok(getGlacialStreamWaterY(-565) > getGlacialStreamWaterY(-490));
+  assert.ok(getGlacialStreamWaterY(-490) > RIVER_EXTENT.waterY);
+  assert.ok(Math.abs(getGlacialStreamWaterY(-412) - RIVER_EXTENT.waterY) < 0.01);
+
+  for (const branch of GLACIAL_STREAM_BRANCHES) {
+    for (const nd of branch.nodes) {
+      const mw = evaluateGlacialMeltwaterField(nd.x, nd.z);
+      assert.ok(mw && mw.inStreamWater, `Branch ${branch.id} node (${nd.x}, ${nd.z}) must lie inside meltwater field`);
+      const wy = getGlacialStreamWaterY(nd.z);
+      const bedY = groundHeightAt(nd.x, nd.z);
+      assert.ok(bedY < wy - 0.12, `Carved meltwater bed at (${nd.x}, ${nd.z}) must sit cleanly below water surface`);
+      assert.equal(isWalkablePosition(nd.x, nd.z, bedY), true, `Shallow meltwater stream at (${nd.x}, ${nd.z}) should be wadeable`);
+      assert.equal(getFootstepSurfaceKind(nd.x, nd.z, bedY), 'water');
+    }
+  }
+
+  // 4. Built 3D scene has uninterrupted stream ribbons above terrain mesh, high-detail moraine rocks, and collidable shards/rocks
+  const tex = new THREE.DataTexture(new Uint8Array([200, 180, 160, 255]), 1, 1, THREE.RGBAFormat);
+  tex.needsUpdate = true;
+  const mockTextures = new Proxy({}, { get: () => tex }) as unknown as import('./proceduralTextures').ProceduralTextureSet;
+  const terrain = createDioramaTerrain(mockTextures);
+  const river = createAnimatedRiver(mockTextures, terrain);
+  river.group.updateMatrixWorld(true);
+  const headwaters = river.group.getObjectByName('glacial-ice-shard-headwaters');
+  assert.ok(headwaters, 'glacial-ice-shard-headwaters group must exist');
+
+  let meltStreamCount = 0;
+  let shardMeshCount = 0;
+  let moraineRockVertCount = 0;
+  headwaters.traverse((obj) => {
+    if (obj instanceof THREE.Mesh && !(obj instanceof THREE.InstancedMesh)) {
+      if (obj.userData?.isMeltStream) {
+        meltStreamCount++;
+        const sPos = obj.geometry.attributes.position;
+        for (let vi = 0; vi < sPos.count; vi++) {
+          const sx = sPos.getX(vi);
+          const sy = sPos.getY(vi);
+          const sz = sPos.getZ(vi);
+          const tY = sampleTerrainMeshHeight(terrain, sx, sz);
+          assert.ok(
+            sy > tY + 0.015,
+            `Meltwater ribbon vertex (${sx.toFixed(1)}, ${sz.toFixed(1)}) must remain visibly above terrain (${sy.toFixed(3)} vs ${tY.toFixed(3)})`,
+          );
+          if (vi + 7 < sPos.count) {
+            const mx = (sx + sPos.getX(vi + 7)) * 0.5;
+            const my = (sy + sPos.getY(vi + 7)) * 0.5;
+            const mz = (sz + sPos.getZ(vi + 7)) * 0.5;
+            const mTY = sampleTerrainMeshHeight(terrain, mx, mz);
+            assert.ok(
+              my > mTY + 0.005,
+              `Meltwater ribbon midpoint (${mx.toFixed(1)}, ${mz.toFixed(1)}) must stay above terrain (${my.toFixed(3)} vs ${mTY.toFixed(3)})`,
+            );
+          }
+        }
+      } else if (obj.userData?.isGlacialShard) {
+        assert.notEqual(obj.userData.nonCollidable, true, 'Ice blocks must be collidable');
+        shardMeshCount++;
+      } else if (obj.userData?.isMoraineRock) {
+        assert.notEqual(obj.userData.nonCollidable, true, 'Moraine rocks must be collidable');
+        moraineRockVertCount = Math.max(moraineRockVertCount, obj.geometry.attributes.position.count);
+      }
+      assert.ok(
+        !(obj.position.z >= -180 && obj.position.z <= -150),
+        `Headwaters must not place any ice mesh in old mid-valley spot (found z=${obj.position.z})`,
+      );
+    }
+  });
+  assert.equal(meltStreamCount, GLACIAL_STREAM_BRANCHES.length, 'Every meltwater branch must generate a stream ribbon');
+  assert.equal(shardMeshCount, GLACIAL_SHARD_SPECS.length, 'Every sculpted glacial ice block must be built as collidable mesh');
+  assert.ok(moraineRockVertCount >= 2000, `Expected high-detail moraine rock geometry (>=2000 non-indexed verts), got ${moraineRockVertCount}`);
+
+  // 5. StaticPhysicsWorld horizontal collision blocks entering both a glacial ice slab and a moraine boulder
+  const phys = new StaticPhysicsWorld();
+  phys.buildFromScene(headwaters);
+  const sampleSlab = GLACIAL_SHARD_SPECS.find((s) => s.id === 'shard-c3-mid1')!;
+  const slabHit = phys.resolveHorizontalCollision(
+    sampleSlab.x - 5.0,
+    sampleSlab.z,
+    sampleSlab.x,
+    sampleSlab.z,
+    groundHeightAt(sampleSlab.x - 5.0, sampleSlab.z),
+    1.75,
+    0.4,
+    0.26,
+  );
+  assert.equal(slabHit.collided, true, 'StaticPhysicsWorld must block walking through glacial ice slab');
+  assert.ok(Math.hypot(slabHit.x - sampleSlab.x, slabHit.z - sampleSlab.z) >= 0.85, 'Ice slab collision must keep player outside crystal core');
+
+  const sampleRock = GLACIAL_MORAINE_ROCK_SPECS.find((r) => r.id === 'mrock-c-4')!;
+  const rockHit = phys.resolveHorizontalCollision(
+    sampleRock.x - 4.0,
+    sampleRock.z,
+    sampleRock.x,
+    sampleRock.z,
+    groundHeightAt(sampleRock.x - 4.0, sampleRock.z),
+    1.75,
+    0.4,
+    0.26,
+  );
+  assert.equal(rockHit.collided, true, 'StaticPhysicsWorld must block walking through moraine boulder');
+  assert.ok(Math.hypot(rockHit.x - sampleRock.x, rockHit.z - sampleRock.z) >= 0.85, 'Moraine boulder collision must push player outside rock');
+});
+

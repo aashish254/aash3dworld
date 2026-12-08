@@ -5,6 +5,7 @@ import { ProceduralTextureSet } from './proceduralTextures';
 import {
   BRIDGE_BOUNDS,
   GLACIAL_LAKE,
+  GLACIAL_SHARD_SOURCE_BOUNDS,
   GraphicsQualityPreset,
   LUMBINI_FENCE_BOUNDS,
   LUMBINI_PEACE_CANAL,
@@ -17,6 +18,7 @@ import {
   TreeSpecies,
   TreeSpot,
   WeatherKind,
+  evaluateGlacialMeltwaterField,
   getGraphicsQualityConfig,
   getMeadowZoneAt,
   getRiverCenterX,
@@ -27,6 +29,7 @@ import {
   isOnLumbiniBridgeAbutmentPier,
   isOnLumbiniCanalBridge,
   isOnLumbiniSacredBridge,
+  isPointBlockedByGlacialObstacle,
 } from './worldLogic';
 import {
   BOUDHA_COMPLEX,
@@ -247,8 +250,8 @@ export function applyTerrainMultiLayerShader(
 
            vec2 uvGrassA = tPos * 0.175;
            vec2 uvGrassB = terrainRot2(tPos * 0.068, 0.58) + vec2(0.37, 0.71);
-           vec2 uvPebA = tPos * 0.24 + vec2(detailBreak - 0.5, macroVar - 0.5) * 0.09;
-           vec2 uvPebB = terrainRot2(tPos * 0.135, 0.72) + vec2(0.41, 0.27);
+           vec2 uvPebA = tPos * 0.92 + vec2(detailBreak - 0.5, macroVar - 0.5) * 0.14;
+           vec2 uvPebB = terrainRot2(tPos * 0.54, 0.72) + vec2(0.41, 0.27);
            vec2 uvRockA = tPos * 0.092;
            vec2 uvRockB = terrainRot2(tPos * 0.041, -0.48) + vec2(0.19, 0.63);
 
@@ -300,12 +303,17 @@ export function applyTerrainMultiLayerShader(
              terrainBlendAo = mix(terrainBlendAo, 0.96, snowMask * 0.72);
            } else {
              // Wet shoreline darkening + glossy water-film roughness & underwater riverbed caustics
+             // Supports both flat valley river (-0.34m) and sloping northern glacial meltwater streams
+             float localStreamS = clamp((vTerrainWorldPos.z + 570.0) / 158.0, 0.0, 1.0);
+             float streamRefY = 2.05 + (-0.34 - 2.05) * pow(localStreamS, 0.88);
+             float northZone = smoothstep(-402.0, -412.0, vTerrainWorldPos.z);
+             float localWaterRefY = mix(-0.34, streamRefY, northZone);
              float waterZone = smoothstep(0.22, 0.65, wLayer.y + wLayer.z * 0.45);
-             float dampMask = (1.0 - smoothstep(-0.34, 0.08, vTerrainWorldPos.y)) * waterZone;
-             float submergeMask = (1.0 - smoothstep(-0.46, -0.32, vTerrainWorldPos.y)) * waterZone;
-             layerAlbedo *= mix(1.0, 0.44, dampMask);
-             layerAlbedo = mix(layerAlbedo, layerAlbedo * vec3(0.68, 0.94, 0.96), submergeMask * 0.48);
-             terrainBlendRough = mix(terrainBlendRough, 0.19, dampMask * 0.86);
+             float dampMask = (1.0 - smoothstep(localWaterRefY - 0.02, localWaterRefY + 0.30, vTerrainWorldPos.y)) * waterZone;
+             float submergeMask = (1.0 - smoothstep(localWaterRefY - 0.20, localWaterRefY + 0.02, vTerrainWorldPos.y)) * waterZone;
+             layerAlbedo *= mix(1.0, 0.62, dampMask);
+             layerAlbedo = mix(layerAlbedo, layerAlbedo * vec3(0.74, 0.95, 0.97), submergeMask * 0.45);
+             terrainBlendRough = mix(terrainBlendRough, 0.38, dampMask * 0.76);
              if (submergeMask > 0.01) {
                float ct = uTerrainWaterTime * 1.9;
                float ca = 1.0 - smoothstep(0.0, 0.34, abs(sin(tPos.x * 2.1 + cos(tPos.y * 1.8 + ct)) + cos(tPos.y * 2.2 - sin(tPos.x * 1.7 - ct * 0.8))));
@@ -1034,8 +1042,10 @@ export function createDioramaTerrain(textures: ProceduralTextureSet): THREE.Mesh
       const roadFade = THREE.MathUtils.smoothstep(roadDist, 3.6, 7.2);
       const lakeFade = THREE.MathUtils.smoothstep(distLake, GLACIAL_LAKE.basinRadius + 1.5, GLACIAL_LAKE.basinRadius + 7);
       const riverFade = THREE.MathUtils.smoothstep(distRiver, 7.5, 13.5);
+      const meltCheck = evaluateGlacialMeltwaterField(x, z);
+      const meltFade = meltCheck ? THREE.MathUtils.smoothstep(meltCheck.distFromWaterEdge, 2.2, 5.4) : 1.0;
       const parkScale = inPark ? 0.0 : 1.0;
-      const reliefMask = landmarkClear * roadFade * lakeFade * riverFade * riverBridgeClear * parkScale;
+      const reliefMask = landmarkClear * roadFade * lakeFade * riverFade * meltFade * riverBridgeClear * parkScale;
 
       if (reliefMask > 0.005) {
         const foothillBoost = 1 + THREE.MathUtils.smoothstep(Math.hypot(x, z), 475, 585) * 1.65;
@@ -1134,6 +1144,16 @@ export function createDioramaTerrain(textures: ProceduralTextureSet): THREE.Mesh
       }
     }
 
+    const meltCheck = evaluateGlacialMeltwaterField(x, z);
+    if (meltCheck && meltCheck.distFromWaterEdge < 4.2) {
+      const bankWobble = Math.sin(x * 0.27 + z * 0.21) * 0.55 + Math.cos(x * 0.51 - z * 0.44) * 0.30;
+      const bankSpan = Math.max(1.3, 2.35 + bankWobble);
+      const streamPeb = 1 - THREE.MathUtils.smoothstep(meltCheck.distFromWaterEdge, 0.45, bankSpan);
+      const moraineRock = THREE.MathUtils.smoothstep(meltCheck.distFromWaterEdge, 1.0, 3.85) * 0.48;
+      wPebble = Math.max(wPebble, streamPeb * 0.94);
+      wRock = Math.max(wRock, moraineRock);
+    }
+
     const totalPR = wPebble + wRock;
     if (totalPR > 1.0) {
       wPebble /= totalPR;
@@ -1157,7 +1177,10 @@ export function createDioramaTerrain(textures: ProceduralTextureSet): THREE.Mesh
       if (nr > 0.05) {
         _color.lerp(rockSlopeTint, nr * 0.68);
       }
-    } else if (distRiver < 8.4 || distLake < GLACIAL_LAKE.basinRadius) {
+    } else if (meltCheck && meltCheck.distFromWaterEdge < 2.6) {
+      const shoreT = THREE.MathUtils.smoothstep(meltCheck.distFromWaterEdge, -0.1, 2.6);
+      _color.copy(riverWetTint).lerp(riverBankTint, shoreT);
+    } else if ((distRiver < 8.4 && z >= RIVER_EXTENT.minZ - 6 && z <= RIVER_EXTENT.maxZ + 8) || distLake < GLACIAL_LAKE.basinRadius) {
       const shoreT =
         distLake < GLACIAL_LAKE.basinRadius
           ? THREE.MathUtils.smoothstep(distLake, GLACIAL_LAKE.waterRadius * 0.65, GLACIAL_LAKE.basinRadius)
@@ -1225,6 +1248,70 @@ export function createDioramaTerrain(textures: ProceduralTextureSet): THREE.Mesh
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;
   mesh.userData.terrainGrid = { size, segs };
+
+  const fullIndex = geo.getIndex();
+  if (fullIndex) {
+    const tilesPerSide = 8;
+    const tileSegs = segs / tilesPerSide;
+    const stride = segs + 1;
+    const posArr = pos.array as Float32Array;
+    for (let tz = 0; tz < tilesPerSide; tz++) {
+      for (let tx = 0; tx < tilesPerSide; tx++) {
+        const zStart = tz * tileSegs;
+        const xStart = tx * tileSegs;
+        const tileIndices = new Uint32Array(tileSegs * tileSegs * 6);
+        let ptr = 0;
+        let minX = Infinity;
+        let minY = Infinity;
+        let minZ = Infinity;
+        let maxX = -Infinity;
+        let maxY = -Infinity;
+        let maxZ = -Infinity;
+        for (let iz = zStart; iz <= zStart + tileSegs; iz++) {
+          for (let ix = xStart; ix <= xStart + tileSegs; ix++) {
+            const vIdx = (ix + stride * iz) * 3;
+            const vx = posArr[vIdx];
+            const vy = posArr[vIdx + 1];
+            const vz = posArr[vIdx + 2];
+            if (vx < minX) minX = vx;
+            if (vy < minY) minY = vy;
+            if (vz < minZ) minZ = vz;
+            if (vx > maxX) maxX = vx;
+            if (vy > maxY) maxY = vy;
+            if (vz > maxZ) maxZ = vz;
+          }
+          if (iz < zStart + tileSegs) {
+            const rowSrcStart = (iz * segs + xStart) * 6;
+            const rowSrcEnd = rowSrcStart + tileSegs * 6;
+            for (let k = rowSrcStart; k < rowSrcEnd; k++) {
+              tileIndices[ptr++] = fullIndex.getX(k);
+            }
+          }
+        }
+        const tileGeo = new THREE.BufferGeometry();
+        tileGeo.setAttribute('position', geo.getAttribute('position'));
+        tileGeo.setAttribute('normal', geo.getAttribute('normal'));
+        tileGeo.setAttribute('uv', geo.getAttribute('uv'));
+        const uv1Attr = geo.getAttribute('uv1');
+        if (uv1Attr) tileGeo.setAttribute('uv1', uv1Attr);
+        tileGeo.setAttribute('color', geo.getAttribute('color'));
+        tileGeo.setAttribute('aTerrainMix', geo.getAttribute('aTerrainMix'));
+        tileGeo.setAttribute('aSnowMask', geo.getAttribute('aSnowMask'));
+        tileGeo.setIndex(new THREE.BufferAttribute(tileIndices, 1));
+        tileGeo.boundingBox = new THREE.Box3(
+          new THREE.Vector3(minX, minY, minZ),
+          new THREE.Vector3(maxX, maxY, maxZ),
+        );
+        tileGeo.boundingSphere = tileGeo.boundingBox.getBoundingSphere(new THREE.Sphere());
+        const tileMesh = new THREE.Mesh(tileGeo, mat);
+        tileMesh.receiveShadow = true;
+        tileMesh.userData.isTerrainTile = true;
+        tileMesh.userData.nonCollidable = true;
+        mesh.add(tileMesh);
+      }
+    }
+    geo.setDrawRange(0, 0);
+  }
   return mesh;
 }
 
@@ -1402,7 +1489,18 @@ export function createInstancedGrassField(terrainMesh?: THREE.Mesh): AnimatedGra
          }
 
          transformed.xz += bendTotal * aTip;
-         transformed.y *= (1.0 - pushDown * aTip);`,
+         transformed.y *= (1.0 - pushDown * aTip);
+         vec2 toCamGrass = instOrigin.xz - cameraPosition.xz;
+         float camDistGrass = length(toCamGrass);
+         float distTaper = 1.0 - smoothstep(200.0, 250.0, camDistGrass);
+         transformed *= distTaper;`,
+      )
+      .replace(
+        '#include <project_vertex>',
+        `#include <project_vertex>
+         if (camDistGrass > 250.0 || mvPosition.z > 2.5) {
+           gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+         }`,
       );
 
     shader.fragmentShader = shader.fragmentShader
@@ -1449,8 +1547,24 @@ export function createInstancedGrassField(terrainMesh?: THREE.Mesh): AnimatedGra
   const isExcludedFloraPoint = (px: number, pz: number, roadClearDist: number): { excluded: boolean; roadD: number; distRiver: number } => {
     const riverCenterX = getRiverCenterX(pz);
     const distRiver = Math.abs(px - riverCenterX);
-    if (distRiver < 8.1) return { excluded: true, roadD: 99, distRiver };
-    if (pz >= -180 && pz <= -154 && distRiver < 13.8) return { excluded: true, roadD: 99, distRiver };
+    if (pz >= RIVER_EXTENT.minZ - 4 && pz <= RIVER_EXTENT.maxZ + 4 && distRiver < 8.1) {
+      return { excluded: true, roadD: 99, distRiver };
+    }
+    const meltFlora = evaluateGlacialMeltwaterField(px, pz);
+    if (meltFlora && meltFlora.distFromWaterEdge < 2.15) {
+      return { excluded: true, roadD: 99, distRiver };
+    }
+    if (
+      pz >= GLACIAL_SHARD_SOURCE_BOUNDS.minZ - 4 &&
+      pz <= GLACIAL_SHARD_SOURCE_BOUNDS.maxZ + 2 &&
+      px >= GLACIAL_SHARD_SOURCE_BOUNDS.minX - 4 &&
+      px <= GLACIAL_SHARD_SOURCE_BOUNDS.maxX + 4
+    ) {
+      if (pz < -514) return { excluded: true, roadD: 99, distRiver };
+      if (isPointBlockedByGlacialObstacle(px, pz, 0.85)) {
+        return { excluded: true, roadD: 99, distRiver };
+      }
+    }
     if (Math.hypot(px - GLACIAL_LAKE.x, pz - GLACIAL_LAKE.z) < GLACIAL_LAKE.basinRadius + 1.1) {
       return { excluded: true, roadD: 99, distRiver };
     }
@@ -1727,6 +1841,16 @@ export function createInstancedGrassField(terrainMesh?: THREE.Mesh): AnimatedGra
              }
              transformed.xz += wakePush * aTip;
              transformed.y *= (1.0 - pf * (0.32 + meadowMask * 0.18) * aTip);
+           }
+           vec2 toCamFlower = instOrigin.xz - cameraPosition.xz;
+           float camDistFlower = length(toCamFlower);
+           transformed *= (1.0 - smoothstep(190.0, 240.0, camDistFlower));`,
+        )
+        .replace(
+          '#include <project_vertex>',
+          `#include <project_vertex>
+           if (camDistFlower > 240.0 || mvPosition.z > 2.5) {
+             gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
            }`,
         );
 
@@ -1843,7 +1967,10 @@ export function createAnimatedRiver(
 
   const riverLen = RIVER_EXTENT.maxZ - RIVER_EXTENT.minZ;
   const riverMidZ = (RIVER_EXTENT.minZ + RIVER_EXTENT.maxZ) * 0.5;
-  const geo = new THREE.PlaneGeometry(22.0, riverLen, 56, 1616);
+  const segsX = 56;
+  const slices = 8;
+  const segsZ = Math.max(slices, Math.round((riverLen * 2) / slices) * slices);
+  const geo = new THREE.PlaneGeometry(22.0, riverLen, segsX, segsZ);
   geo.rotateX(-Math.PI / 2);
   geo.translate(0, 0, riverMidZ);
   const pos = geo.attributes.position;
@@ -1857,7 +1984,7 @@ export function createAnimatedRiver(
   const uTime = { value: 0 };
   const riverNormal = textures.waterNormal ? textures.waterNormal.clone() : null;
   if (riverNormal) {
-    riverNormal.repeat.set(7, 320);
+    riverNormal.repeat.set(7, Math.round(riverLen * 0.396));
     riverNormal.needsUpdate = true;
   }
   const mat = new THREE.MeshStandardMaterial({
@@ -1888,6 +2015,60 @@ export function createAnimatedRiver(
   waterMesh.receiveShadow = true;
   waterMesh.userData.nonCollidable = true;
   group.add(waterMesh);
+
+  const riverFullIndex = geo.getIndex();
+  if (riverFullIndex) {
+    const sliceSegsZ = segsZ / slices;
+    const strideX = segsX + 1;
+    const rPosArr = pos.array as Float32Array;
+    for (let s = 0; s < slices; s++) {
+      const zStart = s * sliceSegsZ;
+      const sliceIndices = new Uint32Array(segsX * sliceSegsZ * 6);
+      let ptr = 0;
+      let minX = Infinity;
+      let minY = Infinity;
+      let minZ = Infinity;
+      let maxX = -Infinity;
+      let maxY = -Infinity;
+      let maxZ = -Infinity;
+      for (let iz = zStart; iz <= zStart + sliceSegsZ; iz++) {
+        for (let ix = 0; ix <= segsX; ix++) {
+          const vIdx = (ix + strideX * iz) * 3;
+          const vx = rPosArr[vIdx];
+          const vy = rPosArr[vIdx + 1];
+          const vz = rPosArr[vIdx + 2];
+          if (vx < minX) minX = vx;
+          if (vy < minY) minY = vy;
+          if (vz < minZ) minZ = vz;
+          if (vx > maxX) maxX = vx;
+          if (vy > maxY) maxY = vy;
+          if (vz > maxZ) maxZ = vz;
+        }
+        if (iz < zStart + sliceSegsZ) {
+          const rowSrcStart = iz * segsX * 6;
+          const rowSrcEnd = rowSrcStart + segsX * 6;
+          for (let k = rowSrcStart; k < rowSrcEnd; k++) {
+            sliceIndices[ptr++] = riverFullIndex.getX(k);
+          }
+        }
+      }
+      const sliceGeo = new THREE.BufferGeometry();
+      sliceGeo.setAttribute('position', geo.getAttribute('position'));
+      sliceGeo.setAttribute('normal', geo.getAttribute('normal'));
+      sliceGeo.setAttribute('uv', geo.getAttribute('uv'));
+      sliceGeo.setIndex(new THREE.BufferAttribute(sliceIndices, 1));
+      sliceGeo.boundingBox = new THREE.Box3(
+        new THREE.Vector3(minX, minY, minZ),
+        new THREE.Vector3(maxX, maxY, maxZ),
+      );
+      sliceGeo.boundingSphere = sliceGeo.boundingBox.getBoundingSphere(new THREE.Sphere());
+      const sliceMesh = new THREE.Mesh(sliceGeo, mat);
+      sliceMesh.receiveShadow = true;
+      sliceMesh.userData.nonCollidable = true;
+      waterMesh.add(sliceMesh);
+    }
+    geo.setDrawRange(0, 0);
+  }
 
   const ecosystem = createDetailedRiverEcosystem(textures, uTime, terrainMesh);
   group.add(ecosystem.group);
@@ -2891,7 +3072,7 @@ export function createInstancedFoliage(
   // Real Subdivided Displaced Granite Field Boulders across the 200m valley
   const rockSpots = getWorldBoulderSpots();
 
-  const rockGeo = new THREE.IcosahedronGeometry(0.75, 3);
+  const rockGeo = new THREE.IcosahedronGeometry(0.75, 4);
   if (rockGeo.attributes.uv) {
     rockGeo.setAttribute('uv1', rockGeo.attributes.uv.clone());
   }
@@ -2900,27 +3081,27 @@ export function createInstancedFoliage(
     const vx = rPos.getX(i);
     const vy = rPos.getY(i);
     const vz = rPos.getZ(i);
-    const crag =
-      0.78 +
-      0.24 * Math.sin(vx * 3.4 + vz * 2.1) * Math.cos(vy * 3.9 - vx * 1.4) +
-      0.08 * Math.sin(vx * 7.8 + vy * 6.5 - vz * 5.2);
-    rPos.setXYZ(i, vx * crag, vy * crag, vz * crag);
+    const r1 = 1 - Math.abs(Math.sin(vx * 3.1 + vz * 2.2) * Math.cos(vy * 3.7 - vx * 1.5));
+    const r2 = 1 - Math.abs(Math.sin(vx * 6.9 - vy * 5.4 + vz * 4.7));
+    const crag = 0.74 + r1 * 0.24 + r2 * 0.11 + 0.045 * Math.sin(vx * 14.2 + vy * 11.8 - vz * 13.1);
+    rPos.setXYZ(i, vx * crag, vy * crag * (vy < -0.25 ? 0.78 : 1.04), vz * crag);
   }
   rockGeo.computeVertexNormals();
 
   const rockMat = new THREE.MeshStandardMaterial({
     map: textures.rockMap ?? textures.meadowMap,
     normalMap: textures.rockNormal,
-    normalScale: new THREE.Vector2(1.05, 1.05),
+    normalScale: new THREE.Vector2(1.45, 1.45),
     roughnessMap: textures.rockRough ?? textures.meadowRough,
     aoMap: textures.rockAo,
-    aoMapIntensity: 0.82,
-    color: 0xd6d4ce,
-    roughness: 0.92,
+    aoMapIntensity: 0.88,
+    color: 0xd2d0ca,
+    roughness: 0.90,
   });
   const rocks = new THREE.InstancedMesh(rockGeo, rockMat, rockSpots.length);
   rocks.castShadow = true;
   rocks.receiveShadow = true;
+  rocks.userData.skipNavMesh = true;
 
   rockSpots.forEach((rp, i) => {
     const meshY = sampleTerrainMeshHeight(terrainMesh, rp.x, rp.z);

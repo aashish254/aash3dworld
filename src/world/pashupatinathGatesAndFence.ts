@@ -76,6 +76,7 @@ export function buildPashupatinathGatesAndFence(
   for (const sz of [-1, 1]) {
     const stambhaBuilt = buildDetailedStoneDeepstambha(mats, 4.35);
     stambhaBuilt.group.position.set(-4.5, 0, sz * 7.0);
+    mergeStaticMeshesByMaterial(stambhaBuilt.group, { preserveCustomShaderMaterials: true });
     westGate.add(stambhaBuilt.group);
     beaconLights.push(...stambhaBuilt.beaconLights);
   }
@@ -100,6 +101,7 @@ export function buildPashupatinathGatesAndFence(
   boardBack.rotation.y = Math.PI;
   boardBack.position.set(0, 2.05, -0.08);
   signGroup.add(signBase, boardFrame, boardFace, boardBack);
+  mergeStaticMeshesByMaterial(signGroup, { preserveCustomShaderMaterials: true });
   westGate.add(signGroup);
 
   // Traditional Timber-and-Brick Shoe-Keeping Pavilion (Jutta Ghar) just outside Western Gate
@@ -149,6 +151,7 @@ export function buildPashupatinathGatesAndFence(
   jRack.position.set(0, 1.1, 0);
   const jRoof = buildDetailedJuttaGharRoof(mats);
   jutta.add(jRack, jCeilingPlate, jRoofUpperCollar, jRoof);
+  mergeStaticMeshesByMaterial(jutta, { preserveCustomShaderMaterials: true });
   westGate.add(jutta);
 
   // =========================================================================

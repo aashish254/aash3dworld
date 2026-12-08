@@ -4,7 +4,7 @@ import { createRealisticDiyoFireRig, weldLatheSeamNormals } from './janakiMandir
 import { getFloralBlossomGeos } from './pashupatinathBagmatiBridgeCraft';
 import { getPlanterBotanyMaterials } from './pashupatinathPlanterBotany';
 import { createUvScaledBox } from './pashupatinathFenceCraft';
-import { getCachedMaterial, getCachedTexture } from './meshOptimization';
+import { getCachedMaterial, getCachedTexture, mergeStaticMeshesByMaterial } from './meshOptimization';
 import {
   PumdikotPbrMaterials,
   getPumdikotCobraRealisticMaterials,
@@ -865,6 +865,7 @@ export function buildPumdikotDetailedDeepstambha(
     container.add(light);
     beaconLights.push(light);
 
+    mergeStaticMeshesByMaterial(pillar, { preserveCustomShaderMaterials: true });
     container.add(pillar);
   }
 

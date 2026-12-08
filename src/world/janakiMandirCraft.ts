@@ -755,7 +755,7 @@ export function createRealisticDiyoFireRig(options: RealisticDiyoFireOptions = {
 
   const rig = new THREE.Group();
   rig.userData.nonCollidable = true;
-  rig.userData.noMerge = true;
+  rig.userData.isDiyoFireRig = true;
 
   const parts = getSharedFlameRigParts();
   const teardropGeo = getSacredTeardropFlameGeo();
@@ -764,7 +764,6 @@ export function createRealisticDiyoFireRig(options: RealisticDiyoFireOptions = {
     const ghee = new THREE.Mesh(getConcaveGheeMeniscusGeo(), getRealisticMoltenGheeMat());
     ghee.scale.set(includeGheeBowlRadius, 1.0, includeGheeBowlRadius);
     ghee.userData.nonCollidable = true;
-    ghee.userData.noMerge = true;
     rig.add(ghee);
   }
 
@@ -775,7 +774,6 @@ export function createRealisticDiyoFireRig(options: RealisticDiyoFireOptions = {
     wickGroup.rotation.z = wickLeanZ;
     wickGroup.scale.setScalar(wickScale);
     wickGroup.userData.nonCollidable = true;
-    wickGroup.userData.noMerge = true;
 
     const stalk = new THREE.Mesh(parts.wickStalkGeo, parts.wickCottonMat);
     const charTip = new THREE.Mesh(parts.wickCharGeo, parts.wickCharMat);

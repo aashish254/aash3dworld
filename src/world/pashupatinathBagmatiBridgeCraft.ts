@@ -6,6 +6,7 @@ import {
   weldLatheSeamNormals,
 } from './janakiMandirCraft';
 import { buildCurvedStripGeo } from './lumbiniBridgeAndToranaCraft';
+import { mergeStaticMeshesByMaterial } from './meshOptimization';
 import {
   PASHUPATI_COMPLEX,
   PASHUPATI_INTERACTIVE_SPOTS,
@@ -2573,6 +2574,9 @@ export function buildBagmatiAaratiCandelabra(
   aLight.userData.intensityScale = 1.85;
   beaconLights.push(aLight);
 
+  mergeStaticMeshesByMaterial(pedBase, { preserveCustomShaderMaterials: true });
+  mergeStaticMeshesByMaterial(candelabraPivot, { preserveCustomShaderMaterials: true });
+
   return {
     group: standRoot,
     candelabraPivot,
@@ -2635,6 +2639,7 @@ export function createDetailedFloatingRiverDiya(
   fire.position.y = 0.048;
 
   dg.add(leafCup, petalRing, clayBowl, fire);
+  mergeStaticMeshesByMaterial(dg, { preserveCustomShaderMaterials: true });
   return dg;
 }
 

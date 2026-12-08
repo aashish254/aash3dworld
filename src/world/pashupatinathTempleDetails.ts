@@ -11,7 +11,7 @@ import {
   createSculptedTorsoGeometry,
   createTaperedLimbGeometry,
 } from './mayaDeviSculptureGeo';
-import { getCachedMaterial, getCachedTexture } from './meshOptimization';
+import { getCachedMaterial, getCachedTexture, mergeStaticMeshesByMaterial } from './meshOptimization';
 import { PashupatinathPbrMaterials } from './pashupatinathTextures';
 import { createNewariFlameGeo } from './pashupatinathWestGate';
 
@@ -4698,6 +4698,7 @@ export function buildDetailedHangingTempleLantern(
 
   body.scale.setScalar(scale);
   root.add(body);
+  mergeStaticMeshesByMaterial(root, { preserveCustomShaderMaterials: true });
   return root;
 }
 

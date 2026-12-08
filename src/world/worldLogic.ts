@@ -154,11 +154,575 @@ export const BRIDGE_BOUNDS = {
 };
 
 export const RIVER_EXTENT = {
-  minZ: -168,
+  minZ: -412,
   maxZ: 640,
   waterY: -0.34,
   halfWidth: 8.6,
 } as const;
+
+export type GlacialShardArchetype =
+  | 'spire'
+  | 'slab'
+  | 'fang'
+  | 'prism'
+  | 'shelf'
+  | 'cluster';
+
+export interface GlacialShardSpec {
+  id: string;
+  x: number;
+  z: number;
+  sx: number;
+  sy: number;
+  sz: number;
+  ry: number;
+  tiltX: number;
+  tiltZ: number;
+  archetype: GlacialShardArchetype;
+  seed: number;
+  collisionRadius: number;
+  isPoolAnchor?: boolean;
+}
+
+export interface GlacialStreamNode {
+  x: number;
+  z: number;
+  halfWidth: number;
+  poolRadius: number;
+}
+
+export interface GlacialStreamBranchSpec {
+  id: string;
+  nodes: GlacialStreamNode[];
+}
+
+export const GLACIAL_SHARD_SOURCE_BOUNDS = {
+  minX: -132,
+  maxX: 156,
+  minZ: -582,
+  maxZ: -404,
+} as const;
+
+export interface GlacialMoraineRockSpec {
+  id: string;
+  x: number;
+  z: number;
+  sx: number;
+  sy: number;
+  sz: number;
+  ry: number;
+  embed: number;
+}
+
+/**
+ * Monotonic downhill meltwater surface height (m) from mountain foot (z=-570, y=+2.05m)
+ * down to the river head confluence (z=-412, y=-0.34m).
+ */
+export function getGlacialStreamWaterY(z: number): number {
+  const s = Math.max(0, Math.min(1, (z - -570) / (-412 - -570)));
+  return 2.05 + (-0.34 - 2.05) * Math.pow(s, 0.88);
+}
+
+/**
+ * Connected branching meltwater stream threads starting from monumental mountain-foot ice blocks
+ * across West, Center, and East glacier ground, linking progressively smaller melting blocks until
+ * converging into the main valley river at z = -412.
+ */
+export const GLACIAL_STREAM_BRANCHES: GlacialStreamBranchSpec[] = [
+  {
+    id: 'central-melt-spine',
+    nodes: [
+      { x: 38.0, z: -562.0, halfWidth: 0.54, poolRadius: 1.75 },
+      { x: 35.5, z: -545.0, halfWidth: 0.64, poolRadius: 2.05 },
+      { x: 32.0, z: -524.0, halfWidth: 0.74, poolRadius: 1.95 },
+      { x: 38.0, z: -502.0, halfWidth: 0.88, poolRadius: 2.05 },
+      { x: 34.5, z: -481.0, halfWidth: 1.04, poolRadius: 1.95 },
+      { x: 38.5, z: -460.0, halfWidth: 1.28, poolRadius: 2.05 },
+      { x: 36.4, z: -437.0, halfWidth: 1.72, poolRadius: 1.95 },
+      { x: 38.8, z: -421.0, halfWidth: 2.65, poolRadius: 0 },
+      { x: 39.2, z: -415.0, halfWidth: 3.65, poolRadius: 0 },
+      { x: 39.67, z: -409.5, halfWidth: 4.65, poolRadius: 0 },
+    ],
+  },
+  {
+    id: 'far-west-glacier-stream',
+    nodes: [
+      { x: -102.0, z: -546.0, halfWidth: 0.52, poolRadius: 1.85 },
+      { x: -86.0, z: -524.0, halfWidth: 0.60, poolRadius: 1.80 },
+      { x: -66.0, z: -498.0, halfWidth: 0.68, poolRadius: 1.70 },
+      { x: -40.0, z: -472.0, halfWidth: 0.78, poolRadius: 1.65 },
+      { x: -12.0, z: -448.0, halfWidth: 0.88, poolRadius: 1.55 },
+      { x: 16.0, z: -430.0, halfWidth: 1.00, poolRadius: 1.35 },
+      { x: 38.8, z: -421.0, halfWidth: 1.15, poolRadius: 0 },
+    ],
+  },
+  {
+    id: 'west-mountain-thread',
+    nodes: [
+      { x: -42.0, z: -556.0, halfWidth: 0.52, poolRadius: 1.85 },
+      { x: -26.0, z: -533.0, halfWidth: 0.60, poolRadius: 1.70 },
+      { x: -10.0, z: -508.0, halfWidth: 0.68, poolRadius: 1.65 },
+      { x: 8.0, z: -484.0, halfWidth: 0.76, poolRadius: 1.55 },
+      { x: 24.0, z: -460.0, halfWidth: 0.86, poolRadius: 1.45 },
+      { x: 36.4, z: -437.0, halfWidth: 0.98, poolRadius: 0 },
+    ],
+  },
+  {
+    id: 'east-mountain-thread',
+    nodes: [
+      { x: 78.0, z: -554.0, halfWidth: 0.52, poolRadius: 1.85 },
+      { x: 67.0, z: -532.0, halfWidth: 0.60, poolRadius: 1.70 },
+      { x: 56.0, z: -510.0, halfWidth: 0.68, poolRadius: 1.65 },
+      { x: 46.5, z: -486.0, halfWidth: 0.76, poolRadius: 1.50 },
+      { x: 38.5, z: -460.0, halfWidth: 0.86, poolRadius: 0 },
+    ],
+  },
+  {
+    id: 'mid-east-tributary',
+    nodes: [
+      { x: 58.0, z: -546.0, halfWidth: 0.50, poolRadius: 1.65 },
+      { x: 49.0, z: -524.0, halfWidth: 0.56, poolRadius: 1.45 },
+      { x: 38.0, z: -502.0, halfWidth: 0.64, poolRadius: 0 },
+    ],
+  },
+  {
+    id: 'far-east-glacier-stream',
+    nodes: [
+      { x: 132.0, z: -540.0, halfWidth: 0.52, poolRadius: 1.85 },
+      { x: 116.0, z: -516.0, halfWidth: 0.60, poolRadius: 1.75 },
+      { x: 96.0, z: -490.0, halfWidth: 0.68, poolRadius: 1.65 },
+      { x: 76.0, z: -464.0, halfWidth: 0.78, poolRadius: 1.55 },
+      { x: 56.0, z: -440.0, halfWidth: 0.90, poolRadius: 1.40 },
+      { x: 39.2, z: -415.0, halfWidth: 1.08, poolRadius: 0 },
+    ],
+  },
+];
+
+/**
+ * 48 sculpted glacial ice blocks & crystal shards across gray mountain apron & green valley:
+ * huge monumental glacier blocks near the mountain foot transitioning into smaller melting blocks toward the river.
+ */
+export const GLACIAL_SHARD_SPECS: GlacialShardSpec[] = [
+  // === TIER 1: Monumental Glacier Mega-Blocks & Towering Seracs along Mountain Foot (z = -572..-518) ===
+  // Far-West Mountain Gray Slope & Apron
+  { id: 'shard-fw-mega', x: -106.5, z: -550.0, sx: 4.8, sy: 11.8, sz: 4.1, ry: 0.36, tiltX: 0.08, tiltZ: -0.10, archetype: 'cluster', seed: 1.2, collisionRadius: 4.1, isPoolAnchor: true },
+  { id: 'shard-fw-wall', x: -95.2, z: -546.5, sx: 6.2, sy: 8.6, sz: 2.4, ry: -0.52, tiltX: 0.12, tiltZ: 0.09, archetype: 'slab', seed: 2.4, collisionRadius: 3.6 },
+  { id: 'shard-fw-spire', x: -115.0, z: -536.0, sx: 3.1, sy: 10.4, sz: 2.7, ry: 0.94, tiltX: 0.16, tiltZ: 0.14, archetype: 'spire', seed: 3.6, collisionRadius: 2.7 },
+  { id: 'shard-fw-prism', x: -91.1, z: -525.4, sx: 3.8, sy: 7.4, sz: 3.2, ry: 0.25, tiltX: -0.10, tiltZ: 0.12, archetype: 'prism', seed: 4.8, collisionRadius: 3.0, isPoolAnchor: true },
+
+  // West-Center Mountain Slope
+  { id: 'shard-wc-mega', x: -46.8, z: -560.5, sx: 5.4, sy: 13.2, sz: 3.9, ry: -0.34, tiltX: 0.10, tiltZ: 0.12, archetype: 'cluster', seed: 6.1, collisionRadius: 4.3, isPoolAnchor: true },
+  { id: 'shard-wc-slab', x: -34.4, z: -554.9, sx: 5.8, sy: 8.8, sz: 2.1, ry: 0.72, tiltX: 0.14, tiltZ: -0.11, archetype: 'slab', seed: 7.3, collisionRadius: 3.4 },
+  { id: 'shard-wc-fang', x: -57.5, z: -543.0, sx: 3.2, sy: 9.2, sz: 2.8, ry: -0.82, tiltX: 0.22, tiltZ: 0.08, archetype: 'fang', seed: 8.5, collisionRadius: 2.8 },
+  { id: 'shard-wc-block2', x: -30.6, z: -534.2, sx: 3.6, sy: 7.6, sz: 3.1, ry: 0.58, tiltX: -0.09, tiltZ: 0.15, archetype: 'prism', seed: 9.7, collisionRadius: 2.9, isPoolAnchor: true },
+
+  // Central Mountain-Foot Cathedral Glacier Massif
+  { id: 'shard-c1-cathedral', x: 34.0, z: -566.5, sx: 6.4, sy: 15.2, sz: 4.8, ry: 0.22, tiltX: 0.09, tiltZ: -0.11, archetype: 'cluster', seed: 10.9, collisionRadius: 4.9, isPoolAnchor: true },
+  { id: 'shard-c1-wall', x: 44.5, z: -561.5, sx: 7.2, sy: 10.8, sz: 2.6, ry: -0.44, tiltX: 0.12, tiltZ: 0.14, archetype: 'slab', seed: 12.1, collisionRadius: 4.0 },
+  { id: 'shard-c1-spire', x: 24.5, z: -556.0, sx: 3.3, sy: 11.6, sz: 2.9, ry: 0.68, tiltX: 0.16, tiltZ: -0.16, archetype: 'spire', seed: 13.3, collisionRadius: 2.9 },
+  { id: 'shard-c1-fang', x: 40.4, z: -546.5, sx: 3.9, sy: 8.4, sz: 3.2, ry: -0.78, tiltX: 0.20, tiltZ: 0.10, archetype: 'fang', seed: 14.5, collisionRadius: 3.1, isPoolAnchor: true },
+  { id: 'shard-c2-block', x: 27.2, z: -525.5, sx: 4.2, sy: 7.5, sz: 3.4, ry: 0.88, tiltX: 0.11, tiltZ: 0.14, archetype: 'cluster', seed: 15.7, collisionRadius: 3.3, isPoolAnchor: true },
+  { id: 'shard-c2-shelf', x: 36.2, z: -522.0, sx: 3.2, sy: 4.2, sz: 2.5, ry: -0.95, tiltX: -0.08, tiltZ: -0.10, archetype: 'shelf', seed: 16.9, collisionRadius: 2.5 },
+
+  // Mid-East & East Mountain-Foot Bastions
+  { id: 'shard-me-block', x: 61.8, z: -548.5, sx: 4.8, sy: 10.6, sz: 3.5, ry: -0.36, tiltX: 0.13, tiltZ: -0.12, archetype: 'prism', seed: 18.1, collisionRadius: 3.6, isPoolAnchor: true },
+  { id: 'shard-me-slab', x: 53.9, z: -524.9, sx: 4.1, sy: 6.8, sz: 2.2, ry: 0.96, tiltX: 0.14, tiltZ: 0.12, archetype: 'slab', seed: 19.3, collisionRadius: 2.8, isPoolAnchor: true },
+  { id: 'shard-e1-mega', x: 82.8, z: -557.5, sx: 5.5, sy: 13.4, sz: 4.2, ry: -0.58, tiltX: 0.12, tiltZ: -0.15, archetype: 'cluster', seed: 20.5, collisionRadius: 4.4, isPoolAnchor: true },
+  { id: 'shard-e1-slab', x: 72.3, z: -551.0, sx: 5.2, sy: 8.9, sz: 2.2, ry: 1.04, tiltX: -0.10, tiltZ: 0.14, archetype: 'slab', seed: 21.7, collisionRadius: 3.2 },
+  { id: 'shard-e2-fang', x: 71.7, z: -532.6, sx: 3.4, sy: 7.8, sz: 2.9, ry: -1.15, tiltX: 0.21, tiltZ: -0.10, archetype: 'fang', seed: 22.9, collisionRadius: 2.8, isPoolAnchor: true },
+
+  // Far-East Mountain Gray Slope & Apron
+  { id: 'shard-fe-mega', x: 136.5, z: -543.5, sx: 5.1, sy: 11.4, sz: 4.0, ry: -0.46, tiltX: 0.11, tiltZ: -0.14, archetype: 'cluster', seed: 24.1, collisionRadius: 4.0, isPoolAnchor: true },
+  { id: 'shard-fe-slab', x: 125.2, z: -537.0, sx: 5.6, sy: 8.1, sz: 2.3, ry: 0.62, tiltX: 0.14, tiltZ: 0.12, archetype: 'slab', seed: 25.3, collisionRadius: 3.3 },
+  { id: 'shard-fe-spire', x: 143.5, z: -526.0, sx: 2.9, sy: 9.2, sz: 2.6, ry: -0.92, tiltX: 0.18, tiltZ: -0.18, archetype: 'spire', seed: 26.5, collisionRadius: 2.6 },
+  { id: 'shard-fe-block2', x: 121.8, z: -517.3, sx: 3.7, sy: 6.4, sz: 3.0, ry: 0.45, tiltX: -0.09, tiltZ: 0.13, archetype: 'prism', seed: 27.7, collisionRadius: 2.9, isPoolAnchor: true },
+
+  // === TIER 2: Mid-Piedmont Melting Ice Blocks (z = -515..-458, medium-large shrinking blocks) ===
+  { id: 'shard-fw-mid1', x: -72.4, z: -499.7, sx: 3.2, sy: 5.4, sz: 2.4, ry: 0.52, tiltX: 0.16, tiltZ: 0.14, archetype: 'slab', seed: 28.9, collisionRadius: 2.4, isPoolAnchor: true },
+  { id: 'shard-fw-mid2', x: -60.3, z: -497.1, sx: 2.2, sy: 3.6, sz: 1.9, ry: -0.84, tiltX: -0.11, tiltZ: 0.12, archetype: 'shelf', seed: 30.1, collisionRadius: 1.8 },
+  { id: 'shard-fw-mid3', x: -45.5, z: -472.9, sx: 2.7, sy: 4.2, sz: 2.2, ry: 1.12, tiltX: 0.19, tiltZ: -0.12, archetype: 'fang', seed: 31.3, collisionRadius: 2.1, isPoolAnchor: true },
+
+  { id: 'shard-wc-mid1', x: -15.4, z: -509.4, sx: 3.3, sy: 5.8, sz: 2.5, ry: 0.94, tiltX: -0.13, tiltZ: 0.16, archetype: 'cluster', seed: 32.5, collisionRadius: 2.5, isPoolAnchor: true },
+  { id: 'shard-wc-mid2', x: -4.6, z: -506.6, sx: 2.1, sy: 3.2, sz: 1.8, ry: -0.45, tiltX: 0.10, tiltZ: 0.14, archetype: 'shelf', seed: 33.7, collisionRadius: 1.7 },
+  { id: 'shard-wc-mid3', x: 3.5, z: -485.2, sx: 2.5, sy: 4.4, sz: 2.1, ry: 0.42, tiltX: 0.22, tiltZ: -0.14, archetype: 'fang', seed: 34.9, collisionRadius: 2.0, isPoolAnchor: true },
+
+  { id: 'shard-c3-mid1', x: 42.4, z: -503.4, sx: 3.6, sy: 5.5, sz: 2.2, ry: -0.78, tiltX: 0.14, tiltZ: -0.16, archetype: 'slab', seed: 36.1, collisionRadius: 2.5, isPoolAnchor: true },
+  { id: 'shard-c3-mid2', x: 33.8, z: -500.2, sx: 2.4, sy: 3.9, sz: 2.0, ry: 1.38, tiltX: -0.12, tiltZ: 0.10, archetype: 'prism', seed: 37.3, collisionRadius: 1.9 },
+  { id: 'shard-c4-mid1', x: 30.2, z: -482.5, sx: 2.7, sy: 4.3, sz: 2.3, ry: 0.56, tiltX: 0.22, tiltZ: 0.14, archetype: 'fang', seed: 38.5, collisionRadius: 2.1, isPoolAnchor: true },
+  { id: 'shard-c4-mid2', x: 38.8, z: -479.3, sx: 2.2, sy: 3.1, sz: 1.9, ry: -1.12, tiltX: -0.12, tiltZ: -0.14, archetype: 'shelf', seed: 39.7, collisionRadius: 1.8 },
+
+  { id: 'shard-e3-mid1', x: 60.2, z: -511.5, sx: 3.1, sy: 5.2, sz: 2.4, ry: 0.36, tiltX: -0.12, tiltZ: 0.16, archetype: 'prism', seed: 40.9, collisionRadius: 2.4, isPoolAnchor: true },
+  { id: 'shard-e4-mid2', x: 50.9, z: -487.0, sx: 2.6, sy: 3.8, sz: 2.0, ry: 0.64, tiltX: 0.14, tiltZ: -0.14, archetype: 'slab', seed: 42.1, collisionRadius: 2.0, isPoolAnchor: true },
+
+  { id: 'shard-fe-mid1', x: 101.1, z: -491.3, sx: 3.3, sy: 5.1, sz: 2.3, ry: 0.54, tiltX: 0.14, tiltZ: -0.14, archetype: 'slab', seed: 43.3, collisionRadius: 2.4, isPoolAnchor: true },
+  { id: 'shard-fe-mid2', x: 91.5, z: -488.5, sx: 2.1, sy: 3.4, sz: 1.8, ry: -1.24, tiltX: 0.20, tiltZ: 0.10, archetype: 'fang', seed: 44.5, collisionRadius: 1.7 },
+  { id: 'shard-fe-mid3', x: 81.3, z: -465.0, sx: 2.5, sy: 3.7, sz: 2.0, ry: 0.86, tiltX: -0.10, tiltZ: 0.12, archetype: 'prism', seed: 45.7, collisionRadius: 2.0, isPoolAnchor: true },
+
+  // === TIER 3: Lower Melting Remnant Blocks near River Confluence (z = -458..-411, small dissolving chunks) ===
+  { id: 'shard-fw-low1', x: -17.9, z: -448.2, sx: 1.9, sy: 2.4, sz: 1.6, ry: 0.44, tiltX: -0.10, tiltZ: 0.12, archetype: 'shelf', seed: 46.9, collisionRadius: 1.5, isPoolAnchor: true },
+  { id: 'shard-fw-low2', x: 11.6, z: -429.4, sx: 1.5, sy: 1.5, sz: 1.3, ry: -0.72, tiltX: 0.08, tiltZ: -0.09, archetype: 'prism', seed: 48.1, collisionRadius: 1.2 },
+  { id: 'shard-wc-low1', x: 19.5, z: -460.4, sx: 2.0, sy: 2.6, sz: 1.6, ry: -0.52, tiltX: 0.12, tiltZ: 0.10, archetype: 'prism', seed: 49.3, collisionRadius: 1.6, isPoolAnchor: true },
+  { id: 'shard-c5-low1', x: 42.6, z: -461.8, sx: 2.2, sy: 2.8, sz: 1.7, ry: -0.62, tiltX: 0.12, tiltZ: -0.12, archetype: 'cluster', seed: 50.5, collisionRadius: 1.7, isPoolAnchor: true },
+  { id: 'shard-c5-low2', x: 34.3, z: -458.2, sx: 1.7, sy: 1.4, sz: 1.4, ry: 1.24, tiltX: 0.08, tiltZ: 0.10, archetype: 'shelf', seed: 51.7, collisionRadius: 1.3 },
+  { id: 'shard-c6-low1', x: 31.9, z: -438.6, sx: 1.8, sy: 1.7, sz: 1.5, ry: 0.42, tiltX: -0.10, tiltZ: 0.12, archetype: 'prism', seed: 52.9, collisionRadius: 1.4, isPoolAnchor: true },
+  { id: 'shard-c6-low2', x: 41.4, z: -436.0, sx: 1.5, sy: 1.05, sz: 1.3, ry: -0.84, tiltX: 0.06, tiltZ: -0.08, archetype: 'shelf', seed: 54.1, collisionRadius: 1.2 },
+  { id: 'shard-fe-low1', x: 60.6, z: -441.5, sx: 1.9, sy: 2.1, sz: 1.5, ry: 0.78, tiltX: -0.09, tiltZ: 0.11, archetype: 'shelf', seed: 55.3, collisionRadius: 1.5, isPoolAnchor: true },
+  { id: 'shard-c7-melt', x: 33.4, z: -426.2, sx: 1.35, sy: 0.92, sz: 1.15, ry: 0.35, tiltX: 0.05, tiltZ: -0.07, archetype: 'shelf', seed: 56.5, collisionRadius: 1.1 },
+  { id: 'shard-c7-nub', x: 46.1, z: -417.9, sx: 1.18, sy: 0.78, sz: 1.05, ry: -0.64, tiltX: -0.06, tiltZ: 0.08, archetype: 'prism', seed: 57.7, collisionRadius: 1.0 },
+];
+
+/**
+ * High-detail fractured granite moraine boulders across mountain skirt & stream forks
+ * (shared between 3D mesh builder and player collision).
+ */
+export const GLACIAL_MORAINE_ROCK_SPECS: GlacialMoraineRockSpec[] = [
+  { id: 'mrock-fw-1', x: -120.5, z: -545.5, sx: 3.4, sy: 2.35, sz: 2.9, ry: 0.42, embed: 0.50 },
+  { id: 'mrock-fw-2', x: -78.5, z: -535.0, sx: 2.8, sy: 1.95, sz: 2.4, ry: -0.68, embed: 0.42 },
+  { id: 'mrock-fw-3', x: -75.0, z: -484.0, sx: 2.4, sy: 1.65, sz: 2.1, ry: 1.15, embed: 0.36 },
+  { id: 'mrock-fw-4', x: -31.8, z: -459.7, sx: 2.2, sy: 1.50, sz: 1.9, ry: -0.35, embed: 0.34 },
+
+  { id: 'mrock-wc-1', x: -58.2, z: -556.0, sx: 3.6, sy: 2.45, sz: 3.1, ry: 0.25, embed: 0.52 },
+  { id: 'mrock-wc-2', x: -17.5, z: -544.5, sx: 3.1, sy: 2.15, sz: 2.6, ry: 0.92, embed: 0.46 },
+  { id: 'mrock-wc-3', x: -24.5, z: -518.5, sx: 2.3, sy: 1.60, sz: 2.0, ry: -0.84, embed: 0.35 },
+  { id: 'mrock-wc-4', x: 16.5, z: -496.5, sx: 2.4, sy: 1.70, sz: 2.1, ry: 0.48, embed: 0.36 },
+  { id: 'mrock-wc-5', x: 12.2, z: -468.0, sx: 2.0, sy: 1.45, sz: 1.8, ry: -1.12, embed: 0.32 },
+
+  { id: 'mrock-c-1', x: 14.5, z: -562.0, sx: 3.8, sy: 2.65, sz: 3.2, ry: 0.55, embed: 0.55 },
+  { id: 'mrock-c-2', x: 52.5, z: -564.5, sx: 3.9, sy: 2.70, sz: 3.3, ry: -0.46, embed: 0.55 },
+  { id: 'mrock-c-3', x: 20.8, z: -538.0, sx: 2.6, sy: 1.85, sz: 2.2, ry: 1.24, embed: 0.40 },
+  { id: 'mrock-c-4', x: 46.5, z: -514.0, sx: 2.3, sy: 1.65, sz: 2.0, ry: -0.62, embed: 0.36 },
+  { id: 'mrock-c-5', x: 23.5, z: -480.5, sx: 2.1, sy: 1.50, sz: 1.85, ry: 0.72, embed: 0.34 },
+  { id: 'mrock-c-6', x: 27.2, z: -445.0, sx: 1.9, sy: 1.38, sz: 1.70, ry: 0.32, embed: 0.32 },
+  { id: 'mrock-c-7', x: 28.5, z: -427.0, sx: 2.1, sy: 1.48, sz: 1.85, ry: -0.74, embed: 0.34 },
+
+  { id: 'mrock-e-1', x: 94.5, z: -552.0, sx: 3.5, sy: 2.40, sz: 3.0, ry: -0.82, embed: 0.50 },
+  { id: 'mrock-e-2', x: 84.5, z: -524.0, sx: 2.7, sy: 1.90, sz: 2.3, ry: 0.65, embed: 0.40 },
+  { id: 'mrock-e-3', x: 67.5, z: -498.0, sx: 2.3, sy: 1.65, sz: 2.0, ry: -0.45, embed: 0.36 },
+  { id: 'mrock-e-4', x: 58.8, z: -468.5, sx: 2.1, sy: 1.50, sz: 1.85, ry: 0.94, embed: 0.34 },
+
+  { id: 'mrock-fe-1', x: 149.5, z: -535.5, sx: 3.4, sy: 2.30, sz: 2.8, ry: -1.05, embed: 0.48 },
+  { id: 'mrock-fe-2', x: 104.5, z: -524.5, sx: 2.8, sy: 1.95, sz: 2.4, ry: 0.44, embed: 0.42 },
+  { id: 'mrock-fe-3', x: 112.0, z: -496.5, sx: 2.5, sy: 1.75, sz: 2.15, ry: -0.72, embed: 0.38 },
+  { id: 'mrock-fe-4', x: 94.0, z: -471.0, sx: 2.2, sy: 1.55, sz: 1.9, ry: 0.88, embed: 0.34 },
+  { id: 'mrock-fe-5', x: 70.5, z: -446.0, sx: 2.0, sy: 1.42, sz: 1.75, ry: -0.38, embed: 0.32 },
+];
+
+export function isWithinExplorableBounds(x: number, z: number): boolean {
+  if (Math.hypot(x, z) <= WORLD_RADIUS - 3.0) return true;
+  return (
+    x >= GLACIAL_SHARD_SOURCE_BOUNDS.minX - 6 &&
+    x <= GLACIAL_SHARD_SOURCE_BOUNDS.maxX + 6 &&
+    z >= GLACIAL_SHARD_SOURCE_BOUNDS.minZ + 6 &&
+    z <= -540
+  );
+}
+
+/**
+ * Checks whether (x, z) falls inside any glacial ice shard/block or moraine boulder footprint,
+ * using rotated elliptical footprints so wide ice slabs and craggy rocks block from every angle.
+ */
+export function isPointBlockedByGlacialObstacle(x: number, z: number, playerPad = 0.42): boolean {
+  if (
+    z < GLACIAL_SHARD_SOURCE_BOUNDS.minZ - 8 ||
+    z > GLACIAL_SHARD_SOURCE_BOUNDS.maxZ + 8 ||
+    x < GLACIAL_SHARD_SOURCE_BOUNDS.minX - 8 ||
+    x > GLACIAL_SHARD_SOURCE_BOUNDS.maxX + 8
+  ) {
+    return false;
+  }
+
+  for (let i = 0; i < GLACIAL_SHARD_SPECS.length; i++) {
+    const sh = GLACIAL_SHARD_SPECS[i];
+    const dx = x - sh.x;
+    const dz = z - sh.z;
+    const maxR = Math.max(sh.collisionRadius, sh.sx * 0.62, sh.sz * 0.62) + playerPad + 0.35;
+    if (dx * dx + dz * dz > maxR * maxR) continue;
+    const c = Math.cos(sh.ry);
+    const s = Math.sin(sh.ry);
+    const lx = dx * c - dz * s;
+    const lz = dx * s + dz * c;
+    const rx = Math.max(sh.collisionRadius, sh.sx * 0.56) + playerPad;
+    const rz = Math.max(sh.collisionRadius, sh.sz * 0.56) + playerPad;
+    if ((lx * lx) / (rx * rx) + (lz * lz) / (rz * rz) <= 1.0) {
+      return true;
+    }
+  }
+
+  for (let i = 0; i < GLACIAL_MORAINE_ROCK_SPECS.length; i++) {
+    const rk = GLACIAL_MORAINE_ROCK_SPECS[i];
+    const dx = x - rk.x;
+    const dz = z - rk.z;
+    const maxR = Math.max(rk.sx, rk.sz) * 0.68 + playerPad + 0.25;
+    if (dx * dx + dz * dz > maxR * maxR) continue;
+    const c = Math.cos(rk.ry);
+    const s = Math.sin(rk.ry);
+    const lx = dx * c - dz * s;
+    const lz = dx * s + dz * c;
+    const rx = rk.sx * 0.58 + playerPad;
+    const rz = rk.sz * 0.58 + playerPad;
+    if ((lx * lx) / (rx * rx) + (lz * lz) / (rz * rz) <= 1.0) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+interface GlacialStreamSegment {
+  ax: number;
+  az: number;
+  bx: number;
+  bz: number;
+  lenSq: number;
+  wa: number;
+  wb: number;
+}
+
+interface GlacialBranchCached {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  segments: GlacialStreamSegment[];
+}
+
+interface GlacialPoolCircle {
+  x: number;
+  z: number;
+  radius: number;
+  waterY: number;
+}
+
+let cachedGlacialBranches: GlacialBranchCached[] | null = null;
+let cachedGlacialPools: GlacialPoolCircle[] | null = null;
+
+export interface GlacialStreamSamplePoint {
+  x: number;
+  z: number;
+  hw: number;
+  sideX: number;
+  sideZ: number;
+  u: number;
+}
+
+/**
+ * Generates an organic multi-harmonic meandering centerline for a glacial meltwater branch.
+ * Lateral meanders vanish smoothly at every node (sin(f * PI) === 0), guaranteeing exact node & pool alignment
+ * while curving naturally around boulders and gravel bars between nodes.
+ */
+export function sampleGlacialStreamCenterline(
+  branch: GlacialStreamBranchSpec,
+  samplesPerSpan = 16,
+  braidSideBias = 0,
+): GlacialStreamSamplePoint[] {
+  const nodes = branch.nodes;
+  const totalSamples = Math.max(12, (nodes.length - 1) * samplesPerSpan);
+  let branchHash = 0;
+  for (let ci = 0; ci < branch.id.length; ci++) {
+    branchHash = (branchHash * 31 + branch.id.charCodeAt(ci)) % 997;
+  }
+  const phase = (branchHash / 997) * Math.PI * 2;
+  const isMainMouth = branch.id === 'central-melt-spine';
+
+  const rawPts: Array<{ x: number; z: number; hw: number; f: number; u: number }> = [];
+  for (let i = 0; i <= totalSamples; i++) {
+    const u = i / totalSamples;
+    const f = u * (nodes.length - 1);
+    const idx = Math.min(nodes.length - 2, Math.floor(f));
+    const t = f - idx;
+    const n0 = nodes[Math.max(0, idx - 1)];
+    const n1 = nodes[idx];
+    const n2 = nodes[idx + 1];
+    const n3 = nodes[Math.min(nodes.length - 1, idx + 2)];
+    const t2 = t * t;
+    const t3 = t2 * t;
+    const cr = (p0: number, p1: number, p2: number, p3: number) =>
+      0.5 *
+      (2 * p1 +
+        (-p0 + p2) * t +
+        (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 +
+        (-p0 + 3 * p1 - 3 * p2 + p3) * t3);
+    const px = cr(n0.x, n1.x, n2.x, n3.x);
+    const pz = cr(n0.z, n1.z, n2.z, n3.z);
+    const baseHw = n1.halfWidth + (n2.halfWidth - n1.halfWidth) * t;
+    // Riffle-pool width variation: gentle organic widening & narrowing without pinching too thin
+    const widthWave =
+      1.0 +
+      0.16 * Math.sin(f * Math.PI * 2.1 + phase) +
+      0.08 * Math.cos(f * Math.PI * 3.7 + phase * 1.4);
+    rawPts.push({ x: px, z: pz, hw: baseHw * widthWave, f, u });
+  }
+
+  const out: GlacialStreamSamplePoint[] = [];
+  for (let i = 0; i < rawPts.length; i++) {
+    const pPrev = rawPts[Math.max(0, i - 1)];
+    const pNext = rawPts[Math.min(rawPts.length - 1, i + 1)];
+    const tx = pNext.x - pPrev.x;
+    const tz = pNext.z - pPrev.z;
+    const tLen = Math.hypot(tx, tz) || 1;
+    // Perpendicular unit vector in XZ
+    const sideX = tz / tLen;
+    const sideZ = -tx / tLen;
+
+    const { f, u, hw } = rawPts[i];
+    // Vanishes at every node (sin(f * PI) == 0) + fades smoothly near the wide main river mouth
+    const nodeEnv = Math.sin(f * Math.PI);
+    const mouthCalm = isMainMouth ? Math.max(0, 1 - Math.max(0, (u - 0.78) / 0.22)) : 1.0;
+    const meanderAmp = (0.95 + Math.min(0.85, hw * 0.45)) * mouthCalm;
+    const offset =
+      (nodeEnv * (0.85 + 0.35 * Math.cos(f * Math.PI * 1.65 + phase)) +
+        braidSideBias * Math.abs(nodeEnv) * 1.35) *
+      meanderAmp;
+
+    out.push({
+      x: rawPts[i].x + sideX * offset,
+      z: rawPts[i].z + sideZ * offset,
+      hw,
+      sideX,
+      sideZ,
+      u,
+    });
+  }
+
+  // Recompute clean finite-difference tangents/normals after meandering displacement
+  for (let i = 0; i < out.length; i++) {
+    const pPrev = out[Math.max(0, i - 1)];
+    const pNext = out[Math.min(out.length - 1, i + 1)];
+    const tx = pNext.x - pPrev.x;
+    const tz = pNext.z - pPrev.z;
+    const tLen = Math.hypot(tx, tz) || 1;
+    out[i].sideX = tz / tLen;
+    out[i].sideZ = -tx / tLen;
+  }
+
+  return out;
+}
+
+function ensureGlacialStreamCache(): {
+  branches: GlacialBranchCached[];
+  pools: GlacialPoolCircle[];
+} {
+  if (cachedGlacialBranches && cachedGlacialPools) {
+    return { branches: cachedGlacialBranches, pools: cachedGlacialPools };
+  }
+  const branches: GlacialBranchCached[] = [];
+  const pools: GlacialPoolCircle[] = [];
+  for (const branch of GLACIAL_STREAM_BRANCHES) {
+    const pts = sampleGlacialStreamCenterline(branch, 14);
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minZ = Infinity;
+    let maxZ = -Infinity;
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i];
+      if (p.x - p.hw < minX) minX = p.x - p.hw;
+      if (p.x + p.hw > maxX) maxX = p.x + p.hw;
+      if (p.z - p.hw < minZ) minZ = p.z - p.hw;
+      if (p.z + p.hw > maxZ) maxZ = p.z + p.hw;
+    }
+    const segments: GlacialStreamSegment[] = [];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i];
+      const b = pts[i + 1];
+      const dx = b.x - a.x;
+      const dz = b.z - a.z;
+      segments.push({
+        ax: a.x,
+        az: a.z,
+        bx: b.x,
+        bz: b.z,
+        lenSq: dx * dx + dz * dz || 1,
+        wa: a.hw,
+        wb: b.hw,
+      });
+    }
+    branches.push({ minX, maxX, minZ, maxZ, segments });
+    for (const nd of branch.nodes) {
+      if (nd.poolRadius > 0.1) {
+        pools.push({
+          x: nd.x,
+          z: nd.z,
+          radius: nd.poolRadius,
+          waterY: getGlacialStreamWaterY(nd.z),
+        });
+      }
+    }
+  }
+  cachedGlacialBranches = branches;
+  cachedGlacialPools = pools;
+  return { branches, pools };
+}
+
+export interface GlacialMeltwaterSample {
+  inStreamWater: boolean;
+  distFromWaterEdge: number;
+  waterY: number;
+  channelHalfWidth: number;
+}
+
+/**
+ * Evaluates distance to the connected northern glacial meltwater streams & shard pools.
+ * Returns null outside the northern mountain-foot amphitheater for zero-cost evaluation elsewhere.
+ */
+export function evaluateGlacialMeltwaterField(x: number, z: number): GlacialMeltwaterSample | null {
+  if (
+    z < GLACIAL_SHARD_SOURCE_BOUNDS.minZ - 8 ||
+    z > GLACIAL_SHARD_SOURCE_BOUNDS.maxZ + 8 ||
+    x < GLACIAL_SHARD_SOURCE_BOUNDS.minX - 8 ||
+    x > GLACIAL_SHARD_SOURCE_BOUNDS.maxX + 8
+  ) {
+    return null;
+  }
+  const { branches, pools } = ensureGlacialStreamCache();
+  let bestEdgeDist = Infinity;
+  let bestHalfW = 0.4;
+  let bestWaterY = getGlacialStreamWaterY(z);
+  const pad = 9.0;
+
+  for (let bi = 0; bi < branches.length; bi++) {
+    const br = branches[bi];
+    if (x < br.minX - pad || x > br.maxX + pad || z < br.minZ - pad || z > br.maxZ + pad) {
+      continue;
+    }
+    const segs = br.segments;
+    for (let i = 0; i < segs.length; i++) {
+      const s = segs[i];
+      const abx = s.bx - s.ax;
+      const abz = s.bz - s.az;
+      const t = Math.max(0, Math.min(1, ((x - s.ax) * abx + (z - s.az) * abz) / s.lenSq));
+      const px = s.ax + abx * t;
+      const pz = s.az + abz * t;
+      const d = Math.hypot(x - px, z - pz);
+      const hw = s.wa + (s.wb - s.wa) * t;
+      const edgeDist = d - hw;
+      if (edgeDist < bestEdgeDist) {
+        bestEdgeDist = edgeDist;
+        bestHalfW = hw;
+        bestWaterY = getGlacialStreamWaterY(pz);
+      }
+    }
+  }
+
+  for (let i = 0; i < pools.length; i++) {
+    const p = pools[i];
+    const d = Math.hypot(x - p.x, z - p.z);
+    const edgeDist = d - p.radius;
+    if (edgeDist < bestEdgeDist) {
+      bestEdgeDist = edgeDist;
+      bestHalfW = p.radius;
+      bestWaterY = p.waterY;
+    }
+  }
+
+  if (!Number.isFinite(bestEdgeDist)) return null;
+
+  return {
+    inStreamWater: bestEdgeDist < 0,
+    distFromWaterEdge: bestEdgeDist,
+    waterY: bestWaterY,
+    channelHalfWidth: bestHalfW,
+  };
+}
 
 export interface RiverFootbridgeSpec {
   id: string;
@@ -479,6 +1043,10 @@ export function getWorldTreeSpots(): TreeSpot[] {
       x >= -370 && x <= -324 && Math.abs(z - LUMBINI_PEACE_CANAL.bridgeCenterZ) < 6.2;
     const nearRoad = minDistToRoadSamples(x, z, roadSamples) < 4.6;
     const nearArtifact = OUTER_TEMPLE_ARTIFACT_SPOTS.some((a) => Math.hypot(x - a.x, z - a.z) < 3.0);
+    const inGlacialShardField =
+      z <= GLACIAL_SHARD_SOURCE_BOUNDS.maxZ + 6 &&
+      x >= GLACIAL_SHARD_SOURCE_BOUNDS.minX - 10 &&
+      x <= GLACIAL_SHARD_SOURCE_BOUNDS.maxX + 10;
 
     if (
       nearLandmark ||
@@ -489,7 +1057,8 @@ export function getWorldTreeSpots(): TreeSpot[] {
       nearPeaceCanal ||
       nearWestCanalWalk ||
       nearRoad ||
-      nearArtifact
+      nearArtifact ||
+      inGlacialShardField
     ) {
       continue;
     }
@@ -579,6 +1148,10 @@ export function getWorldBoulderSpots(): BoulderSpot[] {
     const nearLake = Math.hypot(rx - GLACIAL_LAKE.x, rz - GLACIAL_LAKE.z) < GLACIAL_LAKE.basinRadius + 2.5;
     const nearPeaceParkland = rx >= -376 && rx <= -210 && rz >= 24 && rz <= 176;
     const nearRoad = minDistToRoadSamples(rx, rz, roadSamples) < 4.5;
+    const inGlacialShardField =
+      rz <= GLACIAL_SHARD_SOURCE_BOUNDS.maxZ + 6 &&
+      rx >= GLACIAL_SHARD_SOURCE_BOUNDS.minX - 10 &&
+      rx <= GLACIAL_SHARD_SOURCE_BOUNDS.maxX + 10;
     if (
       nearLandmark ||
       nearSpawn ||
@@ -586,7 +1159,8 @@ export function getWorldBoulderSpots(): BoulderSpot[] {
       nearFootbridgeApproach ||
       nearLake ||
       nearPeaceParkland ||
-      nearRoad
+      nearRoad ||
+      inGlacialShardField
     ) continue;
     rockSpots.push({ x: rx, z: rz, idx: i });
   }
@@ -809,7 +1383,13 @@ export function groundHeightAt(x: number, z: number): number {
     h = lerp(h, -3.5, outerSkirt);
   }
   if (z < -480) {
-    const underMountain = smoothstep(-480, -610, z);
+    // Keep the northern glacial shard piedmont shelf elevated across the wide mountain-foot basin (x=-132..156)
+    const piedmontMaskX =
+      smoothstep(GLACIAL_SHARD_SOURCE_BOUNDS.minX - 28, GLACIAL_SHARD_SOURCE_BOUNDS.minX, x) *
+      (1 - smoothstep(GLACIAL_SHARD_SOURCE_BOUNDS.maxX, GLACIAL_SHARD_SOURCE_BOUNDS.maxX + 28, x));
+    const dropStartZ = lerp(-480, -568, piedmontMaskX);
+    const dropEndZ = lerp(-610, -622, piedmontMaskX);
+    const underMountain = smoothstep(dropStartZ, dropEndZ, z);
     h = lerp(h, -3.5, underMountain);
   }
 
@@ -997,9 +1577,33 @@ export function groundHeightAt(x: number, z: number): number {
       const barUndulation =
         Math.sin(z * 0.095 + x * 0.13) * 0.065 + Math.cos(z * 0.21 - x * 0.19) * 0.035;
       const bedTarget = lerp(-0.56, -0.84 + barUndulation, centerChannel);
-      const headPoolBlend = 1 - smoothstep(-160, -148, z);
-      const finalBedTarget = lerp(bedTarget, -1.16, headPoolBlend);
+      const headPoolBlend = 1 - smoothstep(-408, -396, z);
+      const finalBedTarget = lerp(bedTarget, -0.72, headPoolBlend);
       h = lerp(h, finalBedTarget, vergeBlend);
+    }
+  }
+
+  // Sculpt northern glacial moraine terrace & wide carved gravel streambeds so terrain triangles never cover streams
+  const meltSample = evaluateGlacialMeltwaterField(x, z);
+  if (meltSample) {
+    const shelfMask =
+      smoothstep(GLACIAL_SHARD_SOURCE_BOUNDS.minX - 12, GLACIAL_SHARD_SOURCE_BOUNDS.minX + 12, x) *
+      (1 - smoothstep(GLACIAL_SHARD_SOURCE_BOUNDS.maxX - 12, GLACIAL_SHARD_SOURCE_BOUNDS.maxX + 12, x)) *
+      smoothstep(GLACIAL_SHARD_SOURCE_BOUNDS.minZ - 6, GLACIAL_SHARD_SOURCE_BOUNDS.minZ + 12, z) *
+      (1 - smoothstep(GLACIAL_SHARD_SOURCE_BOUNDS.maxZ - 8, GLACIAL_SHARD_SOURCE_BOUNDS.maxZ + 6, z));
+    if (shelfMask > 0.001) {
+      const microMoraine =
+        Math.sin(x * 0.14 + z * 0.11) * 0.12 + Math.cos(x * 0.30 - z * 0.24) * 0.06;
+      const footRise = smoothstep(-532, -568, z) * 0.62;
+      const terraceBaseY = getGlacialStreamWaterY(z) + 0.44 + microMoraine * 0.55 + footRise;
+      h = lerp(h, terraceBaseY, shelfMask);
+    }
+    // Visibly dug gravel creek bed (~36-40cm below water, ~82cm below raised banks — shallower than main river)
+    if (meltSample.distFromWaterEdge < 4.2) {
+      const troughGrad = 1 - smoothstep(1.15, 4.2, meltSample.distFromWaterEdge);
+      const innerChannel = 1 - smoothstep(-0.20, 1.35, meltSample.distFromWaterEdge);
+      const streamBedTarget = meltSample.waterY - lerp(0.20, 0.39, innerChannel);
+      h = lerp(h, streamBedTarget, troughGrad);
     }
   }
 
@@ -1010,6 +1614,34 @@ export function groundHeightAt(x: number, z: number): number {
 
   return h;
 }
+
+interface SpatialPointBucket {
+  cellSize: number;
+  buckets: Map<number, number[]>;
+}
+
+function buildSpatialBuckets(
+  items: ReadonlyArray<{ x: number; z: number }>,
+  cellSize = 8,
+): SpatialPointBucket {
+  const buckets = new Map<number, number[]>();
+  for (let i = 0; i < items.length; i++) {
+    const gx = Math.floor(items[i].x / cellSize);
+    const gz = Math.floor(items[i].z / cellSize);
+    const key = (gx + 4096) * 8192 + (gz + 4096);
+    let bucket = buckets.get(key);
+    if (!bucket) {
+      bucket = [];
+      buckets.set(key, bucket);
+    }
+    bucket.push(i);
+  }
+  return { cellSize, buckets };
+}
+
+let cachedRoadDeckGrid: SpatialPointBucket | null = null;
+let cachedTreeSpotGrid: SpatialPointBucket | null = null;
+let cachedBoulderSpotGrid: SpatialPointBucket | null = null;
 
 function getRoadDeckSamples(): Array<{ x: number; z: number; deckY: number }> {
   if (cachedRoadDeckSamples) return cachedRoadDeckSamples;
@@ -1054,7 +1686,29 @@ function getRoadDeckSamples(): Array<{ x: number; z: number; deckY: number }> {
     }
   }
   cachedRoadDeckSamples = out;
+  cachedRoadDeckGrid = buildSpatialBuckets(out, 8);
   return out;
+}
+
+function getRoadDeckGrid(): SpatialPointBucket {
+  if (!cachedRoadDeckGrid) {
+    getRoadDeckSamples();
+  }
+  return cachedRoadDeckGrid!;
+}
+
+function getTreeSpotGrid(): SpatialPointBucket {
+  if (!cachedTreeSpotGrid) {
+    cachedTreeSpotGrid = buildSpatialBuckets(getWorldTreeSpots(), 8);
+  }
+  return cachedTreeSpotGrid;
+}
+
+function getBoulderSpotGrid(): SpatialPointBucket {
+  if (!cachedBoulderSpotGrid) {
+    cachedBoulderSpotGrid = buildSpatialBuckets(getWorldBoulderSpots(), 8);
+  }
+  return cachedBoulderSpotGrid;
 }
 
 /**
@@ -1191,14 +1845,24 @@ export function getSurfaceHeightAt(x: number, z: number, refY = 0): number {
     z <= LUMBINI_FENCE_BOUNDS.maxZ + 0.5;
   if (!inJanakiChowk && !inLumbiniPrecinct && !isInBoudhaPrecinct(x, z) && !isInPumdikotPrecinct(x, z)) {
     const roadSamples = getRoadDeckSamples();
+    const roadGrid = getRoadDeckGrid();
+    const cs = roadGrid.cellSize;
+    const gx = Math.floor(x / cs);
+    const gz = Math.floor(z / cs);
     let bestDist = 2.35;
     let bestDeckY = surfaceY;
-    for (let i = 0; i < roadSamples.length; i++) {
-      const s = roadSamples[i];
-      const d = Math.hypot(x - s.x, z - s.z);
-      if (d < bestDist) {
-        bestDist = d;
-        bestDeckY = s.deckY;
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dz = -1; dz <= 1; dz++) {
+        const bucket = roadGrid.buckets.get((gx + dx + 4096) * 8192 + (gz + dz + 4096));
+        if (!bucket) continue;
+        for (let k = 0; k < bucket.length; k++) {
+          const s = roadSamples[bucket[k]];
+          const d = Math.hypot(x - s.x, z - s.z);
+          if (d < bestDist) {
+            bestDist = d;
+            bestDeckY = s.deckY;
+          }
+        }
       }
     }
     if (bestDist < 2.35) {
@@ -1214,7 +1878,7 @@ export function getSurfaceHeightAt(x: number, z: number, refY = 0): number {
  * solid palace masonry walls, or outside the open-world boundary.
  */
 export function isWalkablePosition(x: number, z: number, refY = 0): boolean {
-  if (Math.hypot(x, z) > WORLD_RADIUS - 3.0) return false;
+  if (!isWithinExplorableBounds(x, z)) return false;
   if (isOnBridgeDeck(x, z)) {
     // Bridge end truss pylons flanking the deck entry at ±3.2m
     const onPylonX =
@@ -1270,10 +1934,8 @@ export function isWalkablePosition(x: number, z: number, refY = 0): boolean {
       }
     }
   }
-  // Block clipping straight into the northern glacial iceberg meltwater basin (pool in front stays wadeable)
-  const riverCenterX = getRiverCenterX(z);
-  const distToRiver = Math.abs(x - riverCenterX);
-  if (z >= -176 && z <= -154.5 && distToRiver < 8.8) {
+  // Block walking directly into any northern glacial ice shard/block or moraine boulder
+  if (isPointBlockedByGlacialObstacle(x, z, 0.42)) {
     return false;
   }
 
@@ -1293,16 +1955,40 @@ export function isWalkablePosition(x: number, z: number, refY = 0): boolean {
     if (Math.hypot(x - art.x, z - art.z) <= hitR * art.scale) return false;
   }
 
-  // Open-world trees & boulders (padded for full trunk/boulder silhouette)
+  // Open-world trees & boulders (padded for full trunk/boulder silhouette) via O(1) spatial hash lookup
   const trees = getWorldTreeSpots();
-  for (let i = 0; i < trees.length; i++) {
-    const tr = trees[i];
-    if (Math.hypot(x - tr.x, z - tr.z) <= 0.78 * tr.scale) return false;
+  const treeGrid = getTreeSpotGrid();
+  const tgx = Math.floor(x / treeGrid.cellSize);
+  const tgz = Math.floor(z / treeGrid.cellSize);
+  for (let dx = -1; dx <= 1; dx++) {
+    for (let dz = -1; dz <= 1; dz++) {
+      const bucket = treeGrid.buckets.get((tgx + dx + 4096) * 8192 + (tgz + dz + 4096));
+      if (!bucket) continue;
+      for (let k = 0; k < bucket.length; k++) {
+        const tr = trees[bucket[k]];
+        const hitR = 0.78 * tr.scale;
+        const rdx = x - tr.x;
+        const rdz = z - tr.z;
+        if (rdx * rdx + rdz * rdz <= hitR * hitR) return false;
+      }
+    }
   }
   const boulders = getWorldBoulderSpots();
-  for (let i = 0; i < boulders.length; i++) {
-    const b = boulders[i];
-    if (Math.hypot(x - b.x, z - b.z) <= 0.98) return false;
+  const boulderGrid = getBoulderSpotGrid();
+  const bgx = Math.floor(x / boulderGrid.cellSize);
+  const bgz = Math.floor(z / boulderGrid.cellSize);
+  for (let dx = -1; dx <= 1; dx++) {
+    for (let dz = -1; dz <= 1; dz++) {
+      const bucket = boulderGrid.buckets.get((bgx + dx + 4096) * 8192 + (bgz + dz + 4096));
+      if (!bucket) continue;
+      for (let k = 0; k < bucket.length; k++) {
+        const b = boulders[bucket[k]];
+        const rdx = x - b.x;
+        const rdz = z - b.z;
+        const hitR = 0.78 * (0.7 + (b.idx % 4) * 0.22) + 0.34;
+        if (rdx * rdx + rdz * rdz <= hitR * hitR) return false;
+      }
+    }
   }
 
   if (!isPashupatinathWalkable(x, z)) return false;
@@ -2969,6 +3655,10 @@ export function getFootstepSurfaceKind(x: number, z: number, refY = 0): Footstep
     Math.abs(x - getRiverCenterX(z)) < 6.8 &&
     groundHeightAt(x, z) < RIVER_EXTENT.waterY - 0.02
   ) {
+    return 'water';
+  }
+  const meltFoot = evaluateGlacialMeltwaterField(x, z);
+  if (meltFoot && meltFoot.inStreamWater) {
     return 'water';
   }
   if (
@@ -4898,6 +5588,18 @@ export function findWaterEdgeRippleOrigin(
         trailZone: 'bagmati-river-wade',
       };
     }
+  }
+
+  // Northern glacial meltwater thin streams & shard pools
+  const meltWade = evaluateGlacialMeltwaterField(playerX, playerZ);
+  if (meltWade && meltWade.inStreamWater) {
+    return {
+      x: playerX + sway * 0.28,
+      z: playerZ + sway * 0.28,
+      waterBody: 'glacial-lake',
+      strength: 0.72,
+      trailZone: 'glacial-melt-stream-wade',
+    };
   }
 
   return null;

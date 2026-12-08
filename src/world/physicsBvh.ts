@@ -1120,7 +1120,7 @@ export function sanitizeSceneGeometry(
     }
 
     if (isInst) continue;
-    if (mesh.userData?.terrainGrid) continue;
+    if (mesh.userData?.terrainGrid || mesh.userData?.isTerrainTile) continue;
 
     const geo = mesh.geometry;
     if (!geo.boundingBox) geo.computeBoundingBox();
@@ -1646,6 +1646,7 @@ export class StaticPhysicsWorld {
   }
 
   private extractMesh(mesh: THREE.Mesh): void {
+    if (mesh.userData?.isTerrainTile) return;
     if (!mesh.geometry || (!mesh.userData?.forceCollidable && !isMaterialCollidable(mesh.material))) return;
     const isTerrainGrid = Boolean(mesh.userData?.terrainGrid);
     const skipNavMesh = Boolean(mesh.userData?.skipNavMesh);

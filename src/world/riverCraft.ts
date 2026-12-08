@@ -1,17 +1,24 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ProceduralTextureSet } from './proceduralTextures';
 import {
   BRIDGE_BOUNDS,
+  GLACIAL_MORAINE_ROCK_SPECS,
+  GLACIAL_SHARD_SPECS,
+  GLACIAL_STREAM_BRANCHES,
+  GlacialShardArchetype,
   RIVER_EXTENT,
   RIVER_FOOTBRIDGES,
   RIVER_STEPPING_FORD_Z,
+  getGlacialStreamWaterY,
   getRiverCenterX,
   getRiverFootbridgeBounds,
   getRiverSteppingStones,
   groundHeightAt,
+  sampleGlacialStreamCenterline,
 } from './worldLogic';
 import { AnimatedWaterController, WORLD_HAZE_UNIFORMS, sampleTerrainMeshHeight } from './mountainAndTerrain';
-import { applyRealisticWaterShader } from './waterShader';
+import { REFLECTIVE_WATER_ENV_UNIFORMS } from './waterShader';
 import { getCachedTexture } from './meshOptimization';
 
 const _vec3 = new THREE.Vector3();
@@ -394,51 +401,37 @@ export function createDetailedRiverEcosystem(
     );
   };
 
+  const sampleMaxTerrainBedY = (x: number, z: number, rim = 0.25): number => {
+    const analyticY = groundHeightAt(x, z);
+    if (!terrainMesh) return analyticY;
+    return Math.max(
+      analyticY,
+      sampleTerrainMeshHeight(terrainMesh, x, z),
+      sampleTerrainMeshHeight(terrainMesh, x + rim, z),
+      sampleTerrainMeshHeight(terrainMesh, x - rim, z),
+      sampleTerrainMeshHeight(terrainMesh, x, z + rim),
+      sampleTerrainMeshHeight(terrainMesh, x, z - rim),
+    );
+  };
+
   const boulderGeoA = createSculptedRiverRockGeometry(1.3, true);
   const boulderGeoB = createSculptedRiverRockGeometry(4.7, false);
   const rockMat = createWetRiverRockMaterial(textures);
 
-  // 1. Himalayan Glacial Moraine & Slowly Melting Fallen Iceberg Headwaters (z = -176..-153)
-  const headX = getRiverCenterX(-166);
+  // 1. Mountain-Foot Glacial Ice Blocks & Connected Meltwater Stream Network (z = -572..-408)
   const headGroup = new THREE.Group();
-  headGroup.name = 'glacial-iceberg-headwaters';
+  headGroup.name = 'glacial-ice-shard-headwaters';
 
-  // 1a. Glacial meltwater tarn basin feeding smoothly into the river channel
-  const tarnMat = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    normalMap: textures.waterNormal ?? undefined,
-    normalScale: new THREE.Vector2(0.32, 0.32),
-    roughness: 0.08,
-    metalness: 0.14,
-    envMapIntensity: 0.24,
-    transparent: true,
-    opacity: 0.94,
-    depthWrite: false,
-  });
-  applyRealisticWaterShader(tarnMat, uTime, {
-    mode: 'lake',
-    maxRadius: 12.2,
-    flowSpeed: 0.95,
-    deepTint: 0x0b5264,
-    shallowTint: 0x3ea4b4,
-  });
-  const tarnMesh = new THREE.Mesh(new THREE.CircleGeometry(11.6, 36), tarnMat);
-  tarnMesh.rotation.x = -Math.PI / 2;
-  tarnMesh.position.set(headX, RIVER_EXTENT.waterY - 0.002, -166.2);
-  tarnMesh.receiveShadow = true;
-  tarnMesh.userData.nonCollidable = true;
-  headGroup.add(tarnMesh);
-
-  // 1b. Frost-shattered angular moraine granite boulders grounded solidly in the basin & rim
+  // 1a. High-detail subdivided fractured Himalayan granite/gneiss boulders & scree outcrops
   const createFracturedMoraineGeo = (seed: number): THREE.BufferGeometry => {
-    const geo = new THREE.IcosahedronGeometry(1.0, 2);
+    const geo = new THREE.IcosahedronGeometry(1.0, 5);
     const pos = geo.attributes.position;
-    // Deterministic planar rock fracture normals
     const planes: Array<[number, number, number, number]> = [
-      [Math.sin(seed * 1.7), 0.72, Math.cos(seed * 1.7), 0.68],
-      [-Math.cos(seed * 2.3), 0.42, Math.sin(seed * 2.3), 0.74],
-      [Math.sin(seed * 3.1 + 1.1), -0.35, Math.cos(seed * 3.1 + 1.1), 0.70],
-      [Math.cos(seed * 4.3), 0.18, -Math.sin(seed * 4.3), 0.76],
+      [Math.sin(seed * 1.7), 0.72, Math.cos(seed * 1.7), 0.74],
+      [-Math.cos(seed * 2.3), 0.44, Math.sin(seed * 2.3), 0.76],
+      [Math.sin(seed * 3.1 + 1.1), -0.32, Math.cos(seed * 3.1 + 1.1), 0.75],
+      [Math.cos(seed * 4.3), 0.22, -Math.sin(seed * 4.3), 0.78],
+      [-Math.sin(seed * 5.7), 0.56, -Math.cos(seed * 5.7), 0.77],
     ];
     for (let i = 0; i < pos.count; i++) {
       let vx = pos.getX(i);
@@ -451,120 +444,669 @@ export function createDetailedRiverEcosystem(
         const nz = pz / len;
         const d = vx * nx + vy * ny + vz * nz;
         if (d > limit) {
-          const push = (d - limit) * 0.78;
+          const push = (d - limit) * 0.72;
           vx -= nx * push;
           vy -= ny * push;
           vz -= nz * push;
         }
       }
-      const crag = 0.88 + 0.14 * Math.sin(vx * 3.9 + seed) * Math.cos(vz * 4.1 - vy * 2.7);
-      vx *= crag * 1.12;
-      vy *= crag * 0.82;
+      // Multi-octave sharp ridged strata & micro-fractures for close-up realism
+      const ridge1 = 1 - Math.abs(Math.sin(vx * 3.4 + seed) * Math.cos(vz * 3.8 - vy * 2.4));
+      const ridge2 = 1 - Math.abs(Math.sin(vx * 7.6 - vy * 6.1 + vz * 5.3 + seed * 1.7));
+      const chip = Math.sin(vx * 14.5 + vz * 12.1 + vy * 11.4 + seed * 2.3) * 0.032;
+      const strata = Math.sin(vy * 8.5 + vx * 2.1 + seed) * 0.045;
+      const crag = 0.78 + ridge1 * 0.21 + ridge2 * 0.095 + chip + strata;
+      vx *= crag * 1.10;
+      vy *= crag * 0.88;
       vz *= crag * 1.06;
-      if (vy < -0.45) vy = -0.45 + (vy + 0.45) * 0.45;
+      if (vy < -0.46) vy = -0.46 + (vy + 0.46) * 0.35;
       pos.setXYZ(i, vx, vy, vz);
     }
-    geo.computeVertexNormals();
-    if (geo.attributes.uv) geo.setAttribute('uv1', geo.attributes.uv.clone());
-    return geo;
+    const nonIdx = geo.index ? geo.toNonIndexed() : geo;
+    nonIdx.computeVertexNormals();
+    if (nonIdx.attributes.uv) nonIdx.setAttribute('uv1', nonIdx.attributes.uv.clone());
+    return nonIdx;
   };
 
-  const moraineGeoA = createFracturedMoraineGeo(2.4);
-  const moraineGeoB = createFracturedMoraineGeo(7.9);
-  const moraineRocks: Array<[number, number, number, number, number, number, number]> = [
-    // [wx, wz, sx, sy, sz, rotY, embedDepth] — grounded cleanly on terrain/bed, never floating
-    [headX - 10.6, -169.5, 2.8, 1.9, 2.4, 0.45, 0.55],
-    [headX + 10.8, -169.0, 2.9, 2.0, 2.6, -0.52, 0.55],
-    [headX - 6.8, -173.4, 3.2, 2.3, 2.7, 0.95, 0.65],
-    [headX + 6.4, -173.0, 3.1, 2.2, 2.5, -0.88, 0.65],
-    [headX - 0.6, -174.6, 3.6, 2.5, 2.8, 0.22, 0.72],
-    [headX - 11.4, -163.2, 2.2, 1.3, 2.1, 1.24, 0.42],
-    [headX + 11.2, -162.8, 2.3, 1.4, 2.0, -1.12, 0.42],
-    [headX - 9.2, -157.8, 1.7, 0.95, 1.6, 0.72, 0.35],
-    [headX + 9.4, -157.4, 1.8, 1.0, 1.6, -0.64, 0.35],
-    [headX - 4.8, -161.2, 1.35, 0.72, 1.25, 2.1, 0.28],
-    [headX + 5.1, -160.5, 1.4, 0.75, 1.3, 0.8, 0.28],
+  const moraineRockMat = new THREE.MeshStandardMaterial({
+    map: textures.rockMap ?? textures.meadowMap,
+    normalMap: textures.rockNormal ?? textures.meadowNormal,
+    normalScale: new THREE.Vector2(1.65, 1.65),
+    roughnessMap: textures.rockRough ?? textures.meadowRough,
+    aoMap: textures.rockAo,
+    aoMapIntensity: 0.92,
+    color: 0xc2c5c8,
+    roughness: 0.88,
+    metalness: 0.06,
+  });
+  moraineRockMat.customProgramCacheKey = () => 'glacial-moraine-granite-v1';
+  moraineRockMat.onBeforeCompile = (shader) => {
+    shader.vertexShader = `
+      varying vec3 vMoraineWorldPos;
+      varying vec3 vMoraineWorldNorm;
+      ${shader.vertexShader}
+    `.replace(
+      '#include <project_vertex>',
+      `vec4 mwp = modelMatrix * vec4(transformed, 1.0);
+       #ifdef USE_INSTANCING
+         mwp = modelMatrix * instanceMatrix * vec4(transformed, 1.0);
+         vMoraineWorldNorm = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * objectNormal);
+       #else
+         vMoraineWorldNorm = normalize(mat3(modelMatrix) * objectNormal);
+       #endif
+       vMoraineWorldPos = mwp.xyz;
+       #include <project_vertex>`,
+    );
+    shader.fragmentShader = `
+      varying vec3 vMoraineWorldPos;
+      varying vec3 vMoraineWorldNorm;
+      float mrHash(vec2 p) {
+        p = fract(p * vec2(127.1, 311.7));
+        p += dot(p, p + 34.23);
+        return fract(p.x * p.y);
+      }
+      float mrNoise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(mrHash(i), mrHash(i + vec2(1.0, 0.0)), u.x),
+          mix(mrHash(i + vec2(0.0, 1.0)), mrHash(i + vec2(1.0, 1.0)), u.x),
+          u.y
+        );
+      }
+      ${shader.fragmentShader}
+    `
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+         vec3 wp = vMoraineWorldPos;
+         vec3 wn = normalize(vMoraineWorldNorm);
+         float grain = mrNoise(wp.xz * 7.5 + wp.y * 5.2);
+         float fineCrack = 1.0 - smoothstep(0.0, 0.08, abs(mrNoise(wp.xy * 5.4 + wp.zy * 4.1) - 0.5));
+         float strataBand = mrNoise(vec2(wp.x * 1.4 + wp.z * 1.1, wp.y * 6.8));
+         float quartzSpeck = step(0.84, mrNoise(wp.xz * 22.0 + wp.y * 19.0));
+         float lichen = smoothstep(0.58, 0.85, mrNoise(wp.xz * 2.4 + 9.2)) * smoothstep(0.18, 0.65, wn.y);
+         float frostDust = smoothstep(0.62, 0.90, wn.y + (grain - 0.5) * 0.25) * smoothstep(-490.0, -555.0, wp.z);
+
+         vec3 graniteDark = vec3(0.16, 0.18, 0.20);
+         vec3 graniteMid  = vec3(0.35, 0.38, 0.41);
+         vec3 alpineLichen = vec3(0.28, 0.33, 0.24);
+         vec3 baseStone = mix(graniteDark, graniteMid, clamp(grain * 0.65 + strataBand * 0.45, 0.0, 1.0));
+         baseStone *= (1.0 - fineCrack * 0.46);
+         baseStone += vec3(0.16, 0.17, 0.18) * quartzSpeck;
+         baseStone = mix(baseStone, alpineLichen, lichen * 0.34);
+         baseStone = mix(baseStone, vec3(0.82, 0.90, 0.95), frostDust * 0.48);
+
+         // Wet glossy meltwater skirt near local mountain-foot elevation
+         float wetRim = 1.0 - smoothstep(-0.08, 0.42, wp.y - (1.85 + (wp.z + 560.0) * -0.014));
+         baseStone = mix(baseStone, baseStone * vec3(0.50, 0.54, 0.58), wetRim * 0.55);
+         diffuseColor.rgb *= baseStone * 1.9;`,
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+         float mrWet = 1.0 - smoothstep(-0.08, 0.42, vMoraineWorldPos.y - (1.85 + (vMoraineWorldPos.z + 560.0) * -0.014));
+         roughnessFactor = mix(roughnessFactor, 0.16, mrWet * 0.85);`,
+      );
+  };
+
+  const moraineGeos = [
+    createFracturedMoraineGeo(2.4),
+    createFracturedMoraineGeo(7.9),
+    createFracturedMoraineGeo(13.5),
   ];
-  moraineRocks.forEach(([rx, rz, sx, sy, sz, ry, embed], idx) => {
-    const mRock = new THREE.Mesh(idx % 2 === 0 ? moraineGeoA : moraineGeoB, rockMat);
-    const baseGround = sampleActualBedY(rx, rz, 0.4);
-    mRock.position.set(rx, baseGround + sy * 0.36 - embed, rz);
-    mRock.scale.set(sx, sy, sz);
-    mRock.rotation.set(0.06 * ((idx % 3) - 1), ry, -0.05 * ((idx % 2) * 2 - 1));
+  const screeGeo = createFracturedMoraineGeo(19.1);
+  for (let ri = 0; ri < GLACIAL_MORAINE_ROCK_SPECS.length; ri++) {
+    const rk = GLACIAL_MORAINE_ROCK_SPECS[ri];
+    const mRock = new THREE.Mesh(moraineGeos[ri % moraineGeos.length], moraineRockMat);
+    const minGround = Math.min(
+      sampleActualBedY(rk.x, rk.z, 0.4),
+      sampleActualBedY(rk.x + rk.sx * 0.3, rk.z + rk.sz * 0.3, 0.4),
+      sampleActualBedY(rk.x - rk.sx * 0.3, rk.z - rk.sz * 0.3, 0.4),
+    );
+    mRock.position.set(rk.x, minGround + rk.sy * 0.38 - rk.embed * 0.45, rk.z);
+    mRock.scale.set(rk.sx, rk.sy, rk.sz);
+    mRock.rotation.set(0.06 * ((ri % 3) - 1), rk.ry, -0.05 * ((ri % 2) * 2 - 1));
     mRock.castShadow = true;
     mRock.receiveShadow = true;
+    mRock.userData.skipNavMesh = true;
+    mRock.userData.isMoraineRock = true;
     headGroup.add(mRock);
-  });
 
-  // 1c. Procedural Glacial Iceberg Geometry (faceted serac spires + conchoidal melt scallops + deep submerged keel)
-  const createGlacialIcebergGeo = (
-    seed: number,
-    heightRatio: number,
-    leanX: number,
-    leanZ: number,
+    // Add 2 tucked satellite scree stones seated solidly against the outcrop base
+    for (let si = 0; si < 2; si++) {
+      const ang = rk.ry + (si === 0 ? 1.15 : -1.35);
+      const offX = Math.cos(ang) * rk.sx * 0.56;
+      const offZ = Math.sin(ang) * rk.sz * 0.56;
+      const subGround = sampleActualBedY(rk.x + offX, rk.z + offZ, 0.25);
+      const subScale = 0.42 + ((ri + si) % 3) * 0.14;
+      const scree = new THREE.Mesh(screeGeo, moraineRockMat);
+      scree.position.set(rk.x + offX, subGround + rk.sy * subScale * 0.26 - 0.18, rk.z + offZ);
+      scree.scale.set(rk.sx * subScale, rk.sy * subScale * 0.78, rk.sz * subScale);
+      scree.rotation.set(0.12 * (si - 0.5), ang * 1.4, 0.08);
+      scree.castShadow = false;
+      scree.receiveShadow = true;
+      scree.userData.skipNavMesh = true;
+      headGroup.add(scree);
+    }
+  }
+
+  // 1b. Organic Meandering Meltwater Channels, Braided Rills & Basal Shard Melt Pools
+  //     (blends directly onto the sculpted wet-pebble terrain mesh with zero floating bed sheets!)
+  const buildOrganicMeltStreamGeo = (
+    branch: (typeof GLACIAL_STREAM_BRANCHES)[number],
+    samplesPerSpan = 24,
+    braidSideBias = 0,
+    widthScale = 1.0,
+    featherStart = 0.04,
+    featherEnd = 0.07,
   ): THREE.BufferGeometry => {
-    const geo = new THREE.IcosahedronGeometry(1.0, 3);
-    const pos = geo.attributes.position;
-    const cleavagePlanes: Array<[number, number, number, number]> = [
-      [Math.sin(seed * 1.3) * 0.72, 0.45, Math.cos(seed * 1.3) * 0.52, 0.64],
-      [-Math.cos(seed * 2.1) * 0.68, 0.32, Math.sin(seed * 2.1) * 0.66, 0.62],
-      [Math.sin(seed * 3.7) * 0.55, 0.18, -Math.cos(seed * 3.7) * 0.78, 0.66],
-      [Math.cos(seed * 4.9) * 0.80, -0.15, Math.sin(seed * 4.9) * 0.45, 0.72],
-    ];
-    for (let i = 0; i < pos.count; i++) {
-      let vx = pos.getX(i);
-      let vy = pos.getY(i);
-      let vz = pos.getZ(i);
+    const pts = sampleGlacialStreamCenterline(branch, samplesPerSpan, braidSideBias);
+    const totalLenSegs = pts.length - 1;
+    const crossSegs = 8;
+    const cols = crossSegs + 1;
+    const rows = pts.length;
+    const positions = new Float32Array(rows * cols * 3);
+    const uvs = new Float32Array(rows * cols * 2);
+    const halfWidths = new Float32Array(rows * cols);
+    const endFades = new Float32Array(rows * cols);
+    const indices: number[] = [];
 
-      // Taper upper spire into angular glacial serac wedge while keeping broad submerged keel
-      const upT = Math.max(0, Math.min(1, (vy + 1.0) * 0.5));
-      const spireTaper = 1.08 - Math.pow(upT, 1.35) * 0.66;
-      vx *= spireTaper;
-      vz *= spireTaper * (0.86 + 0.18 * Math.sin(seed + vy * 1.5));
+    const nodes = branch.nodes;
+    const isTributary = branch.id !== 'central-melt-spine';
+    const rowData: Array<{
+      px: number;
+      pz: number;
+      sideX: number;
+      sideZ: number;
+      hw: number;
+      wy: number;
+      u: number;
+    }> = [];
 
-      // Sharp cleavage fracture planes (authentic calved glacial facets)
-      for (const [px, py, pz, limit] of cleavagePlanes) {
-        const plen = Math.hypot(px, py, pz) || 1;
-        const nx = px / plen;
-        const ny = py / plen;
-        const nz = pz / plen;
-        const d = vx * nx + vy * ny + vz * nz;
-        if (d > limit) {
-          const push = (d - limit) * 0.88;
-          vx -= nx * push;
-          vy -= ny * push;
-          vz -= nz * push;
+    for (let ir = 0; ir < rows; ir++) {
+      const sp = pts[ir];
+      let hw = sp.hw * widthScale;
+      if (braidSideBias === 0) {
+        for (let ni = 0; ni < nodes.length; ni++) {
+          const nd = nodes[ni];
+          if (nd.poolRadius > 0.15) {
+            const d = Math.hypot(sp.x - nd.x, sp.z - nd.z);
+            if (d < nd.poolRadius * 1.45) {
+              const k = 1 - THREE.MathUtils.smoothstep(d, nd.poolRadius * 0.25, nd.poolRadius * 1.45);
+              hw = Math.max(hw, THREE.MathUtils.lerp(hw, nd.poolRadius * 0.88, k));
+            }
+          }
         }
       }
-
-      // Conchoidal melt-scallops + vertical melt runnel flutes carved by slow melting
-      const scallopA = Math.abs(Math.sin(vx * 3.6 + seed * 1.9) * Math.cos(vy * 3.2 - vz * 2.8));
-      const scallopB = Math.abs(Math.sin(vz * 4.8 - seed * 2.4) * Math.sin(vy * 4.1 + vx * 2.1));
-      const meltCut = (1.0 - scallopA) * 0.11 + (1.0 - scallopB) * 0.07;
-      const flute = Math.pow(Math.abs(Math.sin(Math.atan2(vz, vx) * 7.0 + seed)), 1.6) * 0.08 * upT;
-      vx *= 1.0 - meltCut * 0.45 + flute;
-      vz *= 1.0 - meltCut * 0.45 + flute;
-
-      // Natural calving lean + deep bottom keel
-      vy = vy * heightRatio + 0.35 * heightRatio;
-      vx += Math.max(0, vy) * leanX;
-      vz += Math.max(0, vy) * leanZ;
-      pos.setXYZ(i, vx, vy, vz);
+      const meshHW = hw * 1.18;
+      const sampleSpan = meshHW;
+      const nominalWY = getGlacialStreamWaterY(sp.z) + 0.020;
+      const gMid = sampleMaxTerrainBedY(sp.x, sp.z, 0.35);
+      const gL1 = sampleMaxTerrainBedY(sp.x - sp.sideX * sampleSpan * 0.52, sp.z - sp.sideZ * sampleSpan * 0.52, 0.35);
+      const gR1 = sampleMaxTerrainBedY(sp.x + sp.sideX * sampleSpan * 0.52, sp.z + sp.sideZ * sampleSpan * 0.52, 0.35);
+      const gL2 = sampleMaxTerrainBedY(sp.x - sp.sideX * sampleSpan, sp.z - sp.sideZ * sampleSpan, 0.35);
+      const gR2 = sampleMaxTerrainBedY(sp.x + sp.sideX * sampleSpan, sp.z + sp.sideZ * sampleSpan, 0.35);
+      let wy = Math.max(nominalWY, Math.max(gMid, gL1, gR1, gL2, gR2) + 0.036);
+      // Match river elevation seamlessly at central delta mouth (z >= -412.5)
+      if (!isTributary && sp.z >= -412.5) {
+        const mouthT = THREE.MathUtils.smoothstep(sp.z, -412.5, -409.5);
+        const targetRiverY = Math.max(RIVER_EXTENT.waterY + 0.022, Math.max(gMid, gL1, gR1, gL2, gR2) + 0.036);
+        wy = THREE.MathUtils.lerp(wy, targetRiverY, mouthT);
+      }
+      rowData.push({ px: sp.x, pz: sp.z, sideX: sp.sideX, sideZ: sp.sideZ, hw, wy, u: sp.u });
     }
-    geo.computeVertexNormals();
-    if (geo.attributes.uv) geo.setAttribute('uv1', geo.attributes.uv.clone());
-    return geo;
+
+    // Smooth wy cleanly across neighboring rows while strictly preserving terrain clearance
+    for (let pass = 0; pass < 3; pass++) {
+      for (let ir = 1; ir < rows - 1; ir++) {
+        const avg = (rowData[ir - 1].wy + rowData[ir].wy + rowData[ir + 1].wy) / 3;
+        if (avg > rowData[ir].wy) rowData[ir].wy = avg;
+      }
+    }
+
+    // Compute accumulated arc length for uniform flow UVs without stretching
+    const arcLen = new Float32Array(rows);
+    for (let ir = 1; ir < rows; ir++) {
+      arcLen[ir] =
+        arcLen[ir - 1] +
+        Math.hypot(rowData[ir].px - rowData[ir - 1].px, rowData[ir].pz - rowData[ir - 1].pz);
+    }
+
+    for (let ir = 0; ir < rows; ir++) {
+      const { px, pz, sideX, sideZ, hw, wy, u: uAlong } = rowData[ir];
+      const meshHW = hw * 1.18;
+      const startAlpha = featherStart > 0 ? THREE.MathUtils.smoothstep(uAlong, 0.0, featherStart) : 1.0;
+      const endAlpha = featherEnd > 0 ? 1.0 - THREE.MathUtils.smoothstep(uAlong, 1.0 - featherEnd, 1.0) : 1.0;
+      const rowFade = startAlpha * endAlpha;
+      for (let ic = 0; ic < cols; ic++) {
+        const u = ic / crossSegs;
+        const offNorm = (u - 0.5) * 2.0;
+        const offset = offNorm * meshHW;
+        const vIdx = ir * cols + ic;
+        positions[vIdx * 3] = px + sideX * offset;
+        positions[vIdx * 3 + 1] = wy;
+        positions[vIdx * 3 + 2] = pz + sideZ * offset;
+        uvs[vIdx * 2] = u;
+        uvs[vIdx * 2 + 1] = arcLen[ir] * 0.42;
+        halfWidths[vIdx] = hw;
+        endFades[vIdx] = rowFade;
+      }
+    }
+    for (let ir = 0; ir < totalLenSegs; ir++) {
+      for (let ic = 0; ic < crossSegs; ic++) {
+        const a = ir * cols + ic;
+        const b = (ir + 1) * cols + ic;
+        const c = (ir + 1) * cols + (ic + 1);
+        const d = ir * cols + (ic + 1);
+        indices.push(a, b, d, b, c, d);
+      }
+    }
+    const streamGeo = new THREE.BufferGeometry();
+    streamGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    streamGeo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    streamGeo.setAttribute('aStreamHalfW', new THREE.BufferAttribute(halfWidths, 1));
+    streamGeo.setAttribute('aStreamFade', new THREE.BufferAttribute(endFades, 1));
+    streamGeo.setIndex(indices);
+    streamGeo.computeVertexNormals();
+    return streamGeo;
   };
 
-  // 1d. Photorealistic Glacial Ice Material: translucent cyan-cobalt ice core, frosted snow shelves,
-  //     conchoidal micro-normal relief, and animated shimmering meltwater streams running down the ice!
+  const meltStreamSurfaceMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    normalMap: textures.waterNormal ?? undefined,
+    normalScale: new THREE.Vector2(0.35, 0.35),
+    roughness: 0.07,
+    metalness: 0.14,
+    envMapIntensity: 0.22,
+    transparent: true,
+    opacity: 0.94,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
+  meltStreamSurfaceMat.customProgramCacheKey = () => 'glacial-melt-stream-surface-v3';
+  meltStreamSurfaceMat.onBeforeCompile = (shader) => {
+    shader.uniforms.uStreamTime = uTime;
+    shader.uniforms.uSkyColor = REFLECTIVE_WATER_ENV_UNIFORMS.uSkyColor;
+    shader.uniforms.uSunDir = REFLECTIVE_WATER_ENV_UNIFORMS.uSunDir;
+    shader.uniforms.uSunColor = REFLECTIVE_WATER_ENV_UNIFORMS.uSunColor;
+    shader.vertexShader = `
+      attribute float aStreamHalfW;
+      attribute float aStreamFade;
+      varying vec2 vStreamUv;
+      varying vec3 vStreamWorldPos;
+      varying float vStreamHalfW;
+      varying float vStreamFade;
+      ${shader.vertexShader}
+    `.replace(
+      '#include <project_vertex>',
+      `vStreamUv = uv;
+       vStreamHalfW = aStreamHalfW;
+       vStreamFade = aStreamFade;
+       vec4 swp = modelMatrix * vec4(transformed, 1.0);
+       vStreamWorldPos = swp.xyz;
+       #include <project_vertex>`,
+    );
+    shader.fragmentShader = `
+      uniform float uStreamTime;
+      uniform vec3 uSkyColor;
+      uniform vec3 uSunDir;
+      uniform vec3 uSunColor;
+      varying vec2 vStreamUv;
+      varying vec3 vStreamWorldPos;
+      varying float vStreamHalfW;
+      varying float vStreamFade;
+
+      float stHash(vec2 p) {
+        p = fract(p * vec2(127.1, 311.7));
+        p += dot(p, p + 41.32);
+        return fract(p.x * p.y);
+      }
+      float stNoise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(stHash(i), stHash(i + vec2(1.0, 0.0)), u.x),
+          mix(stHash(i + vec2(0.0, 1.0)), stHash(i + vec2(1.0, 1.0)), u.x),
+          u.y
+        );
+      }
+      float stFbm(vec2 p) {
+        float v = stNoise(p) * 0.56;
+        v += stNoise(p * 2.09 + vec2(5.1, 1.7)) * 0.30;
+        v += stNoise(p * 4.21 + vec2(9.3, 6.4)) * 0.14;
+        return v;
+      }
+      ${shader.fragmentShader}
+    `
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+         float wt = uStreamTime * 2.15;
+         float edgeNorm = abs(vStreamUv.x - 0.5) * 2.0;
+         vec2 wp = vStreamWorldPos.xz;
+         // Organic FBM coastline modulation so water laps around wet gravel pockets instead of straight lines
+         float shoreFbm = stFbm(wp * 0.85 + vec2(1.4, 2.9));
+         float macroFlowA = stFbm(vec2(wp.x * 0.55, wp.y * 0.32 - wt * 0.48));
+         float macroFlowB = stFbm(vec2(vStreamUv.x * 4.2 + macroFlowA * 1.1, vStreamUv.y * 1.35 - wt * 0.92));
+         float foamNoise = stFbm(vec2(wp.x * 2.1 + macroFlowA * 1.3, wp.y * 1.8 - wt * 1.05));
+
+         float edgePerturb = (shoreFbm - 0.5) * 0.28 + (macroFlowA - 0.5) * 0.12;
+         float edgeDist = clamp(edgeNorm + edgePerturb, 0.0, 1.12);
+         float centerT = 1.0 - smoothstep(0.14, 0.72, edgeDist);
+
+         // Matches valley river palette (0x0a4a56 deep -> 0x26898a shallow) for seamless confluence
+         vec3 deepIceWater = vec3(0.039, 0.290, 0.337);
+         vec3 shallowIceWater = vec3(0.149, 0.537, 0.541);
+         float depthFactor = clamp(centerT * (0.28 + 0.72 * smoothstep(0.32, 2.4, vStreamHalfW)), 0.0, 1.0);
+         vec3 col = mix(shallowIceWater, deepIceWater, pow(max(depthFactor, 0.0001), 0.82));
+         col = mix(col, col * vec3(0.88, 1.06, 1.08), macroFlowA * 0.32);
+
+         // Dual-layer refracted glacial caustics visible over the submerged pebble bed
+         float rCausA = 1.0 - smoothstep(0.0, 0.34, abs(sin(wp.x * 2.3 + cos(wp.y * 2.0 - wt * 0.85)) + cos(wp.y * 2.2 - wt * 0.98 - sin(wp.x * 1.85))));
+         float rCausB = 1.0 - smoothstep(0.0, 0.36, abs(cos(wp.x * 3.1 - sin(wp.y * 2.7 - wt * 1.12)) - sin(wp.y * 2.8 - wt * 0.88 + cos(wp.x * 2.5))));
+         float causticWeb = clamp(rCausA * 0.56 + rCausB * 0.48, 0.0, 1.0) * (0.48 + 0.52 * (1.0 - centerT));
+         col += vec3(0.055, 0.165, 0.155) * causticWeb;
+
+         // Flowing whitewater riffles, current threads & lacy shore foam
+         float shoreBand = smoothstep(0.46, 0.66, edgeDist) * (1.0 - smoothstep(0.72, 0.90, edgeDist));
+         float lacyEdge = smoothstep(0.48, 0.76, foamNoise + shoreBand * 0.24) * shoreBand;
+         float currentStreak = smoothstep(0.60, 0.82, macroFlowB * 0.65 + foamNoise * 0.45) * (1.0 - smoothstep(0.38, 0.68, edgeDist));
+         float riffleRapids = smoothstep(0.58, 0.84, stFbm(wp * 2.4 - vec2(0.0, wt * 1.25))) * (1.0 - smoothstep(0.45, 2.0, vStreamHalfW)) * centerT;
+         float totalFoam = clamp(lacyEdge * 0.78 + currentStreak * 0.42 + riffleRapids * 0.36, 0.0, 0.84);
+         col = mix(col, vec3(0.92, 0.97, 0.99), totalFoam);
+
+         float edgeAlpha = 1.0 - smoothstep(0.58, 0.92, edgeDist);
+         float baseAlpha = clamp(mix(0.46, 0.88, depthFactor) + totalFoam * 0.34, 0.32, 0.94);
+         diffuseColor.rgb = col;
+         diffuseColor.a = baseAlpha * edgeAlpha * clamp(vStreamFade, 0.0, 1.0);`,
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+         {
+           float wtn = uStreamTime * 2.15;
+           vec2 wpN = vStreamWorldPos.xz;
+           vec2 d1N = vec2(0.88, 0.47);
+           vec2 d2N = vec2(-0.79, 0.61);
+           vec2 d3N = vec2(0.45, 0.89);
+           vec2 d4N = vec2(-0.56, -0.83);
+           vec2 wpFlow = wpN + vec2(0.0, -wtn * 0.72);
+           float warp1N = stFbm(wpFlow * 0.75) * 1.45;
+           float warp2N = stFbm(wpFlow * 1.35 + vec2(4.1, 8.3)) * 1.15;
+           vec2 nGrad = d1N * cos(dot(wpFlow, d1N) * 2.65 + warp1N) * 0.040
+                      - d2N * sin(dot(wpFlow, d2N) * 3.65 + warp2N) * 0.032
+                      + d3N * cos(dot(wpFlow, d3N) * 5.20 - warp1N * 0.65) * 0.022
+                      - d4N * sin(dot(wpFlow, d4N) * 7.40 + warp2N * 0.55) * 0.014;
+           vec3 wNorm = normalize(vec3(-nGrad.x, 1.0, -nGrad.y));
+           normal = normalize((viewMatrix * vec4(wNorm, 0.0)).xyz);
+           vec3 toCam = cameraPosition - vStreamWorldPos;
+           float cLen = length(toCam);
+           vec3 vDir = cLen > 1e-5 ? toCam / cLen : vec3(0.0, 1.0, 0.0);
+           float fres = mix(0.04, 0.90, pow(max(1.0 - clamp(dot(wNorm, vDir), 0.0, 1.0), 0.0001), 3.5));
+           vec3 skyRef = mix(uSkyColor * 0.85, vec3(0.62, 0.78, 0.88), 0.28);
+           diffuseColor.rgb = mix(diffuseColor.rgb, skyRef, fres * 0.62 * (1.0 - totalFoam * 0.7));
+           float sLen = length(uSunDir);
+           vec3 sDir = sLen > 1e-5 ? uSunDir / sLen : vec3(0.0, 1.0, 0.0);
+           vec3 hVec = normalize(sDir + vDir);
+           float specMain = pow(max(dot(wNorm, hVec), 0.0001), 104.0);
+           float specGlint = pow(max(dot(wNorm, hVec), 0.0001), 28.0) * 0.16;
+           diffuseColor.rgb += uSunColor * (specMain * 1.15 + specGlint) * max(0.15, sDir.y + 0.25) * (1.0 - totalFoam * 0.6);
+         }`,
+      );
+  };
+
+  for (const branch of GLACIAL_STREAM_BRANCHES) {
+    const isMainSpine = branch.id === 'central-melt-spine';
+    const streamGeo = buildOrganicMeltStreamGeo(
+      branch,
+      24,
+      0,
+      1.0,
+      0.045,
+      isMainSpine ? 0.04 : 0.075,
+    );
+    const streamMesh = new THREE.Mesh(streamGeo, meltStreamSurfaceMat);
+    streamMesh.receiveShadow = true;
+    streamMesh.userData.nonCollidable = true;
+    streamMesh.userData.isMeltStream = true;
+    headGroup.add(streamMesh);
+  }
+
+  // Subtle inner-channel flow highlight confined strictly inside the dug central melt spine
+  const braidedBranchSpecs: Array<{ branchId: string; bias: number; widthScale: number }> = [
+    { branchId: 'central-melt-spine', bias: 0.14, widthScale: 0.42 },
+  ];
+  for (const brSpec of braidedBranchSpecs) {
+    const baseBranch = GLACIAL_STREAM_BRANCHES.find((b) => b.id === brSpec.branchId);
+    if (!baseBranch) continue;
+    const rillGeo = buildOrganicMeltStreamGeo(baseBranch, 18, brSpec.bias, brSpec.widthScale, 0.14, 0.12);
+    const rillMesh = new THREE.Mesh(rillGeo, meltStreamSurfaceMat);
+    rillMesh.receiveShadow = true;
+    rillMesh.userData.nonCollidable = true;
+    headGroup.add(rillMesh);
+  }
+
+  // Organic scalloped basal glacial melt-pools surrounding mountain-foot shard anchor nodes
+  const createScallopedPoolGeo = (seed: number): THREE.BufferGeometry => {
+    const rings = 3;
+    const segs = 28;
+    const positions: number[] = [0, 0, 0];
+    const uvs: number[] = [0.5, 0.5];
+    const hwAttr: number[] = [1.4];
+    const fadeAttr: number[] = [1.0];
+    const indices: number[] = [];
+    for (let ir = 1; ir <= rings; ir++) {
+      const rFrac = ir / rings;
+      for (let is = 0; is < segs; is++) {
+        const ang = (is / segs) * Math.PI * 2;
+        const lobe =
+          1.0 +
+          0.22 * Math.sin(ang * 3 + seed) +
+          0.14 * Math.cos(ang * 5 - seed * 1.7) +
+          0.08 * Math.sin(ang * 7 + seed * 2.3);
+        const rad = rFrac * lobe;
+        const px = Math.cos(ang) * rad;
+        const pz = Math.sin(ang) * rad;
+        positions.push(px, 0, pz);
+        // Edge normalization mapped cleanly to shader's vStreamUv.x (0.5 center -> 0.0/1.0 rim)
+        uvs.push(0.5 + rFrac * 0.48, (is / segs) * 4.0);
+        hwAttr.push(1.3);
+        fadeAttr.push(ir === rings ? 0.0 : ir === rings - 1 ? 0.65 : 1.0);
+      }
+    }
+    for (let is = 0; is < segs; is++) {
+      const ns = (is + 1) % segs;
+      indices.push(0, 1 + ns, 1 + is);
+    }
+    for (let ir = 1; ir < rings; ir++) {
+      const baseA = 1 + (ir - 1) * segs;
+      const baseB = 1 + ir * segs;
+      for (let is = 0; is < segs; is++) {
+        const ns = (is + 1) % segs;
+        indices.push(baseA + is, baseA + ns, baseB + is, baseA + ns, baseB + ns, baseB + is);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setAttribute('aStreamHalfW', new THREE.Float32BufferAttribute(hwAttr, 1));
+    geo.setAttribute('aStreamFade', new THREE.Float32BufferAttribute(fadeAttr, 1));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    return geo;
+  };
+  const poolGeos = [
+    createScallopedPoolGeo(1.3),
+    createScallopedPoolGeo(4.7),
+    createScallopedPoolGeo(8.2),
+  ];
+  let poolIdx = 0;
+  for (const branch of GLACIAL_STREAM_BRANCHES) {
+    for (const nd of branch.nodes) {
+      if (nd.poolRadius > 0.15) {
+        const poolMesh = new THREE.Mesh(poolGeos[poolIdx % poolGeos.length], meltStreamSurfaceMat);
+        const gY = sampleMaxTerrainBedY(nd.x, nd.z, 0.45);
+        const wy = Math.max(getGlacialStreamWaterY(nd.z) + 0.014, gY + 0.032);
+        poolMesh.position.set(nd.x, wy, nd.z);
+        poolMesh.scale.set(nd.poolRadius * 0.72, 1, nd.poolRadius * 0.68);
+        poolMesh.rotation.y = (poolIdx * 1.43) % (Math.PI * 2);
+        poolMesh.receiveShadow = true;
+        poolMesh.userData.nonCollidable = true;
+        headGroup.add(poolMesh);
+        poolIdx++;
+      }
+    }
+  }
+
+  // 1c. Sculpted Faceted Glacial Ice Shard Geometries (6 crisp crystalline archetypes — zero rounded blobs!)
+  const buildRawCrystalPrism = (
+    sides: number,
+    rings: number,
+    seed: number,
+    profileFn: (t: number, angle: number, cornerIdx: number) => { r: number; dx: number; dz: number; y: number },
+  ): THREE.BufferGeometry => {
+    const cols = sides;
+    const rows = rings + 1;
+    const positions: number[] = [];
+    const indices: number[] = [];
+    const baseCorners: number[] = [];
+    for (let c = 0; c < cols; c++) {
+      const jitter = Math.sin(c * 3.7 + seed * 1.9) * (Math.PI / cols) * 0.42;
+      baseCorners.push((c / cols) * Math.PI * 2 + jitter);
+    }
+    for (let r = 0; r < rows; r++) {
+      const t = r / rings;
+      for (let c = 0; c < cols; c++) {
+        const ang = baseCorners[c];
+        const p = profileFn(t, ang, c);
+        positions.push(Math.cos(ang) * p.r + p.dx, p.y, Math.sin(ang) * p.r + p.dz);
+      }
+    }
+    const bottomCenterIdx = positions.length / 3;
+    positions.push(0, -0.30, 0);
+    const topCenterIdx = positions.length / 3;
+    const apex = profileFn(1.0, 0, 0);
+    positions.push(apex.dx, apex.y + 0.03, apex.dz);
+
+    for (let r = 0; r < rings; r++) {
+      for (let c = 0; c < cols; c++) {
+        const nc = (c + 1) % cols;
+        const a = r * cols + c;
+        const b = r * cols + nc;
+        const d = (r + 1) * cols + c;
+        const e = (r + 1) * cols + nc;
+        indices.push(a, d, b, b, d, e);
+      }
+    }
+    for (let c = 0; c < cols; c++) {
+      const nc = (c + 1) % cols;
+      indices.push(bottomCenterIdx, c, nc);
+      const topRow = rings * cols;
+      indices.push(topCenterIdx, topRow + nc, topRow + c);
+    }
+
+    const indexed = new THREE.BufferGeometry();
+    indexed.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    indexed.setIndex(indices);
+    const facetGeo = indexed.toNonIndexed();
+    facetGeo.computeVertexNormals();
+    // Planar UVs + local Y normalized attribute for melt undercut & frost cap transitions
+    const fPos = facetGeo.attributes.position;
+    const fUv = new Float32Array(fPos.count * 2);
+    for (let i = 0; i < fPos.count; i++) {
+      fUv[i * 2] = (fPos.getX(i) + fPos.getZ(i)) * 0.5 + 0.5;
+      fUv[i * 2 + 1] = THREE.MathUtils.clamp((fPos.getY(i) + 0.3) / 1.3, 0, 1);
+    }
+    facetGeo.setAttribute('uv', new THREE.BufferAttribute(fUv, 2));
+    facetGeo.setAttribute('uv1', new THREE.BufferAttribute(fUv.slice(), 2));
+    return facetGeo;
+  };
+
+  const createGlacialShardGeo = (archetype: GlacialShardArchetype, seed: number): THREE.BufferGeometry => {
+    if (archetype === 'cluster') {
+      const mainBlade = buildRawCrystalPrism(5, 6, seed, (t, ang, c) => {
+        const undercut = t > 0.08 && t < 0.34 ? 1 - 0.14 * Math.sin(((t - 0.08) / 0.26) * Math.PI) : 1.0;
+        const taper = Math.max(0.03, (1.0 - Math.pow(t, 1.35) * 0.96) * undercut);
+        const chisel = Math.sin(ang + seed) * 0.12 * t;
+        return { r: (0.72 + (c % 2) * 0.18) * taper, dx: 0.08 * t, dz: -0.04 * t, y: -0.28 + t * 1.28 + chisel };
+      });
+      const subBladeA = buildRawCrystalPrism(5, 5, seed + 2.3, (t, ang) => {
+        const taper = Math.max(0.03, 1.0 - Math.pow(t, 1.25) * 0.95);
+        return { r: 0.54 * taper, dx: -0.26 - t * 0.24, dz: 0.16 + t * 0.14, y: -0.26 + t * 0.98 + Math.cos(ang) * 0.07 * t };
+      });
+      const subBladeB = buildRawCrystalPrism(4, 5, seed + 5.1, (t, ang) => {
+        const taper = Math.max(0.03, 1.0 - Math.pow(t, 1.3) * 0.95);
+        return { r: 0.48 * taper, dx: 0.24 + t * 0.22, dz: 0.22 + t * 0.18, y: -0.26 + t * 0.82 + Math.sin(ang) * 0.06 * t };
+      });
+      const merged = mergeGeometries([mainBlade, subBladeA, subBladeB], false);
+      merged.computeVertexNormals();
+      return merged;
+    }
+    if (archetype === 'slab') {
+      return buildRawCrystalPrism(6, 6, seed, (t, ang, c) => {
+        const undercut = t > 0.06 && t < 0.30 ? 1 - 0.13 * Math.sin(((t - 0.06) / 0.24) * Math.PI) : 1.0;
+        const sawTop = t > 0.72 ? (c % 2 === 0 ? 0.14 : -0.10) * ((t - 0.72) / 0.28) : 0;
+        const aspectR = (0.58 + 0.42 * Math.abs(Math.cos(ang))) * (1.0 - Math.pow(t, 1.8) * 0.48) * undercut;
+        return { r: aspectR, dx: 0.06 * t, dz: 0, y: -0.28 + t * 1.18 + sawTop };
+      });
+    }
+    if (archetype === 'fang') {
+      return buildRawCrystalPrism(5, 7, seed, (t, ang, c) => {
+        const undercut = t > 0.08 && t < 0.30 ? 1 - 0.16 * Math.sin(((t - 0.08) / 0.22) * Math.PI) : 1.0;
+        const taper = Math.max(0.025, (1.0 - Math.pow(t, 1.2) * 0.96) * undercut);
+        const curveForward = Math.pow(t, 1.75) * 0.42;
+        return {
+          r: (0.68 + (c % 2) * 0.16) * taper,
+          dx: curveForward * 0.35,
+          dz: curveForward,
+          y: -0.28 + t * 1.25 + Math.sin(ang + seed) * 0.08 * t,
+        };
+      });
+    }
+    if (archetype === 'shelf') {
+      return buildRawCrystalPrism(6, 5, seed, (t, ang, c) => {
+        // Pronounced meltwater thermal undercut notch around y = 0.05..0.28
+        const notch = t > 0.08 && t < 0.38 ? 1 - 0.24 * Math.sin(((t - 0.08) / 0.30) * Math.PI) : 1.0;
+        const slopeCut = Math.sin(ang + seed * 0.8) * 0.14 * t;
+        const taper = Math.max(0.18, (1.05 - Math.pow(t, 1.65) * 0.62) * notch);
+        return { r: (0.86 + (c % 2) * 0.14) * taper, dx: 0.10 * t, dz: 0.05 * t, y: -0.28 + t * 0.84 + slopeCut };
+      });
+    }
+    if (archetype === 'prism') {
+      return buildRawCrystalPrism(6, 5, seed, (t, ang, c) => {
+        const shearCut = Math.cos(ang - seed) * 0.16 * Math.max(0, t - 0.45);
+        const taper = Math.max(0.08, 1.0 - Math.pow(t, 2.0) * 0.72);
+        return { r: (0.78 + (c % 2) * 0.15) * taper, dx: 0, dz: 0, y: -0.28 + t * 1.12 + shearCut };
+      });
+    }
+    // 'spire': razor-sharp 5-sided dagger crystal
+    return buildRawCrystalPrism(5, 7, seed, (t, ang, c) => {
+      const undercut = t > 0.07 && t < 0.28 ? 1 - 0.12 * Math.sin(((t - 0.07) / 0.21) * Math.PI) : 1.0;
+      const taper = Math.max(0.018, (1.0 - Math.pow(t, 1.18) * 0.98) * undercut);
+      return {
+        r: (0.64 + (c % 2) * 0.20) * taper,
+        dx: Math.sin(seed) * 0.08 * t,
+        dz: Math.cos(seed) * 0.08 * t,
+        y: -0.28 + t * 1.32 + Math.sin(ang * 2 + seed) * 0.07 * t,
+      };
+    });
+  };
+
+  // 1d. Photorealistic Glacial Crystal Ice Shard Material:
+  //     deep sapphire-cobalt interior, internal hairline fracture cracks, translucent edge backscatter,
+  //     frosted upper rime snow, glossy wet melt undercut skirt, and animated meltwater trickles!
   const iceMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
-    roughness: 0.22,
-    metalness: 0.06,
-    envMapIntensity: 0.85,
+    roughness: 0.18,
+    metalness: 0.05,
+    envMapIntensity: 0.92,
   });
-  iceMat.customProgramCacheKey = () => 'glacial-melting-iceberg-v1';
+  iceMat.customProgramCacheKey = () => 'glacial-ice-shard-v2';
   iceMat.onBeforeCompile = (shader) => {
     shader.uniforms.uIceTime = uTime;
     shader.uniforms.uIceSunDir = WORLD_HAZE_UNIFORMS.uSunDir;
@@ -572,6 +1114,7 @@ export function createDetailedRiverEcosystem(
     shader.vertexShader = `
       varying vec3 vIceWorldPos;
       varying vec3 vIceWorldNorm;
+      varying vec2 vIceLocalUv;
       vec3 iceSafeNormV(vec3 v) {
         float l = length(v);
         return l > 1e-5 ? v / l : vec3(0.0, 1.0, 0.0);
@@ -579,7 +1122,8 @@ export function createDetailedRiverEcosystem(
       ${shader.vertexShader}
     `.replace(
       '#include <project_vertex>',
-      `#ifdef USE_INSTANCING
+      `vIceLocalUv = uv;
+       #ifdef USE_INSTANCING
          vec4 iceWp = modelMatrix * instanceMatrix * vec4(transformed, 1.0);
          vIceWorldNorm = iceSafeNormV(mat3(modelMatrix) * mat3(instanceMatrix) * objectNormal);
        #else
@@ -596,6 +1140,7 @@ export function createDetailedRiverEcosystem(
       uniform vec3 uIceSunColor;
       varying vec3 vIceWorldPos;
       varying vec3 vIceWorldNorm;
+      varying vec2 vIceLocalUv;
 
       vec3 iceSafeNorm(vec3 v) {
         float l = length(v);
@@ -620,10 +1165,16 @@ export function createDetailedRiverEcosystem(
       }
 
       float iceScallopField(vec3 wp) {
-        float n1 = 1.0 - abs(iceNoise(wp.xy * 1.45 + wp.zy * 0.9) * 2.0 - 1.0);
-        float n2 = 1.0 - abs(iceNoise(wp.zy * 3.1 - wp.xy * 1.8) * 2.0 - 1.0);
-        float runnel = 1.0 - abs(iceNoise(vec2((wp.x + wp.z * 0.6) * 4.2, wp.y * 0.85)) * 2.0 - 1.0);
-        return pow(max(n1, 0.0001), 1.5) * 0.45 + pow(max(n2, 0.0001), 1.4) * 0.30 + pow(max(runnel, 0.0001), 1.8) * 0.25;
+        float n1 = 1.0 - abs(iceNoise(wp.xy * 1.75 + wp.zy * 1.1) * 2.0 - 1.0);
+        float n2 = 1.0 - abs(iceNoise(wp.zy * 3.8 - wp.xy * 2.2) * 2.0 - 1.0);
+        float runnel = 1.0 - abs(iceNoise(vec2((wp.x + wp.z * 0.7) * 5.1, wp.y * 0.9)) * 2.0 - 1.0);
+        return pow(max(n1, 0.0001), 1.6) * 0.42 + pow(max(n2, 0.0001), 1.5) * 0.32 + pow(max(runnel, 0.0001), 1.9) * 0.26;
+      }
+
+      float iceFractureCracks(vec3 wp) {
+        float c1 = 1.0 - smoothstep(0.0, 0.09, abs(iceNoise(wp.xy * 2.8 + wp.yz * 1.4) - 0.5));
+        float c2 = 1.0 - smoothstep(0.0, 0.07, abs(iceNoise(wp.xz * 3.9 - wp.xy * 2.1 + 4.3) - 0.5));
+        return clamp(c1 * 0.65 + c2 * 0.55, 0.0, 1.0);
       }
       ${shader.fragmentShader}
     `
@@ -635,142 +1186,256 @@ export function createDetailedRiverEcosystem(
          vec3 viewD = iceSafeNorm(cameraPosition - wp);
          vec3 sunD = iceSafeNorm(uIceSunDir);
 
-         // Analytical 3D glacial facet & conchoidal melt-scallop normal relief
-         float eps = 0.07;
+         float eps = 0.06;
          float sC = iceScallopField(wp);
          float sX = iceScallopField(wp + vec3(eps, 0.0, 0.0));
          float sY = iceScallopField(wp + vec3(0.0, eps, 0.0));
          float sZ = iceScallopField(wp + vec3(0.0, 0.0, eps));
          vec3 sGrad = vec3(sX - sC, sY - sC, sZ - sC) / eps;
-         vec3 pN = iceSafeNorm(wN - sGrad * 0.26);
+         vec3 pN = iceSafeNorm(wN - sGrad * 0.22);
 
-         float snowTop = smoothstep(0.38, 0.72, pN.y + (iceNoise(wp.xz * 2.4) - 0.5) * 0.25);
-         float waterH = ${RIVER_EXTENT.waterY.toFixed(2)};
-         float waterlineWet = 1.0 - smoothstep(waterH - 0.05, waterH + 0.52, wp.y);
+         float snowTop = smoothstep(0.46, 0.80, pN.y + (iceNoise(wp.xz * 2.9) - 0.5) * 0.22) * smoothstep(0.28, 0.72, vIceLocalUv.y);
+         float baseMeltZone = 1.0 - smoothstep(0.14, 0.42, vIceLocalUv.y);
+         float cracks = iceFractureCracks(wp);
 
-         // Animated shimmering meltwater film trickling down vertical ice faces
-         float dripChannel = iceNoise(vec2((wp.x * 1.4 + wp.z * 0.9) * 2.6, wp.y * 0.35 + uIceTime * 0.55));
-         float dripStream = smoothstep(0.58, 0.84, dripChannel) * (1.0 - snowTop * 0.82) * smoothstep(waterH - 0.1, waterH + 2.8, wp.y);
+         // Animated shimmering meltwater film trickling continuously down slanted ice crystal faces
+         float dripChannel = iceNoise(vec2((wp.x * 1.6 + wp.z * 1.1) * 3.0, wp.y * 0.45 + uIceTime * 0.68));
+         float dripStream = smoothstep(0.56, 0.84, dripChannel) * (1.0 - snowTop * 0.85) * smoothstep(0.08, 0.35, vIceLocalUv.y);
 
-         // Compressed glacial sapphire-cyan core vs aerated rime snow cap
-         vec3 deepGlacialBlue = vec3(0.11, 0.42, 0.68);
-         vec3 clearCyanIce    = vec3(0.36, 0.74, 0.92);
-         vec3 frostWhite      = vec3(0.88, 0.95, 1.00);
-         vec3 iceAlbedo = mix(deepGlacialBlue, clearCyanIce, smoothstep(0.25, 0.85, sC));
-         iceAlbedo = mix(iceAlbedo, frostWhite, snowTop * 0.84);
-         // Wet dark-blue translucency right at the waterline & along melting rivulets
-         iceAlbedo = mix(iceAlbedo, vec3(0.09, 0.36, 0.56), max(waterlineWet * 0.55, dripStream * 0.35));
+         vec3 deepGlacialBlue = vec3(0.08, 0.32, 0.54);
+         vec3 clearCyanIce    = vec3(0.32, 0.72, 0.89);
+         vec3 crystalRim      = vec3(0.76, 0.93, 0.99);
+         vec3 frostWhite      = vec3(0.89, 0.96, 1.00);
+         vec3 iceAlbedo = mix(deepGlacialBlue, clearCyanIce, smoothstep(0.22, 0.82, sC));
+         // Internal white air-bubble fissures & stress fractures
+         iceAlbedo = mix(iceAlbedo, crystalRim, cracks * 0.58 * (1.0 - baseMeltZone * 0.45));
+         iceAlbedo = mix(iceAlbedo, frostWhite, snowTop * 0.82);
+         // Dark glassy wet melting zone near base puddle & down meltwater rivulets
+         iceAlbedo = mix(iceAlbedo, vec3(0.06, 0.26, 0.42), max(baseMeltZone * 0.58, dripStream * 0.36));
 
-         // Subsurface glacial light scattering (scaled naturally by ambient/sun brightness)
-         float sunEnergy = clamp(max(uIceSunColor.r, max(uIceSunColor.g, uIceSunColor.b)), 0.16, 1.0);
-         float fresnel = pow(max(1.0 - max(dot(pN, viewD), 0.0), 0.0001), 2.3);
+         float sunEnergy = clamp(max(uIceSunColor.r, max(uIceSunColor.g, uIceSunColor.b)), 0.14, 1.0);
+         float fresnel = pow(max(1.0 - max(dot(pN, viewD), 0.0), 0.0001), 2.2);
          float backScatterBase = clamp(dot(-sunD, viewD) * 0.5 + 0.5, 0.0, 1.0);
          float backScatter = backScatterBase * backScatterBase;
-         vec3 sssGlow = vec3(0.18, 0.64, 0.86) * (fresnel * 0.45 + backScatter * 0.28) * sunEnergy;
-         float sparkle = step(0.92, iceNoise(wp.xy * 9.5 + wp.xz * 7.2)) * snowTop * sunEnergy;
+         float tipThinness = smoothstep(0.35, 0.95, vIceLocalUv.y);
+         vec3 sssGlow = vec3(0.20, 0.66, 0.86) * (fresnel * 0.42 + backScatter * 0.32 * (0.45 + 0.55 * tipThinness)) * sunEnergy;
+         float sparkle = step(0.93, iceNoise(wp.xy * 11.5 + wp.xz * 8.2)) * snowTop * sunEnergy;
 
-         diffuseColor.rgb = iceAlbedo + sssGlow + uIceSunColor * (sparkle * 0.22);`,
+         diffuseColor.rgb = iceAlbedo + sssGlow + uIceSunColor * (sparkle * 0.24);`,
       )
       .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
-         float wH2 = ${RIVER_EXTENT.waterY.toFixed(2)};
-         float wetZone = 1.0 - smoothstep(wH2 - 0.05, wH2 + 0.55, vIceWorldPos.y);
-         float snowRough = smoothstep(0.42, 0.75, iceSafeNorm(vIceWorldNorm).y);
-         float meltRun = smoothstep(0.58, 0.84, iceNoise(vec2((vIceWorldPos.x * 1.4 + vIceWorldPos.z * 0.9) * 2.6, vIceWorldPos.y * 0.35 + uIceTime * 0.55)));
-         roughnessFactor = mix(mix(0.14, 0.42, snowRough), 0.05, max(wetZone * 0.9, meltRun * 0.75));`,
+         float baseWet = 1.0 - smoothstep(0.14, 0.42, vIceLocalUv.y);
+         float snowRough = smoothstep(0.46, 0.80, iceSafeNorm(vIceWorldNorm).y) * smoothstep(0.28, 0.72, vIceLocalUv.y);
+         float meltRun = smoothstep(0.56, 0.84, iceNoise(vec2((vIceWorldPos.x * 1.6 + vIceWorldPos.z * 1.1) * 3.0, vIceWorldPos.y * 0.45 + uIceTime * 0.68)));
+         roughnessFactor = mix(mix(0.11, 0.48, snowRough), 0.04, max(baseWet * 0.92, meltRun * 0.78));`,
       )
       .replace(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
-         float epsN = 0.07;
+         float epsN = 0.06;
          float nC = iceScallopField(vIceWorldPos);
          float nX = iceScallopField(vIceWorldPos + vec3(epsN, 0.0, 0.0));
          float nY = iceScallopField(vIceWorldPos + vec3(0.0, epsN, 0.0));
          float nZ = iceScallopField(vIceWorldPos + vec3(0.0, 0.0, epsN));
          vec3 icePerturb = -vec3(nX - nC, nY - nC, nZ - nC) / epsN;
-         normal = iceSafeNorm(normal + (mat3(viewMatrix) * icePerturb) * 0.22);`,
+         normal = iceSafeNorm(normal + (mat3(viewMatrix) * icePerturb) * 0.24);`,
       );
   };
 
-  // 1e. Arrange Hero Fallen Serac Icebergs + Calved Melting Ice Blocks + Drifting Brash Ice
-  const bergGeoA = createGlacialIcebergGeo(1.4, 1.35, 0.14, 0.10);
-  const bergGeoB = createGlacialIcebergGeo(3.8, 1.15, -0.11, 0.14);
-  const bergGeoC = createGlacialIcebergGeo(6.2, 0.92, 0.08, -0.09);
+  // Build shared cached crystal shard geometries across all 6 archetypes
+  const shardGeos: Record<GlacialShardArchetype, THREE.BufferGeometry[]> = {
+    spire: [createGlacialShardGeo('spire', 1.1), createGlacialShardGeo('spire', 3.7)],
+    slab: [createGlacialShardGeo('slab', 2.2), createGlacialShardGeo('slab', 5.4)],
+    fang: [createGlacialShardGeo('fang', 3.1), createGlacialShardGeo('fang', 6.8)],
+    prism: [createGlacialShardGeo('prism', 1.9), createGlacialShardGeo('prism', 4.6)],
+    shelf: [createGlacialShardGeo('shelf', 2.6), createGlacialShardGeo('shelf', 6.1)],
+    cluster: [createGlacialShardGeo('cluster', 1.5), createGlacialShardGeo('cluster', 4.2)],
+  };
 
-  const heroIcebergs: Array<{
-    x: number;
-    z: number;
-    sx: number;
-    sy: number;
-    sz: number;
-    ry: number;
-    tiltX: number;
-    tiltZ: number;
-    variant: number;
-  }> = [
-    // 3 monumental tilted fallen serac icebergs resting in the northern glacial tarn
-    { x: headX - 2.6, z: -169.8, sx: 3.1, sy: 2.8, sz: 2.7, ry: 0.42, tiltX: 0.12, tiltZ: -0.08, variant: 0 },
-    { x: headX + 2.8, z: -168.4, sx: 2.7, sy: 2.4, sz: 2.4, ry: -0.68, tiltX: 0.16, tiltZ: 0.11, variant: 1 },
-    { x: headX + 0.1, z: -171.8, sx: 3.5, sy: 3.2, sz: 2.9, ry: 1.15, tiltX: 0.08, tiltZ: 0.05, variant: 0 },
-    // 6 medium calved melting ice blocks stepping down into the meltwater pool
-    { x: headX - 5.4, z: -165.4, sx: 1.9, sy: 1.5, sz: 1.7, ry: 0.92, tiltX: -0.14, tiltZ: 0.18, variant: 2 },
-    { x: headX + 5.6, z: -164.6, sx: 1.8, sy: 1.35, sz: 1.65, ry: -1.18, tiltX: 0.10, tiltZ: -0.15, variant: 1 },
-    { x: headX - 1.2, z: -164.2, sx: 1.6, sy: 1.18, sz: 1.45, ry: 2.15, tiltX: 0.18, tiltZ: 0.09, variant: 2 },
-    { x: headX + 2.1, z: -162.8, sx: 1.45, sy: 1.05, sz: 1.35, ry: 0.35, tiltX: -0.09, tiltZ: 0.14, variant: 2 },
-    { x: headX - 4.0, z: -160.8, sx: 1.3, sy: 0.92, sz: 1.2, ry: 1.62, tiltX: 0.11, tiltZ: -0.12, variant: 1 },
-    { x: headX + 4.2, z: -159.4, sx: 1.25, sy: 0.85, sz: 1.15, ry: -0.44, tiltX: -0.12, tiltZ: 0.08, variant: 2 },
-  ];
-
-  const trickleAnchors: Array<{ x: number; y: number; z: number }> = [];
-  for (const b of heroIcebergs) {
-    const geo = b.variant === 0 ? bergGeoA : b.variant === 1 ? bergGeoB : bergGeoC;
+  const trickleAnchors: Array<{ x: number; y: number; z: number; poolY: number; rotY: number }> = [];
+  for (let si = 0; si < GLACIAL_SHARD_SPECS.length; si++) {
+    const b = GLACIAL_SHARD_SPECS[si];
+    const pool = shardGeos[b.archetype];
+    const geo = pool[si % pool.length];
     const mesh = new THREE.Mesh(geo, iceMat);
-    const bedY = Math.min(RIVER_EXTENT.waterY - 0.35, sampleActualBedY(b.x, b.z, 0.3));
-    mesh.position.set(b.x, bedY + b.sy * 0.42, b.z);
+    const streamY = getGlacialStreamWaterY(b.z);
+    const minEdgeBedY = Math.min(
+      sampleActualBedY(b.x, b.z, 0.35),
+      sampleActualBedY(b.x + b.sx * 0.34, b.z + b.sz * 0.34, 0.35),
+      sampleActualBedY(b.x - b.sx * 0.34, b.z - b.sz * 0.34, 0.35),
+    );
+    const bedY = Math.min(streamY - 0.16, minEdgeBedY);
+    // Anchor prism base deeply below lowest terrain rim so even monumental tilted glacier blocks never float
+    mesh.position.set(b.x, bedY + b.sy * 0.08, b.z);
     mesh.scale.set(b.sx, b.sy, b.sz);
     mesh.rotation.set(b.tiltX, b.ry, b.tiltZ);
-    mesh.castShadow = true;
+    mesh.castShadow = b.sy >= 2.2;
     mesh.receiveShadow = true;
+    // Collidable solid ice faces (skipNavMesh prevents walking onto tops of vertical ice blocks)
+    mesh.userData.skipNavMesh = true;
+    mesh.userData.isGlacialShard = true;
     headGroup.add(mesh);
 
-    // Register overhanging melt-drip & rivulet anchor points on the sunlit/front side of larger icebergs
-    if (b.sy >= 1.15) {
+    if (b.sy >= 2.8 || b.archetype === 'fang') {
       trickleAnchors.push({
-        x: b.x + Math.sin(b.ry) * b.sx * 0.35,
-        y: bedY + b.sy * 1.18,
-        z: b.z + b.sz * 0.48,
+        x: b.x + Math.sin(b.ry) * b.sx * 0.24,
+        y: bedY + b.sy * 0.66,
+        z: b.z + Math.cos(b.ry) * b.sz * 0.24 + 0.18,
+        poolY: Math.max(streamY, minEdgeBedY),
+        rotY: b.ry,
       });
     }
   }
 
-  // Smaller floating/semi-grounded brash ice chunks gently bobbing in the meltwater head
-  const brashCount = 14;
-  const brashInst = new THREE.InstancedMesh(bergGeoC, iceMat, brashCount);
-  brashInst.castShadow = true;
-  brashInst.receiveShadow = true;
-  brashInst.userData.nonCollidable = true;
-  const brashMeta: Array<{ x: number; z: number; sx: number; sy: number; sz: number; ry: number; phase: number }> = [];
-  for (let i = 0; i < brashCount; i++) {
-    const z = -163.5 + (i / brashCount) * 10.5;
-    const bx = getRiverCenterX(z) + Math.sin(i * 4.3 + 0.7) * 4.6;
-    const sc = 0.36 + (i % 5) * 0.14;
-    brashMeta.push({
-      x: bx,
-      z,
-      sx: sc * 1.25,
-      sy: sc * 0.52,
-      sz: sc * 1.05,
-      ry: i * 1.37,
-      phase: i * 0.91,
+  // 1e. 96 Varied Small Melting Ice Splinters & Half-Dissolved Slivers scattered along all 6 streams & block bases
+  const splinterCount = 96;
+  const splinterGeo = createGlacialShardGeo('prism', 9.2);
+  const splinterInst = new THREE.InstancedMesh(splinterGeo, iceMat, splinterCount);
+  splinterInst.castShadow = false;
+  splinterInst.receiveShadow = true;
+  splinterInst.userData.nonCollidable = true;
+  const splinterMeta: Array<{
+    x: number;
+    y: number;
+    z: number;
+    sx: number;
+    sy: number;
+    sz: number;
+    rx: number;
+    ry: number;
+    rz: number;
+    phase: number;
+    inWater: boolean;
+  }> = [];
+  for (let i = 0; i < splinterCount; i++) {
+    const anchor = GLACIAL_SHARD_SPECS[i % GLACIAL_SHARD_SPECS.length];
+    const ang = i * 2.39996 + anchor.seed;
+    const rad = anchor.collisionRadius + 0.45 + (i % 5) * 0.52;
+    const sx = anchor.x + Math.cos(ang) * rad;
+    const sz = anchor.z + Math.sin(ang) * rad;
+    const streamY = getGlacialStreamWaterY(sz);
+    const groundY = sampleActualBedY(sx, sz, 0.2);
+    const inWater = groundY < streamY - 0.04;
+    const dimBase = 0.24 + (i % 6) * 0.11;
+    const aspectShape = i % 3;
+    splinterMeta.push({
+      x: sx,
+      y: inWater ? streamY - 0.05 : groundY - 0.03,
+      z: sz,
+      sx: aspectShape === 0 ? dimBase * 1.55 : aspectShape === 1 ? dimBase * 0.72 : dimBase * 1.15,
+      sy: aspectShape === 1 ? dimBase * 2.25 : aspectShape === 2 ? dimBase * 0.65 : dimBase * 1.35,
+      sz: aspectShape === 0 ? dimBase * 0.78 : dimBase * 1.05,
+      rx: Math.sin(i * 1.7) * 0.32,
+      ry: (i * 1.47) % (Math.PI * 2),
+      rz: Math.cos(i * 2.1) * 0.34,
+      phase: i * 0.83,
+      inWater,
     });
   }
-  headGroup.add(brashInst);
+  headGroup.add(splinterInst);
 
-  // 1f. Thin Shimmering Meltwater Trickle Ribbons flowing down the ice faces into the river pool
+  // 1f. 420 Instanced Wet Moraine Slate Cobbles & Mid-Stream Riffle Stones following the meandering creeks
+  const moraineCobbleGeo = createSculptedRiverRockGeometry(3.4, true);
+  const moraineCobbles: Array<{ x: number; y: number; z: number; sx: number; sy: number; sz: number; ry: number; tone: number }> = [];
+  const riffleFoamSpots: Array<{ x: number; y: number; z: number; radius: number; phase: number }> = [];
+  let cobbleAttempt = 0;
+  for (const branch of GLACIAL_STREAM_BRANCHES) {
+    const pts = sampleGlacialStreamCenterline(branch, 10);
+    for (let pi = 0; pi < pts.length; pi++) {
+      const sp = pts[pi];
+      cobbleAttempt++;
+      for (const side of [-1, 1] as const) {
+        if ((cobbleAttempt + (side > 0 ? 1 : 0)) % 3 === 0) continue;
+        const bankJitter = 0.72 + ((cobbleAttempt * 7 + (side > 0 ? 3 : 0)) % 7) * 0.14;
+        const px = sp.x + sp.sideX * side * (sp.hw * bankJitter);
+        const pz = sp.z + sp.sideZ * side * (sp.hw * bankJitter);
+        const bedY = sampleActualBedY(px, pz, 0.18);
+        const sc = 0.16 + (cobbleAttempt % 5) * 0.055;
+        moraineCobbles.push({
+          x: px,
+          y: bedY - sc * 0.16,
+          z: pz,
+          sx: sc * (1.15 + (cobbleAttempt % 3) * 0.22),
+          sy: sc * 0.56,
+          sz: sc * (0.95 + ((cobbleAttempt + 1) % 3) * 0.18),
+          ry: (cobbleAttempt * 1.63 + side) % (Math.PI * 2),
+          tone: 0.44 + (cobbleAttempt % 5) * 0.06,
+        });
+      }
+      // Subtle shallow-water riffle stones emerging slightly above stream water with whitewater foam rings
+      if (pi % 5 === 2 && sp.hw >= 0.58 && riffleFoamSpots.length < 48) {
+        const latOff = ((cobbleAttempt % 3) - 1) * sp.hw * 0.38;
+        const rx = sp.x + sp.sideX * latOff;
+        const rz = sp.z + sp.sideZ * latOff;
+        const waterY = getGlacialStreamWaterY(rz) + 0.018;
+        const sc = 0.22 + (cobbleAttempt % 3) * 0.07;
+        moraineCobbles.push({
+          x: rx,
+          y: waterY - sc * 0.18,
+          z: rz,
+          sx: sc * 1.25,
+          sy: sc * 0.52,
+          sz: sc * 1.05,
+          ry: cobbleAttempt * 0.91,
+          tone: 0.36,
+        });
+        riffleFoamSpots.push({
+          x: rx,
+          y: waterY + 0.022,
+          z: rz,
+          radius: sc * 1.38,
+          phase: cobbleAttempt * 0.71,
+        });
+      }
+    }
+  }
+  const moraineCobbleInst = new THREE.InstancedMesh(moraineCobbleGeo, rockMat, Math.max(1, moraineCobbles.length));
+  moraineCobbleInst.receiveShadow = true;
+  moraineCobbleInst.userData.nonCollidable = true;
+  moraineCobbles.forEach((mc, idx) => {
+    _vec3.set(mc.x, mc.y, mc.z);
+    _quat.setFromEuler(_euler.set(Math.sin(idx) * 0.14, mc.ry, Math.cos(idx) * 0.14));
+    _scale.set(mc.sx, mc.sy, mc.sz);
+    _mat4.compose(_vec3, _quat, _scale);
+    moraineCobbleInst.setMatrixAt(idx, _mat4);
+    _color.setRGB(mc.tone * 0.92, mc.tone * 0.96, mc.tone * 1.04);
+    moraineCobbleInst.setColorAt(idx, _color);
+  });
+  moraineCobbleInst.instanceMatrix.needsUpdate = true;
+  if (moraineCobbleInst.instanceColor) moraineCobbleInst.instanceColor.needsUpdate = true;
+  moraineCobbleInst.computeBoundingSphere();
+  headGroup.add(moraineCobbleInst);
+
+  if (riffleFoamSpots.length > 0) {
+    const riffleRingGeo = new THREE.RingGeometry(0.65, 1.0, 16);
+    riffleRingGeo.rotateX(-Math.PI / 2);
+    const riffleFoamMat = new THREE.MeshBasicMaterial({
+      color: 0xecf9fc,
+      transparent: true,
+      opacity: 0.32,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const riffleFoamInst = new THREE.InstancedMesh(riffleRingGeo, riffleFoamMat, riffleFoamSpots.length);
+    riffleFoamInst.userData.nonCollidable = true;
+    riffleFoamSpots.forEach((rf, idx) => {
+      _vec3.set(rf.x, rf.y, rf.z);
+      _quat.identity();
+      _scale.set(rf.radius * 1.1, 1, rf.radius * 1.35);
+      _mat4.compose(_vec3, _quat, _scale);
+      riffleFoamInst.setMatrixAt(idx, _mat4);
+    });
+    riffleFoamInst.instanceMatrix.needsUpdate = true;
+    riffleFoamInst.computeBoundingSphere();
+    headGroup.add(riffleFoamInst);
+  }
+
+  // 1g. Thin Shimmering Meltwater Trickle Ribbons flowing down shard faces into basal melt-pools
   const meltStreamMat = new THREE.MeshStandardMaterial({
     color: 0xdff7fc,
-    roughness: 0.12,
+    roughness: 0.10,
     metalness: 0.08,
     transparent: true,
     opacity: 0.72,
@@ -795,7 +1460,7 @@ export function createDetailedRiverEcosystem(
     `.replace(
       '#include <color_fragment>',
       `#include <color_fragment>
-       float mt = uMeltTime * 1.65;
+       float mt = uMeltTime * 1.85;
        float rill = sin(vMeltUv.x * 18.0 + sin(vMeltUv.y * 6.0 + mt) * 1.1) * 0.5 + 0.5;
        float pulse = sin(vMeltUv.y * 14.0 + mt * 2.2) * 0.5 + 0.5;
        float edge = smoothstep(0.0, 0.25, vMeltUv.x) * (1.0 - smoothstep(0.75, 1.0, vMeltUv.x));
@@ -813,10 +1478,10 @@ export function createDetailedRiverEcosystem(
     const uvs = new Float32Array(vertCount * 2);
     const indices: number[] = [];
     for (let iy = 0; iy < rows; iy++) {
-      const v = iy / segY; // 0 bottom -> 1 top (matching PlaneGeometry UV.y = 1 - iy/segY or vice versa)
+      const v = iy / segY;
       const py = (0.5 - iy / segY) * h;
       const t = THREE.MathUtils.clamp((h * 0.5 - py) / h, 0, 1);
-      const pz = Math.pow(t, 1.4) * 0.65;
+      const pz = Math.pow(t, 1.4) * 0.42;
       for (let ix = 0; ix < cols; ix++) {
         const u = ix / segX;
         const px = (u - 0.5) * w;
@@ -845,43 +1510,44 @@ export function createDetailedRiverEcosystem(
     return geo;
   };
 
-  for (let i = 0; i < Math.min(5, trickleAnchors.length); i++) {
+  for (let i = 0; i < Math.min(18, trickleAnchors.length); i++) {
     const ta = trickleAnchors[i];
-    const spanH = Math.max(0.8, ta.y - RIVER_EXTENT.waterY);
-    const streamGeo = createTrickleRibbonGeo(0.42 + (i % 2) * 0.18, spanH, 4, 8);
+    const spanH = Math.max(0.95, Math.min(5.2, ta.y - ta.poolY));
+    const streamGeo = createTrickleRibbonGeo(0.28 + (i % 3) * 0.12, spanH, 3, 6);
     const sMesh = new THREE.Mesh(streamGeo, meltStreamMat);
-    sMesh.position.set(ta.x, RIVER_EXTENT.waterY + spanH * 0.5, ta.z);
-    sMesh.rotation.y = ((i % 3) - 1) * 0.22;
+    sMesh.position.set(ta.x, ta.poolY + spanH * 0.5, ta.z);
+    sMesh.rotation.y = ta.rotY * 0.35;
     sMesh.userData.nonCollidable = true;
     headGroup.add(sMesh);
   }
 
-  // 1g. Expanding Concentric Meltwater Drip Ripples on the Tarn Surface
-  const dripRingGeo = new THREE.RingGeometry(0.18, 0.34, 20);
+  // 1h. Expanding Concentric Meltwater Drip Ripples on the Shard Melt-Pools
+  const dripRingGeo = new THREE.RingGeometry(0.12, 0.24, 18);
   dripRingGeo.rotateX(-Math.PI / 2);
   const dripRingMat = new THREE.MeshBasicMaterial({
     color: 0xe6f8fc,
     transparent: true,
-    opacity: 0.44,
+    opacity: 0.42,
     depthWrite: false,
     side: THREE.DoubleSide,
   });
-  const dripRingCount = Math.max(6, trickleAnchors.length);
+  const dripRingCount = Math.max(20, Math.min(26, trickleAnchors.length));
   const dripRings = new THREE.InstancedMesh(dripRingGeo, dripRingMat, dripRingCount);
   dripRings.userData.nonCollidable = true;
   const dripRingMeta = Array.from({ length: dripRingCount }, (_, i) => {
-    const a = trickleAnchors[i % trickleAnchors.length] ?? { x: headX, y: 1.0, z: -165 };
+    const a = trickleAnchors[i % Math.max(1, trickleAnchors.length)] ?? { x: 36, y: 2.0, z: -500, poolY: 0.7, rotY: 0 };
     return {
-      x: a.x + Math.sin(i * 2.1) * 0.25,
-      z: a.z + 0.58,
-      phase: (i / dripRingCount) * 1.0,
-      speed: 0.42 + (i % 3) * 0.12,
+      x: a.x + Math.sin(i * 2.1) * 0.22,
+      y: a.poolY + 0.024,
+      z: a.z + 0.34,
+      phase: i / dripRingCount,
+      speed: 0.46 + (i % 3) * 0.12,
     };
   });
   headGroup.add(dripRings);
 
-  // 1h. Slow Falling Meltwater Droplets dripping off overhanging ice shelves
-  const mistCount = 28;
+  // 1i. Slow Falling Meltwater Droplets dripping off overhanging shard crystal tips
+  const mistCount = 64;
   const dropletGeo = new THREE.SphereGeometry(0.036, 6, 6);
   dropletGeo.scale(1, 1.9, 1);
   const dropletMat = new THREE.MeshStandardMaterial({
@@ -893,20 +1559,21 @@ export function createDetailedRiverEcosystem(
   });
   const mistInst = new THREE.InstancedMesh(dropletGeo, dropletMat, mistCount);
   mistInst.userData.nonCollidable = true;
-  const mistMeta: Array<{ ax: number; ay: number; az: number; phase: number; speed: number }> = [];
+  const mistMeta: Array<{ ax: number; ay: number; az: number; poolY: number; phase: number; speed: number }> = [];
   for (let i = 0; i < mistCount; i++) {
-    const a = trickleAnchors[i % Math.max(1, trickleAnchors.length)] ?? { x: headX, y: 1.4, z: -166 };
+    const a = trickleAnchors[i % Math.max(1, trickleAnchors.length)] ?? { x: 36, y: 2.0, z: -500, poolY: 0.7, rotY: 0 };
     mistMeta.push({
-      ax: a.x + Math.sin(i * 5.7) * 0.45,
-      ay: a.y + 0.25 + (i % 3) * 0.25,
-      az: a.z + 0.32 + Math.cos(i * 3.1) * 0.22,
-      phase: (i / mistCount),
-      speed: 0.52 + (i % 4) * 0.14,
+      ax: a.x + Math.sin(i * 5.7) * 0.42,
+      ay: a.poolY + 1.8 + (i % 4) * 0.65,
+      az: a.z + 0.24 + Math.cos(i * 3.1) * 0.22,
+      poolY: a.poolY,
+      phase: i / mistCount,
+      speed: 0.56 + (i % 4) * 0.14,
     });
   }
   headGroup.add(mistInst);
 
-  // 1i. Low-lying Cold Glacial Vapor Wisps hugging the icy tarn & melting bergs
+  // 1j. Low-lying Cold Glacial Frost Mist hugging the mountain-foot shards
   const vaporTex = getCachedTexture('glacial-ice-vapor-tex', () => {
     if (typeof document === 'undefined') {
       const dt = new THREE.DataTexture(new Uint8Array([220, 240, 255, 140]), 1, 1);
@@ -918,8 +1585,8 @@ export function createDetailedRiverEcosystem(
     c.height = 128;
     const ctx = c.getContext('2d')!;
     const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
-    g.addColorStop(0, 'rgba(225, 244, 255, 0.55)');
-    g.addColorStop(0.5, 'rgba(205, 232, 248, 0.22)');
+    g.addColorStop(0, 'rgba(225, 244, 255, 0.52)');
+    g.addColorStop(0.5, 'rgba(205, 232, 248, 0.20)');
     g.addColorStop(1, 'rgba(195, 226, 246, 0)');
     ctx.fillStyle = g;
     ctx.beginPath();
@@ -933,20 +1600,24 @@ export function createDetailedRiverEcosystem(
     map: vaporTex,
     color: 0xdff2fc,
     transparent: true,
-    opacity: 0.20,
+    opacity: 0.16,
     depthWrite: false,
     side: THREE.DoubleSide,
   });
-  const vaporCount = 16;
-  const vaporInst = new THREE.InstancedMesh(new THREE.PlaneGeometry(3.8, 1.6), vaporMat, vaporCount);
+  const vaporCount = 32;
+  const vaporInst = new THREE.InstancedMesh(new THREE.PlaneGeometry(5.6, 2.0), vaporMat, vaporCount);
   vaporInst.userData.nonCollidable = true;
-  const vaporMeta = Array.from({ length: vaporCount }, (_, i) => ({
-    ox: Math.sin(i * 3.9) * 5.8,
-    oz: -170.5 + (i / vaporCount) * 14.5,
-    phase: i * 0.63,
-    speed: 0.16 + (i % 4) * 0.04,
-    scale: 0.9 + (i % 4) * 0.32,
-  }));
+  const vaporMeta = Array.from({ length: vaporCount }, (_, i) => {
+    const anchor = GLACIAL_SHARD_SPECS[i % GLACIAL_SHARD_SPECS.length];
+    return {
+      x: anchor.x + Math.sin(i * 3.9) * 3.2,
+      yBase: getGlacialStreamWaterY(anchor.z) + 0.42,
+      oz: anchor.z,
+      phase: i * 0.63,
+      speed: 0.14 + (i % 4) * 0.04,
+      scale: 0.95 + (i % 4) * 0.34,
+    };
+  });
   headGroup.add(vaporInst);
 
   group.add(headGroup);
@@ -976,7 +1647,7 @@ export function createDetailedRiverEcosystem(
   steppingInst.computeBoundingSphere();
   group.add(steppingInst);
 
-  // 4. Submerged Riverbed Cobbles (visible through clear translucent shallow water!)
+  // 4. Submerged Riverbed Cobbles (visible through clear translucent shallow water from z = -408..632!)
   const cobbleGeo = new THREE.IcosahedronGeometry(0.27, 1);
   const cAttr = cobbleGeo.attributes.position;
   for (let i = 0; i < cAttr.count; i++) {
@@ -984,8 +1655,8 @@ export function createDetailedRiverEcosystem(
   }
   cobbleGeo.computeVertexNormals();
   const cobbleCoords: Array<{ x: number; y: number; z: number; sx: number; sy: number; sz: number; ry: number; tone: number }> = [];
-  for (let i = 0; i < 720; i++) {
-    const z = -156 + i * 1.09 + Math.sin(i * 3.7) * 0.35;
+  for (let i = 0; i < 940; i++) {
+    const z = -406 + i * 1.09 + Math.sin(i * 3.7) * 0.35;
     if (z >= 232 && z <= 368) continue;
     const rcX = getRiverCenterX(z);
     const offset = Math.sin(i * 5.13 + Math.cos(i * 1.7)) * 6.4;
@@ -1025,8 +1696,8 @@ export function createDetailedRiverEcosystem(
   const bankBoulders: Array<{ x: number; y: number; z: number; sx: number; sy: number; sz: number; ry: number; rx: number; tone: number }> = [];
   const wakeTargets: Array<{ x: number; z: number; scale: number; phase: number }> = [];
 
-  for (let i = 0; i < 290; i++) {
-    const z = -155 + i * 2.71 + Math.sin(i * 2.3) * 0.55;
+  for (let i = 0; i < 380; i++) {
+    const z = -404 + i * 2.71 + Math.sin(i * 2.3) * 0.55;
     if (z >= 224 && z <= 376) continue;
     if (isNearAnyRiverCrossing(z, 6.8, 3.6)) continue;
     const rcX = getRiverCenterX(z);
@@ -1066,12 +1737,31 @@ export function createDetailedRiverEcosystem(
     });
   }
 
-  const boulderInst = new THREE.InstancedMesh(boulderGeoB, rockMat, bankBoulders.length);
+  const smallBoulders = bankBoulders.filter((b) => b.sx < 0.72);
+  const largeBankBoulders = bankBoulders.filter((b) => b.sx >= 0.72);
+  const smallBoulderInst = new THREE.InstancedMesh(boulderGeoB, rockMat, Math.max(1, smallBoulders.length));
+  smallBoulderInst.castShadow = true;
+  smallBoulderInst.receiveShadow = true;
+  smallBoulderInst.userData.nonCollidable = true;
+  smallBoulders.forEach((b, idx) => {
+    _vec3.set(b.x, b.y, b.z);
+    _quat.setFromEuler(_euler.set(b.rx, b.ry, Math.cos(idx) * 0.15));
+    _scale.set(b.sx, b.sy, b.sz);
+    _mat4.compose(_vec3, _quat, _scale);
+    smallBoulderInst.setMatrixAt(idx, _mat4);
+    _color.setRGB(b.tone, b.tone * 0.98, b.tone * 0.94);
+    smallBoulderInst.setColorAt(idx, _color);
+  });
+  smallBoulderInst.instanceMatrix.needsUpdate = true;
+  if (smallBoulderInst.instanceColor) smallBoulderInst.instanceColor.needsUpdate = true;
+  smallBoulderInst.computeBoundingSphere();
+  group.add(smallBoulderInst);
+
+  const boulderInst = new THREE.InstancedMesh(boulderGeoA, rockMat, Math.max(1, largeBankBoulders.length));
   boulderInst.castShadow = true;
   boulderInst.receiveShadow = true;
-  // Keep boulders nonCollidable so shallow wading never snags on shore pebbles
-  boulderInst.userData.nonCollidable = true;
-  bankBoulders.forEach((b, idx) => {
+  boulderInst.userData.skipNavMesh = true;
+  largeBankBoulders.forEach((b, idx) => {
     _vec3.set(b.x, b.y, b.z);
     _quat.setFromEuler(_euler.set(b.rx, b.ry, Math.cos(idx) * 0.15));
     _scale.set(b.sx, b.sy, b.sz);
@@ -1229,8 +1919,8 @@ export function createDetailedRiverEcosystem(
   };
 
   const reedSpots: Array<{ x: number; y: number; z: number; scale: number; rot: number }> = [];
-  for (let i = 0; i < 420; i++) {
-    const z = -150 + i * 1.84 + Math.sin(i * 4.7) * 0.6;
+  for (let i = 0; i < 540; i++) {
+    const z = -402 + i * 1.92 + Math.sin(i * 4.7) * 0.6;
     if (z >= 224 && z <= 376) continue;
     if (isNearAnyRiverCrossing(z, 6.2, 3.2)) continue;
     const side = i % 2 === 0 ? 1 : -1;
@@ -1268,13 +1958,13 @@ export function createDetailedRiverEcosystem(
     color: 0x6f5b48,
     roughness: 0.72,
   });
-  const logCount = 16;
+  const logCount = 22;
   const logInst = new THREE.InstancedMesh(logGeo, logMat, logCount);
   logInst.castShadow = true;
   logInst.receiveShadow = true;
   logInst.userData.nonCollidable = true;
   for (let i = 0; i < logCount; i++) {
-    let z = -125 + i * 44;
+    let z = -375 + i * 44;
     if (z >= 224 && z <= 376) z += 160;
     const side = i % 2 === 0 ? 1 : -1;
     const x = getRiverCenterX(z) + side * 5.6;
@@ -1290,7 +1980,7 @@ export function createDetailedRiverEcosystem(
   group.add(logInst);
 
   // 8. Drifting Sakura & Autumn Leaves riding the river current
-  const leafCount = 110;
+  const leafCount = 140;
   const leafGeo = new THREE.PlaneGeometry(0.24, 0.14);
   leafGeo.rotateX(-Math.PI / 2);
   const leafMat = new THREE.MeshStandardMaterial({
@@ -1320,30 +2010,30 @@ export function createDetailedRiverEcosystem(
   const applyDynamicTransforms = (elapsed: number): void => {
     uTime.value = elapsed;
 
-    // Gently bob floating brash ice fragments in the meltwater headwaters
-    for (let i = 0; i < brashCount; i++) {
-      const b = brashMeta[i];
-      const bob = Math.sin(elapsed * 1.15 + b.phase) * 0.032;
-      _vec3.set(b.x, RIVER_EXTENT.waterY - 0.04 + bob, b.z);
+    // Gently bob only the partially submerged small crystal splinters; grounded splinters stay settled
+    for (let i = 0; i < splinterCount; i++) {
+      const s = splinterMeta[i];
+      const bob = s.inWater ? Math.sin(elapsed * 1.05 + s.phase) * 0.016 : 0;
+      _vec3.set(s.x, s.y + bob, s.z);
       _quat.setFromEuler(
         _euler.set(
-          Math.sin(elapsed * 0.8 + b.phase) * 0.04,
-          b.ry + Math.sin(elapsed * 0.25 + b.phase) * 0.08,
-          Math.cos(elapsed * 0.7 + b.phase) * 0.04,
+          s.rx + (s.inWater ? Math.sin(elapsed * 0.75 + s.phase) * 0.025 : 0),
+          s.ry,
+          s.rz + (s.inWater ? Math.cos(elapsed * 0.65 + s.phase) * 0.025 : 0),
         ),
       );
-      _scale.set(b.sx, b.sy, b.sz);
+      _scale.set(s.sx, s.sy, s.sz);
       _mat4.compose(_vec3, _quat, _scale);
-      brashInst.setMatrixAt(i, _mat4);
+      splinterInst.setMatrixAt(i, _mat4);
     }
-    brashInst.instanceMatrix.needsUpdate = true;
+    splinterInst.instanceMatrix.needsUpdate = true;
 
-    // Animate expanding melt-drip concentric ripples on glacial tarn surface
+    // Animate expanding melt-drip concentric ripples on shard melt-pools
     for (let i = 0; i < dripRingCount; i++) {
       const dr = dripRingMeta[i];
       const cyc = (elapsed * dr.speed + dr.phase) % 1.0;
-      const sc = 0.35 + cyc * 3.2;
-      _vec3.set(dr.x, RIVER_EXTENT.waterY + 0.014, dr.z);
+      const sc = 0.28 + cyc * 2.4;
+      _vec3.set(dr.x, dr.y, dr.z);
       _quat.setFromEuler(_euler.set(0, 0, 0));
       _scale.set(sc, 1.0, sc);
       _mat4.compose(_vec3, _quat, _scale);
@@ -1351,11 +2041,11 @@ export function createDetailedRiverEcosystem(
     }
     dripRings.instanceMatrix.needsUpdate = true;
 
-    // Animate slow falling meltwater droplets dripping off iceberg overhangs
+    // Animate slow falling meltwater droplets dripping off sharp shard overhangs
     for (let i = 0; i < mistCount; i++) {
       const m = mistMeta[i];
       const cycle = (elapsed * m.speed + m.phase) % 1.0;
-      const fallDist = Math.max(0.45, m.ay - RIVER_EXTENT.waterY);
+      const fallDist = Math.max(0.45, m.ay - m.poolY);
       const y = m.ay - Math.pow(Math.max(0, cycle), 1.75) * fallDist;
       const sc = cycle > 0.94 ? 0.01 : 1.0;
       _vec3.set(m.ax, y, m.az);
@@ -1366,14 +2056,14 @@ export function createDetailedRiverEcosystem(
     }
     mistInst.instanceMatrix.needsUpdate = true;
 
-    // Animate low cold glacial vapor wisps drifting slowly down over the melting ice
+    // Animate low cold glacial mist wisps drifting over the mountain-foot shard field
     for (let i = 0; i < vaporCount; i++) {
       const vp = vaporMeta[i];
       const cyc = (elapsed * vp.speed + vp.phase) % 1.0;
-      const y = RIVER_EXTENT.waterY + 0.32 + Math.sin(cyc * Math.PI) * 0.42;
-      const sc = vp.scale * (0.65 + Math.sin(cyc * Math.PI) * 0.55);
-      _vec3.set(headX + vp.ox + Math.sin(elapsed * 0.45 + vp.phase) * 0.9, y, vp.oz + cyc * 3.8);
-      _quat.setFromEuler(_euler.set(0, 0.12 * Math.sin(vp.phase), 0));
+      const y = vp.yBase + Math.sin(cyc * Math.PI) * 0.36;
+      const sc = vp.scale * (0.65 + Math.sin(cyc * Math.PI) * 0.50);
+      _vec3.set(vp.x + Math.sin(elapsed * 0.42 + vp.phase) * 0.95, y, vp.oz + cyc * 3.4);
+      _quat.setFromEuler(_euler.set(0, 0.14 * Math.sin(vp.phase), 0));
       _scale.set(sc, sc * 0.72, 1);
       _mat4.compose(_vec3, _quat, _scale);
       vaporInst.setMatrixAt(i, _mat4);
@@ -1404,7 +2094,7 @@ export function createDetailedRiverEcosystem(
 
   // Initialize non-zero instance matrices immediately before renderer.compile() & initial render
   applyDynamicTransforms(0);
-  brashInst.computeBoundingSphere();
+  splinterInst.computeBoundingSphere();
   dripRings.computeBoundingSphere();
   mistInst.computeBoundingSphere();
   vaporInst.computeBoundingSphere();

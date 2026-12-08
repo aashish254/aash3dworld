@@ -91,7 +91,7 @@ export function createReflectivePondSurface(
   const reflectivity = options.reflectivity ?? 0.86;
   const rippleStrength = options.rippleStrength ?? 0.022;
   const anchorPos = (options.anchorWorldPos ?? new THREE.Vector3(-280, 0, 96)).clone();
-  const maxActiveDist = options.maxActiveDistance ?? 225;
+  const maxActiveDist = options.maxActiveDistance ?? 145;
 
   const customShader = {
     name: 'SacredPondReflectiveWaterShader',
@@ -406,10 +406,14 @@ export function createReflectivePondSurface(
     if (camera.position.distanceTo(anchorPos) > maxActiveDist) return;
 
     frameCounter++;
-    const camMoved =
-      _camDeltaPos.subVectors(camera.position, lastCamPos).lengthSq() > 0.04;
-    const camRotated =
-      1 - Math.abs(lastCamQuat.dot(camera.quaternion)) > 0.0015;
+    const camPosDeltaSq = _camDeltaPos.subVectors(camera.position, lastCamPos).lengthSq();
+    const camRotDelta = 1 - Math.abs(lastCamQuat.dot(camera.quaternion));
+    if (hasRenderedOnce && camPosDeltaSq < 0.000625 && camRotDelta < 0.00025) {
+      return;
+    }
+
+    const camMoved = camPosDeltaSq > 0.04;
+    const camRotated = camRotDelta > 0.0015;
 
     if (isSoft) {
       const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
@@ -420,6 +424,9 @@ export function createReflectivePondSurface(
         return;
       }
       lastSoftReflectorRenderMs = nowMs;
+    } else if (hasRenderedOnce && (frameCounter + softSlot) % 2 !== 0) {
+      // Stagger neighboring planar reflectors across odd/even frames so 2+ ponds in Lumbini never render in the same frame
+      return;
     }
 
     isRenderingPlanarReflection = true;
@@ -830,7 +837,9 @@ export function applyRealisticWaterShader(
            float specMain = pow(max(dot(rippleWorldN, halfSun), 0.0001), 110.0);
            float specGlint = pow(max(dot(rippleWorldN, halfSun), 0.0001), 28.0) * 0.16;
            diffuseColor.rgb += uSunColor * (specMain * 1.15 + specGlint) * max(0.15, sunDirN.y + 0.25) * (1.0 - totalFoam * 0.6);
-           diffuseColor.a = clamp(max(riverDepthAlpha, worldFresnel * 0.80), 0.58, 0.96);`
+           float northHeadT = smoothstep(-412.2, -406.5, vWaterWorldPos.z);
+           float northCornerMask = mix(1.0 - smoothstep(0.46, 0.78, edgeDist), 1.0, northHeadT);
+           diffuseColor.a = clamp(max(riverDepthAlpha, worldFresnel * 0.80), 0.58, 0.96) * northCornerMask;`
                : clearBasin
                  ? `
            float bRad = length(vWaterLocal.xz);
