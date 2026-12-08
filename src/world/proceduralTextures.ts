@@ -77,6 +77,7 @@ export interface ProceduralTextureSet {
   barkSilverBirchNormal: THREE.CanvasTexture;
   barkCherryMap: THREE.CanvasTexture;
   cypressFoliageMap: THREE.CanvasTexture;
+  fernFrondMap: THREE.CanvasTexture;
   createSignTexture: (title: string, subtitle: string, accent: string) => THREE.CanvasTexture;
   dispose: () => void;
 }
@@ -242,11 +243,11 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   const [meadowC, meadowCtx] = makeCanvas(512, 512);
   const [meadowHC, meadowHCtx] = makeCanvas(512, 512);
   const [meadowRC, meadowRCtx] = makeCanvas(512, 512);
-  meadowCtx.fillStyle = '#4c5c38';
+  meadowCtx.fillStyle = '#536b3a';
   meadowCtx.fillRect(0, 0, 512, 512);
-  meadowHCtx.fillStyle = '#787878';
+  meadowHCtx.fillStyle = '#7e7e7e';
   meadowHCtx.fillRect(0, 0, 512, 512);
-  meadowRCtx.fillStyle = '#dcdcdc';
+  meadowRCtx.fillStyle = '#d8d8d8';
   meadowRCtx.fillRect(0, 0, 512, 512);
 
   const drawWrappedDisc = (
@@ -268,69 +269,71 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     }
   };
 
-  // Organic humus soil & clover/moss clumps
-  for (let i = 0; i < 720; i++) {
+  // Smooth velvety sunlit meadow turf pockets, clover moss & humus earth underlay
+  for (let i = 0; i < 680; i++) {
     const cx = (i * 197 + (i % 13) * 41) % 512;
     const cy = (i * 313 + (i % 17) * 29) % 512;
-    const r = 9 + (i % 22);
+    const r = 11 + (i % 24);
     const col =
-      i % 4 === 0
-        ? 'rgba(54, 68, 38, 0.24)'
-        : i % 4 === 1
-          ? 'rgba(88, 82, 58, 0.19)'
-          : i % 4 === 2
-            ? 'rgba(98, 114, 68, 0.20)'
-            : 'rgba(62, 78, 44, 0.18)';
+      i % 5 === 0
+        ? 'rgba(58, 78, 38, 0.22)'
+        : i % 5 === 1
+          ? 'rgba(92, 94, 58, 0.16)'
+          : i % 5 === 2
+            ? 'rgba(116, 138, 68, 0.22)'
+            : i % 5 === 3
+              ? 'rgba(74, 102, 48, 0.20)'
+              : 'rgba(132, 152, 78, 0.16)';
     drawWrappedDisc(meadowCtx, cx, cy, r, col);
 
-    const hVal = i % 4 === 1 ? 102 : i % 2 === 0 ? 118 : 148;
-    drawWrappedDisc(meadowHCtx, cx, cy, r * 0.85, `rgba(${hVal},${hVal},${hVal},0.2)`);
+    const hVal = i % 5 === 1 ? 104 : i % 2 === 0 ? 124 : 150;
+    drawWrappedDisc(meadowHCtx, cx, cy, r * 0.85, `rgba(${hVal},${hVal},${hVal},0.18)`);
 
-    const rVal = i % 4 === 1 ? 244 : 210;
-    drawWrappedDisc(meadowRCtx, cx, cy, r * 0.9, `rgba(${rVal},${rVal},${rVal},0.2)`);
+    const rVal = i % 5 === 1 ? 236 : 206;
+    drawWrappedDisc(meadowRCtx, cx, cy, r * 0.9, `rgba(${rVal},${rVal},${rVal},0.18)`);
   }
 
-  // Crisp grass blade clusters & dry thatch flecks with wrapped height & roughness
-  for (let i = 0; i < 16500; i++) {
+  // Soft painterly turf strokes & tiny clover clusters
+  for (let i = 0; i < 15500; i++) {
     const x = (i * 173 + (i % 19) * 31) % 512;
     const y = (i * 257 + (i % 23) * 43) % 512;
     const shade = (i * 29) % 6;
-    const tilt = ((i % 7) - 3) * 0.65;
-    const bLen = 3.2 + (i % 4);
+    const tilt = ((i % 7) - 3) * 0.68;
+    const bLen = 3.4 + (i % 4);
     meadowCtx.strokeStyle =
       shade === 0
-        ? 'rgba(46, 58, 32, 0.62)'
+        ? 'rgba(52, 70, 34, 0.52)'
         : shade === 1
-          ? 'rgba(72, 90, 48, 0.56)'
+          ? 'rgba(82, 106, 52, 0.48)'
           : shade === 2
-            ? 'rgba(96, 112, 64, 0.48)'
+            ? 'rgba(108, 134, 66, 0.46)'
             : shade === 3
-              ? 'rgba(104, 92, 66, 0.44)'
+              ? 'rgba(96, 98, 64, 0.36)'
               : shade === 4
-                ? 'rgba(122, 134, 82, 0.4)'
-                : 'rgba(64, 80, 42, 0.54)';
-    meadowCtx.lineWidth = shade === 3 ? 1.8 : 1.3;
+                ? 'rgba(134, 154, 84, 0.38)'
+                : 'rgba(72, 96, 46, 0.48)';
+    meadowCtx.lineWidth = shade === 3 ? 1.6 : 1.35;
     meadowCtx.beginPath();
     meadowCtx.moveTo(x, y);
     meadowCtx.lineTo(x + tilt, y - bLen);
     meadowCtx.stroke();
 
-    const b = shade === 3 ? 86 + ((i * 23) % 45) : 122 + ((i * 37) % 108);
+    const b = shade === 3 ? 92 + ((i * 23) % 42) : 124 + ((i * 37) % 100);
     meadowHCtx.strokeStyle = `rgb(${b},${b},${b})`;
-    meadowHCtx.lineWidth = 1.6;
+    meadowHCtx.lineWidth = 1.5;
     meadowHCtx.beginPath();
     meadowHCtx.moveTo(x, y);
     meadowHCtx.lineTo(x + tilt, y - bLen);
     meadowHCtx.stroke();
 
-    const rv = shade === 3 ? 238 : 186 + ((i * 17) % 48);
+    const rv = shade === 3 ? 232 : 186 + ((i * 17) % 44);
     meadowRCtx.fillStyle = `rgb(${rv},${rv},${rv})`;
     meadowRCtx.fillRect(x, y - 2, 2, 3);
   }
   const meadowMap = register(meadowC, true, 36, 36);
-  const meadowNormal = register(heightToNormalCanvas(meadowHC, 2.2), false, 36, 36);
+  const meadowNormal = register(heightToNormalCanvas(meadowHC, 1.85), false, 36, 36);
   const meadowRough = register(meadowRC, false, 36, 36);
-  const meadowAo = register(heightToAoCanvas(meadowHC, 2, 1.45, 112), false, 36, 36);
+  const meadowAo = register(heightToAoCanvas(meadowHC, 2, 1.32, 120), false, 36, 36);
 
   // 1b. Riverbed, Shoreline & Trail Verge Multi-Scale Himalayan River Shingle, Gravel & Coarse Sand (512x512 seamless PBR set)
   const [pebC, pebCtx] = makeCanvas(512, 512);
@@ -531,68 +534,142 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   const pebbleRough = register(pebRC, false, 1, 1);
   const pebbleAo = register(heightToAoCanvas(pebHC, 3, 1.25, 118), false, 1, 1);
 
-  // 2. Authentic Damp Patan Durbar Square Quartzite & Slate Flagstones
+  // 2. Hand-Dressed Nepali Quarry Slate & Buff Quartzite Flagstones (varied coursing, warm sandy-moss joints)
   const [cobbleC, cobbleCtx] = makeCanvas(512, 512);
   const [cobbleHC, cobbleHCtx] = makeCanvas(512, 512);
   const [cobbleRC, cobbleRCtx] = makeCanvas(512, 512);
-  // Dark earthy moss-filled stone joints
-  cobbleCtx.fillStyle = '#3a3b34';
+  // Warm compacted sand-and-moss joint bed (replaces stark black grid lines)
+  cobbleCtx.fillStyle = '#686357';
   cobbleCtx.fillRect(0, 0, 512, 512);
-  cobbleHCtx.fillStyle = '#202020';
+  cobbleHCtx.fillStyle = '#484848';
   cobbleHCtx.fillRect(0, 0, 512, 512);
-  cobbleRCtx.fillStyle = '#ebebeb';
+  cobbleRCtx.fillStyle = '#e2e2e2';
   cobbleRCtx.fillRect(0, 0, 512, 512);
 
+  // Subtle gritty sand & moss flecks inside the joints
+  for (let m = 0; m < 1800; m++) {
+    const mx = (m * 193 + (m % 23) * 17) % 512;
+    const my = (m * 307 + (m % 19) * 29) % 512;
+    cobbleCtx.fillStyle = m % 3 === 0 ? 'rgba(84, 98, 62, 0.34)' : 'rgba(136, 128, 112, 0.28)';
+    cobbleCtx.fillRect(mx, my, 2 + (m % 3), 2);
+  }
+
+  const cobblePalette: Array<[number, number, number]> = [
+    [152, 146, 134], // Warm Himalayan sandstone-slate
+    [138, 137, 132], // Cool granite-grey slab
+    [164, 155, 138], // Buff quartzite flagstone
+    [129, 131, 125], // Deep river slate
+    [146, 140, 126], // Ochre-weathered mica stone
+  ];
+
   const rows = 8;
-  const cols = 6;
   const cellH = 512 / rows;
-  const cellW = 512 / cols;
+  const rowWidthPatterns = [
+    [94, 72, 108, 80, 90, 68], // sums to 512
+    [76, 102, 84, 96, 66, 88],
+    [110, 68, 92, 74, 98, 70],
+    [82, 88, 70, 104, 80, 88],
+  ];
+
   for (let r = 0; r < rows; r++) {
-    const offset = (r % 2) * (cellW * 0.5);
-    for (let c = -1; c <= cols; c++) {
-      const hash = (r * 73 + c * 137) & 255;
-      const v = (hash % 30) - 15;
-      const warm = (hash % 12) - 6;
-      const baseR = 114 + v + warm;
-      const baseG = 112 + v + Math.floor(warm * 0.5);
-      const baseB = 106 + v - Math.floor(warm * 0.4);
-      const x = c * cellW + offset + 3;
-      const y = r * cellH + 3;
-      const w = cellW - 6;
-      const h = cellH - 6;
+    const widths = rowWidthPatterns[r % rowWidthPatterns.length];
+    let curX = 0;
+    for (let c = 0; c < widths.length; c++) {
+      const cellW = widths[c];
+      const hash = (r * 79 + c * 151 + 17) & 255;
+      const tone = cobblePalette[(r * 3 + c * 5 + (hash % 3)) % cobblePalette.length];
+      const v = (hash % 22) - 11;
+      const warm = (hash % 10) - 5;
+      const baseR = Math.min(206, Math.max(88, tone[0] + v + warm));
+      const baseG = Math.min(202, Math.max(86, tone[1] + v + Math.floor(warm * 0.4)));
+      const baseB = Math.min(194, Math.max(80, tone[2] + v - Math.floor(warm * 0.4)));
 
-      cobbleCtx.fillStyle = `rgb(${baseR}, ${baseG}, ${baseB})`;
-      cobbleCtx.beginPath();
-      cobbleCtx.roundRect(x, y, w, h, 3);
-      cobbleCtx.fill();
+      const gap = 2.6;
+      const x = curX + gap;
+      const y = r * cellH + gap;
+      const w = cellW - gap * 2;
+      const h = cellH - gap * 2;
 
-      // Subtle mineral speckling & lichen weathering inside each stone slab
-      for (let s = 0; s < 14; s++) {
-        const sx = x + ((hash * 13 + s * 29) % Math.max(4, Math.floor(w - 8))) + 4;
-        const sy = y + ((hash * 19 + s * 17) % Math.max(4, Math.floor(h - 8))) + 4;
-        cobbleCtx.fillStyle =
-          s % 4 === 0 ? 'rgba(66, 82, 52, 0.22)' : 'rgba(255, 250, 240, 0.08)';
-        cobbleCtx.fillRect(sx, sy, 3 + (s % 4), 2 + (s % 3));
+      const drawStoneShape = (
+        ctx: CanvasRenderingContext2D,
+        ox: number,
+        oy: number,
+        inset = 0,
+      ) => {
+        const sx = x + ox + inset;
+        const sy = y + oy + inset;
+        const sw = w - inset * 2;
+        const sh = h - inset * 2;
+        const j0 = ((hash % 5) - 2) * 0.9;
+        const j1 = (((hash >> 2) % 5) - 2) * 0.9;
+        const j2 = (((hash >> 4) % 5) - 2) * 0.9;
+        const j3 = (((hash >> 6) % 5) - 2) * 0.9;
+        const rad = 4.5;
+        ctx.beginPath();
+        ctx.moveTo(sx + rad + j0, sy);
+        ctx.lineTo(sx + sw - rad + j1, sy + j0 * 0.4);
+        ctx.quadraticCurveTo(sx + sw, sy, sx + sw, sy + rad);
+        ctx.lineTo(sx + sw + j2 * 0.4, sy + sh - rad);
+        ctx.quadraticCurveTo(sx + sw, sy + sh, sx + sw - rad + j2, sy + sh);
+        ctx.lineTo(sx + rad + j3, sy + sh + j1 * 0.4);
+        ctx.quadraticCurveTo(sx, sy + sh, sx, sy + sh - rad);
+        ctx.lineTo(sx + j3 * 0.4, sy + rad);
+        ctx.quadraticCurveTo(sx, sy, sx + rad + j0, sy);
+        ctx.closePath();
+      };
+
+      for (const ox of [-512, 0, 512]) {
+        if (x + ox + w < 0 || x + ox > 512) continue;
+        // Subtle sunlit chisel stone face gradient
+        const grad = cobbleCtx.createLinearGradient(x + ox, y, x + ox + w, y + h);
+        grad.addColorStop(0, `rgb(${Math.min(220, baseR + 10)}, ${Math.min(218, baseG + 10)}, ${Math.min(212, baseB + 9)})`);
+        grad.addColorStop(0.55, `rgb(${baseR}, ${baseG}, ${baseB})`);
+        grad.addColorStop(1, `rgb(${Math.max(70, baseR - 12)}, ${Math.max(70, baseG - 12)}, ${Math.max(66, baseB - 10)})`);
+        cobbleCtx.fillStyle = grad;
+        drawStoneShape(cobbleCtx, ox, 0, 0);
+        cobbleCtx.fill();
+
+        // Crisp subtle top bevel glint + mineral mica flecking
+        cobbleCtx.strokeStyle = 'rgba(255, 250, 238, 0.14)';
+        cobbleCtx.lineWidth = 1.1;
+        drawStoneShape(cobbleCtx, ox, 0, 1.0);
+        cobbleCtx.stroke();
+
+        for (let s = 0; s < 14; s++) {
+          const sx = x + ox + ((hash * 13 + s * 29) % Math.max(6, Math.floor(w - 10))) + 5;
+          const sy = y + ((hash * 19 + s * 17) % Math.max(6, Math.floor(h - 10))) + 5;
+          cobbleCtx.fillStyle =
+            s % 5 === 0
+              ? 'rgba(76, 94, 56, 0.20)'
+              : s % 2 === 0
+                ? 'rgba(255, 250, 240, 0.10)'
+                : 'rgba(65, 62, 56, 0.11)';
+          cobbleCtx.fillRect(sx, sy, 3 + (s % 4), 2 + (s % 2));
+        }
+
+        // Height bevel (outer chamfer then flat worn stone top)
+        const bhEdge = 148 + (hash % 30);
+        const bhTop = 196 + (hash % 36);
+        cobbleHCtx.fillStyle = `rgb(${bhEdge},${bhEdge},${bhEdge})`;
+        drawStoneShape(cobbleHCtx, ox, 0, 0.4);
+        cobbleHCtx.fill();
+        cobbleHCtx.fillStyle = `rgb(${bhTop},${bhTop},${bhTop})`;
+        drawStoneShape(cobbleHCtx, ox, 0, 3.0);
+        cobbleHCtx.fill();
+
+        // Natural satin stone roughness (worn centers slightly smoother 142-178)
+        const rr = 144 + (hash % 36);
+        cobbleRCtx.fillStyle = `rgb(${rr},${rr},${rr})`;
+        drawStoneShape(cobbleRCtx, ox, 0, 0);
+        cobbleRCtx.fill();
       }
-
-      const bh = 185 + (hash % 45);
-      cobbleHCtx.fillStyle = `rgb(${bh},${bh},${bh})`;
-      cobbleHCtx.beginPath();
-      cobbleHCtx.roundRect(x + 1, y + 1, w - 2, h - 2, 3);
-      cobbleHCtx.fill();
-
-      // Polished worn center stones have slightly lower roughness (140-175) vs rough joints (235)
-      const rr = 148 + (hash % 42);
-      cobbleRCtx.fillStyle = `rgb(${rr},${rr},${rr})`;
-      cobbleRCtx.beginPath();
-      cobbleRCtx.roundRect(x, y, w, h, 3);
-      cobbleRCtx.fill();
+      curX += cellW;
     }
   }
   const cobbleMap = register(cobbleC, true, 4, 4);
-  const cobbleNormal = register(heightToNormalCanvas(cobbleHC, 2.8), false, 4, 4);
+  const cobbleNormal = register(heightToNormalCanvas(cobbleHC, 2.25), false, 4, 4);
   const cobbleRough = register(cobbleRC, false, 4, 4);
-  const cobbleAo = register(heightToAoCanvas(cobbleHC, 3, 1.8), false, 4, 4);
+  const cobbleAo = register(heightToAoCanvas(cobbleHC, 3, 1.35, 118), false, 4, 4);
 
   // 3. Real Weathered Newari *Dachi Appa* Kiln Terracotta Brick + Surkhi Mortar
   const [brickC, brickCtx] = makeCanvas(512, 512);
@@ -2343,6 +2420,67 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   const barkSilverBirchMap = register(sbC, true, 1, 3);
   const barkSilverBirchNormal = register(heightToNormalCanvas(sbHC, 1.8), false, 1, 3);
 
+  // 21. Crisp Feathery Pinnate Woodland Fern Frond Card (for lush understory ferns & roadside shrubs)
+  const [fernC, fernCtx] = makeCanvas(512, 512);
+  fernCtx.clearRect(0, 0, 512, 512);
+  const fernRand = makeSeedRand(9512);
+  const drawPinnateFrond = (
+    rootX: number,
+    rootY: number,
+    len: number,
+    ang: number,
+    baseCol: string,
+    tipCol: string,
+  ) => {
+    fernCtx.save();
+    fernCtx.translate(rootX, rootY);
+    fernCtx.rotate(ang);
+    // Rachis central stem
+    fernCtx.strokeStyle = '#4e6f31';
+    fernCtx.lineWidth = 3.2;
+    fernCtx.beginPath();
+    fernCtx.moveTo(0, 0);
+    fernCtx.quadraticCurveTo(10, -len * 0.5, 0, -len);
+    fernCtx.stroke();
+
+    const pairs = 15;
+    for (let p = 1; p <= pairs; p++) {
+      const t = p / pairs;
+      const py = -t * len;
+      const curveX = Math.sin(t * Math.PI) * 5;
+      const pinnaLen = (1 - Math.pow(t, 1.35)) * 74 + 14;
+      const pinnaW = Math.max(4.5, (1 - t * 0.55) * 11.5);
+      fernCtx.fillStyle = t > 0.55 ? tipCol : baseCol;
+      for (const side of [-1, 1]) {
+        fernCtx.save();
+        fernCtx.translate(curveX, py);
+        fernCtx.rotate(side * (1.16 - t * 0.25));
+        fernCtx.beginPath();
+        fernCtx.moveTo(0, 0);
+        fernCtx.quadraticCurveTo(pinnaW * 0.75, -pinnaLen * 0.45, 0, -pinnaLen);
+        fernCtx.quadraticCurveTo(-pinnaW * 0.65, -pinnaLen * 0.45, 0, 0);
+        fernCtx.closePath();
+        fernCtx.fill();
+        fernCtx.restore();
+      }
+    }
+    fernCtx.restore();
+  };
+
+  for (let f = 0; f < 5; f++) {
+    const offA = (f - 2) * 0.24 + (fernRand() - 0.5) * 0.08;
+    const len = 340 + (f % 2) * 44;
+    drawPinnateFrond(
+      256 + (f - 2) * 14,
+      478,
+      len,
+      offA,
+      f % 2 === 0 ? '#3a6127' : '#4a7531',
+      f % 2 === 0 ? '#689941' : '#7eb04e',
+    );
+  }
+  const fernFrondMap = register(fernC, true, 1, 1, true);
+
   return {
     janaki,
     meadowMap,
@@ -2419,6 +2557,7 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     barkSilverBirchNormal,
     barkCherryMap,
     cypressFoliageMap,
+    fernFrondMap,
     createSignTexture,
     dispose: () => {
       janaki.dispose();

@@ -185,23 +185,24 @@ export function getBoudhanathSurfaceY(x: number, z: number): number | null {
     return c.plazaY + (c.gompaFloorY - c.plazaY) * t;
   }
 
-  // 2. Check 4 Cardinal Mandala Staircases (climb smoothly plaza 0.35 -> tier1 2.05 -> tier2 3.85 -> tier3 5.65)
+  // 2. Check 4 Cardinal Mandala Staircases with generous flat terrace cross-walkways between flights
   const checkStairAxis = (along: number, perpAbs: number): number | null => {
     if (perpAbs > c.stairHalfW) return null;
-    if (along >= 22.0 && along <= 25.8) {
-      const t = 1 - (along - 22.0) / 3.8;
+    if (along >= 22.44 && along <= 25.82) {
+      const t = 1 - (along - 22.44) / (25.82 - 22.44);
       return c.plazaY + (c.tier1Y - c.plazaY) * t;
     }
-    if (along > 21.2 && along < 22.0) return c.tier1Y;
-    if (along >= 18.8 && along <= 21.2) {
-      const t = 1 - (along - 18.8) / 2.4;
+    if (along > 20.48 && along < 22.44) return c.tier1Y;
+    if (along >= 18.48 && along <= 20.48) {
+      const t = 1 - (along - 18.48) / (20.48 - 18.48);
       return c.tier1Y + (c.tier2Y - c.tier1Y) * t;
     }
-    if (along > 18.1 && along < 18.8) return c.tier2Y;
-    if (along >= 16.0 && along <= 18.1) {
-      const t = 1 - (along - 16.0) / 2.1;
+    if (along > 17.12 && along < 18.48) return c.tier2Y;
+    if (along >= 15.12 && along <= 17.12) {
+      const t = 1 - (along - 15.12) / (17.12 - 15.12);
       return c.tier2Y + (c.tier3Y - c.tier2Y) * t;
     }
+    if (along >= 14.68 && along < 15.12) return c.tier3Y;
     return null;
   };
 
@@ -278,9 +279,13 @@ export function isBoudhanathWalkable(x: number, z: number): boolean {
     return false;
   }
 
-  // 3. Cardinal stair cheek walls / Snow Lion balustrades (stair corridor |perp| <= 2.05 stays open!)
+  // 3. Cardinal stair cheek walls only along each inclined stair flight (leaving Tier 1 & Tier 2 landings open sideways!)
   const checkCheek = (along: number, perpAbs: number) =>
-    along >= 15.8 && along <= 26.85 && perpAbs > c.stairHalfW && perpAbs <= c.stairHalfW + 1.05;
+    perpAbs > c.stairHalfW &&
+    perpAbs <= c.stairHalfW + 0.72 &&
+    ((along >= 22.02 && along <= 26.65) ||
+      (along >= 18.06 && along <= 20.44) ||
+      (along >= 14.70 && along <= 17.08));
   if (
     checkCheek(lz, Math.abs(lx)) ||
     checkCheek(-lz, Math.abs(lx)) ||

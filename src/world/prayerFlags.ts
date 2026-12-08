@@ -39,6 +39,103 @@ function createFallbackTexture(rgba: [number, number, number, number]): THREE.Da
   return tex;
 }
 
+function flagHash(a: number, b: number): number {
+  const n = Math.sin(a * 127.1 + b * 311.7) * 43758.5453123;
+  return n - Math.floor(n);
+}
+
+function drawLungtaWoodblock(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  inkColor: string,
+  faintInk: string,
+): void {
+  ctx.strokeStyle = inkColor;
+  ctx.fillStyle = inkColor;
+
+  // Traditional Tibetan double woodblock border
+  ctx.lineWidth = Math.max(1.6, w * 0.012);
+  ctx.strokeRect(w * 0.07, h * 0.07, w * 0.86, h * 0.86);
+  ctx.lineWidth = Math.max(1.0, w * 0.006);
+  ctx.strokeRect(w * 0.105, h * 0.105, w * 0.79, h * 0.79);
+
+  // Corner Four Dignities seals (Garuda, Dragon, Snow Lion, Tiger)
+  const corners = [
+    [w * 0.19, h * 0.20],
+    [w * 0.81, h * 0.20],
+    [w * 0.19, h * 0.80],
+    [w * 0.81, h * 0.80],
+  ];
+  for (const [cx, cy] of corners) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, w * 0.055, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx, cy, w * 0.022, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Central Windhorse (Lungta) medallion & galloping silhouette carrying Norbu Wish-Fulfilling Jewel
+  ctx.save();
+  ctx.translate(w * 0.5, h * 0.49);
+  ctx.strokeStyle = faintInk;
+  ctx.lineWidth = Math.max(1.2, w * 0.008);
+  ctx.beginPath();
+  ctx.arc(0, 0, w * 0.21, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Galloping Windhorse body + arched neck + flowing tail & legs
+  ctx.fillStyle = inkColor;
+  ctx.beginPath();
+  ctx.ellipse(0, h * 0.01, w * 0.11, h * 0.055, -0.08, 0, Math.PI * 2);
+  ctx.fill();
+  // Head & neck
+  ctx.beginPath();
+  ctx.moveTo(w * 0.05, -h * 0.02);
+  ctx.quadraticCurveTo(w * 0.12, -h * 0.12, w * 0.15, -h * 0.09);
+  ctx.quadraticCurveTo(w * 0.13, -h * 0.04, w * 0.09, h * 0.02);
+  ctx.closePath();
+  ctx.fill();
+  // Prancing legs & streaming tail
+  ctx.lineWidth = Math.max(2.0, w * 0.015);
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(w * 0.07, h * 0.03);
+  ctx.lineTo(w * 0.13, h * 0.11);
+  ctx.moveTo(w * 0.04, h * 0.04);
+  ctx.lineTo(w * 0.05, h * 0.13);
+  ctx.moveTo(-w * 0.07, h * 0.03);
+  ctx.lineTo(-w * 0.14, h * 0.12);
+  ctx.moveTo(-w * 0.09, 0);
+  ctx.quadraticCurveTo(-w * 0.17, -h * 0.04, -w * 0.19, h * 0.05);
+  ctx.stroke();
+  // Flaming Norbu jewel triple orb on horse back
+  ctx.beginPath();
+  ctx.arc(0, -h * 0.075, w * 0.025, 0, Math.PI * 2);
+  ctx.arc(-w * 0.022, -h * 0.055, w * 0.020, 0, Math.PI * 2);
+  ctx.arc(w * 0.022, -h * 0.055, w * 0.020, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Dense Tibetan mantra script blocks (left/right & top/bottom)
+  ctx.fillStyle = faintInk;
+  for (let row = 0; row < 5; row++) {
+    const y = h * (0.28 + row * 0.09);
+    for (let seg = 0; seg < 4; seg++) {
+      const len = (0.025 + flagHash(row, seg) * 0.022) * w;
+      ctx.fillRect(w * 0.14 + seg * w * 0.034, y, len, h * 0.014);
+      ctx.fillRect(w * 0.72 + seg * w * 0.034, y, len, h * 0.014);
+    }
+  }
+  for (let row = 0; row < 3; row++) {
+    const y = h * (0.72 + row * 0.045);
+    for (let sx = 0.27; sx < 0.70; sx += 0.045) {
+      ctx.fillRect(w * sx, y, w * 0.032, h * 0.014);
+    }
+  }
+}
+
 function buildClothPrintTexture(hex: number, idx: number): THREE.Texture {
   if (typeof document === 'undefined') {
     const c = new THREE.Color(hex);
@@ -49,9 +146,10 @@ function buildClothPrintTexture(hex: number, idx: number): THREE.Texture {
       255,
     ]);
   }
+  const s = 256;
   const canvas = document.createElement('canvas');
-  canvas.width = 128;
-  canvas.height = 128;
+  canvas.width = s;
+  canvas.height = s;
   const ctx = canvas.getContext('2d');
   if (!ctx) {
     return createFallbackTexture([248, 250, 252, 255]);
@@ -60,48 +158,63 @@ function buildClothPrintTexture(hex: number, idx: number): THREE.Texture {
   const r = Math.round(baseColor.r * 255);
   const g = Math.round(baseColor.g * 255);
   const b = Math.round(baseColor.b * 255);
-  ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
-  ctx.fillRect(0, 0, 128, 128);
 
-  // Fine woven cotton warp/weft grain
-  ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+  ctx.clearRect(0, 0, s, s);
+  ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
+  ctx.fillRect(0, 0, s, s);
+
+  // Subtle Himalayan sun-fade & cotton dye mottling
+  const fadeGrad = ctx.createLinearGradient(0, 0, 0, s);
+  fadeGrad.addColorStop(0.0, 'rgba(0,0,0,0.06)');
+  fadeGrad.addColorStop(0.3, 'rgba(255,255,255,0.04)');
+  fadeGrad.addColorStop(1.0, 'rgba(255,255,255,0.14)');
+  ctx.fillStyle = fadeGrad;
+  ctx.fillRect(0, 0, s, s);
+
+  // Crisp woven cotton warp/weft grain
+  ctx.strokeStyle = 'rgba(255,255,255,0.075)';
   ctx.lineWidth = 1;
-  for (let i = 0; i < 128; i += 4) {
+  for (let i = 0; i < s; i += 4) {
     ctx.beginPath();
     ctx.moveTo(0, i);
-    ctx.lineTo(128, i);
+    ctx.lineTo(s, i);
     ctx.stroke();
     ctx.beginPath();
     ctx.moveTo(i, 0);
-    ctx.lineTo(i, 128);
+    ctx.lineTo(i, s);
     ctx.stroke();
   }
 
-  // Woodblock Tibetan mantra border, central Lungta medallion & prayer script lines
-  const inkAlpha = idx === 1 || idx === 4 ? 0.24 : 0.28;
-  ctx.strokeStyle = `rgba(18, 20, 24, ${inkAlpha})`;
-  ctx.fillStyle = `rgba(18, 20, 24, ${inkAlpha})`;
-  ctx.lineWidth = 2;
-  ctx.strokeRect(10, 12, 108, 104);
+  // Woodblock Tibetan Lungta print
+  const inkAlpha = idx === 1 || idx === 4 ? 0.36 : 0.42;
+  drawLungtaWoodblock(
+    ctx,
+    s,
+    s,
+    `rgba(16, 18, 22, ${inkAlpha})`,
+    `rgba(16, 18, 22, ${inkAlpha * 0.72})`,
+  );
 
-  ctx.beginPath();
-  ctx.arc(64, 58, 18, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(64, 58, 7, 0, Math.PI * 2);
-  ctx.stroke();
-
-  for (let row = 0; row < 5; row++) {
-    const y = 26 + row * 18;
-    ctx.fillRect(18, y, 22, 2);
-    ctx.fillRect(88, y, 22, 2);
+  // Subtle frayed cotton hem cutout along bottom 10% and outer side corners (alphaTest >= 0.45)
+  ctx.globalCompositeOperation = 'destination-out';
+  for (let x = 0; x < s; x += 4) {
+    const notch = flagHash(x, idx + 11) * 18 + (x < 14 || x > s - 14 ? 8 : 0);
+    if (notch > 4) {
+      ctx.fillStyle = 'rgba(0,0,0,1)';
+      ctx.fillRect(x, s - notch, 3, notch + 1);
+    }
   }
-  for (let row = 0; row < 3; row++) {
-    ctx.fillRect(22, 86 + row * 9, 84, 2);
+  for (let y = 36; y < s; y += 7) {
+    if (flagHash(y, idx + 31) > 0.65) {
+      ctx.fillRect(0, y, 4 + flagHash(y, 3) * 4, 3);
+      ctx.fillRect(s - 5 - flagHash(y, 7) * 4, y, 6, 3);
+    }
   }
+  ctx.globalCompositeOperation = 'source-over';
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
   tex.needsUpdate = true;
   return tex;
 }
@@ -111,8 +224,8 @@ function buildFiveBandLungtaTexture(): THREE.Texture {
     return createFallbackTexture([234, 179, 8, 255]);
   }
   const canvas = document.createElement('canvas');
-  canvas.width = 192;
-  canvas.height = 160;
+  canvas.width = 256;
+  canvas.height = 256;
   const ctx = canvas.getContext('2d');
   if (!ctx) {
     return createFallbackTexture([234, 179, 8, 255]);
@@ -123,15 +236,19 @@ function buildFiveBandLungtaTexture(): THREE.Texture {
     ctx.fillStyle = `rgb(${Math.round(c.r * 255)}, ${Math.round(c.g * 255)}, ${Math.round(c.b * 255)})`;
     ctx.fillRect(0, idx * bandH, canvas.width, bandH + 1);
 
-    ctx.strokeStyle = idx === 1 || idx === 4 ? 'rgba(18,22,28,0.22)' : 'rgba(15,18,24,0.25)';
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = idx === 1 || idx === 4 ? 'rgba(18,22,28,0.28)' : 'rgba(15,18,24,0.34)';
+    ctx.lineWidth = 1.6;
     ctx.strokeRect(12, idx * bandH + 5, canvas.width - 24, bandH - 10);
     ctx.beginPath();
-    ctx.arc(canvas.width * 0.5, idx * bandH + bandH * 0.5, bandH * 0.24, 0, Math.PI * 2);
+    ctx.arc(canvas.width * 0.5, idx * bandH + bandH * 0.5, bandH * 0.26, 0, Math.PI * 2);
     ctx.stroke();
+    ctx.fillStyle = 'rgba(15, 18, 24, 0.25)';
+    ctx.fillRect(22, idx * bandH + bandH * 0.45, canvas.width * 0.22, 2);
+    ctx.fillRect(canvas.width * 0.66, idx * bandH + bandH * 0.45, canvas.width * 0.22, 2);
   });
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
   tex.needsUpdate = true;
   return tex;
 }
@@ -196,8 +313,9 @@ export function getLungtaDrapeMaterials(): THREE.MeshStandardMaterial[] {
   cachedDrapeMats = cachedSingleTextures.map((tex) => {
     const mat = new THREE.MeshStandardMaterial({
       map: tex,
-      roughness: 0.84,
+      roughness: 0.86,
       metalness: 0.01,
+      alphaTest: 0.45,
       side: THREE.DoubleSide,
     });
     applyPrayerFlagClothShader(mat, 'drape');
@@ -251,6 +369,8 @@ export interface PrayerFlagGarlandOptions {
   flagWidth?: number;
   flagHeight?: number;
   sag?: number;
+  ropeRadius?: number;
+  colorOffset?: number;
   includePoles?: boolean;
   poleBaseGroundY?: (x: number, z: number) => number;
   poleMaterial?: THREE.Material;
@@ -365,24 +485,31 @@ export function createWavingPrayerFlagGarland(
     }
   }
 
+  const ropeRadius = options.ropeRadius ?? 0.016;
+  const colorOffset = options.colorOffset ?? 0;
   const mid = start.clone().lerp(end, 0.5);
   mid.y -= sag;
   const curve = new THREE.CatmullRomCurve3([start, mid, end]);
-  const rope = new THREE.Mesh(new THREE.TubeGeometry(curve, 18, 0.015, 6, false), ropeMat);
+  const rope = new THREE.Mesh(new THREE.TubeGeometry(curve, 22, ropeRadius, 6, false), ropeMat);
   rope.userData.nonCollidable = true;
   group.add(rope);
 
   // Pin top edge of cloth mesh at local y = 0 so shader leaves the rope seam anchored
-  const flagGeo = new THREE.PlaneGeometry(flagW, flagH, 4, 6);
+  const flagGeo = new THREE.PlaneGeometry(flagW, flagH, 5, 6);
   flagGeo.translate(0, -flagH * 0.5, 0);
 
   const yaw = Math.atan2(end.z - start.z, end.x - start.x);
   for (let i = 1; i <= flagCount; i++) {
     const t = i / (flagCount + 1);
     const pos = curve.getPoint(t);
-    const flag = new THREE.Mesh(flagGeo, mats[(i - 1) % mats.length]);
-    flag.position.set(pos.x, pos.y - 0.01, pos.z);
-    flag.rotation.y = yaw;
+    const tangent = curve.getTangent(t);
+    const pitchAlongRope = Math.atan2(tangent.y, Math.hypot(tangent.x, tangent.z));
+    const flag = new THREE.Mesh(flagGeo, mats[(i - 1 + colorOffset) % mats.length]);
+    flag.position.set(pos.x, pos.y - ropeRadius * 0.55, pos.z);
+    const jitter = (flagHash(i + colorOffset * 13, Math.round(start.x * 10 + end.z * 7)) - 0.5) * 0.14;
+    flag.rotation.set(jitter * 0.45, yaw, pitchAlongRope * 0.35 + jitter * 0.25);
+    const sVar = 0.94 + flagHash(i * 3, colorOffset + 5) * 0.14;
+    flag.scale.set(sVar, sVar, 1);
     flag.userData.nonCollidable = true;
     flag.userData.noSpin = true;
     flag.userData.prayerFlagMode = 'drape';

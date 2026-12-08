@@ -87,6 +87,7 @@ import {
   createSculptedHimalayas,
   sampleTerrainMeshHeight,
 } from './mountainAndTerrain';
+import { createExteriorRoadsideCraft } from './exteriorCraft';
 import { HIMALAYA_TERRAIN_UNIFORMS } from './himalayaAmphitheater';
 import { createEverestMassif } from './himalayaEverestMassif';
 import { REFLECTIVE_WATER_ENV_UNIFORMS, triggerWaterRipple } from './waterShader';
@@ -1119,6 +1120,7 @@ export class WorldEngine {
     this.scene.add(createSuspensionBridge(this.textures));
     this.foliageController = createInstancedFoliage(this.textures, this.terrainMesh);
     this.scene.add(this.foliageController.group);
+    this.scene.add(createExteriorRoadsideCraft(this.textures, this.terrainMesh).group);
 
     const worldBirds = createAmbientWorldBirds();
     worldBirds.controller.userData.isGlobalAnimation = true;

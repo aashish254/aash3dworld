@@ -4050,3 +4050,113 @@ test('Jhulunge Pul suspension bridge leaves open carved riverbed beneath span fo
   );
 });
 
+test('exterior roadside craft stays clear of carriageways, botanical understory sits before rocks, and 16-blade grass covers verges', async () => {
+  const THREE = await import('three');
+  const {
+    createCurbedRoads,
+    createDioramaTerrain,
+    createInstancedFoliage,
+    createInstancedGrassField,
+    sampleTerrainMeshHeight,
+  } = await import('./mountainAndTerrain');
+  const { createExteriorRoadsideCraft } = await import('./exteriorCraft');
+
+  const tex = new THREE.DataTexture(new Uint8Array([160, 175, 130, 255]), 1, 1, THREE.RGBAFormat);
+  tex.needsUpdate = true;
+  const mockTextures = new Proxy(
+    {},
+    { get: () => tex },
+  ) as unknown as import('./proceduralTextures').ProceduralTextureSet;
+
+  const terrain = createDioramaTerrain(mockTextures);
+
+  const calcRoadDist = (x: number, z: number): number => {
+    let min = Infinity;
+    for (const path of ROAD_PATHS) {
+      for (let i = 0; i < path.length - 1; i++) {
+        const ax = path[i][0];
+        const az = path[i][1];
+        const bx = path[i + 1][0];
+        const bz = path[i + 1][1];
+        const dx = bx - ax;
+        const dz = bz - az;
+        const lenSq = dx * dx + dz * dz;
+        const t = lenSq > 1e-6 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / lenSq)) : 0;
+        const px = ax + dx * t;
+        const pz = az + dz * t;
+        min = Math.min(min, Math.hypot(x - px, z - pz));
+      }
+    }
+    return min;
+  };
+
+  // 1. Exterior roadside craft: clear of road carriageways, grounded, and zero lantern tags
+  const ext = createExteriorRoadsideCraft(mockTextures, terrain);
+  let benchCount = 0;
+  let wayfinderCount = 0;
+  let lanternTagged = 0;
+  let topChildren = 0;
+
+  for (const child of ext.group.children) {
+    topChildren++;
+    if (child.userData.snapCategory === 'sitting') benchCount++;
+    if (child.userData.snapCategory === 'milepost') wayfinderCount++;
+    if (child.userData.snapCategory === 'lantern') lanternTagged++;
+
+    const ty = sampleTerrainMeshHeight(terrain, child.position.x, child.position.z);
+    assert.ok(
+      Math.abs(child.position.y - ty) <= 0.05,
+      `Exterior prop at (${child.position.x}, ${child.position.z}) should sit flush on terrain`,
+    );
+
+    const roadDist = calcRoadDist(child.position.x, child.position.z);
+    assert.ok(
+      roadDist >= 2.6,
+      `Exterior prop at (${child.position.x.toFixed(1)}, ${child.position.z.toFixed(1)}) must clear stone carriageway (dist=${roadDist.toFixed(2)})`,
+    );
+
+    for (const lm of LANDMARKS) {
+      const lmDist = Math.hypot(child.position.x - lm.position.x, child.position.z - lm.position.z);
+      assert.ok(
+        lmDist >= 7.5,
+        `Exterior prop at (${child.position.x.toFixed(1)}, ${child.position.z.toFixed(1)}) must clear landmark ${lm.id} (dist=${lmDist.toFixed(2)})`,
+      );
+    }
+  }
+  assert.equal(benchCount, 8);
+  assert.equal(wayfinderCount, 7);
+  assert.equal(topChildren, 27);
+  assert.equal(lanternTagged, 0);
+
+  // 2. Curbed roads stay lantern-free while exposing earth verge skirt & stone carriageway
+  const roads = createCurbedRoads(mockTextures, terrain);
+  assert.equal(roads.lanternLights.length, 0);
+  let roadLanterns = 0;
+  roads.group.traverse((obj) => {
+    if (obj.userData.snapCategory === 'lantern') roadLanterns++;
+  });
+  assert.equal(roadLanterns, 0);
+
+  // 3. Foliage botanical understory keeps rocks as the final InstancedMesh and marks shrubs/ferns non-collidable
+  const foliage = createInstancedFoliage(mockTextures, terrain);
+  const foliageIm: THREE.InstancedMesh[] = [];
+  foliage.group.traverse((obj) => {
+    if (obj instanceof THREE.InstancedMesh) foliageIm.push(obj);
+  });
+  assert.ok(foliageIm.length >= 6, 'Expected tree canopies/trunks + fern/shrub understory + rocks');
+  const lastIm = foliageIm[foliageIm.length - 1];
+  assert.notEqual(lastIm.userData.nonCollidable, true, 'Last InstancedMesh in foliage group must remain collidable rocks');
+  const nonCollidableLayers = foliageIm.filter((im) => im.userData.nonCollidable === true);
+  assert.ok(nonCollidableLayers.length >= 2, 'Expected non-collidable fern & flowering shrub understory layers');
+
+  // 4. Grass field exposes exactly 3 InstancedMeshes with >25k dense verge turf tufts
+  const grass = createInstancedGrassField(terrain);
+  const grassIm: THREE.InstancedMesh[] = [];
+  grass.group.traverse((obj) => {
+    if (obj instanceof THREE.InstancedMesh) grassIm.push(obj);
+  });
+  assert.equal(grassIm.length, 3);
+  assert.ok(grassIm[0].count >= 25000, `Expected dense meadow grass count >= 25000, got ${grassIm[0].count}`);
+});
+
+

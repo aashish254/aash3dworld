@@ -249,6 +249,8 @@ export function applyTerrainMultiLayerShader(
          {
            vec2 tPos = vec2(vTerrainWorldPos.x, -vTerrainWorldPos.z);
            float macroVar = terrainFbm2(tPos * 0.085);
+           float sunDapple = terrainFbm2(tPos * 0.031 + vec2(3.1, 7.7));
+           float cloverVar = terrainFbm2(tPos * 0.23 + vec2(11.2, 5.4));
            float detailBreak = terrainFbm2(tPos * 0.44 + vec2(17.3, 9.1));
 
            vec2 uvGrassA = tPos * 0.175;
@@ -258,8 +260,8 @@ export function applyTerrainMultiLayerShader(
            vec2 uvRockA = tPos * 0.092;
            vec2 uvRockB = terrainRot2(tPos * 0.041, -0.48) + vec2(0.19, 0.63);
 
-           vec3 gAlb = mix(texture2D(uGrassMap, uvGrassA).rgb, texture2D(uGrassMap, uvGrassB).rgb, 0.34);
-           gAlb *= mix(0.88, 1.12, macroVar);
+           vec3 gAlb = mix(texture2D(uGrassMap, uvGrassA).rgb, texture2D(uGrassMap, uvGrassB).rgb, 0.36);
+           gAlb *= mix(0.86, 1.18, sunDapple) * mix(0.91, 1.09, cloverVar) * mix(0.92, 1.08, macroVar);
            vec3 gNorm = normalize(mix(texture2D(uGrassNormal, uvGrassA).xyz * 2.0 - 1.0, texture2D(uGrassNormal, uvGrassB).xyz * 2.0 - 1.0, 0.34));
            float gRough = mix(texture2D(uGrassRough, uvGrassA).g, texture2D(uGrassRough, uvGrassB).g, 0.34);
            float gAo = mix(texture2D(uGrassAo, uvGrassA).r, texture2D(uGrassAo, uvGrassB).r, 0.34);
@@ -1090,8 +1092,8 @@ export function createDioramaTerrain(textures: ProceduralTextureSet): THREE.Mesh
   const terrainMix = new Float32Array(pos.count * 3);
   const snowMaskAttr = new Float32Array(pos.count);
 
-  const parkTint = new THREE.Color(0x6c944d);
-  const vergeTint = new THREE.Color(0x9a9285);
+  const parkTint = new THREE.Color(0x6e984c);
+  const vergeTint = new THREE.Color(0x4f6137);
   const rockSlopeTint = new THREE.Color(0x95948f);
   const riverWetTint = new THREE.Color(0x94988e);
   const riverBankTint = new THREE.Color(0xada99e);
@@ -1126,16 +1128,10 @@ export function createDioramaTerrain(textures: ProceduralTextureSet): THREE.Mesh
           ? 0
           : THREE.MathUtils.smoothstep(slope, 0.045, 0.18) * 0.58;
     } else {
-      if (roadDist >= 1.5 && roadDist < 4.5 && clearFlag === 0) {
-        const shoulderBand =
-          THREE.MathUtils.smoothstep(roadDist, 1.5, 2.2) *
-          (1 - THREE.MathUtils.smoothstep(roadDist, 2.8, 4.5));
-        wPebble = Math.max(wPebble, shoulderBand * 0.85);
-      }
       const dryGravelPocket =
         Math.max(0, Math.sin(x * 0.045 + z * 0.038) * Math.cos(x * 0.029 - z * 0.052)) *
         eastBankBlend *
-        (clearFlag === 0 ? 0.36 : 0);
+        (clearFlag === 0 && roadDist > 5.0 ? 0.42 : 0);
       wPebble = Math.max(wPebble, dryGravelPocket);
 
       const slopeRock = THREE.MathUtils.smoothstep(slope, 0.045, 0.19);
@@ -1218,9 +1214,9 @@ export function createDioramaTerrain(textures: ProceduralTextureSet): THREE.Mesh
         const parkLawnBlend = 1 - THREE.MathUtils.smoothstep(Math.hypot(parkDx, parkDz), 0, 10);
         _color.lerp(parkTint, parkLawnBlend * 0.34);
       }
-      if (roadDist < 4.0) {
-        const vergeBlend = 1 - THREE.MathUtils.smoothstep(roadDist, 1.8, 4.0);
-        _color.lerp(vergeTint, vergeBlend * 0.45);
+      if (roadDist < 3.8) {
+        const vergeBlend = 1 - THREE.MathUtils.smoothstep(roadDist, 1.8, 3.8);
+        _color.lerp(vergeTint, vergeBlend * 0.32);
       }
       if (nr > 0.05) {
         _color.lerp(rockSlopeTint, nr * 0.8);
@@ -1356,19 +1352,31 @@ export function createInstancedGrassField(terrainMesh?: THREE.Mesh): AnimatedGra
     })),
   ];
 
-  // Rich 7-blade gracefully arched & tapered meadow grass tuft (smooth quadratic bend + fine blade width)
+  // Rich 16-blade gracefully arched meadow & basal clover turf cluster (smooth quadratic bend + multi-height volume)
   const tuftPositions: number[] = [];
   const tuftNormals: number[] = [];
   const tuftTips: number[] = [];
   const tuftIndices: number[] = [];
   const blades = [
-    { ox: 0.0, oz: 0.0, rot: 0.15, tiltX: 0.22, h: 0.74, w: 0.044 },
-    { ox: -0.09, oz: 0.07, rot: 1.05, tiltX: 0.26, h: 0.62, w: 0.040 },
-    { ox: 0.09, oz: -0.06, rot: 2.02, tiltX: 0.24, h: 0.66, w: 0.042 },
-    { ox: -0.06, oz: -0.09, rot: 3.12, tiltX: 0.25, h: 0.56, w: 0.038 },
-    { ox: 0.07, oz: 0.08, rot: 4.18, tiltX: 0.28, h: 0.59, w: 0.039 },
-    { ox: -0.02, oz: 0.10, rot: 5.10, tiltX: 0.21, h: 0.48, w: 0.034 },
-    { ox: 0.04, oz: -0.10, rot: 5.88, tiltX: 0.23, h: 0.44, w: 0.033 },
+    // 6 tall primary swaying meadow blades
+    { ox: 0.0, oz: 0.0, rot: 0.18, tiltX: 0.24, h: 0.76, w: 0.050 },
+    { ox: -0.14, oz: 0.10, rot: 1.12, tiltX: 0.28, h: 0.66, w: 0.046 },
+    { ox: 0.14, oz: -0.09, rot: 2.08, tiltX: 0.26, h: 0.69, w: 0.048 },
+    { ox: -0.10, oz: -0.14, rot: 3.16, tiltX: 0.27, h: 0.61, w: 0.044 },
+    { ox: 0.11, oz: 0.13, rot: 4.22, tiltX: 0.29, h: 0.64, w: 0.045 },
+    { ox: -0.03, oz: 0.17, rot: 5.18, tiltX: 0.23, h: 0.56, w: 0.042 },
+    // 6 lush mid-canopy spreading blades filling visual density
+    { ox: 0.08, oz: -0.17, rot: 5.88, tiltX: 0.26, h: 0.50, w: 0.048 },
+    { ox: -0.21, oz: -0.04, rot: 0.68, tiltX: 0.30, h: 0.48, w: 0.050 },
+    { ox: 0.22, oz: 0.04, rot: 2.58, tiltX: 0.29, h: 0.52, w: 0.049 },
+    { ox: 0.02, oz: -0.22, rot: 3.68, tiltX: 0.27, h: 0.46, w: 0.046 },
+    { ox: -0.17, oz: 0.18, rot: 4.72, tiltX: 0.29, h: 0.44, w: 0.046 },
+    { ox: 0.18, oz: -0.17, rot: 1.62, tiltX: 0.28, h: 0.45, w: 0.047 },
+    // 4 broad basal cushion/clover blades cupping ground contact seamlessly
+    { ox: -0.12, oz: 0.02, rot: 0.45, tiltX: 0.24, h: 0.28, w: 0.068 },
+    { ox: 0.12, oz: -0.02, rot: 2.25, tiltX: 0.24, h: 0.27, w: 0.066 },
+    { ox: 0.01, oz: 0.12, rot: 3.85, tiltX: 0.23, h: 0.25, w: 0.068 },
+    { ox: -0.02, oz: -0.12, rot: 5.45, tiltX: 0.25, h: 0.26, w: 0.066 },
   ];
   blades.forEach((b, bi) => {
     const c = Math.cos(b.rot);
@@ -1377,9 +1385,9 @@ export function createInstancedGrassField(terrainMesh?: THREE.Mesh): AnimatedGra
       const wx = b.ox + lx * c - lz * s;
       const wz = b.oz + lx * s + lz * c;
       tuftPositions.push(wx, ly, wz);
-      const nx = wx * 0.55;
-      const ny = 1.0;
-      const nz = wz * 0.55;
+      const nx = wx * 0.48;
+      const ny = 1.05;
+      const nz = wz * 0.48;
       const invLen = 1 / Math.hypot(nx, ny, nz);
       tuftNormals.push(nx * invLen, ny * invLen, nz * invLen);
       tuftTips.push(tip);
@@ -1423,7 +1431,7 @@ export function createInstancedGrassField(terrainMesh?: THREE.Mesh): AnimatedGra
     side: THREE.DoubleSide,
   });
 
-  bladeMat.customProgramCacheKey = () => 'reactive-grass-v3';
+  bladeMat.customProgramCacheKey = () => 'reactive-grass-v4';
   bladeMat.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = uTime;
     shader.uniforms.uPlayerPos = uPlayerPos;
@@ -1531,11 +1539,11 @@ export function createInstancedGrassField(terrainMesh?: THREE.Mesh): AnimatedGra
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-         vec3 rootTint = vec3(0.42, 0.62, 0.38);
-         vec3 tipTint = vec3(1.26, 1.24, 0.88);
+         vec3 rootTint = vec3(0.46, 0.66, 0.38);
+         vec3 tipTint = vec3(1.34, 1.32, 0.86);
          diffuseColor.rgb *= mix(rootTint, tipTint, smoothstep(0.0, 1.0, vTip));
          // Sun-kissed translucent subsurface wind crest shimmer + parted meadow highlight
-         diffuseColor.rgb += vec3(0.11, 0.12, 0.03) * (vTip * vTip * vWindWave);
+         diffuseColor.rgb += diffuseColor.rgb * (0.14 * vTip * vTip * vWindWave + 0.08 * vTip);
          diffuseColor.rgb += vec3(0.09, 0.12, 0.03) * (vTip * vMeadowDisp);`,
       );
   };
@@ -1650,66 +1658,119 @@ export function createInstancedGrassField(terrainMesh?: THREE.Mesh): AnimatedGra
     return { excluded: false, roadD, distRiver };
   };
 
-  const goldenAngle = 2.39996323;
-  const maxAttempts = 44000;
-  for (let i = 0; i < maxAttempts && grassSpots.length < 22000; i++) {
-    const angle = i * goldenAngle;
-    const t = (i + 0.5) / maxAttempts;
-    const radius = 7.4 + Math.sqrt(t) * 485.0;
-    const jx = Math.sin(i * 12.9898) * 1.45;
-    const jz = Math.cos(i * 78.233) * 1.45;
-    const x = Math.cos(angle) * radius + jx;
-    const z = Math.sin(angle) * radius + jz;
-
-    const check = isExcludedFloraPoint(x, z, 3.45);
-    if (check.excluded) continue;
-
+  const roadClearance = 2.78;
+  const tryPushFlora = (
+    x: number,
+    z: number,
+    seedIdx: number,
+    scaleBias = 1.0,
+    allowFlowers = true,
+  ) => {
+    const check = isExcludedFloraPoint(x, z, roadClearance);
+    if (check.excluded) return;
     const riverCenterX = getRiverCenterX(z);
     const nearVerge = check.roadD < 7.8;
     const nearRiver = check.distRiver < 12.2;
-    const nearHero = Math.hypot(x, z) < 95;
     const meadowInfo = getMeadowZoneAt(x, z);
-    if (!nearVerge && !nearRiver && !nearHero && !meadowInfo.inMeadow && i % 2 !== 0) continue;
 
     grassSpots.push({
       x,
       z,
       scale:
-        (nearRiver ? 1.38 : meadowInfo.inMeadow ? 1.12 : nearVerge ? 1.06 : 0.96) +
-        ((i * 19) % 44) / 100,
-      rot: ((i * 73) % 628) / 100,
+        ((nearRiver ? 1.32 : meadowInfo.inMeadow ? 1.14 : nearVerge ? 1.04 : 0.96) +
+          ((seedIdx * 19) % 42) / 100) *
+        scaleBias,
+      rot: ((seedIdx * 73) % 628) / 100,
       east: x > riverCenterX,
       nearRiver,
       meadowFactor: meadowInfo.factor,
     });
 
-    if (!nearRiver && (i % 10 === 0 || (meadowInfo.inMeadow && i % 6 === 0)) && flowerSpots.length < 1500) {
-      const fx = x + 0.14 * Math.cos(i);
-      const fz = z + 0.14 * Math.sin(i);
-      if (!isExcludedFloraPoint(fx, fz, 3.45).excluded) {
+    if (
+      allowFlowers &&
+      !nearRiver &&
+      (seedIdx % 8 === 0 || (meadowInfo.inMeadow && seedIdx % 5 === 0) || (nearVerge && seedIdx % 7 === 0)) &&
+      flowerSpots.length < 2600
+    ) {
+      const fx = x + 0.16 * Math.cos(seedIdx * 1.7);
+      const fz = z + 0.16 * Math.sin(seedIdx * 1.7);
+      if (!isExcludedFloraPoint(fx, fz, roadClearance).excluded) {
         flowerSpots.push({
           x: fx,
           z: fz,
-          scale: 0.78 + ((i * 17) % 40) / 100,
-          rot: (i * 1.1) % (Math.PI * 2),
+          scale: 0.78 + ((seedIdx * 17) % 42) / 100,
+          rot: (seedIdx * 1.1) % (Math.PI * 2),
           east: fx > getRiverCenterX(fz),
           meadowFactor: meadowInfo.factor,
         });
       }
     }
 
-    if ((nearVerge || nearRiver) && i % 18 === 0 && pebbleSpots.length < 360) {
-      const px = x - 0.14;
-      const pz = z + 0.14;
-      if (!isExcludedFloraPoint(px, pz, 3.45).excluded) {
+    if ((nearVerge || nearRiver) && seedIdx % 16 === 0 && pebbleSpots.length < 480) {
+      const px = x - 0.15;
+      const pz = z + 0.15;
+      if (!isExcludedFloraPoint(px, pz, roadClearance).excluded) {
         pebbleSpots.push({
           x: px,
           z: pz,
-          scale: 0.8 + ((i * 11) % 50) / 100,
-          rot: (i * 0.8) % (Math.PI * 2),
+          scale: 0.8 + ((seedIdx * 11) % 48) / 100,
+          rot: (seedIdx * 0.8) % (Math.PI * 2),
         });
       }
     }
+  };
+
+  // Band 1: Continuous lush roadside borders along EVERY walkway/boulevard (guaranteed velvety edges)
+  for (let ri = 0; ri < roadSamples.length && grassSpots.length < 13500; ri += 2) {
+    const rs = roadSamples[ri];
+    const next = roadSamples[Math.min(roadSamples.length - 1, ri + 1)];
+    const tx = next.x - rs.x;
+    const tz = next.z - rs.z;
+    const tLen = Math.hypot(tx, tz) || 1;
+    const nx = -tz / tLen;
+    const nz = tx / tLen;
+    for (const side of [-1, 1]) {
+      for (let tier = 0; tier < 3; tier++) {
+        const idx = ri * 6 + (side > 0 ? 3 : 0) + tier;
+        const lat = (2.82 + tier * 1.25 + ((idx * 37) % 100) * 0.011) * side;
+        const along = (((idx * 53) % 100) / 100 - 0.5) * 1.4;
+        const gx = rs.x + nx * lat + (tx / tLen) * along;
+        const gz = rs.z + nz * lat + (tz / tLen) * along;
+        tryPushFlora(gx, gz, idx, tier === 0 ? 0.94 : 1.04, tier > 0);
+      }
+    }
+  }
+
+  // Band 2: Dense Spawn & Hero Central Valley Meadow Carpets (r = 7.8..82m)
+  const goldenAngle = 2.39996323;
+  const heroAttempts = 12000;
+  for (let i = 0; i < heroAttempts && grassSpots.length < 20500; i++) {
+    const angle = i * goldenAngle + 0.31;
+    const t = (i + 0.5) / heroAttempts;
+    const radius = 7.8 + Math.sqrt(t) * 76.0;
+    const jx = Math.sin(i * 19.31) * 0.65;
+    const jz = Math.cos(i * 41.73) * 0.65;
+    tryPushFlora(Math.cos(angle) * radius + jx, Math.sin(angle) * radius + jz, i + 7000, 1.02, true);
+  }
+
+  // Band 3: Valley-wide Sleshmantak Forest, Riverbanks & Horizon Continuity (r = 12..485m)
+  const valleyAttempts = 36000;
+  for (let i = 0; i < valleyAttempts && grassSpots.length < 34000; i++) {
+    const angle = i * goldenAngle;
+    const t = (i + 0.5) / valleyAttempts;
+    const radius = 14.0 + Math.sqrt(t) * 475.0;
+    const jx = Math.sin(i * 12.9898) * 1.45;
+    const jz = Math.cos(i * 78.233) * 1.45;
+    const x = Math.cos(angle) * radius + jx;
+    const z = Math.sin(angle) * radius + jz;
+    const meadowInfo = getMeadowZoneAt(x, z);
+    const inSleshmantak =
+      x > PASHUPATI_COMPLEX.eastBankMaxX + 2.0 &&
+      x <= PASHUPATI_COMPLEX.sleshmantakMaxX &&
+      z >= 255 &&
+      z <= 345;
+    if (!meadowInfo.inMeadow && !inSleshmantak && Math.hypot(x, z) > 150 && i % 2 !== 0) continue;
+    tryPushFlora(x, z, i + 25000, 1.0, true);
   }
 
   const grassMeadowAttr = new THREE.InstancedBufferAttribute(
@@ -1722,9 +1783,9 @@ export function createInstancedGrassField(terrainMesh?: THREE.Mesh): AnimatedGra
   grassMesh.castShadow = false;
   grassMesh.receiveShadow = true;
 
-  const westPalette = [0x4c7032, 0x5b823c, 0x678e42, 0x769948, 0x3f612a];
-  const eastPalette = [0x928a48, 0xa39751, 0x828443, 0xb0a158];
-  const reedPalette = [0x587334, 0x6c803b, 0x828545];
+  const westPalette = [0x588236, 0x67943e, 0x74a144, 0x82ac4c, 0x4b732e];
+  const eastPalette = [0x99924b, 0xa89f54, 0x888c45, 0xb5aa5c];
+  const reedPalette = [0x5e7d36, 0x728a3f, 0x888e47];
 
   grassSpots.forEach((gs, idx) => {
     const y = sampleTerrainMeshHeight(terrainMesh, gs.x, gs.z);
@@ -2167,6 +2228,81 @@ function trimPathBetweenPlazas(
 /**
  * Weathered stone flagstone roads with granite edge curbing & carved Nepali stone lanterns.
  */
+function applyRoadStoneWeatheringShader(
+  mat: THREE.MeshStandardMaterial,
+  mode: 'carriageway' | 'curb',
+): void {
+  mat.customProgramCacheKey = () => `road-stone-weathering-${mode}-v1`;
+  mat.onBeforeCompile = (shader) => {
+    shader.vertexShader = `
+      varying vec3 vRoadWorldPos;
+      varying vec2 vRoadUv;
+      ${mode === 'carriageway' ? 'attribute float aRoadCross;\nvarying float vRoadCross;' : ''}
+      ${shader.vertexShader}
+    `.replace(
+      '#include <project_vertex>',
+      `vRoadWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
+       vRoadUv = uv;
+       ${mode === 'carriageway' ? 'vRoadCross = aRoadCross;' : ''}
+       #include <project_vertex>`,
+    );
+
+    shader.fragmentShader = `
+      varying vec3 vRoadWorldPos;
+      varying vec2 vRoadUv;
+      ${mode === 'carriageway' ? 'varying float vRoadCross;' : ''}
+
+      float roadHash21(vec2 p) {
+        p = fract(p * vec2(127.1, 311.7));
+        p += dot(p, p + 34.23);
+        return fract(p.x * p.y);
+      }
+
+      float roadNoise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(roadHash21(i), roadHash21(i + vec2(1.0, 0.0)), u.x),
+          mix(roadHash21(i + vec2(0.0, 1.0)), roadHash21(i + vec2(1.0, 1.0)), u.x),
+          u.y
+        );
+      }
+      ${shader.fragmentShader}
+    `.replace(
+      '#include <color_fragment>',
+      mode === 'carriageway'
+        ? `#include <color_fragment>
+           {
+             vec2 wp = vRoadWorldPos.xz;
+             float macroTint = roadNoise(wp * 0.14);
+             float microDust = roadNoise(wp * 0.95 + vec2(4.2, 8.7));
+             vec3 warmSlab = vec3(1.07, 1.03, 0.96);
+             vec3 coolSlate = vec3(0.92, 0.93, 0.95);
+             diffuseColor.rgb *= mix(coolSlate, warmSlab, macroTint);
+             // Soft edge moss & earthen verge warmth right alongside curbs (eliminates crisp artificial strips)
+             float edgeAbs = abs(vRoadCross);
+             float edgeMoss = smoothstep(0.62, 1.0, edgeAbs) * (0.45 + 0.55 * microDust);
+             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.46, 0.49, 0.36), edgeMoss * 0.28);
+             // Center footpath subtle sun-bleached wear path
+             float centerWear = (1.0 - smoothstep(0.0, 0.52, edgeAbs)) * (0.4 + 0.6 * macroTint);
+             diffuseColor.rgb *= mix(1.0, 1.06, centerWear);
+           }`
+        : `#include <color_fragment>
+           {
+             float blockJoint = abs(fract(vRoadUv.y * 0.92) - 0.5);
+             float jointLine = smoothstep(0.465, 0.498, blockJoint);
+             float curbNoise = roadNoise(vRoadWorldPos.xz * 0.85);
+             diffuseColor.rgb *= mix(0.92, 1.08, curbNoise);
+             diffuseColor.rgb *= mix(1.0, 0.68, jointLine * 0.72);
+             // Ground outer skirt foot with soft mossy shadow
+             float outerMoss = smoothstep(0.68, 1.0, vRoadUv.x);
+             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.46, 0.34), outerMoss * 0.42);
+           }`,
+    );
+  };
+}
+
 export function createCurbedRoads(
   textures: ProceduralTextureSet,
   terrainMesh?: THREE.Mesh,
@@ -2180,13 +2316,14 @@ export function createCurbedRoads(
     normalScale: new THREE.Vector2(0.85, 0.85),
     roughnessMap: textures.cobbleRough,
     aoMap: textures.cobbleAo,
-    aoMapIntensity: 0.88,
-    color: 0xffffff,
+    aoMapIntensity: 0.86,
+    color: 0xf4efe6,
     roughness: 1.0,
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
   });
+  applyRoadStoneWeatheringShader(roadMat, 'carriageway');
 
   // Dedicated 1:1 world-meter flagstone texture set for curved road ribbons (eliminates 4x UV stretching)
   const roadCobbleColor = textures.cobbleMap.clone();
@@ -2208,24 +2345,35 @@ export function createCurbedRoads(
     normalScale: new THREE.Vector2(0.85, 0.85),
     roughnessMap: roadCobbleRough,
     aoMap: roadCobbleAo,
-    aoMapIntensity: 0.88,
-    color: 0xffffff,
+    aoMapIntensity: 0.86,
+    color: 0xf4efe6,
     roughness: 1.0,
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
   });
+  applyRoadStoneWeatheringShader(roadRibbonMat, 'carriageway');
 
   const curbMat = new THREE.MeshStandardMaterial({
     map: textures.sandstoneMap,
     normalMap: textures.sandstoneNormal,
-    normalScale: new THREE.Vector2(0.6, 0.6),
+    normalScale: new THREE.Vector2(0.68, 0.68),
     roughnessMap: textures.sandstoneRough,
     aoMap: textures.sandstoneAo,
     aoMapIntensity: 0.85,
-    color: 0xa69f93,
+    color: 0xbcb5a8,
     roughness: 1.0,
     metalness: 0.03,
+  });
+  applyRoadStoneWeatheringShader(curbMat, 'curb');
+
+  // Compacted humus-soil shoulder fill tucked cleanly beneath road curbs (never stretched bricks!)
+  const earthVergeMat = new THREE.MeshStandardMaterial({
+    map: textures.meadowMap,
+    roughnessMap: textures.rockRough ?? textures.meadowRough,
+    color: 0x5c6442,
+    roughness: 0.95,
+    metalness: 0.01,
   });
 
   const sandstonePlazaMat = new THREE.MeshStandardMaterial({
@@ -2235,7 +2383,7 @@ export function createCurbedRoads(
     roughnessMap: textures.sandstoneRough,
     aoMap: textures.sandstoneAo,
     aoMapIntensity: 0.86,
-    color: 0xffffff,
+    color: 0xf4efe4,
     roughness: 1.0,
     polygonOffset: true,
     polygonOffsetFactor: -1,
@@ -2270,7 +2418,7 @@ export function createCurbedRoads(
     const len = curve.getLength();
     const samples: Array<{ x: number; z: number }> = [];
     if (len >= 1.5) {
-      const sampleSteps = Math.max(12, Math.ceil(len * 1.4));
+      const sampleSteps = Math.max(16, Math.ceil(len * 1.65));
       for (let i = 0; i <= sampleSteps; i++) {
         const pt = curve.getPointAt(i / sampleSteps);
         samples.push({ x: pt.x, z: pt.z });
@@ -2299,6 +2447,11 @@ export function createCurbedRoads(
   const curbIndices: number[] = [];
   let curbVertCount = 0;
 
+  const earthPositions: number[] = [];
+  const earthUvs: number[] = [];
+  const earthIndices: number[] = [];
+  let earthVertCount = 0;
+
   const appendCurbRibbon = (
     points: Array<{
       ix: number;
@@ -2314,6 +2467,7 @@ export function createCurbedRoads(
   ) => {
     if (points.length < 2) return;
     let prevRingStart = -1;
+    let prevEarthStart = -1;
     for (let i = 0; i < points.length; i++) {
       const pt = points[i];
       const outX = pt.ox - pt.ix;
@@ -2324,11 +2478,11 @@ export function createCurbedRoads(
       const ringStart = curbVertCount;
       curbPositions.push(
         pt.ix, pt.innerBaseY, pt.iz,
-        pt.ix + ux * 0.03, pt.topY, pt.iz + uz * 0.03,
-        pt.ox - ux * 0.03, pt.topY, pt.oz - uz * 0.03,
+        pt.ix + ux * 0.035, pt.topY, pt.iz + uz * 0.035,
+        pt.ox - ux * 0.04, pt.topY, pt.oz - uz * 0.04,
         pt.ox, pt.botY, pt.oz,
       );
-      curbUvs.push(0, pt.v, 0.25, pt.v, 0.75, pt.v, 1, pt.v);
+      curbUvs.push(0, pt.v, 0.28, pt.v, 0.72, pt.v, 1, pt.v);
       curbVertCount += 4;
       if (prevRingStart >= 0) {
         for (let s = 0; s < 3; s++) {
@@ -2344,15 +2498,62 @@ export function createCurbedRoads(
         }
       }
       prevRingStart = ringStart;
+
+      // Sub-curb earthen verge skirt (smooth compacted soil berm tucked cleanly into terrain)
+      const earthStart = earthVertCount;
+      const sxOut = pt.ox + ux * 0.34;
+      const szOut = pt.oz + uz * 0.34;
+      earthPositions.push(
+        pt.ox - ux * 0.03, pt.botY + 0.08, pt.oz - uz * 0.03,
+        sxOut, pt.botY - 0.16, szOut,
+      );
+      earthUvs.push(0, pt.v * 0.4, 1, pt.v * 0.4);
+      earthVertCount += 2;
+      if (prevEarthStart >= 0) {
+        const ea = prevEarthStart;
+        const eb = prevEarthStart + 1;
+        const ec = earthStart;
+        const ed = earthStart + 1;
+        if (flipWinding) {
+          earthIndices.push(ea, eb, ec, eb, ed, ec);
+        } else {
+          earthIndices.push(ea, ec, eb, eb, ec, ed);
+        }
+      }
+      prevEarthStart = earthStart;
     }
   };
 
   for (const ap of aprons) {
     const y = ap.y;
-    const pad = new THREE.Mesh(new THREE.CylinderGeometry(ap.r, ap.r + 0.45, 0.26, 48), ap.mat);
+    const padGeo = new THREE.CylinderGeometry(ap.r, ap.r + 0.35, 0.26, 56);
+    const padPos = padGeo.attributes.position;
+    const padCross = new Float32Array(padPos.count);
+    for (let vi = 0; vi < padPos.count; vi++) {
+      padCross[vi] = Math.min(1, Math.hypot(padPos.getX(vi), padPos.getZ(vi)) / Math.max(ap.r, 1));
+    }
+    padGeo.setAttribute('aRoadCross', new THREE.BufferAttribute(padCross, 1));
+    const pad = new THREE.Mesh(padGeo, ap.mat);
     pad.position.set(ap.x, y - 0.03, ap.z);
     pad.receiveShadow = true;
     group.add(pad);
+
+    // Dressed stone perimeter inlay collar + center compass medallion for Spawn courtyard
+    const outerInlayGeo = new THREE.RingGeometry(ap.r - 0.56, ap.r - 0.12, 56);
+    outerInlayGeo.rotateX(-Math.PI / 2);
+    const outerInlay = new THREE.Mesh(outerInlayGeo, sandstonePlazaMat);
+    outerInlay.position.set(ap.x, y + 0.104, ap.z);
+    outerInlay.receiveShadow = true;
+    group.add(outerInlay);
+
+    if (Math.hypot(ap.x - SPAWN_POSITION.x, ap.z - SPAWN_POSITION.z) < 2) {
+      const innerInlayGeo = new THREE.RingGeometry(1.75, 2.25, 40);
+      innerInlayGeo.rotateX(-Math.PI / 2);
+      const innerInlay = new THREE.Mesh(innerInlayGeo, sandstonePlazaMat);
+      innerInlay.position.set(ap.x, y + 0.105, ap.z);
+      innerInlay.receiveShadow = true;
+      group.add(innerInlay);
+    }
 
     // Open-gateway segmented granite perimeter curbing around circular plazas (leaves wide road openings)
     const ringSegs = 64;
@@ -2389,7 +2590,7 @@ export function createCurbedRoads(
         ox: ap.x + cosA * curbOuterR,
         oz: ap.z + sinA * curbOuterR,
         innerBaseY: apronTopY - 0.04,
-        topY: apronTopY + 0.065,
+        topY: apronTopY + 0.068,
         botY: apronTopY - 0.22,
         v: ang * ap.r * 0.28,
       });
@@ -2402,13 +2603,13 @@ export function createCurbedRoads(
   for (let chainIdx = 0; chainIdx < preparedChains.length; chainIdx++) {
     const { curve, len } = preparedChains[chainIdx];
     if (len < 1.5) continue;
-    const steps = Math.max(16, Math.min(260, Math.floor(len * 0.95)));
+    const steps = Math.max(24, Math.min(680, Math.floor(len * 1.75)));
     const width = 4.0;
-    const shoulder = 0.65;
     const uvScale = 0.28;
 
     const positions: number[] = [];
     const uvs: number[] = [];
+    const crossAttr: number[] = [];
     const indices: number[] = [];
 
     const ringMeta: Array<{
@@ -2434,16 +2635,16 @@ export function createCurbedRoads(
       const dirX = nx / nLen;
       const dirZ = nz / nLen;
       const halfW = width * 0.5;
-      const outerW = halfW + shoulder;
+      const midW = halfW * 0.5;
 
       const lx = p.x - dirX * halfW;
       const lz = p.z - dirZ * halfW;
+      const lmx = p.x - dirX * midW;
+      const lmz = p.z - dirZ * midW;
+      const rmx = p.x + dirX * midW;
+      const rmz = p.z + dirZ * midW;
       const rxp = p.x + dirX * halfW;
       const rzp = p.z + dirZ * halfW;
-      const slx = p.x - dirX * outerW;
-      const slz = p.z - dirZ * outerW;
-      const srx = p.x + dirX * outerW;
-      const srz = p.z + dirZ * outerW;
 
       let deckY =
         Math.max(
@@ -2453,10 +2654,10 @@ export function createCurbedRoads(
           sampleTerrainMeshHeight(terrainMesh, p.x, p.z),
           sampleTerrainMeshHeight(terrainMesh, lx, lz),
           sampleTerrainMeshHeight(terrainMesh, rxp, rzp),
-        ) + 0.028;
+        ) + 0.032;
 
       // Smoothly ramp road deck flush onto circular stone plaza aprons (eliminates 7cm apron step)
-      let crownLift = 0.022;
+      let crownLift = 0.024;
       for (let ai = 0; ai < aprons.length; ai++) {
         const ap = aprons[ai];
         const distAp = Math.hypot(p.x - ap.x, p.z - ap.z);
@@ -2485,24 +2686,25 @@ export function createCurbedRoads(
       }
 
       const centerY = deckY + crownLift;
-      const skirtY = deckY - 0.26;
+      const midY = deckY + crownLift * 0.72;
 
-      // 5-vertex crowned stone causeway cross-section: outer-left skirt, left curb edge, center crown, right curb edge, outer-right skirt
+      // 5-vertex smooth parabolic crowned stone carriageway ONLY (never stretched outer brick skirts!)
       positions.push(
-        slx, skirtY, slz,
         lx, deckY, lz,
+        lmx, midY, lmz,
         p.x, centerY, p.z,
+        rmx, midY, rmz,
         rxp, deckY, rzp,
-        srx, skirtY, srz,
       );
+      crossAttr.push(-1.0, -0.5, 0.0, 0.5, 1.0);
 
       const v = t * len * uvScale;
       uvs.push(
-        -shoulder * uvScale, v,
         0, v,
+        midW * uvScale, v,
         halfW * uvScale, v,
+        (halfW + midW) * uvScale, v,
         width * uvScale, v,
-        (width + shoulder) * uvScale, v,
       );
 
       if (i < steps) {
@@ -2520,18 +2722,20 @@ export function createCurbedRoads(
     const roadGeo = new THREE.BufferGeometry();
     roadGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     roadGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    roadGeo.setAttribute('aRoadCross', new THREE.Float32BufferAttribute(crossAttr, 1));
     roadGeo.setIndex(indices);
     roadGeo.computeVertexNormals();
     const roadMesh = new THREE.Mesh(roadGeo, roadRibbonMat);
     roadMesh.receiveShadow = true;
     group.add(roadMesh);
 
-    // Continuous flush beveled granite curbstone ribbons on both road shoulders with universal junction & plaza opening suppression
+    // Continuous flush beveled granite curbstone ribbons + earthen compacted berm on both shoulders
     const curbW = 0.28;
-    const curbTop = 0.068;
+    const curbTop = 0.070;
     const curbBot = -0.18;
     for (const side of [-1, 1]) {
       let prevRingStart = -1;
+      let prevEarthStart = -1;
       for (let i = 0; i <= steps; i++) {
         const rm = ringMeta[i];
         const baseX = side === -1 ? rm.lx : rm.rxp;
@@ -2572,6 +2776,7 @@ export function createCurbedRoads(
           rm.deckY <= -0.1
         ) {
           prevRingStart = -1;
+          prevEarthStart = -1;
           continue;
         }
         const outX = rm.dirX * side;
@@ -2587,11 +2792,11 @@ export function createCurbedRoads(
         // 4-point beveled profile: inner-base, inner-top, outer-top, outer-base
         curbPositions.push(
           ix, rm.deckY - 0.04, iz,
-          ix + outX * 0.03, topY, iz + outZ * 0.03,
-          ox - outX * 0.03, topY, oz - outZ * 0.03,
+          ix + outX * 0.035, topY, iz + outZ * 0.035,
+          ox - outX * 0.04, topY, oz - outZ * 0.04,
           ox, botY, oz,
         );
-        curbUvs.push(0, rm.v, 0.25, rm.v, 0.75, rm.v, 1, rm.v);
+        curbUvs.push(0, rm.v, 0.28, rm.v, 0.72, rm.v, 1, rm.v);
         curbVertCount += 4;
 
         if (prevRingStart >= 0) {
@@ -2608,6 +2813,29 @@ export function createCurbedRoads(
           }
         }
         prevRingStart = ringStart;
+
+        const earthStart = earthVertCount;
+        const sxOut = ox + outX * 0.36;
+        const szOut = oz + outZ * 0.36;
+        earthPositions.push(
+          ox - outX * 0.03, rm.deckY - 0.08, oz - outZ * 0.03,
+          sxOut, rm.deckY - 0.34, szOut,
+        );
+        earthUvs.push(0, rm.v * 0.4, 1, rm.v * 0.4);
+        earthVertCount += 2;
+
+        if (prevEarthStart >= 0) {
+          const ea = prevEarthStart;
+          const eb = prevEarthStart + 1;
+          const ec = earthStart;
+          const ed = earthStart + 1;
+          if (side === 1) {
+            earthIndices.push(ea, eb, ec, eb, ed, ec);
+          } else {
+            earthIndices.push(ea, ec, eb, eb, ec, ed);
+          }
+        }
+        prevEarthStart = earthStart;
       }
     }
   }
@@ -2624,6 +2852,17 @@ export function createCurbedRoads(
     group.add(continuousCurbMesh);
   }
 
+  if (earthPositions.length > 0) {
+    const earthVergeGeo = new THREE.BufferGeometry();
+    earthVergeGeo.setAttribute('position', new THREE.Float32BufferAttribute(earthPositions, 3));
+    earthVergeGeo.setAttribute('uv', new THREE.Float32BufferAttribute(earthUvs, 2));
+    earthVergeGeo.setIndex(earthIndices);
+    earthVergeGeo.computeVertexNormals();
+    const earthVergeMesh = new THREE.Mesh(earthVergeGeo, earthVergeMat);
+    earthVergeMesh.receiveShadow = true;
+    group.add(earthVergeMesh);
+  }
+
   mergeStaticMeshesByMaterial(group, { preserveCustomShaderMaterials: true });
 
   const lanternGroup = new THREE.Group();
@@ -2638,12 +2877,35 @@ export function createCurbedRoads(
       roughnessMap: textures.cobbleRough,
       aoMap: textures.cobbleAo,
       aoMapIntensity: 0.86,
-      color: 0x94938c,
+      color: 0xa29c91,
       roughness: 1.0,
     }),
   );
+  const mileRoofMat = getCachedMaterial(textures, 'milepost-clay-roof', () =>
+    new THREE.MeshStandardMaterial({
+      map: textures.roofTileMap,
+      normalMap: textures.roofTileNormal,
+      color: 0x9b543a,
+      roughness: 0.78,
+    }),
+  );
+  const mileTimberMat = getCachedMaterial(textures, 'milepost-timber', () =>
+    new THREE.MeshStandardMaterial({
+      map: textures.woodMap,
+      normalMap: textures.woodNormal,
+      color: 0x705136,
+      roughness: 0.82,
+    }),
+  );
+  const mileBrassMat = getCachedMaterial(textures, 'milepost-brass', () =>
+    new THREE.MeshStandardMaterial({
+      color: 0xd9a84e,
+      roughness: 0.28,
+      metalness: 0.88,
+    }),
+  );
 
-  // Carved Stone Directional Mileposts along Southern Perimeter Boulevard & Pashupati West Avenue
+  // Handcrafted Newari Stone & Carved Timber Directional Steles along Southern Perimeter Boulevard & Pashupati West Avenue
   const milepostSpecs: Array<{ x: number; z: number; rotY: number; lines: string[] }> = [
     {
       x: -96.5,
@@ -2690,15 +2952,36 @@ export function createCurbedRoads(
     mpGroup.userData.snapCategory = 'milepost';
     mpGroup.userData.lockXZ = true;
 
-    const base = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.36, 0.65), lanternStoneMat);
-    base.position.y = 0.18;
-    const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.62, 1.45, 0.32), curbMat);
-    pillar.position.y = 1.05;
+    const footing = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.34, 0.78), lanternStoneMat);
+    footing.position.y = -0.04;
+    footing.receiveShadow = true;
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.24, 0.62), curbMat);
+    plinth.position.y = 0.23;
+    plinth.castShadow = true;
+    plinth.receiveShadow = true;
+    const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.68, 1.46, 0.34), curbMat);
+    pillar.position.y = 1.08;
     pillar.castShadow = true;
-    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.46, 0.42, 4), lanternStoneMat);
-    cap.rotation.y = Math.PI * 0.25;
-    cap.position.y = 1.98;
-    mpGroup.add(base, pillar, cap);
+    pillar.receiveShadow = true;
+    const collar = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.10, 0.48), mileTimberMat);
+    collar.position.y = 1.82;
+    collar.castShadow = true;
+    // Bracketed timber corbels supporting traditional sloped Newari roof canopy
+    for (const bx of [-0.28, 0.28]) {
+      const corbel = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.14, 0.56), mileTimberMat);
+      corbel.position.set(bx, 1.91, 0);
+      mpGroup.add(corbel);
+    }
+    const roofCap = new THREE.Mesh(new THREE.ConeGeometry(0.66, 0.36, 4), mileRoofMat);
+    roofCap.rotation.y = Math.PI * 0.25;
+    roofCap.scale.set(1.18, 1.0, 0.82);
+    roofCap.position.y = 2.13;
+    roofCap.castShadow = true;
+    const finialBase = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.08, 10), mileBrassMat);
+    finialBase.position.y = 2.33;
+    const finial = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.14, 10), mileBrassMat);
+    finial.position.y = 2.43;
+    mpGroup.add(footing, plinth, pillar, collar, roofCap, finialBase, finial);
 
     if (typeof document !== 'undefined') {
       const mc = document.createElement('canvas');
@@ -2706,24 +2989,24 @@ export function createCurbedRoads(
       mc.height = 192;
       const mctx = mc.getContext('2d');
       if (mctx) {
-        mctx.fillStyle = '#2c2824';
+        mctx.fillStyle = '#25211d';
         mctx.fillRect(0, 0, 256, 192);
         mctx.strokeStyle = '#d4a244';
         mctx.lineWidth = 6;
         mctx.strokeRect(8, 8, 240, 176);
-        mctx.fillStyle = '#f5dfb0';
+        mctx.fillStyle = '#f7e4b8';
         mctx.font = 'bold 22px Georgia, serif';
         mctx.textAlign = 'center';
         mp.lines.forEach((ln, idx) => mctx.fillText(ln, 128, 56 + idx * 44));
       }
       const mTex = new THREE.CanvasTexture(mc);
       mTex.colorSpace = THREE.SRGBColorSpace;
-      const plaqueMat = new THREE.MeshStandardMaterial({ map: mTex, roughness: 0.65 });
-      const frontP = new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.72), plaqueMat);
-      frontP.position.set(0, 1.18, 0.17);
-      const backP = new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.72), plaqueMat);
+      const plaqueMat = new THREE.MeshStandardMaterial({ map: mTex, roughness: 0.6 });
+      const frontP = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.74), plaqueMat);
+      frontP.position.set(0, 1.16, 0.175);
+      const backP = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.74), plaqueMat);
       backP.rotation.y = Math.PI;
-      backP.position.set(0, 1.18, -0.17);
+      backP.position.set(0, 1.16, -0.175);
       mpGroup.add(frontP, backP);
     }
     group.add(mpGroup);
@@ -4203,6 +4486,243 @@ export function createInstancedFoliage(
       m.computeBoundingSphere();
       group.add(m);
     });
+  }
+
+  // Lush Botanical Understory Ferns & Flowering Roadside/Woodland Shrubs (non-collidable, placed strictly BEFORE rocks)
+  {
+    const understoryRoadSamples = sampleRoadPoints();
+    const understoryRoadGrid = buildRoadSampleGrid(understoryRoadSamples, 10);
+    const isUnderstoryExcluded = (ux: number, uz: number, roadClear: number): boolean => {
+      if (Math.hypot(ux - SPAWN_POSITION.x, uz - SPAWN_POSITION.z) < 8.6) return true;
+      const riverCenterX = getRiverCenterX(uz);
+      if (uz >= RIVER_EXTENT.minZ - 4 && uz <= RIVER_EXTENT.maxZ + 4 && Math.abs(ux - riverCenterX) < 8.2) {
+        return true;
+      }
+      const meltCheck = evaluateGlacialMeltwaterField(ux, uz);
+      if (meltCheck && meltCheck.distFromWaterEdge < 2.2) return true;
+      if (
+        uz <= GLACIAL_SHARD_SOURCE_BOUNDS.maxZ + 4 &&
+        ux >= GLACIAL_SHARD_SOURCE_BOUNDS.minX - 6 &&
+        ux <= GLACIAL_SHARD_SOURCE_BOUNDS.maxX + 6
+      ) {
+        return true;
+      }
+      if (ux > -152 && ux < -50 && uz > 54.5 && uz < 153) return true;
+      if (
+        ux >= LUMBINI_FENCE_BOUNDS.minX - 2.6 &&
+        ux <= LUMBINI_FENCE_BOUNDS.maxX + 2.6 &&
+        uz >= LUMBINI_FENCE_BOUNDS.minZ - 2.6 &&
+        uz <= LUMBINI_FENCE_BOUNDS.maxZ + 2.6
+      ) {
+        return true;
+      }
+      if (ux >= -102.5 && ux <= PASHUPATI_COMPLEX.eastBankMaxX + 1.5 && uz >= 230 && uz <= 370) return true;
+      if (isInBoudhaPrecinct(ux, uz, 4.5) || isInPumdikotPrecinct(ux, uz, 4.5)) return true;
+      for (const lm of LANDMARKS) {
+        if (Math.hypot(ux - lm.position.x, uz - lm.position.z) < 12.2) return true;
+      }
+      for (const art of OUTER_TEMPLE_ARTIFACT_SPOTS) {
+        if (Math.hypot(ux - art.x, uz - art.z) < 2.1) return true;
+      }
+      if (minDistanceToRoadsFast(ux, uz, understoryRoadGrid) < roadClear) return true;
+      return false;
+    };
+
+    // 1) Sculpted 6-frond arching woodland fern rosette geometry
+    const fernCardGeo = new THREE.PlaneGeometry(0.62, 0.72, 2, 4);
+    const fcPos = fernCardGeo.attributes.position;
+    const fcOcc = new Float32Array(fcPos.count);
+    const fcTw = new Float32Array(fcPos.count);
+    for (let vi = 0; vi < fcPos.count; vi++) {
+      const fx = fcPos.getX(vi);
+      const fy = fcPos.getY(vi) + 0.36;
+      const t = THREE.MathUtils.clamp(fy / 0.72, 0, 1);
+      const archY = Math.sin(t * Math.PI * 0.74) * 0.44 - t * t * 0.14 - 0.04;
+      const outZ = t * 0.42;
+      fcPos.setXYZ(vi, fx, archY - Math.abs(fx) * 0.08, outZ);
+      fcOcc[vi] = 0.58 + t * 0.46;
+      fcTw[vi] = Math.pow(t, 1.15);
+    }
+    fernCardGeo.setAttribute('aCrownOcc', new THREE.BufferAttribute(fcOcc, 1));
+    fernCardGeo.setAttribute('aTwigWeight', new THREE.BufferAttribute(fcTw, 1));
+    fernCardGeo.computeVertexNormals();
+
+    const fernParts: THREE.BufferGeometry[] = [];
+    for (let f = 0; f < 6; f++) {
+      const fg = fernCardGeo.clone();
+      fg.rotateX(f % 2 === 0 ? 0.12 : -0.14);
+      fg.rotateY((f / 6) * Math.PI * 2 + (f % 2) * 0.18);
+      fernParts.push(fg);
+    }
+    const fernRosetteGeo = mergeStaticGeometries(fernParts);
+    const fernMat = makeFoliageMat(textures.fernFrondMap ?? textures.broadleafFoliageMap, 0.76);
+
+    const fernPlacements: Array<{ x: number; z: number; s: number; r: number; c: number }> = [];
+    // Tuck ferns naturally around tree bases & riverbanks + scenic road verges
+    for (let i = 0; i < treeSpots.length && fernPlacements.length < 1100; i++) {
+      const tr = treeSpots[i];
+      for (let k = 0; k < 2; k++) {
+        const ang = i * 2.17 + k * 2.4;
+        const dist = 0.68 + ((i + k) % 3) * 0.42;
+        const fx = tr.x + Math.cos(ang) * dist;
+        const fz = tr.z + Math.sin(ang) * dist;
+        if (!isUnderstoryExcluded(fx, fz, 2.95)) {
+          fernPlacements.push({
+            x: fx,
+            z: fz,
+            s: 0.72 + ((i * 13 + k * 7) % 44) / 100,
+            r: (i + k * 1.9) % (Math.PI * 2),
+            c: (i + k) % 3,
+          });
+        }
+      }
+    }
+    for (let i = 0; i < understoryRoadSamples.length && fernPlacements.length < 1750; i += 6) {
+      const rs = understoryRoadSamples[i];
+      const side = i % 2 === 0 ? 1 : -1;
+      const fx = rs.x + Math.cos(i * 0.7) * 3.25 * side;
+      const fz = rs.z + Math.sin(i * 0.9) * 3.25 * side;
+      if (!isUnderstoryExcluded(fx, fz, 2.95)) {
+        fernPlacements.push({
+          x: fx,
+          z: fz,
+          s: 0.65 + ((i * 17) % 38) / 100,
+          r: (i * 1.3) % (Math.PI * 2),
+          c: i % 3,
+        });
+      }
+    }
+
+    if (fernPlacements.length > 0) {
+      const fernMesh = new THREE.InstancedMesh(fernRosetteGeo, fernMat, fernPlacements.length);
+      fernMesh.userData.nonCollidable = true;
+      fernMesh.castShadow = false;
+      fernMesh.receiveShadow = true;
+      const fernCols = [0x6e9846, 0x5d883c, 0x7ea54f];
+      fernPlacements.forEach((fp, idx) => {
+        const fy = sampleTerrainMeshHeight(terrainMesh, fp.x, fp.z) - 0.04;
+        _vec3.set(fp.x, fy, fp.z);
+        _quat.setFromEuler(_euler.set(0.05 * Math.sin(idx), fp.r, 0.05 * Math.cos(idx)));
+        _scale.setScalar(fp.s);
+        _mat4.compose(_vec3, _quat, _scale);
+        fernMesh.setMatrixAt(idx, _mat4);
+        _color.setHex(fernCols[fp.c % fernCols.length]);
+        fernMesh.setColorAt(idx, _color);
+      });
+      fernMesh.instanceMatrix.needsUpdate = true;
+      if (fernMesh.instanceColor) fernMesh.instanceColor.needsUpdate = true;
+      fernMesh.computeBoundingSphere();
+      group.add(fernMesh);
+    }
+
+    // 2) Sculpted Multi-Card Flowering Roadside & Woodland Shrub Bushes
+    const shrubCard = new THREE.PlaneGeometry(0.95, 0.85, 2, 2);
+    const scPos = shrubCard.attributes.position;
+    const scOcc = new Float32Array(scPos.count);
+    const scTw = new Float32Array(scPos.count);
+    for (let vi = 0; vi < scPos.count; vi++) {
+      const sx = scPos.getX(vi);
+      const sy = scPos.getY(vi) + 0.36;
+      const t = THREE.MathUtils.clamp(sy / 0.85, 0, 1);
+      scPos.setXYZ(vi, sx, sy, Math.sin(t * Math.PI) * 0.12 - Math.abs(sx) * 0.10);
+      scOcc[vi] = 0.56 + t * 0.48;
+      scTw[vi] = Math.pow(t, 1.2);
+    }
+    shrubCard.setAttribute('aCrownOcc', new THREE.BufferAttribute(scOcc, 1));
+    shrubCard.setAttribute('aTwigWeight', new THREE.BufferAttribute(scTw, 1));
+    shrubCard.computeVertexNormals();
+
+    const shrubParts: THREE.BufferGeometry[] = [];
+    for (let c = 0; c < 4; c++) {
+      const cg = shrubCard.clone();
+      cg.rotateX((c % 2 === 0 ? -0.18 : 0.16));
+      cg.rotateY((c / 4) * Math.PI);
+      cg.translate(Math.cos(c * 1.6) * 0.12, 0, Math.sin(c * 1.6) * 0.12);
+      shrubParts.push(cg);
+    }
+    const shrubTop = shrubCard.clone();
+    shrubTop.rotateX(-Math.PI * 0.42);
+    shrubTop.translate(0, 0.42, 0);
+    shrubParts.push(shrubTop);
+    const shrubBushGeo = mergeStaticGeometries(shrubParts);
+    const greenShrubMat = makeFoliageMat(textures.broadleafFoliageMap, 0.78);
+    const bloomShrubMat = makeFoliageMat(textures.gulmoharBloomMap ?? textures.sakuraBlossomMap, 0.72);
+
+    const greenShrubSpots: Array<{ x: number; z: number; s: number; r: number }> = [];
+    const bloomShrubSpots: Array<{ x: number; z: number; s: number; r: number }> = [];
+    for (let i = 0; i < understoryRoadSamples.length && greenShrubSpots.length + bloomShrubSpots.length < 780; i += 9) {
+      const rs = understoryRoadSamples[i];
+      const next = understoryRoadSamples[Math.min(understoryRoadSamples.length - 1, i + 1)];
+      const tx = next.x - rs.x;
+      const tz = next.z - rs.z;
+      const tLen = Math.hypot(tx, tz) || 1;
+      const nx = -tz / tLen;
+      const nz = tx / tLen;
+      const side = i % 2 === 0 ? 1 : -1;
+      const lat = (3.35 + ((i * 19) % 24) * 0.08) * side;
+      const sx = rs.x + nx * lat;
+      const sz = rs.z + nz * lat;
+      if (isUnderstoryExcluded(sx, sz, 3.2)) continue;
+      const spot = { x: sx, z: sz, s: 0.72 + ((i * 23) % 45) / 100, r: (i * 1.7) % (Math.PI * 2) };
+      if (i % 4 === 0 && bloomShrubSpots.length < 220) {
+        bloomShrubSpots.push(spot);
+      } else {
+        greenShrubSpots.push(spot);
+      }
+    }
+    // Also add woodland shrub clusters near boulder spots
+    for (let i = 0; i < treeSpots.length && greenShrubSpots.length < 720; i += 3) {
+      const tr = treeSpots[i];
+      const sx = tr.x + Math.cos(i * 1.3) * 1.5;
+      const sz = tr.z + Math.sin(i * 1.3) * 1.5;
+      if (!isUnderstoryExcluded(sx, sz, 3.2)) {
+        greenShrubSpots.push({ x: sx, z: sz, s: 0.78 + ((i * 11) % 45) / 100, r: (i * 0.9) % (Math.PI * 2) });
+      }
+    }
+
+    if (greenShrubSpots.length > 0) {
+      const greenShrubMesh = new THREE.InstancedMesh(shrubBushGeo, greenShrubMat, greenShrubSpots.length);
+      greenShrubMesh.userData.nonCollidable = true;
+      greenShrubMesh.castShadow = true;
+      greenShrubMesh.receiveShadow = true;
+      const sCols = [0x6f944b, 0x5c803d, 0x7da054];
+      greenShrubSpots.forEach((sp, idx) => {
+        const sy = sampleTerrainMeshHeight(terrainMesh, sp.x, sp.z) - 0.06;
+        _vec3.set(sp.x, sy, sp.z);
+        _quat.setFromEuler(_euler.set(0.04 * Math.sin(idx), sp.r, 0.04 * Math.cos(idx)));
+        _scale.set(sp.s * 1.15, sp.s * 0.92, sp.s * 1.15);
+        _mat4.compose(_vec3, _quat, _scale);
+        greenShrubMesh.setMatrixAt(idx, _mat4);
+        _color.setHex(sCols[idx % sCols.length]);
+        greenShrubMesh.setColorAt(idx, _color);
+      });
+      greenShrubMesh.instanceMatrix.needsUpdate = true;
+      if (greenShrubMesh.instanceColor) greenShrubMesh.instanceColor.needsUpdate = true;
+      greenShrubMesh.computeBoundingSphere();
+      group.add(greenShrubMesh);
+    }
+
+    if (bloomShrubSpots.length > 0) {
+      const bloomShrubMesh = new THREE.InstancedMesh(shrubBushGeo, bloomShrubMat, bloomShrubSpots.length);
+      bloomShrubMesh.userData.nonCollidable = true;
+      bloomShrubMesh.castShadow = true;
+      bloomShrubMesh.receiveShadow = true;
+      const bCols = [0xf2b5c4, 0xf08c78, 0xe8d9ef, 0xf6c278];
+      bloomShrubSpots.forEach((sp, idx) => {
+        const sy = sampleTerrainMeshHeight(terrainMesh, sp.x, sp.z) - 0.06;
+        _vec3.set(sp.x, sy, sp.z);
+        _quat.setFromEuler(_euler.set(0.04 * Math.cos(idx), sp.r, 0.04 * Math.sin(idx)));
+        _scale.set(sp.s * 1.05, sp.s * 0.88, sp.s * 1.05);
+        _mat4.compose(_vec3, _quat, _scale);
+        bloomShrubMesh.setMatrixAt(idx, _mat4);
+        _color.setHex(bCols[idx % bCols.length]);
+        bloomShrubMesh.setColorAt(idx, _color);
+      });
+      bloomShrubMesh.instanceMatrix.needsUpdate = true;
+      if (bloomShrubMesh.instanceColor) bloomShrubMesh.instanceColor.needsUpdate = true;
+      bloomShrubMesh.computeBoundingSphere();
+      group.add(bloomShrubMesh);
+    }
   }
 
   // Real Subdivided Displaced Granite Field Boulders across the 200m valley (MUST remain last InstancedMesh in foliage.group!)

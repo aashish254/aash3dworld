@@ -63,6 +63,13 @@ export interface StupaPbrMaterials {
   thangkaScrollBrocadeMat: THREE.MeshStandardMaterial;
   rolledParchmentSpiralMat: THREE.MeshStandardMaterial;
   darkVelvetLinerMat: THREE.MeshStandardMaterial;
+  repousseSpireGoldMat: THREE.MeshStandardMaterial;
+  harmikaGoldMat: THREE.MeshStandardMaterial;
+  valanceBrocadeMat: THREE.MeshPhysicalMaterial;
+  mandalaTerraceFloorMat: THREE.MeshStandardMaterial;
+  harmikaCrimsonValanceMat: THREE.MeshPhysicalMaterial;
+  koraCurtainClothMat: THREE.MeshPhysicalMaterial;
+  courtyardFoliageMat: THREE.MeshStandardMaterial;
 }
 
 function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
@@ -189,127 +196,144 @@ function buildTex(
  * - Tibetan Monastery Vermilion/Teak Wood, Thangkas, 12-Zodiac Dharmadhatu Mandala & Heritage Plaques
  */
 export function getStupaPbrMaterials(textures: ProceduralTextureSet): StupaPbrMaterials {
-  // 1. Lime Stucco Surface (Normal + Roughness) + Saffron Chhyon Dome Albedo
+  // 1. Fine Hand-Troweled Lime Stucco Surface (Normal + Roughness) + Authentic Chhyon Dome Albedo
   const limeStuccoHeight = (() => {
     const s = 512;
     const [c, ctx] = makeCanvas(s, s);
     ctx.fillStyle = '#c8c8c8';
     ctx.fillRect(0, 0, s, s);
-    for (let i = 0; i < 3200; i++) {
+    // Fine trowel brush strokes & mineral plaster grit (no giant blotchy circles)
+    for (let i = 0; i < 6500; i++) {
       const px = hash2d(i, 1, 13) * s;
       const py = hash2d(i, 2, 29) * s;
-      const r = 4 + hash2d(i, 3, 41) * 18;
-      const v = Math.round(168 + hash2d(i, 4, 53) * 58);
-      ctx.fillStyle = `rgba(${v},${v},${v},0.16)`;
+      const rx = 2.0 + hash2d(i, 3, 41) * 7.5;
+      const ry = 1.0 + hash2d(i, 5, 47) * 2.8;
+      const v = Math.round(182 + hash2d(i, 4, 53) * 44);
+      ctx.fillStyle = `rgba(${v},${v},${v},0.13)`;
       ctx.beginPath();
-      ctx.arc(px, py, r, 0, Math.PI * 2);
+      ctx.ellipse(px, py, rx, ry, (hash2d(i, 7, 59) - 0.5) * 0.45, 0, Math.PI * 2);
       ctx.fill();
     }
     return c;
   })();
 
-  const limeStuccoNormal = getCachedTexture('stupa-lime-stucco-normal', () =>
-    buildTex(heightCanvasToNormal(limeStuccoHeight, 1.85), false, 4, 3),
+  const limeStuccoNormal = getCachedTexture('stupa-lime-stucco-normal-v2', () =>
+    buildTex(heightCanvasToNormal(limeStuccoHeight, 1.25), false, 8, 6),
   );
-  const limeStuccoRough = getCachedTexture('stupa-lime-stucco-rough', () => {
+  const limeStuccoRough = getCachedTexture('stupa-lime-stucco-rough-v2', () => {
     const s = 256;
     const [c, ctx] = makeCanvas(s, s);
-    ctx.fillStyle = '#dedede';
+    ctx.fillStyle = '#e2e2e2';
     ctx.fillRect(0, 0, s, s);
-    for (let i = 0; i < 900; i++) {
-      const v = Math.round(202 + hash2d(i, 6, 71) * 44);
+    for (let i = 0; i < 1600; i++) {
+      const v = Math.round(212 + hash2d(i, 6, 71) * 34);
       ctx.fillStyle = `rgb(${v},${v},${v})`;
-      ctx.fillRect(hash2d(i, 1, 79) * s, hash2d(i, 2, 83) * s, 5, 5);
+      ctx.fillRect(hash2d(i, 1, 79) * s, hash2d(i, 2, 83) * s, 3, 2);
     }
-    return buildTex(c, false, 4, 3);
+    return buildTex(c, false, 8, 6);
   });
 
-  // Whitewashed Anda dome with bold radial saffron-yellow / ochre Chhyon lotus wash streaks
-  const chhyonDomeAlbedo = getCachedTexture('stupa-anda-chhyon-albedo', () => {
+  // Whitewashed Anda dome with soft turmeric-saffron Chhyon lotus washes & natural rainwater streaks matching real Boudhanath
+  const chhyonDomeAlbedo = getCachedTexture('stupa-anda-chhyon-albedo-v3', () => {
     const w = 1024;
     const h = 512;
     const [c, ctx] = makeCanvas(w, h);
     const baseGrad = ctx.createLinearGradient(0, 0, 0, h);
-    baseGrad.addColorStop(0.0, '#efe9da');
-    baseGrad.addColorStop(0.35, '#f6f3eb');
-    baseGrad.addColorStop(0.82, '#ede8dc');
-    baseGrad.addColorStop(1.0, '#d8d1c2');
+    baseGrad.addColorStop(0.0, '#f3ede0');
+    baseGrad.addColorStop(0.28, '#faf8f2');
+    baseGrad.addColorStop(0.84, '#f4f0e7');
+    baseGrad.addColorStop(1.0, '#dcd5c6');
     ctx.fillStyle = baseGrad;
     ctx.fillRect(0, 0, w, h);
 
-    // Subtle troweled limewash texture patches
-    for (let i = 0; i < 2000; i++) {
+    // Fine troweled limewash plaster grain (subtle warm/cool ivory variation)
+    for (let i = 0; i < 5800; i++) {
       const px = hash2d(i, 3, 19) * w;
       const py = hash2d(i, 7, 37) * h;
-      const rad = 6 + hash2d(i, 9, 43) * 22;
-      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.14)' : 'rgba(182,174,158,0.09)';
+      const rx = 2.2 + hash2d(i, 9, 43) * 7.5;
+      const ry = 1.2 + hash2d(i, 11, 51) * 2.8;
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.18)' : 'rgba(182,174,158,0.06)';
       ctx.beginPath();
-      ctx.arc(px, py, rad, 0, Math.PI * 2);
+      ctx.ellipse(px, py, rx, ry, 0, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Iconic Boudhanath / Swayambhunath saffron Chhyon lotus petal garlands along top 55% (v=0..0.55)
-    // Top of SphereGeometry has uv.y = 1.0 in Three.js, so in Canvas coordinates y=0 corresponds to TOP pole!
-    const petals = 18;
+    // Subtle brushed limewash courses across the hemisphere
+    for (let y = 16; y < h - 16; y += 20) {
+      ctx.fillStyle = y % 40 === 0 ? 'rgba(255,255,255,0.08)' : 'rgba(162,154,140,0.032)';
+      ctx.fillRect(0, y, w, 4);
+    }
+
+    // Soft authentic Boudhanath 24-petal Turmeric/Saffron Chhyon lotus washes poured gently from Harmika crown
+    const petals = 24;
     const bayW = w / petals;
     for (let p = 0; p < petals; p++) {
       const cx = (p + 0.5) * bayW;
       const leftX = p * bayW;
       const rightX = (p + 1) * bayW;
 
-      // Golden-ochre scalloped lotus garland band & vertical rainwater trickle streaks
-      const petalGrad = ctx.createLinearGradient(cx, 0, cx, h * 0.52);
-      petalGrad.addColorStop(0.0, 'rgba(202, 134, 24, 0.88)');
-      petalGrad.addColorStop(0.28, 'rgba(216, 148, 34, 0.72)');
-      petalGrad.addColorStop(0.68, 'rgba(198, 128, 30, 0.24)');
-      petalGrad.addColorStop(1.0, 'rgba(198, 128, 30, 0.0)');
+      const petalGrad = ctx.createLinearGradient(cx, 0, cx, h * 0.42);
+      petalGrad.addColorStop(0.0, 'rgba(184, 126, 22, 0.88)');
+      petalGrad.addColorStop(0.28, 'rgba(216, 158, 44, 0.72)');
+      petalGrad.addColorStop(0.68, 'rgba(210, 152, 46, 0.28)');
+      petalGrad.addColorStop(1.0, 'rgba(208, 150, 48, 0.0)');
       ctx.fillStyle = petalGrad;
       ctx.beginPath();
       ctx.moveTo(leftX, 0);
       ctx.lineTo(rightX, 0);
-      ctx.lineTo(rightX, h * 0.14);
-      ctx.quadraticCurveTo(cx, h * 0.50, leftX, h * 0.14);
+      ctx.lineTo(rightX, h * 0.12);
+      ctx.quadraticCurveTo(cx, h * 0.40, leftX, h * 0.12);
       ctx.closePath();
       ctx.fill();
 
-      // Arch stroke accentuating double lotus wash line like real Chhyon pouring
-      ctx.strokeStyle = 'rgba(214, 142, 26, 0.52)';
-      ctx.lineWidth = 6;
+      // Organic hand-poured Chhyon scalloped wash rim
+      ctx.strokeStyle = 'rgba(196, 134, 24, 0.52)';
+      ctx.lineWidth = 4.0;
       ctx.beginPath();
-      ctx.moveTo(leftX, h * 0.10);
-      ctx.quadraticCurveTo(cx, h * 0.44, rightX, h * 0.10);
+      ctx.moveTo(leftX, h * 0.09);
+      ctx.quadraticCurveTo(cx, h * 0.35, rightX, h * 0.09);
       ctx.stroke();
 
-      // Rainwater ochre runoff streaks down mid-dome
-      for (let s = 0; s < 3; s++) {
-        const sx = leftX + (0.2 + s * 0.3) * bayW;
-        const streakLen = h * (0.48 + hash2d(p, s, 91) * 0.26);
-        const sg = ctx.createLinearGradient(sx, h * 0.16, sx, streakLen);
-        sg.addColorStop(0, 'rgba(194, 124, 28, 0.28)');
-        sg.addColorStop(1, 'rgba(194, 124, 28, 0.0)');
+      ctx.strokeStyle = 'rgba(220, 166, 52, 0.34)';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(leftX, h * 0.14);
+      ctx.quadraticCurveTo(cx, h * 0.42, rightX, h * 0.14);
+      ctx.stroke();
+
+      // Delicate monsoon ochre/dust rivulets running cleanly down from petals onto mid-dome
+      for (let s = 0; s < 5; s++) {
+        const sx = leftX + (0.10 + s * 0.20) * bayW;
+        const streakStart = h * (0.14 + hash2d(p, s, 61) * 0.14);
+        const streakLen = h * (0.42 + hash2d(p, s, 91) * 0.36);
+        const sg = ctx.createLinearGradient(sx, streakStart, sx, streakLen);
+        sg.addColorStop(0, 'rgba(176, 128, 48, 0.26)');
+        sg.addColorStop(0.5, 'rgba(148, 118, 72, 0.12)');
+        sg.addColorStop(1, 'rgba(148, 118, 72, 0.0)');
         ctx.fillStyle = sg;
-        ctx.fillRect(sx - 2.5, h * 0.16, 5, streakLen - h * 0.16);
+        ctx.fillRect(sx - 1.5, streakStart, 3, streakLen - streakStart);
       }
     }
 
-    // Crown saffron cap right under Harmika
-    const crownGrad = ctx.createLinearGradient(0, 0, 0, h * 0.16);
-    crownGrad.addColorStop(0, 'rgba(204, 134, 22, 0.92)');
-    crownGrad.addColorStop(1, 'rgba(204, 134, 22, 0.0)');
-    ctx.fillStyle = crownGrad;
-    ctx.fillRect(0, 0, w, h * 0.16);
+    // Subtle olive/soot monsoon patina near crown & dome skirt (seen in real Boudhanath photos)
+    const crownPatina = ctx.createLinearGradient(0, 0, 0, h * 0.18);
+    crownPatina.addColorStop(0, 'rgba(168, 114, 18, 0.85)');
+    crownPatina.addColorStop(0.55, 'rgba(178, 132, 42, 0.38)');
+    crownPatina.addColorStop(1, 'rgba(178, 132, 42, 0.0)');
+    ctx.fillStyle = crownPatina;
+    ctx.fillRect(0, 0, w, h * 0.18);
 
-    // Subtle weathered grey base border near dome skirt
-    const skirtGrad = ctx.createLinearGradient(0, h * 0.85, 0, h);
-    skirtGrad.addColorStop(0, 'rgba(86, 82, 74, 0.0)');
-    skirtGrad.addColorStop(1, 'rgba(72, 68, 60, 0.26)');
+    const skirtGrad = ctx.createLinearGradient(0, h * 0.78, 0, h);
+    skirtGrad.addColorStop(0, 'rgba(104, 102, 86, 0.0)');
+    skirtGrad.addColorStop(0.6, 'rgba(104, 98, 78, 0.14)');
+    skirtGrad.addColorStop(1, 'rgba(82, 78, 68, 0.32)');
     ctx.fillStyle = skirtGrad;
-    ctx.fillRect(0, h * 0.85, w, h * 0.15);
+    ctx.fillRect(0, h * 0.78, w, h * 0.22);
 
     return buildTex(c, true, 1, 1);
   });
 
-  // 2. Repoussé Gilded Copper (metalness: 0.92, roughness: 0.20)
+  // 2. Repoussé Gilded Copper (metalness: 0.90, roughness: 0.22) + Dedicated Bhumi Spire Repoussé
   const copperAlbedo = getCachedTexture('stupa-gold-copper-albedo', () => {
     const s = 512;
     const [c, ctx] = makeCanvas(s, s);
@@ -383,103 +407,234 @@ export function getStupaPbrMaterials(textures: ProceduralTextureSet): StupaPbrMa
     return buildTex(c, false, 2, 2);
   });
 
-  // 3. Hand-Painted Buddha Wisdom Eyes Texture (1024x1024 High-DPI)
-  const harmikaEyesTex = getCachedTexture('stupa-harmika-wisdom-eyes-1024', () => {
-    const s = 1024;
+  // High-craft Repoussé Gilded Copper for 13-Step Bhumis & Chhatra Canopy (embossed plates, rivets & lotus friezes)
+  const repousseSpireAlbedo = getCachedTexture('stupa-repousse-spire-albedo-v2', () => {
+    const s = 512;
     const [c, ctx] = makeCanvas(s, s);
-
-    // Gilded copper plate backdrop
-    const bg = ctx.createLinearGradient(0, 0, s, s);
-    bg.addColorStop(0, '#dca832');
-    bg.addColorStop(0.5, '#f6d265');
-    bg.addColorStop(1, '#c9901d');
-    ctx.fillStyle = bg;
+    const g = ctx.createLinearGradient(0, 0, s, s);
+    g.addColorStop(0, '#efc146');
+    g.addColorStop(0.45, '#fbe078');
+    g.addColorStop(1, '#d39720');
+    ctx.fillStyle = g;
     ctx.fillRect(0, 0, s, s);
 
-    // Subtle hammered gold border frame
-    ctx.strokeStyle = '#7c4c0a';
-    ctx.lineWidth = 24;
-    ctx.strokeRect(20, 20, s - 40, s - 40);
-    ctx.strokeStyle = '#fde68a';
-    ctx.lineWidth = 6;
-    ctx.strokeRect(38, 38, s - 76, s - 76);
-
-    // Upper red/gold frieze stripe under valance
-    ctx.fillStyle = '#7f1d1d';
-    ctx.fillRect(42, 42, s - 84, 72);
-    ctx.fillStyle = '#fbbf24';
-    for (let x = 86; x < s - 60; x += 72) {
+    // Subtle hammered gold peens
+    for (let i = 0; i < 2200; i++) {
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 248, 200, 0.16)' : 'rgba(116, 70, 8, 0.13)';
       ctx.beginPath();
-      ctx.arc(x, 78, 12, 0, Math.PI * 2);
+      ctx.arc(hash2d(i, 2, 101) * s, hash2d(i, 8, 107) * s, 2.2, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Centered Urna (Third Eye of Wisdom) - Golden frame + crimson jewel center
+    // Embossed vertical copper sheet joints + rivet lines + Tibetan lotus petal band
+    const panels = 8;
+    const pw = s / panels;
+    for (let p = 0; p < panels; p++) {
+      const px = p * pw;
+      ctx.fillStyle = 'rgba(92, 52, 6, 0.45)';
+      ctx.fillRect(px, 0, 3, s);
+      ctx.fillStyle = 'rgba(255, 244, 180, 0.55)';
+      ctx.fillRect(px + 3, 0, 2, s);
+      // Rivets along seam
+      for (let ry = 16; ry < s; ry += 32) {
+        ctx.fillStyle = '#8b510b';
+        ctx.beginPath();
+        ctx.arc(px + 9, ry, 2.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fef3c7';
+        ctx.beginPath();
+        ctx.arc(px + 8.3, ry - 0.6, 1.1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Chased lotus rosette medallion in each plate bay
+      for (let ry = 64; ry < s; ry += 128) {
+        const cx = px + pw * 0.5;
+        ctx.strokeStyle = 'rgba(124, 72, 10, 0.42)';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(cx, ry, 15, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(255, 242, 180, 0.5)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(cx, ry, 10, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+    // Horizontal lower embossed lotus frieze & beaded trim
+    ctx.fillStyle = 'rgba(105, 58, 8, 0.32)';
+    ctx.fillRect(0, s - 38, s, 38);
+    for (let x = 16; x < s; x += 32) {
+      ctx.strokeStyle = 'rgba(255, 236, 160, 0.55)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(x, s - 12, 13, Math.PI, Math.PI * 2);
+      ctx.stroke();
+    }
+    return buildTex(c, true, 2, 1);
+  });
+
+  const repousseSpireHeight = (() => {
+    const s = 512;
+    const [c, ctx] = makeCanvas(s, s);
+    ctx.fillStyle = '#808080';
+    ctx.fillRect(0, 0, s, s);
+    const panels = 8;
+    const pw = s / panels;
+    for (let p = 0; p < panels; p++) {
+      const px = p * pw;
+      ctx.fillStyle = '#484848';
+      ctx.fillRect(px, 0, 3, s);
+      ctx.fillStyle = '#dadada';
+      ctx.fillRect(px + 3, 0, 3, s);
+      for (let ry = 16; ry < s; ry += 32) {
+        ctx.fillStyle = '#f2f2f2';
+        ctx.beginPath();
+        ctx.arc(px + 9, ry, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      for (let ry = 64; ry < s; ry += 128) {
+        ctx.strokeStyle = '#cfcfcf';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(px + pw * 0.5, ry, 15, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+    for (let x = 16; x < s; x += 32) {
+      ctx.strokeStyle = '#dbdbdb';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(x, s - 12, 13, Math.PI, Math.PI * 2);
+      ctx.stroke();
+    }
+    return c;
+  })();
+
+  const repousseSpireNormal = getCachedTexture('stupa-repousse-spire-normal-v2', () =>
+    buildTex(heightCanvasToNormal(repousseSpireHeight, 2.3), false, 2, 1),
+  );
+  const repousseSpireRough = getCachedTexture('stupa-repousse-spire-rough-v2', () => {
+    const s = 256;
+    const [c, ctx] = makeCanvas(s, s);
+    ctx.fillStyle = '#3c3c3c'; // ~0.235 roughness so gold gleams gently even from indirect bounce
+    ctx.fillRect(0, 0, s, s);
+    for (let i = 0; i < 900; i++) {
+      const v = 42 + Math.round(hash2d(i, 4, 83) * 34);
+      ctx.fillStyle = `rgb(${v},${v},${v})`;
+      ctx.fillRect(hash2d(i, 1, 89) * s, hash2d(i, 2, 97) * s, 3, 3);
+    }
+    return buildTex(c, false, 2, 1);
+  });
+
+  // 3. Hand-Painted & Embossed Buddha Wisdom Eyes Texture (1024x1024 High-DPI matching real Boudhanath Harmika)
+  const harmikaEyesTex = getCachedTexture('stupa-harmika-wisdom-eyes-1024-v3', () => {
+    const s = 1024;
+    const [c, ctx] = makeCanvas(s, s);
+
+    // Luminous gilded copper plate backdrop matching sunlit gold Harmika
+    const bg = ctx.createLinearGradient(0, 0, s, s);
+    bg.addColorStop(0, '#ebb536');
+    bg.addColorStop(0.5, '#fde47d');
+    bg.addColorStop(1, '#d89a1f');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, s, s);
+
+    // Subtle repoussé gold panel seams & hammered luster
+    for (let i = 0; i < 2400; i++) {
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,248,205,0.13)' : 'rgba(118,70,8,0.08)';
+      ctx.beginPath();
+      ctx.arc(hash2d(i, 3, 13) * s, hash2d(i, 7, 29) * s, 2.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (let x = 256; x < s; x += 256) {
+      ctx.fillStyle = 'rgba(110, 64, 6, 0.22)';
+      ctx.fillRect(x - 1, 80, 2, s - 120);
+    }
+
+    // Refined gold border trim
+    ctx.strokeStyle = '#8b510b';
+    ctx.lineWidth = 14;
+    ctx.strokeRect(12, 12, s - 24, s - 24);
+    ctx.strokeStyle = '#fef3b8';
+    ctx.lineWidth = 5;
+    ctx.strokeRect(24, 24, s - 48, s - 48);
+
+    // Centered Urna (Third Eye) - Crimson circle with delicate gold halo matching Boudhanath photos
+    ctx.strokeStyle = '#92400e';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(512, 242, 42, 0, Math.PI * 2);
+    ctx.stroke();
     ctx.fillStyle = '#b91c1c';
     ctx.beginPath();
-    ctx.ellipse(512, 276, 36, 46, 0, 0, Math.PI * 2);
+    ctx.arc(512, 242, 34, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = '#111827';
-    ctx.lineWidth = 10;
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 8;
     ctx.stroke();
     ctx.fillStyle = '#fef3c7';
     ctx.beginPath();
-    ctx.ellipse(512, 276, 14, 20, 0, 0, Math.PI * 2);
+    ctx.arc(512, 242, 12, 0, Math.PI * 2);
     ctx.fill();
 
-    // Draw symmetrical serene half-closed Buddha Wisdom Eyes
+    // Symmetrical serene half-closed Buddha Wisdom Eyes (wide almond eyes, vivid cobalt irises, crisp black rims)
     const drawEye = (cx: number, cy: number, flipX: number) => {
       ctx.save();
       ctx.translate(cx, cy);
       ctx.scale(flipX, 1);
 
-      // Sweeping dark blue-black lotus-leaf eyebrow
-      ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 28;
+      // Sweeping dark indigo-black lotus-leaf eyebrow
+      ctx.strokeStyle = '#090f1d';
+      ctx.lineWidth = 30;
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(-185, -135);
-      ctx.bezierCurveTo(-90, -215, 70, -215, 195, -120);
+      ctx.moveTo(-195, -130);
+      ctx.bezierCurveTo(-92, -212, 74, -210, 200, -116);
       ctx.stroke();
 
-      // Thin golden highlight ribbon along eyebrow ridge
-      ctx.strokeStyle = '#fde047';
-      ctx.lineWidth = 6;
+      // Subtle gold rim gleam above brow
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 5;
       ctx.beginPath();
-      ctx.moveTo(-175, -148);
-      ctx.bezierCurveTo(-85, -225, 70, -225, 185, -135);
+      ctx.moveTo(-185, -145);
+      ctx.bezierCurveTo(-88, -224, 74, -222, 190, -132);
       ctx.stroke();
 
-      // Almond sclera outline & pure white sclera fill
+      // Pure white almond sclera
       ctx.beginPath();
-      ctx.moveTo(-195, 8);
-      ctx.bezierCurveTo(-85, -88, 95, -78, 192, 14);
-      ctx.bezierCurveTo(95, 76, -85, 78, -195, 8);
+      ctx.moveTo(-202, 8);
+      ctx.bezierCurveTo(-88, -92, 98, -82, 198, 12);
+      ctx.bezierCurveTo(98, 82, -88, 84, -202, 8);
       ctx.closePath();
-      ctx.fillStyle = '#f8fafc';
+      ctx.fillStyle = '#ffffff';
       ctx.fill();
 
-      // Clip iris inside eye aperture
       ctx.save();
       ctx.clip();
 
-      // Outer sapphire ring & deep cobalt iris
-      const irisGrad = ctx.createRadialGradient(0, -4, 14, 0, -4, 62);
+      const lidShade = ctx.createLinearGradient(0, -72, 0, 18);
+      lidShade.addColorStop(0, 'rgba(15, 23, 42, 0.16)');
+      lidShade.addColorStop(1, 'rgba(15, 23, 42, 0.0)');
+      ctx.fillStyle = lidShade;
+      ctx.fillRect(-210, -92, 420, 118);
+
+      // Deep royal-cobalt Boudhanath iris
+      const irisGrad = ctx.createRadialGradient(0, -2, 14, 0, -2, 66);
       irisGrad.addColorStop(0, '#0b1e59');
-      irisGrad.addColorStop(0.55, '#1d4ed8');
-      irisGrad.addColorStop(1, '#1e3a8a');
+      irisGrad.addColorStop(0.55, '#1e40af');
+      irisGrad.addColorStop(0.88, '#1d4ed8');
+      irisGrad.addColorStop(1, '#09112b');
       ctx.fillStyle = irisGrad;
       ctx.beginPath();
-      ctx.arc(0, -4, 58, 0, Math.PI * 2);
+      ctx.arc(0, -2, 62, 0, Math.PI * 2);
       ctx.fill();
 
-      // Black pupil
-      ctx.fillStyle = '#090d16';
+      ctx.fillStyle = '#070b14';
       ctx.beginPath();
-      ctx.arc(0, -4, 28, 0, Math.PI * 2);
+      ctx.arc(0, -2, 29, 0, Math.PI * 2);
       ctx.fill();
 
-      // Subtle reflective eye catchlight
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
       ctx.arc(-14, -18, 9, 0, Math.PI * 2);
@@ -487,86 +642,232 @@ export function getStupaPbrMaterials(textures: ProceduralTextureSet): StupaPbrMa
 
       ctx.restore();
 
-      // Bold black kohl eye rims (double upper lid crease + almond outline)
-      ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 18;
+      // Bold black kohl eye outline + upper lid fold
+      ctx.strokeStyle = '#090f1d';
+      ctx.lineWidth = 20;
       ctx.beginPath();
-      ctx.moveTo(-195, 8);
-      ctx.bezierCurveTo(-85, -88, 95, -78, 192, 14);
-      ctx.bezierCurveTo(95, 76, -85, 78, -195, 8);
+      ctx.moveTo(-202, 8);
+      ctx.bezierCurveTo(-88, -92, 98, -82, 198, 12);
+      ctx.bezierCurveTo(98, 82, -88, 84, -202, 8);
       ctx.closePath();
       ctx.stroke();
 
-      // Upper meditative eyelid fold
       ctx.lineWidth = 8;
       ctx.beginPath();
-      ctx.moveTo(-175, -18);
-      ctx.bezierCurveTo(-75, -108, 88, -102, 178, -12);
+      ctx.moveTo(-182, -20);
+      ctx.bezierCurveTo(-78, -110, 92, -104, 184, -14);
       ctx.stroke();
 
       ctx.restore();
     };
 
-    drawEye(290, 465, 1);
-    drawEye(734, 465, -1);
+    drawEye(286, 446, 1);
+    drawEye(738, 446, -1);
 
-    // Iconic curly Nepali numeral "१" (Ek - Unity of all things) below bridge of nose
-    ctx.strokeStyle = '#0f172a';
+    // Iconic clean bold white-centered curly Nepali numeral "१" (Ek) outlined in indigo-black
+    ctx.strokeStyle = '#090f1d';
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    ctx.lineWidth = 34;
+    ctx.lineWidth = 42;
     ctx.beginPath();
-    // Upper spiral head of Devanagari १
-    ctx.arc(512, 650, 54, Math.PI * 0.25, Math.PI * 2.05, true);
-    ctx.bezierCurveTo(568, 720, 495, 800, 456, 878);
+    ctx.arc(512, 646, 56, Math.PI * 0.22, Math.PI * 2.04, true);
+    ctx.bezierCurveTo(570, 720, 494, 804, 456, 892);
     ctx.stroke();
 
-    // Fine crimson/white inner border on "१" for crisp heritage relief
-    ctx.strokeStyle = '#f8fafc';
-    ctx.lineWidth = 10;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 18;
     ctx.beginPath();
-    ctx.arc(512, 650, 54, Math.PI * 0.25, Math.PI * 2.05, true);
-    ctx.bezierCurveTo(568, 720, 495, 800, 456, 878);
+    ctx.arc(512, 646, 56, Math.PI * 0.22, Math.PI * 2.04, true);
+    ctx.bezierCurveTo(570, 720, 494, 804, 456, 892);
     ctx.stroke();
 
     return buildTex(c, true, 1, 1, true);
   });
 
-  // 4. Five-Color Harmika Valance Banner Texture (Red / Blue / Yellow / White / Green woven pleated cloth)
-  const valanceTex = getCachedTexture('stupa-harmika-valance-v2', () => {
-    const [c, ctx] = makeCanvas(512, 128);
-    const colors = ['#1d4ed8', '#f5f2ea', '#b91c1c', '#15803d', '#eab308'];
-    const bandW = 512 / 10;
+  const harmikaEyesHeight = (() => {
+    const s = 512;
+    const [c, ctx] = makeCanvas(s, s);
+    ctx.fillStyle = '#808080';
+    ctx.fillRect(0, 0, s, s);
+    ctx.strokeStyle = '#dcdcdc';
+    ctx.lineWidth = 12;
+    ctx.strokeRect(10, 10, s - 20, s - 20);
+    ctx.fillStyle = '#606060';
+    ctx.fillRect(21, 21, s - 42, 37);
+    for (let x = 43; x < s - 30; x += 32) {
+      ctx.fillStyle = '#e8e8e8';
+      ctx.beginPath();
+      ctx.arc(x, 39, 6.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#e0e0e0';
+    ctx.beginPath();
+    ctx.ellipse(256, 138, 18, 22, 0, 0, Math.PI * 2);
+    ctx.fill();
+    for (const sx of [-1, 1]) {
+      ctx.save();
+      ctx.translate(256 + sx * 111, 232);
+      ctx.scale(sx, 1);
+      ctx.strokeStyle = '#d4d4d4';
+      ctx.lineWidth = 14;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-92, -67);
+      ctx.bezierCurveTo(-45, -107, 35, -107, 97, -60);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-97, 4);
+      ctx.bezierCurveTo(-42, -44, 47, -39, 96, 7);
+      ctx.bezierCurveTo(47, 38, -42, 39, -97, 4);
+      ctx.closePath();
+      ctx.strokeStyle = '#c8c8c8';
+      ctx.lineWidth = 8;
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.strokeStyle = '#dfdfdf';
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 16;
+    ctx.beginPath();
+    ctx.arc(256, 325, 27, Math.PI * 0.25, Math.PI * 2.05, true);
+    ctx.bezierCurveTo(284, 360, 247, 400, 228, 439);
+    ctx.stroke();
+    return c;
+  })();
+
+  const harmikaEyesNormal = getCachedTexture('stupa-harmika-eyes-normal-v2', () =>
+    buildTex(heightCanvasToNormal(harmikaEyesHeight, 2.0), false, 1, 1, true),
+  );
+
+  // 4. Five-Color Harmika & Chhatra Silk Brocade Valance Banner Texture (1024x256)
+  const valanceTex = getCachedTexture('stupa-harmika-valance-v3', () => {
+    const w = 1024;
+    const h = 256;
+    const [c, ctx] = makeCanvas(w, h);
+    const colors = ['#1d4ed8', '#f6f2e7', '#b91c1c', '#15803d', '#e5a912'];
+    const bandW = w / 10;
     for (let i = 0; i < 10; i++) {
       const x = i * bandW;
       ctx.fillStyle = colors[i % colors.length];
-      ctx.fillRect(x, 0, bandW + 1, 128);
-      // Pleated cloth fold shadow & highlight
+      ctx.fillRect(x, 0, bandW + 1, h);
+
+      // Deep pleated cloth drape fold gradient
       const fold = ctx.createLinearGradient(x, 0, x + bandW, 0);
-      fold.addColorStop(0.0, 'rgba(0,0,0,0.22)');
-      fold.addColorStop(0.35, 'rgba(255,255,255,0.10)');
-      fold.addColorStop(0.85, 'rgba(0,0,0,0.06)');
-      fold.addColorStop(1.0, 'rgba(0,0,0,0.20)');
+      fold.addColorStop(0.0, 'rgba(0,0,0,0.28)');
+      fold.addColorStop(0.28, 'rgba(255,255,255,0.14)');
+      fold.addColorStop(0.55, 'rgba(0,0,0,0.03)');
+      fold.addColorStop(0.84, 'rgba(0,0,0,0.12)');
+      fold.addColorStop(1.0, 'rgba(0,0,0,0.28)');
       ctx.fillStyle = fold;
-      ctx.fillRect(x, 0, bandW, 128);
-      // Vertical gold brocade seam stitch
-      ctx.fillStyle = 'rgba(245, 196, 72, 0.45)';
-      ctx.fillRect(x + 2, 18, 2, 90);
+      ctx.fillRect(x, 0, bandW, h);
+
+      // Woven golden brocade Dharma medallion in each silk panel
+      const cx = x + bandW * 0.5;
+      const cy = h * 0.52;
+      ctx.strokeStyle = 'rgba(246, 204, 86, 0.52)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 24, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(cx, cy, 12, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Gold brocade vertical piping seam
+      ctx.fillStyle = 'rgba(245, 196, 72, 0.55)';
+      ctx.fillRect(x + 2, 26, 3, h - 68);
     }
-    // Fine woven canvas crosshatch grain
+    // Fine silk brocade weave crosshatch
     ctx.fillStyle = 'rgba(20, 14, 10, 0.08)';
-    for (let y = 0; y < 128; y += 4) ctx.fillRect(0, y, 512, 1);
-    for (let x = 0; x < 512; x += 6) ctx.fillRect(x, 0, 1, 128);
-    // Top gold piping & bottom crimson-gold brocade hem
-    ctx.fillStyle = '#d99a26';
-    ctx.fillRect(0, 0, 512, 16);
+    for (let y = 0; y < h; y += 4) ctx.fillRect(0, y, w, 1);
+    for (let x = 0; x < w; x += 6) ctx.fillRect(x, 0, 1, h);
+
+    // Upper gold brocade belt + lower crimson-gold lotus-scalloped border
+    ctx.fillStyle = '#cf8e18';
+    ctx.fillRect(0, 0, w, 28);
     ctx.fillStyle = '#fde68a';
-    ctx.fillRect(0, 14, 512, 3);
-    ctx.fillStyle = '#8b1715';
-    ctx.fillRect(0, 106, 512, 22);
+    ctx.fillRect(0, 26, w, 4);
+
+    ctx.fillStyle = '#7f1d1d';
+    ctx.fillRect(0, h - 46, w, 46);
     ctx.fillStyle = '#eab308';
-    ctx.fillRect(0, 105, 512, 3);
+    ctx.fillRect(0, h - 48, w, 4);
+    for (let x = 16; x < w; x += 32) {
+      ctx.fillStyle = '#fbbf24';
+      ctx.beginPath();
+      ctx.arc(x, h - 22, 8, 0, Math.PI * 2);
+      ctx.fill();
+    }
     return buildTex(c, true, 2, 1);
+  });
+
+  // 4b. Gathered Deep-Crimson & Gold Tibetan Harmika Canopy Awning Cloth (matches real Boudhanath Harmika top valance)
+  const harmikaCrimsonValanceTex = getCachedTexture('stupa-harmika-crimson-valance-v1', () => {
+    const w = 1024;
+    const h = 256;
+    const [c, ctx] = makeCanvas(w, h);
+    // Rich gathered crimson cloth body
+    const bg = ctx.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0.0, '#991b1b');
+    bg.addColorStop(0.52, '#b91c1c');
+    bg.addColorStop(0.76, '#7f1d1d');
+    bg.addColorStop(1.0, '#166534');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+
+    // Deep vertical cloth drape folds
+    const folds = 24;
+    const fw = w / folds;
+    for (let i = 0; i < folds; i++) {
+      const fx = i * fw;
+      const fg = ctx.createLinearGradient(fx, 0, fx + fw, 0);
+      fg.addColorStop(0.0, 'rgba(0,0,0,0.34)');
+      fg.addColorStop(0.35, 'rgba(255,220,180,0.12)');
+      fg.addColorStop(0.70, 'rgba(0,0,0,0.10)');
+      fg.addColorStop(1.0, 'rgba(0,0,0,0.34)');
+      ctx.fillStyle = fg;
+      ctx.fillRect(fx, 0, fw, h);
+    }
+
+    // Gold top cornice border + lower saffron/green layered silk fringe trim
+    ctx.fillStyle = '#d99a1e';
+    ctx.fillRect(0, 0, w, 24);
+    ctx.fillStyle = '#15803d';
+    ctx.fillRect(0, h - 54, w, 28);
+    ctx.fillStyle = '#eab308';
+    ctx.fillRect(0, h - 26, w, 26);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(0, h - 58, w, 5);
+    return buildTex(c, true, 1, 1);
+  });
+
+  // 4c. Gathered Saffron-Yellow & Crimson Curtain Cloth for Outer Kora 108 Prayer-Wheel Slots
+  const koraCurtainTex = getCachedTexture('stupa-kora-prayer-curtain-v1', () => {
+    const w = 512;
+    const h = 128;
+    const [c, ctx] = makeCanvas(w, h);
+    ctx.fillStyle = '#eab308';
+    ctx.fillRect(0, 0, w, h);
+    // Warm golden saffron pleats
+    const pleats = 18;
+    const pw = w / pleats;
+    for (let i = 0; i < pleats; i++) {
+      const px = i * pw;
+      const pg = ctx.createLinearGradient(px, 0, px + pw, 0);
+      pg.addColorStop(0.0, 'rgba(120, 62, 6, 0.35)');
+      pg.addColorStop(0.4, 'rgba(255, 248, 196, 0.26)');
+      pg.addColorStop(1.0, 'rgba(120, 62, 6, 0.35)');
+      ctx.fillStyle = pg;
+      ctx.fillRect(px, 0, pw, h);
+    }
+    // Red Tibetan top pelmet band & lower hem
+    ctx.fillStyle = '#991b1b';
+    ctx.fillRect(0, 0, w, 30);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(0, 28, w, 4);
+    ctx.fillStyle = '#b91c1c';
+    ctx.fillRect(0, h - 18, w, 18);
+    return buildTex(c, true, 1, 1);
   });
 
   // 5. Engraved Brass Mani Prayer Wheel Texture
@@ -595,81 +896,126 @@ export function getStupaPbrMaterials(textures: ProceduralTextureSet): StupaPbrMa
     return buildTex(c, true, 1, 1);
   });
 
-  // 6. Kathmandu Granite Flagstones & Ancient Mossy Stone
-  const flagstoneAlbedo = getCachedTexture('stupa-granite-flagstone-albedo', () => {
+  // 6. Authentic Kathmandu Grey-Tan Weathered Stone Courtyard Flagstones + Terracotta Mandala Terrace Deck
+  const flagstoneAlbedo = getCachedTexture('stupa-granite-flagstone-albedo-v3', () => {
     const s = 512;
     const [c, ctx] = makeCanvas(s, s);
-    ctx.fillStyle = '#383e45';
+    // Subtle hairline grey stone joints (no thick black checkerboard grids!)
+    ctx.fillStyle = '#5a5b58';
     ctx.fillRect(0, 0, s, s);
     const rows = 8;
     const cols = 6;
     const sh = s / rows;
     const sw = s / cols;
     for (let r = 0; r < rows; r++) {
-      const stagger = (r % 2) * (sw * 0.45);
+      const stagger = (r % 2) * (sw * 0.44);
       for (let col = -1; col <= cols; col++) {
         const n = hash2d(col, r, 109);
-        const sx = col * sw + stagger + 2.5;
-        const sy = r * sh + 2.5;
-        const w = sw - 5;
-        const h = sh - 5;
-        const v = Math.round(114 + n * 34);
-        ctx.fillStyle = `rgb(${v - 6}, ${v - 1}, ${v + 9})`;
+        const n2 = hash2d(col, r, 179);
+        const sx = col * sw + stagger + 1.5;
+        const sy = r * sh + 1.5;
+        const w = sw - 3;
+        const h = sh - 3;
+        // Warm Kathmandu grey-buff limestone/quartzite slabs (#858580 .. #a8a296)
+        const base = Math.round(132 + n * 28);
+        const warm = Math.round((n2 - 0.5) * 14);
+        ctx.fillStyle = `rgb(${base + warm + 4}, ${base + Math.round(warm * 0.5)}, ${base - 4})`;
         ctx.fillRect(sx, sy, w, h);
 
-        if (hash2d(col, r, 137) > 0.54) {
-          ctx.fillStyle = 'rgba(66, 98, 48, 0.30)';
-          ctx.fillRect(sx - 2, sy - 2, w * 0.48, 4.5);
-        }
+        // Soft stone mineral grain highlight inside slab
+        ctx.fillStyle = n2 > 0.5 ? 'rgba(255,250,240,0.08)' : 'rgba(72,70,66,0.08)';
+        ctx.fillRect(sx + 2, sy + 2, w - 4, h * 0.45);
       }
     }
-    // Ceremonial Sindoor vermilion & marigold/saffron festival scatter
-    for (let i = 0; i < 28; i++) {
+    // Fine natural foot-worn patina & sparse subtle marigold dust
+    for (let i = 0; i < 14; i++) {
       const px = hash2d(i, 3, 211) * s;
       const py = hash2d(i, 7, 223) * s;
-      const rad = 5 + hash2d(i, 1, 233) * 14;
-      const isSindoor = i % 2 === 0;
+      const rad = 6 + hash2d(i, 1, 233) * 16;
       const g = ctx.createRadialGradient(px, py, 1, px, py, rad);
-      g.addColorStop(0, isSindoor ? 'rgba(210, 42, 26, 0.25)' : 'rgba(242, 162, 22, 0.24)');
-      g.addColorStop(1, 'rgba(200, 80, 20, 0)');
+      g.addColorStop(0, i % 3 === 0 ? 'rgba(222, 144, 34, 0.14)' : 'rgba(218, 214, 206, 0.12)');
+      g.addColorStop(1, 'rgba(200, 180, 140, 0)');
       ctx.fillStyle = g;
       ctx.beginPath();
       ctx.arc(px, py, rad, 0, Math.PI * 2);
       ctx.fill();
     }
-    return buildTex(c, true, 14, 14);
+    return buildTex(c, true, 16, 16);
   });
 
   const flagstoneHeight = (() => {
     const s = 512;
     const [c, ctx] = makeCanvas(s, s);
-    ctx.fillStyle = '#2d2d2d';
+    ctx.fillStyle = '#5c5c5c';
     ctx.fillRect(0, 0, s, s);
     const rows = 8;
     const cols = 6;
     const sh = s / rows;
     const sw = s / cols;
     for (let r = 0; r < rows; r++) {
-      const stagger = (r % 2) * (sw * 0.45);
+      const stagger = (r % 2) * (sw * 0.44);
       for (let col = -1; col <= cols; col++) {
         const n = hash2d(col, r, 109);
-        const hv = Math.round(176 + n * 50);
+        const hv = Math.round(182 + n * 44);
         ctx.fillStyle = `rgb(${hv},${hv},${hv})`;
-        ctx.fillRect(col * sw + stagger + 2.5, r * sh + 2.5, sw - 5, sh - 5);
+        ctx.fillRect(col * sw + stagger + 1.5, r * sh + 1.5, sw - 3, sh - 3);
       }
     }
     return c;
   })();
 
-  const flagstoneNormal = getCachedTexture('stupa-granite-flagstone-normal', () =>
-    buildTex(heightCanvasToNormal(flagstoneHeight, 2.6), false, 14, 14),
+  const flagstoneNormal = getCachedTexture('stupa-granite-flagstone-normal-v3', () =>
+    buildTex(heightCanvasToNormal(flagstoneHeight, 1.35), false, 16, 16),
   );
-  const flagstoneRough = getCachedTexture('stupa-granite-flagstone-rough', () => {
+  const flagstoneRough = getCachedTexture('stupa-granite-flagstone-rough-v3', () => {
     const s = 256;
     const [c, ctx] = makeCanvas(s, s);
-    ctx.fillStyle = '#c8c8c8';
+    ctx.fillStyle = '#cacaca';
     ctx.fillRect(0, 0, s, s);
-    return buildTex(c, false, 14, 14);
+    return buildTex(c, false, 16, 16);
+  });
+
+  // 6b. Real Boudhanath Terracotta / Red-Surkhi Mandala Terrace Deck with Whitewash Runoff Streaks
+  const mandalaTerraceAlbedo = getCachedTexture('stupa-mandala-terrace-albedo-v1', () => {
+    const s = 512;
+    const [c, ctx] = makeCanvas(s, s);
+    const baseGrad = ctx.createLinearGradient(0, 0, s, s);
+    baseGrad.addColorStop(0.0, '#7e4838');
+    baseGrad.addColorStop(0.5, '#915442');
+    baseGrad.addColorStop(1.0, '#744234');
+    ctx.fillStyle = baseGrad;
+    ctx.fillRect(0, 0, s, s);
+
+    // Natural terracotta mineral variation & foot-trodden dust
+    for (let i = 0; i < 3400; i++) {
+      const px = hash2d(i, 2, 31) * s;
+      const py = hash2d(i, 5, 47) * s;
+      const rx = 2 + hash2d(i, 7, 61) * 7;
+      const ry = 1.5 + hash2d(i, 9, 73) * 5;
+      ctx.fillStyle = i % 3 === 0 ? 'rgba(235, 224, 210, 0.14)' : 'rgba(84, 38, 28, 0.14)';
+      ctx.beginPath();
+      ctx.ellipse(px, py, rx, ry, hash2d(i, 4, 83) * Math.PI, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Authentic Boudhanath monsoon lime whitewash drip streaks across the red terrace decks
+    for (let i = 0; i < 38; i++) {
+      const sx = hash2d(i, 1, 97) * s;
+      const sy = hash2d(i, 2, 103) * s;
+      const len = 36 + hash2d(i, 3, 113) * 90;
+      const ang = (hash2d(i, 4, 127) - 0.5) * 0.55;
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.rotate(ang);
+      const wg = ctx.createLinearGradient(0, 0, len, 0);
+      wg.addColorStop(0.0, 'rgba(242, 238, 228, 0.42)');
+      wg.addColorStop(0.5, 'rgba(236, 232, 220, 0.22)');
+      wg.addColorStop(1.0, 'rgba(236, 232, 220, 0.0)');
+      ctx.fillStyle = wg;
+      ctx.fillRect(0, -3, len, 6 + hash2d(i, 6, 139) * 8);
+      ctx.restore();
+    }
+    return buildTex(c, true, 1, 1);
   });
 
   // 7. Ancient Mossy Carved Volcanic Stone (Chaityas, Swayambhu 365 stairs, Hilltop Parapets)
@@ -2146,24 +2492,24 @@ export function getStupaPbrMaterials(textures: ProceduralTextureSet): StupaPbrMa
 
   // Materials (globally cached singletons)
   return {
-    stupaDomeChhyonMat: getCachedMaterial(textures, 'stupa-dome-chhyon-mat', () =>
+    stupaDomeChhyonMat: getCachedMaterial(textures, 'stupa-dome-chhyon-mat-v3', () =>
       new THREE.MeshStandardMaterial({
         map: chhyonDomeAlbedo,
         normalMap: limeStuccoNormal,
-        normalScale: new THREE.Vector2(0.55, 0.55),
+        normalScale: new THREE.Vector2(0.24, 0.24),
         roughnessMap: limeStuccoRough,
         color: 0xffffff,
-        roughness: 0.92,
+        roughness: 0.90,
         metalness: 0.01,
       }),
     ),
-    whiteStuccoMat: getCachedMaterial(textures, 'stupa-white-stucco-mat', () =>
+    whiteStuccoMat: getCachedMaterial(textures, 'stupa-white-stucco-mat-v3', () =>
       new THREE.MeshStandardMaterial({
         normalMap: limeStuccoNormal,
-        normalScale: new THREE.Vector2(0.45, 0.45),
+        normalScale: new THREE.Vector2(0.22, 0.22),
         roughnessMap: limeStuccoRough,
-        color: 0xf4f0e6,
-        roughness: 0.88,
+        color: 0xf7f5ef,
+        roughness: 0.87,
         metalness: 0.02,
       }),
     ),
@@ -2179,14 +2525,15 @@ export function getStupaPbrMaterials(textures: ProceduralTextureSet): StupaPbrMa
         side: THREE.DoubleSide,
       }),
     ),
-    gildedSpireRingMat: getCachedMaterial(textures, 'stupa-gilded-spire-ring-mat', () =>
+    gildedSpireRingMat: getCachedMaterial(textures, 'stupa-gilded-spire-ring-mat-v2', () =>
       new THREE.MeshStandardMaterial({
-        map: copperAlbedo,
-        normalMap: copperNormal,
-        normalScale: new THREE.Vector2(0.45, 0.45),
-        color: 0xf6cf5c,
-        metalness: 0.92,
-        roughness: 0.20,
+        map: repousseSpireAlbedo,
+        normalMap: repousseSpireNormal,
+        normalScale: new THREE.Vector2(0.55, 0.55),
+        roughnessMap: repousseSpireRough,
+        color: 0xf8d464,
+        metalness: 0.88,
+        roughness: 0.23,
       }),
     ),
     prayerWheelBrassMat: getCachedMaterial(textures, 'stupa-prayer-wheel-brass-mat', () =>
@@ -2199,33 +2546,35 @@ export function getStupaPbrMaterials(textures: ProceduralTextureSet): StupaPbrMa
         roughness: 0.26,
       }),
     ),
-    harmikaEyesMat: getCachedMaterial(textures, 'stupa-harmika-eyes-mat', () =>
+    harmikaEyesMat: getCachedMaterial(textures, 'stupa-harmika-eyes-mat-v3', () =>
       new THREE.MeshStandardMaterial({
         map: harmikaEyesTex,
-        normalMap: copperNormal,
-        normalScale: new THREE.Vector2(0.28, 0.28),
+        normalMap: harmikaEyesNormal,
+        normalScale: new THREE.Vector2(0.45, 0.45),
         color: 0xffffff,
-        metalness: 0.56,
-        roughness: 0.30,
+        metalness: 0.48,
+        roughness: 0.28,
       }),
     ),
-    valanceClothMat: getCachedMaterial(textures, 'stupa-valance-cloth-mat', () =>
+    valanceClothMat: getCachedMaterial(textures, 'stupa-valance-cloth-mat-v2', () =>
       new THREE.MeshStandardMaterial({
         map: valanceTex,
-        roughness: 0.84,
-        metalness: 0.02,
+        normalMap: silkWeaveNormal,
+        normalScale: new THREE.Vector2(0.32, 0.32),
+        roughness: 0.78,
+        metalness: 0.04,
         side: THREE.DoubleSide,
       }),
     ),
-    graniteFlagstoneMat: getCachedMaterial(textures, 'stupa-granite-flagstone-mat', () =>
+    graniteFlagstoneMat: getCachedMaterial(textures, 'stupa-granite-flagstone-mat-v3', () =>
       new THREE.MeshStandardMaterial({
         map: flagstoneAlbedo,
         normalMap: flagstoneNormal,
-        normalScale: new THREE.Vector2(0.76, 0.76),
+        normalScale: new THREE.Vector2(0.42, 0.42),
         roughnessMap: flagstoneRough,
-        color: 0xd6dbe2,
-        roughness: 0.86,
-        metalness: 0.04,
+        color: 0xf2f0eb,
+        roughness: 0.84,
+        metalness: 0.03,
       }),
     ),
     mossyCarvedStoneMat: getCachedMaterial(textures, 'stupa-mossy-carved-stone-mat', () =>
@@ -2712,6 +3061,90 @@ export function getStupaPbrMaterials(textures: ProceduralTextureSet): StupaPbrMa
         color: 0x1b0b0c,
         roughness: 0.96,
         metalness: 0.0,
+      }),
+    ),
+    repousseSpireGoldMat: getCachedMaterial(textures, 'stupa-repousse-spire-gold-mat-v2', () =>
+      new THREE.MeshStandardMaterial({
+        map: repousseSpireAlbedo,
+        normalMap: repousseSpireNormal,
+        normalScale: new THREE.Vector2(0.62, 0.62),
+        roughnessMap: repousseSpireRough,
+        color: 0xfad86a,
+        metalness: 0.86,
+        roughness: 0.22,
+        side: THREE.DoubleSide,
+      }),
+    ),
+    harmikaGoldMat: getCachedMaterial(textures, 'stupa-harmika-gold-mat-v2', () =>
+      new THREE.MeshStandardMaterial({
+        map: repousseSpireAlbedo,
+        normalMap: copperNormal,
+        normalScale: new THREE.Vector2(0.45, 0.45),
+        roughnessMap: copperRough,
+        color: 0xf7d058,
+        metalness: 0.88,
+        roughness: 0.22,
+      }),
+    ),
+    valanceBrocadeMat: getCachedMaterial(textures, 'stupa-valance-brocade-mat-v2', () =>
+      new THREE.MeshPhysicalMaterial({
+        map: valanceTex,
+        normalMap: silkWeaveNormal,
+        normalScale: new THREE.Vector2(0.40, 0.40),
+        color: 0xffffff,
+        roughness: 0.68,
+        metalness: 0.06,
+        sheen: 0.50,
+        sheenRoughness: 0.48,
+        sheenColor: new THREE.Color(0xffe6a3),
+        side: THREE.DoubleSide,
+      }),
+    ),
+    mandalaTerraceFloorMat: getCachedMaterial(textures, 'stupa-mandala-terrace-floor-mat-v1', () =>
+      new THREE.MeshStandardMaterial({
+        map: mandalaTerraceAlbedo,
+        normalMap: limeStuccoNormal,
+        normalScale: new THREE.Vector2(0.35, 0.35),
+        color: 0xffffff,
+        roughness: 0.84,
+        metalness: 0.02,
+      }),
+    ),
+    harmikaCrimsonValanceMat: getCachedMaterial(textures, 'stupa-harmika-crimson-valance-mat-v1', () =>
+      new THREE.MeshPhysicalMaterial({
+        map: harmikaCrimsonValanceTex,
+        normalMap: silkWeaveNormal,
+        normalScale: new THREE.Vector2(0.42, 0.42),
+        color: 0xffffff,
+        roughness: 0.70,
+        metalness: 0.05,
+        sheen: 0.48,
+        sheenRoughness: 0.50,
+        sheenColor: new THREE.Color(0xffd080),
+        side: THREE.DoubleSide,
+      }),
+    ),
+    koraCurtainClothMat: getCachedMaterial(textures, 'stupa-kora-curtain-cloth-mat-v1', () =>
+      new THREE.MeshPhysicalMaterial({
+        map: koraCurtainTex,
+        normalMap: silkWeaveNormal,
+        normalScale: new THREE.Vector2(0.36, 0.36),
+        color: 0xffffff,
+        roughness: 0.72,
+        metalness: 0.04,
+        sheen: 0.42,
+        sheenRoughness: 0.55,
+        sheenColor: new THREE.Color(0xfff1a8),
+        side: THREE.DoubleSide,
+      }),
+    ),
+    courtyardFoliageMat: getCachedMaterial(textures, 'stupa-courtyard-foliage-mat-v1', () =>
+      new THREE.MeshStandardMaterial({
+        normalMap: limeStuccoNormal,
+        normalScale: new THREE.Vector2(0.55, 0.55),
+        color: 0x355e28,
+        roughness: 0.88,
+        metalness: 0.01,
       }),
     ),
   };

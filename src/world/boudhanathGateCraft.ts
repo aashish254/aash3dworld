@@ -3827,50 +3827,107 @@ export function buildDetailedKoraHouse(
     }
   }
 
-  // 4. Concave Ribbed Jhingati Pagoda Roof + Corner Kinkini Bells + Golden Kalash Finial
+  // 4. Concave Ribbed Jhingati Pagoda Roof (or stepped Tibetan rooftop terrace on alternating townhouses)
   const roofY = 0.46 + totalH;
-  const roofGeo = createRectangularConcavePagodaRoofGeo(
-    width * 0.5 + 0.95,
-    depth * 0.5 + 0.95,
-    Math.max(0.8, width * 0.24),
-    Math.max(0.6, depth * 0.14),
-    2.15,
-    0.18,
-    Math.max(8, Math.round(width * 1.1)),
-    Math.max(6, Math.round(depth * 0.9)),
-  );
-  const roof = new THREE.Mesh(roofGeo, mats.jhingatiRoofMat);
-  roof.position.y = roofY;
-  roof.castShadow = true;
-  roof.receiveShadow = true;
-  house.add(roof);
+  const isFlatTerraceRoof = Math.round(width + depth) % 2 === 1;
+  if (isFlatTerraceRoof) {
+    // Authentic Kathmandu Boudha Kora flat-roofed Tibetan-Newari townhouse terrace with Gyamtse red-gold parapet & rooftop pergola
+    const parapetH = 0.62;
+    const roofDeck = new THREE.Mesh(
+      createUvScaledBox(width + 0.16, 0.16, depth + 0.16, 2.0, 2.0),
+      mats.graniteCurbMat,
+    );
+    roofDeck.position.y = roofY + 0.08;
+    roofDeck.receiveShadow = true;
+    house.add(roofDeck);
 
-  // Under-eave carved timber Tundal brackets cleanly anchored below roof soffit
-  const strutCount = Math.max(3, Math.floor(width / 3.6));
-  for (let i = 0; i < strutCount; i++) {
-    const sx = ((i + 0.5) / strutCount - 0.5) * (width - 1.6);
     for (const zDir of [-1, 1]) {
-      const carrier = new THREE.Group();
-      carrier.position.set(sx, roofY - 0.62, zDir * (depth * 0.5 + 0.02));
-      if (zDir < 0) carrier.rotation.y = Math.PI;
-      const strut = buildTibetanTundalStrut(0.74, mats);
-      strut.rotation.x = 0.84;
-      carrier.add(strut);
-      house.add(carrier);
+      const pFront = new THREE.Mesh(
+        createUvScaledBox(width + 0.18, parapetH, 0.24, 1.5, 0.4),
+        facadeMat,
+      );
+      pFront.position.set(0, roofY + 0.16 + parapetH * 0.5, zDir * (depth * 0.5 - 0.04));
+      const pCap = new THREE.Mesh(
+        new THREE.BoxGeometry(width + 0.24, 0.08, 0.30),
+        mats.tibetanVermilionWoodMat,
+      );
+      pCap.position.set(0, roofY + 0.16 + parapetH + 0.04, zDir * (depth * 0.5 - 0.04));
+      house.add(pFront, pCap);
     }
-  }
-
-  for (const sx of [-1, 1]) {
-    for (const sz of [-1, 1]) {
-      const bell = buildDetailedKinkiniBellAssembly(mats, 1.15);
-      bell.position.set(sx * (width * 0.5 + 0.78), roofY + 0.145, sz * (depth * 0.5 + 0.78));
-      house.add(bell);
+    for (const xDir of [-1, 1]) {
+      const pSide = new THREE.Mesh(
+        createUvScaledBox(0.24, parapetH, depth - 0.24, 1.5, 0.4),
+        facadeMat,
+      );
+      pSide.position.set(xDir * (width * 0.5 - 0.04), roofY + 0.16 + parapetH * 0.5, 0);
+      const pCapS = new THREE.Mesh(
+        new THREE.BoxGeometry(0.30, 0.08, depth - 0.18),
+        mats.tibetanVermilionWoodMat,
+      );
+      pCapS.position.set(xDir * (width * 0.5 - 0.04), roofY + 0.16 + parapetH + 0.04, 0);
+      house.add(pSide, pCapS);
     }
-  }
 
-  const gajur = buildTibetanGoldenGajur(1.25, 0.24, mats.gildedCopperMat, mats.agedBronzeMat, mats.turquoiseCabochonMat);
-  gajur.position.y = roofY + 2.12;
-  house.add(gajur);
+    // Small stepped rooftop stair-head shrine pavilion & gilt kalash
+    const pentW = Math.min(4.6, width * 0.38);
+    const pentD = Math.min(3.8, depth * 0.38);
+    const pentBody = new THREE.Mesh(
+      createUvScaledBox(pentW, 1.65, pentD, 1.2, 0.8),
+      facadeMat,
+    );
+    pentBody.position.y = roofY + 0.16 + 0.825;
+    const pentRoof = new THREE.Mesh(
+      createRectangularConcavePagodaRoofGeo(pentW * 0.5 + 0.45, pentD * 0.5 + 0.45, pentW * 0.25, pentD * 0.25, 0.92, 0.12, 8, 6),
+      mats.jhingatiRoofMat,
+    );
+    pentRoof.position.y = roofY + 1.81;
+    const gajur = buildTibetanGoldenGajur(0.82, 0.18, mats.gildedCopperMat, mats.agedBronzeMat, mats.turquoiseCabochonMat);
+    gajur.position.y = roofY + 2.72;
+    house.add(pentBody, pentRoof, gajur);
+  } else {
+    const roofGeo = createRectangularConcavePagodaRoofGeo(
+      width * 0.5 + 0.85,
+      depth * 0.5 + 0.85,
+      Math.max(0.8, width * 0.24),
+      Math.max(0.6, depth * 0.14),
+      1.95,
+      0.16,
+      Math.max(8, Math.round(width * 1.1)),
+      Math.max(6, Math.round(depth * 0.9)),
+    );
+    const roof = new THREE.Mesh(roofGeo, mats.jhingatiRoofMat);
+    roof.position.y = roofY;
+    roof.castShadow = true;
+    roof.receiveShadow = true;
+    house.add(roof);
+
+    // Under-eave carved timber Tundal brackets cleanly anchored below roof soffit
+    const strutCount = Math.max(3, Math.floor(width / 3.6));
+    for (let i = 0; i < strutCount; i++) {
+      const sx = ((i + 0.5) / strutCount - 0.5) * (width - 1.6);
+      for (const zDir of [-1, 1]) {
+        const carrier = new THREE.Group();
+        carrier.position.set(sx, roofY - 0.62, zDir * (depth * 0.5 + 0.02));
+        if (zDir < 0) carrier.rotation.y = Math.PI;
+        const strut = buildTibetanTundalStrut(0.74, mats);
+        strut.rotation.x = 0.84;
+        carrier.add(strut);
+        house.add(carrier);
+      }
+    }
+
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        const bell = buildDetailedKinkiniBellAssembly(mats, 1.05);
+        bell.position.set(sx * (width * 0.5 + 0.68), roofY + 0.14, sz * (depth * 0.5 + 0.68));
+        house.add(bell);
+      }
+    }
+
+    const gajur = buildTibetanGoldenGajur(1.05, 0.22, mats.gildedCopperMat, mats.agedBronzeMat, mats.turquoiseCabochonMat);
+    gajur.position.y = roofY + 1.92;
+    house.add(gajur);
+  }
 
   return house;
 }
@@ -4594,30 +4651,67 @@ export function buildDetailedBoudhaGatehouse(opts: BoudhaGateBuildOptions): THRE
 
 /**
  * Builds an authentic multi-tiered Newari votive Chaitya stupa replacing crude Box+Cone corners.
+ * Supports pure whitewashed Boudhanath Mandala & Kora-wall Chaitya stupas (`allWhitewashed: true`).
  */
 export function buildDetailedVotiveChaitya(
   mats: StupaPbrMaterials,
   scale = 1.0,
+  options?: { allWhitewashed?: boolean },
 ): THREE.Group {
   const g = getBoudhaGateSharedCache();
   const chaitya = new THREE.Group();
+  const whitewashed = options?.allWhitewashed ?? false;
 
-  const step1 = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.24, 1.02), mats.carvedBasaltMat);
+  const step1 = new THREE.Mesh(
+    new THREE.BoxGeometry(1.02, 0.24, 1.02),
+    whitewashed ? mats.whiteStuccoMat : mats.carvedBasaltMat,
+  );
   step1.position.y = 0.12;
-  const step2 = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.28, 0.84), mats.whiteStuccoMat);
+  const step2 = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.28, 0.86), mats.whiteStuccoMat);
   step2.position.y = 0.38;
-  const lotusCollar = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.055, 8, 16), mats.gildedCopperMat);
+  const lotusCollar = new THREE.Mesh(
+    new THREE.TorusGeometry(0.36, 0.055, 8, 16),
+    whitewashed ? mats.whiteStuccoMat : mats.gildedCopperMat,
+  );
   lotusCollar.rotation.x = Math.PI * 0.5;
   lotusCollar.position.y = 0.54;
   const dome = new THREE.Mesh(g.chaityaDomeGeo, mats.whiteStuccoMat);
   dome.position.y = 0.55;
   dome.castShadow = true;
-  const harmika = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.22, 0.34), mats.gildedCopperMat);
-  harmika.position.y = 1.12;
-  const gajur = buildTibetanGoldenGajur(0.68, 0.14, mats.buddhaGoldMat, mats.agedBronzeMat, mats.turquoiseCabochonMat);
-  gajur.position.y = 1.23;
 
-  chaitya.add(step1, step2, lotusCollar, dome, harmika, gajur);
+  if (whitewashed) {
+    // Pure whitewashed Harmika + conical ringed whitewashed spire & white lotus bud finial (real Boudhanath look)
+    const harmika = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.20, 0.34), mats.whiteStuccoMat);
+    harmika.position.y = 1.11;
+    const harmikaRim = new THREE.Mesh(new THREE.BoxGeometry(0.39, 0.05, 0.39), mats.whiteStuccoMat);
+    harmikaRim.position.y = 1.22;
+
+    const spirePts: THREE.Vector2[] = [new THREE.Vector2(0.002, 0.0), new THREE.Vector2(0.18, 0.0)];
+    for (let r = 0; r < 7; r++) {
+      const y0 = r * 0.068;
+      const rad0 = THREE.MathUtils.lerp(0.175, 0.045, r / 7);
+      spirePts.push(new THREE.Vector2(rad0, y0 + 0.012));
+      spirePts.push(new THREE.Vector2(rad0 * 0.82, y0 + 0.056));
+    }
+    spirePts.push(
+      new THREE.Vector2(0.068, 0.50),
+      new THREE.Vector2(0.075, 0.55),
+      new THREE.Vector2(0.032, 0.62),
+      new THREE.Vector2(0.002, 0.68),
+    );
+    const whiteSpireGeo = weldLatheSeamNormals(new THREE.LatheGeometry(spirePts, 16), 16);
+    const whiteSpire = new THREE.Mesh(whiteSpireGeo, mats.whiteStuccoMat);
+    whiteSpire.position.y = 1.24;
+    whiteSpire.castShadow = true;
+    chaitya.add(step1, step2, lotusCollar, dome, harmika, harmikaRim, whiteSpire);
+  } else {
+    const harmika = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.22, 0.34), mats.gildedCopperMat);
+    harmika.position.y = 1.12;
+    const gajur = buildTibetanGoldenGajur(0.68, 0.14, mats.buddhaGoldMat, mats.agedBronzeMat, mats.turquoiseCabochonMat);
+    gajur.position.y = 1.23;
+    chaitya.add(step1, step2, lotusCollar, dome, harmika, gajur);
+  }
+
   chaitya.scale.setScalar(scale);
   return chaitya;
 }

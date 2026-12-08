@@ -179,6 +179,12 @@ test('3D builder createBoudhanathComplex has clean gatehouse geometry, positive 
 
   const fence = boudhaRes.group.getObjectByName('BoudhanathDetailedPerimeterFence');
   assert.ok(fence, 'Expected BoudhanathDetailedPerimeterFence');
+
+  const koraWall = boudhaRes.group.getObjectByName('BoudhaContinuousKoraWall');
+  assert.ok(koraWall, 'Expected BoudhaContinuousKoraWall continuous enclosure');
+  const koraWallBox = new THREE.Box3().setFromObject(koraWall);
+  assert.ok(koraWallBox.max.y > BOUDHA_COMPLEX.plazaY + 2.0, 'Continuous Kora wall ridge + Chaityas should reach > 2.35m');
+  assert.ok(koraWallBox.max.x - koraWallBox.min.x > 55, 'Continuous Kora wall should span the ~58m ring diameter');
   const fenceInsts: THREE.InstancedMesh[] = [];
   fence.traverse((obj) => {
     if ((obj as THREE.InstancedMesh).isInstancedMesh) {
@@ -302,6 +308,15 @@ test('3D builder createBoudhanathComplex has clean gatehouse geometry, positive 
       `${name} stair climber should stand on Tier 3 (5.65m), got ${yTop.toFixed(3)}m`,
     );
   }
+
+  // 2b. Verify generous spacing between stair flights lets player climb and step sideways onto Tier 1 & Tier 2 terraces
+  simulateWalk(0, 29, 0, 21.10, 'Climb South Flight 1 to Tier 1 landing');
+  const ySideTier1 = simulateWalk(0, 21.10, -6.0, 21.10, 'Step sideways from Tier 1 landing onto terrace');
+  assert.ok(Math.abs(ySideTier1 - BOUDHA_COMPLEX.tier1Y) < 0.08);
+  simulateWalk(-6.0, 21.10, 0, 21.10, 'Return to Tier 1 stair landing');
+  simulateWalk(0, 21.10, 0, 17.57, 'Climb South Flight 2 to Tier 2 landing');
+  const ySideTier2 = simulateWalk(0, 17.57, 6.0, 17.57, 'Step sideways from Tier 2 landing onto terrace');
+  assert.ok(Math.abs(ySideTier2 - BOUDHA_COMPLEX.tier2Y) < 0.08);
 
   // 3. Walk up Northern Gompa steps and through doorway into monastery hall
   const yGompa = simulateWalk(0, -32, 0, -43.5, 'Northern Gompa entrance');
