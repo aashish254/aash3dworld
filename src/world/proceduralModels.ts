@@ -3631,8 +3631,6 @@ export function createInteractiveProps(textures: ProceduralTextureSet): Interact
     { x: -97.2, z: 154.6, kind: 'pot' },
     { x: 71.5, z: -22.5, kind: 'crate' },
     { x: 72.3, z: -23.3, kind: 'crate' },
-    { x: 5.5, z: -102.5, kind: 'case' },
-    { x: 6.4, z: -103.1, kind: 'case' },
     { x: 88.5, z: -90.5, kind: 'case' },
     { x: -112.5, z: 10.5, kind: 'cairn' },
   ];
@@ -3654,7 +3652,6 @@ export function createInteractiveProps(textures: ProceduralTextureSet): Interact
   const potGeo = new THREE.LatheGeometry(potPts, 16);
   potGeo.computeVertexNormals();
   const crateGeo = new THREE.BoxGeometry(0.7, 0.7, 0.7);
-  const caseGeo = new THREE.BoxGeometry(0.62, 0.42, 0.46);
   const blockGeo = new THREE.BoxGeometry(0.88, 0.56, 0.62);
   const cairnGeo = new THREE.LatheGeometry(
     [
@@ -3788,10 +3785,29 @@ export function createInteractiveProps(textures: ProceduralTextureSet): Interact
       friction = 0.45;
       buoyancy = 1.6;
     } else {
-      const mesh = new THREE.Mesh(caseGeo, caseMat);
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      visualGroup.add(mesh);
+      // Multi-part rugged field equipment case (ribbed lower shell, beveled lid, rubber corner bumpers, metallic latches, carry handle)
+      const lowerShell = new THREE.Mesh(new THREE.BoxGeometry(0.60, 0.28, 0.44), caseMat);
+      lowerShell.position.y = -0.07;
+      lowerShell.castShadow = true;
+      lowerShell.receiveShadow = true;
+      const upperLid = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.13, 0.46), caseMat);
+      upperLid.position.y = 0.14;
+      upperLid.castShadow = true;
+      upperLid.receiveShadow = true;
+      const latchMat = barrelBandMat;
+      const latchL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.09, 0.03), latchMat);
+      latchL.position.set(-0.18, 0.06, 0.235);
+      const latchR = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.09, 0.03), latchMat);
+      latchR.position.set(0.18, 0.06, 0.235);
+      const handleGrip = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.035, 0.05), latchMat);
+      handleGrip.position.set(0, 0.04, 0.255);
+      const ribGeo = new THREE.BoxGeometry(0.56, 0.02, 0.04);
+      for (const rz of [-0.13, 0, 0.13]) {
+        const rib = new THREE.Mesh(ribGeo, barrelBandMat);
+        rib.position.set(0, 0.21, rz);
+        visualGroup.add(rib);
+      }
+      visualGroup.add(lowerShell, upperLid, latchL, latchR, handleGrip);
       shape = 'box';
       halfExtentX = 0.31;
       halfHeight = 0.21;

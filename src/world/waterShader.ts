@@ -490,7 +490,7 @@ export function applyRealisticWaterShader(
 
   material.side = THREE.DoubleSide;
   material.customProgramCacheKey = () =>
-    `realistic-water-v7-${modeCode}-${isCircle ? 'circ' : 'rect'}-${clearBasin ? 'clr' : 'std'}-${maxRadius.toFixed(1)}-${innerRadius.toFixed(2)}`;
+    `realistic-water-v8-${modeCode}-${isCircle ? 'circ' : 'rect'}-${clearBasin ? 'clr' : 'std'}-${maxRadius.toFixed(1)}-${innerRadius.toFixed(2)}`;
 
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uWaterTime = uTime;
@@ -800,35 +800,44 @@ export function applyRealisticWaterShader(
          }`,
       )
       .replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+         ${modeCode === 0 ? 'roughnessFactor = 0.90;' : ''}`,
+      )
+      .replace(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
          {
            float wtn = uWaterTime * ${flowSpeed.toFixed(2)};
            vec2 wpN = vWaterWorldPos.xz;
+           vec3 toWorldCamN = cameraPosition - vWaterWorldPos;
+           float worldCamDistN = length(toWorldCamN);
            ${
              modeCode === 0
                ? `
-           // Multi-scale flow-advected capillary & turbulent eddy ripples (scales calmly at shore, briskly in current)
-           vec2 d1N = vec2(0.88, 0.47);
-           vec2 d2N = vec2(-0.79, 0.61);
-           vec2 d3N = vec2(0.45, 0.89);
-           vec2 d4N = vec2(-0.56, -0.83);
+           // Distance-antialiased flow-advected capillary & turbulent eddy ripples (zero moire bands)
+           vec2 d1N = normalize(vec2(0.87, 0.49));
+           vec2 d2N = normalize(vec2(-0.76, 0.65));
+           vec2 d3N = normalize(vec2(0.41, 0.91));
+           vec2 d4N = normalize(vec2(-0.58, -0.81));
            float speedFactor = 0.58 + 0.55 * flowMask;
-           vec2 advectA = vec2(sin(wpN.y * 0.18) * 0.35, -wtn * 0.78 * speedFactor);
-           vec2 advectB = vec2(cos(wpN.y * 0.23) * 0.25, -wtn * 1.12 * speedFactor);
+           vec2 advectA = vec2(sin(wpN.y * 0.16) * 0.35, -wtn * 0.72 * speedFactor);
+           vec2 advectB = vec2(cos(wpN.y * 0.21) * 0.28, -wtn * 1.04 * speedFactor);
            vec2 wpFlowA = wpN + advectA;
            vec2 wpFlowB = wpN + advectB;
-           float warp1N = riverFbm(wpFlowA * 0.72) * 1.55;
-           float warp2N = riverFbm(wpFlowB * 1.38 + vec2(4.1, 8.3)) * 1.25;
-           float p1N = dot(wpFlowA, d1N) * 2.55 + warp1N;
-           float p2N = dot(wpFlowB, d2N) * 3.55 + warp2N;
-           float p3N = dot(wpFlowA, d3N) * 5.20 - warp1N * 0.68;
-           float p4N = dot(wpFlowB, d4N) * 7.80 + warp2N * 0.58;
-           float normalGain = (0.38 + 0.78 * smoothstep(0.01, 0.28, effDepth)) * (1.0 + rainAmt * 0.55);
-           vec2 nGrad = (d1N * cos(p1N) * 0.044
-                       - d2N * sin(p2N) * 0.034
-                       + d3N * cos(p3N) * 0.024
-                       - d4N * sin(p4N) * 0.016) * normalGain;`
+           float warp1N = riverFbm(wpFlowA * 0.62) * 1.65;
+           float warp2N = riverFbm(wpFlowB * 1.18 + vec2(4.1, 8.3)) * 1.35;
+           float p1N = dot(wpFlowA, d1N) * 1.85 + warp1N;
+           float p2N = dot(wpFlowB, d2N) * 2.65 + warp2N;
+           float p3N = dot(wpFlowA, d3N) * 4.10 - warp1N * 0.68;
+           float p4N = dot(wpFlowB, d4N) * 6.20 + warp2N * 0.58;
+           float aaMid = 1.0 - smoothstep(26.0, 82.0, worldCamDistN);
+           float aaHigh = 1.0 - smoothstep(12.0, 38.0, worldCamDistN);
+           float normalGain = (0.32 + 0.72 * smoothstep(0.01, 0.28, effDepth)) * (1.0 + rainAmt * 0.55);
+           vec2 nGrad = (d1N * cos(p1N) * 0.036
+                       - d2N * sin(p2N) * 0.028 * aaMid
+                       + d3N * cos(p3N) * 0.018 * aaHigh
+                       - d4N * sin(p4N) * 0.011 * aaHigh) * normalGain;`
                : `
            vec2 d1N = vec2(0.84, 0.54);
            vec2 d2N = vec2(-0.61, 0.79);
@@ -859,39 +868,40 @@ export function applyRealisticWaterShader(
            ${
              modeCode === 0
                ? `
-           vec3 toWorldCam = cameraPosition - vWaterWorldPos;
-           float worldCamLen = length(toWorldCam);
-           vec3 worldViewDir = worldCamLen > 1e-5 ? toWorldCam / worldCamLen : vec3(0.0, 1.0, 0.0);
+           vec3 worldViewDir = worldCamDistN > 1e-5 ? toWorldCamN / worldCamDistN : vec3(0.0, 1.0, 0.0);
            float worldNdv = clamp(dot(rippleWorldN, worldViewDir), 0.0, 1.0);
            // Schlick Fresnel F0=0.02 so downward look reveals riverbed pebbles while grazing angles reflect sky & trees
-           float worldFresnel = mix(0.02, 0.96, pow(max(1.0 - worldNdv, 0.0001), 4.4));
+           float worldFresnel = mix(0.02, 0.94, pow(max(1.0 - worldNdv, 0.0001), 4.5));
 
            vec3 reflDir = reflect(-worldViewDir, rippleWorldN);
            float skyAlt = clamp(reflDir.y, 0.0, 1.0);
-           vec3 horizonRef = mix(uSkyColor * 0.94, vec3(0.76, 0.88, 0.94), 0.32);
-           vec3 zenithRef = uSkyColor * vec3(0.56, 0.78, 0.96);
+           vec3 horizonRef = mix(uSkyColor * 0.92, vec3(0.72, 0.85, 0.92), 0.30);
+           vec3 zenithRef = uSkyColor * vec3(0.52, 0.75, 0.94);
            vec3 skyEnvRef = mix(horizonRef, zenithRef, pow(max(skyAlt, 0.0001), 0.68));
            // Subtle Himalayan snow-ridge tint toward -Z and lush green riparian tree reflection along banks
            float mtnBand = smoothstep(-0.08, 0.14, reflDir.y) * (1.0 - smoothstep(0.14, 0.34, reflDir.y)) * smoothstep(0.0, -0.5, reflDir.z);
-           skyEnvRef = mix(skyEnvRef, vec3(0.68, 0.80, 0.90), mtnBand * 0.42);
+           skyEnvRef = mix(skyEnvRef, vec3(0.66, 0.78, 0.88), mtnBand * 0.40);
            float bankTreeShade = (1.0 - smoothstep(-0.02, 0.24, reflDir.y)) * smoothstep(0.22, 0.78, abs(reflDir.x));
-           skyEnvRef = mix(skyEnvRef, vec3(0.14, 0.26, 0.17), bankTreeShade * 0.56);
+           skyEnvRef = mix(skyEnvRef, vec3(0.14, 0.26, 0.17), bankTreeShade * 0.54);
 
-           diffuseColor.rgb = mix(diffuseColor.rgb, skyEnvRef, worldFresnel * 0.76 * (1.0 - totalFoam * 0.75) * meniscusFade);
+           diffuseColor.rgb = mix(diffuseColor.rgb, skyEnvRef, worldFresnel * 0.74 * (1.0 - totalFoam * 0.75) * meniscusFade);
 
            float sunDirLen = length(uSunDir);
            vec3 sunDirN = sunDirLen > 1e-5 ? uSunDir / sunDirLen : vec3(0.0, 1.0, 0.0);
            vec3 halfSum = sunDirN + worldViewDir;
            float halfLen = length(halfSum);
            vec3 halfSun = halfLen > 1e-5 ? halfSum / halfLen : vec3(0.0, 1.0, 0.0);
-           float specPinpoint = pow(max(dot(rippleWorldN, halfSun), 0.0001), 240.0);
-           float specSheen = pow(max(dot(rippleWorldN, halfSun), 0.0001), 34.0) * 0.16;
+           float specPinpoint = pow(max(dot(rippleWorldN, halfSun), 0.0001), 260.0);
+           float specSheen = pow(max(dot(rippleWorldN, halfSun), 0.0001), 46.0) * 0.075;
            float sunVis = max(0.15, sunDirN.y + 0.22) * (1.0 - totalFoam * 0.65) * meniscusFade;
-           diffuseColor.rgb += uSunColor * (specPinpoint * 1.45 + specSheen) * sunVis;
+           float specEnergy = min(specPinpoint * 0.88 + specSheen, 1.10) * sunVis;
+           diffuseColor.rgb += uSunColor * specEnergy;
 
-           float northHeadT = smoothstep(-412.2, -406.5, vWaterWorldPos.z);
-           float northCornerMask = mix(smoothstep(-0.02, 0.25, effDepth), 1.0, northHeadT);
-           diffuseColor.a = clamp(max(riverDepthAlpha, worldFresnel * 0.72 * meniscusFade), 0.0, 0.96) * northCornerMask;`
+           // Organic flow-warped northern confluence transition (no ruler-straight z=-412 cutoff!)
+           float northFeatherNoise = (riverFbm(vec2(vWaterWorldPos.x * 0.42, vWaterWorldPos.z * 0.28)) - 0.5) * 1.9;
+           float northHeadT = smoothstep(-411.8, -405.8, vWaterWorldPos.z + northFeatherNoise);
+           float northEdgeMask = smoothstep(-0.02, 0.20, effDepth) * northHeadT;
+           diffuseColor.a = clamp(max(riverDepthAlpha, worldFresnel * 0.68 * meniscusFade), 0.0, 0.95) * northEdgeMask;`
                : clearBasin
                  ? `
            float bRad = length(vWaterLocal.xz);

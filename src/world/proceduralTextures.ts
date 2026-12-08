@@ -74,6 +74,9 @@ export interface ProceduralTextureSet {
   gulmoharBloomMap: THREE.CanvasTexture;
   birchLeafMap: THREE.CanvasTexture;
   barkSilverBirchMap: THREE.CanvasTexture;
+  barkSilverBirchNormal: THREE.CanvasTexture;
+  barkCherryMap: THREE.CanvasTexture;
+  cypressFoliageMap: THREE.CanvasTexture;
   createSignTexture: (title: string, subtitle: string, accent: string) => THREE.CanvasTexture;
   dispose: () => void;
 }
@@ -84,6 +87,14 @@ function makeCanvas(width: number, height: number): [HTMLCanvasElement, CanvasRe
   canvas.height = height;
   const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
   return [canvas, ctx];
+}
+
+function makeSeedRand(s: number): () => number {
+  let state = s >>> 0;
+  return () => {
+    state = (state * 1664525 + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
 }
 
 /**
@@ -321,17 +332,31 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   const meadowRough = register(meadowRC, false, 36, 36);
   const meadowAo = register(heightToAoCanvas(meadowHC, 2, 1.45, 112), false, 36, 36);
 
-  // 1b. Riverbed, Shoreline & Trail Verge Multi-Scale Pebbles / River Shingle (512x512 seamless PBR set)
+  // 1b. Riverbed, Shoreline & Trail Verge Multi-Scale Himalayan River Shingle, Gravel & Coarse Sand (512x512 seamless PBR set)
   const [pebC, pebCtx] = makeCanvas(512, 512);
   const [pebHC, pebHCtx] = makeCanvas(512, 512);
   const [pebRC, pebRCtx] = makeCanvas(512, 512);
-  // Damp river silt & coarse sand bed beneath stones
-  pebCtx.fillStyle = '#5c554a';
+  // Textured coarse granite river sand & damp silt bed beneath stones
+  pebCtx.fillStyle = '#6f695f';
   pebCtx.fillRect(0, 0, 512, 512);
-  pebHCtx.fillStyle = '#343434';
+  pebHCtx.fillStyle = '#4a4a4a';
   pebHCtx.fillRect(0, 0, 512, 512);
-  pebRCtx.fillStyle = '#ececec';
+  pebRCtx.fillStyle = '#e0e0e0';
   pebRCtx.fillRect(0, 0, 512, 512);
+
+  // Fine sand & granite silt grains across background bed
+  for (let s = 0; s < 5200; s++) {
+    const sx = (s * 179 + (s % 29) * 19) % 512;
+    const sy = (s * 293 + (s % 23) * 31) % 512;
+    const sw = 1 + (s % 3);
+    const tone = 92 + ((s * 37) % 58);
+    const warm = (s % 5) * 3;
+    pebCtx.fillStyle = `rgb(${tone + warm},${tone + 1},${tone - 4})`;
+    pebCtx.fillRect(sx, sy, sw, 1 + (s % 2));
+    const sh = 66 + ((s * 19) % 34);
+    pebHCtx.fillStyle = `rgb(${sh},${sh},${sh})`;
+    pebHCtx.fillRect(sx, sy, sw, 2);
+  }
 
   const drawWrappedPebble = (
     px: number,
@@ -344,7 +369,34 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     roughVal: number,
     speckleSeed: number,
   ) => {
-    const maxR = Math.max(rx, ry) + 2;
+    const maxR = Math.max(rx, ry) + 3;
+    // Irregular 9-vertex sub-rounded river stone silhouette (organic granite/slate cobble, never plastic circles)
+    const verts: Array<[number, number]> = [];
+    const ptsN = 9;
+    for (let k = 0; k < ptsN; k++) {
+      const a = (k / ptsN) * Math.PI * 2;
+      const wob =
+        0.84 +
+        0.16 * Math.sin(a * 2.0 + speckleSeed * 1.37) +
+        0.09 * Math.cos(a * 3.0 - speckleSeed * 2.11);
+      verts.push([Math.cos(a) * rx * wob, Math.sin(a) * ry * wob]);
+    }
+    const traceStonePath = (ctx: CanvasRenderingContext2D, scaleFactor = 1.0) => {
+      ctx.beginPath();
+      for (let k = 0; k < ptsN; k++) {
+        const p0 = verts[k];
+        const p1 = verts[(k + 1) % ptsN];
+        const mx = ((p0[0] + p1[0]) * 0.5) * scaleFactor;
+        const my = ((p0[1] + p1[1]) * 0.5) * scaleFactor;
+        if (k === 0) {
+          const pLast = verts[ptsN - 1];
+          ctx.moveTo(((pLast[0] + p0[0]) * 0.5) * scaleFactor, ((pLast[1] + p0[1]) * 0.5) * scaleFactor);
+        }
+        ctx.quadraticCurveTo(p0[0] * scaleFactor, p0[1] * scaleFactor, mx, my);
+      }
+      ctx.closePath();
+    };
+
     for (let ox = -512; ox <= 512; ox += 512) {
       if (px + ox + maxR < 0 || px + ox - maxR > 512) continue;
       for (let oy = -512; oy <= 512; oy += 512) {
@@ -352,44 +404,53 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
         const cx = px + ox;
         const cy = py + oy;
 
-        // Albedo with soft edge shadow & top sun-worn mineral sheen
+        // Natural mineral albedo with soft contact edge & internal crystalline grain (no cartoon black outline)
         pebCtx.save();
         pebCtx.translate(cx, cy);
         pebCtx.rotate(ang);
-        pebCtx.fillStyle = `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
-        pebCtx.beginPath();
-        pebCtx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+        traceStonePath(pebCtx, 1.0);
+        const sGrad = pebCtx.createLinearGradient(-rx * 0.6, -ry * 0.6, rx * 0.7, ry * 0.7);
+        sGrad.addColorStop(0, `rgb(${Math.min(230, rgb[0] + 16)},${Math.min(230, rgb[1] + 15)},${Math.min(230, rgb[2] + 13)})`);
+        sGrad.addColorStop(0.55, `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`);
+        sGrad.addColorStop(1, `rgb(${Math.max(40, rgb[0] - 20)},${Math.max(40, rgb[1] - 20)},${Math.max(40, rgb[2] - 18)})`);
+        pebCtx.fillStyle = sGrad;
         pebCtx.fill();
-        pebCtx.strokeStyle = 'rgba(26, 23, 19, 0.42)';
-        pebCtx.lineWidth = 1.2;
+        pebCtx.strokeStyle = 'rgba(42, 39, 34, 0.22)';
+        pebCtx.lineWidth = 0.85;
         pebCtx.stroke();
-        // Mineral grain fleck inside stone
-        pebCtx.fillStyle = speckleSeed % 3 === 0 ? 'rgba(240, 235, 224, 0.18)' : 'rgba(34, 32, 30, 0.16)';
-        pebCtx.fillRect(-rx * 0.35, -ry * 0.25, rx * 0.35, ry * 0.22);
+
+        // Mineral flecking & quartz veinlet inside larger stones
+        if (rx > 4.5) {
+          pebCtx.fillStyle = speckleSeed % 3 === 0 ? 'rgba(235, 232, 224, 0.22)' : 'rgba(54, 52, 48, 0.20)';
+          pebCtx.fillRect(-rx * 0.34, -ry * 0.14, rx * 0.42, Math.max(1.2, ry * 0.18));
+          pebCtx.fillStyle = 'rgba(220, 214, 202, 0.16)';
+          pebCtx.fillRect(rx * 0.08, ry * 0.12, rx * 0.24, Math.max(1.0, ry * 0.14));
+        }
         pebCtx.restore();
 
-        // Domed 3D spherical-cap height gradient for crisp normal & AO relief
+        // Subtle beveled river-worn height profile (flatter natural top instead of shiny bubble-wrap dome)
         pebHCtx.save();
         pebHCtx.translate(cx, cy);
         pebHCtx.rotate(ang);
-        pebHCtx.scale(1, ry / Math.max(1, rx));
-        const hGrad = pebHCtx.createRadialGradient(0, 0, rx * 0.08, 0, 0, rx);
-        hGrad.addColorStop(0, `rgb(${crownH},${crownH},${crownH})`);
-        hGrad.addColorStop(0.72, `rgb(${Math.round(crownH * 0.78)},${Math.round(crownH * 0.78)},${Math.round(crownH * 0.78)})`);
-        hGrad.addColorStop(1, 'rgb(48,48,48)');
-        pebHCtx.fillStyle = hGrad;
-        pebHCtx.beginPath();
-        pebHCtx.arc(0, 0, rx, 0, Math.PI * 2);
+        const hMid = Math.round(crownH * 0.88);
+        const hEdge = Math.round(crownH * 0.56);
+        traceStonePath(pebHCtx, 1.0);
+        pebHCtx.fillStyle = `rgb(${hEdge},${hEdge},${hEdge})`;
+        pebHCtx.fill();
+        traceStonePath(pebHCtx, 0.78);
+        pebHCtx.fillStyle = `rgb(${hMid},${hMid},${hMid})`;
+        pebHCtx.fill();
+        traceStonePath(pebHCtx, 0.48);
+        pebHCtx.fillStyle = `rgb(${crownH},${crownH},${crownH})`;
         pebHCtx.fill();
         pebHCtx.restore();
 
-        // Water-tumbled smoother centers vs matte crevices
+        // Natural mineral roughness (granular matte-to-satin stone, zero plastic sphere sheen)
         pebRCtx.save();
         pebRCtx.translate(cx, cy);
         pebRCtx.rotate(ang);
+        traceStonePath(pebRCtx, 0.92);
         pebRCtx.fillStyle = `rgb(${roughVal},${roughVal},${roughVal})`;
-        pebRCtx.beginPath();
-        pebRCtx.ellipse(0, 0, rx * 0.88, ry * 0.88, 0, 0, Math.PI * 2);
         pebRCtx.fill();
         pebRCtx.restore();
       }
@@ -397,22 +458,22 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   };
 
   const pebbleTones: Array<[number, number, number]> = [
-    [136, 132, 124], // Quartzite grey
-    [116, 118, 122], // River slate
-    [152, 138, 118], // Warm sandstone pebble
-    [102, 98, 92],   // Basalt cobble
-    [164, 156, 144], // Pale granite pebble
-    [132, 114, 96],  // Iron-stained river stone
+    [146, 142, 134], // Pale Himalayan quartzite
+    [122, 126, 130], // Blue-grey river slate
+    [156, 142, 122], // Warm sandstone shingle
+    [108, 106, 102], // Weathered gneiss cobble
+    [168, 160, 148], // Alpine granite pebble
+    [138, 122, 104], // Ochre river stone
   ];
 
-  // Fine coarse gravel bed (950 grains)
-  for (let i = 0; i < 950; i++) {
+  // Fine coarse gravel bed (1100 grains)
+  for (let i = 0; i < 1100; i++) {
     const gx = (i * 199 + (i % 17) * 23) % 512;
     const gy = (i * 311 + (i % 13) * 37) % 512;
-    const rx = 2.2 + (i % 4);
-    const ry = 1.8 + ((i * 3) % 3);
+    const rx = 2.0 + (i % 3.5);
+    const ry = 1.6 + ((i * 3) % 2.8);
     const tone = pebbleTones[i % pebbleTones.length];
-    const shade = 0.86 + ((i % 5) * 0.06);
+    const shade = 0.88 + ((i % 5) * 0.05);
     drawWrappedPebble(
       gx,
       gy,
@@ -420,17 +481,17 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
       ry,
       (i * 0.9) % Math.PI,
       [Math.round(tone[0] * shade), Math.round(tone[1] * shade), Math.round(tone[2] * shade)],
-      115 + (i % 45),
-      150 + (i % 50),
+      118 + (i % 38),
+      188 + (i % 40),
       i,
     );
   }
-  // Medium rounded river pebbles (420 stones)
-  for (let i = 0; i < 420; i++) {
+  // Medium water-worn river pebbles (460 stones)
+  for (let i = 0; i < 460; i++) {
     const px = (i * 241 + (i % 19) * 31 + 17) % 512;
     const py = (i * 379 + (i % 23) * 19 + 11) % 512;
-    const rx = 6.5 + (i % 9);
-    const ry = 4.8 + ((i * 5) % 7);
+    const rx = 5.6 + (i % 8);
+    const ry = 4.2 + ((i * 5) % 6);
     const tone = pebbleTones[(i * 7) % pebbleTones.length];
     const v = ((i * 13) % 24) - 12;
     drawWrappedPebble(
@@ -440,19 +501,19 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
       ry,
       (i * 1.17) % Math.PI,
       [tone[0] + v, tone[1] + v, tone[2] + v],
-      165 + (i % 52),
-      112 + (i % 46),
+      152 + (i % 44),
+      156 + (i % 42),
       i + 3,
     );
   }
-  // Larger cobble stones (115 stones)
-  for (let i = 0; i < 115; i++) {
+  // Larger flat-topped river cobble stones (125 stones)
+  for (let i = 0; i < 125; i++) {
     const px = (i * 283 + (i % 11) * 47 + 29) % 512;
     const py = (i * 409 + (i % 13) * 41 + 23) % 512;
-    const rx = 13 + (i % 11);
-    const ry = 9.5 + ((i * 3) % 8);
+    const rx = 11.5 + (i % 9);
+    const ry = 8.5 + ((i * 3) % 7);
     const tone = pebbleTones[(i * 5 + 2) % pebbleTones.length];
-    const v = ((i * 17) % 26) - 13;
+    const v = ((i * 17) % 24) - 12;
     drawWrappedPebble(
       px,
       py,
@@ -460,15 +521,15 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
       ry,
       (i * 0.73) % Math.PI,
       [tone[0] + v, tone[1] + v, tone[2] + v],
-      195 + (i % 52),
-      96 + (i % 44),
+      178 + (i % 44),
+      140 + (i % 42),
       i + 9,
     );
   }
   const pebbleMap = register(pebC, true, 1, 1);
-  const pebbleNormal = register(heightToNormalCanvas(pebHC, 2.8), false, 1, 1);
+  const pebbleNormal = register(heightToNormalCanvas(pebHC, 1.45), false, 1, 1);
   const pebbleRough = register(pebRC, false, 1, 1);
-  const pebbleAo = register(heightToAoCanvas(pebHC, 3, 1.7, 92), false, 1, 1);
+  const pebbleAo = register(heightToAoCanvas(pebHC, 3, 1.25, 118), false, 1, 1);
 
   // 2. Authentic Damp Patan Durbar Square Quartzite & Slate Flagstones
   const [cobbleC, cobbleCtx] = makeCanvas(512, 512);
@@ -716,30 +777,117 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   const woodMap = register(woodC, true, 1, 2);
   const woodNormal = register(heightToNormalCanvas(woodHC, 2.0), false, 1, 2);
 
-  // 7. Fissured Himalayan Deodar / Pine Tree Bark
-  const [barkC, barkCtx] = makeCanvas(256, 256);
-  const [barkHC, barkHCtx] = makeCanvas(256, 256);
-  barkCtx.fillStyle = '#46382c';
-  barkCtx.fillRect(0, 0, 256, 256);
-  barkHCtx.fillStyle = '#505050';
-  barkHCtx.fillRect(0, 0, 256, 256);
-  for (let x = 0; x < 256; x += 6) {
-    for (let y = 0; y < 256; y += 18) {
-      const hsh = (x * 17 + y * 31) % 30;
-      const r = 68 + hsh;
-      const g = 54 + Math.floor(hsh * 0.75);
-      const b = 42 + Math.floor(hsh * 0.55);
-      barkCtx.fillStyle = `rgb(${r},${g},${b})`;
-      barkCtx.fillRect(x, y + (x % 9), 4, 15);
-      barkCtx.fillStyle = 'rgba(20, 14, 10, 0.55)';
-      barkCtx.fillRect(x + 4, y, 2, 18);
-      const hv = 150 + hsh * 2;
-      barkHCtx.fillStyle = `rgb(${hv},${hv},${hv})`;
-      barkHCtx.fillRect(x, y + (x % 9), 4, 15);
+  // 7. Continuous Longitudinal Fissured Tree Bark (512x512 seamless ridges, V-furrows, moss flecks & normal map)
+  const [barkC, barkCtx] = makeCanvas(512, 512);
+  const [barkHC, barkHCtx] = makeCanvas(512, 512);
+  const barkRand = makeSeedRand(7701);
+  barkCtx.fillStyle = '#4a3a2d';
+  barkCtx.fillRect(0, 0, 512, 512);
+  barkHCtx.fillStyle = '#7e7e7e';
+  barkHCtx.fillRect(0, 0, 512, 512);
+
+  // Soft organic bark plate mottling & faint moss patina wrapped cleanly
+  for (let i = 0; i < 190; i++) {
+    const mx = barkRand() * 512;
+    const my = barkRand() * 512;
+    const rx = 14 + barkRand() * 28;
+    const ry = 54 + barkRand() * 110;
+    const mCol =
+      i % 7 === 0
+        ? 'rgba(72, 92, 54, 0.16)'
+        : i % 2 === 0
+          ? 'rgba(98, 80, 62, 0.22)'
+          : 'rgba(34, 25, 19, 0.24)';
+    for (const ox of [-512, 0, 512]) {
+      for (const oy of [-512, 0, 512]) {
+        if (mx + ox < -rx || mx + ox > 512 + rx || my + oy < -ry || my + oy > 512 + ry) continue;
+        barkCtx.fillStyle = mCol;
+        barkCtx.beginPath();
+        barkCtx.ellipse(mx + ox, my + oy, rx, ry, (barkRand() - 0.5) * 0.12, 0, Math.PI * 2);
+        barkCtx.fill();
+      }
     }
   }
-  const barkMap = register(barkC, true, 2, 3);
-  const barkNormal = register(heightToNormalCanvas(barkHC, 3.0), false, 2, 3);
+
+  // Interlocking sinuous longitudinal bark plates & deep shadowed crevices
+  for (let i = 0; i < 620; i++) {
+    const bx = barkRand() * 512;
+    const by = barkRand() * 512;
+    const len = 95 + barkRand() * 230;
+    const wid = 1.4 + barkRand() * 4.2;
+    const sway = (barkRand() - 0.5) * 20;
+    const isFurrow = i % 2 === 0;
+    const alCol = isFurrow
+      ? i % 4 === 0
+        ? 'rgba(22, 16, 12, 0.62)'
+        : 'rgba(36, 27, 20, 0.48)'
+      : i % 5 === 0
+        ? 'rgba(130, 108, 86, 0.36)'
+        : 'rgba(104, 86, 68, 0.34)';
+    const htCol = isFurrow ? 'rgba(32, 32, 32, 0.65)' : 'rgba(212, 212, 212, 0.44)';
+
+    for (const ox of [-512, 0, 512]) {
+      for (const oy of [-512, 0, 512]) {
+        const sx = bx + ox;
+        const sy = by + oy;
+        if (sx < -32 || sx > 544 || sy < -len || sy > 512 + len) continue;
+        barkCtx.strokeStyle = alCol;
+        barkCtx.lineWidth = wid;
+        barkCtx.lineCap = 'round';
+        barkCtx.beginPath();
+        barkCtx.moveTo(sx, sy);
+        barkCtx.bezierCurveTo(sx + sway * 0.6, sy + len * 0.33, sx - sway * 0.4, sy + len * 0.68, sx + sway * 0.25, sy + len);
+        barkCtx.stroke();
+
+        barkHCtx.strokeStyle = htCol;
+        barkHCtx.lineWidth = wid;
+        barkHCtx.lineCap = 'round';
+        barkHCtx.beginPath();
+        barkHCtx.moveTo(sx, sy);
+        barkHCtx.bezierCurveTo(sx + sway * 0.6, sy + len * 0.33, sx - sway * 0.4, sy + len * 0.68, sx + sway * 0.25, sy + len);
+        barkHCtx.stroke();
+      }
+    }
+  }
+  const barkMap = register(barkC, true, 2, 2);
+  const barkNormal = register(heightToNormalCanvas(barkHC, 2.7), false, 2, 2);
+
+  // 7a. Smooth Copper-Mahogany Cherry & Maple Bark with Horizontal Lenticel Bands (512x512)
+  const [chBarkC, chBarkCtx] = makeCanvas(512, 512);
+  const chRand = makeSeedRand(7702);
+  chBarkCtx.fillStyle = '#53382e';
+  chBarkCtx.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 240; i++) {
+    const x = chRand() * 512;
+    const y = chRand() * 512;
+    const len = 80 + chRand() * 190;
+    chBarkCtx.strokeStyle = i % 2 === 0 ? 'rgba(66, 44, 36, 0.34)' : 'rgba(96, 67, 54, 0.26)';
+    chBarkCtx.lineWidth = 2 + chRand() * 4;
+    for (const oy of [-512, 0, 512]) {
+      chBarkCtx.beginPath();
+      chBarkCtx.moveTo(x, y + oy);
+      chBarkCtx.quadraticCurveTo(x + (chRand() - 0.5) * 10, y + oy + len * 0.5, x, y + oy + len);
+      chBarkCtx.stroke();
+    }
+  }
+  for (let i = 0; i < 320; i++) {
+    const lx = chRand() * 512;
+    const ly = chRand() * 512;
+    const lw = 16 + chRand() * 58;
+    const lh = 1.4 + chRand() * 3.0;
+    const lCol = i % 3 === 0 ? 'rgba(154, 104, 72, 0.54)' : i % 3 === 1 ? 'rgba(124, 78, 54, 0.48)' : 'rgba(42, 26, 20, 0.52)';
+    for (const ox of [-512, 0, 512]) {
+      if (lx + ox < -lw || lx + ox > 512 + lw) continue;
+      chBarkCtx.strokeStyle = lCol;
+      chBarkCtx.lineWidth = lh;
+      chBarkCtx.lineCap = 'round';
+      chBarkCtx.beginPath();
+      chBarkCtx.moveTo(lx + ox, ly);
+      chBarkCtx.quadraticCurveTo(lx + ox + lw * 0.5, ly + (chRand() - 0.5) * 4, lx + ox + lw, ly + (chRand() - 0.5) * 2);
+      chBarkCtx.stroke();
+    }
+  }
+  const barkCherryMap = register(chBarkC, true, 2, 2);
 
   // 7b. Weathered Alpine Gneiss & Stratified Outcrop Rock PBR Maps (seamless 512x512 albedo, normal, roughness, AO)
   const [rockC, rockCtx] = makeCanvas(512, 512);
@@ -924,77 +1072,150 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   }
   const pineCanopyMap = register(pcC, true, 3, 2);
 
-  // 8. Alpha-Cutout Botanical Foliage: Himalayan Deodar Pine Needle Bough Card
-  const [pineC, pineCtx] = makeCanvas(256, 256);
-  pineCtx.clearRect(0, 0, 256, 256);
-  // Central woody branchlet
-  pineCtx.strokeStyle = '#4b3623';
-  pineCtx.lineWidth = 5;
+  // 8. Alpha-Cutout Botanical Foliage: Himalayan Deodar Cedar Needle Rosette Bough (512x512)
+  const [pineC, pineCtx] = makeCanvas(512, 512);
+  pineCtx.clearRect(0, 0, 512, 512);
+  const deodarRand = makeSeedRand(8101);
+  // Woody reddish-brown forked cedar twig skeleton
+  pineCtx.lineCap = 'round';
+  pineCtx.strokeStyle = '#4f3825';
+  pineCtx.lineWidth = 10;
   pineCtx.beginPath();
-  pineCtx.moveTo(128, 250);
-  pineCtx.lineTo(128, 36);
+  pineCtx.moveTo(256, 496);
+  pineCtx.quadraticCurveTo(248, 300, 256, 86);
   pineCtx.stroke();
-  // Dense layered conifer needle tufts radiating along branchlet
-  for (let i = 0; i < 240; i++) {
-    const t = i / 240;
-    const y = 242 - t * 212;
-    const maxSpread = 112 * Math.sin(Math.pow(1 - t * 0.85, 0.7) * Math.PI * 0.55);
-    const side = i % 2 === 0 ? -1 : 1;
-    const len = (0.35 + ((i * 29) % 65) / 100) * maxSpread;
-    const tipX = 128 + side * len;
-    const tipY = y - 14 - ((i * 13) % 18);
-    const gTone = 52 + ((i * 19) % 38);
-    pineCtx.strokeStyle = `rgb(${Math.round(gTone * 0.52)}, ${gTone}, ${Math.round(gTone * 0.44)})`;
-    pineCtx.lineWidth = 2.6;
+  const twigNodes: Array<{ x: number; y: number }> = [];
+  for (let b = 0; b < 8; b++) {
+    const t = b / 7;
+    const by = 435 - t * 310;
+    const dir = b % 2 === 0 ? -1 : 1;
+    const span = (175 - t * 92) * (0.85 + deodarRand() * 0.3);
+    const ex = 256 + dir * span;
+    const ey = by - 46 - deodarRand() * 34;
+    pineCtx.strokeStyle = '#573f2a';
+    pineCtx.lineWidth = 6 - t * 2.5;
     pineCtx.beginPath();
-    pineCtx.moveTo(128 + side * 3, y);
-    pineCtx.lineTo(tipX, tipY);
+    pineCtx.moveTo(256, by);
+    pineCtx.quadraticCurveTo(256 + dir * span * 0.48, by - 12, ex, ey);
     pineCtx.stroke();
-    // Fine secondary needles off sub-twigs
-    for (let k = -1; k <= 1; k += 2) {
-      pineCtx.strokeStyle = `rgb(${Math.round(gTone * 0.46)}, ${gTone + 8}, ${Math.round(gTone * 0.42)})`;
-      pineCtx.lineWidth = 1.8;
-      pineCtx.beginPath();
-      pineCtx.moveTo(128 + side * len * 0.55, (y + tipY) * 0.5);
-      pineCtx.lineTo(128 + side * len * 0.78 + k * 7, tipY - 9);
-      pineCtx.stroke();
+    for (let s = 1; s <= 5; s++) {
+      const st = s / 5;
+      twigNodes.push({
+        x: THREE.MathUtils.lerp(256, ex, st),
+        y: THREE.MathUtils.lerp(by, ey, st) - Math.sin(st * Math.PI) * 8,
+      });
+    }
+  }
+  for (let s = 0; s < 10; s++) {
+    twigNodes.push({ x: 256 + (deodarRand() - 0.5) * 14, y: 440 - s * 39 });
+  }
+  // Clustered cedar needle rosettes around twig nodes (dark shadowed base -> sunlit glaucous tips)
+  for (let layer = 0; layer < 2; layer++) {
+    for (const node of twigNodes) {
+      const nCount = layer === 0 ? 22 : 18;
+      for (let n = 0; n < nCount; n++) {
+        const ang = (n / nCount) * Math.PI * 2 + deodarRand() * 0.45;
+        const len = (layer === 0 ? 28 : 22) + deodarRand() * 24;
+        const tx = node.x + Math.cos(ang) * len;
+        const ty = node.y + Math.sin(ang) * len * 0.85 - 6;
+        const gBase = layer === 0 ? 44 + Math.floor(deodarRand() * 24) : 74 + Math.floor(deodarRand() * 36);
+        pineCtx.strokeStyle = `rgb(${Math.round(gBase * 0.50)}, ${gBase}, ${Math.round(gBase * 0.46)})`;
+        pineCtx.lineWidth = layer === 0 ? 3.2 : 2.3;
+        pineCtx.beginPath();
+        pineCtx.moveTo(node.x, node.y);
+        pineCtx.quadraticCurveTo((node.x + tx) * 0.5, (node.y + ty) * 0.5 - 4, tx, ty);
+        pineCtx.stroke();
+      }
     }
   }
   const pineNeedlesMap = register(pineC, true, 1, 1, true);
 
-  // 9. Alpha-Cutout Pinnate Coconut Palm Frond Leaflets
+  // 8b. Alpha-Cutout Soft Feathered Cupressus Cypress Scale-Spray Card (512x512)
+  const [cypC, cypCtx] = makeCanvas(512, 512);
+  cypCtx.clearRect(0, 0, 512, 512);
+  const cypRand = makeSeedRand(8102);
+  const drawCypressPlume = (cx: number, cy: number, ang: number, len: number, col: string) => {
+    cypCtx.save();
+    cypCtx.translate(cx, cy);
+    cypCtx.rotate(ang);
+    cypCtx.strokeStyle = col;
+    cypCtx.lineCap = 'round';
+    cypCtx.lineWidth = 4.2;
+    cypCtx.beginPath();
+    cypCtx.moveTo(0, 0);
+    cypCtx.quadraticCurveTo(len * 0.08, -len * 0.55, 0, -len);
+    cypCtx.stroke();
+    for (let k = 0; k < 12; k++) {
+      const kt = 0.14 + (k / 12) * 0.82;
+      const ky = -len * kt;
+      const spread = (1 - kt * 0.65) * len * 0.34;
+      for (const side of [-1, 1]) {
+        cypCtx.lineWidth = 3.2 - kt * 1.4;
+        cypCtx.beginPath();
+        cypCtx.moveTo(0, ky);
+        cypCtx.quadraticCurveTo(side * spread * 0.6, ky - 10, side * spread, ky - 22);
+        cypCtx.stroke();
+      }
+    }
+    cypCtx.restore();
+  };
+  cypCtx.strokeStyle = '#403022';
+  cypCtx.lineWidth = 9;
+  cypCtx.beginPath();
+  cypCtx.moveTo(256, 492);
+  cypCtx.lineTo(256, 120);
+  cypCtx.stroke();
+  const cypLayers = ['#223a24', '#2c4a2e', '#385c39', '#486e46'];
+  for (let i = 0; i < 115; i++) {
+    const r = Math.pow(cypRand(), 0.55) * 175;
+    const a = cypRand() * Math.PI * 2;
+    const cx = 256 + Math.cos(a) * r * 0.88;
+    const cy = 262 + Math.sin(a) * r * 0.98;
+    const pAng = (cx - 256) * 0.0028 + (cypRand() - 0.5) * 0.62;
+    const col = cypLayers[Math.min(3, Math.floor((i / 115) * 4))];
+    drawCypressPlume(cx, cy, pAng, 44 + cypRand() * 44, col);
+  }
+  const cypressFoliageMap = register(cypC, true, 1, 1, true);
+
+  // 9. Alpha-Cutout Pinnate Coconut Palm Frond Leaflets (256x512 with midribs & curved tips)
   const [palmC, palmCtx] = makeCanvas(256, 512);
   palmCtx.clearRect(0, 0, 256, 512);
-  // Central fibrous rachis stem
-  palmCtx.strokeStyle = '#5c6e32';
+  palmCtx.strokeStyle = '#627434';
   palmCtx.lineWidth = 7;
+  palmCtx.lineCap = 'round';
   palmCtx.beginPath();
   palmCtx.moveTo(128, 508);
   palmCtx.lineTo(128, 16);
   palmCtx.stroke();
-  for (let i = 0; i < 42; i++) {
-    const t = i / 41;
-    const y = 492 - t * 468;
-    const span = 118 * Math.sin(Math.pow(1 - t * 0.9, 0.65) * Math.PI * 0.58 + 0.25);
+  for (let i = 0; i < 54; i++) {
+    const t = i / 53;
+    const y = 492 - t * 470;
+    const span = 120 * Math.sin(Math.pow(1 - t * 0.88, 0.62) * Math.PI * 0.58 + 0.24);
     for (const side of [-1, 1]) {
-      const g = 74 + ((i * 17 + (side > 0 ? 11 : 0)) % 34);
-      palmCtx.fillStyle = `rgb(${Math.round(g * 0.54)}, ${g}, ${Math.round(g * 0.36)})`;
+      const g = 74 + ((i * 17 + (side > 0 ? 11 : 0)) % 36);
+      palmCtx.fillStyle = `rgb(${Math.round(g * 0.52)}, ${g}, ${Math.round(g * 0.34)})`;
       palmCtx.beginPath();
       palmCtx.moveTo(128, y);
       palmCtx.quadraticCurveTo(
-        128 + side * span * 0.55,
+        128 + side * span * 0.58,
         y - 16,
         128 + side * span,
-        y + 18,
+        y + 20,
       );
       palmCtx.quadraticCurveTo(
         128 + side * span * 0.45,
-        y - 4,
+        y - 3,
         128,
-        y + 7,
+        y + 6,
       );
       palmCtx.closePath();
       palmCtx.fill();
+      palmCtx.strokeStyle = 'rgba(170, 205, 110, 0.34)';
+      palmCtx.lineWidth = 1.0;
+      palmCtx.beginPath();
+      palmCtx.moveTo(128, y + 2);
+      palmCtx.quadraticCurveTo(128 + side * span * 0.52, y - 9, 128 + side * span * 0.9, y + 14);
+      palmCtx.stroke();
     }
   }
   const palmFrondMap = register(palmC, true, 1, 1, true);
@@ -1169,11 +1390,6 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     mapCtx.ellipse(140, 130, 45 + ring * 26, 30 + ring * 18, 0.3, 0, Math.PI * 2);
     mapCtx.stroke();
   }
-  // Turquoise Fewa / Tilicho glacial lake on NW map
-  mapCtx.fillStyle = '#1f7a8c';
-  mapCtx.beginPath();
-  mapCtx.ellipse(76, 66, 34, 22, -0.2, 0, Math.PI * 2);
-  mapCtx.fill();
   // Glacial river contour
   mapCtx.strokeStyle = '#2d626e';
   mapCtx.lineWidth = 20;
@@ -1646,30 +1862,33 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   const agedBronzeRough = register(brzRC, false, 2, 2);
 
   // 19. High-Detail Alpha-Cutout Botanical Tree Canopy & Blossom Sprays (512x512)
-  const makeSeedRand = (s: number) => {
-    let state = s >>> 0;
-    return () => {
-      state = (state * 1664525 + 1013904223) >>> 0;
-      return state / 4294967296;
-    };
-  };
 
   const drawFoliageTwigs = (ctx: CanvasRenderingContext2D, twigCol: string, rand: () => number) => {
     ctx.strokeStyle = twigCol;
     ctx.lineCap = 'round';
-    ctx.lineWidth = 9;
+    ctx.lineWidth = 10;
     ctx.beginPath();
-    ctx.moveTo(256, 504);
-    ctx.quadraticCurveTo(246, 360, 256, 175);
+    ctx.moveTo(256, 506);
+    ctx.quadraticCurveTo(244, 340, 256, 128);
     ctx.stroke();
-    for (let b = 0; b < 7; b++) {
-      const yStart = 430 - b * 44;
+    for (let b = 0; b < 10; b++) {
+      const yStart = 446 - b * 35;
       const dir = b % 2 === 0 ? -1 : 1;
-      const len = 86 + rand() * 70;
-      ctx.lineWidth = 4.5 - b * 0.35;
+      const len = 96 + rand() * 88;
+      const midX = 256 + dir * len * 0.52;
+      const midY = yStart - 28;
+      const endX = 256 + dir * len;
+      const endY = yStart - 66 - rand() * 34;
+      ctx.lineWidth = 5.0 - b * 0.32;
       ctx.beginPath();
-      ctx.moveTo(254, yStart);
-      ctx.quadraticCurveTo(256 + dir * len * 0.55, yStart - 28, 256 + dir * len, yStart - 64 - rand() * 24);
+      ctx.moveTo(255, yStart);
+      ctx.quadraticCurveTo(midX, midY, endX, endY);
+      ctx.stroke();
+      // Fine forked sub-twigs
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(midX, midY);
+      ctx.lineTo(midX + dir * 28, midY - 42 - rand() * 22);
       ctx.stroke();
     }
   };
@@ -1677,11 +1896,13 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   const drawLeafSprayCard = (
     seed: number,
     twigCol: string,
-    palette: string[],
+    shadowPalette: string[],
+    midPalette: string[],
+    sunPalette: string[],
     leafCount: number,
     leafLen: number,
     leafWid: number,
-    serrated = false,
+    shapeKind: 'maple' | 'birch' | 'heart' | 'jacaranda' | 'bloom' = 'heart',
   ): THREE.CanvasTexture => {
     const [c, ctx] = makeCanvas(512, 512);
     ctx.clearRect(0, 0, 512, 512);
@@ -1689,180 +1910,354 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     drawFoliageTwigs(ctx, twigCol, rand);
 
     for (let i = 0; i < leafCount; i++) {
-      const t = i / leafCount;
-      const radius = Math.pow(rand(), 0.56) * 206;
+      const depthLayer = i / leafCount; // 0 = dark inner depth leaves, 1 = sunlit outer tips
+      const radius = Math.pow(rand(), 0.56) * 204;
       const ang = rand() * Math.PI * 2;
       const cx = 256 + Math.cos(ang) * radius;
-      const cy = 248 + Math.sin(ang) * radius * 0.96;
-      const lAngle = ang + (rand() - 0.5) * 1.1;
-      const sc = (0.72 + rand() * 0.58) * (1.0 - radius / 580);
-      const col = palette[Math.floor(rand() * palette.length)];
+      const cy = 248 + Math.sin(ang) * radius * 0.94;
+      const lAngle = ang + (rand() - 0.5) * 1.15;
+      const sc = (0.72 + rand() * 0.56) * (1.0 - radius / 620);
+      const pal = depthLayer < 0.34 ? shadowPalette : depthLayer < 0.72 ? midPalette : sunPalette;
+      const col = pal[Math.floor(rand() * pal.length)];
 
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(lAngle);
       ctx.scale(sc, sc);
-      ctx.fillStyle = col;
-      ctx.beginPath();
-      if (serrated) {
-        // 5-lobed maple-like silhouette
-        ctx.moveTo(0, -leafLen);
-        ctx.lineTo(leafWid * 0.55, -leafLen * 0.38);
-        ctx.lineTo(leafWid * 1.15, -leafLen * 0.45);
-        ctx.lineTo(leafWid * 0.62, 0);
-        ctx.lineTo(leafWid * 0.9, leafLen * 0.46);
-        ctx.lineTo(0, leafLen * 0.28);
-        ctx.lineTo(-leafWid * 0.9, leafLen * 0.46);
-        ctx.lineTo(-leafWid * 0.62, 0);
-        ctx.lineTo(-leafWid * 1.15, -leafLen * 0.45);
-        ctx.lineTo(-leafWid * 0.55, -leafLen * 0.38);
-      } else {
-        ctx.moveTo(0, -leafLen);
-        ctx.quadraticCurveTo(leafWid, -leafLen * 0.15, 0, leafLen * 0.55);
-        ctx.quadraticCurveTo(-leafWid, -leafLen * 0.15, 0, -leafLen);
-      }
-      ctx.closePath();
-      ctx.fill();
 
-      // Subtle midrib vein highlight
-      ctx.strokeStyle = t > 0.5 ? 'rgba(255,255,230,0.18)' : 'rgba(15,28,12,0.22)';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(0, leafLen * 0.42);
-      ctx.lineTo(0, -leafLen * 0.85);
-      ctx.stroke();
+      if (shapeKind === 'maple') {
+        // Real curved 5-lobed palmate serrated maple leaf + slender petiole
+        ctx.strokeStyle = twigCol;
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(0, leafLen * 0.55);
+        ctx.lineTo(0, leafLen * 0.25);
+        ctx.stroke();
+
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.moveTo(0, leafLen * 0.28);
+        ctx.quadraticCurveTo(leafWid * 0.42, leafLen * 0.52, leafWid * 0.85, leafLen * 0.46);
+        ctx.quadraticCurveTo(leafWid * 0.58, leafLen * 0.22, leafWid * 0.48, leafLen * 0.12);
+        ctx.quadraticCurveTo(leafWid * 0.88, -leafLen * 0.08, leafWid * 1.18, -leafLen * 0.38);
+        ctx.quadraticCurveTo(leafWid * 0.72, -leafLen * 0.34, leafWid * 0.45, -leafLen * 0.28);
+        ctx.quadraticCurveTo(leafWid * 0.52, -leafLen * 0.70, 0, -leafLen * 1.04);
+        ctx.quadraticCurveTo(-leafWid * 0.52, -leafLen * 0.70, -leafWid * 0.45, -leafLen * 0.28);
+        ctx.quadraticCurveTo(-leafWid * 0.72, -leafLen * 0.34, -leafWid * 1.18, -leafLen * 0.38);
+        ctx.quadraticCurveTo(-leafWid * 0.88, -leafLen * 0.08, -leafWid * 0.48, leafLen * 0.12);
+        ctx.quadraticCurveTo(-leafWid * 0.58, leafLen * 0.22, -leafWid * 0.85, leafLen * 0.46);
+        ctx.quadraticCurveTo(-leafWid * 0.42, leafLen * 0.52, 0, leafLen * 0.28);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(255, 225, 190, 0.22)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(0, leafLen * 0.24);
+        ctx.lineTo(0, -leafLen * 0.90);
+        ctx.moveTo(0, leafLen * 0.12);
+        ctx.lineTo(leafWid * 0.98, -leafLen * 0.32);
+        ctx.moveTo(0, leafLen * 0.12);
+        ctx.lineTo(-leafWid * 0.98, -leafLen * 0.32);
+        ctx.stroke();
+      } else if (shapeKind === 'birch') {
+        // Doubly-serrated ovate-deltoid birch leaf
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.moveTo(0, leafLen * 0.48);
+        ctx.quadraticCurveTo(leafWid * 1.15, leafLen * 0.24, leafWid * 0.92, -leafLen * 0.18);
+        ctx.quadraticCurveTo(leafWid * 0.52, -leafLen * 0.62, 0, -leafLen);
+        ctx.quadraticCurveTo(-leafWid * 0.52, -leafLen * 0.62, -leafWid * 0.92, -leafLen * 0.18);
+        ctx.quadraticCurveTo(-leafWid * 1.15, leafLen * 0.24, 0, leafLen * 0.48);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = depthLayer > 0.5 ? 'rgba(255,250,200,0.28)' : 'rgba(25,38,16,0.28)';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(0, leafLen * 0.44);
+        ctx.lineTo(0, -leafLen * 0.9);
+        for (const vy of [-0.4, -0.05, 0.25]) {
+          ctx.moveTo(0, leafLen * vy);
+          ctx.lineTo(leafWid * 0.62, leafLen * (vy - 0.22));
+          ctx.moveTo(0, leafLen * vy);
+          ctx.lineTo(-leafWid * 0.62, leafLen * (vy - 0.22));
+        }
+        ctx.stroke();
+      } else if (shapeKind === 'jacaranda') {
+        if (i % 3 === 0) {
+          // Feathery bipinnate fern-like leaf spray
+          ctx.fillStyle = '#3f632e';
+          for (let p = -3; p <= 3; p++) {
+            ctx.beginPath();
+            ctx.ellipse(p * 4, p * 4.5, 9, 3.2, 0.35, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else {
+          // Trumpet-bell violet blossom cluster
+          ctx.fillStyle = col;
+          ctx.beginPath();
+          ctx.moveTo(-leafWid * 0.5, leafLen * 0.35);
+          ctx.quadraticCurveTo(-leafWid * 0.9, -leafLen * 0.35, -leafWid * 0.35, -leafLen * 0.82);
+          ctx.lineTo(0, -leafLen * 0.56);
+          ctx.lineTo(leafWid * 0.35, -leafLen * 0.82);
+          ctx.quadraticCurveTo(leafWid * 0.9, -leafLen * 0.35, leafWid * 0.5, leafLen * 0.35);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = 'rgba(244, 232, 255, 0.42)';
+          ctx.beginPath();
+          ctx.arc(0, leafLen * 0.08, leafWid * 0.22, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (shapeKind === 'bloom') {
+        if (i % 4 === 0) {
+          // Dark evergreen backing leaf
+          ctx.fillStyle = '#2d4b24';
+          ctx.beginPath();
+          ctx.ellipse(0, 0, leafWid * 0.65, leafLen * 0.92, 0, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          // Ruffled 5-petal blossom (Gulmohar / Lali Gurans Rhododendron)
+          for (let p = 0; p < 5; p++) {
+            ctx.save();
+            ctx.rotate((p / 5) * Math.PI * 2);
+            ctx.fillStyle = col;
+            ctx.beginPath();
+            ctx.ellipse(0, -leafLen * 0.46, leafWid * 0.46, leafLen * 0.46, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+          ctx.fillStyle = '#ffd97d';
+          ctx.beginPath();
+          ctx.arc(0, 0, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else {
+        // Heart-shaped long-drip-tip Pipal / Broadleaf blade with herringbone veins
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.moveTo(0, -leafLen * 1.12);
+        ctx.bezierCurveTo(leafWid * 0.25, -leafLen * 0.62, leafWid * 1.12, -leafLen * 0.22, leafWid * 0.98, leafLen * 0.28);
+        ctx.bezierCurveTo(leafWid * 0.84, leafLen * 0.64, leafWid * 0.26, leafLen * 0.62, 0, leafLen * 0.42);
+        ctx.bezierCurveTo(-leafWid * 0.26, leafLen * 0.62, -leafWid * 0.84, leafLen * 0.64, -leafWid * 0.98, leafLen * 0.28);
+        ctx.bezierCurveTo(-leafWid * 1.12, -leafLen * 0.22, -leafWid * 0.25, -leafLen * 0.62, 0, -leafLen * 1.12);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = depthLayer > 0.5 ? 'rgba(240,255,212,0.28)' : 'rgba(18,32,14,0.28)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(0, leafLen * 0.42);
+        ctx.lineTo(0, -leafLen * 0.96);
+        for (const vy of [-0.35, -0.05, 0.22]) {
+          ctx.moveTo(0, leafLen * vy);
+          ctx.quadraticCurveTo(leafWid * 0.42, leafLen * (vy - 0.14), leafWid * 0.72, leafLen * (vy - 0.25));
+          ctx.moveTo(0, leafLen * vy);
+          ctx.quadraticCurveTo(-leafWid * 0.42, leafLen * (vy - 0.14), -leafWid * 0.72, leafLen * (vy - 0.25));
+        }
+        ctx.stroke();
+      }
       ctx.restore();
     }
     return register(c, true, 1, 1, true);
   };
 
-  // 19a. Japanese Sakura (5-petal notched cherry blossom cluster + dark cherry twigs)
+  // 19a. Japanese Sakura (210 depth-layered notched cherry blossoms, rose throats, stamen anthers, plump buds & twigs)
   const [sakC, sakCtx] = makeCanvas(512, 512);
   sakCtx.clearRect(0, 0, 512, 512);
   const sakRand = makeSeedRand(9101);
-  drawFoliageTwigs(sakCtx, '#3e2926', sakRand);
-  const sakuraCols = ['#f7c8d6', '#f4b4c8', '#fadde6', '#ee9eb8', '#fceaf0'];
-  // A few young bronze-green cherry leaves peeking between blossoms
-  for (let i = 0; i < 36; i++) {
-    const r = Math.pow(sakRand(), 0.58) * 185;
+  drawFoliageTwigs(sakCtx, '#3e2624', sakRand);
+  const sakShadowCols = ['#c87592', '#d2849e', '#be6987'];
+  const sakMidCols = ['#f3b5c9', '#f7c8d7', '#eea1bc'];
+  const sakSunCols = ['#fce3ec', '#fff0f5', '#fad4e2'];
+  // Young serrated bronze-green cherry leaves peeking between umbel stems
+  for (let i = 0; i < 42; i++) {
+    const r = Math.pow(sakRand(), 0.58) * 188;
     const a = sakRand() * Math.PI * 2;
     sakCtx.save();
     sakCtx.translate(256 + Math.cos(a) * r, 246 + Math.sin(a) * r * 0.92);
     sakCtx.rotate(a);
-    sakCtx.fillStyle = '#5c7c44';
+    sakCtx.fillStyle = i % 2 === 0 ? '#506f3b' : '#658549';
     sakCtx.beginPath();
-    sakCtx.ellipse(0, 0, 9, 22, 0, 0, Math.PI * 2);
+    sakCtx.moveTo(0, -24);
+    sakCtx.quadraticCurveTo(11, 0, 0, 22);
+    sakCtx.quadraticCurveTo(-11, 0, 0, -24);
     sakCtx.fill();
     sakCtx.restore();
   }
-  for (let i = 0; i < 120; i++) {
+  for (let i = 0; i < 210; i++) {
+    const depthLayer = i / 210;
     const r = Math.pow(sakRand(), 0.54) * 204;
     const a = sakRand() * Math.PI * 2;
     const bx = 256 + Math.cos(a) * r;
     const by = 248 + Math.sin(a) * r * 0.94;
-    const sc = 0.65 + sakRand() * 0.65;
-    const pCol = sakuraCols[Math.floor(sakRand() * sakuraCols.length)];
+    const sc = (0.58 + sakRand() * 0.56) * (1.0 - r / 680);
+    const pal = depthLayer < 0.3 ? sakShadowCols : depthLayer < 0.72 ? sakMidCols : sakSunCols;
+    const pCol = pal[Math.floor(sakRand() * pal.length)];
+
     sakCtx.save();
     sakCtx.translate(bx, by);
     sakCtx.rotate(sakRand() * Math.PI * 2);
     sakCtx.scale(sc, sc);
-    for (let p = 0; p < 5; p++) {
-      sakCtx.save();
-      sakCtx.rotate((p / 5) * Math.PI * 2);
-      sakCtx.fillStyle = pCol;
+    if (i % 7 === 0) {
+      // Plump unopened deep-pink sakura bud
+      sakCtx.fillStyle = '#cf5c82';
       sakCtx.beginPath();
-      sakCtx.moveTo(0, 0);
-      sakCtx.quadraticCurveTo(11, -14, 5, -24);
-      sakCtx.lineTo(0, -19);
-      sakCtx.lineTo(-5, -24);
-      sakCtx.quadraticCurveTo(-11, -14, 0, 0);
-      sakCtx.closePath();
+      sakCtx.ellipse(0, 0, 6.5, 11, 0, 0, Math.PI * 2);
       sakCtx.fill();
-      sakCtx.restore();
+    } else {
+      for (let p = 0; p < 5; p++) {
+        sakCtx.save();
+        sakCtx.rotate((p / 5) * Math.PI * 2);
+        sakCtx.fillStyle = pCol;
+        sakCtx.beginPath();
+        sakCtx.moveTo(0, 0);
+        sakCtx.quadraticCurveTo(12, -14, 5.5, -24);
+        sakCtx.lineTo(0, -19.5);
+        sakCtx.lineTo(-5.5, -24);
+        sakCtx.quadraticCurveTo(-12, -14, 0, 0);
+        sakCtx.closePath();
+        sakCtx.fill();
+        sakCtx.restore();
+      }
+      // Deep crimson throat + radial stamen filaments & golden anthers
+      sakCtx.fillStyle = '#9e264d';
+      sakCtx.beginPath();
+      sakCtx.arc(0, 0, 4.5, 0, Math.PI * 2);
+      sakCtx.fill();
+      sakCtx.strokeStyle = '#d9728f';
+      sakCtx.lineWidth = 0.9;
+      for (let st = 0; st < 7; st++) {
+        const sa = (st / 7) * Math.PI * 2;
+        sakCtx.beginPath();
+        sakCtx.moveTo(0, 0);
+        sakCtx.lineTo(Math.cos(sa) * 7.2, Math.sin(sa) * 7.2);
+        sakCtx.stroke();
+        sakCtx.fillStyle = '#ffe285';
+        sakCtx.beginPath();
+        sakCtx.arc(Math.cos(sa) * 7.5, Math.sin(sa) * 7.5, 1.2, 0, Math.PI * 2);
+        sakCtx.fill();
+      }
     }
-    sakCtx.fillStyle = '#b9365f';
-    sakCtx.beginPath();
-    sakCtx.arc(0, 0, 4.2, 0, Math.PI * 2);
-    sakCtx.fill();
-    sakCtx.fillStyle = '#ffe599';
-    sakCtx.beginPath();
-    sakCtx.arc(0, 0, 2.0, 0, Math.PI * 2);
-    sakCtx.fill();
     sakCtx.restore();
   }
   const sakuraBlossomMap = register(sakC, true, 1, 1, true);
 
-  // 19b. Maple, Broadleaf, Birch
+  // 19b. Maple, Broadleaf (Peepal), Birch
   const mapleFoliageMap = drawLeafSprayCard(
     9102,
     '#443025',
-    ['#b83a24', '#cf4e27', '#df7626', '#9b2a1e', '#e5922e'],
-    130,
+    ['#751e16', '#8a261a', '#641b13'],
+    ['#b83a24', '#cf4e27', '#9b2a1e'],
+    ['#df7626', '#e89532', '#efab3e'],
+    190,
     24,
     20,
-    true,
+    'maple',
   );
   const broadleafFoliageMap = drawLeafSprayCard(
     9103,
     '#493a2b',
-    ['#36592e', '#466c36', '#567e3e', '#2d4b25', '#688d46'],
-    155,
-    25,
+    ['#213b1c', '#2a4822', '#26411e'],
+    ['#36592e', '#466c36', '#3d6331'],
+    ['#567e3e', '#688d46', '#769a50'],
+    220,
+    24,
     15,
-    false,
+    'heart',
   );
   const birchLeafMap = drawLeafSprayCard(
     9104,
     '#7c766d',
-    ['#c5a838', '#d9bc46', '#92a43c', '#e6cb5c', '#748e36'],
-    150,
-    20,
+    ['#5b702b', '#6d8234', '#4e6325'],
+    ['#98aa3c', '#b4b83c', '#889e39'],
+    ['#d9bc46', '#e8cf60', '#c8c448'],
+    235,
+    19,
     13,
-    false,
+    'birch',
   );
 
-  // 19c. Jacaranda & Gulmohar
+  // 19c. Jacaranda & Gulmohar / Rhododendron
   const jacarandaBloomMap = drawLeafSprayCard(
     9105,
     '#4e4034',
-    ['#755bc7', '#8970d9', '#6148b2', '#9d87e6', '#4c6d36'],
-    165,
-    18,
-    12,
-    false,
+    ['#4f3894', '#5c43a8', '#3c592a'],
+    ['#755bc7', '#8970d9', '#6148b2'],
+    ['#9d87e6', '#b29ef2', '#8f78e0'],
+    225,
+    19,
+    13,
+    'jacaranda',
   );
   const gulmoharBloomMap = drawLeafSprayCard(
     9106,
     '#4a3a2a',
-    ['#dc411e', '#ee5a24', '#f27c22', '#bf2c16', '#466f30'],
-    165,
+    ['#8f1f14', '#a32418', '#345424'],
+    ['#dc411e', '#ee5a24', '#bf2c16'],
+    ['#f27c22', '#f79834', '#ef6820'],
+    220,
     19,
     13,
-    false,
+    'bloom',
   );
 
-  // 19d. Weeping Willow Hanging Frond Curtain Card
+  // 19d. Weeping Willow Organic Tapered Pendulous Tress Curtain (512x512, zero boxy rectangle edges!)
   const [wilC, wilCtx] = makeCanvas(512, 512);
   wilCtx.clearRect(0, 0, 512, 512);
   const wilRand = makeSeedRand(9107);
-  const willowCols = ['#527839', '#638945', '#446830', '#73984f', '#81a456'];
-  for (let s = 0; s < 13; s++) {
-    const sx = 54 + s * 33 + (wilRand() - 0.5) * 14;
-    const strandLen = 360 + wilRand() * 130;
-    wilCtx.strokeStyle = '#5f6835';
-    wilCtx.lineWidth = 2.4;
+  // Top horizontal arching branchlet spine at y=16..34
+  wilCtx.strokeStyle = '#584e2e';
+  wilCtx.lineWidth = 8;
+  wilCtx.lineCap = 'round';
+  wilCtx.beginPath();
+  wilCtx.moveTo(46, 38);
+  wilCtx.quadraticCurveTo(256, 4, 466, 38);
+  wilCtx.stroke();
+
+  const wilShadow = ['#395626', '#42622c', '#324d21'];
+  const wilMid = ['#547a39', '#628842', '#4c7033'];
+  const wilSun = ['#73984c', '#82a756', '#91b35f'];
+
+  for (let s = 0; s < 21; s++) {
+    const u = s / 20;
+    const archFactor = Math.sin(u * Math.PI); // tallest/longest in center, feathered short at sides
+    const sx = 34 + u * 444 + (wilRand() - 0.5) * 10;
+    const sy = 34 - archFactor * 24;
+    const strandLen = 250 + archFactor * 210 + wilRand() * 48;
+    const ctrlSway = (wilRand() - 0.5) * 38;
+    const endSway = (wilRand() - 0.5) * 28;
+
+    wilCtx.strokeStyle = '#606d32';
+    wilCtx.lineWidth = 2.0;
     wilCtx.beginPath();
-    wilCtx.moveTo(sx, 14);
-    wilCtx.quadraticCurveTo(sx + (wilRand() - 0.5) * 28, strandLen * 0.5, sx + (wilRand() - 0.5) * 22, 14 + strandLen);
+    wilCtx.moveTo(sx, sy);
+    wilCtx.quadraticCurveTo(sx + ctrlSway, sy + strandLen * 0.5, sx + endSway, sy + strandLen);
     wilCtx.stroke();
-    for (let y = 24; y < 14 + strandLen; y += 16) {
+
+    const stepY = 12;
+    for (let dy = 8; dy < strandLen; dy += stepY) {
+      const vt = dy / strandLen;
+      const curX = sx + ctrlSway * 2 * vt * (1 - vt) + endSway * vt * vt;
+      const curY = sy + dy;
+      const layerCol =
+        s % 3 === 0
+          ? wilShadow[Math.floor(wilRand() * wilShadow.length)]
+          : s % 3 === 1
+            ? wilMid[Math.floor(wilRand() * wilMid.length)]
+            : wilSun[Math.floor(wilRand() * wilSun.length)];
+
       for (const side of [-1, 1]) {
+        const lLen = (26 + wilRand() * 14) * (1.0 - vt * 0.28);
         wilCtx.save();
-        wilCtx.translate(sx + side * 6, y);
-        wilCtx.rotate(side * 0.42 + (wilRand() - 0.5) * 0.25);
-        wilCtx.fillStyle = willowCols[Math.floor(wilRand() * willowCols.length)];
+        wilCtx.translate(curX + side * 2, curY);
+        wilCtx.rotate(side * (0.28 + wilRand() * 0.22));
+        wilCtx.fillStyle = layerCol;
+        // Slender curving lanceolate willow leaf blade
         wilCtx.beginPath();
-        wilCtx.ellipse(0, 12, 3.6, 15, 0, 0, Math.PI * 2);
+        wilCtx.moveTo(0, 0);
+        wilCtx.quadraticCurveTo(side * 4.2, lLen * 0.42, side * 2.0, lLen);
+        wilCtx.quadraticCurveTo(-side * 2.5, lLen * 0.48, 0, 0);
+        wilCtx.closePath();
         wilCtx.fill();
         wilCtx.restore();
       }
@@ -1870,20 +2265,83 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   }
   const willowFrondMap = register(wilC, true, 1, 1, true);
 
-  // 19e. Silver Birch White Bark with Dark Horizontal Lenticels
-  const [sbC, sbCtx] = makeCanvas(256, 512);
-  sbCtx.fillStyle = '#dddad2';
-  sbCtx.fillRect(0, 0, 256, 512);
+  // 19e. Silver Birch Papery Peeling Ivory Bark + Tapered Lenticels + Knot Scars + Normal Map (512x512)
+  const [sbC, sbCtx] = makeCanvas(512, 512);
+  const [sbHC, sbHCtx] = makeCanvas(512, 512);
+  sbCtx.fillStyle = '#e5ded1';
+  sbCtx.fillRect(0, 0, 512, 512);
+  sbHCtx.fillStyle = '#848484';
+  sbHCtx.fillRect(0, 0, 512, 512);
   const sbRand = makeSeedRand(9108);
-  for (let i = 0; i < 160; i++) {
-    const lx = sbRand() * 230;
-    const ly = sbRand() * 508;
-    const lw = 16 + sbRand() * 54;
-    const lh = 2 + sbRand() * 5;
-    sbCtx.fillStyle = sbRand() > 0.25 ? 'rgba(42,38,35,0.72)' : 'rgba(92,84,74,0.45)';
-    sbCtx.fillRect(lx, ly, lw, lh);
+
+  // Horizontal papery bark bands & curled peeling edges showing warm amber inner cambium
+  for (let i = 0; i < 65; i++) {
+    const by = sbRand() * 512;
+    const bh = 8 + sbRand() * 24;
+    const tone = i % 3 === 0 ? 'rgba(244, 240, 231, 0.55)' : i % 3 === 1 ? 'rgba(206, 196, 180, 0.45)' : 'rgba(176, 134, 96, 0.22)';
+    for (const oy of [-512, 0, 512]) {
+      sbCtx.fillStyle = tone;
+      sbCtx.fillRect(0, by + oy, 512, bh);
+      // Thin curled paper-bark shadow edge
+      sbCtx.strokeStyle = 'rgba(128, 96, 68, 0.34)';
+      sbCtx.lineWidth = 1.6;
+      sbCtx.beginPath();
+      sbCtx.moveTo(0, by + oy);
+      sbCtx.bezierCurveTo(160, by + oy + (sbRand() - 0.5) * 6, 340, by + oy + (sbRand() - 0.5) * 6, 512, by + oy);
+      sbCtx.stroke();
+      sbHCtx.strokeStyle = i % 2 === 0 ? 'rgba(215,215,215,0.6)' : 'rgba(55,55,55,0.5)';
+      sbHCtx.lineWidth = 2.0;
+      sbHCtx.beginPath();
+      sbHCtx.moveTo(0, by + oy);
+      sbHCtx.lineTo(512, by + oy);
+      sbHCtx.stroke();
+    }
+  }
+  // Tapered organic dark charcoal lenticel streaks (no boxy fillRect strips!)
+  for (let i = 0; i < 320; i++) {
+    const lx = sbRand() * 512;
+    const ly = sbRand() * 512;
+    const lw = 14 + sbRand() * 72;
+    const lh = 1.2 + sbRand() * 3.8;
+    const lCol = sbRand() > 0.25 ? 'rgba(40, 35, 31, 0.78)' : 'rgba(92, 78, 64, 0.52)';
+    for (const ox of [-512, 0, 512]) {
+      if (lx + ox < -lw || lx + ox > 512 + lw) continue;
+      sbCtx.fillStyle = lCol;
+      sbCtx.beginPath();
+      sbCtx.moveTo(lx + ox, ly);
+      sbCtx.quadraticCurveTo(lx + ox + lw * 0.5, ly - lh, lx + ox + lw, ly + (sbRand() - 0.5) * 2);
+      sbCtx.quadraticCurveTo(lx + ox + lw * 0.5, ly + lh, lx + ox, ly);
+      sbCtx.closePath();
+      sbCtx.fill();
+
+      sbHCtx.fillStyle = 'rgba(42, 42, 42, 0.65)';
+      sbHCtx.beginPath();
+      sbHCtx.ellipse(lx + ox + lw * 0.5, ly, lw * 0.45, lh * 0.8, 0, 0, Math.PI * 2);
+      sbHCtx.fill();
+    }
+  }
+  // Diamond-shaped dark cork branch scars / knots
+  for (let k = 0; k < 22; k++) {
+    const kx = sbRand() * 512;
+    const ky = sbRand() * 512;
+    const kw = 14 + sbRand() * 20;
+    const kh = 7 + sbRand() * 10;
+    for (const ox of [-512, 0, 512]) {
+      sbCtx.fillStyle = 'rgba(34, 29, 25, 0.84)';
+      sbCtx.beginPath();
+      sbCtx.moveTo(kx + ox - kw, ky);
+      sbCtx.quadraticCurveTo(kx + ox, ky - kh, kx + ox + kw, ky);
+      sbCtx.quadraticCurveTo(kx + ox, ky + kh, kx + ox - kw, ky);
+      sbCtx.closePath();
+      sbCtx.fill();
+      sbHCtx.fillStyle = 'rgba(28, 28, 28, 0.85)';
+      sbHCtx.beginPath();
+      sbHCtx.ellipse(kx + ox, ky, kw * 0.8, kh * 0.8, 0, 0, Math.PI * 2);
+      sbHCtx.fill();
+    }
   }
   const barkSilverBirchMap = register(sbC, true, 1, 3);
+  const barkSilverBirchNormal = register(heightToNormalCanvas(sbHC, 1.8), false, 1, 3);
 
   return {
     janaki,
@@ -1958,6 +2416,9 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     gulmoharBloomMap,
     birchLeafMap,
     barkSilverBirchMap,
+    barkSilverBirchNormal,
+    barkCherryMap,
+    cypressFoliageMap,
     createSignTexture,
     dispose: () => {
       janaki.dispose();

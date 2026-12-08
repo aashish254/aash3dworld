@@ -240,8 +240,9 @@ export const GLACIAL_STREAM_BRANCHES: GlacialStreamBranchSpec[] = [
       { x: 38.5, z: -460.0, halfWidth: 1.28, poolRadius: 2.05 },
       { x: 36.4, z: -437.0, halfWidth: 1.72, poolRadius: 1.95 },
       { x: 38.8, z: -421.0, halfWidth: 2.65, poolRadius: 0 },
-      { x: 39.2, z: -415.0, halfWidth: 3.65, poolRadius: 0 },
-      { x: 39.67, z: -409.5, halfWidth: 4.65, poolRadius: 0 },
+      { x: 39.2, z: -415.0, halfWidth: 3.75, poolRadius: 0 },
+      { x: 39.67, z: -410.0, halfWidth: 4.85, poolRadius: 0 },
+      { x: 40.05, z: -406.0, halfWidth: 5.55, poolRadius: 0 },
     ],
   },
   {
@@ -762,14 +763,6 @@ export interface RiverSteppingStone {
 
 export const RIVER_STEPPING_FORD_Z = [-85, 18, 185, 505] as const;
 
-export const GLACIAL_LAKE = {
-  x: -132,
-  z: -120,
-  basinRadius: 32,
-  waterRadius: 26,
-  waterLevel: -0.25,
-};
-
 export const LUMBINI_FENCE_BOUNDS = {
   localMinX: -88.0,
   localMaxX: 64.0,
@@ -830,31 +823,40 @@ export const LUMBINI_PUSHKARINI_POND = {
 };
 
 export const ROAD_PATHS: Array<Array<[number, number]>> = [
-  [[0, 6], [-24, -10], [-48, -19.2]],
-  [[-48, -19.2], [-78, -10], [-108, 4]],
-  [[-108, 4], [-116, -42], [-112, -84]],
+  // [0] Continuous Grand Northern Heritage Boulevard: Spawn (0, 6) -> Pumdikot Gate Junction (-50, -17.5) -> NW Valley Crossroads (-108, 4)
+  [[0, 6], [-24, -10], [-50, -17.5], [-78, -7], [-108, 4]],
+  // [1] Pumdikot Mahadev Crimson South Gate perpendicular spur (-50, -17.5) -> (-50, -22.55)
+  [[-50, -17.5], [-50, -20.0], [-50, -22.55]],
+  // [2] Recruiter Beacon (Himalayan Signal Beacon) approach spur branching cleanly off Janaki East Boulevard
+  [[-23.5, 42.0], [-29.0, 45.2], [-34.0, 48.0]],
+  // [3] Spawn -> West head of Suspension Bridge
   [[0, 6], [11, -10], [19.0, -23.6], [22.5, -24]],
+  // [4] East head of Suspension Bridge -> VIT Vellore Clock Tower
   [[37.5, -24], [41.0, -24.2], [58, -26], [78, -28]],
+  // [5] VIT Vellore -> AniFlow AI Studio
   [[78, -28], [98, -42], [118, -56]],
+  // [6] AniFlow AI Studio -> Agent Infra Citadel
   [[118, -56], [127, -72], [136, -88]],
+  // [7] Agent Infra Citadel -> Breath Sensor Lab
   [[136, -88], [115, -92], [94, -96]],
+  // [8] VIT Vellore -> Breath Sensor Lab
   [[78, -28], [87, -62], [94, -96]],
-  // Smooth continuous boulevard from Spawn arriving perpendicularly at Janaki Chowk East Gate (-53.9, 128.5)
-  [[0, 6], [-16, 28], [-30, 58], [-38, 94], [-42, 122], [-46.5, 128.5], [-50.5, 128.5], [-53.9, 128.5]],
-  // Continuous Janaki Chowk South Gate (-92, 149.5) -> Scenic Perimeter Boulevard cleanly outside expanded Lumbini Fence -> Boudhanath Stupa (-108, 4)
-  [[-92, 149.5], [-92, 158.0], [-92, 168.0], [-125, 174.0], [-170, 177.5], [-212, 178.5], [-250, 178.5], [-280, 178.5], [-320, 178.5], [-356, 178.5], [-376, 172.0], [-379, 140.0], [-379, 100.0], [-379, 60.0], [-376, 28.0], [-354, 21.0], [-315, 21.0], [-280, 21.0], [-245, 21.0], [-212, 21.0], [-176, 18.0], [-140, 11.0], [-108, 4]],
-  // East Scenic Park Corridor cleanly outside Lumbini East Fence (x = -216) and >= 54m clear of Janaki Mandir West Wall (x = -148.5)
+  // [9] Smooth continuous boulevard from Spawn passing Recruiter Beacon spur -> Janaki Chowk East Gate (-53.9, 128.5)
+  [[0, 6], [-14, 24], [-23.5, 42.0], [-32, 62], [-38, 94], [-42, 122], [-46.5, 128.5], [-50.5, 128.5], [-53.9, 128.5]],
+  // [10] Continuous Janaki Chowk South Gate (-92, 149.5) -> Scenic Perimeter Boulevard cleanly outside expanded Lumbini Fence -> NW Crossroads (-108, 4)
+  [[-92, 149.5], [-92, 158.0], [-92, 168.0], [-125, 174.0], [-170, 177.5], [-212, 178.5], [-250, 178.5], [-280, 178.5], [-320, 178.5], [-356, 178.5], [-376, 172.0], [-379, 140.0], [-379, 100.0], [-379, 60.0], [-376, 28.0], [-354, 21.0], [-315, 21.0], [-280, 21.0], [-245, 21.0], [-212, 21.0], [-176, 18.0], [-140, 15.5], [-108, 4]],
+  // [11] East Scenic Park Corridor cleanly outside Lumbini East Fence (x = -216) and >= 54m clear of Janaki Mandir West Wall (x = -148.5)
   [[-205.0, 176.5], [-205.0, 140.0], [-205.0, 108.0], [-205.0, 100.0], [-205.0, 72.0], [-205.0, 23.0]],
-  // Pashupatinath Western Avenue straight south along x=-92 from Janaki Mandir South Gate -> Paschim Dwar Approach Plaza (-82, 300)
+  // [12] Pashupatinath Western Avenue straight south along x=-92 from Janaki Mandir South Gate -> Paschim Dwar Approach Plaza (-84, 300)
   [[-92.0, 168.0], [-92.0, 212.0], [-92.0, 256.0], [-92.0, 300.0], [-84.0, 300.0]],
-  // Pashupatinath North Gate Avenue from Janaki East Boulevard -> North Gate (-28, 238)
+  // [13] Pashupatinath North Gate Avenue from Janaki East Boulevard -> North Gate (-28, 236.5)
   [[-46.5, 128.5], [-34.0, 168.0], [-28.0, 206.0], [-28.0, 236.5]],
-  // Boudhanath Stupa & Kora Plaza East, North & South Gate Avenues (-308, 302)
+  // [14] Boudhanath Stupa & Kora Plaza East Avenue (-308, 302)
   [[-92.0, 300.0], [-132.0, 296.0], [-172.0, 298.0], [-212.0, 301.0], [-245.0, 302.0]],
+  // [15] Boudhanath North Gate Avenue from Lumbini South Boulevard
   [[-308.0, 178.5], [-308.0, 208.0], [-308.0, 239.0]],
+  // [16] Boudhanath South Gate Avenue
   [[-212.0, 301.0], [-228.0, 336.0], [-244.0, 368.0], [-276.0, 376.0], [-302.0, 375.0], [-308.0, 371.0], [-308.0, 366.0]],
-  // Pumdikot Mahadev South Crimson Gate Approach Spur meeting the outer gate apron toe (-50, -22.55)
-  [[-48, -19.2], [-49.2, -20.8], [-50, -22.55]],
 ];
 
 export const ROAD_LANTERN_COORDS: Array<[number, number]> = [];
@@ -1033,7 +1035,6 @@ export function getWorldTreeSpots(): TreeSpot[] {
         Math.abs(z - fb.centerZ) < 5.5 &&
         Math.abs(x - getRiverCenterX(fb.centerZ)) < fb.spanHalfX + 4.2,
     );
-    const nearLake = Math.hypot(x - GLACIAL_LAKE.x, z - GLACIAL_LAKE.z) < GLACIAL_LAKE.basinRadius + 4.2;
     const nearPeaceCanal =
       x >= LUMBINI_PEACE_CANAL.minX - 6.5 &&
       x <= LUMBINI_PEACE_CANAL.maxX + 6.5 &&
@@ -1053,7 +1054,6 @@ export function getWorldTreeSpots(): TreeSpot[] {
       nearSpawn ||
       nearRiver ||
       nearFootbridgeApproach ||
-      nearLake ||
       nearPeaceCanal ||
       nearWestCanalWalk ||
       nearRoad ||
@@ -1065,7 +1065,6 @@ export function getWorldTreeSpots(): TreeSpot[] {
 
     const nearWater =
       Math.abs(x - riverCenterX) < 22 ||
-      Math.hypot(x - GLACIAL_LAKE.x, z - GLACIAL_LAKE.z) < GLACIAL_LAKE.basinRadius + 18 ||
       (x >= LUMBINI_PEACE_CANAL.minX - 18 &&
         x <= LUMBINI_PEACE_CANAL.maxX + 18 &&
         z >= LUMBINI_PEACE_CANAL.minZ - 14 &&
@@ -1145,7 +1144,6 @@ export function getWorldBoulderSpots(): BoulderSpot[] {
         Math.abs(rz - fb.centerZ) < 5.5 &&
         Math.abs(rx - getRiverCenterX(fb.centerZ)) < fb.spanHalfX + 4.0,
     );
-    const nearLake = Math.hypot(rx - GLACIAL_LAKE.x, rz - GLACIAL_LAKE.z) < GLACIAL_LAKE.basinRadius + 2.5;
     const nearPeaceParkland = rx >= -376 && rx <= -210 && rz >= 24 && rz <= 176;
     const nearRoad = minDistToRoadSamples(rx, rz, roadSamples) < 4.5;
     const inGlacialShardField =
@@ -1157,7 +1155,6 @@ export function getWorldBoulderSpots(): BoulderSpot[] {
       nearSpawn ||
       nearRiver ||
       nearFootbridgeApproach ||
-      nearLake ||
       nearPeaceParkland ||
       nearRoad ||
       inGlacialShardField
@@ -1627,11 +1624,11 @@ export function groundHeightAt(
     }
   }
 
-  // Carve Fewa / Tilicho turquoise glacial alpine lake basin in the NW foothills
-  const distToLake = Math.hypot(x - GLACIAL_LAKE.x, z - GLACIAL_LAKE.z);
-  if (distToLake < GLACIAL_LAKE.basinRadius) {
-    const lakeBlend = 1 - smoothstep(GLACIAL_LAKE.waterRadius * 0.68, GLACIAL_LAKE.basinRadius, distToLake);
-    h = lerp(h, -1.85, lakeBlend);
+  // Smoothly level the NW plain west of Pumdikot (-132, -120) so no depression remains where Phewa Lake used to sit
+  const distPlainNw = Math.hypot(x + 132, z + 120);
+  if (distPlainNw < 52) {
+    const plainBlend = 1 - smoothstep(26, 52, distPlainNw);
+    h = lerp(h, 0.02, plainBlend);
   }
 
   // Carve serene mountain river channel winding through the valley south of Himalayan Cascade spring
@@ -1701,11 +1698,12 @@ export function groundHeightAt(
       const terraceBaseY = getGlacialStreamWaterY(z) + 0.44 + microMoraine * 0.55 + footRise;
       h = lerp(h, terraceBaseY, shelfMask);
     }
-    // Visibly dug gravel creek bed (~36-40cm below water, ~82cm below raised banks — shallower than main river)
-    if (meltSample.distFromWaterEdge < 4.2) {
-      const troughGrad = 1 - smoothstep(1.15, 4.2, meltSample.distFromWaterEdge);
-      const innerChannel = 1 - smoothstep(-0.20, 1.35, meltSample.distFromWaterEdge);
-      const streamBedTarget = meltSample.waterY - lerp(0.20, 0.39, innerChannel);
+    // Recessed sub-grade channel floor beneath high-resolution sculpted stone streambeds
+    // so 3.36m coarse terrain triangles never pierce the stream surface
+    if (meltSample.distFromWaterEdge < 3.85) {
+      const troughGrad = 1 - smoothstep(1.05, 3.85, meltSample.distFromWaterEdge);
+      const innerChannel = 1 - smoothstep(-0.15, 1.25, meltSample.distFromWaterEdge);
+      const streamBedTarget = meltSample.waterY - lerp(0.24, 0.42, innerChannel);
       h = lerp(h, streamBedTarget, troughGrad);
     }
   }
@@ -1778,12 +1776,33 @@ function getRoadDeckSamples(): Array<{ x: number; z: number; deckY: number }> {
         const dirX = -tz / len;
         const dirZ = tx / len;
         const halfW = 2.0;
-        const deckY =
+        let deckY =
           Math.max(
             groundHeightAt(px, pz),
             groundHeightAt(px - dirX * halfW, pz - dirZ * halfW),
             groundHeightAt(px + dirX * halfW, pz + dirZ * halfW),
           ) + 0.022;
+        const spawnD = Math.hypot(px - SPAWN_POSITION.x, pz - SPAWN_POSITION.z);
+        if (spawnD < 12.2) {
+          const apronY = groundHeightAt(SPAWN_POSITION.x, SPAWN_POSITION.z) + 0.102;
+          deckY = lerp(apronY, deckY, smoothstep(7.2, 12.2, spawnD));
+        }
+        for (const lm of LANDMARKS) {
+          if (
+            lm.id === 'janaki-mandir' ||
+            lm.id === 'lumbini-buddha' ||
+            lm.id === 'kathmandu-stupa' ||
+            lm.id === 'boudhanath-stupa' ||
+            lm.id === 'pumdikot-shiva'
+          ) {
+            continue;
+          }
+          const lmD = Math.hypot(px - lm.position.x, pz - lm.position.z);
+          if (lmD < 11.8) {
+            const apronY = groundHeightAt(lm.position.x, lm.position.z) + 0.102;
+            deckY = lerp(apronY, deckY, smoothstep(6.8, 11.8, lmD));
+          }
+        }
         out.push({ x: px, z: pz, deckY });
       }
     }
@@ -2026,9 +2045,6 @@ export function isWalkablePosition(x: number, z: number, refY = 0): boolean {
     z >= LUMBINI_PEACE_CANAL.minZ - 0.65 &&
     z <= LUMBINI_PEACE_CANAL.maxZ + 0.65
   ) {
-    return false;
-  }
-  if (Math.hypot(x - GLACIAL_LAKE.x, z - GLACIAL_LAKE.z) < GLACIAL_LAKE.waterRadius - 0.6) {
     return false;
   }
   // Rustic timber-and-stone arch river footbridges (side railings block stepping off the sides; open deck is walkable)
@@ -3773,12 +3789,6 @@ export function getFootstepSurfaceKind(x: number, z: number, refY = 0): Footstep
   if (meltFoot && meltFoot.inStreamWater) {
     return 'water';
   }
-  if (
-    Math.hypot(x - GLACIAL_LAKE.x, z - GLACIAL_LAKE.z) < GLACIAL_LAKE.waterRadius - 0.3 &&
-    groundHeightAt(x, z) < GLACIAL_LAKE.waterLevel - 0.02
-  ) {
-    return 'water';
-  }
   const pashuY = getPashupatinathSurfaceY(x, z);
   if (pashuY !== null && x <= PASHUPATI_COMPLEX.eastBankMaxX) return 'stone';
   if (isInBoudhaHardSurface(x, z)) return 'stone';
@@ -3897,7 +3907,6 @@ export function computeSpatialAmbienceMix(
   const boudha = LANDMARKS.find((l) => l.id === 'boudhanath-stupa');
 
   const dPumdikot = pumdikot ? Math.hypot(x - pumdikot.position.x, z - pumdikot.position.z) : 999;
-  const dLake = Math.hypot(x - GLACIAL_LAKE.x, z - GLACIAL_LAKE.z);
   const dLumbini = lumbini ? Math.hypot(x - lumbini.position.x, z - lumbini.position.z) : 999;
   const dKtm = ktm ? Math.hypot(x - ktm.position.x, z - ktm.position.z) : 999;
   const dBoudha = boudha ? Math.hypot(x - boudha.position.x, z - boudha.position.z) : 999;
@@ -3910,7 +3919,6 @@ export function computeSpatialAmbienceMix(
   const ridgeFactor = Math.max(
     1 - smoothstep(10, 38, dPumdikot),
     1 - smoothstep(10, 38, Math.hypot(x + 108, z + 74)),
-    1 - smoothstep(24, 52, dLake),
     smoothstep(-95, -145, z) * 0.72,
     smoothstep(1.1, 3.0, elevation) * 0.58,
   );
@@ -3973,8 +3981,7 @@ export function computeSpatialAmbienceMix(
     stupaSanctuaryFactor * 0.28 +
     inJanakiCourtyard * 0.64 +
     inJanakiChowk * 0.34 +
-    riverFactor * 0.26 +
-    (1 - smoothstep(26, 48, dLake)) * 0.18;
+    riverFactor * 0.26;
   birdLevel *= 1 - ridgeFactor * 0.48;
   birdLevel = Math.max(0, Math.min(1, birdLevel));
 
@@ -3984,7 +3991,6 @@ export function computeSpatialAmbienceMix(
       1,
       Math.max(
         (elevation > 10 ? 0 : 1 - smoothstep(4, 24, dRiver)) * 0.95,
-        (1 - smoothstep(20, 44, dLake)) * 0.85,
         nearJanakiWater,
         peaceCanalWaterFactor,
       ),
@@ -5644,20 +5650,6 @@ export function findWaterEdgeRippleOrigin(
       waterBody: 'peace-canal',
       strength: 0.9,
       trailZone: 'peace-canal-wade',
-    };
-  }
-
-  // Glacial Lake (only inside water radius)
-  const dxLake = playerX - GLACIAL_LAKE.x;
-  const dzLake = playerZ - GLACIAL_LAKE.z;
-  const distLake = Math.hypot(dxLake, dzLake);
-  if (distLake < GLACIAL_LAKE.waterRadius - 0.3) {
-    return {
-      x: playerX + sway * 0.4,
-      z: playerZ + sway * 0.4,
-      waterBody: 'glacial-lake',
-      strength: 0.9,
-      trailZone: 'glacial-lake-wade',
     };
   }
 

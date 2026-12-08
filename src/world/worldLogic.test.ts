@@ -4,7 +4,6 @@ import type * as THREE from 'three';
 import { soundEngine } from './soundEngine';
 import {
   BRIDGE_BOUNDS,
-  GLACIAL_LAKE,
   LANDMARK_APPROACH_CUE_SPECS,
   LUMBINI_FENCE_BOUNDS,
   LUMBINI_PEACE_CANAL,
@@ -87,9 +86,9 @@ test('spawn and all landmark plazas sit on walkable terrain above water', () => 
     assert.equal(nearest.landmark.id, lm.id);
   }
 
-  // Deep glacial lake center is blocked from walking while terrace overlooks stay dry
-  assert.equal(isWalkablePosition(GLACIAL_LAKE.x, GLACIAL_LAKE.z), false);
-  assert.ok(groundHeightAt(GLACIAL_LAKE.x, GLACIAL_LAKE.z) < GLACIAL_LAKE.waterLevel);
+  // Discarded Phewa Lake site (-132, -120) is now dry walkable plain meadow ground above water
+  assert.equal(isWalkablePosition(-132, -120), true);
+  assert.ok(groundHeightAt(-132, -120) > -0.2);
 });
 
 test('Janaki Mandir front staircase, Simha Dwar gateway arch, and inner Prangan courtyard are walkable while walls & shrines block passage', () => {
@@ -2032,7 +2031,8 @@ test('findWaterEdgeRippleOrigin triggers ripples ONLY when wading inside water (
   assert.equal(findWaterEdgeRippleOrigin(-285.5, 112.5, 1), null);
   assert.equal(findWaterEdgeRippleOrigin(LUMBINI_PEACE_CANAL.minX - 2.0, 90, 2), null);
   assert.equal(findWaterEdgeRippleOrigin(LUMBINI_PEACE_CANAL.centerX, LUMBINI_PEACE_CANAL.bridgeCenterZ, 2), null);
-  assert.equal(findWaterEdgeRippleOrigin(GLACIAL_LAKE.x + GLACIAL_LAKE.waterRadius + 1.4, GLACIAL_LAKE.z, 3), null);
+  assert.equal(findWaterEdgeRippleOrigin(-132, -120, 3), null);
+  assert.equal(findWaterEdgeRippleOrigin(-120, -120, 3), null);
   assert.equal(findWaterEdgeRippleOrigin(-127.8, 108.0, 5), null);
   assert.equal(findWaterEdgeRippleOrigin(-45, 55, 6), null);
 
@@ -2043,15 +2043,20 @@ test('findWaterEdgeRippleOrigin triggers ripples ONLY when wading inside water (
   const canalWade = findWaterEdgeRippleOrigin(LUMBINI_PEACE_CANAL.centerX, 60, 2);
   assert.equal(canalWade?.waterBody, 'peace-canal');
 
-  const lakeWade = findWaterEdgeRippleOrigin(GLACIAL_LAKE.x + 12.0, GLACIAL_LAKE.z, 3);
-  assert.equal(lakeWade?.waterBody, 'glacial-lake');
-
   const riverZ = 20;
   const riverWade = findWaterEdgeRippleOrigin(getRiverCenterX(riverZ), riverZ, 4);
   assert.equal(riverWade?.waterBody, 'bagmati-river');
 
   const gangaSagarWade = findWaterEdgeRippleOrigin(-136.5, 108.0, 5);
   assert.equal(gangaSagarWade?.waterBody, 'ganga-sagar');
+
+  // Rebuilt road network has no dead-end Phewa Lake spur and reaches Recruiter Beacon & Pumdikot cleanly
+  const hasPhewaSpur = ROAD_PATHS.some((chain) => chain.some(([, rz]) => rz < -50 && chain[0][0] < -80));
+  assert.equal(hasPhewaSpur, false, 'Orphaned Phewa Lake road spur must be removed');
+  assert.ok(
+    ROAD_PATHS.some((chain) => chain.some(([rx, rz]) => Math.hypot(rx - -34, rz - 48) < 2)),
+    'Rebuilt road network must connect Recruiter Beacon',
+  );
 });
 
 test('Graphics quality config, prayer wheel damped spin, and contextual Maya Devi / sanctuary actions work cleanly', () => {

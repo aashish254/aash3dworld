@@ -11,7 +11,6 @@ import {
   CustomWaypoint,
   FootstepSurfaceKind,
   FootprintDecalPoolState,
-  GLACIAL_LAKE,
   GraphicsQualityPreset,
   LUMBINI_PEACE_CANAL,
   LUMBINI_SACRED_POND,
@@ -81,7 +80,6 @@ import {
   createAnimatedRiver,
   createCurbedRoads,
   createDioramaTerrain,
-  createGlacialLakeAndWaterfall,
   createInstancedFoliage,
   createInstancedGrassField,
   createLumbiniPeaceParkland,
@@ -363,7 +361,6 @@ export class WorldEngine {
   private sakuraPetalsMat: THREE.ShaderMaterial | null = null;
   private sakuraPetalsPoints: THREE.Points | null = null;
   private riverController!: AnimatedWaterController;
-  private glacialLakeController!: AnimatedWaterController;
   private peaceParklandController?: AnimatedWaterController;
   private grassController!: AnimatedGrassController;
   private foliageController!: AnimatedFoliageController;
@@ -1105,9 +1102,6 @@ export class WorldEngine {
 
     this.riverController = createAnimatedRiver(this.textures, this.terrainMesh);
     this.scene.add(this.riverController.group);
-
-    this.glacialLakeController = createGlacialLakeAndWaterfall(this.textures);
-    this.scene.add(this.glacialLakeController.group);
 
     const peaceParkland = createLumbiniPeaceParkland(this.textures, this.isSoftwareGl);
     this.peaceParklandController = peaceParkland;
@@ -3334,15 +3328,6 @@ export class WorldEngine {
           flowZ: 1.45,
         };
       }
-    }
-    if (Math.hypot(x - GLACIAL_LAKE.x, z - GLACIAL_LAKE.z) < GLACIAL_LAKE.waterRadius - 0.3) {
-      return {
-        inWater: true,
-        surfaceY: GLACIAL_LAKE.waterLevel,
-        bedY: groundHeightAt(x, z),
-        flowX: 0,
-        flowZ: 0,
-      };
     }
     const jdx = x + 92;
     const jdz = z - 118;
@@ -5841,9 +5826,6 @@ export class WorldEngine {
     const simZ = simAnchor.z;
 
     this.riverController.update(elapsed);
-    if (isWithinSleepDistanceSq(simX, simZ, GLACIAL_LAKE.x, GLACIAL_LAKE.z, 10000)) {
-      this.glacialLakeController?.update(elapsed);
-    }
     if (isWithinSleepDistanceSq(simX, simZ, -268, 100, 14400)) {
       this.peaceParklandController?.update(elapsed);
     }
