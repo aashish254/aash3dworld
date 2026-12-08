@@ -22,10 +22,13 @@ import {
   getGraphicsQualityConfig,
   getMeadowZoneAt,
   getRiverCenterX,
+  getRiverHalfWidthAt,
+  getSculptedRiverBedY,
   getWorldBoulderSpots,
   getWorldTreeSpots,
   groundHeightAt,
   isInLumbiniSurroundingPond,
+  isOnBridgeDeck,
   isOnLumbiniBridgeAbutmentPier,
   isOnLumbiniCanalBridge,
   isOnLumbiniSacredBridge,
@@ -38,6 +41,7 @@ import {
 } from './boudhanathData';
 import {
   PASHUPATI_COMPLEX,
+  carvePashupatinathGround,
 } from './pashupatinathData';
 import {
   PUMDIKOT_COMPLEX,
@@ -870,7 +874,7 @@ export function createDioramaTerrain(textures: ProceduralTextureSet): THREE.Mesh
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
     const z = pos.getZ(i);
-    let y = groundHeightAt(x, z);
+    let y = groundHeightAt(x, z, { includeBridges: false });
     const jx = x + 92;
     const jz = z - 92;
     const underChowk = jx >= -56.5 && jx <= 38.2 && jz >= 15.5 && jz <= 57.6;
@@ -1006,6 +1010,12 @@ export function createDioramaTerrain(textures: ProceduralTextureSet): THREE.Mesh
       underWestPeaceWalk
     ) {
       y = 0.14;
+    } else if (isOnBridgeDeck(x, z)) {
+      // Keep natural carved river channel completely open beneath the suspension bridge
+      const distBridgeRiver = Math.abs(x - getRiverCenterX(z));
+      if (distBridgeRiver < 5.6) {
+        y = Math.min(y, -0.58);
+      }
     } else if (roadDist < 2.85) {
       // Depress roadbed sub-grade cleanly beneath the level stone road deck so grass triangles never pierce the pavers
       y -= (1 - THREE.MathUtils.smoothstep(roadDist, 1.1, 2.85)) * 0.12;
@@ -1054,6 +1064,24 @@ export function createDioramaTerrain(textures: ProceduralTextureSet): THREE.Mesh
           Math.cos(x * 0.51 - z * 0.41) * 0.068 +
           Math.sin(x * 0.94 + z * 0.87) * 0.042;
         y += undulation * reliefMask * foothillBoost;
+      }
+    }
+    if (z >= RIVER_EXTENT.minZ - 2 && z <= RIVER_EXTENT.maxZ + 2 && (z < 234 || z > 366)) {
+      const riverCenterX = getRiverCenterX(z);
+      const dxR = x - riverCenterX;
+      const distR = Math.abs(dxR);
+      const sideR: -1 | 1 = dxR < 0 ? -1 : 1;
+      const hwR = getRiverHalfWidthAt(z, sideR);
+      const pashFade =
+        z >= 220 && z < 234
+          ? 1 - THREE.MathUtils.smoothstep(z, 220, 234)
+          : z > 366 && z <= 380
+            ? THREE.MathUtils.smoothstep(z, 366, 380)
+            : 1.0;
+      if (distR < hwR + 4.4 && pashFade > 0.001) {
+        const subBed = Math.min(getSculptedRiverBedY(x, z) - 0.18, distR <= hwR + 2.05 ? -0.46 : 99);
+        const innerKeep = (distR <= hwR + 2.35 ? 1.0 : 1.0 - THREE.MathUtils.smoothstep(distR, hwR + 2.35, hwR + 4.4)) * pashFade;
+        y = Math.min(y, THREE.MathUtils.lerp(y, subBed, innerKeep));
       }
     }
     pos.setY(i, y);
@@ -1967,32 +1995,60 @@ export function createAnimatedRiver(
 
   const riverLen = RIVER_EXTENT.maxZ - RIVER_EXTENT.minZ;
   const riverMidZ = (RIVER_EXTENT.minZ + RIVER_EXTENT.maxZ) * 0.5;
-  const segsX = 56;
+  const segsX = 64;
   const slices = 8;
   const segsZ = Math.max(slices, Math.round((riverLen * 2) / slices) * slices);
-  const geo = new THREE.PlaneGeometry(22.0, riverLen, segsX, segsZ);
+  const geo = new THREE.PlaneGeometry(24.0, riverLen, segsX, segsZ);
   geo.rotateX(-Math.PI / 2);
   geo.translate(0, 0, riverMidZ);
   const pos = geo.attributes.position;
+  const bedDepthAttr = new Float32Array(pos.count);
+  const channelFlowAttr = new Float32Array(pos.count);
   for (let i = 0; i < pos.count; i++) {
     const rx = pos.getX(i);
     const rz = pos.getZ(i);
-    pos.setX(i, rx + getRiverCenterX(rz));
+    const wx = rx + getRiverCenterX(rz);
+    pos.setX(i, wx);
+
+    let bedY: number;
+    if (rz >= 234 && rz <= 366) {
+      bedY = carvePashupatinathGround(wx, rz, 0.25);
+    } else {
+      bedY = getSculptedRiverBedY(wx, rz);
+      if (rz > 220 && rz < 234) {
+        const pt = THREE.MathUtils.smoothstep(rz, 220, 234);
+        bedY = THREE.MathUtils.lerp(bedY, carvePashupatinathGround(wx, rz, 0.25), pt);
+      } else if (rz > 366 && rz < 380) {
+        const pt = 1 - THREE.MathUtils.smoothstep(rz, 366, 380);
+        bedY = THREE.MathUtils.lerp(bedY, carvePashupatinathGround(wx, rz, 0.25), pt);
+      }
+    }
+    const depth = RIVER_EXTENT.waterY - bedY;
+    bedDepthAttr[i] = depth;
+    const hwSide = getRiverHalfWidthAt(rz, wx - getRiverCenterX(rz) < 0 ? -1 : 1);
+    const lateralNorm = Math.abs(rx) / Math.max(1.0, hwSide);
+    channelFlowAttr[i] = THREE.MathUtils.clamp(
+      (1 - THREE.MathUtils.smoothstep(lateralNorm, 0.25, 0.98)) * THREE.MathUtils.smoothstep(depth, 0.02, 0.28),
+      0,
+      1,
+    );
   }
+  geo.setAttribute('aBedDepth', new THREE.BufferAttribute(bedDepthAttr, 1));
+  geo.setAttribute('aChannelFlow', new THREE.BufferAttribute(channelFlowAttr, 1));
   geo.computeVertexNormals();
 
   const uTime = { value: 0 };
   const riverNormal = textures.waterNormal ? textures.waterNormal.clone() : null;
   if (riverNormal) {
-    riverNormal.repeat.set(7, Math.round(riverLen * 0.396));
+    riverNormal.repeat.set(8, Math.round(riverLen * 0.42));
     riverNormal.needsUpdate = true;
   }
   const mat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     normalMap: riverNormal,
-    normalScale: new THREE.Vector2(0.35, 0.35),
-    roughness: 0.08,
-    metalness: 0.14,
+    normalScale: new THREE.Vector2(0.45, 0.45),
+    roughness: 0.06,
+    metalness: 0.16,
     envMapIntensity: 0.22,
     transparent: true,
     opacity: 0.94,
@@ -2004,10 +2060,10 @@ export function createAnimatedRiver(
 
   applyRealisticWaterShader(mat, uTime, {
     mode: 'river',
-    maxRadius: 11.0,
-    flowSpeed: 2.25,
-    deepTint: 0x0a4a56,
-    shallowTint: 0x26898a,
+    maxRadius: 12.0,
+    flowSpeed: 2.35,
+    deepTint: 0x083b48,
+    shallowTint: 0x2a9492,
   });
 
   const waterMesh = new THREE.Mesh(geo, mat);
@@ -2056,6 +2112,8 @@ export function createAnimatedRiver(
       sliceGeo.setAttribute('position', geo.getAttribute('position'));
       sliceGeo.setAttribute('normal', geo.getAttribute('normal'));
       sliceGeo.setAttribute('uv', geo.getAttribute('uv'));
+      sliceGeo.setAttribute('aBedDepth', geo.getAttribute('aBedDepth'));
+      sliceGeo.setAttribute('aChannelFlow', geo.getAttribute('aChannelFlow'));
       sliceGeo.setIndex(new THREE.BufferAttribute(sliceIndices, 1));
       sliceGeo.boundingBox = new THREE.Box3(
         new THREE.Vector3(minX, minY, minZ),
@@ -2360,6 +2418,10 @@ export function createCurbedRoads(
         const inPumdikotGate = isInPumdikotPrecinct(baseX, baseZ, 3.0);
         const inPashupatiWestPlaza =
           baseX >= -100.5 && baseX <= -79.0 && baseZ >= 281.5 && baseZ <= 318.5;
+        const nearSuspensionBridge =
+          baseX >= BRIDGE_BOUNDS.minX - 2.3 &&
+          baseX <= BRIDGE_BOUNDS.maxX + 2.3 &&
+          Math.abs(baseZ - BRIDGE_BOUNDS.centerZ) <= 4.5;
         if (
           inChowk ||
           inLumbini ||
@@ -2367,6 +2429,7 @@ export function createCurbedRoads(
           inBoudhaGate ||
           inPumdikotGate ||
           inPashupatiWestPlaza ||
+          nearSuspensionBridge ||
           rm.deckY <= -0.1
         ) {
           prevRingStart = -1;

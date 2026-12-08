@@ -3316,7 +3316,7 @@ export class WorldEngine {
     z: number,
   ): { inWater: boolean; surfaceY: number; bedY: number; flowX: number; flowZ: number } {
     if (
-      isOnBridgeDeck(x, z) ||
+      (isOnBridgeDeck(x, z) && this.playerPos.y >= -0.18) ||
       isOnPashupatiBagmatiBridge(x, z) ||
       (isOnRiverFootbridge(x, z) && this.playerPos.y >= -0.18) ||
       getRiverSteppingStoneY(x, z) !== null
@@ -3329,7 +3329,7 @@ export class WorldEngine {
         return {
           inWater: true,
           surfaceY: RIVER_EXTENT.waterY,
-          bedY: groundHeightAt(x, z),
+          bedY: groundHeightAt(x, z, { includeBridges: false }),
           flowX: Math.cos(z * 0.028) * 6.5 * 0.028 * 1.45,
           flowZ: 1.45,
         };

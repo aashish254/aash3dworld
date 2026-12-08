@@ -833,8 +833,8 @@ export const ROAD_PATHS: Array<Array<[number, number]>> = [
   [[0, 6], [-24, -10], [-48, -19.2]],
   [[-48, -19.2], [-78, -10], [-108, 4]],
   [[-108, 4], [-116, -42], [-112, -84]],
-  [[0, 6], [11, -10], [22.5, -24]],
-  [[37.5, -24], [58, -26], [78, -28]],
+  [[0, 6], [11, -10], [19.0, -23.6], [22.5, -24]],
+  [[37.5, -24], [41.0, -24.2], [58, -26], [78, -28]],
   [[78, -28], [98, -42], [118, -56]],
   [[118, -56], [127, -72], [136, -88]],
   [[136, -88], [115, -92], [94, -96]],
@@ -1180,6 +1180,97 @@ export function getRiverCenterX(z: number): number {
   return 34 + meander;
 }
 
+/**
+ * Organic sinuous half-width from river centerline to waterline (y = -0.34m).
+ * Gently narrows at bridges so masonry abutments rest solidly on dry banks, and
+ * straightens cleanly into the stone Pashupatinath Aryaghat channel (z = 236..364).
+ */
+export function getRiverHalfWidthAt(z: number, side: -1 | 1): number {
+  const phase = side < 0 ? 0.65 : -1.25;
+  const organicLobe =
+    Math.sin(z * 0.052 + phase) * 0.56 +
+    Math.cos(z * 0.118 - phase * 1.4) * 0.34 +
+    Math.sin(z * 0.245 + side * 0.9) * 0.18;
+  let hw = 7.05 + organicLobe;
+
+  // Channelize gently toward Pashupatinath Aryaghat stone ghats (x=27.0..41.0 at waterline)
+  if (z > 204 && z < 396) {
+    const enterT = smoothstep(204, 228, z);
+    const exitT = 1 - smoothstep(372, 396, z);
+    const pashT = Math.min(enterT, exitT);
+    hw = lerp(hw, 5.85, pashT);
+  }
+
+  // Keep shoreline tucked smoothly inside Jhulunge Pul masonry piers (half-span 7.5m at z=-24)
+  const dzBridge = Math.abs(z - BRIDGE_BOUNDS.centerZ);
+  if (dzBridge < 14.0) {
+    const brT = 1 - smoothstep(3.5, 14.0, dzBridge);
+    hw = lerp(hw, Math.min(hw, 6.25), brT);
+  }
+
+  // Keep shoreline tucked cleanly inside the 2 rustic arched footbridges (z=115, 435)
+  for (let i = 0; i < RIVER_FOOTBRIDGES.length; i++) {
+    const dzFb = Math.abs(z - RIVER_FOOTBRIDGES[i].centerZ);
+    if (dzFb < 13.0) {
+      const fbT = 1 - smoothstep(3.0, 13.0, dzFb);
+      hw = lerp(hw, Math.min(hw, 6.55), fbT);
+    }
+  }
+
+  // Taper smoothly into glacial meltwater delta mouth at north head (z = -412..-398)
+  if (z < -398) {
+    const headT = 1 - smoothstep(-412, -398, z);
+    hw = lerp(hw, 6.45, headT);
+  }
+
+  return Math.max(4.7, Math.min(8.35, hw));
+}
+
+/**
+ * High-resolution sculpted riverbed & shoreline bank profile elevation at (x, z).
+ * Used identically by the smooth sculpted riverbed mesh and the river water depth attribute
+ * so shoreline meniscus, submerged cobbles, and depth absorption match to the millimeter.
+ */
+export function getSculptedRiverBedY(x: number, z: number): number {
+  const cx = getRiverCenterX(z);
+  const dx = x - cx;
+  const side: -1 | 1 = dx < 0 ? -1 : 1;
+  const waterHW = getRiverHalfWidthAt(z, side);
+  const absDx = Math.abs(dx);
+
+  // Subtle natural thalweg shift toward the outer bend of each meander curve
+  const meanderSlope = Math.cos(z * 0.028) * 1.15;
+  const thalwegOffset = THREE_CLAMP(meanderSlope, -1.35, 1.35);
+  const distFromThalweg = Math.abs(dx - thalwegOffset);
+
+  const rippleBar =
+    Math.sin(z * 0.095 + x * 0.14) * 0.055 +
+    Math.cos(z * 0.215 - x * 0.18) * 0.028;
+
+  // Center channel thalweg (-0.80..-0.88m) sloping gently up across shallow pebble shelf (-0.44m)
+  const coreT = 1 - smoothstep(1.2, Math.max(2.6, waterHW - 1.55), distFromThalweg);
+  const innerBed = lerp(-0.44, -0.82 + rippleBar * 0.72, coreT);
+
+  // Smooth waterline transition crossing RIVER_EXTENT.waterY (-0.34m) cleanly at absDx == waterHW
+  const shoreNorm = absDx / waterHW;
+  if (shoreNorm <= 0.84) {
+    return innerBed;
+  }
+  if (shoreNorm <= 1.0) {
+    const tShore = smoothstep(0.84, 1.0, shoreNorm);
+    return lerp(innerBed, RIVER_EXTENT.waterY, tShore);
+  }
+  // Damp mossy cobble berm rising smoothly from -0.34m waterline up to +0.26m dry bank
+  const overBank = absDx - waterHW;
+  const bankLift = smoothstep(0.0, 2.05, overBank);
+  const bermCrest = 0.24 + Math.sin(z * 0.071 + side * 1.7) * 0.06;
+  return lerp(RIVER_EXTENT.waterY, bermCrest, bankLift);
+}
+
+function THREE_CLAMP(v: number, min: number, max: number): number {
+  return v < min ? min : v > max ? max : v;
+}
+
 export function getLandmarkApproachPoint(lm: (typeof LANDMARKS)[number]): { x: number; z: number } {
   return {
     x: lm.position.x + (lm.approachOffset?.x ?? 0),
@@ -1347,14 +1438,20 @@ export function isInLumbiniPushkariniPond(x: number, z: number): boolean {
  * wide flat UNESCO Lumbini Terai parkland with Peace Canal & Western Peace Stupa left of Janaki Mandir,
  * sweeping open-world Himalayan valley hills, and a clear river channel separating Nepal from Vellore.
  */
-export function groundHeightAt(x: number, z: number): number {
-  if (isOnBridgeDeck(x, z)) {
+export function groundHeightAt(
+  x: number,
+  z: number,
+  options?: { includeBridges?: boolean },
+): number {
+  const includeBridges = options?.includeBridges !== false;
+
+  if (includeBridges && isOnBridgeDeck(x, z)) {
     const t = (x - BRIDGE_BOUNDS.minX) / (BRIDGE_BOUNDS.maxX - BRIDGE_BOUNDS.minX);
     const arch = Math.sin(t * Math.PI) * 0.65;
     return BRIDGE_BOUNDS.deckY + arch;
   }
 
-  if (isOnLumbiniCanalBridge(x, z)) {
+  if (includeBridges && isOnLumbiniCanalBridge(x, z)) {
     const t =
       (x - LUMBINI_PEACE_CANAL.bridgeMinX) /
       (LUMBINI_PEACE_CANAL.bridgeMaxX - LUMBINI_PEACE_CANAL.bridgeMinX);
@@ -1362,7 +1459,7 @@ export function groundHeightAt(x: number, z: number): number {
     return 0.36 + arch;
   }
 
-  if (isOnLumbiniSacredBridge(x, z)) {
+  if (includeBridges && isOnLumbiniSacredBridge(x, z)) {
     return getLumbiniSacredBridgeDeckY(x, z);
   }
 
@@ -1543,15 +1640,22 @@ export function groundHeightAt(x: number, z: number): number {
   const inPashupatiPrecinctArea =
     z >= 222 && z <= 378 && x >= -102 && x <= 68;
   if (z >= RIVER_EXTENT.minZ - 4 && z <= RIVER_EXTENT.maxZ + 12) {
-    // Keep natural riverbank shoulders cleanly above water (-0.34m) outside Pashupatinath courtyard decks
-    if (!inPashupatiPrecinctArea && distToRiver >= 7.8 && distToRiver < 16.5) {
+    const side: -1 | 1 = x - riverCenterX < 0 ? -1 : 1;
+    const waterHW = getRiverHalfWidthAt(z, side);
+
+    // Keep natural riverbank shoulders cleanly above water (-0.34m) outside Pashupatinath courtyard decks,
+    // and gently grade steep outer valley hills near z > 525 down to a natural riverbank crest.
+    if (!inPashupatiPrecinctArea && distToRiver >= waterHW + 1.0 && distToRiver < 19.5) {
       const shoulderLift =
-        (1 - smoothstep(8.2, 16.5, distToRiver)) *
+        (1 - smoothstep(waterHW + 2.8, 19.5, distToRiver)) *
         smoothstep(RIVER_EXTENT.minZ - 2, RIVER_EXTENT.minZ + 10, z) *
-        (1 - smoothstep(RIVER_EXTENT.maxZ - 12, RIVER_EXTENT.maxZ + 12, z));
-      const minBankH = 0.02 + (1 - smoothstep(8.2, 13.5, distToRiver)) * 0.16;
+        (1 - smoothstep(RIVER_EXTENT.maxZ - 8, RIVER_EXTENT.maxZ + 12, z));
+      const minBankH = 0.14 + (1 - smoothstep(waterHW + 1.2, 14.5, distToRiver)) * 0.14;
+      const maxBankH = lerp(0.55, 2.8, smoothstep(waterHW + 2.5, 19.5, distToRiver));
       if (h < minBankH) {
         h = lerp(h, minBankH, shoulderLift);
+      } else if (h > maxBankH && distToRiver < 17.5) {
+        h = lerp(h, maxBankH, shoulderLift * 0.85);
       }
     }
 
@@ -1567,19 +1671,18 @@ export function groundHeightAt(x: number, z: number): number {
       }
     }
 
-    // Double-terraced natural wading riverbed: shallow gravel verge (-0.34..-0.58) + central channel (-0.74..-0.92)
-    if (distToRiver < RIVER_EXTENT.halfWidth) {
+    // Double-terraced natural wading riverbed recessed below the smooth sculpted riverbed mesh
+    // so coarse 3.36m terrain triangles never poke above water inside the organic channel.
+    if (distToRiver < waterHW + 3.4) {
       const endTaper =
         smoothstep(RIVER_EXTENT.minZ - 4, RIVER_EXTENT.minZ + 2, z) *
         (1 - smoothstep(RIVER_EXTENT.maxZ + 2, RIVER_EXTENT.maxZ + 12, z));
-      const vergeBlend = (1 - smoothstep(4.2, RIVER_EXTENT.halfWidth, distToRiver)) * endTaper;
-      const centerChannel = 1 - smoothstep(1.2, 5.2, distToRiver);
-      const barUndulation =
-        Math.sin(z * 0.095 + x * 0.13) * 0.065 + Math.cos(z * 0.21 - x * 0.19) * 0.035;
-      const bedTarget = lerp(-0.56, -0.84 + barUndulation, centerChannel);
+      const sculptedY = getSculptedRiverBedY(x, z);
+      const innerRecess = (1 - smoothstep(waterHW - 0.5, waterHW + 2.2, distToRiver)) * 0.095;
+      const vergeBlend = (1 - smoothstep(waterHW + 0.6, waterHW + 3.4, distToRiver)) * endTaper;
       const headPoolBlend = 1 - smoothstep(-408, -396, z);
-      const finalBedTarget = lerp(bedTarget, -0.72, headPoolBlend);
-      h = lerp(h, finalBedTarget, vergeBlend);
+      const bedTarget = lerp(sculptedY - innerRecess, -0.76, headPoolBlend);
+      h = lerp(h, bedTarget, vergeBlend);
     }
   }
 
@@ -1716,8 +1819,14 @@ function getBoulderSpotGrid(): SpatialPointBucket {
  * plaza aprons and level crowned cobblestone road decks so props and artifacts never sink into roads.
  */
 export function getSurfaceHeightAt(x: number, z: number, refY = 0): number {
+  if (isOnBridgeDeck(x, z)) {
+    if (refY >= -0.18) {
+      return groundHeightAt(x, z) + 0.02;
+    }
+    return groundHeightAt(x, z, { includeBridges: false });
+  }
   const base = groundHeightAt(x, z);
-  if (isOnBridgeDeck(x, z) || isOnLumbiniCanalBridge(x, z)) {
+  if (isOnLumbiniCanalBridge(x, z)) {
     return base + 0.02;
   }
   if (isOnLumbiniSacredBridge(x, z)) {
@@ -1880,10 +1989,13 @@ export function getSurfaceHeightAt(x: number, z: number, refY = 0): number {
 export function isWalkablePosition(x: number, z: number, refY = 0): boolean {
   if (!isWithinExplorableBounds(x, z)) return false;
   if (isOnBridgeDeck(x, z)) {
-    // Bridge end truss pylons flanking the deck entry at ±3.2m
-    const onPylonX =
-      Math.abs(x - BRIDGE_BOUNDS.minX) < 0.7 || Math.abs(x - BRIDGE_BOUNDS.maxX) < 0.7;
-    if (onPylonX && Math.abs(z - BRIDGE_BOUNDS.centerZ) >= 2.8) return false;
+    if (refY >= -0.18) {
+      // Side wire-mesh safety fences & portal pylons bound the walkable deck to ±2.8m
+      if (Math.abs(z - BRIDGE_BOUNDS.centerZ) >= 2.8) return false;
+      return true;
+    }
+    // Underneath the bridge in the river channel: allow wading through central open span, block bank abutments
+    if (x < BRIDGE_BOUNDS.minX + 0.45 || x > BRIDGE_BOUNDS.maxX - 0.45) return false;
     return true;
   }
   if (isOnPashupatiBagmatiBridge(x, z)) {
@@ -3644,7 +3756,7 @@ function pointToSegmentDist(
  * Classifies ground surface at (x, z) for footstep dust vs grass-displacement effects and audio.
  */
 export function getFootstepSurfaceKind(x: number, z: number, refY = 0): FootstepSurfaceKind {
-  if (isOnBridgeDeck(x, z)) return 'wood';
+  if (isOnBridgeDeck(x, z) && refY >= -0.18) return 'wood';
   if (isOnRiverFootbridge(x, z) && refY >= -0.18) return 'wood';
   if (getRiverSteppingStoneY(x, z) !== null) return 'stone';
   if (isOnLumbiniCanalBridge(x, z) || isOnLumbiniSacredBridge(x, z)) return 'stone';
@@ -3653,7 +3765,7 @@ export function getFootstepSurfaceKind(x: number, z: number, refY = 0): Footstep
     z >= RIVER_EXTENT.minZ - 2 &&
     z <= RIVER_EXTENT.maxZ + 2 &&
     Math.abs(x - getRiverCenterX(z)) < 6.8 &&
-    groundHeightAt(x, z) < RIVER_EXTENT.waterY - 0.02
+    groundHeightAt(x, z, { includeBridges: false }) < RIVER_EXTENT.waterY - 0.02
   ) {
     return 'water';
   }

@@ -2410,144 +2410,1052 @@ export function createRecruiterBeacon(textures: ProceduralTextureSet): LandmarkB
 
 /**
  * Authentic Nepali Jhulunge Pul Suspension Bridge:
- * stone masonry cliff anchorages, galvanized steel truss pylons,
- * twin steel wire-rope catenary cables, hanger rods, safety wire rails, & timber planks.
+ * coursed stone masonry abutments & splayed riverbank wing walls, stepped granite threshold aprons,
+ * rear deadman cable anchor blocks with twin backstay cables, riveted lattice steel portal towers
+ * with cast-steel roller saddles, brass Kalash finials, hanging Ghanti bells & entrance lanterns,
+ * under-deck curved steel I-beam stringers, transoms & X-bracing, chamfered Sal-timber planks
+ * with daylight gaps & carriage bolts, twin parallel catenary wire-rope main cables, turnbuckle
+ * hanger rods, galvanized diamond wire-mesh safety fencing, lateral parabolic wind-guy cables,
+ * and multi-layered GPU-animated Lungta prayer flags.
  */
 export function createSuspensionBridge(textures: ProceduralTextureSet): THREE.Group {
   const bridge = new THREE.Group();
+  bridge.name = 'JhulungePulSuspensionBridge';
+
   const stoneMat = new THREE.MeshStandardMaterial({
     map: textures.cobbleMap,
     normalMap: textures.cobbleNormal,
-    normalScale: new THREE.Vector2(0.82, 0.82),
+    normalScale: new THREE.Vector2(0.88, 0.88),
     roughnessMap: textures.cobbleRough,
     aoMap: textures.cobbleAo,
-    aoMapIntensity: 0.86,
-    color: 0xffffff,
-    roughness: 1.0,
+    aoMapIntensity: 0.88,
+    color: 0xd8d3c9,
+    roughness: 0.96,
+    metalness: 0.04,
+  });
+  const graniteMat = new THREE.MeshStandardMaterial({
+    map: textures.sandstoneMap,
+    normalMap: textures.sandstoneNormal,
+    normalScale: new THREE.Vector2(0.65, 0.65),
+    roughnessMap: textures.sandstoneRough,
+    aoMap: textures.sandstoneAo,
+    aoMapIntensity: 0.82,
+    color: 0x9ea3a8,
+    roughness: 0.82,
+    metalness: 0.08,
   });
   const woodMat = new THREE.MeshStandardMaterial({
     map: textures.woodMap,
     normalMap: textures.woodNormal,
-    color: 0xbca68c,
-    roughness: 0.84,
+    normalScale: new THREE.Vector2(0.78, 0.78),
+    color: 0xb08458,
+    roughness: 0.80,
+    metalness: 0.03,
+  });
+  const darkWoodMat = new THREE.MeshStandardMaterial({
+    map: textures.woodMap,
+    normalMap: textures.woodNormal,
+    color: 0x5c3c24,
+    roughness: 0.86,
+    metalness: 0.04,
   });
   const trussSteelMat = new THREE.MeshStandardMaterial({
-    color: 0x4b535e,
-    roughness: 0.42,
-    metalness: 0.78,
+    color: 0x454e59,
+    roughness: 0.36,
+    metalness: 0.82,
   });
   const cableMat = new THREE.MeshStandardMaterial({
-    color: 0x9aa3ad,
-    roughness: 0.3,
+    color: 0xb2bcc6,
+    roughness: 0.24,
+    metalness: 0.90,
+  });
+  const wireMeshMat = new THREE.MeshStandardMaterial({
+    color: 0x8b95a0,
+    roughness: 0.34,
+    metalness: 0.84,
+  });
+  const ironMat = new THREE.MeshStandardMaterial({
+    color: 0x262b32,
+    roughness: 0.42,
+    metalness: 0.85,
+  });
+  const brassMat = new THREE.MeshStandardMaterial({
+    color: 0xd4a43e,
+    roughness: 0.26,
     metalness: 0.88,
   });
-  const flagColors = [0x2c5c8f, 0xd8d3c8, 0x992c27, 0x2d6b3c, 0xb88c28];
+  const lanternGlowMat = new THREE.MeshStandardMaterial({
+    color: 0xffd27d,
+    emissive: 0xff9a2e,
+    emissiveIntensity: 1.45,
+    roughness: 0.2,
+    metalness: 0.05,
+  });
 
   const { minX, maxX, centerZ, halfWidth, deckY } = BRIDGE_BOUNDS;
   const span = maxX - minX;
+  const archLift = 0.65; // Matches worldLogic.ts groundHeightAt(x, z)
+  const deckSurfaceY = (t: number): number =>
+    deckY + Math.sin(THREE.MathUtils.clamp(t, 0, 1) * Math.PI) * archLift;
+  const deckSlopeAngle = (t: number): number =>
+    Math.atan((Math.PI / span) * Math.cos(THREE.MathUtils.clamp(t, 0, 1) * Math.PI) * archLift);
 
-  for (const bx of [minX - 0.35, maxX + 0.35]) {
-    const anchorSign = bx < (minX + maxX) / 2 ? -1 : 1;
-    const anchorBlock = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.85, halfWidth * 2 + 1.1), stoneMat);
-    anchorBlock.position.set(bx + anchorSign * 0.55, -0.03, centerZ);
-    anchorBlock.receiveShadow = true;
-    anchorBlock.castShadow = true;
-    bridge.add(anchorBlock);
+  const markNonCollidable = <T extends THREE.Object3D>(obj: T): T => {
+    obj.userData.nonCollidable = true;
+    return obj;
+  };
 
-    for (const bz of [centerZ - halfWidth, centerZ + halfWidth]) {
-      for (const legOff of [-0.18, 0.18]) {
-        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.11, 3.65, 0.11), trussSteelMat);
-        leg.position.set(bx + legOff, deckY + 1.55, bz);
-        leg.castShadow = true;
-        bridge.add(leg);
+  const addStrutBetween = (
+    a: THREE.Vector3,
+    b: THREE.Vector3,
+    radius: number,
+    mat: THREE.Material,
+    radialSegs = 5,
+    castShadow = false,
+    nonCollidable = true,
+  ): THREE.Mesh => {
+    const dir = new THREE.Vector3().subVectors(b, a);
+    const len = dir.length();
+    const mesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(radius, radius, Math.max(0.01, len), radialSegs),
+      mat,
+    );
+    mesh.position.addVectors(a, b).multiplyScalar(0.5);
+    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+    mesh.castShadow = castShadow;
+    mesh.receiveShadow = castShadow;
+    if (nonCollidable) mesh.userData.nonCollidable = true;
+    bridge.add(mesh);
+    return mesh;
+  };
+
+  // Shared Lathe geometry for Nepali Kalash tower finials & hanging Ghanti temple bells
+  const kalashGeo = new THREE.LatheGeometry(
+    [
+      new THREE.Vector2(0.0, 0.0),
+      new THREE.Vector2(0.14, 0.0),
+      new THREE.Vector2(0.12, 0.05),
+      new THREE.Vector2(0.17, 0.11),
+      new THREE.Vector2(0.16, 0.19),
+      new THREE.Vector2(0.08, 0.26),
+      new THREE.Vector2(0.105, 0.30),
+      new THREE.Vector2(0.045, 0.38),
+      new THREE.Vector2(0.008, 0.48),
+      new THREE.Vector2(0.0, 0.50),
+    ],
+    14,
+  );
+  const bellGeo = new THREE.LatheGeometry(
+    [
+      new THREE.Vector2(0.0, 0.24),
+      new THREE.Vector2(0.035, 0.24),
+      new THREE.Vector2(0.065, 0.19),
+      new THREE.Vector2(0.075, 0.10),
+      new THREE.Vector2(0.115, 0.02),
+      new THREE.Vector2(0.125, 0.0),
+      new THREE.Vector2(0.105, 0.0),
+      new THREE.Vector2(0.07, 0.06),
+      new THREE.Vector2(0.0, 0.16),
+    ],
+    14,
+  );
+  const bollardCapGeo = new THREE.LatheGeometry(
+    [
+      new THREE.Vector2(0.0, 0.0),
+      new THREE.Vector2(0.24, 0.0),
+      new THREE.Vector2(0.25, 0.05),
+      new THREE.Vector2(0.18, 0.10),
+      new THREE.Vector2(0.12, 0.17),
+      new THREE.Vector2(0.0, 0.20),
+    ],
+    12,
+  );
+
+  const pylonOffsetZ = 3.05; // Leaves |z - centerZ| < 2.8m clear for pedestrians
+  const towerHeightAboveDeck = 3.95;
+  const saddleY = deckY + towerHeightAboveDeck;
+  const anchorPullOutDist = 3.25;
+
+  // 1. Stone Masonry Abutments, Splayed Bank Wing Walls, Threshold Steps, Deadman Anchors,
+  //    Entrance Bollards + Pagoda Lanterns, and Tapered Lattice Steel Portal Towers
+  for (const isWest of [true, false]) {
+    const bankSign = isWest ? -1 : 1;
+    const towerX = isWest ? minX : maxX;
+    const abutmentX = towerX + bankSign * 0.65;
+    const anchorX = towerX + bankSign * anchorPullOutDist;
+
+    // 1a. Coursed river-stone masonry abutment pier (deep footing below waterline, flush behind span)
+    const pier = new THREE.Mesh(
+      new THREE.BoxGeometry(1.30, 2.25, halfWidth * 2 + 1.4),
+      stoneMat,
+    );
+    pier.position.set(abutmentX, deckY - 1.18, centerZ);
+    pier.castShadow = true;
+    pier.receiveShadow = true;
+    bridge.add(pier);
+
+    // Granite bevel coping ledge crowning abutment pier
+    const pierCap = new THREE.Mesh(
+      new THREE.BoxGeometry(1.44, 0.16, halfWidth * 2 + 1.6),
+      graniteMat,
+    );
+    pierCap.position.set(abutmentX, deckY - 0.06, centerZ);
+    pierCap.castShadow = true;
+    pierCap.receiveShadow = true;
+    bridge.add(pierCap);
+
+    // Ashlar corner quoins on the river-facing abutment cheeks
+    for (const side of [-1, 1]) {
+      for (let q = 0; q < 4; q++) {
+        const quoin = new THREE.Mesh(
+          new THREE.BoxGeometry(0.28, 0.24, 0.34),
+          graniteMat,
+        );
+        quoin.position.set(
+          towerX + bankSign * 0.06,
+          deckY - 0.26 - q * 0.34,
+          centerZ + side * (halfWidth + 0.56),
+        );
+        quoin.castShadow = true;
+        quoin.receiveShadow = true;
+        markNonCollidable(quoin);
+        bridge.add(quoin);
       }
-      for (let b = 0; b < 3; b++) {
-        const brace = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.08, 0.14), trussSteelMat);
-        brace.position.set(bx, deckY + 0.72 + b * 0.95, bz);
-        brace.rotation.z = b % 2 === 0 ? 0.65 : -0.65;
-        bridge.add(brace);
-      }
-      const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.2, 0.34), trussSteelMat);
-      saddle.position.set(bx, deckY + 3.42, bz);
-      bridge.add(saddle);
+
+      // 1b. Splayed stone riverbank wing walls hugging the shoreline
+      const wingWall = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.65, 0.54), stoneMat);
+      wingWall.position.set(
+        towerX + bankSign * 1.65,
+        deckY - 0.62,
+        centerZ + side * (halfWidth + 1.15),
+      );
+      wingWall.rotation.y = bankSign * side * 0.44;
+      wingWall.rotation.z = -bankSign * 0.10;
+      wingWall.castShadow = true;
+      wingWall.receiveShadow = true;
+      bridge.add(wingWall);
+
+      const wingCap = new THREE.Mesh(new THREE.BoxGeometry(2.92, 0.13, 0.64), graniteMat);
+      wingCap.position.set(
+        towerX + bankSign * 1.65,
+        deckY + 0.20,
+        centerZ + side * (halfWidth + 1.15),
+      );
+      wingCap.rotation.y = bankSign * side * 0.44;
+      wingCap.rotation.z = -bankSign * 0.10;
+      wingCap.castShadow = true;
+      wingCap.receiveShadow = true;
+      bridge.add(wingCap);
     }
 
-    const portalBeam = new THREE.Mesh(
-      new THREE.BoxGeometry(0.28, 0.24, halfWidth * 2 + 0.3),
+    // 1c. Stepped granite approach threshold apron linking road to bridge deck cleanly
+    const thresholdSlab = new THREE.Mesh(
+      new THREE.BoxGeometry(1.75, 0.28, 5.2),
+      graniteMat,
+    );
+    thresholdSlab.position.set(towerX + bankSign * 0.85, deckY - 0.13, centerZ);
+    thresholdSlab.receiveShadow = true;
+    thresholdSlab.castShadow = true;
+    bridge.add(thresholdSlab);
+
+    if (isWest) {
+      // Gentle 2-step approach transition down to West bank road grade
+      for (let st = 0; st < 2; st++) {
+        const step = new THREE.Mesh(
+          new THREE.BoxGeometry(0.65, 0.16, 4.8 - st * 0.15),
+          graniteMat,
+        );
+        step.position.set(minX - 1.85 - st * 0.55, deckY - 0.15 - st * 0.11, centerZ);
+        step.receiveShadow = true;
+        step.castShadow = true;
+        bridge.add(step);
+      }
+    }
+
+    // 1d. Flanking stone entrance bollards & wrought-iron pagoda bridge lanterns
+    for (const side of [-1, 1]) {
+      const bz = centerZ + side * 2.66;
+      const bolX = towerX + bankSign * 0.92;
+      const bollard = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.19, 0.23, 1.18, 10),
+        graniteMat,
+      );
+      bollard.position.set(bolX, deckY + 0.54, bz);
+      bollard.castShadow = true;
+      bollard.receiveShadow = true;
+      markNonCollidable(bollard);
+      bridge.add(bollard);
+
+      const bolCap = new THREE.Mesh(bollardCapGeo, graniteMat);
+      bolCap.position.set(bolX, deckY + 1.13, bz);
+      bolCap.castShadow = true;
+      markNonCollidable(bolCap);
+      bridge.add(bolCap);
+
+      // Wrought-iron lantern post & Nepali brass pagoda lantern
+      const postH = 1.15;
+      const lPost = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.032, 0.042, postH, 8),
+        ironMat,
+      );
+      lPost.position.set(bolX, deckY + 1.28 + postH * 0.5, bz);
+      lPost.castShadow = true;
+      markNonCollidable(lPost);
+      bridge.add(lPost);
+
+      const armZ = bz - side * 0.24;
+      const lArm = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.34), ironMat);
+      lArm.position.set(bolX, deckY + 1.28 + postH - 0.04, bz - side * 0.14);
+      markNonCollidable(lArm);
+      bridge.add(lArm);
+
+      const lBody = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.11, 0.09, 0.22, 6),
+        lanternGlowMat,
+      );
+      lBody.position.set(bolX, deckY + 1.28 + postH - 0.18, armZ);
+      markNonCollidable(lBody);
+      bridge.add(lBody);
+
+      const lRoof = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.12, 6), brassMat);
+      lRoof.position.set(bolX, deckY + 1.28 + postH - 0.03, armZ);
+      markNonCollidable(lRoof);
+      bridge.add(lRoof);
+
+      const lBase = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.07, 0.06, 6), ironMat);
+      lBase.position.set(bolX, deckY + 1.28 + postH - 0.31, armZ);
+      markNonCollidable(lBase);
+      bridge.add(lBase);
+    }
+
+    // 1e. Tapered Twin-Chord Steel Lattice Portal Towers + Deadman Anchorages
+    for (const side of [-1, 1]) {
+      const pz = centerZ + side * pylonOffsetZ;
+
+      // Tower granite pedestal plinth + bolted baseplate
+      const ped = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.42, 0.74), graniteMat);
+      ped.position.set(towerX, deckY + 0.14, pz);
+      ped.castShadow = true;
+      ped.receiveShadow = true;
+      bridge.add(ped);
+
+      const pedCap = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.08, 0.82), graniteMat);
+      pedCap.position.set(towerX, deckY + 0.36, pz);
+      pedCap.castShadow = true;
+      bridge.add(pedCap);
+
+      const basePlate = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.05, 0.54), ironMat);
+      basePlate.position.set(towerX, deckY + 0.42, pz);
+      markNonCollidable(basePlate);
+      bridge.add(basePlate);
+
+      for (const bxOff of [-0.26, 0.26]) {
+        for (const bzOff of [-0.19, 0.19]) {
+          const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.07, 6), ironMat);
+          bolt.position.set(towerX + bxOff, deckY + 0.46, pz + bzOff);
+          markNonCollidable(bolt);
+          bridge.add(bolt);
+        }
+      }
+
+      // 4 Tapered corner steel angle-chords per pylon column
+      const botY = deckY + 0.44;
+      const topY = saddleY - 0.08;
+      const botDX = 0.23;
+      const topDX = 0.13;
+      const botDZ = 0.16;
+      const topDZ = 0.13;
+
+      const corners: Array<[number, number]> = [
+        [-1, -1],
+        [-1, 1],
+        [1, -1],
+        [1, 1],
+      ];
+      for (const [cxS, czS] of corners) {
+        addStrutBetween(
+          new THREE.Vector3(towerX + cxS * botDX, botY, pz + czS * botDZ),
+          new THREE.Vector3(towerX + cxS * topDX, topY, pz + czS * topDZ),
+          0.042,
+          trussSteelMat,
+          6,
+          true,
+          true,
+        );
+      }
+
+      // 6 Tiers of riveted horizontal diaphragm struts, X-bracing & gusset plates
+      const tiers = 6;
+      for (let tier = 0; tier < tiers; tier++) {
+        const f0 = tier / tiers;
+        const f1 = (tier + 1) / tiers;
+        const y0 = THREE.MathUtils.lerp(botY, topY, f0);
+        const y1 = THREE.MathUtils.lerp(botY, topY, f1);
+        const dx0 = THREE.MathUtils.lerp(botDX, topDX, f0);
+        const dx1 = THREE.MathUtils.lerp(botDX, topDX, f1);
+        const dz0 = THREE.MathUtils.lerp(botDZ, topDZ, f0);
+        const dz1 = THREE.MathUtils.lerp(botDZ, topDZ, f1);
+
+        // Horizontal diaphragm frame
+        for (const czS of [-1, 1]) {
+          addStrutBetween(
+            new THREE.Vector3(towerX - dx1, y1, pz + czS * dz1),
+            new THREE.Vector3(towerX + dx1, y1, pz + czS * dz1),
+            0.024,
+            trussSteelMat,
+            5,
+            true,
+          );
+          // X-bracing along X-span faces
+          addStrutBetween(
+            new THREE.Vector3(towerX - dx0, y0, pz + czS * dz0),
+            new THREE.Vector3(towerX + dx1, y1, pz + czS * dz1),
+            0.019,
+            trussSteelMat,
+            5,
+          );
+          addStrutBetween(
+            new THREE.Vector3(towerX + dx0, y0, pz + czS * dz0),
+            new THREE.Vector3(towerX - dx1, y1, pz + czS * dz1),
+            0.019,
+            trussSteelMat,
+            5,
+          );
+        }
+        for (const cxS of [-1, 1]) {
+          addStrutBetween(
+            new THREE.Vector3(towerX + cxS * dx1, y1, pz - dz1),
+            new THREE.Vector3(towerX + cxS * dx1, y1, pz + dz1),
+            0.022,
+            trussSteelMat,
+            5,
+          );
+          // Diagonal lacing on Z-faces
+          const zig = tier % 2 === 0 ? -1 : 1;
+          addStrutBetween(
+            new THREE.Vector3(towerX + cxS * dx0, y0, pz + zig * dz0),
+            new THREE.Vector3(towerX + cxS * dx1, y1, pz - zig * dz1),
+            0.018,
+            trussSteelMat,
+            5,
+          );
+        }
+        // Riveted gusset plate at mid-tier joint
+        const gusset = new THREE.Mesh(
+          new THREE.BoxGeometry(dx1 * 2.1, 0.11, dz1 * 2.15),
+          ironMat,
+        );
+        gusset.position.set(towerX, y1, pz);
+        markNonCollidable(gusset);
+        bridge.add(gusset);
+      }
+
+      // Cast-steel cable roller saddle assembly atop each pylon
+      const saddleBase = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.14, 0.44), ironMat);
+      saddleBase.position.set(towerX, saddleY - 0.04, pz);
+      saddleBase.castShadow = true;
+      markNonCollidable(saddleBase);
+      bridge.add(saddleBase);
+
+      for (const cheekOff of [-0.14, 0, 0.14]) {
+        const cheek = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.20, 0.045), trussSteelMat);
+        cheek.position.set(towerX, saddleY + 0.08, pz + cheekOff);
+        markNonCollidable(cheek);
+        bridge.add(cheek);
+      }
+
+      // Turned Nepali brass Kalash finial crowning every tower top
+      const finialBase = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.07, 0.30), ironMat);
+      finialBase.position.set(towerX, saddleY + 0.19, pz);
+      markNonCollidable(finialBase);
+      bridge.add(finialBase);
+
+      const kalash = new THREE.Mesh(kalashGeo, brassMat);
+      kalash.position.set(towerX, saddleY + 0.22, pz);
+      kalash.castShadow = true;
+      markNonCollidable(kalash);
+      bridge.add(kalash);
+
+      // Rear Deadman Stone Masonry Cable Anchor Block + Forged Clevis Plate
+      const groundAtAnchor = groundHeightAt(anchorX, pz, { includeBridges: false });
+      const deadmanTopY = Math.max(groundAtAnchor + 0.44, deckY - 0.08);
+      const deadman = new THREE.Mesh(new THREE.BoxGeometry(1.30, 1.35, 1.05), stoneMat);
+      deadman.position.set(anchorX, deadmanTopY - 0.65, pz);
+      deadman.castShadow = true;
+      deadman.receiveShadow = true;
+      markNonCollidable(deadman);
+      bridge.add(deadman);
+
+      const deadmanCap = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.12, 1.12), graniteMat);
+      deadmanCap.position.set(anchorX, deadmanTopY + 0.04, pz);
+      deadmanCap.castShadow = true;
+      deadmanCap.receiveShadow = true;
+      markNonCollidable(deadmanCap);
+      bridge.add(deadmanCap);
+
+      const anchorEyeY = deadmanTopY + 0.12;
+      const anchorPlate = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.22, 0.44), ironMat);
+      anchorPlate.position.set(anchorX - bankSign * 0.18, anchorEyeY, pz);
+      anchorPlate.rotation.z = bankSign * 0.58;
+      markNonCollidable(anchorPlate);
+      bridge.add(anchorPlate);
+
+      // Twin tensioned backstay cables + turnbuckle sleeves running from saddle down to deadman anchor
+      for (const cOff of [-0.075, 0.075]) {
+        const topAnchorPt = new THREE.Vector3(towerX, saddleY + 0.06, pz + cOff);
+        const botAnchorPt = new THREE.Vector3(anchorX - bankSign * 0.18, anchorEyeY, pz + cOff);
+        addStrutBetween(topAnchorPt, botAnchorPt, 0.036, cableMat, 6, true, true);
+
+        const tbPos = new THREE.Vector3().lerpVectors(topAnchorPt, botAnchorPt, 0.80);
+        addStrutBetween(
+          new THREE.Vector3().lerpVectors(topAnchorPt, botAnchorPt, 0.75),
+          tbPos,
+          0.056,
+          ironMat,
+          6,
+          false,
+          true,
+        );
+      }
+    }
+
+    // 1f. Overhead Lattice Steel Portal Truss Crossbeam, Knee Braces, Crest Plaque & Hanging Bells
+    const portalLowY = deckY + 3.36;
+    const portalHighY = deckY + 3.84;
+    const beamLen = pylonOffsetZ * 2;
+    const topChord = new THREE.Mesh(
+      new THREE.BoxGeometry(0.24, 0.12, beamLen + 0.28),
       trussSteelMat,
     );
-    portalBeam.position.set(bx, deckY + 3.25, centerZ);
-    portalBeam.castShadow = true;
-    bridge.add(portalBeam);
+    topChord.position.set(towerX, portalHighY, centerZ);
+    topChord.castShadow = true;
+    markNonCollidable(topChord);
+    bridge.add(topChord);
+
+    const botChord = new THREE.Mesh(
+      new THREE.BoxGeometry(0.24, 0.11, beamLen + 0.16),
+      trussSteelMat,
+    );
+    botChord.position.set(towerX, portalLowY, centerZ);
+    botChord.castShadow = true;
+    markNonCollidable(botChord);
+    bridge.add(botChord);
+
+    // Portal Warren-truss diagonal lattice web & vertical posts
+    const portalPanels = 8;
+    for (let p = 0; p < portalPanels; p++) {
+      const z0 = centerZ - pylonOffsetZ + (p / portalPanels) * beamLen;
+      const z1 = centerZ - pylonOffsetZ + ((p + 1) / portalPanels) * beamLen;
+      addStrutBetween(
+        new THREE.Vector3(towerX, portalLowY, z0),
+        new THREE.Vector3(towerX, portalHighY, z0),
+        0.024,
+        trussSteelMat,
+        5,
+      );
+      const zigA = p % 2 === 0 ? portalLowY : portalHighY;
+      const zigB = p % 2 === 0 ? portalHighY : portalLowY;
+      addStrutBetween(
+        new THREE.Vector3(towerX, zigA, z0),
+        new THREE.Vector3(towerX, zigB, z1),
+        0.022,
+        trussSteelMat,
+        5,
+      );
+    }
+
+    // Diagonal portal knee-braces tying towers to overhead beam
+    for (const side of [-1, 1]) {
+      addStrutBetween(
+        new THREE.Vector3(towerX, deckY + 2.52, centerZ + side * pylonOffsetZ),
+        new THREE.Vector3(towerX, portalLowY, centerZ + side * (pylonOffsetZ - 0.92)),
+        0.036,
+        trussSteelMat,
+        6,
+        true,
+      );
+    }
+
+    // Central brass heritage medallion & twin hanging Nepali Ghanti temple bells under portal
+    const crestPlate = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.34, 1.15), brassMat);
+    crestPlate.position.set(towerX, (portalLowY + portalHighY) * 0.5, centerZ);
+    crestPlate.castShadow = true;
+    markNonCollidable(crestPlate);
+    bridge.add(crestPlate);
+
+    for (const bellOffZ of [-0.55, 0.55]) {
+      const bellChain = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.012, 0.012, 0.24, 5),
+        brassMat,
+      );
+      bellChain.position.set(towerX, portalLowY - 0.14, centerZ + bellOffZ);
+      markNonCollidable(bellChain);
+      bridge.add(bellChain);
+
+      const bell = new THREE.Mesh(bellGeo, brassMat);
+      bell.position.set(towerX, portalLowY - 0.44, centerZ + bellOffZ);
+      bell.castShadow = true;
+      markNonCollidable(bell);
+      bridge.add(bell);
+    }
   }
 
-  const plankCount = 32;
-  for (let i = 0; i <= plankCount; i++) {
-    const t = i / plankCount;
+  // 2. Smooth Arch Collision Deck + 44 Chamfered Timber Planks + Toe Curbs + Steel Under-Frame
+  // 2a. Thin continuous structural collision sub-deck matching exact groundHeightAt arch
+  const deckSegs = 28;
+  const colPos: number[] = [];
+  const colIdx: number[] = [];
+  const colHalfZ = 2.75;
+  for (let s = 0; s <= deckSegs; s++) {
+    const t = s / deckSegs;
     const px = minX + t * span;
-    const py = deckY + Math.sin(t * Math.PI) * 0.42;
-    const plank = new THREE.Mesh(
-      new THREE.BoxGeometry(span / plankCount - 0.035, 0.14, halfWidth * 2),
-      woodMat,
-    );
-    plank.position.set(px, py - 0.07, centerZ);
-    plank.rotation.z = ((i % 3) - 1) * 0.012;
-    plank.receiveShadow = true;
-    plank.castShadow = true;
-    bridge.add(plank);
+    const topY = deckSurfaceY(t) - 0.015;
+    const botY = topY - 0.08;
+    colPos.push(px, topY, centerZ - colHalfZ);
+    colPos.push(px, topY, centerZ + colHalfZ);
+    colPos.push(px, botY, centerZ - colHalfZ);
+    colPos.push(px, botY, centerZ + colHalfZ);
   }
+  for (let s = 0; s < deckSegs; s++) {
+    const a = s * 4;
+    const b = (s + 1) * 4;
+    colIdx.push(a, a + 1, b, a + 1, b + 1, b);
+    colIdx.push(a + 2, b + 2, a + 3, a + 3, b + 2, b + 3);
+    colIdx.push(a, b, a + 2, a + 2, b, b + 2);
+    colIdx.push(a + 1, a + 3, b + 1, a + 3, b + 3, b + 1);
+  }
+  const colGeo = new THREE.BufferGeometry();
+  colGeo.setAttribute('position', new THREE.Float32BufferAttribute(colPos, 3));
+  colGeo.setIndex(colIdx);
+  colGeo.computeVertexNormals();
+  const collisionDeck = new THREE.Mesh(colGeo, darkWoodMat);
+  collisionDeck.receiveShadow = true;
+  bridge.add(collisionDeck);
+
+  // 2b. 44 Individual Weathered Sal-Timber Planks (with crisp 2.5cm daylight gaps + instanced color variation)
+  const plankCount = 44;
+  const plankWidth = span / plankCount - 0.028;
+  const plankGeo = new THREE.BoxGeometry(plankWidth, 0.075, 5.76);
+  const plankInst = new THREE.InstancedMesh(plankGeo, woodMat, plankCount);
+  plankInst.castShadow = true;
+  plankInst.receiveShadow = true;
+  plankInst.userData.nonCollidable = true;
+
+  // 176 Forged carriage bolt heads fastening planks onto longitudinal stringers
+  const boltGeo = new THREE.CylinderGeometry(0.022, 0.022, 0.028, 6);
+  const boltInst = new THREE.InstancedMesh(boltGeo, ironMat, plankCount * 4);
+  boltInst.userData.nonCollidable = true;
+
+  const _m = new THREE.Matrix4();
+  const _p = new THREE.Vector3();
+  const _q = new THREE.Quaternion();
+  const _e = new THREE.Euler();
+  const _s = new THREE.Vector3(1, 1, 1);
+  const _c = new THREE.Color();
+  const boltZOffsets = [-2.68, -2.42, 2.42, 2.68];
+
+  for (let i = 0; i < plankCount; i++) {
+    const t = (i + 0.5) / plankCount;
+    const px = minX + t * span;
+    const py = deckSurfaceY(t);
+    const tilt = deckSlopeAngle(t) + ((i % 3) - 1) * 0.004;
+    _p.set(px, py - 0.037, centerZ);
+    _q.setFromEuler(_e.set(0, 0, tilt));
+    _m.compose(_p, _q, _s);
+    plankInst.setMatrixAt(i, _m);
+    const tone = 0.84 + ((i * 11) % 7) * 0.045;
+    _c.setRGB(tone, tone * 0.96, tone * 0.91);
+    plankInst.setColorAt(i, _c);
+
+    for (let bi = 0; bi < 4; bi++) {
+      _p.set(px, py + 0.006, centerZ + boltZOffsets[bi]);
+      _m.compose(_p, _q, _s);
+      boltInst.setMatrixAt(i * 4 + bi, _m);
+    }
+  }
+  plankInst.instanceMatrix.needsUpdate = true;
+  if (plankInst.instanceColor) plankInst.instanceColor.needsUpdate = true;
+  plankInst.computeBoundingSphere();
+  boltInst.instanceMatrix.needsUpdate = true;
+  boltInst.computeBoundingSphere();
+  bridge.add(plankInst, boltInst);
+
+  // 2c. Twin Curved Timber Toe-Board Curbs along both deck edges
+  for (const side of [-1, 1]) {
+    const curbPts: THREE.Vector3[] = [];
+    for (let s = 0; s <= 18; s++) {
+      const t = s / 18;
+      curbPts.push(
+        new THREE.Vector3(minX + t * span, deckSurfaceY(t) + 0.045, centerZ + side * 2.72),
+      );
+    }
+    const curbCurve = new THREE.CatmullRomCurve3(curbPts);
+    const curbMesh = new THREE.Mesh(
+      new THREE.TubeGeometry(curbCurve, 28, 0.065, 4, false),
+      darkWoodMat,
+    );
+    curbMesh.castShadow = true;
+    curbMesh.receiveShadow = true;
+    markNonCollidable(curbMesh);
+    bridge.add(curbMesh);
+  }
+
+  // 2d. Under-Deck Structural Steel I-Beam Stringers, Transverse Cross-Beams & Sway X-Bracing
+  const stringerZOffsets = [-2.42, 0, 2.42];
+  for (const szOff of stringerZOffsets) {
+    const topPts: THREE.Vector3[] = [];
+    const botPts: THREE.Vector3[] = [];
+    for (let s = 0; s <= 20; s++) {
+      const t = s / 20;
+      const px = minX + t * span;
+      const py = deckSurfaceY(t);
+      topPts.push(new THREE.Vector3(px, py - 0.09, centerZ + szOff));
+      botPts.push(new THREE.Vector3(px, py - 0.25, centerZ + szOff));
+    }
+    const topStrCurve = new THREE.CatmullRomCurve3(topPts);
+    const botStrCurve = new THREE.CatmullRomCurve3(botPts);
+    const topFlange = new THREE.Mesh(
+      new THREE.TubeGeometry(topStrCurve, 26, 0.045, 4, false),
+      trussSteelMat,
+    );
+    const botFlange = new THREE.Mesh(
+      new THREE.TubeGeometry(botStrCurve, 26, 0.045, 4, false),
+      trussSteelMat,
+    );
+    topFlange.castShadow = true;
+    botFlange.castShadow = true;
+    markNonCollidable(topFlange);
+    markNonCollidable(botFlange);
+    bridge.add(topFlange, botFlange);
+
+    // Web posts tying top and bottom I-beam flanges
+    for (let w = 0; w <= 14; w++) {
+      const wt = w / 14;
+      const wx = minX + wt * span;
+      const wy = deckSurfaceY(wt);
+      addStrutBetween(
+        new THREE.Vector3(wx, wy - 0.09, centerZ + szOff),
+        new THREE.Vector3(wx, wy - 0.25, centerZ + szOff),
+        0.022,
+        trussSteelMat,
+        4,
+      );
+    }
+  }
+
+  // 15 Transverse Steel Cross-Beams (Transoms) + Outrigger Brackets + Under-Deck X-Bracing
+  const transomCount = 14;
+  for (let i = 0; i <= transomCount; i++) {
+    const t = i / transomCount;
+    const px = minX + t * span;
+    const py = deckSurfaceY(t);
+    const transom = new THREE.Mesh(
+      new THREE.BoxGeometry(0.14, 0.14, 6.56),
+      trussSteelMat,
+    );
+    transom.position.set(px, py - 0.30, centerZ);
+    transom.castShadow = true;
+    markNonCollidable(transom);
+    bridge.add(transom);
+
+    for (const side of [-1, 1]) {
+      // Angled steel outrigger gusset brace supporting hanger clevis outside deck
+      addStrutBetween(
+        new THREE.Vector3(px, py - 0.32, centerZ + side * 2.55),
+        new THREE.Vector3(px, py - 0.08, centerZ + side * 3.12),
+        0.026,
+        trussSteelMat,
+        5,
+        true,
+      );
+      const clevisPad = new THREE.Mesh(
+        new THREE.BoxGeometry(0.16, 0.10, 0.28),
+        ironMat,
+      );
+      clevisPad.position.set(px, py - 0.26, centerZ + side * 3.05);
+      markNonCollidable(clevisPad);
+      bridge.add(clevisPad);
+    }
+
+    // Diagonal under-deck sway X-bracing between adjacent transoms
+    if (i < transomCount) {
+      const tNext = (i + 1) / transomCount;
+      const nx = minX + tNext * span;
+      const ny = deckSurfaceY(tNext);
+      addStrutBetween(
+        new THREE.Vector3(px, py - 0.30, centerZ - 2.38),
+        new THREE.Vector3(nx, ny - 0.30, centerZ + 2.38),
+        0.016,
+        cableMat,
+        4,
+      );
+      addStrutBetween(
+        new THREE.Vector3(px, py - 0.30, centerZ + 2.38),
+        new THREE.Vector3(nx, ny - 0.30, centerZ - 2.38),
+        0.016,
+        cableMat,
+        4,
+      );
+    }
+  }
+
+  // 3. Twin Parallel Catenary Main Cables, Turnbuckle Suspender Hangers,
+  //    Diamond Wire-Mesh Safety Fencing & Handrails
+  const mainCableSag = 1.58; // Saddle deckY+3.95 -> mid-span deckY+2.37 (0.67m above 1.70m arch crest)
+  const centerCableCurves: THREE.CatmullRomCurve3[] = [];
 
   for (const side of [-1, 1]) {
-    const bz = centerZ + side * halfWidth;
-    const pts: THREE.Vector3[] = [];
-    for (let i = 0; i <= 16; i++) {
-      const t = i / 16;
-      const cx = minX - 0.35 + t * (span + 0.7);
-      const sag = Math.sin(t * Math.PI) * -1.18;
-      const cy = deckY + 3.45 + sag;
-      pts.push(new THREE.Vector3(cx, cy, bz));
-    }
-    const curve = new THREE.CatmullRomCurve3(pts);
-    const cable = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.055, 6, false), cableMat);
-    cable.castShadow = true;
-    bridge.add(cable);
+    const cableBaseZ = centerZ + side * pylonOffsetZ;
+    const fenceZ = centerZ + side * 2.86;
 
-    const railPts: THREE.Vector3[] = [];
-    for (let i = 0; i <= 10; i++) {
-      const t = i / 10;
+    // Center reference curve for hanger clamps & prayer flags
+    const centerPts: THREE.Vector3[] = [];
+    for (let s = 0; s <= 24; s++) {
+      const t = s / 24;
+      const cx = minX + t * span;
+      const cy = saddleY + 0.06 - Math.sin(t * Math.PI) * mainCableSag;
+      centerPts.push(new THREE.Vector3(cx, cy, cableBaseZ));
+    }
+    const centerCurve = new THREE.CatmullRomCurve3(centerPts);
+    centerCableCurves.push(centerCurve);
+
+    // Twin parallel steel wire-rope main cables per side
+    for (const cOffZ of [-0.075, 0.075]) {
+      const twinPts = centerPts.map((pt) => new THREE.Vector3(pt.x, pt.y, pt.z + cOffZ));
+      const twinCurve = new THREE.CatmullRomCurve3(twinPts);
+      const cableMesh = new THREE.Mesh(
+        new THREE.TubeGeometry(twinCurve, 32, 0.042, 7, false),
+        cableMat,
+      );
+      cableMesh.castShadow = true;
+      markNonCollidable(cableMesh);
+      bridge.add(cableMesh);
+    }
+
+    // 13 Vertical Suspender Hanger Rods with Cable Clamps, Turnbuckles & Outrigger Clevises
+    for (let h = 1; h < transomCount; h++) {
+      const ht = h / transomCount;
+      const topPt = centerCurve.getPointAt(ht);
+      const deckH = deckSurfaceY(ht);
+      const botY = deckH - 0.24;
+
+      // Forged cable clamp collar gripping twin main cables
+      const clamp = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.28), ironMat);
+      clamp.position.copy(topPt);
+      clamp.castShadow = true;
+      markNonCollidable(clamp);
+      bridge.add(clamp);
+
+      // Vertical steel hanger rod
+      addStrutBetween(
+        new THREE.Vector3(topPt.x, topPt.y - 0.04, cableBaseZ),
+        new THREE.Vector3(topPt.x, botY, cableBaseZ),
+        0.019,
+        cableMat,
+        6,
+        true,
+      );
+
+      // Forged turnbuckle sleeve near deck level
+      const tb = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.036, 0.036, 0.26, 6),
+        ironMat,
+      );
+      tb.position.set(topPt.x, deckH + 0.34, cableBaseZ);
+      markNonCollidable(tb);
+      bridge.add(tb);
+    }
+
+    // Safety Handrails, Intermediate Stanchions & Galvanized Diamond Wire-Mesh Netting
+    const topRailPts: THREE.Vector3[] = [];
+    const midWirePts: THREE.Vector3[] = [];
+    const botWirePts: THREE.Vector3[] = [];
+    for (let s = 0; s <= 18; s++) {
+      const t = s / 18;
       const rx = minX + t * span;
-      const ry = deckY + Math.sin(t * Math.PI) * 0.42 + 0.84;
-      railPts.push(new THREE.Vector3(rx, ry, bz));
+      const ry = deckSurfaceY(t);
+      topRailPts.push(new THREE.Vector3(rx, ry + 1.02, fenceZ));
+      midWirePts.push(new THREE.Vector3(rx, ry + 0.56, fenceZ));
+      botWirePts.push(new THREE.Vector3(rx, ry + 0.16, fenceZ));
     }
-    const railCurve = new THREE.CatmullRomCurve3(railPts);
-    bridge.add(
-      new THREE.Mesh(new THREE.TubeGeometry(railCurve, 18, 0.03, 6, false), trussSteelMat),
+
+    const topRailMesh = new THREE.Mesh(
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(topRailPts), 28, 0.034, 6, false),
+      trussSteelMat,
     );
+    topRailMesh.castShadow = true;
+    markNonCollidable(topRailMesh);
+    bridge.add(topRailMesh);
 
-    for (let h = 1; h < 11; h++) {
-      const ht = h / 11;
-      const topPt = curve.getPointAt(ht);
-      const deckH = deckY + Math.sin(ht * Math.PI) * 0.42;
-      const rodH = Math.max(0.4, topPt.y - deckH);
-      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, rodH, 5), cableMat);
-      rod.position.set(topPt.x, deckH + rodH / 2, bz);
-      bridge.add(rod);
+    const midWireMesh = new THREE.Mesh(
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(midWirePts), 24, 0.018, 5, false),
+      cableMat,
+    );
+    const botWireMesh = new THREE.Mesh(
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(botWirePts), 24, 0.018, 5, false),
+      cableMat,
+    );
+    markNonCollidable(midWireMesh);
+    markNonCollidable(botWireMesh);
+    bridge.add(midWireMesh, botWireMesh);
+
+    // Vertical tubular stanchions along handrails
+    for (let p = 0; p <= transomCount; p++) {
+      const pt = p / transomCount;
+      const px = minX + pt * span;
+      const py = deckSurfaceY(pt);
+      addStrutBetween(
+        new THREE.Vector3(px, py - 0.04, fenceZ),
+        new THREE.Vector3(px, py + 1.04, fenceZ),
+        0.025,
+        trussSteelMat,
+        6,
+        true,
+      );
+      const postCap = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 6), ironMat);
+      postCap.position.set(px, py + 1.05, fenceZ);
+      markNonCollidable(postCap);
+      bridge.add(postCap);
     }
 
-    const bridgeFlagGeo = new THREE.PlaneGeometry(0.3, 0.4, 4, 6);
-    bridgeFlagGeo.translate(0, -0.2, 0);
-    const bridgeDrapeMats = getLungtaDrapeMaterials();
-    for (let f = 1; f < 13; f++) {
-      const pt = curve.getPointAt(f / 13);
+    // Continuous Galvanized Diamond Wire-Mesh Fencing (diagonal crisscrossing steel wires)
+    const meshCells = 46;
+    const cellDx = span / meshCells;
+    for (let m = 0; m < meshCells; m++) {
+      const t0 = m / meshCells;
+      const t1 = (m + 1) / meshCells;
+      const x0 = minX + t0 * span;
+      const x1 = minX + t1 * span;
+      const yBot0 = deckSurfaceY(t0) + 0.16;
+      const yBot1 = deckSurfaceY(t1) + 0.16;
+      const yTop0 = deckSurfaceY(t0) + 0.98;
+      const yTop1 = deckSurfaceY(t1) + 0.98;
+      // Split vertically into two diamond tiers (0.16..0.57 and 0.57..0.98) for fine authentic chain-link pitch
+      const yMid0 = (yBot0 + yTop0) * 0.5;
+      const yMid1 = (yBot1 + yTop1) * 0.5;
+      if (cellDx > 0.05) {
+        addStrutBetween(
+          new THREE.Vector3(x0, yBot0, fenceZ),
+          new THREE.Vector3(x1, yMid1, fenceZ),
+          0.0085,
+          wireMeshMat,
+          4,
+        );
+        addStrutBetween(
+          new THREE.Vector3(x0, yMid0, fenceZ),
+          new THREE.Vector3(x1, yBot1, fenceZ),
+          0.0085,
+          wireMeshMat,
+          4,
+        );
+        addStrutBetween(
+          new THREE.Vector3(x0, yMid0, fenceZ),
+          new THREE.Vector3(x1, yTop1, fenceZ),
+          0.0085,
+          wireMeshMat,
+          4,
+        );
+        addStrutBetween(
+          new THREE.Vector3(x0, yTop0, fenceZ),
+          new THREE.Vector3(x1, yMid1, fenceZ),
+          0.0085,
+          wireMeshMat,
+          4,
+        );
+      }
+    }
+  }
+
+  // 4. Lateral Parabolic Wind-Guy Stabilizer Cables & Bank Stone Anchors
+  //    (signature outward-bowed wind cables found on real Nepali Himalayan Jhulunge Pul bridges)
+  for (const side of [-1, 1]) {
+    const windAnchorZ = centerZ + side * 6.5;
+    const windPts: THREE.Vector3[] = [];
+    for (const wx of [minX - 0.6, maxX + 0.6]) {
+      const wg = groundHeightAt(wx, windAnchorZ, { includeBridges: false });
+      const blockY = Math.max(wg + 0.26, 0.35);
+      const wAnchor = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.85, 0.85), stoneMat);
+      wAnchor.position.set(wx, blockY - 0.32, windAnchorZ);
+      wAnchor.castShadow = true;
+      wAnchor.receiveShadow = true;
+      markNonCollidable(wAnchor);
+      bridge.add(wAnchor);
+
+      const wRing = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.025, 6, 12), ironMat);
+      wRing.position.set(wx, blockY + 0.14, windAnchorZ - side * 0.35);
+      wRing.rotation.y = Math.PI / 2;
+      markNonCollidable(wRing);
+      bridge.add(wRing);
+    }
+
+    const westWingY = Math.max(groundHeightAt(minX - 0.6, windAnchorZ, { includeBridges: false }) + 0.40, 0.49);
+    const eastWingY = Math.max(groundHeightAt(maxX + 0.6, windAnchorZ, { includeBridges: false }) + 0.40, 0.49);
+
+    for (let s = 0; s <= 16; s++) {
+      const t = s / 16;
+      const wx = THREE.MathUtils.lerp(minX - 0.6, maxX + 0.6, t);
+      const bow = Math.sin(t * Math.PI);
+      const wz = THREE.MathUtils.lerp(windAnchorZ - side * 0.35, centerZ + side * 3.35, bow);
+      const wy = THREE.MathUtils.lerp(westWingY, eastWingY, t) + bow * 0.62;
+      windPts.push(new THREE.Vector3(wx, wy, wz));
+    }
+    const windCurve = new THREE.CatmullRomCurve3(windPts);
+    const windCable = new THREE.Mesh(
+      new THREE.TubeGeometry(windCurve, 28, 0.024, 5, false),
+      cableMat,
+    );
+    markNonCollidable(windCable);
+    bridge.add(windCable);
+
+    // 7 Horizontal wind-tie cables linking lateral parabolic guy cable to deck transom tips
+    for (let k = 2; k <= 12; k += 2) {
+      const kt = k / transomCount;
+      const deckPt = new THREE.Vector3(minX + kt * span, deckSurfaceY(kt) - 0.24, centerZ + side * 3.15);
+      const guyPt = windCurve.getPointAt(kt);
+      addStrutBetween(deckPt, guyPt, 0.013, cableMat, 4);
+    }
+  }
+
+  // 5. Multi-Layered GPU-Animated Tibetan Lungta Prayer Flags
+  //    a) Draped along both main catenary cables
+  const bridgeDrapeMats = getLungtaDrapeMaterials();
+  const bridgeFlagGeo = new THREE.PlaneGeometry(0.30, 0.40, 4, 6);
+  bridgeFlagGeo.translate(0, -0.20, 0);
+  for (const curve of centerCableCurves) {
+    for (let f = 1; f < 16; f++) {
+      const pt = curve.getPointAt(f / 16);
       const flag = new THREE.Mesh(
         bridgeFlagGeo,
         bridgeDrapeMats[f % bridgeDrapeMats.length],
       );
-      flag.position.set(pt.x, pt.y - 0.02, pt.z);
+      flag.position.set(pt.x, pt.y - 0.03, pt.z);
       flag.userData.nonCollidable = true;
       flag.userData.noSpin = true;
+      flag.userData.prayerFlagMode = 'drape';
       bridge.add(flag);
     }
+  }
+
+  //    b) Overhead festive crisscrossing Lungta garlands between the tower crowns
+  const garlandSpecs: Array<[THREE.Vector3, THREE.Vector3]> = [
+    [
+      new THREE.Vector3(minX, saddleY + 0.15, centerZ - pylonOffsetZ),
+      new THREE.Vector3(maxX, saddleY + 0.15, centerZ + pylonOffsetZ),
+    ],
+    [
+      new THREE.Vector3(minX, saddleY + 0.15, centerZ + pylonOffsetZ),
+      new THREE.Vector3(maxX, saddleY + 0.15, centerZ - pylonOffsetZ),
+    ],
+  ];
+  for (const [startPt, endPt] of garlandSpecs) {
+    const garland = createWavingPrayerFlagGarland(startPt, endPt, {
+      flagCount: 14,
+      flagWidth: 0.34,
+      flagHeight: 0.44,
+      sag: 0.68,
+      includePoles: false,
+    });
+    bridge.add(garland.group);
   }
 
   mergeStaticMeshesByMaterial(bridge, { preserveCustomShaderMaterials: true });

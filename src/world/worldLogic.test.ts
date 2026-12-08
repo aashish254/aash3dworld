@@ -47,6 +47,7 @@ import {
   getRiverCenterX,
   getRiverFootbridgeBounds,
   getRiverFootbridgeDeckY,
+  getRiverHalfWidthAt,
   getRiverSteppingStones,
   getSurfaceHeightAt,
   groundHeightAt,
@@ -3745,25 +3746,52 @@ test('river water covers full valley (-168..640), banks stay above water, and ru
     {},
     { get: () => tex },
   ) as unknown as import('./proceduralTextures').ProceduralTextureSet;
-  const river = createAnimatedRiver(mockTextures);
+  const { createDioramaTerrain, sampleTerrainMeshHeight } = await import('./mountainAndTerrain');
+  const terrain = createDioramaTerrain(mockTextures);
+  let coarsePokeAboveWater = 0;
+  for (let z = -408; z <= 638; z += 4.0) {
+    if (z >= 224 && z <= 376) continue;
+    const cx = getRiverCenterX(z);
+    const hwL = getRiverHalfWidthAt(z, -1);
+    const hwR = getRiverHalfWidthAt(z, 1);
+    for (let dx = -hwL + 0.4; dx <= hwR - 0.4; dx += 0.8) {
+      if (sampleTerrainMeshHeight(terrain, cx + dx, z) > RIVER_EXTENT.waterY - 0.02) {
+        coarsePokeAboveWater++;
+      }
+    }
+  }
+  assert.equal(coarsePokeAboveWater, 0, 'Coarse 3.36m terrain must never poke above water inside the organic channel');
+
+  const river = createAnimatedRiver(mockTextures, terrain);
   river.group.updateMatrixWorld(true);
   river.update(1.5);
 
-  let waterPlane: THREE.Mesh | null = null;
+  let foundWaterPlane: THREE.Mesh | null = null;
   let totalInstancedMeshes = 0;
+  let sculptedBedVerts = 0;
+  let riverSliceDepthCount = 0;
   river.group.traverse((obj) => {
     if (obj instanceof THREE.InstancedMesh) {
       totalInstancedMeshes++;
     } else if (obj instanceof THREE.Mesh && obj.geometry instanceof THREE.PlaneGeometry) {
       if ((obj.geometry.parameters.height ?? 0) > 700) {
-        waterPlane = obj;
+        foundWaterPlane = obj;
       }
+    } else if (obj instanceof THREE.Mesh && obj.userData.isSculptedRiverbed) {
+      sculptedBedVerts += obj.geometry.attributes.position?.count ?? 0;
+    } else if (obj instanceof THREE.Mesh && obj.geometry.getAttribute('aBedDepth') && obj.geometry.getAttribute('aChannelFlow')) {
+      riverSliceDepthCount++;
     }
   });
-  assert.ok(waterPlane, 'Continuous river PlaneGeometry > 700m must exist');
-  const box = new THREE.Box3().setFromObject(waterPlane);
+  assert.ok(foundWaterPlane, 'Continuous river PlaneGeometry > 700m must exist');
+  const waterMeshChecked = foundWaterPlane as THREE.Mesh;
+  assert.ok(waterMeshChecked.geometry.getAttribute('aBedDepth'), 'Water mesh must carry per-vertex aBedDepth attribute');
+  assert.ok(waterMeshChecked.geometry.getAttribute('aChannelFlow'), 'Water mesh must carry per-vertex aChannelFlow attribute');
+  assert.ok(riverSliceDepthCount >= 8, `All 8 river slices must inherit depth & current attributes, got ${riverSliceDepthCount}`);
+  assert.ok(sculptedBedVerts >= 25000, `High-res sculpted riverbed meshes must have >= 25k vertices, got ${sculptedBedVerts}`);
+  const box = new THREE.Box3().setFromObject(waterMeshChecked);
   assert.ok(box.min.z <= -411 && box.max.z >= 639, `River water must span z=-412..640, got ${box.min.z}..${box.max.z}`);
-  assert.ok(totalInstancedMeshes >= 7, 'River ecosystem should include cobbles, boulders, wakes, reeds, driftwood, stepping stones, and leaves');
+  assert.ok(totalInstancedMeshes >= 8, 'River ecosystem should include cobbles, boulders, wakes, reeds, iris, driftwood, stepping stones, and leaves');
 
   const physics = new StaticPhysicsWorld();
   physics.buildFromScene(river.group);
@@ -3848,10 +3876,26 @@ test('glacial ice blocks, high-detail moraine rocks, and connected meltwater str
   assert.ok(headwaters, 'glacial-ice-shard-headwaters group must exist');
 
   let meltStreamCount = 0;
+  let meltBedCount = 0;
   let shardMeshCount = 0;
+  let minShardVerts = Infinity;
   let moraineRockVertCount = 0;
+  let moraineCobbleCount = 0;
+  let alpineMossCount = 0;
+  let alpineSedgeCount = 0;
+  let riffleWakeCount = 0;
+  let riffleWakeGeoType = '';
   headwaters.traverse((obj) => {
-    if (obj instanceof THREE.Mesh && !(obj instanceof THREE.InstancedMesh)) {
+    if (obj instanceof THREE.InstancedMesh) {
+      if (obj.userData?.isMoraineCobble) moraineCobbleCount += obj.count;
+      if (obj.userData?.isAlpineMoss) alpineMossCount += obj.count;
+      if (obj.userData?.isAlpineSedge) alpineSedgeCount += obj.count;
+      if (obj.userData?.isStreamRiffleWake) {
+        riffleWakeCount += obj.count;
+        riffleWakeGeoType = obj.geometry.type;
+      }
+      assert.equal(obj.userData?.nonCollidable, true, 'Headwaters decorative instanced meshes must be nonCollidable');
+    } else if (obj instanceof THREE.Mesh) {
       if (obj.userData?.isMeltStream) {
         meltStreamCount++;
         const sPos = obj.geometry.attributes.position;
@@ -3864,10 +3908,10 @@ test('glacial ice blocks, high-detail moraine rocks, and connected meltwater str
             sy > tY + 0.015,
             `Meltwater ribbon vertex (${sx.toFixed(1)}, ${sz.toFixed(1)}) must remain visibly above terrain (${sy.toFixed(3)} vs ${tY.toFixed(3)})`,
           );
-          if (vi + 7 < sPos.count) {
-            const mx = (sx + sPos.getX(vi + 7)) * 0.5;
-            const my = (sy + sPos.getY(vi + 7)) * 0.5;
-            const mz = (sz + sPos.getZ(vi + 7)) * 0.5;
+          if (vi + 13 < sPos.count) {
+            const mx = (sx + sPos.getX(vi + 13)) * 0.5;
+            const my = (sy + sPos.getY(vi + 13)) * 0.5;
+            const mz = (sz + sPos.getZ(vi + 13)) * 0.5;
             const mTY = sampleTerrainMeshHeight(terrain, mx, mz);
             assert.ok(
               my > mTY + 0.005,
@@ -3875,8 +3919,12 @@ test('glacial ice blocks, high-detail moraine rocks, and connected meltwater str
             );
           }
         }
+      } else if (obj.userData?.isMeltBed) {
+        assert.equal(obj.userData.nonCollidable, true, 'Meltwater gravel streambeds must be nonCollidable');
+        meltBedCount++;
       } else if (obj.userData?.isGlacialShard) {
         assert.notEqual(obj.userData.nonCollidable, true, 'Ice blocks must be collidable');
+        minShardVerts = Math.min(minShardVerts, obj.geometry.attributes.position.count);
         shardMeshCount++;
       } else if (obj.userData?.isMoraineRock) {
         assert.notEqual(obj.userData.nonCollidable, true, 'Moraine rocks must be collidable');
@@ -3889,8 +3937,15 @@ test('glacial ice blocks, high-detail moraine rocks, and connected meltwater str
     }
   });
   assert.equal(meltStreamCount, GLACIAL_STREAM_BRANCHES.length, 'Every meltwater branch must generate a stream ribbon');
+  assert.equal(meltBedCount, GLACIAL_STREAM_BRANCHES.length, 'Every meltwater branch must generate a sculpted shingle bed underneath');
   assert.equal(shardMeshCount, GLACIAL_SHARD_SPECS.length, 'Every sculpted glacial ice block must be built as collidable mesh');
+  assert.ok(minShardVerts >= 600, `Expected high-detail faceted serac shards (>=600 verts), got min=${minShardVerts}`);
   assert.ok(moraineRockVertCount >= 2000, `Expected high-detail moraine rock geometry (>=2000 non-indexed verts), got ${moraineRockVertCount}`);
+  assert.ok(moraineCobbleCount >= 400, `Expected dense moraine gravel & submerged pebbles (>=400), got ${moraineCobbleCount}`);
+  assert.ok(alpineMossCount >= 50, `Expected cushioned alpine moss pads along creek banks (>=50), got ${alpineMossCount}`);
+  assert.ok(alpineSedgeCount >= 50, `Expected sculpted alpine sedge tufts along creek banks (>=50), got ${alpineSedgeCount}`);
+  assert.ok(riffleWakeCount >= 8, `Expected organic V-wake riffle sprays around creek stones (>=8), got ${riffleWakeCount}`);
+  assert.equal(riffleWakeGeoType, 'PlaneGeometry', 'Riffle wakes must use organic V-wake shader planes rather than cartoon RingGeometry');
 
   // 5. StaticPhysicsWorld horizontal collision blocks entering both a glacial ice slab and a moraine boulder
   const phys = new StaticPhysicsWorld();
@@ -3922,5 +3977,71 @@ test('glacial ice blocks, high-detail moraine rocks, and connected meltwater str
   );
   assert.equal(rockHit.collided, true, 'StaticPhysicsWorld must block walking through moraine boulder');
   assert.ok(Math.hypot(rockHit.x - sampleRock.x, rockHit.z - sampleRock.z) >= 0.85, 'Moraine boulder collision must push player outside rock');
+});
+
+test('Jhulunge Pul suspension bridge leaves open carved riverbed beneath span for continuous water flow and builds detailed multi-part geometry', async () => {
+  const THREE = await import('three');
+  const { createDioramaTerrain, sampleTerrainMeshHeight } = await import('./mountainAndTerrain');
+  const { createSuspensionBridge } = await import('./proceduralModels');
+
+  const tex = new THREE.DataTexture(new Uint8Array([200, 180, 160, 255]), 1, 1, THREE.RGBAFormat);
+  tex.needsUpdate = true;
+  const mockTextures = new Proxy({}, { get: () => tex }) as unknown as import('./proceduralTextures').ProceduralTextureSet;
+
+  // 1. Carved riverbed channel underneath the bridge sits cleanly below RIVER_EXTENT.waterY (-0.34m)
+  const terrain = createDioramaTerrain(mockTextures);
+  for (let x = 26.0; x <= 33.5; x += 0.5) {
+    const bedMeshY = sampleTerrainMeshHeight(terrain, x, BRIDGE_BOUNDS.centerZ);
+    assert.ok(
+      bedMeshY < RIVER_EXTENT.waterY - 0.08,
+      `Riverbed terrain at (${x.toFixed(1)}, ${BRIDGE_BOUNDS.centerZ}) must sit below water (${bedMeshY.toFixed(3)} vs ${RIVER_EXTENT.waterY})`,
+    );
+  }
+  assert.ok(groundHeightAt(30, BRIDGE_BOUNDS.centerZ, { includeBridges: false }) < RIVER_EXTENT.waterY - 0.35);
+
+  // 2. Deck traversal vs wading beneath the bridge
+  assert.ok(getSurfaceHeightAt(30, BRIDGE_BOUNDS.centerZ, 1.0) >= BRIDGE_BOUNDS.deckY + 0.6);
+  assert.equal(getFootstepSurfaceKind(30, BRIDGE_BOUNDS.centerZ, 1.0), 'wood');
+  assert.equal(isWalkablePosition(30, BRIDGE_BOUNDS.centerZ + 2.9, 1.0), false, 'Bridge safety wire fence blocks walking off edge');
+  assert.ok(getSurfaceHeightAt(30, BRIDGE_BOUNDS.centerZ, -0.6) < RIVER_EXTENT.waterY - 0.25);
+  assert.equal(getFootstepSurfaceKind(30, BRIDGE_BOUNDS.centerZ, -0.6), 'water');
+  assert.equal(isWalkablePosition(30, BRIDGE_BOUNDS.centerZ, -0.6), true, 'Open water channel beneath bridge is wadeable');
+
+  // 3. Detailed suspension bridge keeps open span strictly > 1.1m above river water surface
+  const bridge = createSuspensionBridge(mockTextures);
+  bridge.updateMatrixWorld(true);
+
+  let instancedPlanks = 0;
+  let instancedBolts = 0;
+  let prayerFlagMeshes = 0;
+  let lowestSpanVertexY = Infinity;
+  bridge.traverse((obj) => {
+    if (obj instanceof THREE.InstancedMesh) {
+      if (obj.count === 44) instancedPlanks = obj.count;
+      if (obj.count === 176) instancedBolts = obj.count;
+    } else if (obj instanceof THREE.Mesh) {
+      if (typeof obj.userData?.prayerFlagMode === 'string') {
+        prayerFlagMeshes++;
+      }
+      const pos = obj.geometry?.attributes?.position;
+      if (pos) {
+        const v = new THREE.Vector3();
+        for (let i = 0; i < pos.count; i++) {
+          v.fromBufferAttribute(pos, i).applyMatrix4(obj.matrixWorld);
+          if (v.x >= 24.5 && v.x <= 35.5 && Math.abs(v.z - BRIDGE_BOUNDS.centerZ) <= 3.5) {
+            lowestSpanVertexY = Math.min(lowestSpanVertexY, v.y);
+          }
+        }
+      }
+    }
+  });
+
+  assert.equal(instancedPlanks, 44, 'Bridge should build 44 instanced timber planks');
+  assert.equal(instancedBolts, 176, 'Bridge should build 176 carriage bolts');
+  assert.ok(prayerFlagMeshes >= 40, `Expected >= 40 animated prayer flags on cables/garlands, got ${prayerFlagMeshes}`);
+  assert.ok(
+    lowestSpanVertexY > RIVER_EXTENT.waterY + 1.15,
+    `Suspension bridge open span must clear river water by >1.15m (lowest Y=${lowestSpanVertexY.toFixed(3)} vs waterY=${RIVER_EXTENT.waterY})`,
+  );
 });
 
