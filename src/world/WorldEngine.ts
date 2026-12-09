@@ -421,6 +421,9 @@ export class WorldEngine {
   private boudhaGompaBowlHitTarget: THREE.Mesh | null = null;
   private boudhaAjimaHitTarget: THREE.Mesh | null = null;
   private boudhaKoraBrassInst: THREE.InstancedMesh | null = null;
+  private boudhaKoraPlacements = getBoudha108PrayerWheelPlacements();
+  private boudhaKoraPassCooldowns = new Float32Array(108);
+  private lastBoudhaKoraPassSound = -10;
   private boudhaTriggerKoraWaveFn: ((startIdx?: number) => void) | null = null;
   private boudhaTriggerGompaBlessingFn: (() => void) | null = null;
   private boudhaTriggerAjimaOfferingFn: (() => void) | null = null;
@@ -6150,6 +6153,33 @@ export class WorldEngine {
           0.62 + Math.random() * 0.35,
           1,
         );
+      }
+    }
+
+    if (
+      this.gameState === 'playing' &&
+      horizSpeed > 0.35 &&
+      isWithinSleepDistanceSq(
+        BOUDHA_COMPLEX.centerX,
+        BOUDHA_COMPLEX.centerZ,
+        this.playerPos.x,
+        this.playerPos.z,
+        2500,
+      )
+    ) {
+      for (let i = 0; i < this.boudhaKoraPlacements.length; i++) {
+        if (elapsed < this.boudhaKoraPassCooldowns[i]) continue;
+        const w = this.boudhaKoraPlacements[i];
+        const d = Math.hypot(w.worldX - this.playerPos.x, w.worldZ - this.playerPos.z);
+        if (d < 2.65) {
+          this.boudhaKoraPassCooldowns[i] = elapsed + 1.35;
+          this.prayerWheelSpinsCount += 1;
+          this.spawnPrayerWheelParticles(w.worldX, w.localY + 0.15, w.worldZ, 0.9);
+          if (elapsed - this.lastBoudhaKoraPassSound >= 0.38) {
+            this.lastBoudhaKoraPassSound = elapsed;
+            soundEngine.playPrayerWheelSpin();
+          }
+        }
       }
     }
 

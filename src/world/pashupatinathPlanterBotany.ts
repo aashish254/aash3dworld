@@ -654,7 +654,7 @@ function prepBotanyGeo(raw: THREE.BufferGeometry): THREE.BufferGeometry {
   return g;
 }
 
-function createTaperedWoodyBranchGeo(
+export function createTaperedWoodyBranchGeo(
   points: THREE.Vector3[],
   rStart: number,
   rEnd: number,
@@ -737,7 +737,7 @@ function createTaperedWoodyBranchGeo(
  * 3-shoot intersecting cupped & gracefully arched 3D foliage rosette geometry
  * (replaces flat billboards and coarse spheres with multi-plane curved 3D volume).
  */
-function createMultiShoot3DBoughGeo(width: number, height: number, arch = 0.24, cup = 0.08): THREE.BufferGeometry {
+export function createMultiShoot3DBoughGeo(width: number, height: number, arch = 0.24, cup = 0.08): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
   const shoots: Array<{ yaw: number; pitch: number; scale: number }> = [
     { yaw: 0, pitch: 0.16, scale: 1.0 },
@@ -772,7 +772,7 @@ function createMultiShoot3DBoughGeo(width: number, height: number, arch = 0.24, 
   return merged;
 }
 
-function createArchedFernBladeGeo(width: number, length: number, archDrop: number): THREE.BufferGeometry {
+export function createArchedFernBladeGeo(width: number, length: number, archDrop: number): THREE.BufferGeometry {
   const geo = new THREE.PlaneGeometry(width, length, 3, 7);
   geo.translate(0, length * 0.5, 0);
   const pos = geo.attributes.position;
@@ -791,7 +791,7 @@ function createArchedFernBladeGeo(width: number, length: number, archDrop: numbe
   return prepBotanyGeo(geo);
 }
 
-function createFivePetalCuppedBlossomGeo(radius = 0.032): THREE.BufferGeometry {
+export function createFivePetalCuppedBlossomGeo(radius = 0.032): THREE.BufferGeometry {
   const pShape = new THREE.Shape();
   pShape.moveTo(0, 0);
   pShape.bezierCurveTo(radius * 0.48, radius * 0.28, radius * 0.52, radius * 0.85, 0, radius);
@@ -832,7 +832,7 @@ function createFivePetalCuppedBlossomGeo(radius = 0.032): THREE.BufferGeometry {
   return merged;
 }
 
-function createContouredRootMoundGeo(radius: number, height: number): THREE.BufferGeometry {
+export function createContouredRootMoundGeo(radius: number, height: number): THREE.BufferGeometry {
   const pts: THREE.Vector2[] = [
     new THREE.Vector2(0.001, height),
     new THREE.Vector2(radius * 0.28, height * 0.88),

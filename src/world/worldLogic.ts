@@ -852,11 +852,11 @@ export const ROAD_PATHS: Array<Array<[number, number]>> = [
   // [13] Pashupatinath North Gate Avenue from Janaki East Boulevard -> North Gate (-28, 236.5)
   [[-46.5, 128.5], [-34.0, 168.0], [-28.0, 206.0], [-28.0, 236.5]],
   // [14] Boudhanath Stupa & Kora Plaza East Avenue (-308, 302)
-  [[-92.0, 300.0], [-132.0, 296.0], [-172.0, 298.0], [-212.0, 301.0], [-245.0, 302.0]],
+  [[-92.0, 300.0], [-132.0, 296.0], [-172.0, 298.0], [-212.0, 301.0], [-236.0, 302.0]],
   // [15] Boudhanath North Gate Avenue from Lumbini South Boulevard
-  [[-308.0, 178.5], [-308.0, 208.0], [-308.0, 239.0]],
+  [[-308.0, 178.5], [-308.0, 206.0], [-308.0, 230.0]],
   // [16] Boudhanath South Gate Avenue
-  [[-212.0, 301.0], [-228.0, 336.0], [-244.0, 368.0], [-276.0, 376.0], [-302.0, 375.0], [-308.0, 371.0], [-308.0, 366.0]],
+  [[-212.0, 301.0], [-228.0, 335.0], [-244.0, 374.0], [-276.0, 384.0], [-302.0, 382.0], [-308.0, 379.0], [-308.0, 375.0]],
 ];
 
 export const ROAD_LANTERN_COORDS: Array<[number, number]> = [];
@@ -923,10 +923,10 @@ export const OUTER_TEMPLE_ARTIFACT_SPOTS: OuterTempleArtifactSpot[] = [
   { x: -97.5, z: 312.5, kind: 'prayer-flags', rotY: 0.5, scale: 1.0 },
   { x: -72.5, z: 305.0, kind: 'incense-stand', rotY: -0.25, scale: 1.05 },
   // Boudhanath Stupa & Kora Plaza outer gate aprons (-308, 302)
-  { x: -314.5, z: 364.2, kind: 'offering-bowl', rotY: 0.35, scale: 1.05 },
-  { x: -301.5, z: 364.2, kind: 'prayer-flags', rotY: -0.35, scale: 1.05 },
-  { x: -245.2, z: 295.8, kind: 'incense-stand', rotY: 0.25, scale: 1.0 },
-  { x: -245.2, z: 308.2, kind: 'offering-bowl', rotY: -0.25, scale: 1.05 },
+  { x: -314.5, z: 372.2, kind: 'offering-bowl', rotY: 0.35, scale: 1.05 },
+  { x: -301.5, z: 372.2, kind: 'prayer-flags', rotY: -0.35, scale: 1.05 },
+  { x: -237.2, z: 295.8, kind: 'incense-stand', rotY: 0.25, scale: 1.0 },
+  { x: -237.2, z: 308.2, kind: 'offering-bowl', rotY: -0.25, scale: 1.05 },
   // Lumbini Sacred Garden outer lawns & Peace Canal Parkland inside unified fence (-280, 96)
   { x: -285.8, z: 159.5, kind: 'offering-bowl', rotY: 0.25, scale: 1.05 },
   { x: -274.2, z: 159.5, kind: 'offering-bowl', rotY: -0.25, scale: 1.05 },

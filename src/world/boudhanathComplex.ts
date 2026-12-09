@@ -1,7 +1,10 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   BOUDHA_COMPLEX,
   BOUDHA_HIGHLIGHTS,
+  BOUDHA_KORA_SLOT_SPACING,
+  BOUDHA_KORA_WALL_RADIUS,
   getBoudha108PrayerWheelPlacements,
 } from './boudhanathData';
 import {
@@ -102,6 +105,205 @@ function createCurvedRingTrapezoidGeo(
       // End cap (+T)
       pushTriQuad(IB1, OB1, OT1, IT1, [0, 0], [1, 0], [1, vH], [0, vH]);
     }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
+ * Builds a sculptural 3D curved pleated Tibetan cloth curtain or scalloped valance along a circular arc.
+ * Designed for DoubleSide rendering so folds read crisply from both plaza and outer Kora street views.
+ */
+function createCurvedPleatedClothGeo(opts: {
+  rBase: number;
+  yTop: number;
+  yBot: number;
+  startAng: number;
+  endAng: number;
+  uSegs: number;
+  vSegs: number;
+  pleatWaves: number;
+  pleatAmp: number;
+  scallopSwags?: number;
+  scallopAmp?: number;
+  sidePinchEdge?: 'left' | 'right';
+}): THREE.BufferGeometry {
+  const {
+    rBase,
+    yTop,
+    yBot,
+    startAng,
+    endAng,
+    uSegs,
+    vSegs,
+    pleatWaves,
+    pleatAmp,
+    scallopSwags = 0,
+    scallopAmp = 0.04,
+    sidePinchEdge,
+  } = opts;
+
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  const rowStride = uSegs + 1;
+
+  for (let iv = 0; iv <= vSegs; iv++) {
+    const v = iv / vSegs;
+    const pinchT = sidePinchEdge ? Math.exp(-Math.pow((v - 0.56) / 0.24, 2)) : 0;
+    const pleatEnv = 0.26 + 0.74 * Math.sin(Math.min(1, v * 0.92 + 0.08) * Math.PI * 0.55) + pinchT * 0.35;
+
+    for (let iu = 0; iu <= uSegs; iu++) {
+      const u = iu / uSegs;
+      let uEff = u;
+      if (sidePinchEdge === 'left') {
+        uEff = u * (1 - 0.56 * pinchT);
+      } else if (sidePinchEdge === 'right') {
+        uEff = 1 - (1 - u) * (1 - 0.56 * pinchT);
+      }
+
+      const ang = THREE.MathUtils.lerp(startAng, endAng, uEff);
+      const r = rBase + Math.sin(u * pleatWaves * Math.PI * 2) * pleatAmp * pleatEnv;
+      const yHem =
+        yBot + (scallopSwags > 0 ? Math.abs(Math.sin(u * scallopSwags * Math.PI)) * scallopAmp : 0);
+      const y = THREE.MathUtils.lerp(yTop, yHem, v);
+
+      positions.push(Math.cos(ang) * r, y, Math.sin(ang) * r);
+      uvs.push(u, 1 - v);
+    }
+  }
+
+  for (let iv = 0; iv < vSegs; iv++) {
+    for (let iu = 0; iu < uSegs; iu++) {
+      const p00 = iv * rowStride + iu;
+      const p10 = p00 + 1;
+      const p01 = p00 + rowStride;
+      const p11 = p01 + 1;
+      indices.push(p00, p10, p01, p10, p11, p01);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
+ * Builds a gently sagging pleated cloth canopy soffit lining the underside of each Kora prayer-wheel bay.
+ */
+function createCurvedClothCeilingGeo(
+  rIn: number,
+  rOut: number,
+  yBase: number,
+  sagDepth: number,
+  startAng: number,
+  endAng: number,
+  uSegs: number,
+  rSegs: number,
+  pleatWaves: number,
+): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  const rowStride = uSegs + 1;
+
+  for (let ir = 0; ir <= rSegs; ir++) {
+    const rv = ir / rSegs;
+    const r = THREE.MathUtils.lerp(rIn, rOut, rv);
+    const sag = Math.sin(rv * Math.PI) * sagDepth;
+    for (let iu = 0; iu <= uSegs; iu++) {
+      const u = iu / uSegs;
+      const ang = THREE.MathUtils.lerp(startAng, endAng, u);
+      const ripple = Math.sin(u * pleatWaves * Math.PI * 2) * 0.008 * Math.sin(rv * Math.PI);
+      const y = yBase - sag + ripple;
+      positions.push(Math.cos(ang) * r, y, Math.sin(ang) * r);
+      uvs.push(u, rv);
+    }
+  }
+
+  for (let ir = 0; ir < rSegs; ir++) {
+    for (let iu = 0; iu < uSegs; iu++) {
+      const p00 = ir * rowStride + iu;
+      const p10 = p00 + 1;
+      const p01 = p00 + rowStride;
+      const p11 = p01 + 1;
+      indices.push(p00, p01, p10, p10, p01, p11);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
+ * Builds a watertight curved cylindrical brass rod (curtain rod or low sill guide rail) along a circular XZ arc.
+ */
+function createCurvedThinArcRodGeo(
+  rCenter: number,
+  rodRadius: number,
+  yCenter: number,
+  startAng: number,
+  endAng: number,
+  arcSegs: number,
+  radialSegs = 8,
+): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  const ringStride = radialSegs + 1;
+
+  for (let i = 0; i <= arcSegs; i++) {
+    const u = i / arcSegs;
+    const ang = THREE.MathUtils.lerp(startAng, endAng, u);
+    const ca = Math.cos(ang);
+    const sa = Math.sin(ang);
+    for (let j = 0; j <= radialSegs; j++) {
+      const v = j / radialSegs;
+      const phi = v * Math.PI * 2;
+      const dr = Math.cos(phi) * rodRadius;
+      const dy = Math.sin(phi) * rodRadius;
+      const r = rCenter + dr;
+      positions.push(ca * r, yCenter + dy, sa * r);
+      uvs.push(u * 4, v);
+    }
+  }
+
+  for (let i = 0; i < arcSegs; i++) {
+    for (let j = 0; j < radialSegs; j++) {
+      const a = i * ringStride + j;
+      const b = a + ringStride;
+      const c = b + 1;
+      const d = a + 1;
+      indices.push(a, d, b, b, d, c);
+    }
+  }
+
+  // Watertight start cap (at startAng) and end cap (at endAng)
+  const startCenterIdx = positions.length / 3;
+  positions.push(Math.cos(startAng) * rCenter, yCenter, Math.sin(startAng) * rCenter);
+  uvs.push(0.5, 0.5);
+  for (let j = 0; j < radialSegs; j++) {
+    indices.push(startCenterIdx, j, j + 1);
+  }
+
+  const endCenterIdx = positions.length / 3;
+  const lastRingOffset = arcSegs * ringStride;
+  positions.push(Math.cos(endAng) * rCenter, yCenter, Math.sin(endAng) * rCenter);
+  uvs.push(0.5, 0.5);
+  for (let j = 0; j < radialSegs; j++) {
+    indices.push(endCenterIdx, lastRingOffset + j + 1, lastRingOffset + j);
   }
 
   const geo = new THREE.BufferGeometry();
@@ -1092,103 +1294,135 @@ export function createBoudhanathComplex(textures: ProceduralTextureSet): Landmar
   buildCardinalStair(-Math.PI * 0.5); // West
 
   // =========================================================================
-  // 3. CONTINUOUS CURVED WHITEWASHED KORA ENCLOSURE WALL & 108 SPINNING MANI WHEELS (r = 28.4m)
+  // 3. OPEN CLOTH-DRAPED WHITEWASHED KORA GALLERY & 108 SPINNING MANI WHEELS (r = 30.8m)
   // =========================================================================
   const koraPlacements = getBoudha108PrayerWheelPlacements();
   const koraWallGroup = new THREE.Group();
   koraWallGroup.name = 'BoudhaContinuousKoraWall';
-  koraWallGroup.userData.noMerge = true;
 
+  const koraR = BOUDHA_KORA_WALL_RADIUS; // 30.8m -> 3.5m–4.9m generous open Kora promenade
   const arcHalf = Math.PI * 0.25 - 0.14;
   const wallPad = 0.016;
-  const arcSegs = 36;
-  const pilasterGeo = new THREE.BoxGeometry(0.22, 0.80, 0.50);
-  const outerSlotFrameGeo = new THREE.BoxGeometry(1.75, 0.42, 0.07);
-  const outerSlotCurtainGeo = new THREE.BoxGeometry(1.70, 0.14, 0.085);
+  const arcSegs = 40;
+  const baySegments = 9; // 27 wheels / 3 wheels per bay = 9 open window bays per quadrant
+  const bayStepAng = (arcHalf * 2) / baySegments;
+  const bayHalfOpenAng = 1.12 / koraR; // 2.24m open window framing 3 tight wheels (0.56m spacing)
+
+  const jambPostGeo = new THREE.BoxGeometry(0.056, 0.68, 0.785);
+  const pierTeakStripGeo = new THREE.BoxGeometry(0.045, 0.64, 0.815);
+  const dentilJoistGeo = new THREE.BoxGeometry(0.058, 0.052, 0.88);
+  const tiebackBandGeo = new THREE.BoxGeometry(0.14, 0.045, 0.065);
+  const rodFinialGeo = new THREE.SphereGeometry(0.024, 10, 8);
+  const stanchionGeo = new THREE.CylinderGeometry(0.012, 0.016, 0.068, 8);
 
   for (let b = 0; b < 4; b++) {
     const centerAng = Math.PI * 0.25 + b * Math.PI * 0.5;
     const a0 = centerAng - arcHalf - wallPad;
     const a1 = centerAng + arcHalf + wallPad;
 
-    // 1) Granite foot curb around continuous Kora wall
+    // 1) Granite foot curb around continuous Kora gallery (y: 0.00 -> 0.16)
     const curb = new THREE.Mesh(
-      createCurvedRingTrapezoidGeo(28.02, 29.08, 28.04, 29.06, c.plazaY, c.plazaY + 0.16, a0, a1, arcSegs, 2.5),
+      createCurvedRingTrapezoidGeo(koraR - 0.45, koraR + 0.45, koraR - 0.43, koraR + 0.43, c.plazaY, c.plazaY + 0.16, a0, a1, arcSegs, 2.5),
       mats.graniteCurbMat,
     );
     curb.receiveShadow = true;
 
-    // 2) Continuous lower solid whitewashed dado wall
+    // 2) Continuous lower solid whitewashed masonry dado wall (y: 0.16 -> 0.585, zero overlap with frieze)
     const lowerDado = new THREE.Mesh(
-      createCurvedRingTrapezoidGeo(28.08, 29.00, 28.08, 29.00, c.plazaY + 0.16, c.plazaY + 0.72, a0, a1, arcSegs, 2.2),
+      createCurvedRingTrapezoidGeo(koraR - 0.39, koraR + 0.39, koraR - 0.39, koraR + 0.39, c.plazaY + 0.16, c.plazaY + 0.585, a0, a1, arcSegs, 2.2),
       mats.whiteStuccoMat,
     );
     lowerDado.castShadow = true;
     lowerDado.receiveShadow = true;
 
-    // 3) Continuous inner sill ledge below recessed Mani wheel bays
-    const innerSill = new THREE.Mesh(
-      createCurvedRingTrapezoidGeo(28.04, 28.58, 28.04, 28.58, c.plazaY + 0.69, c.plazaY + 0.75, a0, a1, arcSegs, 2.0),
-      mats.whiteStuccoMat,
+    // 3) Terracotta accent frieze strictly stacked between dado (0.585) and sill (0.665) — zero z-fighting!
+    const dadoAccentBand = new THREE.Mesh(
+      createCurvedRingTrapezoidGeo(koraR - 0.415, koraR + 0.415, koraR - 0.415, koraR + 0.415, c.plazaY + 0.585, c.plazaY + 0.665, a0, a1, arcSegs, 2.0),
+      mats.dachiBrickMat,
     );
-    innerSill.receiveShadow = true;
+    dadoAccentBand.receiveShadow = true;
 
-    // 4) Continuous solid rear whitewashed masonry wall (outer Kora street side clean masonry, zero boxes!)
-    const rearSpine = new THREE.Mesh(
-      createCurvedRingTrapezoidGeo(28.56, 29.00, 28.56, 29.00, c.plazaY + 0.72, c.plazaY + 1.48, a0, a1, arcSegs, 2.2),
-      mats.whiteStuccoMat,
+    // 4) Dual-overhanging carved sandstone gallery sill (y: 0.665 -> 0.745)
+    const stoneSill = new THREE.Mesh(
+      createCurvedRingTrapezoidGeo(koraR - 0.46, koraR + 0.46, koraR - 0.46, koraR + 0.46, c.plazaY + 0.665, c.plazaY + 0.745, a0 - 0.002, a1 + 0.002, arcSegs, 2.0),
+      mats.sandstoneCopingMat,
     );
-    rearSpine.castShadow = true;
-    rearSpine.receiveShadow = true;
+    stoneSill.castShadow = true;
+    stoneSill.receiveShadow = true;
 
-    // 5) Continuous recessed dark shadow slot wall behind the 27 spinning wheels
-    const recessBack = new THREE.Mesh(
-      createCurvedRingTrapezoidGeo(28.51, 28.565, 28.51, 28.565, c.plazaY + 0.74, c.plazaY + 1.46, a0 + 0.008, a1 - 0.008, arcSegs, 1.5),
-      mats.darkVelvetLinerMat,
+    // 5) Continuous carved teak & Tibetan vermilion upper lintel frame (y: 1.425 -> 1.495, zero radial overlap)
+    const teakLintel = new THREE.Mesh(
+      createCurvedRingTrapezoidGeo(koraR - 0.355, koraR + 0.355, koraR - 0.355, koraR + 0.355, c.plazaY + 1.425, c.plazaY + 1.495, a0 - 0.002, a1 + 0.002, arcSegs, 2.0),
+      mats.carvedTeakWoodMat,
     );
+    teakLintel.castShadow = true;
+    teakLintel.receiveShadow = true;
 
-    // 6) Continuous draped saffron-gold pleated prayer curtain valance tucked cleanly along top bay lintel
-    const curtainValance = new THREE.Mesh(
-      createCurvedRingTrapezoidGeo(28.09, 28.18, 28.07, 28.20, c.plazaY + 1.32, c.plazaY + 1.49, a0 + 0.01, a1 - 0.01, arcSegs, 1.4),
-      mats.koraCurtainClothMat,
+    const innerLintelFascia = new THREE.Mesh(
+      createCurvedRingTrapezoidGeo(koraR - 0.415, koraR - 0.355, koraR - 0.415, koraR - 0.355, c.plazaY + 1.425, c.plazaY + 1.495, a0 - 0.002, a1 + 0.002, arcSegs, 1.6),
+      mats.tibetanVermilionWoodMat,
     );
-    curtainValance.castShadow = true;
+    innerLintelFascia.castShadow = true;
 
-    // 7) Continuous overhanging whitewashed cornice eave + sloped gable ridge coping crown
+    const outerLintelFascia = new THREE.Mesh(
+      createCurvedRingTrapezoidGeo(koraR + 0.355, koraR + 0.415, koraR + 0.355, koraR + 0.415, c.plazaY + 1.425, c.plazaY + 1.495, a0 - 0.002, a1 + 0.002, arcSegs, 1.6),
+      mats.tibetanVermilionWoodMat,
+    );
+    outerLintelFascia.castShadow = true;
+
+    // 6) Continuous overhanging whitewashed cornice eave (1.495 -> 1.655) + gable ridge coping (1.655 -> 1.825)
     const copingEave = new THREE.Mesh(
-      createCurvedRingTrapezoidGeo(27.99, 29.09, 28.02, 29.06, c.plazaY + 1.47, c.plazaY + 1.64, a0 - 0.004, a1 + 0.004, arcSegs, 2.2),
+      createCurvedRingTrapezoidGeo(koraR - 0.47, koraR + 0.47, koraR - 0.44, koraR + 0.44, c.plazaY + 1.495, c.plazaY + 1.655, a0 - 0.004, a1 + 0.004, arcSegs, 2.2),
       mats.whiteStuccoMat,
     );
     copingEave.castShadow = true;
     copingEave.receiveShadow = true;
 
     const copingRidge = new THREE.Mesh(
-      createCurvedRingTrapezoidGeo(28.08, 29.00, 28.34, 28.74, c.plazaY + 1.64, c.plazaY + 1.81, a0 - 0.002, a1 + 0.002, arcSegs, 2.2),
+      createCurvedRingTrapezoidGeo(koraR - 0.39, koraR + 0.39, koraR - 0.17, koraR + 0.17, c.plazaY + 1.655, c.plazaY + 1.825, a0 - 0.002, a1 + 0.002, arcSegs, 2.2),
       mats.whiteStuccoMat,
     );
     copingRidge.castShadow = true;
     copingRidge.receiveShadow = true;
 
-    koraWallGroup.add(curb, lowerDado, innerSill, rearSpine, recessBack, curtainValance, copingEave, copingRidge);
+    koraWallGroup.add(
+      curb,
+      lowerDado,
+      dadoAccentBand,
+      stoneSill,
+      teakLintel,
+      innerLintelFascia,
+      outerLintelFascia,
+      copingEave,
+      copingRidge,
+    );
 
-    // 8) 10 Whitewashed dividing pilasters per quadrant + 9 outer street recessed red/gold slot reliefs + 10 mini Chaitya finials!
-    const baySegments = 9; // 27 wheels / 3 wheels per bay = 9 window bays
+    // 7) 10 Curved Whitewashed Dividing Piers + 9 Tightly Clustered Cloth-Draped Open Bays + 10 Ridge Chaityas
     for (let k = 0; k <= baySegments; k++) {
-      const pAng = THREE.MathUtils.lerp(centerAng - arcHalf, centerAng + arcHalf, k / baySegments);
-      const cx = Math.cos(pAng);
-      const sz = Math.sin(pAng);
+      const pierA0 =
+        k === 0
+          ? a0
+          : centerAng - arcHalf + (k - 0.5) * bayStepAng + bayHalfOpenAng;
+      const pierA1 =
+        k === baySegments
+          ? a1
+          : centerAng - arcHalf + (k + 0.5) * bayStepAng - bayHalfOpenAng;
+      const pierMidAng = (pierA0 + pierA1) * 0.5;
+      const pierYaw = -pierMidAng + Math.PI * 0.5;
 
-      const pilaster = new THREE.Mesh(pilasterGeo, mats.whiteStuccoMat);
-      pilaster.position.set(cx * 28.33, c.plazaY + 1.11, sz * 28.33);
-      pilaster.rotation.y = -pAng + Math.PI * 0.5;
-      pilaster.castShadow = true;
-      pilaster.receiveShadow = true;
-      koraWallGroup.add(pilaster);
+      // Smooth curved whitewashed masonry pier spanning strictly between stoneSill (0.745) and teakLintel (1.425)
+      const curvedPier = new THREE.Mesh(
+        createCurvedRingTrapezoidGeo(koraR - 0.39, koraR + 0.39, koraR - 0.39, koraR + 0.39, c.plazaY + 0.745, c.plazaY + 1.425, pierA0, pierA1, 5, 2.0),
+        mats.whiteStuccoMat,
+      );
+      curvedPier.castShadow = true;
+      curvedPier.receiveShadow = true;
+      koraWallGroup.add(curvedPier);
 
       // Sculpted pure whitewashed mini Chaitya finial perched solidly atop the sloped whitewashed ridge
       const ridgeChaitya = buildDetailedVotiveChaitya(mats, 0.36, { allWhitewashed: true });
-      ridgeChaitya.position.set(cx * 28.54, c.plazaY + 1.80, sz * 28.54);
-      ridgeChaitya.rotation.y = -pAng + Math.PI * 0.5;
+      ridgeChaitya.position.set(Math.cos(pierMidAng) * koraR, c.plazaY + 1.82, Math.sin(pierMidAng) * koraR);
+      ridgeChaitya.rotation.y = pierYaw;
       ridgeChaitya.traverse((child) => {
         if ((child as THREE.Mesh).isMesh) {
           child.userData.nonCollidable = true;
@@ -1196,48 +1430,317 @@ export function createBoudhanathComplex(textures: ProceduralTextureSet): Landmar
       });
       koraWallGroup.add(ridgeChaitya);
 
-      // Outer street-facing horizontal recessed dark window slots & golden curtain strips matching real Kora facade
+      // Build each open, cloth-draped 3-wheel gallery window bay!
       if (k < baySegments) {
-        const midAng = THREE.MathUtils.lerp(centerAng - arcHalf, centerAng + arcHalf, (k + 0.5) / baySegments);
-        const mx = Math.cos(midAng);
-        const mz = Math.sin(midAng);
-        const slotFrame = new THREE.Mesh(outerSlotFrameGeo, mats.darkVelvetLinerMat);
-        slotFrame.position.set(mx * 29.01, c.plazaY + 1.06, mz * 29.01);
-        slotFrame.rotation.y = -midAng + Math.PI * 0.5;
-        slotFrame.userData.nonCollidable = true;
+        const bayCenter = centerAng - arcHalf + (k + 0.5) * bayStepAng;
+        const bayA0 = bayCenter - bayHalfOpenAng;
+        const bayA1 = bayCenter + bayHalfOpenAng;
+        const baySpan = bayA1 - bayA0;
 
-        const slotCurtain = new THREE.Mesh(outerSlotCurtainGeo, mats.koraCurtainClothMat);
-        slotCurtain.position.set(mx * 29.02, c.plazaY + 1.24, mz * 29.02);
-        slotCurtain.rotation.y = -midAng + Math.PI * 0.5;
-        slotCurtain.userData.nonCollidable = true;
+        // Teak sill beam seated strictly inside the window opening (zero overlap with solid white piers!)
+        const bayTeakSill = new THREE.Mesh(
+          createCurvedRingTrapezoidGeo(koraR - 0.31, koraR + 0.31, koraR - 0.31, koraR + 0.31, c.plazaY + 0.745, c.plazaY + 0.772, bayA0, bayA1, 8, 1.6),
+          mats.carvedTeakWoodMat,
+        );
+        bayTeakSill.receiveShadow = true;
+        koraWallGroup.add(bayTeakSill);
 
-        koraWallGroup.add(slotFrame, slotCurtain);
+        // Carved Tibetan vermilion & teak window jamb frames lining left & right edges of each bay
+        for (const edgeAng of [bayA0, bayA1]) {
+          const ex = Math.cos(edgeAng);
+          const ez = Math.sin(edgeAng);
+          const jambYaw = -edgeAng + Math.PI * 0.5;
+
+          const jambPost = new THREE.Mesh(jambPostGeo, mats.tibetanVermilionWoodMat);
+          jambPost.position.set(ex * koraR, c.plazaY + 1.085, ez * koraR);
+          jambPost.rotation.y = jambYaw;
+          jambPost.castShadow = true;
+          jambPost.userData.nonCollidable = true;
+
+          const teakStrip = new THREE.Mesh(pierTeakStripGeo, mats.carvedTeakWoodMat);
+          teakStrip.position.set(ex * koraR, c.plazaY + 1.085, ez * koraR);
+          teakStrip.rotation.y = jambYaw;
+          teakStrip.userData.nonCollidable = true;
+
+          koraWallGroup.add(jambPost, teakStrip);
+        }
+
+        // Carved Tibetan cornice dentil joists across the lintel top
+        for (let dj = 0; dj <= 4; dj++) {
+          const dAng = THREE.MathUtils.lerp(bayA0, bayA1, dj / 4);
+          const joist = new THREE.Mesh(dentilJoistGeo, mats.tibetanVermilionWoodMat);
+          joist.position.set(Math.cos(dAng) * koraR, c.plazaY + 1.472, Math.sin(dAng) * koraR);
+          joist.rotation.y = -dAng + Math.PI * 0.5;
+          joist.userData.nonCollidable = true;
+          koraWallGroup.add(joist);
+        }
+
+        // Overhead saffron-gold pleated cloth ceiling liner inside the gallery bay
+        const soffitCloth = new THREE.Mesh(
+          createCurvedClothCeilingGeo(koraR - 0.34, koraR + 0.34, c.plazaY + 1.423, 0.015, bayA0, bayA1, 20, 5, 10),
+          mats.koraCurtainClothMat,
+        );
+        soffitCloth.userData.nonCollidable = true;
+        koraWallGroup.add(soffitCloth);
+
+        // Dual-sided low protective curved brass guide rails & end stanchions per bay
+        for (const isInner of [true, false]) {
+          const rodR = isInner ? koraR - 0.345 : koraR + 0.345;
+          const valanceR = isInner ? koraR - 0.332 : koraR + 0.332;
+          const pelmetR = isInner ? koraR - 0.348 : koraR + 0.348;
+          const sideDrapeR = isInner ? koraR - 0.318 : koraR + 0.318;
+
+          const sillRail = new THREE.Mesh(
+            createCurvedThinArcRodGeo(rodR, 0.013, c.plazaY + 0.805, bayA0 + 0.002, bayA1 - 0.002, 12, 8),
+            mats.gildedCopperMat,
+          );
+          sillRail.userData.nonCollidable = true;
+          koraWallGroup.add(sillRail);
+
+          for (const stAng of [bayA0 + 0.004, bayA1 - 0.004]) {
+            const stn = new THREE.Mesh(stanchionGeo, mats.agedBronzeMat);
+            stn.position.set(Math.cos(stAng) * rodR, c.plazaY + 0.775, Math.sin(stAng) * rodR);
+            stn.userData.nonCollidable = true;
+            koraWallGroup.add(stn);
+          }
+
+          // Curved brass curtain rod + pier finials
+          const curtainRod = new THREE.Mesh(
+            createCurvedThinArcRodGeo(rodR, 0.011, c.plazaY + 1.422, bayA0 + 0.002, bayA1 - 0.002, 12, 8),
+            mats.gildedCopperMat,
+          );
+          curtainRod.userData.nonCollidable = true;
+          koraWallGroup.add(curtainRod);
+
+          for (const endAng of [bayA0 + 0.002, bayA1 - 0.002]) {
+            const fin = new THREE.Mesh(rodFinialGeo, mats.gildedCopperMat);
+            fin.position.set(Math.cos(endAng) * rodR, c.plazaY + 1.422, Math.sin(endAng) * rodR);
+            fin.userData.nonCollidable = true;
+            koraWallGroup.add(fin);
+          }
+
+          // Upper 3D pleated saffron-gold cloth valance with 3 scalloped swags aligned above the 3 close wheels
+          const upperValance = new THREE.Mesh(
+            createCurvedPleatedClothGeo({
+              rBase: valanceR,
+              yTop: c.plazaY + 1.424,
+              yBot: c.plazaY + 1.280,
+              startAng: bayA0 + 0.002,
+              endAng: bayA1 - 0.002,
+              uSegs: 36,
+              vSegs: 5,
+              pleatWaves: 12,
+              pleatAmp: 0.018,
+              scallopSwags: 3,
+              scallopAmp: 0.042,
+            }),
+            mats.koraCurtainClothMat,
+          );
+          upperValance.castShadow = true;
+          upperValance.userData.nonCollidable = true;
+
+          // Layered crimson-gold brocade pelmet crown overlapping top of valance
+          const crimsonPelmet = new THREE.Mesh(
+            createCurvedPleatedClothGeo({
+              rBase: pelmetR,
+              yTop: c.plazaY + 1.430,
+              yBot: c.plazaY + 1.352,
+              startAng: bayA0 + 0.002,
+              endAng: bayA1 - 0.002,
+              uSegs: 32,
+              vSegs: 3,
+              pleatWaves: 12,
+              pleatAmp: 0.013,
+              scallopSwags: 6,
+              scallopAmp: 0.020,
+            }),
+            mats.harmikaCrimsonValanceMat,
+          );
+          crimsonPelmet.userData.nonCollidable = true;
+
+          // Left & right gathered side tieback cloth drapes framing the 3 tight prayer wheels!
+          const leftDrape = new THREE.Mesh(
+            createCurvedPleatedClothGeo({
+              rBase: sideDrapeR,
+              yTop: c.plazaY + 1.420,
+              yBot: c.plazaY + 0.772,
+              startAng: bayA0 + 0.002,
+              endAng: bayA0 + baySpan * 0.145,
+              uSegs: 12,
+              vSegs: 8,
+              pleatWaves: 3.5,
+              pleatAmp: 0.020,
+              sidePinchEdge: 'left',
+            }),
+            mats.koraCurtainClothMat,
+          );
+          leftDrape.castShadow = true;
+          leftDrape.userData.nonCollidable = true;
+
+          const rightDrape = new THREE.Mesh(
+            createCurvedPleatedClothGeo({
+              rBase: sideDrapeR,
+              yTop: c.plazaY + 1.420,
+              yBot: c.plazaY + 0.772,
+              startAng: bayA1 - baySpan * 0.145,
+              endAng: bayA1 - 0.002,
+              uSegs: 12,
+              vSegs: 8,
+              pleatWaves: 3.5,
+              pleatAmp: 0.020,
+              sidePinchEdge: 'right',
+            }),
+            mats.koraCurtainClothMat,
+          );
+          rightDrape.castShadow = true;
+          rightDrape.userData.nonCollidable = true;
+
+          // Crimson brocade tieback sash bands holding the side drapes gathered at waist height
+          const leftTieAng = bayA0 + baySpan * 0.036;
+          const leftTie = new THREE.Mesh(tiebackBandGeo, mats.harmikaCrimsonValanceMat);
+          leftTie.position.set(Math.cos(leftTieAng) * sideDrapeR, c.plazaY + 1.055, Math.sin(leftTieAng) * sideDrapeR);
+          leftTie.rotation.y = -leftTieAng + Math.PI * 0.5;
+          leftTie.userData.nonCollidable = true;
+
+          const rightTieAng = bayA1 - baySpan * 0.036;
+          const rightTie = new THREE.Mesh(tiebackBandGeo, mats.harmikaCrimsonValanceMat);
+          rightTie.position.set(Math.cos(rightTieAng) * sideDrapeR, c.plazaY + 1.055, Math.sin(rightTieAng) * sideDrapeR);
+          rightTie.rotation.y = -rightTieAng + Math.PI * 0.5;
+          rightTie.userData.nonCollidable = true;
+
+          koraWallGroup.add(upperValance, crimsonPelmet, leftDrape, rightDrape, leftTie, rightTie);
+        }
       }
     }
   }
+  // Merge internal architectural & cloth meshes by material, then mark group noMerge to preserve named node
   mergeStaticMeshesByMaterial(koraWallGroup, { minBucketSize: 2, preserveCustomShaderMaterials: true });
+  koraWallGroup.userData.noMerge = true;
   staticGroup.add(koraWallGroup);
 
-  const koraBrassInst = new THREE.InstancedMesh(
-    new THREE.CylinderGeometry(0.18, 0.18, 0.44, 16),
-    mats.engravedManiBrassMat,
-    koraPlacements.length,
+  // =========================================================================
+  // 3b. 108 ULTRA-DETAILED SPINNING MANI PRAYER WHEELS & PASS-BY AUTO-ROTATION
+  // =========================================================================
+  // Fuller Mani drum LatheGeometry (0.436m diameter -> 12cm gap at 0.56m center spacing)
+  const koraDrumGeo = weldLatheSeamNormals(
+    new THREE.LatheGeometry(
+      [
+        new THREE.Vector2(0.015, -0.210),
+        new THREE.Vector2(0.162, -0.210),
+        new THREE.Vector2(0.206, -0.190),
+        new THREE.Vector2(0.218, -0.174),
+        new THREE.Vector2(0.202, -0.156),
+        new THREE.Vector2(0.202, 0.156),
+        new THREE.Vector2(0.218, 0.174),
+        new THREE.Vector2(0.206, 0.190),
+        new THREE.Vector2(0.162, 0.210),
+        new THREE.Vector2(0.015, 0.210),
+      ],
+      24,
+    ),
+    24,
   );
+  {
+    const posAttr = koraDrumGeo.getAttribute('position');
+    const uvAttr = koraDrumGeo.getAttribute('uv');
+    for (let vi = 0; vi < posAttr.count; vi++) {
+      uvAttr.setY(vi, THREE.MathUtils.clamp((posAttr.getY(vi) + 0.210) / 0.42, 0, 1));
+    }
+    uvAttr.needsUpdate = true;
+  }
+
+  // Ornate gilded lotus dome & kalasha finial crown (sits atop drum at localY + 0.210)
   const koraTopCapGeo = weldLatheSeamNormals(
     new THREE.LatheGeometry(
       [
-        new THREE.Vector2(0.002, -0.055),
-        new THREE.Vector2(0.195, -0.055),
-        new THREE.Vector2(0.205, -0.03),
-        new THREE.Vector2(0.135, 0.005),
-        new THREE.Vector2(0.068, 0.035),
-        new THREE.Vector2(0.085, 0.052),
-        new THREE.Vector2(0.025, 0.082),
-        new THREE.Vector2(0.002, 0.095),
+        new THREE.Vector2(0.016, 0.0),
+        new THREE.Vector2(0.212, 0.0),
+        new THREE.Vector2(0.222, 0.018),
+        new THREE.Vector2(0.158, 0.042),
+        new THREE.Vector2(0.084, 0.065),
+        new THREE.Vector2(0.098, 0.082),
+        new THREE.Vector2(0.044, 0.106),
+        new THREE.Vector2(0.020, 0.120),
+      ],
+      18,
+    ),
+    18,
+  );
+
+  // Sculpted lower bronze hand-spin flywheel & bearing collar (sits under drum at localY - 0.210)
+  const koraBotCapGeo = weldLatheSeamNormals(
+    new THREE.LatheGeometry(
+      [
+        new THREE.Vector2(0.016, -0.072),
+        new THREE.Vector2(0.052, -0.072),
+        new THREE.Vector2(0.078, -0.052),
+        new THREE.Vector2(0.184, -0.042),
+        new THREE.Vector2(0.190, -0.026),
+        new THREE.Vector2(0.146, -0.010),
+        new THREE.Vector2(0.168, 0.0),
+        new THREE.Vector2(0.016, 0.0),
+      ],
+      18,
+    ),
+    18,
+  );
+
+  // Merged 6 radial hand-grip pegs on lower flywheel + 6 embossed lotus studs around drum waist
+  const gripParts: THREE.BufferGeometry[] = [];
+  for (let g = 0; g < 6; g++) {
+    const ga = (g / 6) * Math.PI * 2;
+    const peg = new THREE.CylinderGeometry(0.011, 0.014, 0.040, 8);
+    peg.rotateZ(Math.PI * 0.5);
+    peg.rotateY(ga);
+    peg.translate(Math.cos(ga) * 0.188, -0.244, -Math.sin(ga) * 0.188);
+    gripParts.push(peg.toNonIndexed());
+
+    const boss = new THREE.SphereGeometry(0.015, 8, 6);
+    boss.translate(Math.cos(ga) * 0.205, 0.0, -Math.sin(ga) * 0.205);
+    gripParts.push(boss.toNonIndexed());
+  }
+  const koraGripRingGeo = mergeGeometries(gripParts, false)!;
+  for (const gp of gripParts) gp.dispose();
+
+  // Static hardware geometries: full-height axle spindle, lower sill bearing pedestal, upper lintel hanger
+  const koraAxleGeo = new THREE.CylinderGeometry(0.015, 0.015, 0.69, 10);
+  const koraBotBearingGeo = weldLatheSeamNormals(
+    new THREE.LatheGeometry(
+      [
+        new THREE.Vector2(0.015, 0.0),
+        new THREE.Vector2(0.072, 0.0),
+        new THREE.Vector2(0.068, 0.016),
+        new THREE.Vector2(0.045, 0.026),
+        new THREE.Vector2(0.034, 0.056),
+        new THREE.Vector2(0.016, 0.062),
       ],
       14,
     ),
     14,
+  );
+  const koraTopBearingGeo = weldLatheSeamNormals(
+    new THREE.LatheGeometry(
+      [
+        new THREE.Vector2(0.016, -0.062),
+        new THREE.Vector2(0.036, -0.056),
+        new THREE.Vector2(0.050, -0.028),
+        new THREE.Vector2(0.076, -0.014),
+        new THREE.Vector2(0.080, 0.0),
+        new THREE.Vector2(0.015, 0.0),
+      ],
+      14,
+    ),
+    14,
+  );
+
+  const koraAxleInst = new THREE.InstancedMesh(koraAxleGeo, mats.wroughtIronMat, koraPlacements.length);
+  const koraBotBearingInst = new THREE.InstancedMesh(koraBotBearingGeo, mats.agedBronzeMat, koraPlacements.length);
+  const koraTopBearingInst = new THREE.InstancedMesh(koraTopBearingGeo, mats.agedBronzeMat, koraPlacements.length);
+
+  const koraBrassInst = new THREE.InstancedMesh(
+    koraDrumGeo,
+    mats.engravedManiBrassMat,
+    koraPlacements.length,
   );
   const koraTopCapInst = new THREE.InstancedMesh(
     koraTopCapGeo,
@@ -1245,55 +1748,90 @@ export function createBoudhanathComplex(textures: ProceduralTextureSet): Landmar
     koraPlacements.length,
   );
   const koraBotCapInst = new THREE.InstancedMesh(
-    new THREE.CylinderGeometry(0.14, 0.08, 0.09, 12),
+    koraBotCapGeo,
     mats.agedBronzeMat,
     koraPlacements.length,
   );
-  koraBrassInst.userData.noMerge = true;
-  koraTopCapInst.userData.noMerge = true;
-  koraBotCapInst.userData.noMerge = true;
+  const koraGripRingInst = new THREE.InstancedMesh(
+    koraGripRingGeo,
+    mats.gildedCopperMat,
+    koraPlacements.length,
+  );
+
+  for (const inst of [
+    koraAxleInst,
+    koraBotBearingInst,
+    koraTopBearingInst,
+    koraBrassInst,
+    koraTopCapInst,
+    koraBotCapInst,
+    koraGripRingInst,
+  ]) {
+    inst.userData.noMerge = true;
+    inst.castShadow = true;
+    inst.receiveShadow = true;
+  }
 
   const koraWheelStates = koraPlacements.map((p, idx) => ({
     ...p,
     angle: idx * 0.35,
     velocity: 0.22,
+    wasInPassRange: false,
   }));
 
   const dummy = new THREE.Object3D();
   for (let i = 0; i < koraPlacements.length; i++) {
     const w = koraPlacements[i];
-    const lenR = Math.hypot(w.localX, w.localZ) || 1;
-    const ux = w.localX / lenR;
-    const uz = w.localZ / lenR;
 
-    dummy.position.set(w.localX - ux * 0.08, w.localY, w.localZ - uz * 0.08);
-    dummy.rotation.set(0, w.yaw + koraWheelStates[i].angle, 0);
+    // Static centered axle & sill/lintel bearings
+    dummy.rotation.set(0, w.yaw, 0);
     dummy.scale.set(1, 1, 1);
+
+    dummy.position.set(w.localX, c.plazaY + 1.095, w.localZ);
+    dummy.updateMatrix();
+    koraAxleInst.setMatrixAt(i, dummy.matrix);
+
+    dummy.position.set(w.localX, c.plazaY + 0.77, w.localZ);
+    dummy.updateMatrix();
+    koraBotBearingInst.setMatrixAt(i, dummy.matrix);
+
+    dummy.position.set(w.localX, c.plazaY + 1.425, w.localZ);
+    dummy.updateMatrix();
+    koraTopBearingInst.setMatrixAt(i, dummy.matrix);
+
+    // Spinning prayer-wheel drum, lotus crown, hand-spin flywheel & finger-grip studs
+    dummy.rotation.set(0, w.yaw + koraWheelStates[i].angle, 0);
+
+    dummy.position.set(w.localX, w.localY, w.localZ);
     dummy.updateMatrix();
     koraBrassInst.setMatrixAt(i, dummy.matrix);
+    koraGripRingInst.setMatrixAt(i, dummy.matrix);
 
-    dummy.position.set(w.localX - ux * 0.08, w.localY + 0.26, w.localZ - uz * 0.08);
+    dummy.position.set(w.localX, w.localY + 0.210, w.localZ);
     dummy.updateMatrix();
     koraTopCapInst.setMatrixAt(i, dummy.matrix);
 
-    dummy.position.set(w.localX - ux * 0.08, w.localY - 0.26, w.localZ - uz * 0.08);
+    dummy.position.set(w.localX, w.localY - 0.210, w.localZ);
     dummy.updateMatrix();
     koraBotCapInst.setMatrixAt(i, dummy.matrix);
   }
-  koraBrassInst.instanceMatrix.needsUpdate = true;
-  koraTopCapInst.instanceMatrix.needsUpdate = true;
-  koraBotCapInst.instanceMatrix.needsUpdate = true;
-  koraBrassInst.computeBoundingSphere();
-  koraTopCapInst.computeBoundingSphere();
-  koraBotCapInst.computeBoundingSphere();
-  dynamicGroup.add(koraBrassInst, koraTopCapInst, koraBotCapInst);
+  for (const inst of [
+    koraAxleInst,
+    koraBotBearingInst,
+    koraTopBearingInst,
+    koraBrassInst,
+    koraTopCapInst,
+    koraBotCapInst,
+    koraGripRingInst,
+  ]) {
+    inst.instanceMatrix.needsUpdate = true;
+    inst.computeBoundingSphere();
+  }
+  staticGroup.add(koraAxleInst, koraBotBearingInst, koraTopBearingInst);
+  dynamicGroup.add(koraBrassInst, koraTopCapInst, koraBotCapInst, koraGripRingInst);
 
   // Cascading wave spin across neighboring Kora wheels when interacted with
-  let waveCenterIdx = -1;
-  let waveUntil = -10;
   const triggerBoudhaKoraWave = (startIdx = 0) => {
-    waveCenterIdx = startIdx;
-    waveUntil = performance.now() / 1000 + 4.8;
     for (let offset = -5; offset <= 5; offset++) {
       const idx = (startIdx + offset + koraWheelStates.length) % koraWheelStates.length;
       const distFactor = Math.max(0.35, 1.0 - Math.abs(offset) * 0.12);
@@ -1301,38 +1839,71 @@ export function createBoudhanathComplex(textures: ProceduralTextureSet): Landmar
     }
   };
 
+  let prevPassPlayerX: number | null = null;
+  let prevPassPlayerZ: number | null = null;
   const koraAnimNode = new THREE.Object3D();
   koraAnimNode.userData.noMerge = true;
-  koraAnimNode.userData.onEnvironmentUpdate = (env: { dt?: number }) => {
+  koraAnimNode.userData.onEnvironmentUpdate = (env: {
+    dt?: number;
+    playerX?: number;
+    playerZ?: number;
+  }) => {
     const dt = Math.min(0.05, env.dt ?? 0.016);
-    const nowSec = performance.now() / 1000;
-    let dirty = false;
+    const hasPlayer = typeof env.playerX === 'number' && typeof env.playerZ === 'number';
+    const px = hasPlayer ? env.playerX! : 0;
+    const pz = hasPlayer ? env.playerZ! : 0;
+    const moveSpeed =
+      hasPlayer && prevPassPlayerX !== null && prevPassPlayerZ !== null
+        ? Math.hypot(px - prevPassPlayerX, pz - prevPassPlayerZ) / Math.max(dt, 0.001)
+        : 0;
+    if (hasPlayer) {
+      prevPassPlayerX = px;
+      prevPassPlayerZ = pz;
+    }
+
     for (let i = 0; i < koraWheelStates.length; i++) {
       const st = koraWheelStates[i];
-      if (st.velocity > 0.24 || nowSec < waveUntil) {
-        dirty = true;
+      if (hasPlayer) {
+        const d = Math.hypot(px - st.worldX, pz - st.worldZ);
+        const inRange = d < 2.65;
+        if (inRange && (moveSpeed > 0.22 || !st.wasInPassRange)) {
+          const proxBoost = THREE.MathUtils.clamp(1.2 - d / 3.0, 0.45, 1.0);
+          const targetVel = Math.min(18.0, (8.2 + moveSpeed * 2.2) * proxBoost);
+          st.velocity = Math.max(st.velocity, targetVel);
+          // Subtle sympathetic spin on adjacent wheels in the same 3-wheel bay
+          for (const adj of [-1, 1]) {
+            const ni = (i + adj + koraWheelStates.length) % koraWheelStates.length;
+            if (Math.hypot(koraWheelStates[ni].localX - st.localX, koraWheelStates[ni].localZ - st.localZ) < BOUDHA_KORA_SLOT_SPACING + 0.25) {
+              koraWheelStates[ni].velocity = Math.max(koraWheelStates[ni].velocity, targetVel * 0.62);
+            }
+          }
+        }
+        st.wasInPassRange = inRange;
       }
+
       st.angle += st.velocity * dt;
       st.velocity = Math.max(0.22, st.velocity - dt * 2.8);
-      if (dirty || i % 2 === 0) {
-        const lenR = Math.hypot(st.localX, st.localZ) || 1;
-        const ux = st.localX / lenR;
-        const uz = st.localZ / lenR;
-        dummy.position.set(st.localX - ux * 0.08, st.localY, st.localZ - uz * 0.08);
-        dummy.rotation.set(0, st.yaw + st.angle, 0);
-        dummy.scale.set(1, 1, 1);
-        dummy.updateMatrix();
-        koraBrassInst.setMatrixAt(i, dummy.matrix);
 
-        dummy.position.set(st.localX - ux * 0.08, st.localY + 0.26, st.localZ - uz * 0.08);
-        dummy.updateMatrix();
-        koraTopCapInst.setMatrixAt(i, dummy.matrix);
-      }
+      dummy.rotation.set(0, st.yaw + st.angle, 0);
+      dummy.scale.set(1, 1, 1);
+
+      dummy.position.set(st.localX, st.localY, st.localZ);
+      dummy.updateMatrix();
+      koraBrassInst.setMatrixAt(i, dummy.matrix);
+      koraGripRingInst.setMatrixAt(i, dummy.matrix);
+
+      dummy.position.set(st.localX, st.localY + 0.210, st.localZ);
+      dummy.updateMatrix();
+      koraTopCapInst.setMatrixAt(i, dummy.matrix);
+
+      dummy.position.set(st.localX, st.localY - 0.210, st.localZ);
+      dummy.updateMatrix();
+      koraBotCapInst.setMatrixAt(i, dummy.matrix);
     }
-    if (dirty || waveCenterIdx >= 0) {
-      koraBrassInst.instanceMatrix.needsUpdate = true;
-      koraTopCapInst.instanceMatrix.needsUpdate = true;
-    }
+    koraBrassInst.instanceMatrix.needsUpdate = true;
+    koraTopCapInst.instanceMatrix.needsUpdate = true;
+    koraBotCapInst.instanceMatrix.needsUpdate = true;
+    koraGripRingInst.instanceMatrix.needsUpdate = true;
   };
   dynamicGroup.add(koraAnimNode);
   animatedNodes.push(koraAnimNode);
@@ -1353,8 +1924,8 @@ export function createBoudhanathComplex(textures: ProceduralTextureSet): Landmar
   for (let m = 0; m < mastCount; m++) {
     // Offset by half-step (11.25 deg) so ZERO masts sit on cardinal stairways (0, 90, 180, 270 deg)
     const mastAngle = ((m + 0.5) / mastCount) * Math.PI * 2;
-    const mx = Math.cos(mastAngle) * 30.8;
-    const mz = Math.sin(mastAngle) * 30.8;
+    const mx = Math.cos(mastAngle) * 32.4;
+    const mz = Math.sin(mastAngle) * 32.4;
     const my = 5.65;
     mastOffsets.push({ x: mx, z: mz, y: my, angle: mastAngle });
     buildBoudhanathPerimeterMast(staticGroup, mats, mx, mz, c.plazaY, my);

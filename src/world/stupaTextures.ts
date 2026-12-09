@@ -70,6 +70,10 @@ export interface StupaPbrMaterials {
   harmikaCrimsonValanceMat: THREE.MeshPhysicalMaterial;
   koraCurtainClothMat: THREE.MeshPhysicalMaterial;
   courtyardFoliageMat: THREE.MeshStandardMaterial;
+  pechaFolioMat: THREE.MeshStandardMaterial;
+  ngaDrumHeadMat: THREE.MeshStandardMaterial;
+  monasteryRunnerMat: THREE.MeshStandardMaterial;
+  saffronSilkMat: THREE.MeshPhysicalMaterial;
 }
 
 function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
@@ -841,33 +845,86 @@ export function getStupaPbrMaterials(textures: ProceduralTextureSet): StupaPbrMa
     return buildTex(c, true, 1, 1);
   });
 
-  // 4c. Gathered Saffron-Yellow & Crimson Curtain Cloth for Outer Kora 108 Prayer-Wheel Slots
-  const koraCurtainTex = getCachedTexture('stupa-kora-prayer-curtain-v1', () => {
+  // 4c. Gathered Saffron-Yellow & Crimson Brocade Curtain Cloth for Outer Kora 108 Prayer-Wheel Bays
+  const koraCurtainTex = getCachedTexture('stupa-kora-prayer-curtain-v2', () => {
     const w = 512;
-    const h = 128;
+    const h = 256;
     const [c, ctx] = makeCanvas(w, h);
-    ctx.fillStyle = '#eab308';
+
+    // Rich woven saffron-gold Tibetan silk field
+    const baseGrad = ctx.createLinearGradient(0, 0, 0, h);
+    baseGrad.addColorStop(0.0, '#eab308');
+    baseGrad.addColorStop(0.45, '#f5c427');
+    baseGrad.addColorStop(0.85, '#df9c0a');
+    baseGrad.addColorStop(1.0, '#c88008');
+    ctx.fillStyle = baseGrad;
     ctx.fillRect(0, 0, w, h);
-    // Warm golden saffron pleats
-    const pleats = 18;
+
+    // Vertical silk fold shading + woven twill micro-striations
+    const pleats = 20;
     const pw = w / pleats;
     for (let i = 0; i < pleats; i++) {
       const px = i * pw;
       const pg = ctx.createLinearGradient(px, 0, px + pw, 0);
-      pg.addColorStop(0.0, 'rgba(120, 62, 6, 0.35)');
-      pg.addColorStop(0.4, 'rgba(255, 248, 196, 0.26)');
-      pg.addColorStop(1.0, 'rgba(120, 62, 6, 0.35)');
+      pg.addColorStop(0.0, 'rgba(110, 52, 4, 0.34)');
+      pg.addColorStop(0.32, 'rgba(255, 250, 205, 0.28)');
+      pg.addColorStop(0.65, 'rgba(245, 190, 40, 0.06)');
+      pg.addColorStop(1.0, 'rgba(110, 52, 4, 0.36)');
       ctx.fillStyle = pg;
       ctx.fillRect(px, 0, pw, h);
     }
-    // Red Tibetan top pelmet band & lower hem
-    ctx.fillStyle = '#991b1b';
-    ctx.fillRect(0, 0, w, 30);
-    ctx.fillStyle = '#facc15';
-    ctx.fillRect(0, 28, w, 4);
-    ctx.fillStyle = '#b91c1c';
-    ctx.fillRect(0, h - 18, w, 18);
-    return buildTex(c, true, 1, 1);
+    ctx.fillStyle = 'rgba(255, 245, 200, 0.08)';
+    for (let sy = 4; sy < h; sy += 5) {
+      ctx.fillRect(0, sy, w, 1);
+    }
+
+    // Subtle saffron lotus-scroll damask medallions across cloth body
+    ctx.strokeStyle = 'rgba(165, 86, 6, 0.22)';
+    ctx.lineWidth = 1.4;
+    for (let mx = 32; mx < w; mx += 64) {
+      for (let my = 96; my <= 168; my += 64) {
+        ctx.beginPath();
+        ctx.arc(mx, my, 15, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(mx, my, 6, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
+    // Ornate Tibetan Crimson-Maroon Top Pelmet Band + Gold Brocade Medallions
+    ctx.fillStyle = '#7e1417';
+    ctx.fillRect(0, 0, w, 46);
+    ctx.fillStyle = '#f6cf5d';
+    ctx.fillRect(0, 0, w, 4);
+    ctx.fillRect(0, 44, w, 5);
+    ctx.fillStyle = '#925b10';
+    ctx.fillRect(0, 49, w, 2);
+    for (let x = 24; x < w; x += 48) {
+      ctx.strokeStyle = '#f6cf5d';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(x, 24, 11, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = '#eab308';
+      ctx.beginPath();
+      ctx.arc(x, 24, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Lower Crimson & Gold Tibetan Key-Fret Hem Trim
+    ctx.fillStyle = '#8b161a';
+    ctx.fillRect(0, h - 34, w, 34);
+    ctx.fillStyle = '#f6cf5d';
+    ctx.fillRect(0, h - 38, w, 4);
+    ctx.fillRect(0, h - 7, w, 3);
+    ctx.strokeStyle = '#f6cf5d';
+    ctx.lineWidth = 1.6;
+    for (let x = 12; x < w; x += 24) {
+      ctx.strokeRect(x - 6, h - 28, 12, 14);
+    }
+
+    return buildTex(c, true, 1, 1, true);
   });
 
   // 5. Engraved Brass Mani Prayer Wheel Texture
@@ -1271,21 +1328,43 @@ export function getStupaPbrMaterials(textures: ProceduralTextureSet): StupaPbrMa
     buildTex(heightCanvasToNormal(jhingatiHeight, 2.4), false, 3, 2),
   );
 
-  // 9. Tibetan Monastery Vermilion Lacquered Wood (clean horizontal wood grain, zero tartan stretch!)
-  const tibetanWoodTex = getCachedTexture('stupa-tibetan-vermilion-wood-v2', () => {
+  // 9. Tibetan Monastery Vermilion Lacquered Wood (smooth hand-rubbed cinnabar lacquer with organic curved grain)
+  const tibetanWoodTex = getCachedTexture('stupa-tibetan-vermilion-wood-v3', () => {
     const s = 512;
     const [c, ctx] = makeCanvas(s, s);
-    ctx.fillStyle = '#741914';
+    const baseG = ctx.createLinearGradient(0, 0, s, s);
+    baseG.addColorStop(0.0, '#781b15');
+    baseG.addColorStop(0.5, '#862018');
+    baseG.addColorStop(1.0, '#6c1611');
+    ctx.fillStyle = baseG;
     ctx.fillRect(0, 0, s, s);
-    // Natural horizontal grain planks & fine wood pores
-    for (let y = 0; y < s; y += 3) {
-      const v = hash2d(y, 7, 121);
-      ctx.fillStyle = v > 0.52 ? 'rgba(138, 34, 24, 0.24)' : 'rgba(54, 11, 8, 0.26)';
-      ctx.fillRect(0, y, s, 2);
+
+    // Subtle soft curved wood undertones (no harsh horizontal zebra striping)
+    for (let i = 0; i < 480; i++) {
+      const fx = hash2d(i, 1, 19) * s;
+      const fy = hash2d(i, 2, 37) * s;
+      const len = 24 + hash2d(i, 3, 53) * 68;
+      const bend = (hash2d(i, 4, 71) - 0.5) * 9;
+      ctx.strokeStyle =
+        i % 3 === 0 ? 'rgba(42, 8, 6, 0.16)' : 'rgba(156, 46, 32, 0.14)';
+      ctx.lineWidth = 1.0 + hash2d(i, 5, 83) * 1.4;
+      ctx.beginPath();
+      ctx.moveTo(fx, fy);
+      ctx.quadraticCurveTo(fx + len * 0.5, fy + bend, fx + len, fy + bend * 0.4);
+      ctx.stroke();
     }
-    for (let y = 64; y < s; y += 64) {
-      ctx.fillStyle = 'rgba(38, 8, 6, 0.42)';
-      ctx.fillRect(0, y, s, 2.5);
+    // Delicate warm lacquer patina clouds
+    for (let i = 0; i < 42; i++) {
+      const px = hash2d(i, 6, 97) * s;
+      const py = hash2d(i, 7, 109) * s;
+      const rad = 18 + hash2d(i, 8, 127) * 42;
+      const g = ctx.createRadialGradient(px, py, 2, px, py, rad);
+      g.addColorStop(0, i % 2 === 0 ? 'rgba(165, 42, 28, 0.08)' : 'rgba(38, 6, 5, 0.10)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(px, py, rad, 0, Math.PI * 2);
+      ctx.fill();
     }
     return buildTex(c, true, 1, 1);
   });
@@ -1948,23 +2027,23 @@ export function getStupaPbrMaterials(textures: ProceduralTextureSet): StupaPbrMa
   });
 
   // 15. Engraved Nepalese Brass Prayer Wheel Drum Texture (Om Mani Padme Hum glyphs + beaded borders)
-  const engravedManiTex = getCachedTexture('stupa-engraved-mani-brass-v2', () => {
+  const engravedManiTex = getCachedTexture('stupa-engraved-mani-brass-v3', () => {
     const w = 512;
     const h = 256;
     const [c, ctx] = makeCanvas(w, h);
     const bg = ctx.createLinearGradient(0, 0, w, 0);
-    bg.addColorStop(0.0, '#9c6b17');
-    bg.addColorStop(0.3, '#e4b748');
-    bg.addColorStop(0.65, '#f2cc62');
-    bg.addColorStop(1.0, '#9a6814');
+    bg.addColorStop(0.0, '#b07b1d');
+    bg.addColorStop(0.28, '#ecc04e');
+    bg.addColorStop(0.62, '#fae07e');
+    bg.addColorStop(1.0, '#ad7819');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, w, h);
 
-    // Top & bottom deep cinnabar lacquer recesses framed by raised gold pearl moldings
+    // Top & bottom cinnabar-lacquered recesses framed by raised gold pearl moldings
     for (const cy of [18, h - 18]) {
-      ctx.fillStyle = '#5e1410';
-      ctx.fillRect(0, cy - 12, w, 24);
-      ctx.fillStyle = '#f5d26b';
+      ctx.fillStyle = '#6f1812';
+      ctx.fillRect(0, cy - 11, w, 22);
+      ctx.fillStyle = '#fae078';
       for (let x = 8; x < w; x += 16) {
         ctx.beginPath();
         ctx.arc(x, cy - 13, 3.5, 0, Math.PI * 2);
@@ -1973,12 +2052,16 @@ export function getStupaPbrMaterials(textures: ProceduralTextureSet): StupaPbrMa
       }
     }
 
-    // Center oxidized recessed frieze band holding stylized embossed Tibetan mantra glyphs
-    ctx.fillStyle = '#3b2009';
+    // Center warm burnished bronze recessed frieze holding embossed Tibetan mantra glyphs
+    const friezeGrad = ctx.createLinearGradient(0, 48, 0, h - 48);
+    friezeGrad.addColorStop(0.0, '#5a320b');
+    friezeGrad.addColorStop(0.5, '#7c4814');
+    friezeGrad.addColorStop(1.0, '#552e0a');
+    ctx.fillStyle = friezeGrad;
     ctx.fillRect(0, 48, w, h - 96);
-    ctx.fillStyle = '#7c4c12';
-    ctx.fillRect(0, 44, w, 5);
-    ctx.fillRect(0, h - 49, w, 5);
+    ctx.fillStyle = '#b47a1f';
+    ctx.fillRect(0, 43, w, 6);
+    ctx.fillRect(0, h - 49, w, 6);
 
     // Six ornate mantra glyph cartouches around circumference
     const glyphs = ['ॐ', 'म', 'णि', 'प', 'द्मे', 'हूँ'];
@@ -1988,28 +2071,28 @@ export function getStupaPbrMaterials(textures: ProceduralTextureSet): StupaPbrMa
     for (let i = 0; i < 6; i++) {
       const gx = (i + 0.5) * bayW;
       // Cartouche filigree arch
-      ctx.strokeStyle = '#c89228';
-      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = '#e5b33e';
+      ctx.lineWidth = 2.6;
       ctx.strokeRect(i * bayW + 6, 56, bayW - 12, h - 112);
 
-      // Raised gold mantra calligraphy with dark relief shadow
+      // Raised gold mantra calligraphy with relief shadow
       ctx.font = 'bold 64px Georgia, serif';
-      ctx.fillStyle = '#1f1003';
+      ctx.fillStyle = '#2d1604';
       ctx.fillText(glyphs[i], gx + 2, h * 0.5 + 3);
-      ctx.fillStyle = '#f7d56e';
+      ctx.fillStyle = '#fde27c';
       ctx.fillText(glyphs[i], gx, h * 0.5);
 
       // Tiny corner lotus studs
       for (const sx of [-1, 1]) {
         for (const sy of [-1, 1]) {
-          ctx.fillStyle = '#e5b84b';
+          ctx.fillStyle = '#f5cf63';
           ctx.beginPath();
-          ctx.arc(gx + sx * (bayW * 0.5 - 12), h * 0.5 + sy * 54, 3, 0, Math.PI * 2);
+          ctx.arc(gx + sx * (bayW * 0.5 - 12), h * 0.5 + sy * 54, 3.2, 0, Math.PI * 2);
           ctx.fill();
         }
       }
     }
-    return buildTex(c, true, 1, 1);
+    return buildTex(c, true, 1, 1, true);
   });
 
   // 16. Woven Silk Damask Normal & Crimson Brocade Cushion/Pad Albedo
@@ -2575,6 +2658,232 @@ export function getStupaPbrMaterials(textures: ProceduralTextureSet): StupaPbrMa
     return buildTex(c, true, 1, 1);
   });
 
+  // 26. Oiled Himalayan Hardwood Monastery Plank Floor (staggered planks, warm amber-walnut tone, zero moiré stripes)
+  const monasteryFloorHeight = (() => {
+    const s = 512;
+    const [c, ctx] = makeCanvas(s, s);
+    ctx.fillStyle = '#b4b4b4';
+    ctx.fillRect(0, 0, s, s);
+    const rows = 8;
+    const cols = 3;
+    const ph = s / rows;
+    const pw = s / cols;
+    for (let r = 0; r < rows; r++) {
+      const stagger = ((r * 37) % 100) / 100 * pw;
+      for (let col = -1; col <= cols; col++) {
+        const px = col * pw + stagger;
+        const py = r * ph;
+        const n = hash2d(col + 5, r + 3, 19);
+        const v = Math.round(176 + n * 38);
+        ctx.fillStyle = `rgb(${v},${v},${v})`;
+        ctx.fillRect(px + 2, py + 1.5, pw - 4, ph - 3);
+      }
+    }
+    return c;
+  })();
+
+  const monasteryFloorAlbedo = getCachedTexture('stupa-monastery-floor-albedo-v3', () => {
+    const s = 512;
+    const [c, ctx] = makeCanvas(s, s);
+    ctx.fillStyle = '#2d180c';
+    ctx.fillRect(0, 0, s, s);
+    const rows = 8;
+    const cols = 3;
+    const ph = s / rows;
+    const pw = s / cols;
+    for (let r = 0; r < rows; r++) {
+      const stagger = ((r * 37) % 100) / 100 * pw;
+      for (let col = -1; col <= cols; col++) {
+        const px = col * pw + stagger;
+        const py = r * ph;
+        const idx = ((col % cols) + cols) % cols;
+        const n0 = hash2d(idx, r, 31);
+        const n1 = hash2d(idx, r, 73);
+        const cr = Math.round(92 + n0 * 28 - n1 * 10);
+        const cg = Math.round(52 + n0 * 16 - n1 * 6);
+        const cb = Math.round(28 + n0 * 9);
+        const plankGrad = ctx.createLinearGradient(px, py, px + pw, py + ph);
+        plankGrad.addColorStop(0.0, `rgb(${cr + 6},${cg + 4},${cb + 2})`);
+        plankGrad.addColorStop(0.55, `rgb(${cr},${cg},${cb})`);
+        plankGrad.addColorStop(1.0, `rgb(${Math.max(20, cr - 8)},${Math.max(12, cg - 5)},${Math.max(6, cb - 3)})`);
+        ctx.fillStyle = plankGrad;
+        ctx.fillRect(px + 1.8, py + 1.5, pw - 3.6, ph - 3.0);
+
+        // Organic wood grain wisps per plank
+        for (let g = 0; g < 14; g++) {
+          const gy = py + 5 + hash2d(col * 17 + r, g, 41) * (ph - 10);
+          const gx = px + 6 + hash2d(col * 17 + r, g, 59) * (pw * 0.45);
+          const glen = 22 + hash2d(col * 17 + r, g, 83) * (pw * 0.45);
+          const bend = (hash2d(col * 17 + r, g, 97) - 0.5) * 6;
+          ctx.strokeStyle = g % 2 === 0 ? 'rgba(32, 15, 6, 0.18)' : 'rgba(154, 96, 52, 0.14)';
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.moveTo(gx, gy);
+          ctx.quadraticCurveTo(gx + glen * 0.5, gy + bend, gx + glen, gy + bend * 0.3);
+          ctx.stroke();
+        }
+        // Subtle bevel edge highlight on board upper lip
+        ctx.fillStyle = 'rgba(220, 172, 118, 0.08)';
+        ctx.fillRect(px + 2, py + 1.5, pw - 4, 1.5);
+      }
+    }
+    return buildTex(c, true, 1, 1);
+  });
+  const monasteryFloorNormal = getCachedTexture('stupa-monastery-floor-normal-v3', () =>
+    buildTex(heightCanvasToNormal(monasteryFloorHeight, 1.15), false, 1, 1),
+  );
+
+  // 27. Tibetan Pecha Scripture Leaf Stack Texture (warm handmade lokta paper pages stacked horizontally)
+  const pechaFolioTex = getCachedTexture('stupa-pecha-folio-pages-v1', () => {
+    const w = 512;
+    const h = 256;
+    const [c, ctx] = makeCanvas(w, h);
+    const pg = ctx.createLinearGradient(0, 0, 0, h);
+    pg.addColorStop(0.0, '#dcc69c');
+    pg.addColorStop(0.15, '#efe2c4');
+    pg.addColorStop(0.5, '#f5ebd3');
+    pg.addColorStop(0.85, '#eadab8');
+    pg.addColorStop(1.0, '#cbb286');
+    ctx.fillStyle = pg;
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtle vermilion page-edge ritual paint wash on traditional Pecha folio stack
+    ctx.fillStyle = 'rgba(155, 36, 26, 0.10)';
+    ctx.fillRect(0, 0, w, h);
+
+    // Fine horizontal stacked paper leaf lines + organic variation
+    for (let y = 3; y < h; y += 5) {
+      const dark = hash2d(1, y, 53);
+      ctx.fillStyle =
+        dark > 0.55
+          ? 'rgba(104, 72, 40, 0.26)'
+          : 'rgba(255, 250, 238, 0.22)';
+      ctx.fillRect(0, y, w, 1.4);
+    }
+    return buildTex(c, true, 1, 1, true);
+  });
+
+  // 28. Stretched Yak-Hide Nga-chen Monastery Drumhead Texture (natural vellum with Tibetan Gankyil emblem)
+  const ngaDrumHeadTex = getCachedTexture('stupa-nga-drumhead-v1', () => {
+    const s = 512;
+    const [c, ctx] = makeCanvas(s, s);
+    const rg = ctx.createRadialGradient(s * 0.5, s * 0.5, 24, s * 0.5, s * 0.5, s * 0.5);
+    rg.addColorStop(0.0, '#f3e5c7');
+    rg.addColorStop(0.58, '#e8d2a7');
+    rg.addColorStop(0.84, '#cda872');
+    rg.addColorStop(1.0, '#9a7141');
+    ctx.fillStyle = rg;
+    ctx.fillRect(0, 0, s, s);
+
+    // Organic translucent parchment/rawhide mottling
+    for (let i = 0; i < 900; i++) {
+      const px = hash2d(i, 1, 17) * s;
+      const py = hash2d(i, 2, 31) * s;
+      const r = 3 + hash2d(i, 3, 47) * 12;
+      ctx.fillStyle =
+        i % 2 === 0 ? 'rgba(164, 122, 72, 0.05)' : 'rgba(255, 248, 232, 0.06)';
+      ctx.beginPath();
+      ctx.arc(px, py, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Outer gilt & cinnabar painted frame ring on drumskin
+    const cx = s * 0.5;
+    const cy = s * 0.5;
+    ctx.strokeStyle = 'rgba(138, 28, 22, 0.72)';
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.arc(cx, cy, s * 0.41, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(212, 162, 46, 0.78)';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.arc(cx, cy, s * 0.392, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Central Sacred 3-Fold Tibetan Gankyil (Wheel of Joy) Medallion
+    const gRad = s * 0.145;
+    ctx.strokeStyle = '#9e1c18';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(cx, cy, gRad + 6, 0, Math.PI * 2);
+    ctx.stroke();
+
+    const swirlColors = ['#b91c1c', '#1d4ed8', '#d97706'];
+    for (let k = 0; k < 3; k++) {
+      const a0 = (k / 3) * Math.PI * 2;
+      const a1 = ((k + 1) / 3) * Math.PI * 2;
+      ctx.fillStyle = swirlColors[k];
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, gRad, a0, a1);
+      ctx.closePath();
+      ctx.fill();
+
+      // Inner comma lobe
+      const am = (a0 + a1) * 0.5;
+      ctx.fillStyle = swirlColors[k];
+      ctx.beginPath();
+      ctx.arc(cx + Math.cos(am) * (gRad * 0.5), cy + Math.sin(am) * (gRad * 0.5), gRad * 0.36, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.strokeStyle = '#ebc14b';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(cx, cy, gRad, 0, Math.PI * 2);
+    ctx.stroke();
+
+    return buildTex(c, true, 1, 1, true);
+  });
+
+  // 29. Woven Tibetan Sanctuary Runner Carpet Texture (crimson pile, sapphire & gold key-fret frame)
+  const monasteryRunnerTex = getCachedTexture('stupa-monastery-runner-v1', () => {
+    const s = 512;
+    const [c, ctx] = makeCanvas(s, s);
+    // Rich madder wool field
+    const bg = ctx.createRadialGradient(s * 0.5, s * 0.5, 20, s * 0.5, s * 0.5, s * 0.68);
+    bg.addColorStop(0.0, '#8d191c');
+    bg.addColorStop(1.0, '#621013');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, s, s);
+
+    // Subtle woven wool tuft texture
+    for (let y = 0; y < s; y += 3) {
+      ctx.fillStyle = y % 6 === 0 ? 'rgba(255, 224, 178, 0.045)' : 'rgba(28, 4, 4, 0.07)';
+      ctx.fillRect(0, y, s, 1.5);
+    }
+    for (let x = 0; x < s; x += 3) {
+      ctx.fillStyle = x % 6 === 0 ? 'rgba(255, 220, 170, 0.03)' : 'rgba(22, 4, 4, 0.05)';
+      ctx.fillRect(x, 0, 1.5, s);
+    }
+
+    // Traditional central saffron-gold endless-knot medallion motif
+    for (let gy = 128; gy <= 384; gy += 256) {
+      for (let gx = 128; gx <= 384; gx += 256) {
+        ctx.strokeStyle = 'rgba(236, 186, 62, 0.48)';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(gx, gy, 54, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(30, 58, 138, 0.55)';
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.arc(gx, gy, 42, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(244, 204, 86, 0.65)';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(gx - 22, gy - 22, 44, 44);
+        ctx.save();
+        ctx.translate(gx, gy);
+        ctx.rotate(Math.PI * 0.25);
+        ctx.strokeRect(-22, -22, 44, 44);
+        ctx.restore();
+      }
+    }
+    return buildTex(c, true, 1, 1);
+  });
+
   // Materials (globally cached singletons)
   return {
     stupaDomeChhyonMat: getCachedMaterial(textures, 'stupa-dome-chhyon-mat-v3', () =>
@@ -2706,12 +3015,12 @@ export function getStupaPbrMaterials(textures: ProceduralTextureSet): StupaPbrMa
         metalness: 0.86,
       }),
     ),
-    tibetanVermilionWoodMat: getCachedMaterial(textures, 'stupa-tibetan-vermilion-mat-v2', () =>
+    tibetanVermilionWoodMat: getCachedMaterial(textures, 'stupa-tibetan-vermilion-mat-v3', () =>
       new THREE.MeshStandardMaterial({
         map: tibetanWoodTex,
-        normalMap: textures.woodNormal,
-        normalScale: new THREE.Vector2(0.45, 0.45),
-        roughness: 0.56,
+        normalMap: rosewoodNormal,
+        normalScale: new THREE.Vector2(0.28, 0.28),
+        roughness: 0.44,
         metalness: 0.04,
       }),
     ),
@@ -2818,13 +3127,14 @@ export function getStupaPbrMaterials(textures: ProceduralTextureSet): StupaPbrMa
         metalness: 0.03,
       }),
     ),
-    monasteryFloorMat: getCachedMaterial(textures, 'stupa-monastery-floor-mat', () =>
+    monasteryFloorMat: getCachedMaterial(textures, 'stupa-monastery-floor-mat-v3', () =>
       new THREE.MeshStandardMaterial({
-        map: textures.woodMap,
-        normalMap: textures.woodNormal,
-        color: 0x7c4a26,
+        map: monasteryFloorAlbedo,
+        normalMap: monasteryFloorNormal,
+        normalScale: new THREE.Vector2(0.36, 0.36),
+        color: 0xffffff,
         roughness: 0.42,
-        metalness: 0.08,
+        metalness: 0.06,
       }),
     ),
     crimsonCushionMat: getCachedMaterial(textures, 'stupa-crimson-cushion-mat', () =>
@@ -2953,14 +3263,14 @@ export function getStupaPbrMaterials(textures: ProceduralTextureSet): StupaPbrMa
         side: THREE.DoubleSide,
       }),
     ),
-    engravedManiBrassMat: getCachedMaterial(textures, 'stupa-engraved-mani-brass-mat-v2', () =>
+    engravedManiBrassMat: getCachedMaterial(textures, 'stupa-engraved-mani-brass-mat-v3', () =>
       new THREE.MeshStandardMaterial({
         map: engravedManiTex,
         normalMap: hammeredBronzeNormal,
         normalScale: new THREE.Vector2(0.18, 0.18),
-        color: 0xf7d674,
-        metalness: 0.88,
-        roughness: 0.26,
+        color: 0xfbe085,
+        metalness: 0.85,
+        roughness: 0.24,
       }),
     ),
     crimsonBrocadeMat: getCachedMaterial(textures, 'stupa-crimson-brocade-mat-v2', () =>
@@ -3231,6 +3541,52 @@ export function getStupaPbrMaterials(textures: ProceduralTextureSet): StupaPbrMa
         color: 0x355e28,
         roughness: 0.88,
         metalness: 0.01,
+      }),
+    ),
+    pechaFolioMat: getCachedMaterial(textures, 'stupa-pecha-folio-mat-v1', () =>
+      new THREE.MeshStandardMaterial({
+        map: pechaFolioTex,
+        normalMap: silkWeaveNormal,
+        normalScale: new THREE.Vector2(0.18, 0.18),
+        color: 0xffffff,
+        roughness: 0.88,
+        metalness: 0.0,
+      }),
+    ),
+    ngaDrumHeadMat: getCachedMaterial(textures, 'stupa-nga-drumhead-mat-v1', () =>
+      new THREE.MeshStandardMaterial({
+        map: ngaDrumHeadTex,
+        normalMap: limeStuccoNormal,
+        normalScale: new THREE.Vector2(0.18, 0.18),
+        color: 0xffffff,
+        roughness: 0.64,
+        metalness: 0.02,
+      }),
+    ),
+    monasteryRunnerMat: getCachedMaterial(textures, 'stupa-monastery-runner-mat-v1', () =>
+      new THREE.MeshStandardMaterial({
+        map: monasteryRunnerTex,
+        normalMap: silkWeaveNormal,
+        normalScale: new THREE.Vector2(0.45, 0.45),
+        color: 0xffffff,
+        roughness: 0.88,
+        metalness: 0.04,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      }),
+    ),
+    saffronSilkMat: getCachedMaterial(textures, 'stupa-saffron-silk-mat-v1', () =>
+      new THREE.MeshPhysicalMaterial({
+        normalMap: silkWeaveNormal,
+        normalScale: new THREE.Vector2(0.32, 0.32),
+        color: 0xd97706,
+        roughness: 0.62,
+        metalness: 0.04,
+        sheen: 0.65,
+        sheenRoughness: 0.42,
+        sheenColor: new THREE.Color(0xfef08a),
+        side: THREE.DoubleSide,
       }),
     ),
   };

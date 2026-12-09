@@ -313,7 +313,11 @@ export function getRealisticMoltenGheeMat(): THREE.MeshPhysicalMaterial {
         '#include <begin_vertex>',
         `#include <begin_vertex>
         vGheeLocalXZ = position.xz;
-        vec4 gOrigin = modelMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+        vec4 gLocalOrigin = vec4(0.0, 0.0, 0.0, 1.0);
+        #ifdef USE_INSTANCING
+          gLocalOrigin = instanceMatrix * gLocalOrigin;
+        #endif
+        vec4 gOrigin = modelMatrix * gLocalOrigin;
         vGheeSeed = dot(gOrigin.xz, vec2(1.73, 2.41));`,
       );
     shader.fragmentShader = shader.fragmentShader
@@ -647,7 +651,7 @@ let cachedWickCharMat: THREE.MeshStandardMaterial | null = null;
 let cachedWickEmberMat: THREE.MeshBasicMaterial | null = null;
 let cachedFlameHaloMat: THREE.ShaderMaterial | null = null;
 
-function getSharedFlameRigParts() {
+export function getSharedFlameRigParts() {
   if (!cachedWickStalkGeo) {
     cachedWickStalkGeo = new THREE.CylinderGeometry(0.0042, 0.0068, 0.014, 10);
     cachedWickStalkGeo.translate(0, 0.005, 0);

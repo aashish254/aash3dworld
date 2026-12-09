@@ -7,7 +7,7 @@ export interface BoudhaSeparationMetrics {
 export const BOUDHA_COMPLEX = {
   centerX: -308,
   centerZ: 302,
-  halfSize: 58.0, // 116m x 116m precinct: world X [-366..-250], world Z [244..360]
+  halfSize: 66.0, // 132m x 132m precinct: world X [-374..-242], world Z [236..368]
   groundY: 0.25,
   plazaY: 0.35,
   tier1Radius: 23.0,
@@ -18,11 +18,11 @@ export const BOUDHA_COMPLEX = {
   tier3Y: 5.65,
   domeRadius: 13.6,
   stairHalfW: 2.05,
-  // Northern Tibetan Monastery (Gompa)
-  gompaCenterZ: -43.5,
+  // Northern Tibetan Monastery (Gompa) — shifted 2.2m North for generous entrance promenade
+  gompaCenterZ: -45.7,
   gompaHalfX: 11.5,
-  gompaMinZ: -51.5,
-  gompaMaxZ: -35.5,
+  gompaMinZ: -53.7,
+  gompaMaxZ: -37.7,
   gompaFloorY: 0.55,
   gompaDoorHalfX: 2.15,
   // Ajima (Hariti) Southern Shrine off-axis
@@ -54,12 +54,12 @@ export const BOUDHA_HIGHLIGHTS = {
 export const BOUDHA_INTERACTIVE_SPOTS = {
   gompaBowl: {
     x: BOUDHA_COMPLEX.centerX + 0,
-    z: BOUDHA_COMPLEX.centerZ - 45.6,
+    z: BOUDHA_COMPLEX.centerZ + BOUDHA_COMPLEX.gompaCenterZ - 2.1,
     label: 'Ring Monastery Singing Bowl & Light Butter Lamps',
   },
   gompaWheel: {
     x: BOUDHA_COMPLEX.centerX + 7.6,
-    z: BOUDHA_COMPLEX.centerZ - 43.0,
+    z: BOUDHA_COMPLEX.centerZ + BOUDHA_COMPLEX.gompaCenterZ + 0.5,
     label: 'Spin Giant Monastery Prayer Wheel',
   },
   ajimaShrine: {
@@ -130,7 +130,7 @@ export function isInBoudhaPrecinct(x: number, z: number, pad = 0): boolean {
 }
 
 /**
- * Smoothly levels the terrain base inside & around the 116m x 116m Boudhanath Stupa & Kora Plaza.
+ * Smoothly levels the terrain base inside & around the 132m x 132m Boudhanath Stupa & Kora Plaza.
  */
 export function carveBoudhanathGround(x: number, z: number, baseH: number): number {
   const c = BOUDHA_COMPLEX;
@@ -314,17 +314,18 @@ export function isBoudhanathWalkable(x: number, z: number): boolean {
     if (!insideRoom && !inFrontDoor) {
       return false;
     }
+    const gz = c.gompaCenterZ;
     // Interior Main Shakyamuni/Padmasambhava Altar & Butter Lamp table at back North wall
-    if (Math.abs(lx) <= 4.4 && lz <= -46.8) return false;
+    if (Math.abs(lx) <= 4.4 && lz <= gz - 3.3) return false;
     // Giant floor-to-ceiling Prayer Wheel inside East wing
-    if (Math.hypot(lx - 7.6, lz + 43.0) <= 1.55) return false;
+    if (Math.hypot(lx - 7.6, lz - (gz + 0.5)) <= 1.55) return false;
     // Four Red-Lacquer Monastery Hall Columns & Side Cushion Benches
     for (const px of [-4.6, 4.6]) {
-      for (const pz of [-40.5, -45.5]) {
+      for (const pz of [gz + 3.0, gz - 2.0]) {
         if (Math.hypot(lx - px, lz - pz) <= 0.58) return false;
       }
     }
-    if (Math.abs(lx + 8.6) <= 1.25 && lz >= -48.5 && lz <= -38.5) return false;
+    if (Math.abs(lx + 8.6) <= 1.25 && lz >= gz - 5.0 && lz <= gz + 5.0) return false;
   }
 
   // 6. Ajima (Hariti) Southern Pagoda Shrine & Bell Pavilion off-axis (-14.5, +34.5)
@@ -336,17 +337,17 @@ export function isBoudhanathWalkable(x: number, z: number): boolean {
     return false;
   }
 
-  // 7. Perimeter Kora Houses & Stalls lining diagonal/outer edges (radius 44..57, keeping gates/Gompa open)
+  // 7. Perimeter Kora Houses & Stalls lining diagonal/outer edges (expanded inside ±66m perimeter)
   const houses: Array<[number, number, number, number]> = [
-    [-46.0, -28.0, 5.5, 9.0],
-    [-46.0, 0.0, 5.5, 9.0],
-    [-46.0, 28.0, 5.5, 9.0],
-    [-33.0, 46.5, 8.5, 5.0],
-    [33.0, 46.5, 8.5, 5.0],
-    [46.0, -28.0, 5.5, 9.0],
-    [46.0, 28.0, 5.5, 9.0],
-    [-34.0, -45.0, 7.5, 5.0],
-    [34.0, -45.0, 7.5, 5.0],
+    [-53.0, -28.0, 5.5, 9.0],
+    [-53.0, 0.0, 5.5, 9.0],
+    [-53.0, 28.0, 5.5, 9.0],
+    [-37.0, 54.0, 8.5, 5.0],
+    [37.0, 54.0, 8.5, 5.0],
+    [53.0, -28.0, 5.5, 9.0],
+    [53.0, 28.0, 5.5, 9.0],
+    [-39.0, -53.5, 7.5, 5.0],
+    [39.0, -53.5, 7.5, 5.0],
   ];
   for (const [hx, hz, hw, hd] of houses) {
     if (Math.abs(lx - hx) <= hw + 0.4 && Math.abs(lz - hz) <= hd + 0.4) {
@@ -375,9 +376,14 @@ export function isBoudhanathWalkable(x: number, z: number): boolean {
   return true;
 }
 
+export const BOUDHA_KORA_WALL_RADIUS = 30.8;
+export const BOUDHA_KORA_SLOT_SPACING = 0.56;
+
 /**
  * Generates coordinates & orientation for the 108 Kora brass prayer wheels mounted along
- * the circular stone Kora wall niche ring surrounding the Mandala plinth.
+ * the circular stone Kora gallery ring surrounding the Mandala plinth.
+ * Wheels are clustered 3-per-bay (0.56m center-to-center) across 9 bays per quadrant at r = 30.8m,
+ * leaving a generous 3.5m–4.9m walking corridor around the Mandala plinth and Snow Lions.
  */
 export function getBoudha108PrayerWheelPlacements(): Array<{
   localX: number;
@@ -396,27 +402,31 @@ export function getBoudha108PrayerWheelPlacements(): Array<{
     worldZ: number;
     yaw: number;
   }> = [];
-  // Place 108 wheels evenly in 4 bays of 27 around the outer circular Kora balustrade/wall (r = 28.4m),
-  // cleanly skipping the 4 cardinal avenue corridors (|angle gap| around ±90°)
-  const bays = 4;
-  const perBay = 27;
-  const ringR = 28.4;
-  const arcHalf = Math.PI * 0.25 - 0.14; // keep ±0.14 rad (~4m) cardinal walkways clear!
-  for (let b = 0; b < bays; b++) {
+  const quadrants = 4;
+  const baysPerQuadrant = 9;
+  const wheelsPerBay = 3;
+  const ringR = BOUDHA_KORA_WALL_RADIUS;
+  const arcHalf = Math.PI * 0.25 - 0.14; // keep cardinal avenues widely open
+  const baySpan = (arcHalf * 2) / baysPerQuadrant;
+  const slotAngStep = BOUDHA_KORA_SLOT_SPACING / ringR;
+
+  for (let b = 0; b < quadrants; b++) {
     const centerAng = Math.PI * 0.25 + b * (Math.PI * 0.5); // NE, NW, SW, SE quadrants
-    for (let k = 0; k < perBay; k++) {
-      const t = (k + 0.5) / perBay - 0.5;
-      const a = centerAng + t * (arcHalf * 2);
-      const localX = Math.cos(a) * ringR;
-      const localZ = Math.sin(a) * ringR;
-      out.push({
-        localX,
-        localY: c.plazaY + 1.08,
-        localZ,
-        worldX: c.centerX + localX,
-        worldZ: c.centerZ + localZ,
-        yaw: -a + Math.PI * 0.5,
-      });
+    for (let bay = 0; bay < baysPerQuadrant; bay++) {
+      const bayCenter = centerAng - arcHalf + (bay + 0.5) * baySpan;
+      for (let slot = 0; slot < wheelsPerBay; slot++) {
+        const a = bayCenter + (slot - 1) * slotAngStep;
+        const localX = Math.cos(a) * ringR;
+        const localZ = Math.sin(a) * ringR;
+        out.push({
+          localX,
+          localY: c.plazaY + 1.08,
+          localZ,
+          worldX: c.centerX + localX,
+          worldZ: c.centerZ + localZ,
+          yaw: -a + Math.PI * 0.5,
+        });
+      }
     }
   }
   return out;

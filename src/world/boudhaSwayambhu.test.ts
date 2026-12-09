@@ -87,8 +87,8 @@ test('Boudhanath 3-tier climbable Mandala, 4 cardinal stairs, 108 Kora wheels, a
   assert.equal(isBoudhanathWalkable(cx - BOUDHA_COMPLEX.halfSize, cz + 14), false, 'West fence solid');
 
   // 3-step entrance ramp smoothly climbs groundY -> plazaY
-  const yRampOuter = getBoudhanathSurfaceY(cx, cz + 66.0)!;
-  const yApronMid = getBoudhanathSurfaceY(cx, cz + 61.5)!;
+  const yRampOuter = getBoudhanathSurfaceY(cx, cz + BOUDHA_COMPLEX.halfSize + 7.5)!;
+  const yApronMid = getBoudhanathSurfaceY(cx, cz + BOUDHA_COMPLEX.halfSize + 3.5)!;
   assert.ok(yRampOuter >= BOUDHA_COMPLEX.groundY && yRampOuter <= BOUDHA_COMPLEX.plazaY);
   assert.ok(Math.abs(yApronMid - BOUDHA_COMPLEX.plazaY) < 0.01);
 
@@ -288,9 +288,10 @@ test('3D builder createBoudhanathComplex has clean gatehouse geometry, positive 
   };
 
   // 1. Walk from outer approach ramps cleanly through South, East, and North gatehouses onto Kora plaza
-  simulateWalk(0, 68, 0, 42, 'South Kora Dwar entrance');
-  simulateWalk(68, 0, 42, 0, 'East Cardinal Gate entrance');
-  simulateWalk(0, -68, 0, -53, 'North Cardinal Gate entrance');
+  const gateWalkStart = BOUDHA_COMPLEX.halfSize + 10;
+  simulateWalk(0, gateWalkStart, 0, 42, 'South Kora Dwar entrance');
+  simulateWalk(gateWalkStart, 0, 42, 0, 'East Cardinal Gate entrance');
+  simulateWalk(0, -gateWalkStart, 0, -61.0, 'North Cardinal Gate entrance');
 
   // 2. Walk up ALL 4 Cardinal Mandala Stairways onto Tier 3 (y=5.65m) without BVH step blockage!
   const ySouthTop = simulateWalk(0, 29, 0, 15.0, 'South Mandala Stairway');
@@ -318,8 +319,8 @@ test('3D builder createBoudhanathComplex has clean gatehouse geometry, positive 
   const ySideTier2 = simulateWalk(0, 17.57, 6.0, 17.57, 'Step sideways from Tier 2 landing onto terrace');
   assert.ok(Math.abs(ySideTier2 - BOUDHA_COMPLEX.tier2Y) < 0.08);
 
-  // 3. Walk up Northern Gompa steps and through doorway into monastery hall
-  const yGompa = simulateWalk(0, -32, 0, -43.5, 'Northern Gompa entrance');
+  // 3. Walk across wide northern promenade, up Gompa steps, and through inward-swung Khaapa doors into monastery hall
+  const yGompa = simulateWalk(0, -32, 0, BOUDHA_COMPLEX.gompaCenterZ, 'Northern Gompa entrance');
   assert.ok(Math.abs(yGompa - BOUDHA_COMPLEX.gompaFloorY) < 0.08);
 });
 

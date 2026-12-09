@@ -65,8 +65,8 @@ export const LANDMARKS: LandmarkData[] = [
     category: 'heritage',
     zoneName: 'Boudha Kora Plaza',
     position: { x: -308, z: 302 },
-    approachOffset: { x: 0, z: 64 },
-    interactRadius: 68,
+    approachOffset: { x: 0, z: 72 },
+    interactRadius: 76,
     accentColor: '#eab308',
     summary:
       'Monumental 116m × 116m UNESCO World Heritage Mandala plaza of Kathmandu’s Great Stupa: enter beneath the Tibetan-Newari Kora Dwar guarded by Snow Lions, spin the 108 brass Mani prayer wheels lining the Kora circumference, climb the four cardinal stairways across the three-tier indented Medhi plinth with 108 niche Dhyani Buddhas up to the Chhyon saffron-washed dome and Wisdom Eyes Harmika beneath 64 sweeping Lungta cables, and step inside the Northern Tibetan Gompa altar illuminated by 108 butter lamps and a ceremonial bronze singing bowl.',

@@ -23,6 +23,30 @@ interface BoudhaGateSharedCache {
   lionTailGeo: THREE.BufferGeometry;
   lionBellGeo: THREE.BufferGeometry;
   lionTongueGeo: THREE.BufferGeometry;
+  lionHeadGeo: THREE.BufferGeometry;
+  lionLowerJawGeo: THREE.BufferGeometry;
+  lionOralDomeGeo: THREE.BufferGeometry;
+  lionUpperGumGeo: THREE.BufferGeometry;
+  lionLowerGumGeo: THREE.BufferGeometry;
+  lionNosePadGeo: THREE.BufferGeometry;
+  lionEarOuterLeftGeo: THREE.BufferGeometry;
+  lionEarOuterRightGeo: THREE.BufferGeometry;
+  lionEarInnerLeftGeo: THREE.BufferGeometry;
+  lionEarInnerRightGeo: THREE.BufferGeometry;
+  lionBrowScrollLeftGeo: THREE.BufferGeometry;
+  lionBrowScrollRightGeo: THREE.BufferGeometry;
+  lionEyelidUpperLeftGeo: THREE.BufferGeometry;
+  lionEyelidUpperRightGeo: THREE.BufferGeometry;
+  lionEyelidLowerLeftGeo: THREE.BufferGeometry;
+  lionEyelidLowerRightGeo: THREE.BufferGeometry;
+  lionEyelashUpperLeftGeo: THREE.BufferGeometry;
+  lionEyelashUpperRightGeo: THREE.BufferGeometry;
+  lionEyeSphereGeo: THREE.BufferGeometry;
+  lionUpperFangLeftGeo: THREE.BufferGeometry;
+  lionUpperFangRightGeo: THREE.BufferGeometry;
+  lionLowerFangLeftGeo: THREE.BufferGeometry;
+  lionLowerFangRightGeo: THREE.BufferGeometry;
+  lionIncisorGeo: THREE.BufferGeometry;
   deerBodyGeo: THREE.BufferGeometry;
   deerNeckGeo: THREE.BufferGeometry;
   petalGeo: THREE.BufferGeometry;
@@ -170,6 +194,701 @@ function createVariableRadiusCurveLimbGeo(
   return geo;
 }
 
+interface SnowLionFaceMaterialSet {
+  eyeIrisMat: THREE.MeshPhysicalMaterial;
+  noseLeatherMat: THREE.MeshStandardMaterial;
+  ivoryFangMat: THREE.MeshStandardMaterial;
+  oralInteriorMat: THREE.MeshStandardMaterial;
+  gumMat: THREE.MeshStandardMaterial;
+}
+
+let cachedSnowLionFaceMats: SnowLionFaceMaterialSet | null = null;
+
+function createLionEyeIrisTexture(): THREE.DataTexture {
+  const size = 128;
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const u = x / (size - 1);
+      const v = y / (size - 1);
+      const dx = (u - 0.5) * 2.0;
+      const dy = v - 0.5;
+      const r = Math.hypot(dx, dy);
+      const ang = Math.atan2(dy, dx);
+
+      let cr = 232;
+      let cg = 216;
+      let cb = 186;
+
+      // Subtle sclera shading near iris border
+      if (r > 0.165) {
+        const sclShade = Math.max(0.76, 1.0 - (r - 0.165) * 0.45);
+        cr = Math.round(234 * sclShade);
+        cg = Math.round(218 * sclShade);
+        cb = Math.round(188 * sclShade);
+      } else if (r > 0.136) {
+        // Dark umber limbal ring framing the golden amber iris
+        const t = (r - 0.136) / 0.029;
+        const mixDark = Math.sin(t * Math.PI);
+        cr = Math.round(145 * (1 - mixDark) + 34 * mixDark);
+        cg = Math.round(88 * (1 - mixDark) + 20 * mixDark);
+        cb = Math.round(24 * (1 - mixDark) + 12 * mixDark);
+      } else {
+        // Radiant amber-gold feline iris with fine radial stromal fibers
+        const radial = r / 0.136;
+        const fiber =
+          0.5 +
+          0.5 *
+            Math.sin(
+              ang * 26 +
+                Math.sin(ang * 7 + radial * 4) * 1.4 +
+                Math.cos(ang * 13) * 0.8,
+            );
+        const innerGlow = 1.0 - Math.min(1, radial * 0.65);
+        cr = Math.round(212 + fiber * 36 + innerGlow * 14);
+        cg = Math.round(134 + fiber * 42 + innerGlow * 36);
+        cb = Math.round(24 + fiber * 18 + innerGlow * 12);
+      }
+
+      // Fierce slightly vertical-oval obsidian pupil
+      const pDist = Math.hypot(dx / 0.048, dy / 0.072);
+      if (pDist < 1.0) {
+        const edge = pDist > 0.84 ? (1.0 - pDist) / 0.16 : 1.0;
+        cr = Math.round(cr * (1 - edge) + 10 * edge);
+        cg = Math.round(cg * (1 - edge) + 11 * edge);
+        cb = Math.round(cb * (1 - edge) + 15 * edge);
+      }
+
+      // Crisp specular cornea catchlight
+      const glint = Math.hypot(dx + 0.032, dy - 0.036);
+      if (glint < 0.022) {
+        const gMix = 1.0 - glint / 0.022;
+        cr = Math.round(cr * (1 - gMix) + 255 * gMix);
+        cg = Math.round(cg * (1 - gMix) + 250 * gMix);
+        cb = Math.round(cb * (1 - gMix) + 236 * gMix);
+      }
+
+      const idx = (y * size + x) * 4;
+      data[idx] = Math.max(0, Math.min(255, cr));
+      data[idx + 1] = Math.max(0, Math.min(255, cg));
+      data[idx + 2] = Math.max(0, Math.min(255, cb));
+      data[idx + 3] = 255;
+    }
+  }
+  const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function getSnowLionFaceMaterials(): SnowLionFaceMaterialSet {
+  if (cachedSnowLionFaceMats) return cachedSnowLionFaceMats;
+  const irisTex = createLionEyeIrisTexture();
+  cachedSnowLionFaceMats = {
+    eyeIrisMat: new THREE.MeshPhysicalMaterial({
+      map: irisTex,
+      color: 0xffffff,
+      roughness: 0.10,
+      metalness: 0.02,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.08,
+    }),
+    noseLeatherMat: new THREE.MeshStandardMaterial({
+      color: 0x261815,
+      roughness: 0.42,
+      metalness: 0.06,
+    }),
+    ivoryFangMat: new THREE.MeshStandardMaterial({
+      color: 0xf7f1e3,
+      roughness: 0.22,
+      metalness: 0.04,
+    }),
+    oralInteriorMat: new THREE.MeshStandardMaterial({
+      color: 0x260d0e,
+      roughness: 0.78,
+      metalness: 0.02,
+    }),
+    gumMat: new THREE.MeshStandardMaterial({
+      color: 0x732320,
+      roughness: 0.56,
+      metalness: 0.02,
+    }),
+  };
+  return cachedSnowLionFaceMats;
+}
+
+function smoothLionBell(val: number, mu: number, halfWidth: number): number {
+  const d = Math.abs(val - mu) / halfWidth;
+  if (d >= 1) return 0;
+  return 0.5 + 0.5 * Math.cos(Math.PI * d);
+}
+
+function createEllipticCurveLimbGeo(
+  points: THREE.Vector3[],
+  radiiX: number[],
+  radiiY: number[],
+  tubularSegments: number,
+  radialSegments: number,
+  upHint: THREE.Vector3 = new THREE.Vector3(0, 1, 0),
+): THREE.BufferGeometry {
+  const curve = new THREE.CatmullRomCurve3(points);
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+
+  const sampleArr = (arr: number[], t: number) => {
+    const scaled = t * (arr.length - 1);
+    const i0 = Math.floor(scaled);
+    const i1 = Math.min(arr.length - 1, i0 + 1);
+    const f = scaled - i0;
+    return arr[i0] * (1 - f) + arr[i1] * f;
+  };
+
+  const T = new THREE.Vector3();
+  const B = new THREE.Vector3();
+  const N = new THREE.Vector3();
+  const fallbackUp = new THREE.Vector3(1, 0, 0);
+
+  for (let i = 0; i <= tubularSegments; i++) {
+    const t = i / tubularSegments;
+    const c = curve.getPointAt(t);
+    curve.getTangentAt(t, T).normalize();
+    B.crossVectors(T, upHint);
+    if (B.lengthSq() < 1e-6) {
+      B.crossVectors(T, fallbackUp);
+    }
+    B.normalize();
+    N.crossVectors(B, T).normalize();
+
+    const rx = sampleArr(radiiX, t);
+    const ry = sampleArr(radiiY, t);
+
+    for (let j = 0; j <= radialSegments; j++) {
+      const angle = (j / radialSegments) * Math.PI * 2;
+      const cosA = Math.cos(angle);
+      const sinA = Math.sin(angle);
+      const vx = c.x + rx * cosA * B.x + ry * sinA * N.x;
+      const vy = c.y + rx * cosA * B.y + ry * sinA * N.y;
+      const vz = c.z + rx * cosA * B.z + ry * sinA * N.z;
+      positions.push(vx, vy, vz);
+      uvs.push(j / radialSegments, t);
+    }
+  }
+
+  const rowStride = radialSegments + 1;
+  for (let i = 0; i < tubularSegments; i++) {
+    for (let j = 0; j < radialSegments; j++) {
+      const a = i * rowStride + j;
+      const b = (i + 1) * rowStride + j;
+      const d = i * rowStride + (j + 1);
+      const e = (i + 1) * rowStride + (j + 1);
+      indices.push(a, b, d);
+      indices.push(b, e, d);
+    }
+  }
+
+  const startCenterIdx = positions.length / 3;
+  const p0 = curve.getPointAt(0);
+  positions.push(p0.x, p0.y, p0.z);
+  uvs.push(0.5, 0);
+  for (let j = 0; j < radialSegments; j++) {
+    indices.push(startCenterIdx, j, j + 1);
+  }
+
+  const endCenterIdx = positions.length / 3;
+  const p1 = curve.getPointAt(1);
+  positions.push(p1.x, p1.y, p1.z);
+  uvs.push(0.5, 1);
+  const lastRow = tubularSegments * rowStride;
+  for (let j = 0; j < radialSegments; j++) {
+    indices.push(endCenterIdx, lastRow + j + 1, lastRow + j);
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function buildDeformedSphereGeo(
+  uSegs: number,
+  vSegs: number,
+  evalPoint: (theta: number, phi: number, out: THREE.Vector3) => void,
+): THREE.BufferGeometry {
+  const rowStride = uSegs + 1;
+  const vertCount = (vSegs + 1) * rowStride;
+  const positions = new Float32Array(vertCount * 3);
+  const uvs = new Float32Array(vertCount * 2);
+  const indices: number[] = [];
+  const p = new THREE.Vector3();
+
+  for (let j = 0; j <= vSegs; j++) {
+    const v = j / vSegs;
+    const phi = v * Math.PI;
+    for (let i = 0; i <= uSegs; i++) {
+      const u = i / uSegs;
+      const theta = -Math.PI + u * Math.PI * 2;
+      evalPoint(theta, phi, p);
+      const idx = j * rowStride + i;
+      positions[idx * 3] = p.x;
+      positions[idx * 3 + 1] = p.y;
+      positions[idx * 3 + 2] = p.z;
+      uvs[idx * 2] = u;
+      uvs[idx * 2 + 1] = 1 - v;
+    }
+  }
+
+  for (let j = 0; j < vSegs; j++) {
+    for (let i = 0; i < uSegs; i++) {
+      const a = j * rowStride + i;
+      const b = (j + 1) * rowStride + i;
+      const d = j * rowStride + (i + 1);
+      const e = (j + 1) * rowStride + (i + 1);
+      if (j > 0) {
+        indices.push(a, b, d);
+      }
+      if (j < vSegs - 1) {
+        indices.push(b, e, d);
+      }
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+
+  // Weld theta = -PI / +PI seam normals and poles for zero shading creases
+  const norm = geo.attributes.normal as THREE.BufferAttribute;
+  for (let j = 0; j <= vSegs; j++) {
+    const i0 = j * rowStride;
+    const i1 = j * rowStride + uSegs;
+    const nx = norm.getX(i0) + norm.getX(i1);
+    const ny = norm.getY(i0) + norm.getY(i1);
+    const nz = norm.getZ(i0) + norm.getZ(i1);
+    const len = Math.hypot(nx, ny, nz) || 1;
+    norm.setXYZ(i0, nx / len, ny / len, nz / len);
+    norm.setXYZ(i1, nx / len, ny / len, nz / len);
+  }
+  for (const poleRow of [0, vSegs]) {
+    let sx = 0;
+    let sy = 0;
+    let sz = 0;
+    for (let i = 0; i <= uSegs; i++) {
+      const idx = poleRow * rowStride + i;
+      sx += norm.getX(idx);
+      sy += norm.getY(idx);
+      sz += norm.getZ(idx);
+    }
+    const len = Math.hypot(sx, sy, sz) || 1;
+    for (let i = 0; i <= uSegs; i++) {
+      const idx = poleRow * rowStride + i;
+      norm.setXYZ(idx, sx / len, sy / len, sz / len);
+    }
+  }
+  norm.needsUpdate = true;
+  return geo;
+}
+
+function evalLionHeadPoint(theta: number, phi: number, out: THREE.Vector3): THREE.Vector3 {
+  const sinPhi = Math.sin(phi);
+  const ny = Math.cos(phi);
+  const nx = sinPhi * Math.sin(theta);
+  const nz = sinPhi * Math.cos(theta);
+
+  // Base leonine cranial proportions
+  let x = nx * 0.212;
+  let y = ny * 0.194;
+  let z = nz * 0.214;
+
+  // Pole safety & front-hemisphere mask
+  const poleWeight = THREE.MathUtils.smoothstep(sinPhi, 0.04, 0.28);
+  const frontMask = THREE.MathUtils.smoothstep(nz, -0.35, 0.28) * poleWeight;
+  const absT = Math.abs(theta);
+  const signT = theta >= 0 ? 1 : -1;
+
+  // Subtle parietal temple fullness & broad noble forehead
+  x *= 1 + 0.055 * smoothLionBell(ny, 0.26, 0.48) * poleWeight;
+  z -= 0.012 * smoothLionBell(absT, 0, 0.45) * smoothLionBell(ny, 0.50, 0.28) * frontMask;
+
+  // Gentle occiput / nape taper at back of skull for neck & mane collar seating
+  if (nz < -0.20) {
+    const backTaper = THREE.MathUtils.smoothstep(nz, -0.20, -0.95) * smoothLionBell(ny, -0.35, 0.50);
+    z += backTaper * 0.018;
+  }
+
+  if (frontMask > 0.001) {
+    // 1. Sweeping organic supraorbital brow ridges (replaces rectangular brow boxes)
+    const browProgress = THREE.MathUtils.clamp((absT - 0.10) / 0.58, 0, 1);
+    const browCenterNy = 0.24 + 0.105 * Math.sin(browProgress * Math.PI * 0.85);
+    const browRidge =
+      smoothLionBell(ny, browCenterNy, 0.112) *
+      smoothLionBell(absT, 0.42, 0.34) *
+      frontMask;
+    z += browRidge * 0.036;
+    y += browRidge * 0.014;
+
+    // Fierce glabella frown furrow + subtle vertical corrugator ridges between brows
+    const glabellaFurrow =
+      smoothLionBell(absT, 0, 0.11) * smoothLionBell(ny, 0.27, 0.13) * frontMask;
+    const innerBrowKnot =
+      smoothLionBell(absT, 0.15, 0.09) * smoothLionBell(ny, 0.25, 0.11) * frontMask;
+    z += innerBrowKnot * 0.012 - glabellaFurrow * 0.014;
+
+    // 2. Deep-set almond orbital sockets + sculpted infraorbital rim
+    const thetaEye = 0.43;
+    const halfTEye = 0.21;
+    const nyEye = 0.145;
+    const halfNyEye = 0.132;
+    const dT = (absT - thetaEye) / halfTEye;
+    const eyeTilt = THREE.MathUtils.clamp(dT, -1, 1) * 0.030;
+    const dNy = (ny - (nyEye + eyeTilt)) / halfNyEye;
+    const rEye = Math.hypot(dT, dNy);
+    if (rEye < 1.0) {
+      const socket = (0.5 + 0.5 * Math.cos(Math.PI * rEye)) * frontMask;
+      z -= socket * 0.044;
+      y -= socket * 0.004;
+    }
+    const infraRim =
+      smoothLionBell(absT, 0.45, 0.22) * smoothLionBell(ny, -0.02, 0.08) * frontMask;
+    z += infraRim * 0.014;
+
+    // 3. Sweeping diagonal zygomatic cheekbone arches & sculpted sub-zygomatic hollow (replaces circular spheres)
+    const zygProgress = THREE.MathUtils.clamp((absT - 0.50) / 0.78, 0, 1);
+    const cheekCenterNy = -0.045 + 0.045 * zygProgress;
+    const zygoma =
+      smoothLionBell(absT, 0.88, 0.48) * smoothLionBell(ny, cheekCenterNy, 0.17) * frontMask;
+    x += signT * zygoma * 0.024;
+    z += zygoma * 0.020;
+
+    const buccalHollow =
+      smoothLionBell(absT, 0.84, 0.34) * smoothLionBell(ny, -0.32, 0.18) * frontMask;
+    x -= signT * buccalHollow * 0.012;
+    z -= buccalHollow * 0.012;
+
+    // 4. Seamless tapered feline nasal bridge & flared nostril wings (replaces rectangular box)
+    if (ny > -0.19 && ny < 0.31 && absT < 0.42) {
+      const tNose = THREE.MathUtils.clamp((0.26 - ny) / 0.38, 0, 1);
+      const bridgeHW = 0.175 + 0.115 * tNose;
+      const bridgeCross = Math.pow(smoothLionBell(absT, 0, bridgeHW), 0.9);
+      const bridgeAlong = smoothLionBell(ny, 0.04, 0.26);
+      const tipDome = tNose * smoothLionBell(ny, -0.08, 0.15);
+      const snarlRipples =
+        Math.sin((ny - 0.02) * 82) *
+        0.0022 *
+        bridgeCross *
+        smoothLionBell(ny, 0.07, 0.12);
+      z += (bridgeCross * (0.044 * bridgeAlong + 0.046 * tipDome) + snarlRipples) * frontMask;
+
+      const alarWing =
+        smoothLionBell(absT, 0.19, 0.10) * smoothLionBell(ny, -0.12, 0.09) * frontMask;
+      z += alarWing * 0.018;
+      x += signT * alarWing * 0.010;
+    }
+
+    // 5. Continuous sculpted upper muzzle, whisker cushion, philtrum cleft & roaring upper lip arch
+    const muzzleBody =
+      smoothLionBell(absT, 0, 0.62) * smoothLionBell(ny, -0.28, 0.24) * frontMask;
+    const muzzleWidth =
+      smoothLionBell(absT, 0.34, 0.25) * smoothLionBell(ny, -0.26, 0.18) * frontMask;
+    const whiskerGrooves =
+      Math.cos((ny + 0.26) * 105) *
+      0.0022 *
+      smoothLionBell(absT, 0.24, 0.17) *
+      smoothLionBell(ny, -0.26, 0.11) *
+      frontMask;
+    const philtrumCleft =
+      smoothLionBell(absT, 0, 0.12) * smoothLionBell(ny, -0.23, 0.12) * frontMask;
+
+    z += muzzleBody * 0.068 + whiskerGrooves - philtrumCleft * 0.020;
+    x += signT * muzzleWidth * 0.022;
+
+    // Upper lip arch tucking cleanly open for the roaring mouth & fangs
+    if (ny < -0.32) {
+      const lipArch =
+        smoothLionBell(absT, 0, 0.44) * smoothLionBell(ny, -0.52, 0.20) * frontMask;
+      y += lipArch * 0.026;
+      z -= lipArch * 0.024;
+    }
+  }
+
+  return out.set(x, y, z);
+}
+
+function buildSculptedLionFaceGeometryPack() {
+  const lionHeadGeo = buildDeformedSphereGeo(76, 56, evalLionHeadPoint);
+
+  // Sculpted U-shaped feline lower mandible (chin symphysis + curved rami)
+  const lionLowerJawGeo = createEllipticCurveLimbGeo(
+    [
+      new THREE.Vector3(-0.104, -0.088, 0.048),
+      new THREE.Vector3(-0.080, -0.128, 0.145),
+      new THREE.Vector3(-0.044, -0.141, 0.214),
+      new THREE.Vector3(0.0, -0.144, 0.230),
+      new THREE.Vector3(0.044, -0.141, 0.214),
+      new THREE.Vector3(0.080, -0.128, 0.145),
+      new THREE.Vector3(0.104, -0.088, 0.048),
+    ],
+    [0.028, 0.032, 0.038, 0.042, 0.038, 0.032, 0.028],
+    [0.024, 0.026, 0.026, 0.025, 0.026, 0.026, 0.024],
+    34,
+    14,
+  );
+
+  // Dark oral throat dome + sculpted upper & lower gum arches
+  const lionOralDomeGeo = new THREE.SphereGeometry(0.068, 16, 12);
+  lionOralDomeGeo.scale(1.06, 0.62, 0.96);
+
+  const lionUpperGumGeo = createEllipticCurveLimbGeo(
+    [
+      new THREE.Vector3(-0.066, -0.078, 0.165),
+      new THREE.Vector3(-0.050, -0.070, 0.232),
+      new THREE.Vector3(0.0, -0.067, 0.244),
+      new THREE.Vector3(0.050, -0.070, 0.232),
+      new THREE.Vector3(0.066, -0.078, 0.165),
+    ],
+    [0.011, 0.012, 0.011, 0.012, 0.011],
+    [0.010, 0.011, 0.010, 0.011, 0.010],
+    22,
+    8,
+  );
+
+  const lionLowerGumGeo = createEllipticCurveLimbGeo(
+    [
+      new THREE.Vector3(-0.056, -0.116, 0.165),
+      new THREE.Vector3(-0.044, -0.124, 0.222),
+      new THREE.Vector3(0.0, -0.126, 0.233),
+      new THREE.Vector3(0.044, -0.124, 0.222),
+      new THREE.Vector3(0.056, -0.116, 0.165),
+    ],
+    [0.010, 0.011, 0.010, 0.011, 0.010],
+    [0.009, 0.010, 0.009, 0.010, 0.009],
+    22,
+    8,
+  );
+
+  // Broad, slightly grooved feline tongue resting inside the lower mandible
+  const lionTongueGeo = createEllipticCurveLimbGeo(
+    [
+      new THREE.Vector3(0, 0.002, -0.025),
+      new THREE.Vector3(0, 0.008, 0.018),
+      new THREE.Vector3(0, -0.002, 0.048),
+      new THREE.Vector3(0, -0.018, 0.066),
+    ],
+    [0.026, 0.031, 0.026, 0.013],
+    [0.011, 0.011, 0.009, 0.005],
+    14,
+    12,
+  );
+
+  // Sculpted triangular-pentagonal feline rhinarium nose pad
+  const lionNosePadGeo = buildDeformedSphereGeo(26, 18, (theta, phi, out) => {
+    const sinPhi = Math.sin(phi);
+    const ny = Math.cos(phi);
+    const nx = sinPhi * Math.sin(theta);
+    const nz = sinPhi * Math.cos(theta);
+
+    const upperWidth = 0.022 + 0.020 * THREE.MathUtils.smoothstep(ny, -0.85, 0.45);
+    const x = nx * upperWidth;
+    const y = ny * 0.023 + 0.002 * Math.cos(nx * Math.PI * 0.8);
+    let z = nz > 0 ? Math.pow(nz, 0.76) * 0.021 : nz * 0.018;
+
+    if (nz > 0) {
+      const philtrum = smoothLionBell(nx, 0, 0.24) * smoothLionBell(ny, -0.42, 0.58);
+      const nostrilRecess =
+        smoothLionBell(Math.abs(nx), 0.56, 0.26) * smoothLionBell(ny, -0.08, 0.34);
+      z -= (philtrum * 0.0035 + nostrilRecess * 0.0055) * nz;
+    }
+    out.set(x, y, z);
+  });
+
+  // Cupped rounded-triangular lion ears (outer marble pinna + recessed turquoise concha)
+  const makeCuppedEar = (sx: number, isInner: boolean) =>
+    buildDeformedSphereGeo(22, 16, (theta, phi, out) => {
+      const sinPhi = Math.sin(phi);
+      const ny = Math.cos(phi);
+      const nx = sinPhi * Math.sin(theta);
+      const nz = sinPhi * Math.cos(theta);
+
+      const tUp = THREE.MathUtils.clamp((ny + 1) * 0.5, 0, 1);
+      const baseScale = isInner ? 0.58 : 1.0;
+      const widthEnv =
+        0.052 *
+        baseScale *
+        (0.72 + 0.36 * Math.sin(tUp * Math.PI * 0.82)) *
+        (1 - 0.32 * Math.pow(tUp, 2.2));
+      const x = nx * widthEnv + sx * (isInner ? 0.002 : 0);
+      const y = (ny + 0.60) * 0.048 * (isInner ? 0.66 : 1.0);
+
+      const tDepth = (isInner ? 0.009 : 0.017) * (0.45 + 0.55 * (1 - tUp * 0.55));
+      const cupZ = -0.016 * (1 - nx * nx * 0.90) * Math.sin(tUp * Math.PI * 0.88);
+      let z = nz * tDepth + cupZ;
+      if (!isInner && nz > 0) {
+        const hollow = smoothLionBell(nx, 0, 0.72) * smoothLionBell(tUp, 0.46, 0.40);
+        z -= hollow * 0.008 * nz;
+      }
+      if (isInner) {
+        z += 0.009;
+      }
+      out.set(x, y, z);
+    });
+
+  const lionEarOuterLeftGeo = makeCuppedEar(-1, false);
+  const lionEarOuterRightGeo = makeCuppedEar(1, false);
+  const lionEarInnerLeftGeo = makeCuppedEar(-1, true);
+  const lionEarInnerRightGeo = makeCuppedEar(1, true);
+
+  // Swept turquoise brow flame scrolls seated flush along the sculpted supraorbital ridge
+  const sampleHeadOffset = (theta: number, nyVal: number, normalOffset: number) => {
+    const phi = Math.acos(THREE.MathUtils.clamp(nyVal, -0.99, 0.99));
+    const pt = evalLionHeadPoint(theta, phi, new THREE.Vector3());
+    const dir = pt.clone().normalize();
+    return pt.addScaledVector(dir, normalOffset);
+  };
+
+  const makeBrowScroll = (sx: number) => {
+    const pts = [
+      sampleHeadOffset(sx * 0.14, 0.245, 0.005),
+      sampleHeadOffset(sx * 0.30, 0.320, 0.008),
+      sampleHeadOffset(sx * 0.48, 0.348, 0.009),
+      sampleHeadOffset(sx * 0.66, 0.312, 0.008),
+      sampleHeadOffset(sx * 0.78, 0.245, 0.007),
+      sampleHeadOffset(sx * 0.70, 0.285, 0.010),
+    ];
+    return createVariableRadiusCurveLimbGeo(
+      pts,
+      [0.009, 0.013, 0.014, 0.012, 0.009, 0.005],
+      22,
+      10,
+    );
+  };
+  const lionBrowScrollLeftGeo = makeBrowScroll(-1);
+  const lionBrowScrollRightGeo = makeBrowScroll(1);
+
+  // Sculpted upper & lower eyelid folds hugging each eyeball inside the orbital socket
+  const makeEyelidUpper = (sx: number) =>
+    createEllipticCurveLimbGeo(
+      [
+        new THREE.Vector3(sx * 0.056, 0.022, 0.180),
+        new THREE.Vector3(sx * 0.072, 0.044, 0.193),
+        new THREE.Vector3(sx * 0.092, 0.048, 0.192),
+        new THREE.Vector3(sx * 0.114, 0.032, 0.175),
+      ],
+      [0.0045, 0.0075, 0.0075, 0.0045],
+      [0.0040, 0.0060, 0.0060, 0.0040],
+      16,
+      8,
+    );
+  const makeEyelidLower = (sx: number) =>
+    createEllipticCurveLimbGeo(
+      [
+        new THREE.Vector3(sx * 0.056, 0.020, 0.180),
+        new THREE.Vector3(sx * 0.074, 0.006, 0.192),
+        new THREE.Vector3(sx * 0.094, 0.008, 0.190),
+        new THREE.Vector3(sx * 0.114, 0.028, 0.175),
+      ],
+      [0.0040, 0.0065, 0.0065, 0.0040],
+      [0.0035, 0.0050, 0.0050, 0.0035],
+      16,
+      8,
+    );
+
+  const lionEyelidUpperLeftGeo = makeEyelidUpper(-1);
+  const lionEyelidUpperRightGeo = makeEyelidUpper(1);
+  const lionEyelidLowerLeftGeo = makeEyelidLower(-1);
+  const lionEyelidLowerRightGeo = makeEyelidLower(1);
+
+  const makeEyelashUpper = (sx: number) =>
+    createEllipticCurveLimbGeo(
+      [
+        new THREE.Vector3(sx * 0.057, 0.021, 0.182),
+        new THREE.Vector3(sx * 0.072, 0.039, 0.195),
+        new THREE.Vector3(sx * 0.092, 0.043, 0.194),
+        new THREE.Vector3(sx * 0.113, 0.030, 0.177),
+      ],
+      [0.0022, 0.0036, 0.0036, 0.0022],
+      [0.0020, 0.0030, 0.0030, 0.0020],
+      16,
+      8,
+    );
+  const lionEyelashUpperLeftGeo = makeEyelashUpper(-1);
+  const lionEyelashUpperRightGeo = makeEyelashUpper(1);
+
+  const lionEyeSphereGeo = new THREE.SphereGeometry(0.029, 20, 16);
+  lionEyeSphereGeo.rotateY(-Math.PI * 0.5);
+  lionEyeSphereGeo.scale(1.04, 0.96, 0.92);
+
+  // Curved anatomical upper & lower ivory canine fangs + front incisor tooth (explicit Z upHint keeps outward normals positive)
+  const fangUpHint = new THREE.Vector3(0, 0, 1);
+  const makeUpperFang = (sx: number) =>
+    createEllipticCurveLimbGeo(
+      [
+        new THREE.Vector3(sx * 0.052, -0.064, 0.230),
+        new THREE.Vector3(sx * 0.052, -0.084, 0.234),
+        new THREE.Vector3(sx * 0.049, -0.106, 0.232),
+      ],
+      [0.0110, 0.0072, 0.0018],
+      [0.0110, 0.0072, 0.0018],
+      12,
+      8,
+      fangUpHint,
+    );
+  const makeLowerFang = (sx: number) =>
+    createEllipticCurveLimbGeo(
+      [
+        new THREE.Vector3(sx * 0.044, -0.126, 0.220),
+        new THREE.Vector3(sx * 0.043, -0.108, 0.224),
+        new THREE.Vector3(sx * 0.041, -0.092, 0.222),
+      ],
+      [0.0092, 0.0058, 0.0016],
+      [0.0092, 0.0058, 0.0016],
+      12,
+      8,
+      fangUpHint,
+    );
+
+  const lionUpperFangLeftGeo = makeUpperFang(-1);
+  const lionUpperFangRightGeo = makeUpperFang(1);
+  const lionLowerFangLeftGeo = makeLowerFang(-1);
+  const lionLowerFangRightGeo = makeLowerFang(1);
+
+  const lionIncisorGeo = new THREE.ConeGeometry(0.0055, 0.016, 6);
+  lionIncisorGeo.scale(1.15, 1.0, 0.72);
+
+  return {
+    lionHeadGeo,
+    lionLowerJawGeo,
+    lionOralDomeGeo,
+    lionUpperGumGeo,
+    lionLowerGumGeo,
+    lionTongueGeo,
+    lionNosePadGeo,
+    lionEarOuterLeftGeo,
+    lionEarOuterRightGeo,
+    lionEarInnerLeftGeo,
+    lionEarInnerRightGeo,
+    lionBrowScrollLeftGeo,
+    lionBrowScrollRightGeo,
+    lionEyelidUpperLeftGeo,
+    lionEyelidUpperRightGeo,
+    lionEyelidLowerLeftGeo,
+    lionEyelidLowerRightGeo,
+    lionEyelashUpperLeftGeo,
+    lionEyelashUpperRightGeo,
+    lionEyeSphereGeo,
+    lionUpperFangLeftGeo,
+    lionUpperFangRightGeo,
+    lionLowerFangLeftGeo,
+    lionLowerFangRightGeo,
+    lionIncisorGeo,
+  };
+}
+
 export function getBoudhaGateSharedCache(): BoudhaGateSharedCache {
   if (cachedBoudhaGateGeos) return cachedBoudhaGateGeos;
 
@@ -232,17 +951,34 @@ export function getBoudhaGateSharedCache(): BoudhaGateSharedCache {
     14,
   );
 
-  const lionTongueGeo = new THREE.TubeGeometry(
-    new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, 0.0, -0.02),
-      new THREE.Vector3(0, 0.008, 0.025),
-      new THREE.Vector3(0, -0.012, 0.058),
-    ]),
-    10,
-    0.022,
-    8,
-    false,
-  );
+  const lionFacialPack = buildSculptedLionFaceGeometryPack();
+  const {
+    lionHeadGeo,
+    lionLowerJawGeo,
+    lionOralDomeGeo,
+    lionUpperGumGeo,
+    lionLowerGumGeo,
+    lionTongueGeo,
+    lionNosePadGeo,
+    lionEarOuterLeftGeo,
+    lionEarOuterRightGeo,
+    lionEarInnerLeftGeo,
+    lionEarInnerRightGeo,
+    lionBrowScrollLeftGeo,
+    lionBrowScrollRightGeo,
+    lionEyelidUpperLeftGeo,
+    lionEyelidUpperRightGeo,
+    lionEyelidLowerLeftGeo,
+    lionEyelidLowerRightGeo,
+    lionEyelashUpperLeftGeo,
+    lionEyelashUpperRightGeo,
+    lionEyeSphereGeo,
+    lionUpperFangLeftGeo,
+    lionUpperFangRightGeo,
+    lionLowerFangLeftGeo,
+    lionLowerFangRightGeo,
+    lionIncisorGeo,
+  } = lionFacialPack;
 
   // Smooth sculpted reclining Dharma Deer body (closed organic curves, zero cylinder caps!)
   const deerBodyPts = [
@@ -1465,6 +2201,30 @@ export function getBoudhaGateSharedCache(): BoudhaGateSharedCache {
     lionTailGeo,
     lionBellGeo,
     lionTongueGeo,
+    lionHeadGeo,
+    lionLowerJawGeo,
+    lionOralDomeGeo,
+    lionUpperGumGeo,
+    lionLowerGumGeo,
+    lionNosePadGeo,
+    lionEarOuterLeftGeo,
+    lionEarOuterRightGeo,
+    lionEarInnerLeftGeo,
+    lionEarInnerRightGeo,
+    lionBrowScrollLeftGeo,
+    lionBrowScrollRightGeo,
+    lionEyelidUpperLeftGeo,
+    lionEyelidUpperRightGeo,
+    lionEyelidLowerLeftGeo,
+    lionEyelidLowerRightGeo,
+    lionEyelashUpperLeftGeo,
+    lionEyelashUpperRightGeo,
+    lionEyeSphereGeo,
+    lionUpperFangLeftGeo,
+    lionUpperFangRightGeo,
+    lionLowerFangLeftGeo,
+    lionLowerFangRightGeo,
+    lionIncisorGeo,
     deerBodyGeo,
     deerNeckGeo,
     petalGeo,
@@ -1930,124 +2690,164 @@ export function buildSculptedTibetanSnowLion(
   bellClapper.position.set(0, baseY + 0.620, 0.246);
   root.add(collar, bellMount, bell, bellClapper);
 
-  // 3. Fierce Sculpted Leonine Head (brow ridge, nasal bridge, whisker muzzle, open roaring fangs)
+  // 3. Anatomically Sculpted Leonine Head (continuous cranium, brow arches, orbital sockets, tapered muzzle, roaring jaws)
   const headY = baseY + 0.92;
   const headZ = 0.14;
+  const lionMats = getSnowLionFaceMaterials();
+  const turqDetailMat = mats.turquoiseVeinedMat ?? turqMat;
+  const coralDetailMat = mats.coralNaturalMat ?? coralMat;
 
-  const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.215, 16, 14), bodyMat);
-  cranium.scale.set(1.08, 0.92, 1.04);
-  cranium.position.set(0, headY, headZ);
-  cranium.castShadow = true;
+  const headGroup = new THREE.Group();
+  headGroup.position.set(0, headY, headZ);
 
-  // Sculpted feline nasal bridge & furrowed brow plate
-  const noseBridge = new THREE.Mesh(new THREE.BoxGeometry(0.092, 0.115, 0.135), bodyMat);
-  noseBridge.position.set(0, headY + 0.015, headZ + 0.155);
-  noseBridge.rotation.x = 0.34;
+  const skullMesh = new THREE.Mesh(g.lionHeadGeo, bodyMat);
+  skullMesh.castShadow = true;
+  skullMesh.receiveShadow = true;
 
-  // Recessed roaring mouth cavity + articulated lower jaw + curled coral tongue
-  const mouthCavity = new THREE.Mesh(new THREE.SphereGeometry(0.092, 12, 8), bronzeMat);
-  mouthCavity.scale.set(1.16, 0.58, 0.75);
-  mouthCavity.position.set(0, headY - 0.088, headZ + 0.165);
+  // Sculpted dark triangular-pentagonal feline rhinarium + recessed nostrils
+  const nosePad = new THREE.Mesh(g.lionNosePadGeo, lionMats.noseLeatherMat);
+  nosePad.position.set(0, -0.016, 0.276);
+  nosePad.rotation.x = -0.14;
+  nosePad.castShadow = true;
 
-  const lowerJaw = new THREE.Mesh(new THREE.SphereGeometry(0.096, 12, 8), bodyMat);
-  lowerJaw.scale.set(1.04, 0.46, 1.18);
-  lowerJaw.position.set(0, headY - 0.142, headZ + 0.152);
+  // Recessed dark oral cavity, gums, articulated U-shaped lower mandible & grooved coral tongue
+  const oralDome = new THREE.Mesh(g.lionOralDomeGeo, lionMats.oralInteriorMat);
+  oralDome.position.set(0, -0.088, 0.168);
 
-  const chinBeard = new THREE.Mesh(g.flameGeo, turqMat);
-  chinBeard.scale.set(0.75, 0.65, 0.75);
-  chinBeard.rotation.x = Math.PI - 0.38;
-  chinBeard.position.set(0, headY - 0.155, headZ + 0.215);
+  const upperGum = new THREE.Mesh(g.lionUpperGumGeo, lionMats.gumMat);
+  const lowerGum = new THREE.Mesh(g.lionLowerGumGeo, lionMats.gumMat);
 
-  const tongue = new THREE.Mesh(g.lionTongueGeo, coralMat);
-  tongue.position.set(0, headY - 0.105, headZ + 0.185);
+  const lowerJaw = new THREE.Mesh(g.lionLowerJawGeo, bodyMat);
+  lowerJaw.castShadow = true;
+  lowerJaw.receiveShadow = true;
 
-  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.040, 10, 8), bronzeMat);
-  nose.scale.set(1.32, 0.78, 0.72);
-  nose.position.set(0, headY - 0.012, headZ + 0.252);
+  const chinBeard = new THREE.Mesh(g.flameGeo, turqDetailMat);
+  chinBeard.scale.set(0.72, 0.62, 0.72);
+  chinBeard.rotation.x = Math.PI - 0.34;
+  chinBeard.position.set(0, -0.160, 0.212);
 
-  const urna = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 8), turqMat);
-  urna.position.set(0, headY + 0.088, headZ + 0.202);
+  const tongue = new THREE.Mesh(g.lionTongueGeo, coralDetailMat);
+  tongue.position.set(0, -0.114, 0.186);
 
-  // Compact three-part gilded temple crown diadem (not a vertical spike)
-  const crownBand = new THREE.Mesh(new THREE.TorusGeometry(0.118, 0.016, 6, 16, Math.PI * 1.1), goldMat);
-  crownBand.rotation.x = -0.35;
-  crownBand.position.set(0, headY + 0.145, headZ + 0.08);
-  const crownJewel = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 8), coralMat);
-  crownJewel.position.set(0, headY + 0.165, headZ + 0.165);
+  // Recessed gilded bezel + veined turquoise urna (third-eye jewel) nestled flush in glabella
+  const urnaBezel = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.005, 8, 18), goldMat);
+  urnaBezel.position.set(0, 0.068, 0.192);
+  urnaBezel.rotation.x = -0.20;
+  const urna = new THREE.Mesh(new THREE.SphereGeometry(0.018, 12, 10), turqDetailMat);
+  urna.scale.set(1.0, 1.0, 0.60);
+  urna.position.set(0, 0.068, 0.194);
+  urna.rotation.x = -0.20;
+
+  // Compact three-part gilded temple crown diadem seated flush on upper forehead & crown
+  const crownBand = new THREE.Mesh(new THREE.TorusGeometry(0.156, 0.012, 8, 24, Math.PI * 0.96), goldMat);
+  crownBand.rotation.x = 0.56;
+  crownBand.position.set(0, 0.052, 0.044);
+  const crownJewelBezel = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.0055, 8, 16), goldMat);
+  crownJewelBezel.position.set(0, 0.136, 0.148);
+  crownJewelBezel.rotation.x = -0.58;
+  const crownJewel = new THREE.Mesh(new THREE.SphereGeometry(0.022, 12, 10), coralDetailMat);
+  crownJewel.scale.set(1.0, 1.0, 0.64);
+  crownJewel.position.set(0, 0.138, 0.151);
+  crownJewel.rotation.x = -0.58;
   const crownCrest = new THREE.Mesh(g.flameGeo, brightGold);
-  crownCrest.scale.set(0.95, 0.92, 0.90);
-  crownCrest.position.set(0, headY + 0.185, headZ + 0.055);
-  crownCrest.rotation.x = 0.22;
+  crownCrest.scale.set(0.92, 0.88, 0.88);
+  crownCrest.position.set(0, 0.184, 0.052);
+  crownCrest.rotation.x = 0.20;
 
-  root.add(
-    cranium,
-    noseBridge,
-    mouthCavity,
+  headGroup.add(
+    skullMesh,
+    nosePad,
+    oralDome,
+    upperGum,
+    lowerGum,
     lowerJaw,
     chinBeard,
     tongue,
-    nose,
+    urnaBezel,
     urna,
     crownBand,
+    crownJewelBezel,
     crownJewel,
     crownCrest,
   );
 
+  // Upper & lower front incisor teeth between the canine fangs
+  for (const ix of [-0.026, -0.009, 0.009, 0.026]) {
+    const upperIncisor = new THREE.Mesh(g.lionIncisorGeo, lionMats.ivoryFangMat);
+    upperIncisor.rotation.x = Math.PI + 0.12;
+    upperIncisor.position.set(ix, -0.070, 0.234 - Math.abs(ix) * 0.18);
+    const lowerIncisor = new THREE.Mesh(g.lionIncisorGeo, lionMats.ivoryFangMat);
+    lowerIncisor.scale.set(0.88, 0.85, 0.88);
+    lowerIncisor.rotation.x = -0.14;
+    lowerIncisor.position.set(ix * 0.84, -0.124, 0.226 - Math.abs(ix) * 0.16);
+    headGroup.add(upperIncisor, lowerIncisor);
+  }
+
   for (const sx of [-1, 1]) {
-    // Paired sculpted whisker muzzle pads & flared nostril wings
-    const whiskerPad = new THREE.Mesh(new THREE.SphereGeometry(0.072, 10, 8), bodyMat);
-    whiskerPad.scale.set(1.06, 0.80, 1.10);
-    whiskerPad.position.set(sx * 0.056, headY - 0.050, headZ + 0.185);
+    // Deep-set realistic textured amber-gold lion eye inside sculpted orbital socket
+    const eye = new THREE.Mesh(g.lionEyeSphereGeo, lionMats.eyeIrisMat);
+    eye.position.set(sx * 0.085, 0.027, 0.168);
+    eye.rotation.set(0.04, sx * 0.30, 0);
 
-    const cheekBone = new THREE.Mesh(new THREE.SphereGeometry(0.074, 10, 8), bodyMat);
-    cheekBone.scale.set(1.08, 0.78, 0.94);
-    cheekBone.position.set(sx * 0.118, headY - 0.018, headZ + 0.118);
+    // Sculpted upper & lower eyelid folds + dark lash line framing almond eye aperture
+    const upperLid = new THREE.Mesh(
+      sx < 0 ? g.lionEyelidUpperLeftGeo : g.lionEyelidUpperRightGeo,
+      bodyMat,
+    );
+    const lowerLid = new THREE.Mesh(
+      sx < 0 ? g.lionEyelidLowerLeftGeo : g.lionEyelidLowerRightGeo,
+      bodyMat,
+    );
+    const upperLash = new THREE.Mesh(
+      sx < 0 ? g.lionEyelashUpperLeftGeo : g.lionEyelashUpperRightGeo,
+      basaltMat,
+    );
 
-    // Sculpted fierce supraorbital brow ridge + deep-set amber eye with gilded eyelid rim
-    const browPlate = new THREE.Mesh(new THREE.BoxGeometry(0.082, 0.032, 0.068), bodyMat);
-    browPlate.position.set(sx * 0.082, headY + 0.070, headZ + 0.175);
-    browPlate.rotation.z = -sx * 0.34;
-    browPlate.rotation.y = sx * 0.22;
+    // Swept organic turquoise brow flame scroll hugging the sculpted supraorbital arch
+    const browScroll = new THREE.Mesh(
+      sx < 0 ? g.lionBrowScrollLeftGeo : g.lionBrowScrollRightGeo,
+      turqDetailMat,
+    );
 
-    const browScroll = new THREE.Mesh(new THREE.TorusGeometry(0.040, 0.012, 6, 10, Math.PI * 0.88), turqMat);
-    browScroll.position.set(sx * 0.086, headY + 0.078, headZ + 0.188);
-    browScroll.rotation.z = -sx * 0.32;
+    // Dark recessed nostril cavity on each side of the nose pad
+    const nostril = new THREE.Mesh(new THREE.SphereGeometry(0.0082, 8, 6), lionMats.oralInteriorMat);
+    nostril.scale.set(1.25, 0.65, 0.75);
+    nostril.position.set(sx * 0.020, -0.020, 0.294);
+    nostril.rotation.y = sx * 0.35;
 
-    const eyeRim = new THREE.Mesh(new THREE.TorusGeometry(0.033, 0.008, 6, 14), goldMat);
-    eyeRim.position.set(sx * 0.082, headY + 0.038, headZ + 0.182);
-    eyeRim.rotation.y = sx * 0.22;
+    // Curved sculpted ivory upper & lower canine fangs
+    const upperFang = new THREE.Mesh(
+      sx < 0 ? g.lionUpperFangLeftGeo : g.lionUpperFangRightGeo,
+      lionMats.ivoryFangMat,
+    );
+    const lowerFang = new THREE.Mesh(
+      sx < 0 ? g.lionLowerFangLeftGeo : g.lionLowerFangRightGeo,
+      lionMats.ivoryFangMat,
+    );
 
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.028, 10, 8), brightGold);
-    eye.position.set(sx * 0.082, headY + 0.038, headZ + 0.178);
-    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), basaltMat);
-    pupil.position.set(sx * 0.086, headY + 0.038, headZ + 0.200);
+    // Cupped rounded-triangular lion ears with recessed turquoise inner tuft (zero Z-fighting!)
+    const earOuter = new THREE.Mesh(
+      sx < 0 ? g.lionEarOuterLeftGeo : g.lionEarOuterRightGeo,
+      bodyMat,
+    );
+    earOuter.position.set(sx * 0.186, 0.104, 0.012);
+    earOuter.rotation.set(0.08, sx * 0.30, -sx * 0.44);
+    earOuter.castShadow = true;
 
-    // Upper & lower interlocking canine fangs
-    const upperFang = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.048, 7), bodyMat);
-    upperFang.rotation.x = Math.PI;
-    upperFang.position.set(sx * 0.056, headY - 0.075, headZ + 0.226);
+    const earInner = new THREE.Mesh(
+      sx < 0 ? g.lionEarInnerLeftGeo : g.lionEarInnerRightGeo,
+      turqDetailMat,
+    );
+    earInner.position.set(sx * 0.186, 0.104, 0.012);
+    earInner.rotation.set(0.08, sx * 0.30, -sx * 0.44);
 
-    const lowerFang = new THREE.Mesh(new THREE.ConeGeometry(0.011, 0.038, 6), bodyMat);
-    lowerFang.position.set(sx * 0.048, headY - 0.112, headZ + 0.214);
-
-    // Swept sculpted lion ears tucked outward against the mane ruff
-    const earOuter = new THREE.Mesh(new THREE.SphereGeometry(0.058, 10, 8), bodyMat);
-    earOuter.scale.set(0.95, 0.68, 0.56);
-    earOuter.position.set(sx * 0.195, headY + 0.095, headZ + 0.015);
-    earOuter.rotation.z = -sx * 0.42;
-    const earInner = new THREE.Mesh(new THREE.SphereGeometry(0.034, 8, 6), turqMat);
-    earInner.scale.set(0.9, 0.65, 0.45);
-    earInner.position.set(sx * 0.200, headY + 0.095, headZ + 0.032);
-    earInner.rotation.z = -sx * 0.42;
-
-    root.add(
-      whiskerPad,
-      cheekBone,
-      browPlate,
-      browScroll,
-      eyeRim,
+    headGroup.add(
       eye,
-      pupil,
+      upperLid,
+      lowerLid,
+      upperLash,
+      browScroll,
+      nostril,
       upperFang,
       lowerFang,
       earOuter,
@@ -2055,20 +2855,22 @@ export function buildSculptedTibetanSnowLion(
     );
   }
 
-  // Dense overlapping radial mane ruff curls hugging cranium & jawline (11 curls)
-  for (let i = 0; i < 11; i++) {
-    const a = -Math.PI * 0.18 + (i / 10) * Math.PI * 1.36;
-    const cx = Math.cos(a) * 0.210;
-    const cy = headY + Math.sin(a) * 0.188;
-    const curl = new THREE.Mesh(g.lionSpiralCurlGeo, i % 2 === 0 ? turqMat : goldMat);
+  root.add(headGroup);
+
+  // Dense overlapping radial mane ruff curls hugging cranium & jawline (13 curls)
+  for (let i = 0; i < 13; i++) {
+    const a = -Math.PI * 0.24 + (i / 12) * Math.PI * 1.48;
+    const cx = Math.cos(a) * 0.214;
+    const cy = headY + Math.sin(a) * 0.192;
+    const curl = new THREE.Mesh(g.lionSpiralCurlGeo, i % 2 === 0 ? turqDetailMat : goldMat);
     curl.scale.setScalar(0.92);
-    curl.position.set(cx, cy, headZ - 0.01);
+    curl.position.set(cx, cy, headZ - 0.018);
     curl.lookAt(cx * 2.2, cy + 0.04, headZ + 0.25);
     const curlGem = new THREE.Mesh(
       new THREE.SphereGeometry(0.019, 6, 6),
-      i % 2 === 0 ? goldMat : turqMat,
+      i % 2 === 0 ? goldMat : turqDetailMat,
     );
-    curlGem.position.set(cx, cy, headZ);
+    curlGem.position.set(cx, cy, headZ - 0.008);
     root.add(curl, curlGem);
   }
 

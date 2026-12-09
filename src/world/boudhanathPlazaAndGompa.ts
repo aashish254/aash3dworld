@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BOUDHA_COMPLEX } from './boudhanathData';
 import { buildDetailedBoudhanathFence } from './boudhanathFenceCraft';
 import {
@@ -10,7 +11,17 @@ import {
   buildTibetanGoldenGajur,
 } from './boudhanathGateCraft';
 import { buildDetailedSamtenlingGompa } from './boudhanathGompaCraft';
+import { weldLatheSeamNormals } from './janakiMandirCraft';
+import { getFloralBlossomGeos } from './pashupatinathBagmatiBridgeCraft';
 import { createUvScaledBox } from './pashupatinathFenceCraft';
+import {
+  createArchedFernBladeGeo,
+  createContouredRootMoundGeo,
+  createFivePetalCuppedBlossomGeo,
+  createMultiShoot3DBoughGeo,
+  createTaperedWoodyBranchGeo,
+  getPlanterBotanyMaterials,
+} from './pashupatinathPlanterBotany';
 import { StupaPbrMaterials } from './stupaTextures';
 
 export interface BoudhaPlazaBuild {
@@ -104,15 +115,15 @@ export function buildBoudhanathPlazaAndGompa(mats: StupaPbrMaterials): BoudhaPla
   // 4. OUTER 3-STORY NEWARI-TIBETAN KORA HOUSES & THANGKA STALLS
   // =========================================================================
   const houseSpecs: Array<[number, number, number, number, number, number, number]> = [
-    [-46.0, -28.0, 10.6, 17.6, 3, Math.PI * 0.5, 0xead8be],
-    [-46.0, 0.0, 10.6, 17.6, 3, Math.PI * 0.5, 0xd8875a],
-    [-46.0, 28.0, 10.6, 17.6, 3, Math.PI * 0.5, 0xead8be],
-    [-33.0, 46.5, 16.6, 9.6, 3, 0, 0xe2c79d],
-    [33.0, 46.5, 16.6, 9.6, 3, 0, 0xc76b4c],
-    [46.0, -28.0, 10.6, 17.6, 3, -Math.PI * 0.5, 0xe8d9bf],
-    [46.0, 28.0, 10.6, 17.6, 3, -Math.PI * 0.5, 0xd58a5e],
-    [-34.0, -45.0, 14.6, 9.6, 3, Math.PI, 0xe5d3b5],
-    [34.0, -45.0, 14.6, 9.6, 3, Math.PI, 0xc87050],
+    [-53.0, -28.0, 10.6, 17.6, 3, Math.PI * 0.5, 0xead8be],
+    [-53.0, 0.0, 10.6, 17.6, 3, Math.PI * 0.5, 0xd8875a],
+    [-53.0, 28.0, 10.6, 17.6, 3, Math.PI * 0.5, 0xead8be],
+    [-37.0, 54.0, 16.6, 9.6, 3, 0, 0xe2c79d],
+    [37.0, 54.0, 16.6, 9.6, 3, 0, 0xc76b4c],
+    [53.0, -28.0, 10.6, 17.6, 3, -Math.PI * 0.5, 0xe8d9bf],
+    [53.0, 28.0, 10.6, 17.6, 3, -Math.PI * 0.5, 0xd58a5e],
+    [-39.0, -53.5, 14.6, 9.6, 3, Math.PI, 0xe5d3b5],
+    [39.0, -53.5, 14.6, 9.6, 3, Math.PI, 0xc87050],
   ];
   for (const [hx, hz, w, d, stories, ry, colorHex] of houseSpecs) {
     const house = buildDetailedKoraHouse(w, d, stories, mats, colorHex);
@@ -172,56 +183,326 @@ export function buildBoudhanathPlazaAndGompa(mats: StupaPbrMaterials): BoudhaPla
   dynamicGroup.add(ajimaHitTarget);
 
   // =========================================================================
-  // 5B. INNER KORA DIAGONAL GREENERY PLANTERS, DAR-CHOG POLE & MARKET UMBRELLAS
+  // 5B. INNER KORA DIAGONAL BOTANICAL PLANTERS, DAR-CHOG POLE & MARKET UMBRELLAS
   // =========================================================================
-  // 16 Manicured courtyard shrubs in low whitewashed stone planters inside diagonal Mandala pockets
-  const planterRimGeo = new THREE.CylinderGeometry(0.88, 0.92, 0.24, 14);
-  const planterSoilGeo = new THREE.CylinderGeometry(0.76, 0.78, 0.27, 12);
-  const bushMainGeo = new THREE.SphereGeometry(0.62, 10, 8);
-  const bushTopGeo = new THREE.SphereGeometry(0.42, 8, 6);
-  const blossomGeo = new THREE.SphereGeometry(0.08, 6, 5);
-  for (let q = 0; q < 4; q++) {
-    const qCenter = Math.PI * 0.25 + q * Math.PI * 0.5;
-    for (const off of [-0.26, -0.09, 0.09, 0.26]) {
-      const ang = qCenter + off;
-      const pr = 26.25;
-      const px = Math.cos(ang) * pr;
-      const pz = Math.sin(ang) * pr;
-      // Guarantee cardinal stair corridors stay completely clear
-      if (Math.abs(px) < 5.0 || Math.abs(pz) < 5.0) continue;
+  // 12 Compact, sculpted Tibetan stone & terracotta urn planters nestled snugly inside the
+  // diagonal Mandala pockets (r = 25.15..25.35m), preserving a wide 4.5m+ open Kora promenade!
+  {
+    const bMats = getPlanterBotanyMaterials();
+    const floralGeos = getFloralBlossomGeos();
+    const planterGroup = new THREE.Group();
+    planterGroup.name = 'BoudhaDetailedBotanicalPlanters';
 
+    const urnProfile: THREE.Vector2[] = [
+      new THREE.Vector2(0.005, 0.0),
+      new THREE.Vector2(0.36, 0.0),
+      new THREE.Vector2(0.33, 0.045),
+      new THREE.Vector2(0.39, 0.13),
+      new THREE.Vector2(0.47, 0.27),
+      new THREE.Vector2(0.45, 0.37),
+      new THREE.Vector2(0.52, 0.43),
+      new THREE.Vector2(0.54, 0.46),
+      new THREE.Vector2(0.44, 0.46),
+      new THREE.Vector2(0.40, 0.36),
+      new THREE.Vector2(0.005, 0.34),
+    ];
+    const urnLatheGeo = weldLatheSeamNormals(new THREE.LatheGeometry(urnProfile, 22), 22);
+    const plinthGeo = new THREE.CylinderGeometry(0.48, 0.52, 0.075, 8);
+    const revealRingGeo = new THREE.CylinderGeometry(0.39, 0.42, 0.036, 16);
+    const stoneCollarGeo = new THREE.TorusGeometry(0.49, 0.042, 8, 22);
+    stoneCollarGeo.rotateX(Math.PI * 0.5);
+    const brassBandGeo = new THREE.TorusGeometry(0.472, 0.018, 8, 22);
+    brassBandGeo.rotateX(Math.PI * 0.5);
+    const fluteRibGeo = new THREE.CapsuleGeometry(0.018, 0.19, 4, 6);
+    const lotusBossGeo = new THREE.CylinderGeometry(0.024, 0.032, 0.015, 8);
+    lotusBossGeo.rotateX(Math.PI * 0.5);
+
+    const baseMound = createContouredRootMoundGeo(0.42, 0.12);
+    const woodParts: THREE.BufferGeometry[] = [];
+    const moundParts: THREE.BufferGeometry[] = [];
+    const boughTransforms: Array<{ pos: THREE.Vector3; eul: THREE.Euler; scale: number; tone: number }> = [];
+    const fernTransforms: Array<{ pos: THREE.Vector3; eul: THREE.Euler; scale: number; tone: number }> = [];
+    const mgLeafTransforms: Array<{ pos: THREE.Vector3; eul: THREE.Euler; scale: number; tone: number }> = [];
+    const goldBloomTransforms: Array<{ pos: THREE.Vector3; eul: THREE.Euler; scale: number }> = [];
+    const crimsonBloomTransforms: Array<{ pos: THREE.Vector3; eul: THREE.Euler; scale: number }> = [];
+    const jasmineBloomTransforms: Array<{ pos: THREE.Vector3; eul: THREE.Euler; scale: number }> = [];
+    const hibiscusBloomTransforms: Array<{ pos: THREE.Vector3; eul: THREE.Euler; scale: number }> = [];
+    const pebbleTransforms: Array<{ pos: THREE.Vector3; eul: THREE.Euler; scale: THREE.Vector3; tone: number }> = [];
+
+    const GOLDEN_ANGLE = 2.399963229728653;
+    const planterSpots: Array<[number, number]> = [];
+    for (let q = 0; q < 4; q++) {
+      const qCenter = Math.PI * 0.25 + q * Math.PI * 0.5;
+      for (const [off, pr] of [
+        [-0.23, 25.35],
+        [0.0, 25.15],
+        [0.23, 25.35],
+      ] as const) {
+        const ang = qCenter + off;
+        const px = Math.cos(ang) * pr;
+        const pz = Math.sin(ang) * pr;
+        if (Math.abs(px) < 5.0 || Math.abs(pz) < 5.0) continue;
+        planterSpots.push([px, pz]);
+      }
+    }
+
+    planterSpots.forEach(([px, pz], idx) => {
       const planter = new THREE.Group();
       planter.position.set(px, c.plazaY, pz);
 
-      const rim = new THREE.Mesh(planterRimGeo, mats.whiteStuccoMat);
-      rim.position.y = 0.12;
-      rim.castShadow = true;
-      rim.receiveShadow = true;
-      rim.userData.nonCollidable = true;
+      const plinth = new THREE.Mesh(plinthGeo, mats.graniteCurbMat);
+      plinth.rotation.y = Math.PI / 8;
+      plinth.position.y = 0.0375;
+      plinth.castShadow = true;
+      plinth.receiveShadow = true;
+      plinth.userData.nonCollidable = true;
 
-      const soil = new THREE.Mesh(planterSoilGeo, mats.carvedBasaltMat);
-      soil.position.y = 0.135;
-      soil.userData.nonCollidable = true;
+      const revealRing = new THREE.Mesh(revealRingGeo, mats.carvedBasaltMat);
+      revealRing.position.y = 0.088;
+      revealRing.userData.nonCollidable = true;
 
-      const shrubA = new THREE.Mesh(bushMainGeo, mats.courtyardFoliageMat);
-      shrubA.scale.set(1.12, 0.88, 1.05);
-      shrubA.position.set(0, 0.52, 0);
-      shrubA.castShadow = true;
-      shrubA.userData.nonCollidable = true;
+      const urnBaseY = 0.10;
+      const urn = new THREE.Mesh(urnLatheGeo, mats.dachiBrickMat);
+      urn.position.y = urnBaseY;
+      urn.castShadow = true;
+      urn.receiveShadow = true;
+      urn.userData.nonCollidable = true;
 
-      const shrubB = new THREE.Mesh(bushTopGeo, mats.courtyardFoliageMat);
-      shrubB.scale.set(1.0, 0.92, 1.0);
-      shrubB.position.set(0.18, 0.84, -0.14);
-      shrubB.castShadow = true;
-      shrubB.userData.nonCollidable = true;
+      const collar = new THREE.Mesh(stoneCollarGeo, mats.sandstoneCopingMat);
+      collar.position.y = urnBaseY + 0.445;
+      collar.castShadow = true;
+      collar.receiveShadow = true;
+      collar.userData.nonCollidable = true;
 
-      const blossom = new THREE.Mesh(blossomGeo, mats.marigoldMat);
-      blossom.position.set(-0.26, 0.72, 0.24);
-      blossom.userData.nonCollidable = true;
+      const brassBand = new THREE.Mesh(brassBandGeo, mats.buddhaGoldMat);
+      brassBand.position.y = urnBaseY + 0.285;
+      brassBand.userData.nonCollidable = true;
 
-      planter.add(rim, soil, shrubA, shrubB, blossom);
-      staticGroup.add(planter);
+      planter.add(plinth, revealRing, urn, collar, brassBand);
+
+      for (let f = 0; f < 14; f++) {
+        const a = (f / 14) * Math.PI * 2;
+        const rib = new THREE.Mesh(fluteRibGeo, mats.tibetanVermilionWoodMat);
+        rib.rotation.y = -a;
+        rib.rotation.z = -0.22;
+        rib.position.set(Math.cos(a) * 0.425, urnBaseY + 0.19, Math.sin(a) * 0.425);
+        rib.userData.nonCollidable = true;
+        planter.add(rib);
+      }
+
+      for (let b = 0; b < 10; b++) {
+        const a = (b / 10) * Math.PI * 2;
+        const boss = new THREE.Mesh(lotusBossGeo, mats.gildedCopperMat);
+        boss.rotation.y = Math.PI * 0.5 - a;
+        boss.position.set(Math.cos(a) * 0.486, urnBaseY + 0.285, Math.sin(a) * 0.486);
+        boss.userData.nonCollidable = true;
+        planter.add(boss);
+      }
+
+      planterGroup.add(planter);
+
+      const soilY = c.plazaY + urnBaseY + 0.405;
+      const mound = baseMound.clone();
+      mound.rotateY(idx * 0.72);
+      mound.translate(px, soilY - 0.03, pz);
+      moundParts.push(mound);
+
+      // Multi-stemmed woody shrub trunk & 6 forked branches
+      const trunkPts = [
+        new THREE.Vector3(px, soilY + 0.03, pz),
+        new THREE.Vector3(px + (idx % 2 === 0 ? 0.03 : -0.03), soilY + 0.19, pz + 0.025),
+        new THREE.Vector3(px + (idx % 2 === 0 ? 0.06 : -0.05), soilY + 0.36, pz - 0.015),
+      ];
+      woodParts.push(createTaperedWoodyBranchGeo(trunkPts, 0.036, 0.014, 7, 6));
+
+      for (let fk = 0; fk < 6; fk++) {
+        const a = fk * GOLDEN_ANGLE + idx * 0.9;
+        const spread = 0.20 + (fk % 2) * 0.06;
+        const h = 0.26 + (fk % 3) * 0.07;
+        const pts = [
+          new THREE.Vector3(px + Math.cos(a) * 0.03, soilY + 0.08, pz + Math.sin(a) * 0.03),
+          new THREE.Vector3(px + Math.cos(a) * (spread * 0.58), soilY + h * 0.62, pz + Math.sin(a) * (spread * 0.58)),
+          new THREE.Vector3(px + Math.cos(a) * spread, soilY + h, pz + Math.sin(a) * spread),
+        ];
+        woodParts.push(createTaperedWoodyBranchGeo(pts, 0.019, 0.006, 6, 5));
+
+        const tipX = px + Math.cos(a) * spread;
+        const tipY = soilY + h;
+        const tipZ = pz + Math.sin(a) * spread;
+
+        boughTransforms.push({
+          pos: new THREE.Vector3(tipX, tipY - 0.03, tipZ),
+          eul: new THREE.Euler(0.18 + (fk % 2) * 0.14, a, ((fk % 3) - 1) * 0.12, 'YXZ'),
+          scale: 0.44 + (fk % 3) * 0.05,
+          tone: 0.35 + ((fk * 17 + idx) % 10) * 0.06,
+        });
+
+        if (fk % 3 === 0) {
+          hibiscusBloomTransforms.push({
+            pos: new THREE.Vector3(tipX + Math.cos(a) * 0.03, tipY + 0.09, tipZ + Math.sin(a) * 0.03),
+            eul: new THREE.Euler(0.38, a, 0.15, 'YXZ'),
+            scale: 0.95,
+          });
+        } else if (fk % 3 === 1) {
+          goldBloomTransforms.push({
+            pos: new THREE.Vector3(tipX + Math.cos(a) * 0.025, tipY + 0.08, tipZ + Math.sin(a) * 0.025),
+            eul: new THREE.Euler(0.28, a + 0.4, -0.1, 'YXZ'),
+            scale: 1.25,
+          });
+        } else {
+          crimsonBloomTransforms.push({
+            pos: new THREE.Vector3(tipX + Math.cos(a) * 0.025, tipY + 0.085, tipZ + Math.sin(a) * 0.025),
+            eul: new THREE.Euler(0.32, a - 0.3, 0.08, 'YXZ'),
+            scale: 1.20,
+          });
+        }
+      }
+
+      // Upper crown boughs
+      for (let u = 0; u < 4; u++) {
+        const a = u * GOLDEN_ANGLE + idx * 1.3;
+        const r = 0.06 + (u % 2) * 0.04;
+        boughTransforms.push({
+          pos: new THREE.Vector3(px + Math.cos(a) * r, soilY + 0.27 + (u % 2) * 0.06, pz + Math.sin(a) * r),
+          eul: new THREE.Euler(0.12, a, 0.05, 'YXZ'),
+          scale: 0.49 - u * 0.025,
+          tone: 0.55 + (u % 3) * 0.15,
+        });
+      }
+
+      // Lower marigold foliage skirt & multi-petal blooms
+      for (let m = 0; m < 7; m++) {
+        const a = (m / 7) * Math.PI * 2 + idx * 0.41;
+        const r = 0.26 + (m % 2) * 0.05;
+        const bx = px + Math.cos(a) * r;
+        const bz = pz + Math.sin(a) * r;
+        const by = soilY + 0.07 + (m % 2) * 0.03;
+
+        mgLeafTransforms.push({
+          pos: new THREE.Vector3(bx, by, bz),
+          eul: new THREE.Euler(0.45, a, ((m % 2) - 0.5) * 0.2, 'YXZ'),
+          scale: 0.34 + (m % 3) * 0.04,
+          tone: 0.4 + ((m * 11) % 5) * 0.12,
+        });
+
+        const bloomPos = new THREE.Vector3(
+          px + Math.cos(a) * (r + 0.045),
+          by + 0.085 + (m % 3) * 0.025,
+          pz + Math.sin(a) * (r + 0.045),
+        );
+        const bloomEul = new THREE.Euler(0.42, a, 0.08, 'YXZ');
+        if (m % 3 === 0) {
+          goldBloomTransforms.push({ pos: bloomPos, eul: bloomEul, scale: 1.25 });
+        } else if (m % 3 === 1) {
+          crimsonBloomTransforms.push({ pos: bloomPos, eul: bloomEul, scale: 1.20 });
+        } else {
+          jasmineBloomTransforms.push({ pos: bloomPos, eul: bloomEul, scale: 1.05 });
+        }
+      }
+
+      // 8 draping sword-fern fronds cascading gracefully over stone rim
+      for (let fn = 0; fn < 8; fn++) {
+        const a = (fn / 8) * Math.PI * 2 + idx * 0.28;
+        const r = 0.30 + (fn % 2) * 0.04;
+        fernTransforms.push({
+          pos: new THREE.Vector3(px + Math.cos(a) * r, soilY + 0.04, pz + Math.sin(a) * r),
+          eul: new THREE.Euler(0.18 + (fn % 3) * 0.08, Math.PI * 0.5 - a, 0, 'YXZ'),
+          scale: 0.58 + (fn % 3) * 0.07,
+          tone: 0.32 + ((fn * 19 + idx) % 10) * 0.06,
+        });
+      }
+
+      // Mossy river pebbles on soil crown
+      for (let pb = 0; pb < 6; pb++) {
+        const a = pb * GOLDEN_ANGLE + idx * 0.8;
+        const r = 0.17 + (pb % 3) * 0.07;
+        pebbleTransforms.push({
+          pos: new THREE.Vector3(px + Math.cos(a) * r, soilY + 0.025, pz + Math.sin(a) * r),
+          eul: new THREE.Euler(pb * 0.6, a, pb * 0.4),
+          scale: new THREE.Vector3(0.55 + (pb % 3) * 0.12, 0.30, 0.48 + (pb % 2) * 0.10),
+          tone: 0.35 + ((pb * 13) % 7) * 0.08,
+        });
+      }
+    });
+
+    if (moundParts.length > 0) {
+      const moundGeo = mergeGeometries(moundParts, false)!;
+      moundParts.forEach((m) => m.dispose());
+      const moundMesh = new THREE.Mesh(moundGeo, bMats.soilMat);
+      moundMesh.receiveShadow = true;
+      moundMesh.userData.nonCollidable = true;
+      planterGroup.add(moundMesh);
     }
+
+    if (woodParts.length > 0) {
+      const woodGeo = mergeGeometries(woodParts, false)!;
+      woodParts.forEach((w) => w.dispose());
+      const woodMesh = new THREE.Mesh(woodGeo, bMats.barkMat);
+      woodMesh.castShadow = true;
+      woodMesh.receiveShadow = true;
+      woodMesh.userData.nonCollidable = true;
+      planterGroup.add(woodMesh);
+    }
+
+    const pDummy = new THREE.Object3D();
+    const pColor = new THREE.Color();
+    const buildInstLayer = (
+      name: string,
+      geo: THREE.BufferGeometry,
+      mat: THREE.Material,
+      items: Array<{ pos: THREE.Vector3; eul: THREE.Euler; scale: number | THREE.Vector3; tone?: number }>,
+      tintMode: 'foliage' | 'stone' | 'none',
+      castShadow = true,
+    ) => {
+      if (items.length === 0) return;
+      const inst = new THREE.InstancedMesh(geo, mat, items.length);
+      inst.name = name;
+      inst.castShadow = castShadow;
+      inst.receiveShadow = true;
+      inst.userData.nonCollidable = true;
+      inst.userData.noMerge = true;
+
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        pDummy.position.copy(it.pos);
+        pDummy.rotation.copy(it.eul);
+        if (typeof it.scale === 'number') pDummy.scale.setScalar(it.scale);
+        else pDummy.scale.copy(it.scale);
+        pDummy.updateMatrix();
+        inst.setMatrixAt(i, pDummy.matrix);
+        if (tintMode === 'foliage') {
+          const t = it.tone ?? 0.5;
+          pColor.setRGB(0.76 + t * 0.28, 0.80 + t * 0.26, 0.72 + t * 0.22);
+          inst.setColorAt(i, pColor);
+        } else if (tintMode === 'stone') {
+          const t = it.tone ?? 0.5;
+          pColor.setRGB(0.68 + t * 0.30, 0.72 + t * 0.28, 0.66 + t * 0.24);
+          inst.setColorAt(i, pColor);
+        }
+      }
+      inst.instanceMatrix.needsUpdate = true;
+      if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+      inst.computeBoundingSphere();
+      planterGroup.add(inst);
+    };
+
+    const boughGeo = createMultiShoot3DBoughGeo(0.74, 0.76, 0.22, 0.085);
+    const fernGeo = createArchedFernBladeGeo(0.28, 0.56, 0.12);
+    const mgLeafGeo = createMultiShoot3DBoughGeo(0.64, 0.68, 0.16, 0.06);
+    const jasmineGeo = createFivePetalCuppedBlossomGeo(0.032);
+    const hibiscusGeo = createFivePetalCuppedBlossomGeo(0.044);
+    const pebbleGeo = new THREE.IcosahedronGeometry(0.065, 1);
+
+    buildInstLayer('BoudhaPlanterShrubBoughs', boughGeo, bMats.shrubSprigMat, boughTransforms, 'foliage', true);
+    buildInstLayer('BoudhaPlanterFernFronds', fernGeo, bMats.fernFrondMat, fernTransforms, 'foliage', true);
+    buildInstLayer('BoudhaPlanterMarigoldFoliage', mgLeafGeo, bMats.marigoldSprigMat, mgLeafTransforms, 'foliage', true);
+    buildInstLayer('BoudhaPlanterGoldMarigolds', floralGeos.marigoldHeadGeo, mats.marigoldMat, goldBloomTransforms, 'none', true);
+    buildInstLayer('BoudhaPlanterCrimsonMakhamali', floralGeos.makhamaliHeadGeo, mats.sindoorMat, crimsonBloomTransforms, 'none', true);
+    buildInstLayer('BoudhaPlanterJasmineBlooms', jasmineGeo, bMats.jasminePetalMat, jasmineBloomTransforms, 'none', false);
+    buildInstLayer('BoudhaPlanterHibiscusBlooms', hibiscusGeo, bMats.hibiscusPetalMat, hibiscusBloomTransforms, 'none', false);
+    buildInstLayer('BoudhaPlanterRiverPebbles', pebbleGeo, bMats.pebbleMat, pebbleTransforms, 'stone', false);
+
+    staticGroup.add(planterGroup);
   }
 
   // Iconic South-East Ceremonial Dar-chog Vertical Prayer-Flag Mast (+16.5, +33.5 — opposite Ajima)
@@ -325,6 +606,8 @@ export function buildBoudhanathPlazaAndGompa(mats: StupaPbrMaterials): BoudhaPla
     giantWheelGroup,
     lampCupsInst,
     lampFlamesInst,
+    lampCoreFlamesInst,
+    lampExtraInsts,
     flameOrigins,
     gompaLight,
     gompaBowlHitTarget,
@@ -332,13 +615,20 @@ export function buildBoudhanathPlazaAndGompa(mats: StupaPbrMaterials): BoudhaPla
   } = gompaBuild;
   prayerWheelSpinners.push(...gompaBuild.prayerWheelSpinners);
 
-  dynamicGroup.add(giantWheelGroup, lampCupsInst, lampFlamesInst, ...gompaSmokeNodes);
+  dynamicGroup.add(
+    giantWheelGroup,
+    lampCupsInst,
+    lampFlamesInst,
+    lampCoreFlamesInst,
+    ...lampExtraInsts,
+    ...gompaSmokeNodes,
+  );
 
   // Warm spotlight illuminating the Shakyamuni Buddha statue from above and in front with soft shadows
   const altarSpotTarget = new THREE.Object3D();
-  altarSpotTarget.position.set(0, c.gompaFloorY + 2.55, -49.25);
+  altarSpotTarget.position.set(0, c.gompaFloorY + 2.55, c.gompaCenterZ - 5.75);
   const altarSpot = new THREE.SpotLight(0xffe1a8, 5.2, 16, Math.PI * 0.24, 0.55, 1.4);
-  altarSpot.position.set(0, c.gompaFloorY + 5.2, -45.6);
+  altarSpot.position.set(0, c.gompaFloorY + 5.2, c.gompaCenterZ - 2.1);
   altarSpot.target = altarSpotTarget;
   altarSpot.castShadow = true;
   altarSpot.shadow.mapSize.set(1024, 1024);
@@ -360,23 +650,36 @@ export function buildBoudhanathPlazaAndGompa(mats: StupaPbrMaterials): BoudhaPla
   // Smooth flickering animation controller for all 108 monastery butter lamps
   const dummy = new THREE.Object3D();
   const lampCount = flameOrigins.length;
+  const baseSx = 0.0175 / 0.49;
+  const baseSy = 0.078 / 1.48;
   const flameAnimNode = new THREE.Object3D();
   flameAnimNode.userData.noMerge = true;
   flameAnimNode.userData.onFlickerUpdate = (elapsed: number, lanternIntensity: number) => {
     const nowSec = performance.now() / 1000;
-    const boosted = nowSec < bowlBoostUntil ? 1.45 : 1.0;
+    const isBoosted = nowSec < bowlBoostUntil;
+    const boosted = isBoosted ? 1.45 : 1.0;
+    const radialBoost = isBoosted ? 1.12 : 1.0;
     gompaLight.intensity =
       (3.8 + Math.sin(elapsed * 5.2) * 0.45) * boosted * Math.max(0.85, lanternIntensity);
     for (let i = 0; i < lampCount; i++) {
       const f = flameOrigins[i];
-      const fPulse = 0.84 + 0.24 * Math.sin(elapsed * 8.4 + f.phase);
+      const fPulse = Math.sin(elapsed * 8.4 + f.phase);
+      const sx = baseSx * (0.94 + 0.08 * fPulse) * radialBoost;
+      const sy = baseSy * (0.92 + 0.14 * fPulse) * boosted;
+
       dummy.position.set(f.x, f.y, f.z);
       dummy.rotation.set(0, 0, 0);
-      dummy.scale.set(0.42 * fPulse, (0.56 + fPulse * 0.16) * boosted, 0.42 * fPulse);
+      dummy.scale.set(sx, sy, sx);
       dummy.updateMatrix();
       lampFlamesInst.setMatrixAt(i, dummy.matrix);
+
+      dummy.position.set(f.x, f.y + 0.002, f.z);
+      dummy.scale.set(sx * 0.36, sy * 0.44, sx * 0.36);
+      dummy.updateMatrix();
+      lampCoreFlamesInst.setMatrixAt(i, dummy.matrix);
     }
     lampFlamesInst.instanceMatrix.needsUpdate = true;
+    lampCoreFlamesInst.instanceMatrix.needsUpdate = true;
   };
   dynamicGroup.add(flameAnimNode);
   animatedNodes.push(flameAnimNode);
