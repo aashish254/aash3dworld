@@ -1413,10 +1413,14 @@ export function buildMayaDeviTemple(
   ];
   const kalashGeo = new THREE.LatheGeometry(kalashProfile, 22);
   kalashGeo.computeVertexNormals();
-  const offeringWaterMat = new THREE.MeshStandardMaterial({
-    color: 0x2a1c11,
-    roughness: 0.12,
-    metalness: 0.18,
+  const offeringWaterMat = new THREE.MeshPhysicalMaterial({
+    color: 0x20bedb,
+    roughness: 0.05,
+    metalness: 0.02,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.04,
+    transparent: true,
+    opacity: 0.72,
   });
   const offeringPetalMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.58 });
   for (const [ox, oz] of [[-0.75, 0.50], [0.75, 0.50], [-0.75, -0.50], [0.75, -0.50]] as Array<[number, number]>) {

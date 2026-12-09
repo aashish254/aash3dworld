@@ -170,7 +170,7 @@ function createVariableRadiusCurveLimbGeo(
   return geo;
 }
 
-function getBoudhaGateSharedCache(): BoudhaGateSharedCache {
+export function getBoudhaGateSharedCache(): BoudhaGateSharedCache {
   if (cachedBoudhaGateGeos) return cachedBoudhaGateGeos;
 
   const lionTorsoPts = [
@@ -1547,75 +1547,210 @@ export function buildTibetanGoldenGajur(
   turquoiseMat?: THREE.Material,
 ): THREE.Group {
   const g = new THREE.Group();
-  const base = new THREE.Mesh(
-    new THREE.BoxGeometry(radius * 2.1, 0.08 * height, radius * 2.1),
+  const segs = height >= 0.35 ? 32 : 18;
+
+  // 1. Multi-Tiered Harmika Plinth with Chamfered Cornice & Corner Bezel Jewels (y = 0 .. 0.145 * height)
+  const lowerPlinth = new THREE.Mesh(
+    new THREE.BoxGeometry(radius * 2.16, 0.052 * height, radius * 2.16),
     darkBronzeMat,
   );
-  base.position.y = 0.04 * height;
-  base.castShadow = true;
+  lowerPlinth.position.y = 0.026 * height;
+  lowerPlinth.castShadow = true;
 
-  const baseTrim = new THREE.Mesh(
-    new THREE.BoxGeometry(radius * 2.28, 0.022 * height, radius * 2.28),
+  const midMolding = new THREE.Mesh(
+    new THREE.BoxGeometry(radius * 2.30, 0.024 * height, radius * 2.30),
     goldMat,
   );
-  baseTrim.position.y = 0.082 * height;
+  midMolding.position.y = 0.064 * height;
 
-  // Smooth 36-segment stepped 13-tier Chhatravali parasol spire + Kalasha urn + jewel flame tip
-  const pts: THREE.Vector2[] = [
-    new THREE.Vector2(0.002, 0.085 * height),
-    new THREE.Vector2(radius * 1.18, 0.095 * height),
-    new THREE.Vector2(radius * 1.24, 0.135 * height),
-    new THREE.Vector2(radius * 0.96, 0.165 * height),
-  ];
-  const ringCount = 9;
-  for (let r = 0; r < ringCount; r++) {
-    const t0 = r / ringCount;
-    const t1 = (r + 0.55) / ringCount;
-    const y0 = (0.175 + t0 * 0.54) * height;
-    const y1 = (0.175 + t1 * 0.54) * height;
-    const rOuter = radius * (1.06 - t0 * 0.72);
-    const rInner = rOuter * 0.74;
-    pts.push(new THREE.Vector2(rOuter, y0));
-    pts.push(new THREE.Vector2(rInner, y1));
-  }
-  pts.push(
-    new THREE.Vector2(radius * 0.54, 0.75 * height), // parasol canopy lip
-    new THREE.Vector2(radius * 0.18, 0.79 * height),
-    new THREE.Vector2(radius * 0.34, 0.85 * height), // sacred Kalasha urn swell
-    new THREE.Vector2(radius * 0.14, 0.91 * height),
-    new THREE.Vector2(radius * 0.19, 0.95 * height), // teardrop jewel flame
-    new THREE.Vector2(radius * 0.06, 0.985 * height),
-    new THREE.Vector2(0.002, height),
+  const harmikaCore = new THREE.Mesh(
+    new THREE.BoxGeometry(radius * 1.88, 0.048 * height, radius * 1.88),
+    darkBronzeMat,
   );
-  const latheGeo = weldLatheSeamNormals(new THREE.LatheGeometry(pts, 36), 36);
-  const spire = new THREE.Mesh(latheGeo, goldMat);
-  spire.castShadow = true;
-  g.add(base, baseTrim, spire);
+  harmikaCore.position.y = 0.098 * height;
 
-  if (turquoiseMat) {
-    for (let i = 0; i < 4; i++) {
-      const ang = (i / 4) * Math.PI * 2;
-      const bezel = new THREE.Mesh(
-        new THREE.TorusGeometry(radius * 0.16, radius * 0.045, 8, 14),
-        darkBronzeMat,
-      );
-      bezel.position.set(
-        Math.cos(ang) * radius * 1.12,
-        0.15 * height,
-        Math.sin(ang) * radius * 1.12,
-      );
-      bezel.rotation.y = -ang + Math.PI * 0.5;
-      const cab = new THREE.Mesh(new THREE.SphereGeometry(radius * 0.14, 10, 8), turquoiseMat);
-      cab.scale.set(1.0, 1.0, 0.55);
-      cab.position.set(
-        Math.cos(ang) * radius * 1.13,
-        0.15 * height,
-        Math.sin(ang) * radius * 1.13,
-      );
-      cab.rotation.y = -ang + Math.PI * 0.5;
-      g.add(bezel, cab);
+  const upperCornice = new THREE.Mesh(
+    new THREE.BoxGeometry(radius * 2.18, 0.022 * height, radius * 2.18),
+    goldMat,
+  );
+  upperCornice.position.y = 0.132 * height;
+  g.add(lowerPlinth, midMolding, harmikaCore, upperCornice);
+
+  // Corner pilasters & cardinal jewel cabochons on the Harmika plinth
+  if (height >= 0.35) {
+    const cornerGeo = new THREE.BoxGeometry(radius * 0.22, 0.056 * height, radius * 0.22);
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        const pil = new THREE.Mesh(cornerGeo, goldMat);
+        pil.position.set(sx * radius * 0.92, 0.098 * height, sz * radius * 0.92);
+        g.add(pil);
+      }
     }
   }
+  if (turquoiseMat) {
+    const bezelGeo = new THREE.TorusGeometry(radius * 0.16, radius * 0.042, 8, 16);
+    const cabGeo = new THREE.SphereGeometry(radius * 0.135, 10, 8);
+    for (let i = 0; i < 4; i++) {
+      const ang = (i / 4) * Math.PI * 2;
+      const bez = new THREE.Mesh(bezelGeo, goldMat);
+      bez.position.set(Math.cos(ang) * radius * 0.96, 0.098 * height, Math.sin(ang) * radius * 0.96);
+      bez.rotation.y = -ang + Math.PI * 0.5;
+      const cab = new THREE.Mesh(cabGeo, turquoiseMat);
+      cab.scale.set(1.0, 1.0, 0.55);
+      cab.position.set(Math.cos(ang) * radius * 0.98, 0.098 * height, Math.sin(ang) * radius * 0.98);
+      cab.rotation.y = -ang + Math.PI * 0.5;
+      g.add(bez, cab);
+    }
+  }
+
+  // 2. Sculpted 16-Petal Lotus Cushion & Sacred Kalasha Urn Base (y = 0.142 .. 0.315 * height)
+  const urnPts = new THREE.SplineCurve([
+    new THREE.Vector2(0.002, 0.142 * height),
+    new THREE.Vector2(radius * 1.02, 0.144 * height),
+    new THREE.Vector2(radius * 1.18, 0.168 * height), // lotus cushion swell
+    new THREE.Vector2(radius * 0.94, 0.194 * height), // lotus neck constriction
+    new THREE.Vector2(radius * 1.10, 0.236 * height), // sacred Kalasha belly
+    new THREE.Vector2(radius * 0.98, 0.278 * height),
+    new THREE.Vector2(radius * 0.78, 0.308 * height), // collar below Bhumis
+    new THREE.Vector2(0.002, 0.312 * height),
+  ]).getPoints(28);
+  const urnGeo = weldLatheSeamNormals(new THREE.LatheGeometry(urnPts, segs), segs);
+  const urnMesh = new THREE.Mesh(urnGeo, goldMat);
+  urnMesh.castShadow = true;
+  g.add(urnMesh);
+
+  const collarRing = new THREE.Mesh(
+    new THREE.TorusGeometry(radius * 0.96, radius * 0.052, 8, segs),
+    darkBronzeMat,
+  );
+  collarRing.rotation.x = Math.PI * 0.5;
+  collarRing.position.y = 0.194 * height;
+  g.add(collarRing);
+
+  if (height >= 0.35) {
+    const petalCount = 14;
+    const petalGeo = new THREE.SphereGeometry(radius * 0.155, 8, 6);
+    for (let p = 0; p < petalCount; p++) {
+      const a = (p / petalCount) * Math.PI * 2;
+      const pet = new THREE.Mesh(petalGeo, p % 2 === 0 ? goldMat : darkBronzeMat);
+      pet.scale.set(0.88, 1.32, 0.42);
+      pet.position.set(Math.sin(a) * radius * 1.10, 0.168 * height, Math.cos(a) * radius * 1.10);
+      pet.rotation.set(0.24, a, 0);
+      g.add(pet);
+    }
+  }
+
+  // 3. 13 Crisp Stepped Chhatravali (Bhumi) Parasol Discs around Dark-Bronze Recessed Core (y = 0.308 .. 0.722 * height)
+  const bhumiStart = 0.308 * height;
+  const bhumiSpan = 0.412 * height;
+  const coreShaft = new THREE.Mesh(
+    new THREE.CylinderGeometry(radius * 0.19, radius * 0.64, bhumiSpan, Math.max(16, segs - 4)),
+    darkBronzeMat,
+  );
+  coreShaft.position.y = bhumiStart + bhumiSpan * 0.5;
+  coreShaft.castShadow = true;
+  g.add(coreShaft);
+
+  const bhumiCount = height >= 0.35 ? 13 : 9;
+  const stepH = bhumiSpan / bhumiCount;
+  for (let b = 0; b < bhumiCount; b++) {
+    const t = b / (bhumiCount - 1);
+    const discR = radius * (1.03 - Math.pow(t, 0.92) * 0.68);
+    const yCenter = bhumiStart + (b + 0.5) * stepH;
+    // Crisp beveled Bhumi ring (slightly narrower top slope + sharp vertical rim catching sunlight)
+    const disc = new THREE.Mesh(
+      new THREE.CylinderGeometry(discR * 0.87, discR, stepH * 0.68, segs),
+      goldMat,
+    );
+    disc.position.y = yCenter;
+    disc.castShadow = true;
+    g.add(disc);
+  }
+
+  // 4. Wide Gilded Chhatra (Royal Parasol Canopy) + Beaded Rim + 8 Micro Kinkini Drops (y = 0.720 .. 0.790 * height)
+  const chhatraPts = [
+    new THREE.Vector2(0.002, 0.778 * height),
+    new THREE.Vector2(radius * 0.24, 0.774 * height),
+    new THREE.Vector2(radius * 0.52, 0.752 * height),
+    new THREE.Vector2(radius * 0.70, 0.726 * height),
+    new THREE.Vector2(radius * 0.72, 0.714 * height),
+    new THREE.Vector2(radius * 0.64, 0.714 * height),
+    new THREE.Vector2(radius * 0.46, 0.738 * height),
+    new THREE.Vector2(0.002, 0.750 * height),
+  ];
+  const chhatraGeo = weldLatheSeamNormals(new THREE.LatheGeometry(chhatraPts, segs), segs);
+  const chhatraMesh = new THREE.Mesh(chhatraGeo, goldMat);
+  chhatraMesh.castShadow = true;
+  g.add(chhatraMesh);
+
+  const chhatraRim = new THREE.Mesh(
+    new THREE.TorusGeometry(radius * 0.70, radius * 0.036, 8, segs),
+    darkBronzeMat,
+  );
+  chhatraRim.rotation.x = Math.PI * 0.5;
+  chhatraRim.position.y = 0.718 * height;
+  g.add(chhatraRim);
+
+  if (height >= 0.40) {
+    const dropGeo = new THREE.ConeGeometry(radius * 0.034, 0.036 * height, 8);
+    const dropBeadGeo = new THREE.SphereGeometry(radius * 0.032, 6, 6);
+    for (let k = 0; k < 8; k++) {
+      const ka = (k / 8) * Math.PI * 2;
+      const dx = Math.cos(ka) * radius * 0.67;
+      const dz = Math.sin(ka) * radius * 0.67;
+      const dCone = new THREE.Mesh(dropGeo, goldMat);
+      dCone.position.set(dx, 0.696 * height, dz);
+      const dBead = new THREE.Mesh(dropBeadGeo, turquoiseMat ?? darkBronzeMat);
+      dBead.position.set(dx, 0.676 * height, dz);
+      g.add(dCone, dBead);
+    }
+  }
+
+  // 5. Celestial Nyi-Dawa (Crescent Moon + Sun Disc) & Sharp Chintamani Flame Jewel Spire (y = 0.778 .. 1.00 * height)
+  const apexStem = new THREE.Mesh(
+    new THREE.CylinderGeometry(radius * 0.14, radius * 0.22, 0.038 * height, 18),
+    goldMat,
+  );
+  apexStem.position.y = 0.794 * height;
+
+  const crescentR = radius * 0.21;
+  const crescentTube = radius * 0.048;
+  const crescentStart = Math.PI * 0.925;
+  const crescentArc = Math.PI * 1.15;
+  const crescent = new THREE.Mesh(
+    new THREE.TorusGeometry(crescentR, crescentTube, 8, 20, crescentArc),
+    goldMat,
+  );
+  crescent.rotation.z = crescentStart;
+  crescent.position.y = 0.838 * height;
+
+  const hornCapGeo = new THREE.SphereGeometry(crescentTube * 0.98, 8, 6);
+  for (const ang of [crescentStart, crescentStart + crescentArc]) {
+    const cap = new THREE.Mesh(hornCapGeo, goldMat);
+    cap.position.set(Math.cos(ang) * crescentR, 0.838 * height + Math.sin(ang) * crescentR, 0);
+    g.add(cap);
+  }
+
+  const sunDisc = new THREE.Mesh(
+    new THREE.SphereGeometry(radius * 0.125, 14, 10),
+    goldMat,
+  );
+  sunDisc.scale.set(1.0, 1.0, 0.68);
+  sunDisc.position.y = 0.854 * height;
+
+  const flamePts = new THREE.SplineCurve([
+    new THREE.Vector2(0.002, 0.876 * height),
+    new THREE.Vector2(radius * 0.11, 0.882 * height),
+    new THREE.Vector2(radius * 0.16, 0.914 * height),
+    new THREE.Vector2(radius * 0.095, 0.952 * height),
+    new THREE.Vector2(radius * 0.032, 0.984 * height),
+    new THREE.Vector2(0.001, height),
+  ]).getPoints(20);
+  const flameGeo = weldLatheSeamNormals(new THREE.LatheGeometry(flamePts, Math.max(20, segs - 4)), Math.max(20, segs - 4));
+  const flameTip = new THREE.Mesh(flameGeo, goldMat);
+  flameTip.castShadow = true;
+
+  g.add(apexStem, crescent, sunDisc, flameTip);
   return g;
 }
 
@@ -2174,7 +2309,7 @@ function getIncenseEmberShaderMat(): THREE.ShaderMaterial {
   return cachedIncenseEmberShaderMat;
 }
 
-function createRealisticIncenseSmokePlume(): THREE.Group {
+export function createRealisticIncenseSmokePlume(): THREE.Group {
   const g = getBoudhaGateSharedCache();
   const group = new THREE.Group();
   group.userData.noMerge = true;
@@ -2220,7 +2355,7 @@ function createRealisticIncenseSmokePlume(): THREE.Group {
  * double pearl beading collars, engraved mantra relief band, turquoise/coral knop cabochons,
  * coiled brass wick holder, concave molten ghee bath, and realistic volumetric animated fire.
  */
-function buildDetailedChoemeButterLamp(
+export function buildDetailedChoemeButterLamp(
   mats: StupaPbrMaterials,
   scale = 1.0,
 ): THREE.Group {
@@ -2340,7 +2475,7 @@ function buildDetailedChoemeButterLamp(
  * by linked chain, hexagonal brass lattice cage, handmade Lokta paper shade, interior
  * oil flame, upturned pagoda eaves with corner bells, and crimson silk drop tassel.
  */
-function buildGateHangingLantern(dropLen: number, mats: StupaPbrMaterials): THREE.Group {
+export function buildGateHangingLantern(dropLen: number, mats: StupaPbrMaterials): THREE.Group {
   const g = getBoudhaGateSharedCache();
   const root = new THREE.Group();
   const bronze = mats.agedBronzeMat;
@@ -2499,7 +2634,7 @@ function buildGateHangingLantern(dropLen: number, mats: StupaPbrMaterials): THRE
  * Builds an authentic multi-part Tibetan silk & brass drop tassel (gold suspension eyelet,
  * turned bell ferrule cap, pearl bead collar, and flared silk fringe skirt — zero upside-down spikes).
  */
-function buildTibetanSilkTassel(
+export function buildTibetanSilkTassel(
   mats: StupaPbrMaterials,
   scale = 1.0,
   crimson = true,
@@ -2532,7 +2667,7 @@ function buildTibetanSilkTassel(
  * with pearl garland & 4 directional Tathagata shrine niches, hand-painted Wisdom-Eye Harmika,
  * scalloped parasol canopy, 13-tier Chhatravali spire, and flame Gajur finial.
  */
-function buildMuseumVotiveChaitya(mats: StupaPbrMaterials): THREE.Group {
+export function buildMuseumVotiveChaitya(mats: StupaPbrMaterials): THREE.Group {
   const g = getBoudhaGateSharedCache();
   const root = new THREE.Group();
   const gold = mats.buddhaGoldMat;
@@ -2631,7 +2766,7 @@ function buildMuseumVotiveChaitya(mats: StupaPbrMaterials): THREE.Group {
  * 32-segment hammered bronze bell body with gilded waist cordons -> spherical clapper &
  * embossed Pipal-leaf wind-catcher pendulum).
  */
-function buildDetailedKinkiniBellAssembly(
+export function buildDetailedKinkiniBellAssembly(
   mats: StupaPbrMaterials,
   scale = 1.0,
 ): THREE.Group {
@@ -2711,7 +2846,7 @@ function buildDetailedKinkiniBellAssembly(
  * carved vermilion-and-gold Salabhanjika deity relief, and sculpted Makara-scroll upper bracket
  * tucked strictly at y <= len so zero geometry ever pokes above the sloped roof soffit.
  */
-function buildTibetanTundalStrut(
+export function buildTibetanTundalStrut(
   len: number,
   mats: StupaPbrMaterials,
 ): THREE.Group {
@@ -3215,7 +3350,7 @@ export function buildSculptedDhyaniBuddha(
  * Builds a projecting sculpted Newari-Tibetan Gilded Torana Tympanum + Kirtimukha crest +
  * Makara-scroll horseshoe arch + central Dhyani Buddha relief on a Double-Lotus throne.
  */
-function buildTibetanToranaPediment(
+export function buildTibetanToranaPediment(
   scale: number,
   mats: StupaPbrMaterials,
   opts?: { dormerDepth?: number },
@@ -3462,8 +3597,8 @@ function buildTibetanToranaPediment(
     chepuGroup.add(chepuEye, chepuBrow, chepuHorn, chepuFang, chepuPaw);
   }
 
-  const topGajur = buildTibetanGoldenGajur(0.58, 0.12, brightGold, bronze, turq);
-  topGajur.position.set(0, 1.60, -0.02);
+  const topGajur = buildTibetanGoldenGajur(0.60, 0.125, brightGold, bronze, turq);
+  topGajur.position.set(0, 1.56, -0.02);
   torana.add(chepuGroup, topGajur);
 
   torana.scale.setScalar(scale);
@@ -3568,7 +3703,7 @@ export function buildDharmachakraAndTwinDeer(mats: StupaPbrMaterials, scale = 1.
  * colonnettes, central diamond trellis + lotus rosette medallion, dentil cornice, drip hood,
  * scrolled side ear brackets, and gilded Kalash crown.
  */
-function buildDetailedNewariAnkhiJhyaWindow(
+export function buildDetailedNewariAnkhiJhyaWindow(
   mats: StupaPbrMaterials,
   options: { scale?: number; showSideEars?: boolean } = {},
 ): THREE.Group {

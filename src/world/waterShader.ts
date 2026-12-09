@@ -10,6 +10,16 @@ export interface WaterShaderOptions {
   shallowTint?: THREE.ColorRepresentation;
   deepTint?: THREE.ColorRepresentation;
   clearBasin?: boolean;
+  causticScale?: number;
+  depthScale?: number;
+}
+
+export interface UnderwaterBedCausticOptions {
+  waterY?: number;
+  causticScale?: number;
+  strength?: number;
+  baseLift?: number;
+  tint?: THREE.ColorRepresentation;
 }
 
 export const WATER_RIPPLE_COUNT = 12;
@@ -44,6 +54,64 @@ let lastSoftReflectorRenderMs = -1000;
 const _camDeltaPos = new THREE.Vector3();
 
 /**
+ * Shared GLSL Voronoi cellular water caustic & optical refraction functions.
+ * Produces crisp intersecting sunlit caustic webs with pinched glowing nodes
+ * and soft turquoise dispersion halos across all water surfaces and beds.
+ */
+export const WATER_VORONOI_CAUSTICS_GLSL = /* glsl */ `
+  vec2 waterHash22(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.xx + p3.yz) * p3.zy);
+  }
+
+  vec2 waterVoronoiLayer(vec2 uv, float t) {
+    vec2 i = floor(uv);
+    vec2 f = fract(uv);
+    float md1 = 8.0;
+    float md2 = 8.0;
+    for (int y = -1; y <= 1; y++) {
+      for (int x = -1; x <= 1; x++) {
+        vec2 g = vec2(float(x), float(y));
+        vec2 o = waterHash22(i + g);
+        o = 0.5 + 0.42 * sin(t + 6.283185 * o);
+        vec2 r = g + o - f;
+        float d = dot(r, r);
+        if (d < md1) {
+          md2 = md1;
+          md1 = d;
+        } else if (d < md2) {
+          md2 = d;
+        }
+      }
+    }
+    float edge = sqrt(max(md2, 0.00001)) - sqrt(max(md1, 0.00001));
+    float ridge = exp(-edge * 7.8);
+    float halo = exp(-edge * 2.5);
+    return vec2(ridge, halo);
+  }
+
+  float evalWaterCaustics(vec2 worldXZ, float t, float camDist, float scale) {
+    vec2 p1 = worldXZ * (0.64 * scale);
+    p1 += 0.25 * vec2(sin(p1.y * 1.45 + t * 0.68), cos(p1.x * 1.35 - t * 0.61));
+    vec2 c1 = waterVoronoiLayer(p1, t * 1.12);
+
+    float detailFade = 1.0 - smoothstep(42.0, 96.0, camDist);
+    vec2 c2 = vec2(0.0);
+    if (detailFade > 0.01) {
+      mat2 rot37 = mat2(0.7986, -0.6018, 0.6018, 0.7986);
+      vec2 p2 = (rot37 * worldXZ) * (1.04 * scale) + vec2(3.7, -2.1);
+      p2 += 0.21 * vec2(cos(p2.y * 1.62 - t * 0.82), sin(p2.x * 1.71 + t * 0.75));
+      c2 = waterVoronoiLayer(p2, -t * 0.89 + 2.4) * detailFade;
+    }
+
+    float sharp = c1.x * 0.74 + c2.x * 0.54 + (c1.x * c2.x) * 0.68;
+    float soft = c1.y * 0.24 + c2.y * 0.16;
+    return clamp(sharp + soft, 0.0, 1.65);
+  }
+`;
+
+/**
  * Spawns an expanding concentric water ripple ring in world XZ coordinates
  * (shared automatically across river, glacial lake, and temple ponds).
  */
@@ -53,7 +121,6 @@ export function triggerWaterRipple(
   elapsed: number,
   strength = 1.0,
 ): void {
-  // Prevent flooding all slots within the same frame at the same point
   if (elapsed - lastRippleTime < 0.04) {
     const prev = rippleSlots[(rippleCursor + WATER_RIPPLE_COUNT - 1) % WATER_RIPPLE_COUNT];
     if (Math.hypot(prev.x - worldX, prev.y - worldZ) < 0.65) return;
@@ -61,6 +128,79 @@ export function triggerWaterRipple(
   rippleSlots[rippleCursor].set(worldX, worldZ, elapsed, THREE.MathUtils.clamp(strength, 0.25, 2.0));
   rippleCursor = (rippleCursor + 1) % WATER_RIPPLE_COUNT;
   lastRippleTime = elapsed;
+}
+
+/**
+ * Projects animated Voronoi sunlight caustics onto any submerged pond/canal/basin floor
+ * BEFORE Three.js shadow-map evaluation so shadows cast by bridges, temples, boats,
+ * and pillars stay crisp and dark while sunlit floor patches shimmer with caustics.
+ */
+export function applyUnderwaterBedCaustics(
+  material: THREE.MeshStandardMaterial,
+  options: UnderwaterBedCausticOptions = {},
+): void {
+  const hasWaterY = typeof options.waterY === 'number' && Number.isFinite(options.waterY);
+  const waterY = options.waterY ?? 9999;
+  const causticScale = options.causticScale ?? 1.05;
+  const strength = options.strength ?? 1.0;
+  const baseLift = options.baseLift ?? 0.0;
+  const tint = new THREE.Color(options.tint ?? 0x4ae8ff);
+
+  material.customProgramCacheKey = () =>
+    `underwater-bed-caustics-v1-${hasWaterY ? waterY.toFixed(2) : 'all'}-${causticScale.toFixed(2)}-${strength.toFixed(2)}-${baseLift.toFixed(2)}`;
+
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uBedCausticTime = REFLECTIVE_WATER_ENV_UNIFORMS.uWaterTime;
+    shader.uniforms.uBedSunDir = REFLECTIVE_WATER_ENV_UNIFORMS.uSunDir;
+    shader.uniforms.uBedSunColor = REFLECTIVE_WATER_ENV_UNIFORMS.uSunColor;
+    shader.uniforms.uBedSkyColor = REFLECTIVE_WATER_ENV_UNIFORMS.uSkyColor;
+    shader.uniforms.uBedCausticTint = { value: tint };
+
+    shader.vertexShader = `
+      varying vec3 vBedCausticWorldPos;
+      ${shader.vertexShader}
+    `.replace(
+      '#include <project_vertex>',
+      `vec4 cbwp = modelMatrix * vec4(transformed, 1.0);
+       #ifdef USE_INSTANCING
+         cbwp = modelMatrix * instanceMatrix * vec4(transformed, 1.0);
+       #endif
+       vBedCausticWorldPos = cbwp.xyz;
+       #include <project_vertex>`,
+    );
+
+    shader.fragmentShader = `
+      uniform float uBedCausticTime;
+      uniform vec3 uBedSunDir;
+      uniform vec3 uBedSunColor;
+      uniform vec3 uBedSkyColor;
+      uniform vec3 uBedCausticTint;
+      varying vec3 vBedCausticWorldPos;
+      ${WATER_VORONOI_CAUSTICS_GLSL}
+      ${shader.fragmentShader}
+    `.replace(
+      '#include <color_fragment>',
+      `#include <color_fragment>
+       {
+         float subMask = ${
+           hasWaterY
+             ? `1.0 - smoothstep(${(waterY - 0.06).toFixed(3)}, ${(waterY + 0.03).toFixed(3)}, vBedCausticWorldPos.y)`
+             : '1.0'
+         };
+         if (subMask > 0.01) {
+           float cDist = length(cameraPosition - vBedCausticWorldPos);
+           float cVal = evalWaterCaustics(vBedCausticWorldPos.xz, uBedCausticTime * 0.95, cDist, ${causticScale.toFixed(2)});
+           float daySun = smoothstep(-0.08, 0.36, uBedSunDir.y) * 0.86 + 0.14;
+           float bedLift = ${baseLift.toFixed(3)};
+           if (bedLift > 0.001) {
+             diffuseColor.rgb = mix(diffuseColor.rgb, max(diffuseColor.rgb, vec3(0.24, 0.42, 0.48)), bedLift * subMask);
+           }
+           vec3 sunTint = mix(uBedCausticTint, uBedSunColor * vec3(0.68, 0.96, 1.0), 0.35);
+           diffuseColor.rgb += sunTint * (cVal * ${strength.toFixed(2)} * 0.56 * daySun * subMask);
+         }
+       }`,
+    );
+  };
 }
 
 export interface ReflectivePondOptions {
@@ -72,12 +212,17 @@ export interface ReflectivePondOptions {
   rippleStrength?: number;
   anchorWorldPos?: THREE.Vector3;
   maxActiveDistance?: number;
+  causticScale?: number;
 }
 
 /**
- * Creates a real-time planar reflective water surface using Three.js Reflector
- * blended with animated capillary ripples, interactive footstep/prop wave rings,
- * Schlick Fresnel reflection, deep sacred pond emerald tint, and atmospheric fog.
+ * Creates a real-time planar reflective & optically translucent water surface using
+ * Three.js Reflector blended with:
+ * - Multi-octave Gerstner-inspired capillary waves & analytical normals
+ * - Snell-refracted dual-layer Voronoi cellular caustics
+ * - Beer-Lambert depth absorption (crystal clear shallow turquoise -> deep cerulean)
+ * - Schlick Fresnel sky/environment reflection & pinpoint sun sparkles
+ * - Delicate organic FBM shoreline foam & interactive ripple rings
  */
 export function createReflectivePondSurface(
   geometry: THREE.BufferGeometry,
@@ -86,17 +231,18 @@ export function createReflectivePondSurface(
   const isSoft = Boolean(options.isSoftwareGl);
   const texSize = options.textureSize ?? (isSoft ? 128 : 512);
   const softSlot = nextSoftReflectorSlot++;
-  const deepColor = new THREE.Color(options.deepTint ?? 0x0b2d30);
-  const shallowColor = new THREE.Color(options.shallowTint ?? 0x226863);
-  const reflectivity = options.reflectivity ?? 0.86;
-  const rippleStrength = options.rippleStrength ?? 0.022;
+  const deepColor = new THREE.Color(options.deepTint ?? 0x054a7a);
+  const shallowColor = new THREE.Color(options.shallowTint ?? 0x1cc3dc);
+  const reflectivity = options.reflectivity ?? 0.84;
+  const rippleStrength = options.rippleStrength ?? 0.024;
+  const causticScale = options.causticScale ?? 1.05;
   const anchorPos = (options.anchorWorldPos ?? new THREE.Vector3(-280, 0, 96)).clone();
   const maxActiveDist = options.maxActiveDistance ?? 145;
 
   const customShader = {
     name: 'SacredPondReflectiveWaterShader',
     uniforms: {
-      color: { value: new THREE.Color(0xc8dfdd) },
+      color: { value: new THREE.Color(0xdaf4f8) },
       tDiffuse: { value: null },
       textureMatrix: { value: new THREE.Matrix4() },
       uWaterTime: { value: 0 },
@@ -110,6 +256,7 @@ export function createReflectivePondSurface(
       uShallowColor: { value: shallowColor },
       uReflectivity: { value: reflectivity },
       uRippleStrength: { value: rippleStrength },
+      uCausticScale: { value: causticScale },
       uWaterRipples: { value: rippleSlots },
       uPlayerWaterPos: { value: new THREE.Vector3(0, -999, 0) },
       uPlayerWaterSpeed: { value: 0 },
@@ -131,12 +278,12 @@ export function createReflectivePondSurface(
         vPondUv = uv;
         vProjUv = textureMatrix * vec4(position, 1.0);
         vec4 baseWorld = modelMatrix * vec4(position, 1.0);
-        float wt = uWaterTime * 1.15;
+        float wt = uWaterTime * 1.18;
         vec2 wp = baseWorld.xz;
-        float gain = 1.0 + clamp(uRainIntensity, 0.0, 1.0) * 0.45;
-        float wA = sin(dot(wp, vec2(0.84, 0.54)) * 1.55 - wt * 1.35) * 0.0055;
-        float wB = cos(dot(wp, vec2(-0.61, 0.79)) * 2.25 + wt * 1.05) * 0.0042;
-        float wC = sin(dot(wp, vec2(0.32, -0.95)) * 3.40 - wt * 1.65) * 0.0026;
+        float gain = 1.0 + clamp(uRainIntensity, 0.0, 1.0) * 0.48;
+        float wA = sin(dot(wp, vec2(0.84, 0.54)) * 1.45 - wt * 1.32) * 0.0075;
+        float wB = cos(dot(wp, vec2(-0.61, 0.79)) * 2.15 + wt * 1.05) * 0.0052;
+        float wC = sin(dot(wp, vec2(0.32, -0.95)) * 3.25 - wt * 1.62) * 0.0032;
         float crest = (wA + wB + wC) * gain;
         vec3 displaced = position;
         displaced.z += crest;
@@ -162,6 +309,7 @@ export function createReflectivePondSurface(
       uniform vec3 uShallowColor;
       uniform float uReflectivity;
       uniform float uRippleStrength;
+      uniform float uCausticScale;
       uniform vec4 uWaterRipples[${WATER_RIPPLE_COUNT}];
       uniform vec3 uPlayerWaterPos;
       uniform float uPlayerWaterSpeed;
@@ -174,10 +322,27 @@ export function createReflectivePondSurface(
 
       #include <logdepthbuf_pars_fragment>
 
+      ${WATER_VORONOI_CAUSTICS_GLSL}
+
       vec3 rainHash3(vec2 p) {
         vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
         p3 += dot(p3, p3.yxz + 33.33);
         return fract((p3.xxy + p3.yzz) * p3.zyx);
+      }
+
+      float pondNoise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        float a = fract(sin(dot(i, vec2(127.1, 311.7))) * 43758.5453);
+        float b = fract(sin(dot(i + vec2(1.0, 0.0), vec2(127.1, 311.7))) * 43758.5453);
+        float c = fract(sin(dot(i + vec2(0.0, 1.0), vec2(127.1, 311.7))) * 43758.5453);
+        float d = fract(sin(dot(i + vec2(1.0, 1.0), vec2(127.1, 311.7))) * 43758.5453);
+        return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+      }
+
+      float pondFbm(vec2 p) {
+        return pondNoise(p) * 0.56 + pondNoise(p * 2.13 + vec2(4.2, 1.9)) * 0.29 + pondNoise(p * 4.35 + vec2(8.1, 6.7)) * 0.15;
       }
 
       // Evaluates a localized expanding raindrop ring inside cell [0..1]^2 with zero boundary crossing
@@ -212,35 +377,36 @@ export function createReflectivePondSurface(
       void main() {
         #include <logdepthbuf_fragment>
 
-        float t = uWaterTime * 0.92;
+        float t = uWaterTime * 0.95;
         vec2 wp = vWorldPos.xz;
+        vec3 toCam = cameraPosition - vWorldPos;
+        float camDist = length(toCam);
+        vec3 V = toCam / max(camDist, 0.0001);
 
-        // Multi-angled organic capillary wave octaves with subtle cross-phase warp (genuine liquid ripples)
+        // Multi-directional organic capillary & wind wave octaves with distance antialiasing
         vec2 dir1 = vec2(0.84, 0.54);
         vec2 dir2 = vec2(-0.61, 0.79);
         vec2 dir3 = vec2(0.32, -0.95);
         vec2 dir4 = vec2(-0.92, -0.39);
-        float warp1 = sin(wp.y * 0.85 + t * 0.55) * 0.42;
-        float warp2 = cos(wp.x * 0.92 - t * 0.48) * 0.36;
-        float p1 = dot(wp, dir1) * 1.95 - t * 1.25 + warp1;
-        float p2 = dot(wp, dir2) * 2.85 + t * 0.96 + warp2;
-        float p3 = dot(wp, dir3) * 4.35 - t * 1.48 - warp1 * 0.5;
-        float p4 = dot(wp, dir4) * 6.15 + t * 1.32 + warp2 * 0.5;
+        float warp1 = pondFbm(wp * 0.46 + vec2(t * 0.18, -t * 0.14)) * 1.45;
+        float warp2 = pondFbm(wp * 0.88 + vec2(-t * 0.16, t * 0.21)) * 1.15;
+        float p1 = dot(wp, dir1) * 1.85 - t * 1.28 + warp1;
+        float p2 = dot(wp, dir2) * 2.75 + t * 0.98 + warp2;
+        float p3 = dot(wp, dir3) * 4.25 - t * 1.52 - warp1 * 0.55;
+        float p4 = dot(wp, dir4) * 6.40 + t * 1.38 + warp2 * 0.55;
         float w1 = sin(p1);
-        float w2 = cos(p2);
-        float w3 = sin(p3);
-        float w4 = cos(p4);
 
+        float aaMid = 1.0 - smoothstep(28.0, 92.0, camDist);
+        float aaHigh = 1.0 - smoothstep(12.0, 44.0, camDist);
         float rainAmt = clamp(uRainIntensity, 0.0, 1.0);
         float windGain = 1.0 + rainAmt * 0.65;
-        vec2 grad = dir1 * cos(p1) * 0.026
-                  - dir2 * sin(p2) * 0.020
-                  + dir3 * cos(p3) * 0.014
-                  - dir4 * sin(p4) * 0.0095;
+        vec2 grad = dir1 * cos(p1) * 0.048
+                  - dir2 * sin(p2) * 0.036 * aaMid
+                  + dir3 * cos(p3) * 0.024 * aaHigh
+                  - dir4 * sin(p4) * 0.015 * aaHigh;
         float gx = grad.x * windGain;
         float gz = grad.y * windGain;
 
-        // Procedural multi-scale raindrop ripple rings across pond surface when raining
         float interactiveFoam = 0.0;
         if (rainAmt > 0.005) {
           vec3 r1 = evalRainRingLayer(wp, 0.92, 0.00, 1.45, vec2(1.3, 4.7));
@@ -252,7 +418,6 @@ export function createReflectivePondSurface(
           interactiveFoam += rSum.z * 0.42;
         }
 
-        // World-space interactive concentric ripple rings (pilgrim trails, bridges, wading & splashes)
         for (int rIdx = 0; rIdx < ${WATER_RIPPLE_COUNT}; rIdx++) {
           vec4 rp = uWaterRipples[rIdx];
           float age = uWaterTime - rp.z;
@@ -271,7 +436,6 @@ export function createReflectivePondSurface(
           }
         }
 
-        // Continuous shader-based player proximity & movement wave field around pond shores
         float proxStrength = clamp(uPlayerPondProximity, 0.0, 1.0);
         if (proxStrength > 0.01) {
           vec2 pVec = wp - uPlayerWaterPos.xz;
@@ -287,77 +451,95 @@ export function createReflectivePondSurface(
         }
 
         vec3 N = normalize(vec3(-gx, 1.0, -gz));
-        vec3 toCam = cameraPosition - vWorldPos;
-        float camDist = length(toCam);
-        vec3 V = toCam / max(camDist, 0.0001);
-
         float ndv = clamp(dot(N, V), 0.0, 1.0);
-        float fresnel = 0.05 + 0.90 * pow(max(1.0 - ndv, 0.0001), 4.1);
+        // True water F0 = 0.02 Schlick Fresnel: crystal clear steep downward, mirror-like at grazing angles
+        float fresnel = 0.02 + 0.95 * pow(max(1.0 - ndv, 0.0001), 4.4);
 
-        // Edge-distance parameter from UV perimeter for brick-step depth absorption & organic shoreline lap
+        // Edge-distance parameter from UV perimeter for shallow ghat depth absorption & shoreline meniscus
         float edgeDist = clamp(min(min(vPondUv.x, 1.0 - vPondUv.x), min(vPondUv.y, 1.0 - vPondUv.y)), 0.0, 0.5);
         float shallowMask = 1.0 - smoothstep(0.0, 0.18, edgeDist);
+        float opticalDepth = mix(0.95, 0.22, shallowMask);
 
-        // Projective planar reflection lookup with strong liquid wave refraction (eliminates flat glass sheet)
+        // Projective planar reflection lookup warped organically by capillary wave normals
         vec4 reflUv = vProjUv;
         float projW = max(reflUv.w, 0.001);
-        vec2 rippleDisp = vec2(gx * 1.15, gz * 0.95) * (uRippleStrength * 17.5) * projW;
+        vec2 rippleDisp = vec2(gx * 1.15, gz * 0.95) * (uRippleStrength * 19.0) * projW;
         reflUv.xy += rippleDisp;
         vec2 safeNd = clamp(reflUv.xy / projW, 0.005, 0.995);
         reflUv.xy = safeNd * projW;
         vec3 planarRefl = texture2DProj(tDiffuse, reflUv).rgb;
 
-        // Sharp intersecting caustic web filaments + turquoise subsurface scatter on wave crests
-        float cFilamentA = 1.0 - smoothstep(0.0, 0.34, abs(sin(wp.x * 1.45 + cos(wp.y * 1.25 + t * 0.85)) + cos(wp.y * 1.55 - sin(wp.x * 1.15 - t * 0.72))));
-        float cFilamentB = 1.0 - smoothstep(0.0, 0.36, abs(cos(wp.x * 2.15 - sin(wp.y * 1.95 - t * 0.95)) - sin(wp.y * 2.05 + cos(wp.x * 1.85 + t * 0.68))));
-        float causticWeb = clamp(cFilamentA * 0.62 + cFilamentB * 0.48, 0.0, 1.0);
-        float crestScatter = smoothstep(-0.003, 0.011, vWaveCrest);
+        // Daylight / sky radiance scaling so dusk & night preserve deep moonlit sapphire
+        vec3 L = normalize(uSunDir);
+        float dayLight = clamp(smoothstep(-0.10, 0.36, L.y) * 0.84 + 0.16, 0.16, 1.0);
+        float skyLum = clamp(dot(uSkyColor, vec3(0.299, 0.587, 0.114)), 0.08, 1.0);
+        float envBrightness = max(dayLight, skyLum * 0.85);
 
-        float depthMix = clamp(0.10 + 0.16 * (1.0 - ndv) + shallowMask * 0.56, 0.0, 1.0);
-        vec3 waterBody = mix(uDeepColor, uShallowColor, depthMix);
-        waterBody += vec3(0.032, 0.125, 0.115) * crestScatter * (0.55 + shallowMask * 0.45);
-        waterBody += vec3(0.024, 0.095, 0.085) * causticWeb * (0.28 + shallowMask * 0.68);
+        // Snell's Law refracted coordinates for swimming underwater Voronoi caustics
+        vec3 refrDir = refract(-V, N, 0.75);
+        vec2 refrXZ = wp + refrDir.xz / max(abs(refrDir.y), 0.30) * opticalDepth * 0.52 + N.xz * 0.42;
+        float causticMain = evalWaterCaustics(refrXZ, t, camDist, uCausticScale);
+        float causticDisp = evalWaterCaustics(refrXZ + refrDir.xz * 0.055, t, camDist, uCausticScale);
 
-        // Blend rich water body with distorted planar reflection & sky Fresnel (not uniform glass mirror)
-        vec3 envReflect = mix(planarRefl * color * 0.92, uSkyColor * 0.86, 0.14 + rainAmt * 0.16);
-        float reflWeight = clamp(fresnel * uReflectivity * 0.74 + 0.06 - rainAmt * 0.04, 0.11, 0.72);
+        // Luminous shallow turquoise -> deep cerulean water volume + subsurface sun scatter
+        float depthMix = clamp(0.16 + 0.18 * (1.0 - ndv) + shallowMask * 0.68, 0.0, 1.0);
+        vec3 waterBody = mix(uDeepColor, uShallowColor, depthMix) * (0.28 + 0.72 * envBrightness);
+        float crestScatter = smoothstep(-0.005, 0.012, vWaveCrest);
+        float backScatter = pow(max(dot(V, normalize(-L + N * 0.55)), 0.0), 3.0);
+        waterBody += vec3(0.06, 0.36, 0.42) * (crestScatter * 0.48 + backScatter * 0.42) * dayLight;
+
+        // Crisp cyan-aqua Voronoi caustic filament glow refracted inside the water column
+        vec3 causticTint = vec3(0.18 * causticDisp, 0.48 * causticMain, 0.56 * causticMain);
+        waterBody += causticTint * (0.36 + 0.44 * shallowMask) * dayLight;
+
+        // Analytical sky gradient fallback blends seamlessly with planar reflection
+        vec3 reflVec = reflect(-V, N);
+        float skyAlt = clamp(reflVec.y, 0.0, 1.0);
+        vec3 skyFallback = mix(uSkyColor * 0.94, uSkyColor * vec3(0.58, 0.78, 0.96), pow(max(skyAlt, 0.0001), 0.65));
+        float planarWeight = smoothstep(0.015, 0.12, dot(planarRefl, vec3(1.0)));
+        vec3 envReflect = mix(skyFallback, mix(planarRefl * color, skyFallback, 0.16 + rainAmt * 0.18), planarWeight);
+
+        float reflWeight = clamp(fresnel * uReflectivity * 0.88 + 0.04 - rainAmt * 0.04, 0.06, 0.92);
         vec3 col = mix(waterBody, envReflect, reflWeight);
 
-        // Soft organic water-edge meniscus against stone/brick ghat steps
-        float organicEdgeNoise = sin(wp.x * 2.1 + wp.y * 1.7 + t * 0.7) * 0.0045 + cos(wp.x * 3.7 - wp.y * 2.9 - t * 0.9) * 0.0035;
+        // Delicate organic FBM shoreline meniscus foam hugging ghat steps & stones
+        float foamNoise = pondFbm(wp * 2.4 + vec2(t * 0.25, -t * 0.19));
+        float organicEdgeNoise = (foamNoise - 0.5) * 0.012;
         float shoreEdge = max(0.0, edgeDist + organicEdgeNoise);
-        float shoreFoam = (1.0 - smoothstep(0.0, 0.018, shoreEdge)) * (0.16 + 0.14 * smoothstep(0.2, 0.85, w1 * 0.5 + 0.5));
+        float shoreFoam = (1.0 - smoothstep(0.0, 0.022, shoreEdge))
+                        * smoothstep(0.32, 0.76, foamNoise)
+                        * (0.38 + 0.26 * smoothstep(0.15, 0.85, w1 * 0.5 + 0.5));
 
-        // Crisp sun specular sparkles on broken wave crests + subtle broader sheen
-        vec3 L = normalize(uSunDir);
+        // Crisp sun specular sparkles on broken wave crests + silky sun-path sheen
         vec3 H = normalize(L + V);
         float sunHeight = smoothstep(0.02, 0.25, L.y);
-        float specSharp = pow(max(dot(N, H), 0.0001), 220.0) * sunHeight;
-        float specSheen = pow(max(dot(N, H), 0.0001), 38.0) * sunHeight * 0.14;
-        col += uSunColor * (specSharp * 0.95 + specSheen);
+        float specSharp = pow(max(dot(N, H), 0.0001), 280.0) * sunHeight;
+        float specSheen = pow(max(dot(N, H), 0.0001), 42.0) * sunHeight * 0.16;
+        col += uSunColor * (specSharp * 1.15 + specSheen);
 
         // Interactive splash, shoreline & raindrop ring foam highlights
-        col = mix(col, vec3(0.92, 0.97, 0.96), clamp(interactiveFoam + shoreFoam, 0.0, 0.84));
+        float foamAlpha = clamp(interactiveFoam * 0.75 + shoreFoam, 0.0, 0.82);
+        col = mix(col, vec3(0.94, 0.99, 1.0), foamAlpha);
 
-        // Beer-Lambert opacity: clear turquoise glimpse at shallow steps, deeper rich absorption toward center
-        float frontAlpha = mix(0.84, 0.985, smoothstep(0.0, 0.16, edgeDist));
+        // Genuine Beer-Lambert + Schlick Fresnel translucency:
+        // steep view reveals submerged steps, stones & cast shadows; grazing angles turn reflective
+        float beerAlpha = mix(0.24, 0.54, smoothstep(0.0, 0.16, edgeDist));
+        float frontAlpha = clamp(mix(beerAlpha, 0.92, pow(fresnel, 0.85)) + foamAlpha * 0.38, 0.20, 0.95);
 
-        // Match scene exponential squared fog
         float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * camDist * camDist);
         if (!gl_FrontFacing) {
-          // Underwater underside view: Snell's window looking up toward sky + total internal reflection
           vec3 Nunder = normalize(vec3(gx, -1.0, gz));
           float ndvUnder = clamp(dot(Nunder, V), 0.0, 1.0);
-          float snellMask = smoothstep(0.58, 0.80, ndvUnder);
-          float causticUnder = clamp(cFilamentA * 0.65 + cFilamentB * 0.50, 0.0, 1.0);
-          vec3 tirCol = mix(uDeepColor * 0.72, uShallowColor * 0.96, 0.25 + 0.45 * causticUnder);
-          vec3 skyWindowCol = mix(uSkyColor * 0.92, uSunColor, 0.22 * causticUnder + 0.28 * pow(max(ndvUnder, 0.0001), 3.0));
+          float snellMask = smoothstep(0.56, 0.80, ndvUnder);
+          float causticUnder = evalWaterCaustics(wp + Nunder.xz * 0.35, t, camDist, uCausticScale);
+          vec3 tirCol = mix(uDeepColor * 0.80, uShallowColor, 0.32 + 0.45 * clamp(causticUnder, 0.0, 1.0)) * envBrightness;
+          vec3 skyWindowCol = mix(uSkyColor * 0.95, uSunColor, 0.24 * clamp(causticUnder, 0.0, 1.0) + 0.28 * pow(max(ndvUnder, 0.0001), 3.0));
           vec3 underCol = mix(tirCol, skyWindowCol, snellMask);
-          underCol += vec3(0.04, 0.14, 0.13) * causticUnder * 0.65;
-          underCol = mix(underCol, vec3(0.86, 0.96, 0.96), clamp(interactiveFoam * 0.75 + shoreFoam * 0.45, 0.0, 0.72));
-          float underFog = 1.0 - exp(-max(uFogDensity, 0.052) * max(uFogDensity, 0.052) * camDist * camDist);
-          underCol = mix(underCol, uFogColor, clamp(underFog, 0.0, 0.92));
-          gl_FragColor = vec4(underCol, 0.93);
+          underCol += vec3(0.10, 0.36, 0.42) * causticUnder * 0.55 * dayLight;
+          underCol = mix(underCol, vec3(0.88, 0.97, 0.99), clamp(interactiveFoam * 0.75 + shoreFoam * 0.45, 0.0, 0.72));
+          float underFog = 1.0 - exp(-max(uFogDensity, 0.042) * max(uFogDensity, 0.042) * camDist * camDist);
+          underCol = mix(underCol, uFogColor, clamp(underFog, 0.0, 0.90));
+          gl_FragColor = vec4(underCol, 0.92);
         } else {
           col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));
           gl_FragColor = vec4(col, frontAlpha);
@@ -374,11 +556,10 @@ export function createReflectivePondSurface(
     textureWidth: texSize,
     textureHeight: texSize,
     multisample: 0,
-    color: 0xd6e6e4,
+    color: 0xdaf4f8,
     shader: customShader,
   });
 
-  // Wire shared live environment uniforms directly after Reflector clones shader.uniforms
   const mat = reflector.material as THREE.ShaderMaterial;
   mat.uniforms.uWaterTime = REFLECTIVE_WATER_ENV_UNIFORMS.uWaterTime;
   mat.uniforms.uRainIntensity = REFLECTIVE_WATER_ENV_UNIFORMS.uRainIntensity;
@@ -394,7 +575,6 @@ export function createReflectivePondSurface(
   mat.side = THREE.DoubleSide;
   mat.transparent = true;
 
-  // Guard against recursive reflector-in-reflector renders + distance & software-GL frame pacing
   const baseOnBeforeRender = reflector.onBeforeRender;
   let hasRenderedOnce = false;
   let frameCounter = 0;
@@ -425,7 +605,6 @@ export function createReflectivePondSurface(
       }
       lastSoftReflectorRenderMs = nowMs;
     } else if (hasRenderedOnce && (frameCounter + softSlot) % 2 !== 0) {
-      // Stagger neighboring planar reflectors across odd/even frames so 2+ ponds in Lumbini never render in the same frame
       return;
     }
 
@@ -453,11 +632,13 @@ export function createReflectivePondSurface(
 }
 
 /**
- * Enhances a MeshStandardMaterial with a stylized + physically grounded GLSL water shader:
- * - Multi-octave capillary & current wave displacement
- * - Crisp Bruno-Simon-inspired layered shoreline foam contour ribbons
- * - World-space interactive concentric ripple rings from footsteps, jumps, and splashed props
- * - Analytical wave normal perturbation + Schlick Fresnel sky reflection & sun sparkles
+ * Enhances a MeshStandardMaterial (or MeshPhysicalMaterial) with a physically grounded,
+ * crystal-clear translucent GLSL water shader:
+ * - Multi-octave directional wave displacement & distance-antialiased capillary normals
+ * - Snell-refracted dual-layer Voronoi cellular caustics
+ * - Beer-Lambert optical depth color & dynamic transparency (revealing submerged beds & shadows)
+ * - Optical Schlick Fresnel sky/environment reflection & pinpoint sun sparkles in outgoingLight
+ * - World-space interactive concentric ripple rings & organic lacy shoreline foam
  */
 export function applyRealisticWaterShader(
   material: THREE.MeshStandardMaterial,
@@ -469,28 +650,30 @@ export function applyRealisticWaterShader(
   const clearBasin = Boolean(options.clearBasin);
   const maxRadius = Math.max(0.5, options.maxRadius ?? 26);
   const innerRadius = Math.max(0.0, options.innerRadius ?? 0);
-  const flowSpeed = options.flowSpeed ?? (options.mode === 'river' ? 2.15 : 1.25);
+  const flowSpeed = options.flowSpeed ?? (options.mode === 'river' ? 2.15 : 1.05);
+  const causticScale = options.causticScale ?? (clearBasin ? 1.85 : 1.05);
+  const depthScale = options.depthScale ?? 1.0;
 
   const deepColor = new THREE.Color(
     options.deepTint ??
       (options.mode === 'river'
-        ? 0x0d4c59
+        ? 0x065386
         : options.mode === 'lake'
-          ? 0x0e4f60
-          : 0x115862),
+          ? 0x054c7c
+          : 0x065a8e),
   );
   const shallowColor = new THREE.Color(
     options.shallowTint ??
       (options.mode === 'river'
-        ? 0x2f8a88
+        ? 0x1fc4dd
         : options.mode === 'lake'
-          ? 0x359699
-          : 0x32908c),
+          ? 0x22cce4
+          : 0x24d0e8),
   );
 
   material.side = THREE.DoubleSide;
   material.customProgramCacheKey = () =>
-    `realistic-water-v8-${modeCode}-${isCircle ? 'circ' : 'rect'}-${clearBasin ? 'clr' : 'std'}-${maxRadius.toFixed(1)}-${innerRadius.toFixed(2)}`;
+    `realistic-water-v10-${modeCode}-${isCircle ? 'circ' : 'rect'}-${clearBasin ? 'clr' : 'std'}-${maxRadius.toFixed(1)}-${innerRadius.toFixed(2)}-${causticScale.toFixed(2)}`;
 
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uWaterTime = uTime;
@@ -536,21 +719,21 @@ export function applyRealisticWaterShader(
          vBedDepth = aBedDepth;
          vChannelFlow = aChannelFlow;
          float waveDepthGain = smoothstep(0.015, 0.26, aBedDepth) * (0.35 + 0.65 * clamp(aChannelFlow, 0.0, 1.0));
-         float w1 = sin(position.z * 0.58 - wt * 1.18 + sin(position.x * 0.78) * 1.35) * 0.024;
-         float w2 = cos(position.x * 1.42 - position.z * 0.86 - wt * 0.92) * 0.014;
-         float w3 = sin((position.x * 2.15 + position.z * 1.75) - wt * 1.65) * 0.008;
+         float w1 = sin(position.z * 0.58 - wt * 1.18 + sin(position.x * 0.78) * 1.35) * 0.026;
+         float w2 = cos(position.x * 1.42 - position.z * 0.86 - wt * 0.92) * 0.015;
+         float w3 = sin((position.x * 2.15 + position.z * 1.75) - wt * 1.65) * 0.009;
          float wh = (w1 + w2 + w3) * waveDepthGain;`
              : modeCode === 1
                ? `
-         float w1 = sin(position.x * 0.92 + position.z * 0.55 - wt * 1.1) * 0.022;
-         float w2 = cos(position.z * 1.35 - position.x * 0.68 - wt * 0.85) * 0.015;
+         float w1 = sin(position.x * 0.92 + position.z * 0.55 - wt * 1.1) * 0.024;
+         float w2 = cos(position.z * 1.35 - position.x * 0.68 - wt * 0.85) * 0.016;
          float w3 = sin(length(position.xz) * 1.9 - wt * 1.45) * 0.009;
          float wh = w1 + w2 + w3;`
                : `
          float rad = length(position.xz);
-         float wAmp = ${clearBasin ? '0.26' : '1.0'};
-         float w1 = sin(rad * 2.2 - wt * 1.3 + sin(position.x * 1.7) * 0.4) * 0.011 * wAmp;
-         float w2 = cos(position.x * 2.6 + position.z * 2.1 - wt * 0.95) * 0.007 * wAmp;
+         float wAmp = ${clearBasin ? '0.32' : '0.75'};
+         float w1 = sin(rad * 2.2 - wt * 1.3 + sin(position.x * 1.7) * 0.4) * 0.010 * wAmp;
+         float w2 = cos(position.x * 2.6 + position.z * 2.1 - wt * 0.95) * 0.006 * wAmp;
          float wh = w1 + w2;`
          }
          transformed.y += wh;
@@ -584,6 +767,8 @@ export function applyRealisticWaterShader(
          varying float vChannelFlow;`
              : ''
          }
+
+         ${WATER_VORONOI_CAUSTICS_GLSL}
 
          float riverHash21(vec2 p) {
            p = fract(p * vec2(127.1, 311.7));
@@ -644,7 +829,13 @@ export function applyRealisticWaterShader(
         '#include <color_fragment>',
         `#include <color_fragment>
          float wt = uWaterTime * ${flowSpeed.toFixed(2)};
-         float riverDepthAlpha = 0.90;
+         float riverDepthAlpha = 0.45;
+         float wEdgeMask = 1.0;
+         float wShoreFoam = 0.0;
+         float wShallowMask = 0.5;
+         float wDepthNorm = 0.5;
+         float wFlowMask = 0.0;
+         float wEffectiveDepth = 0.45;
          ${
            modeCode === 0
              ? `
@@ -655,60 +846,59 @@ export function applyRealisticWaterShader(
          float effDepth = vBedDepth + shoreMicro;
          if (effDepth < -0.02) discard;
 
-         float meniscusFade = smoothstep(-0.012, 0.082, effDepth);
+         float meniscusFade = smoothstep(-0.012, 0.075, effDepth);
+         wEdgeMask = meniscusFade;
+         wEffectiveDepth = max(0.05, effDepth);
          float edgeDist = clamp(edgeNorm + (flowWarp - 0.5) * 0.08, 0.0, 1.0);
-         float depthNorm = clamp(effDepth / 0.68, 0.0, 1.0);
-         float shallowT = 1.0 - smoothstep(0.06, 0.52, effDepth);
+         wDepthNorm = clamp(effDepth / 0.68, 0.0, 1.0);
+         float shallowT = 1.0 - smoothstep(0.05, 0.50, effDepth);
+         wShallowMask = shallowT;
          float flowMask = clamp(vChannelFlow, 0.0, 1.0);
+         wFlowMask = flowMask;
 
          float macroFlowB = riverFbm(vec2(wpR.x * 0.92 + flowWarp * 0.85, wpR.y * 0.48 - wt * (0.68 + 0.36 * flowMask)));
          float foamLaceNoise = riverFbm(vec2(wpR.x * 2.65 + flowWarp * 1.5, wpR.y * 2.15 - wt * 0.86));
          float fineBubbleNoise = riverFbm(vec2(wpR.x * 5.8 - macroFlowB * 1.2, wpR.y * 5.2 - wt * 1.15));
 
-         // Delicate frothy shore meniscus right along 1-10cm shallow stones (zero solid white paint smears)
          float shoreMeniscusBand = smoothstep(0.002, 0.026, effDepth) * (1.0 - smoothstep(0.035, 0.125, effDepth));
-         float lacyEdge = shoreMeniscusBand * smoothstep(0.48, 0.78, foamLaceNoise * 0.65 + fineBubbleNoise * 0.45);
-         float currentStreak = smoothstep(0.68, 0.88, macroFlowB * 0.62 + foamLaceNoise * 0.44) * flowMask * smoothstep(0.18, 0.48, effDepth);`
+         float lacyEdge = shoreMeniscusBand * smoothstep(0.46, 0.78, foamLaceNoise * 0.65 + fineBubbleNoise * 0.45);
+         float currentStreak = smoothstep(0.70, 0.90, macroFlowB * 0.62 + foamLaceNoise * 0.44) * flowMask * smoothstep(0.20, 0.50, effDepth);`
              : modeCode === 1
                ? `
          float edgeNorm = clamp(length(vWaterLocal.xz) / ${maxRadius.toFixed(2)}, 0.0, 1.0);
          float angL = atan(vWaterLocal.z, vWaterLocal.x);
          float edgeNoise = sin(angL * 9.0 + wt * 0.65) * 0.025 + cos(angL * 5.0 - wt * 0.45) * 0.015;
          float edgeDist = clamp(edgeNorm + edgeNoise, 0.0, 1.05);
-         float shoreBand = smoothstep(0.89, 0.99, edgeDist);
-         float contourPhase = (1.0 - edgeDist) * 32.0 - wt * 1.25;
-         float contourWave1 = smoothstep(0.70, 0.92, sin(contourPhase)) * smoothstep(0.78, 0.95, edgeDist);
-         float contourWave2 = smoothstep(0.78, 0.94, sin(contourPhase * 0.7 + angL * 3.0)) * smoothstep(0.70, 0.89, edgeDist) * (1.0 - smoothstep(0.90, 0.97, edgeDist));
-         float f1 = sin(vWaterLocal.x * 1.25 - vWaterLocal.z * 0.95 + wt * 1.1);
-         float f2 = cos(length(vWaterLocal.xz) * 2.4 - wt * 1.35);`
-                : isCircle
-                  ? `
+         wShallowMask = smoothstep(0.55, 0.98, edgeDist);
+         wDepthNorm = 1.0 - wShallowMask;
+         wEffectiveDepth = mix(0.92, 0.18, wShallowMask);
+         float shoreBand = smoothstep(0.90, 0.99, edgeDist);
+         float foamDetail = riverFbm(vWaterWorldPos.xz * 2.2 - wt * 0.25);
+         float contourWave1 = smoothstep(0.65, 0.94, foamDetail) * shoreBand;`
+               : isCircle
+                 ? `
          float radialR = length(vWaterLocal.xz);
          float spanR = max(0.25, ${maxRadius.toFixed(2)} - ${innerRadius.toFixed(2)});
          float outerNorm = clamp((radialR - ${innerRadius.toFixed(2)}) / spanR, 0.0, 1.0);
          float edgeNorm = clamp(1.0 - min(outerNorm, 1.0 - outerNorm) * 2.0, 0.0, 1.0);
-         float angC = atan(vWaterLocal.z, vWaterLocal.x);
-         float edgeNoise = sin(angC * 6.0 + wt * 0.7) * 0.028 + cos(angC * 9.0 - wt * 0.5) * 0.018;
-         float edgeDist = clamp(edgeNorm + edgeNoise, 0.0, 1.04);
-         float shoreBand = smoothstep(0.88, 0.99, edgeDist);
-         float contourPhase = (1.0 - edgeDist) * 18.0 - wt * 1.15;
-         float contourWave1 = smoothstep(0.80, 0.96, sin(contourPhase)) * smoothstep(0.76, 0.96, edgeDist);
-         float contourWave2 = 0.0;
-         float f1 = sin(radialR * 3.8 - wt * 1.45 + cos(angC * 3.0) * 0.45);
-         float f2 = cos(vWaterLocal.x * 3.1 - vWaterLocal.z * 2.7 + wt * 1.05);`
-                  : `
+         float edgeDist = clamp(edgeNorm, 0.0, 1.0);
+         wShallowMask = smoothstep(0.52, 0.98, edgeDist);
+         wDepthNorm = 1.0 - wShallowMask;
+         wEffectiveDepth = mix(0.65, 0.16, wShallowMask) * ${depthScale.toFixed(2)};
+         float foamDetail = riverFbm(vWaterWorldPos.xz * 2.8 - wt * 0.22);
+         float shoreBand = smoothstep(0.89, 0.99, edgeDist);
+         float contourWave1 = smoothstep(0.55, 0.88, foamDetail) * shoreBand;`
+                 : `
          float edgeNorm = clamp(max(abs(vWaterLocal.x), abs(vWaterLocal.z)) / ${maxRadius.toFixed(2)}, 0.0, 1.0);
-         float edgeNoise = sin((vWaterLocal.x + vWaterLocal.z) * 2.2 - wt) * 0.025;
-         float edgeDist = clamp(edgeNorm + edgeNoise, 0.0, 1.05);
-         float shoreBand = smoothstep(0.86, 0.99, edgeDist);
-         float contourPhase = (1.0 - edgeDist) * 18.0 - wt * 1.3;
-         float contourWave1 = smoothstep(0.72, 0.92, sin(contourPhase)) * smoothstep(0.74, 0.95, edgeDist);
-         float contourWave2 = 0.0;
-         float f1 = sin(length(vWaterLocal.xz) * 3.1 - wt * 1.45);
-         float f2 = cos(vWaterLocal.x * 2.8 - vWaterLocal.z * 2.4 + wt * 1.1);`
+         float foamDetail = riverFbm(vWaterWorldPos.xz * 2.3 + vec2(wt * 0.18, -wt * 0.14));
+         float edgeDist = clamp(edgeNorm + (foamDetail - 0.5) * 0.035, 0.0, 1.05);
+         wShallowMask = smoothstep(0.56, 0.98, edgeDist);
+         wDepthNorm = 1.0 - wShallowMask;
+         wEffectiveDepth = mix(0.82, 0.18, wShallowMask) * ${depthScale.toFixed(2)};
+         float shoreBand = smoothstep(0.88, 0.99, edgeDist);
+         float contourWave1 = smoothstep(0.46, 0.86, foamDetail) * shoreBand;`
          }
 
-         // Interactive expanding concentric water ripples from footsteps, trails & rain
          float interactiveFoam = 0.0;
          float rippleGradX = 0.0;
          float rippleGradZ = 0.0;
@@ -755,58 +945,43 @@ export function applyRealisticWaterShader(
          ${
            modeCode === 0
              ? `
-         // True Beer-Lambert depth gradient: crystal-clear shallow turquoise -> luminous jade -> deep Himalayan teal
-         vec3 clearShoreCol = mix(uWaterShallow, vec3(0.36, 0.72, 0.68), 0.34);
-         vec3 midStreamCol = mix(uWaterShallow, uWaterDeep, 0.48);
-         vec3 waterCol = mix(clearShoreCol, midStreamCol, smoothstep(0.05, 0.32, effDepth));
-         waterCol = mix(waterCol, uWaterDeep, smoothstep(0.30, 0.78, effDepth));
-         waterCol = mix(waterCol, waterCol * vec3(0.88, 1.08, 1.06), macroFlowB * 0.30);
+         vec3 clearShoreCol = mix(uWaterShallow, vec3(0.28, 0.88, 0.96), 0.32);
+         vec3 midStreamCol = mix(uWaterShallow, uWaterDeep, 0.45);
+         vec3 waterCol = mix(clearShoreCol, midStreamCol, smoothstep(0.05, 0.34, effDepth));
+         waterCol = mix(waterCol, uWaterDeep, smoothstep(0.32, 0.78, effDepth));
+         waterCol = mix(waterCol, waterCol * vec3(0.90, 1.07, 1.08), macroFlowB * 0.26);
 
-         // Multi-scale refracted riverbed caustics & glacial current eddies
-         float rCausA = 1.0 - smoothstep(0.0, 0.34, abs(sin(wpR.x * 2.25 + cos(wpR.y * 1.95 - wt * 0.88)) + cos(wpR.y * 2.15 - wt * 1.02 - sin(wpR.x * 1.80))));
-         float rCausB = 1.0 - smoothstep(0.0, 0.36, abs(cos(wpR.x * 3.15 - sin(wpR.y * 2.75 - wt * 1.18)) - sin(wpR.y * 2.85 - wt * 0.92 + cos(wpR.x * 2.45))));
-         float causticWeb = clamp(rCausA * 0.56 + rCausB * 0.48, 0.0, 1.0) * (0.28 + 0.72 * shallowT);
-         waterCol += vec3(0.065, 0.185, 0.165) * causticWeb;
-
-         // Subsurface sunlit emerald glow on rising river swells
-         float crestScatter = smoothstep(-0.004, 0.022, vWaveCrest);
-         waterCol += vec3(0.04, 0.14, 0.13) * crestScatter * (0.35 + 0.65 * flowMask);
-
-         float totalFoam = clamp(lacyEdge * 0.46 + currentStreak * 0.24 + interactiveFoam * 0.72, 0.0, 0.74);
-         vec3 foamColor = vec3(0.92, 0.97, 0.99);
-         diffuseColor.rgb = mix(waterCol, foamColor, totalFoam);
-         float beerAbsorption = 1.0 - exp(-max(0.0, effDepth) * 2.45);
-         riverDepthAlpha = clamp(mix(0.24, 0.88, beerAbsorption) + totalFoam * 0.26, 0.16, 0.94) * meniscusFade;`
+         float totalFoam = clamp(lacyEdge * 0.44 + currentStreak * 0.22 + interactiveFoam * 0.72, 0.0, 0.74);
+         wShoreFoam = totalFoam;
+         diffuseColor.rgb = mix(waterCol, vec3(0.94, 0.99, 1.0), totalFoam);
+         float beerAbsorption = 1.0 - exp(-max(0.0, effDepth) * 2.05);
+         riverDepthAlpha = clamp(mix(0.18, 0.58, beerAbsorption) + totalFoam * 0.34, 0.14, 0.86) * meniscusFade;`
              : clearBasin
                ? `
-         vec3 waterCol = mix(uWaterDeep, uWaterShallow, smoothstep(0.32, 0.96, edgeNorm) * 0.42);
-         float cFilA = 1.0 - smoothstep(0.0, 0.36, abs(sin(vWaterWorldPos.x * 2.2 + cos(vWaterWorldPos.z * 1.9 + wt * 0.85)) + cos(vWaterWorldPos.z * 2.4 - sin(vWaterWorldPos.x * 1.8 - wt * 0.72))));
-         float cFilB = 1.0 - smoothstep(0.0, 0.38, abs(cos(vWaterWorldPos.x * 3.1 - sin(vWaterWorldPos.z * 2.8 - wt * 0.95)) - sin(vWaterWorldPos.z * 2.9 + cos(vWaterWorldPos.x * 2.6 + wt * 0.68))));
-         float causticWeb = clamp(cFilA * 0.58 + cFilB * 0.45, 0.0, 1.0);
-         waterCol += vec3(0.022, 0.088, 0.082) * causticWeb;
+         vec3 waterCol = mix(uWaterDeep, uWaterShallow, clamp(0.22 + wShallowMask * 0.65, 0.0, 1.0));
          float goldBounce = exp(-max(0.0, length(vWaterLocal.xz) - ${innerRadius.toFixed(2)}) * 2.15);
-         waterCol += vec3(0.14, 0.10, 0.025) * goldBounce * (0.65 + 0.35 * causticWeb);
-         float totalFoam = clamp(interactiveFoam * 0.65, 0.0, 0.55);
-         diffuseColor.rgb = mix(waterCol, vec3(0.88, 0.95, 0.96), totalFoam);`
+         waterCol += vec3(0.10, 0.07, 0.02) * goldBounce;
+         float totalFoam = clamp(interactiveFoam * 0.62, 0.0, 0.55);
+         wShoreFoam = totalFoam;
+         diffuseColor.rgb = mix(waterCol, vec3(0.92, 0.98, 1.0), totalFoam);
+         riverDepthAlpha = clamp(mix(0.28, 0.50, wDepthNorm) + totalFoam * 0.32, 0.22, 0.82);`
                : `
-         vec3 waterCol = mix(uWaterDeep, uWaterShallow, smoothstep(0.18, 0.92, edgeNorm));
-         float caustic = smoothstep(0.54, 0.96, (f1 * f2) * 0.5 + 0.5);
-         waterCol += vec3(0.03, 0.09, 0.10) * caustic;
-
-         float maxFoamCap = ${isCircle ? '0.46' : '0.84'};
-         float totalFoam = clamp(shoreBand * ${isCircle ? '0.20' : '0.52'} + contourWave1 * ${isCircle ? '0.24' : '0.62'} + contourWave2 * 0.34 + interactiveFoam, 0.0, maxFoamCap);
-         vec3 foamColor = vec3(0.90, 0.96, 0.97);
-         diffuseColor.rgb = mix(waterCol, foamColor, totalFoam);`
+         vec3 waterCol = mix(uWaterDeep, uWaterShallow, clamp(0.18 + wShallowMask * 0.72, 0.0, 1.0));
+         float totalFoam = clamp(contourWave1 * 0.42 + shoreBand * 0.16 + interactiveFoam * 0.70, 0.0, 0.68);
+         wShoreFoam = totalFoam;
+         diffuseColor.rgb = mix(waterCol, vec3(0.94, 0.99, 1.0), totalFoam);
+         riverDepthAlpha = clamp(mix(0.24, 0.54, wDepthNorm) + totalFoam * 0.34, 0.20, 0.84);`
          }`,
       )
       .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
-         ${modeCode === 0 ? 'roughnessFactor = 0.90;' : ''}`,
+         roughnessFactor = 0.06;`,
       )
       .replace(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
+         vec3 wWorldNorm = vec3(0.0, 1.0, 0.0);
          {
            float wtn = uWaterTime * ${flowSpeed.toFixed(2)};
            vec2 wpN = vWaterWorldPos.xz;
@@ -815,12 +990,11 @@ export function applyRealisticWaterShader(
            ${
              modeCode === 0
                ? `
-           // Distance-antialiased flow-advected capillary & turbulent eddy ripples (zero moire bands)
            vec2 d1N = normalize(vec2(0.87, 0.49));
            vec2 d2N = normalize(vec2(-0.76, 0.65));
            vec2 d3N = normalize(vec2(0.41, 0.91));
            vec2 d4N = normalize(vec2(-0.58, -0.81));
-           float speedFactor = 0.58 + 0.55 * flowMask;
+           float speedFactor = 0.58 + 0.55 * wFlowMask;
            vec2 advectA = vec2(sin(wpN.y * 0.16) * 0.35, -wtn * 0.72 * speedFactor);
            vec2 advectB = vec2(cos(wpN.y * 0.21) * 0.28, -wtn * 1.04 * speedFactor);
            vec2 wpFlowA = wpN + advectA;
@@ -833,98 +1007,118 @@ export function applyRealisticWaterShader(
            float p4N = dot(wpFlowB, d4N) * 6.20 + warp2N * 0.58;
            float aaMid = 1.0 - smoothstep(26.0, 82.0, worldCamDistN);
            float aaHigh = 1.0 - smoothstep(12.0, 38.0, worldCamDistN);
-           float normalGain = (0.32 + 0.72 * smoothstep(0.01, 0.28, effDepth)) * (1.0 + rainAmt * 0.55);
-           vec2 nGrad = (d1N * cos(p1N) * 0.036
-                       - d2N * sin(p2N) * 0.028 * aaMid
-                       + d3N * cos(p3N) * 0.018 * aaHigh
-                       - d4N * sin(p4N) * 0.011 * aaHigh) * normalGain;`
+           float normalGain = (0.42 + 0.68 * smoothstep(0.01, 0.28, wEffectiveDepth)) * (1.0 + rainAmt * 0.55);
+           vec2 nGrad = (d1N * cos(p1N) * 0.052
+                       - d2N * sin(p2N) * 0.038 * aaMid
+                       + d3N * cos(p3N) * 0.024 * aaHigh
+                       - d4N * sin(p4N) * 0.014 * aaHigh) * normalGain;`
                : `
            vec2 d1N = vec2(0.84, 0.54);
            vec2 d2N = vec2(-0.61, 0.79);
            vec2 d3N = vec2(0.32, -0.95);
            vec2 d4N = vec2(-0.92, -0.39);
-           float warp1N = sin(wpN.y * 1.15 + wtn * 0.55) * 0.52;
-           float warp2N = cos(wpN.x * 1.22 - wtn * 0.48) * 0.46;
-           float p1N = dot(wpN, d1N) * 2.15 - wtn * 1.18 + warp1N;
-           float p2N = dot(wpN, d2N) * 3.05 + wtn * 0.94 + warp2N;
+           float warp1N = riverFbm(wpN * 0.52 + vec2(wtn * 0.18, -wtn * 0.14)) * 1.35;
+           float warp2N = riverFbm(wpN * 0.94 + vec2(-wtn * 0.15, wtn * 0.19)) * 1.10;
+           float p1N = dot(wpN, d1N) * 2.05 - wtn * 1.18 + warp1N;
+           float p2N = dot(wpN, d2N) * 2.95 + wtn * 0.94 + warp2N;
            float p3N = dot(wpN, d3N) * 4.45 - wtn * 1.42 - warp1N * 0.5;
-           float p4N = dot(wpN, d4N) * 6.25 + wtn * 1.28 + warp2N * 0.5;
-           float slopeGain = ${clearBasin ? '0.42' : '1.0'};
-           vec2 nGrad = (d1N * cos(p1N) * 0.026
-                       - d2N * sin(p2N) * 0.020
-                       + d3N * cos(p3N) * 0.014
-                       - d4N * sin(p4N) * 0.009) * slopeGain;`
+           float p4N = dot(wpN, d4N) * 6.35 + wtn * 1.28 + warp2N * 0.5;
+           float aaMid = 1.0 - smoothstep(26.0, 82.0, worldCamDistN);
+           float aaHigh = 1.0 - smoothstep(10.0, 38.0, worldCamDistN);
+           float slopeGain = (${clearBasin ? '0.62' : '1.0'}) * (1.0 + rainAmt * 0.55);
+           vec2 nGrad = (d1N * cos(p1N) * 0.045
+                       - d2N * sin(p2N) * 0.032 * aaMid
+                       + d3N * cos(p3N) * 0.021 * aaHigh
+                       - d4N * sin(p4N) * 0.013 * aaHigh) * slopeGain;`
            }
            float gx = nGrad.x + rippleGradX;
            float gz = nGrad.y + rippleGradZ;
-           vec3 rippleWorldN = normalize(vec3(-gx, 1.0, -gz));
-           vec3 rippleViewN = normalize((viewMatrix * vec4(rippleWorldN, 0.0)).xyz);
-           normal = ${modeCode === 0 || clearBasin ? 'rippleViewN' : 'normalize(mix(normal, rippleViewN, 0.65))'};
-
-           float viewLenW = length(vViewPosition);
-           vec3 viewDirW = viewLenW > 1e-5 ? vViewPosition / viewLenW : vec3(0.0, 0.0, 1.0);
-           float ndv = clamp(dot(normal, viewDirW), 0.0, 1.0);
-           float fresnel = pow(max(1.0 - ndv, 0.0001), ${modeCode === 0 ? '3.4' : clearBasin ? '3.8' : '3.4'});
-           ${
-             modeCode === 0
-               ? `
-           vec3 worldViewDir = worldCamDistN > 1e-5 ? toWorldCamN / worldCamDistN : vec3(0.0, 1.0, 0.0);
-           float worldNdv = clamp(dot(rippleWorldN, worldViewDir), 0.0, 1.0);
-           // Schlick Fresnel F0=0.02 so downward look reveals riverbed pebbles while grazing angles reflect sky & trees
-           float worldFresnel = mix(0.02, 0.94, pow(max(1.0 - worldNdv, 0.0001), 4.5));
-
-           vec3 reflDir = reflect(-worldViewDir, rippleWorldN);
-           float skyAlt = clamp(reflDir.y, 0.0, 1.0);
-           vec3 horizonRef = mix(uSkyColor * 0.92, vec3(0.72, 0.85, 0.92), 0.30);
-           vec3 zenithRef = uSkyColor * vec3(0.52, 0.75, 0.94);
-           vec3 skyEnvRef = mix(horizonRef, zenithRef, pow(max(skyAlt, 0.0001), 0.68));
-           // Subtle Himalayan snow-ridge tint toward -Z and lush green riparian tree reflection along banks
-           float mtnBand = smoothstep(-0.08, 0.14, reflDir.y) * (1.0 - smoothstep(0.14, 0.34, reflDir.y)) * smoothstep(0.0, -0.5, reflDir.z);
-           skyEnvRef = mix(skyEnvRef, vec3(0.66, 0.78, 0.88), mtnBand * 0.40);
-           float bankTreeShade = (1.0 - smoothstep(-0.02, 0.24, reflDir.y)) * smoothstep(0.22, 0.78, abs(reflDir.x));
-           skyEnvRef = mix(skyEnvRef, vec3(0.14, 0.26, 0.17), bankTreeShade * 0.54);
-
-           diffuseColor.rgb = mix(diffuseColor.rgb, skyEnvRef, worldFresnel * 0.74 * (1.0 - totalFoam * 0.75) * meniscusFade);
+           wWorldNorm = normalize(vec3(-gx, 1.0, -gz));
+           vec3 rippleViewN = normalize((viewMatrix * vec4(wWorldNorm, 0.0)).xyz);
+           normal = rippleViewN;
+         }`,
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        `{
+           vec3 toWorldCamO = cameraPosition - vWaterWorldPos;
+           float camDistO = length(toWorldCamO);
+           vec3 worldViewDir = camDistO > 1e-5 ? toWorldCamO / camDistO : vec3(0.0, 1.0, 0.0);
+           float worldNdv = clamp(dot(wWorldNorm, worldViewDir), 0.0, 1.0);
+           float worldFresnel = 0.02 + 0.94 * pow(max(1.0 - worldNdv, 0.0001), 4.4);
 
            float sunDirLen = length(uSunDir);
            vec3 sunDirN = sunDirLen > 1e-5 ? uSunDir / sunDirLen : vec3(0.0, 1.0, 0.0);
+           float dayLight = clamp(smoothstep(-0.10, 0.36, sunDirN.y) * 0.84 + 0.16, 0.16, 1.0);
+
+           // Snell-refracted dual-layer Voronoi caustics dancing beneath the surface
+           vec3 refrDir = refract(-worldViewDir, wWorldNorm, 0.75);
+           vec2 causticSampleXZ = vWaterWorldPos.xz
+             + refrDir.xz / max(abs(refrDir.y), 0.30) * wEffectiveDepth * 0.52
+             + wWorldNorm.xz * 0.38
+             ${modeCode === 0 ? `- vec2(0.0, uWaterTime * ${(flowSpeed * 0.34).toFixed(2)})` : ''};
+           float causticVal = evalWaterCaustics(causticSampleXZ, uWaterTime * 0.95, camDistO, ${causticScale.toFixed(2)});
+           float causticDisp = evalWaterCaustics(causticSampleXZ + refrDir.xz * 0.055, uWaterTime * 0.95, camDistO, ${causticScale.toFixed(2)});
+
+           // Luminous subsurface aqua-turquoise crest scatter & Voronoi light web
+           float crestScatter = smoothstep(-0.005, 0.018, vWaveCrest);
+           float backScatter = pow(max(dot(worldViewDir, normalize(-sunDirN + wWorldNorm * 0.55)), 0.0), 3.0);
+           vec3 subSurfaceGlow = vec3(0.05, 0.30, 0.36) * (crestScatter * 0.44 + backScatter * 0.38) * dayLight;
+           vec3 causticGlow = vec3(0.15 * causticDisp, 0.42 * causticVal, 0.50 * causticVal) * (0.35 + 0.65 * wShallowMask) * dayLight;
+           outgoingLight += (subSurfaceGlow + causticGlow) * (1.0 - wShoreFoam * 0.72) * wEdgeMask;
+
+           // Optical Fresnel reflection of sky, distant Himalayan peaks & riparian banks
+           vec3 reflDir = reflect(-worldViewDir, wWorldNorm);
+           float skyAlt = clamp(reflDir.y, 0.0, 1.0);
+           vec3 horizonRef = mix(uSkyColor * 0.94, vec3(0.76, 0.89, 0.96), 0.28);
+           vec3 zenithRef = uSkyColor * vec3(0.54, 0.77, 0.96);
+           vec3 skyEnvRef = mix(horizonRef, zenithRef, pow(max(skyAlt, 0.0001), 0.66));
+           ${
+             modeCode === 0
+               ? `
+           float mtnBand = smoothstep(-0.08, 0.14, reflDir.y) * (1.0 - smoothstep(0.14, 0.34, reflDir.y)) * smoothstep(0.0, -0.5, reflDir.z);
+           skyEnvRef = mix(skyEnvRef, vec3(0.68, 0.80, 0.90), mtnBand * 0.38);
+           float bankTreeShade = (1.0 - smoothstep(-0.02, 0.24, reflDir.y)) * smoothstep(0.24, 0.80, abs(reflDir.x));
+           skyEnvRef = mix(skyEnvRef, vec3(0.14, 0.26, 0.18), bankTreeShade * 0.46);`
+               : ''
+           }
+           outgoingLight = mix(outgoingLight, skyEnvRef, worldFresnel * 0.82 * (1.0 - wShoreFoam * 0.75) * wEdgeMask);
+
+           // Crisp pinpoint sun specular sparkles & sun-path glitter
            vec3 halfSum = sunDirN + worldViewDir;
            float halfLen = length(halfSum);
            vec3 halfSun = halfLen > 1e-5 ? halfSum / halfLen : vec3(0.0, 1.0, 0.0);
-           float specPinpoint = pow(max(dot(rippleWorldN, halfSun), 0.0001), 260.0);
-           float specSheen = pow(max(dot(rippleWorldN, halfSun), 0.0001), 46.0) * 0.075;
-           float sunVis = max(0.15, sunDirN.y + 0.22) * (1.0 - totalFoam * 0.65) * meniscusFade;
-           float specEnergy = min(specPinpoint * 0.88 + specSheen, 1.10) * sunVis;
-           diffuseColor.rgb += uSunColor * specEnergy;
+           float specPinpoint = pow(max(dot(wWorldNorm, halfSun), 0.0001), 280.0);
+           float specSheen = pow(max(dot(wWorldNorm, halfSun), 0.0001), 44.0) * 0.12;
+           float sunVis = smoothstep(0.01, 0.24, sunDirN.y) * (1.0 - wShoreFoam * 0.65) * wEdgeMask;
+           outgoingLight += uSunColor * min(specPinpoint * 1.15 + specSheen, 1.35) * sunVis;
 
-           // Organic flow-warped northern confluence transition (no ruler-straight z=-412 cutoff!)
+           // Final Beer-Lambert + Fresnel opacity
+           float finalAlpha = clamp(mix(riverDepthAlpha, 0.91, pow(worldFresnel, 0.88)) + wShoreFoam * 0.36, 0.16, 0.93);
+           ${
+             modeCode === 0
+               ? `
            float northFeatherNoise = (riverFbm(vec2(vWaterWorldPos.x * 0.42, vWaterWorldPos.z * 0.28)) - 0.5) * 1.9;
            float northHeadT = smoothstep(-411.8, -405.8, vWaterWorldPos.z + northFeatherNoise);
-           float northEdgeMask = smoothstep(-0.02, 0.20, effDepth) * northHeadT;
-           diffuseColor.a = clamp(max(riverDepthAlpha, worldFresnel * 0.68 * meniscusFade), 0.0, 0.95) * northEdgeMask;`
+           float northEdgeMask = smoothstep(-0.02, 0.20, wEffectiveDepth) * northHeadT;
+           diffuseColor.a = finalAlpha * wEdgeMask * northEdgeMask;`
                : clearBasin
                  ? `
            float bRad = length(vWaterLocal.xz);
            float bSpan = max(0.25, ${maxRadius.toFixed(2)} - ${innerRadius.toFixed(2)});
            float bOuter = clamp((bRad - ${innerRadius.toFixed(2)}) / bSpan, 0.0, 1.0);
-           float bMeniscus = smoothstep(0.0, 0.04, bOuter) * smoothstep(1.0, 0.96, bOuter);
-           vec3 skyReflect = mix(vec3(0.46, 0.66, 0.78), uSkyColor, 0.45);
-           diffuseColor.rgb = mix(diffuseColor.rgb, skyReflect, fresnel * 0.26);
-           float sunSparkle = pow(clamp(max(0.0, vWaveCrest * 36.0) + max(0.0, abs(gx) + abs(gz)) * 6.5, 0.0001, 1.0), 4.0);
-           diffuseColor.rgb += uSunColor * 0.20 * sunSparkle;
-           diffuseColor.a = clamp(mix(0.42, 0.88, fresnel) * mix(0.55, 1.0, bMeniscus) + interactiveFoam * 0.42, 0.28, 0.92);`
+           float bMeniscus = smoothstep(0.0, 0.035, bOuter) * smoothstep(1.0, 0.965, bOuter);
+           diffuseColor.a = finalAlpha * mix(0.65, 1.0, bMeniscus);`
                  : `
-           vec3 skyReflect = mix(vec3(0.42, 0.60, 0.70), uSkyColor, 0.50);
-           diffuseColor.rgb = mix(diffuseColor.rgb, skyReflect, fresnel * 0.36);
-           float sunSparkle = pow(clamp(max(0.0, vWaveCrest * 18.0) + max(0.0, abs(gx) + abs(gz)) * 3.2, 0.0001, 1.0), 3.2);
-           diffuseColor.rgb += uSunColor * 0.12 * sunSparkle;`
+           diffuseColor.a = finalAlpha;`
            }
 
            if (!gl_FrontFacing) {
-             float underWindow = smoothstep(0.58, 0.84, ndv);
-             diffuseColor.rgb = mix(diffuseColor.rgb * 0.65, vec3(0.56, 0.80, 0.84), underWindow);
+             float underWindow = smoothstep(0.56, 0.82, worldNdv);
+             outgoingLight = mix(outgoingLight * 0.72, mix(uSkyColor * 0.88, uSunColor, 0.28), underWindow);
            }
-         }`,
+         }
+         #include <opaque_fragment>`,
       );
   };
 }

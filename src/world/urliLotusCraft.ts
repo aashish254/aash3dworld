@@ -4,6 +4,7 @@ import {
   createBotanicalLotusTextures,
   createRoundedSpoonLotusPetalGeo,
 } from './lumbiniBuddhaSculpt';
+import { WATER_VORONOI_CAUSTICS_GLSL } from './waterShader';
 
 export const URLI_CENTER_DIYA_LOCAL: readonly [number, number] = [0.0, 0.0];
 export const URLI_FLOATING_DIYA_COORDS: ReadonlyArray<readonly [number, number]> = [
@@ -258,6 +259,7 @@ function createUrliWaterShaderMaterial(
       uniform float uFlameIntensity;
       varying vec2 vBowlXZ;
       varying vec3 vWorldPos;
+      ${WATER_VORONOI_CAUSTICS_GLSL}
 
       float radialWave(vec2 p, vec2 c, float freq, float speed, float amp, float decay) {
         vec2 d = p - c;
@@ -268,16 +270,16 @@ function createUrliWaterShaderMaterial(
       float waterHeight(vec2 p) {
         float h = 0.0;
         // Concentric capillary ripples around center Akhanda Diya & 2 floating diyas
-        h += radialWave(p, vec2(0.0, 0.0), 46.0, 2.2, 0.0022, 4.0);
-        h += radialWave(p, vec2(-0.20, -0.14), 54.0, 2.6, 0.0017, 5.5);
-        h += radialWave(p, vec2(0.21, -0.13), 52.0, 2.4, 0.0017, 5.5);
+        h += radialWave(p, vec2(0.0, 0.0), 46.0, 2.2, 0.0024, 4.0);
+        h += radialWave(p, vec2(-0.20, -0.14), 54.0, 2.6, 0.0019, 5.5);
+        h += radialWave(p, vec2(0.21, -0.13), 52.0, 2.4, 0.0019, 5.5);
         // Gentle meniscus ripples around the 3 floating lotus pads
-        h += radialWave(p, vec2(-0.21, 0.14), 38.0, 1.6, 0.0012, 6.2);
-        h += radialWave(p, vec2(0.21, 0.11), 40.0, 1.8, 0.0011, 6.2);
-        h += radialWave(p, vec2(0.01, -0.23), 36.0, 1.5, 0.0011, 6.2);
+        h += radialWave(p, vec2(-0.21, 0.14), 38.0, 1.6, 0.0013, 6.2);
+        h += radialWave(p, vec2(0.21, 0.11), 40.0, 1.8, 0.0012, 6.2);
+        h += radialWave(p, vec2(0.01, -0.23), 36.0, 1.5, 0.0012, 6.2);
         // Subtle organic ambient wind micro-ripples
-        h += sin(dot(p, vec2(19.0, 13.0)) + uTime * 1.4) * 0.00055;
-        h += cos(dot(p, vec2(-15.0, 23.0)) - uTime * 1.1) * 0.00045;
+        h += sin(dot(p, vec2(19.0, 13.0)) + uTime * 1.4) * 0.00062;
+        h += cos(dot(p, vec2(-15.0, 23.0)) - uTime * 1.1) * 0.00050;
         return h;
       }
 
@@ -304,15 +306,21 @@ function createUrliWaterShaderMaterial(
         vec3 N = normalize(vec3(-(hX - hC) / eps, 1.0, -(hZ - hC) / eps));
 
         vec3 V = normalize(cameraPosition - vWorldPos);
+        float camDist = length(cameraPosition - vWorldPos);
         float r = length(p);
 
-        // Deep dark sacred emerald-jade water absorption + subtle warm hammered bronze inner wall bounce
-        vec3 deepWater = vec3(0.014, 0.068, 0.072);
-        vec3 midWater = vec3(0.028, 0.125, 0.122);
-        vec3 bronzeRimBounce = vec3(0.24, 0.13, 0.055);
-        float rimZone = smoothstep(0.26, 0.425, r);
-        vec3 baseCol = mix(deepWater, midWater, smoothstep(0.05, 0.32, r));
-        baseCol = mix(baseCol, bronzeRimBounce, rimZone * 0.62);
+        // Crystal-clear turquoise-cerulean water with warm hammered-bronze inner wall refraction
+        vec3 deepWater = vec3(0.022, 0.21, 0.31);
+        vec3 midWater = vec3(0.068, 0.44, 0.54);
+        vec3 bronzeRimBounce = vec3(0.28, 0.21, 0.12);
+        float rimZone = smoothstep(0.27, 0.425, r);
+        vec3 baseCol = mix(deepWater, midWater, smoothstep(0.05, 0.34, r));
+        baseCol = mix(baseCol, bronzeRimBounce, rimZone * 0.52);
+
+        // Refracted Voronoi micro-caustics inside the offering bowl
+        vec2 refrXZ = p * 7.5 + N.xz * 0.65 - (V.xz / max(abs(V.y), 0.32)) * 0.14;
+        float caust = evalWaterCaustics(refrXZ, uTime * 1.15, camDist, 1.45);
+        float dayLight = clamp((uSkyColor.r + uSkyColor.g + uSkyColor.b) * 0.48, 0.22, 1.15);
 
         // Contact AO & meniscus darkening under floating pads, floating diyas, center stem & rim wall
         float ao = 1.0;
@@ -322,13 +330,15 @@ function createUrliWaterShaderMaterial(
         ao *= mix(0.42, 1.0, smoothstep(0.060, 0.118, length(p - vec2(0.01, -0.23))));
         ao *= mix(0.48, 1.0, smoothstep(0.045, 0.088, length(p - vec2(-0.20, -0.14))));
         ao *= mix(0.48, 1.0, smoothstep(0.045, 0.088, length(p - vec2(0.21, -0.13))));
-        ao *= mix(1.0, 0.46, smoothstep(0.395, 0.432, r)); // outer bronze bowl meniscus
+        ao *= mix(1.0, 0.48, smoothstep(0.395, 0.432, r)); // outer bronze bowl meniscus
 
-        // Soft sky Fresnel reflection tinted smoothly with world sky
+        vec3 litBody = baseCol * ao + vec3(0.16, 0.62, 0.72) * caust * (0.28 * dayLight * ao);
+
+        // Physical Schlick Fresnel sky reflection tinted smoothly with world sky
         float ndotv = clamp(dot(N, V), 0.0, 1.0);
-        float fresnel = 0.04 + 0.78 * pow(1.0 - ndotv, 3.6);
-        vec3 skyRefl = clamp(uSkyColor * 0.78 + vec3(0.08, 0.13, 0.16), 0.04, 0.75);
-        vec3 col = mix(baseCol * ao, skyRefl, fresnel * 0.72);
+        float fresnel = 0.02 + 0.92 * pow(1.0 - ndotv, 4.4);
+        vec3 skyRefl = clamp(uSkyColor * 0.88 + vec3(0.08, 0.16, 0.22), 0.04, 0.88);
+        vec3 col = mix(litBody, skyRefl, fresnel * 0.78);
 
         // Warm golden-amber diya flame reflections & water shimmer
         float f0 = 0.92 + 0.08 * sin(uTime * 6.3 + 0.4);
@@ -340,11 +350,11 @@ function createUrliWaterShaderMaterial(
         flameRefl += flameWaterGlow(p, vec2(0.21, -0.13), N, V, 0.115, f2) * 0.95;
         col += flameRefl * uFlameIntensity;
 
-        // Subtle crisp wave-crest moonlight / sky specular highlight
+        // Crisp wave-crest sun / sky specular glint
         vec3 Lsky = normalize(vec3(-0.35, 0.85, 0.4));
         vec3 H = normalize(Lsky + V);
-        float spec = pow(max(dot(N, H), 0.0), 42.0) * 0.24;
-        col += skyRefl * spec;
+        float spec = pow(max(dot(N, H), 0.0), 120.0) * 0.55 + pow(max(dot(N, H), 0.0), 32.0) * 0.14;
+        col += mix(skyRefl, vec3(0.95, 0.99, 1.0), 0.65) * spec * dayLight;
 
         gl_FragColor = vec4(col, 1.0);
       }

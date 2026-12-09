@@ -975,47 +975,132 @@ export function getStupaPbrMaterials(textures: ProceduralTextureSet): StupaPbrMa
     return buildTex(c, false, 16, 16);
   });
 
-  // 6b. Real Boudhanath Terracotta / Red-Surkhi Mandala Terrace Deck with Whitewash Runoff Streaks
-  const mandalaTerraceAlbedo = getCachedTexture('stupa-mandala-terrace-albedo-v1', () => {
+  // 6b. Real Boudhanath Terracotta / Red-Surkhi Paver Mandala Terrace Deck with Whitewash Runoff & Normal/Roughness
+  const mandalaTerraceHeight = (() => {
     const s = 512;
     const [c, ctx] = makeCanvas(s, s);
-    const baseGrad = ctx.createLinearGradient(0, 0, s, s);
-    baseGrad.addColorStop(0.0, '#7e4838');
-    baseGrad.addColorStop(0.5, '#915442');
-    baseGrad.addColorStop(1.0, '#744234');
-    ctx.fillStyle = baseGrad;
+    ctx.fillStyle = '#6c6c6c';
+    ctx.fillRect(0, 0, s, s);
+    const rows = 8;
+    const cols = 4;
+    const sh = s / rows;
+    const sw = s / cols;
+    for (let r = 0; r < rows; r++) {
+      const stagger = r % 2 === 0 ? 0 : sw * 0.5;
+      for (let col = -1; col <= cols; col++) {
+        const idxCol = ((col % cols) + cols) % cols;
+        const baseH = Math.round(168 + hash2d(idxCol, r, 19) * 34);
+        const x0 = col * sw + stagger + 2.2;
+        const y0 = r * sh + 2.2;
+        const bw = sw - 4.4;
+        const bh = sh - 4.4;
+        ctx.fillStyle = `rgb(${baseH},${baseH},${baseH})`;
+        ctx.fillRect(x0, y0, bw, bh);
+        // Subtle chamfered inner stone face
+        const innerH = Math.min(240, baseH + 14);
+        ctx.fillStyle = `rgb(${innerH},${innerH},${innerH})`;
+        ctx.fillRect(x0 + 3, y0 + 3, bw - 6, bh - 6);
+      }
+    }
+    return c;
+  })();
+
+  const mandalaTerraceAlbedo = getCachedTexture('stupa-mandala-terrace-albedo-v2', () => {
+    const s = 512;
+    const [c, ctx] = makeCanvas(s, s);
+    ctx.fillStyle = '#5c3429';
     ctx.fillRect(0, 0, s, s);
 
-    // Natural terracotta mineral variation & foot-trodden dust
-    for (let i = 0; i < 3400; i++) {
-      const px = hash2d(i, 2, 31) * s;
-      const py = hash2d(i, 5, 47) * s;
-      const rx = 2 + hash2d(i, 7, 61) * 7;
-      const ry = 1.5 + hash2d(i, 9, 73) * 5;
-      ctx.fillStyle = i % 3 === 0 ? 'rgba(235, 224, 210, 0.14)' : 'rgba(84, 38, 28, 0.14)';
-      ctx.beginPath();
-      ctx.ellipse(px, py, rx, ry, hash2d(i, 4, 83) * Math.PI, 0, Math.PI * 2);
-      ctx.fill();
+    const rows = 8;
+    const cols = 4;
+    const sh = s / rows;
+    const sw = s / cols;
+    for (let r = 0; r < rows; r++) {
+      const stagger = r % 2 === 0 ? 0 : sw * 0.5;
+      for (let col = -1; col <= cols; col++) {
+        const idxCol = ((col % cols) + cols) % cols;
+        const n0 = hash2d(idxCol, r, 41);
+        const n1 = hash2d(idxCol, r, 89);
+        const cr = Math.round(122 + n0 * 32 - n1 * 10);
+        const cg = Math.round(64 + n0 * 18 - n1 * 6);
+        const cb = Math.round(48 + n0 * 14);
+        const x0 = col * sw + stagger + 2.2;
+        const y0 = r * sh + 2.2;
+        const bw = sw - 4.4;
+        const bh = sh - 4.4;
+        const g = ctx.createLinearGradient(x0, y0, x0 + bw, y0 + bh);
+        g.addColorStop(0, `rgb(${Math.min(255, cr + 10)},${Math.min(255, cg + 7)},${Math.min(255, cb + 5)})`);
+        g.addColorStop(1, `rgb(${Math.max(40, cr - 10)},${Math.max(20, cg - 7)},${Math.max(16, cb - 5)})`);
+        ctx.fillStyle = g;
+        ctx.fillRect(x0, y0, bw, bh);
+        // Fine edge lime mortar highlight
+        ctx.strokeStyle = 'rgba(222, 206, 190, 0.24)';
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(x0 + 0.6, y0 + 0.6, bw - 1.2, bh - 1.2);
+      }
     }
 
-    // Authentic Boudhanath monsoon lime whitewash drip streaks across the red terrace decks
-    for (let i = 0; i < 38; i++) {
+    // Wrap-safe terracotta mineral grit & foot-trodden dust
+    for (let i = 0; i < 2800; i++) {
+      const px = hash2d(i, 2, 31) * s;
+      const py = hash2d(i, 5, 47) * s;
+      const rx = 1.4 + hash2d(i, 7, 61) * 4.5;
+      const ry = 1.1 + hash2d(i, 9, 73) * 3.4;
+      const ang = hash2d(i, 4, 83) * Math.PI;
+      ctx.fillStyle = i % 3 === 0 ? 'rgba(232, 220, 205, 0.10)' : 'rgba(72, 30, 22, 0.13)';
+      for (const ox of [-s, 0, s]) {
+        if (px + ox < -12 || px + ox > s + 12) continue;
+        for (const oy of [-s, 0, s]) {
+          if (py + oy < -12 || py + oy > s + 12) continue;
+          ctx.beginPath();
+          ctx.ellipse(px + ox, py + oy, rx, ry, ang, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    // Authentic Boudhanath monsoon lime whitewash drip haze (wrap-safe)
+    for (let i = 0; i < 26; i++) {
       const sx = hash2d(i, 1, 97) * s;
       const sy = hash2d(i, 2, 103) * s;
-      const len = 36 + hash2d(i, 3, 113) * 90;
-      const ang = (hash2d(i, 4, 127) - 0.5) * 0.55;
-      ctx.save();
-      ctx.translate(sx, sy);
-      ctx.rotate(ang);
-      const wg = ctx.createLinearGradient(0, 0, len, 0);
-      wg.addColorStop(0.0, 'rgba(242, 238, 228, 0.42)');
-      wg.addColorStop(0.5, 'rgba(236, 232, 220, 0.22)');
-      wg.addColorStop(1.0, 'rgba(236, 232, 220, 0.0)');
-      ctx.fillStyle = wg;
-      ctx.fillRect(0, -3, len, 6 + hash2d(i, 6, 139) * 8);
-      ctx.restore();
+      const len = 26 + hash2d(i, 3, 113) * 64;
+      const ang = (hash2d(i, 4, 127) - 0.5) * 0.48;
+      const h = 5 + hash2d(i, 6, 139) * 6;
+      for (const ox of [-s, 0, s]) {
+        for (const oy of [-s, 0, s]) {
+          if (sx + ox < -len || sx + ox > s + len || sy + oy < -len || sy + oy > s + len) continue;
+          ctx.save();
+          ctx.translate(sx + ox, sy + oy);
+          ctx.rotate(ang);
+          const wg = ctx.createLinearGradient(0, 0, len, 0);
+          wg.addColorStop(0.0, 'rgba(242, 238, 228, 0.30)');
+          wg.addColorStop(0.5, 'rgba(236, 232, 220, 0.14)');
+          wg.addColorStop(1.0, 'rgba(236, 232, 220, 0.0)');
+          ctx.fillStyle = wg;
+          ctx.fillRect(0, -h * 0.5, len, h);
+          ctx.restore();
+        }
+      }
     }
     return buildTex(c, true, 1, 1);
+  });
+
+  const mandalaTerraceNormal = getCachedTexture('stupa-mandala-terrace-normal-v2', () =>
+    buildTex(heightCanvasToNormal(mandalaTerraceHeight, 1.55), false, 1, 1),
+  );
+  const mandalaTerraceRough = getCachedTexture('stupa-mandala-terrace-rough-v2', () => {
+    const s = 256;
+    const [c, ctx] = makeCanvas(s, s);
+    ctx.fillStyle = '#c4c4c4';
+    ctx.fillRect(0, 0, s, s);
+    for (let i = 0; i < 900; i++) {
+      const px = hash2d(i, 3, 21) * s;
+      const py = hash2d(i, 7, 37) * s;
+      const v = Math.round(176 + hash2d(i, 5, 53) * 52);
+      ctx.fillStyle = `rgb(${v},${v},${v})`;
+      ctx.fillRect(px, py, 6, 4);
+    }
+    return buildTex(c, false, 1, 1);
   });
 
   // 7. Ancient Mossy Carved Volcanic Stone (Chaityas, Swayambhu 365 stairs, Hilltop Parapets)
@@ -3100,11 +3185,12 @@ export function getStupaPbrMaterials(textures: ProceduralTextureSet): StupaPbrMa
         side: THREE.DoubleSide,
       }),
     ),
-    mandalaTerraceFloorMat: getCachedMaterial(textures, 'stupa-mandala-terrace-floor-mat-v1', () =>
+    mandalaTerraceFloorMat: getCachedMaterial(textures, 'stupa-mandala-terrace-floor-mat-v2', () =>
       new THREE.MeshStandardMaterial({
         map: mandalaTerraceAlbedo,
-        normalMap: limeStuccoNormal,
-        normalScale: new THREE.Vector2(0.35, 0.35),
+        normalMap: mandalaTerraceNormal,
+        normalScale: new THREE.Vector2(0.62, 0.62),
+        roughnessMap: mandalaTerraceRough,
         color: 0xffffff,
         roughness: 0.84,
         metalness: 0.02,

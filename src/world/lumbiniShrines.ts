@@ -28,6 +28,7 @@ import {
   REFLECTIVE_WATER_ENV_UNIFORMS,
   WATER_INTERACTION_UNIFORMS,
   WATER_RIPPLE_COUNT,
+  applyUnderwaterBedCaustics,
   createReflectivePondSurface,
 } from './waterShader';
 import { createWavingPrayerFlagGarland } from './prayerFlags';
@@ -1326,10 +1327,16 @@ export function buildPushkariniPond(
   const waterW = 22.0;
   const waterD = 13.4;
 
-  // Solid dark carved stone basin bed cleanly above carved valley terrain (-0.82 world / -1.17 local)
+  // Solid carved stone basin bed with sunlit Voronoi caustics beneath crystal-clear water
+  const pondFloorMat = new THREE.MeshStandardMaterial({ color: 0x3a626b, roughness: 0.86, metalness: 0.04 });
+  applyUnderwaterBedCaustics(pondFloorMat, {
+    waterY: LUMBINI_PUSHKARINI_POND.waterLevel,
+    causticScale: 1.15,
+    strength: 1.0,
+  });
   const pondFloor = new THREE.Mesh(
     new THREE.BoxGeometry(waterW + 2.4, 0.24, waterD + 2.4),
-    new THREE.MeshStandardMaterial({ color: 0x162b2d, roughness: 0.88, metalness: 0.04 }),
+    pondFloorMat,
   );
   pondFloor.position.y = -0.68; // top at ly = -0.56 (world -0.21m, 42cm below water)
   pondFloor.receiveShadow = true;
@@ -1383,10 +1390,11 @@ export function buildPushkariniPond(
   const waterMesh = createReflectivePondSurface(new THREE.PlaneGeometry(waterW, waterD, 24, 16), {
     isSoftwareGl,
     textureSize: isSoftwareGl ? 128 : 512,
-    deepTint: 0x092b2d,
-    shallowTint: 0x206762,
-    reflectivity: 0.80,
-    rippleStrength: 0.020,
+    deepTint: 0x064f80,
+    shallowTint: 0x1bc4de,
+    reflectivity: 0.84,
+    rippleStrength: 0.022,
+    causticScale: 1.15,
     anchorWorldPos: new THREE.Vector3(
       LUMBINI_PUSHKARINI_POND.centerX,
       LUMBINI_PUSHKARINI_POND.waterLevel,
@@ -3328,11 +3336,16 @@ export function buildSacredGardenSurroundingPond(
   const outMinZ = LUMBINI_SACRED_POND.outerMinZ - LUMBINI_SACRED_POND.centerZ; // -52.0
   const outMaxZ = LUMBINI_SACRED_POND.outerMaxZ - LUMBINI_SACRED_POND.centerZ; // +60.0
 
-  // 1. Solid underwater carved stone pond bed (top at ly = -0.78 -> world -0.53m, above -0.90 carved terrain)
+  // 1. Solid underwater carved stone pond bed with Voronoi caustics beneath clear water
   const bedMat = new THREE.MeshStandardMaterial({
-    color: 0x15292b,
-    roughness: 0.90,
+    color: 0x355c66,
+    roughness: 0.88,
     metalness: 0.03,
+  });
+  applyUnderwaterBedCaustics(bedMat, {
+    waterY: LUMBINI_SACRED_POND.waterLevel,
+    causticScale: 0.95,
+    strength: 0.95,
   });
   const addBedSlab = (x0: number, x1: number, z0: number, z1: number) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 0.24, z1 - z0), bedMat);
@@ -3470,10 +3483,11 @@ export function buildSacredGardenSurroundingPond(
   const surroundingWater = createReflectivePondSurface(waterGeo, {
     isSoftwareGl,
     textureSize: isSoftwareGl ? 128 : 512,
-    deepTint: 0x08272b,
-    shallowTint: 0x1c5c5a,
-    reflectivity: 0.78,
-    rippleStrength: 0.018,
+    deepTint: 0x054b7a,
+    shallowTint: 0x19bed9,
+    reflectivity: 0.84,
+    rippleStrength: 0.020,
+    causticScale: 0.95,
     anchorWorldPos: new THREE.Vector3(
       LUMBINI_SACRED_POND.centerX,
       LUMBINI_SACRED_POND.waterLevel,

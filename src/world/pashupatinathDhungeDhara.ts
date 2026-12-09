@@ -5,7 +5,7 @@ import {
   createRealisticDiyoFireRig,
 } from './janakiMandirCraft';
 import { PashupatinathPbrMaterials } from './pashupatinathTextures';
-import { applyRealisticWaterShader } from './waterShader';
+import { applyRealisticWaterShader, applyUnderwaterBedCaustics } from './waterShader';
 
 export interface DhungeDharaBuild {
   group: THREE.Group;
@@ -252,7 +252,16 @@ export function buildDetailedDhungeDhara(mats: PashupatinathPbrMaterials): Dhung
     roughness: 0.22,
     metalness: 0.10,
   });
-  const basinFloor = new THREE.Mesh(new THREE.BoxGeometry(3.64, 0.06, 3.64), wetStoneFloorMat);
+  const submergedBasinFloorMat = new THREE.MeshStandardMaterial({
+    color: 0x355860,
+    roughness: 0.56,
+    metalness: 0.06,
+  });
+  applyUnderwaterBedCaustics(submergedBasinFloorMat, {
+    causticScale: 2.0,
+    strength: 0.95,
+  });
+  const basinFloor = new THREE.Mesh(new THREE.BoxGeometry(3.64, 0.06, 3.64), submergedBasinFloorMat);
   basinFloor.position.set(0, 0.19, 0.1125);
   basinFloor.receiveShadow = true;
   dhara.add(basinFloor);
@@ -524,19 +533,22 @@ export function buildDetailedDhungeDhara(mats: PashupatinathPbrMaterials): Dhung
 
   // Animated Realistic GLSL Rippling Clear Pool Water Surface (y = 0.34m, strictly inside innerLiner!)
   const basinPoolMat = new THREE.MeshStandardMaterial({
-    color: 0x165e66,
-    roughness: 0.08,
-    metalness: 0.12,
+    color: 0xffffff,
+    roughness: 0.06,
+    metalness: 0.0,
+    envMapIntensity: 0.12,
     transparent: true,
-    opacity: 0.80,
+    opacity: 1.0,
+    depthWrite: false,
   });
   applyRealisticWaterShader(basinPoolMat, SACRED_FLAME_UNIFORM_TIME, {
     mode: 'pond',
     clearBasin: true,
-    deepTint: 0x0a3940,
-    shallowTint: 0x22797e,
+    deepTint: 0x075a8e,
+    shallowTint: 0x24cde6,
     flowSpeed: 0.95,
     maxRadius: 2.2,
+    causticScale: 2.0,
   });
   const basinWater = new THREE.Mesh(new THREE.PlaneGeometry(3.44, 3.52, 24, 24), basinPoolMat);
   basinWater.rotation.x = -Math.PI * 0.5;

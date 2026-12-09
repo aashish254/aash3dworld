@@ -12,6 +12,7 @@ import {
 import {
   REFLECTIVE_WATER_ENV_UNIFORMS,
   applyRealisticWaterShader,
+  applyUnderwaterBedCaustics,
 } from './waterShader';
 import {
   createRealisticDiyoFireRig,
@@ -2774,9 +2775,9 @@ export function createMonumentalBabyBuddhaMonument(
 
   const deepPoolWaterMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
-    roughness: 0.035,
-    metalness: 0.05,
-    envMapIntensity: 1.35,
+    roughness: 0.06,
+    metalness: 0.0,
+    envMapIntensity: 0.14,
     transparent: true,
     opacity: 1.0,
     depthWrite: false,
@@ -2787,9 +2788,10 @@ export function createMonumentalBabyBuddhaMonument(
     innerRadius: 0.64,
     maxRadius: 2.86,
     flowSpeed: 0.85,
-    deepTint: 0x052429,
-    shallowTint: 0x0f494d,
+    deepTint: 0x075a8e,
+    shallowTint: 0x26d2ea,
     clearBasin: true,
+    causticScale: 1.85,
   });
 
   const botanicalLotusTex = createBotanicalLotusTextures();
@@ -3214,6 +3216,21 @@ export function createMonumentalBabyBuddhaMonument(
 
     root.add(brazier);
   }
+
+  const basinFloorMat = craftMats.basaltMat.clone();
+  basinFloorMat.color.setHex(0x3a525c);
+  basinFloorMat.roughness = 0.86;
+  applyUnderwaterBedCaustics(basinFloorMat, {
+    causticScale: 1.85,
+    strength: 1.0,
+  });
+  const basinFloorGeo = new THREE.RingGeometry(0.62, 2.84, 48, 2);
+  basinFloorGeo.rotateX(-Math.PI / 2);
+  const basinFloorDisc = new THREE.Mesh(basinFloorGeo, basinFloorMat);
+  basinFloorDisc.position.y = 0.333;
+  basinFloorDisc.receiveShadow = true;
+  basinFloorDisc.userData.nonCollidable = true;
+  root.add(basinFloorDisc);
 
   const poolGeo = new THREE.RingGeometry(0.62, 2.86, 64, 18);
   poolGeo.rotateX(-Math.PI / 2);

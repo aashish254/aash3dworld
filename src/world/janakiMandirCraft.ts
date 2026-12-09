@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { applyUnderwaterBedCaustics } from './waterShader';
 
 /**
  * Shared reusable geometry cache for high-detail turned & sculpted Nepali sacred architecture,
@@ -395,7 +396,11 @@ export function getFlameBodyShaderMat(): THREE.ShaderMaterial {
         vH = h;
         float ang = atan(position.z, position.x);
         vAngle = ang;
-        vec4 originW = modelMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+        vec4 originLocal = vec4(0.0, 0.0, 0.0, 1.0);
+        #ifdef USE_INSTANCING
+          originLocal = instanceMatrix * originLocal;
+        #endif
+        vec4 originW = modelMatrix * originLocal;
         float seed = dot(originW.xz, vec2(1.73, 2.41)) + originW.y * 0.91;
         vSeed = seed;
 
@@ -417,8 +422,16 @@ export function getFlameBodyShaderMat(): THREE.ShaderMaterial {
         p.z += swayZ;
         p.y *= tipStretch;
 
-        vec4 mvPos = modelViewMatrix * vec4(p, 1.0);
-        vViewNormal = normalize(normalMatrix * normal);
+        vec4 localP = vec4(p, 1.0);
+        vec3 instN = normal;
+        #ifdef USE_INSTANCING
+          localP = instanceMatrix * localP;
+          mat3 im = mat3(instanceMatrix);
+          mat3 adj = mat3(cross(im[1], im[2]), cross(im[2], im[0]), cross(im[0], im[1]));
+          instN = adj * instN;
+        #endif
+        vec4 mvPos = modelViewMatrix * localP;
+        vViewNormal = normalize(normalMatrix * instN);
         vViewDir = normalize(-mvPos.xyz);
         gl_Position = projectionMatrix * mvPos;
       }
@@ -492,7 +505,11 @@ export function getFlameCoreShaderMat(): THREE.ShaderMaterial {
       void main() {
         float h = clamp(position.y / 1.48, 0.0, 1.0);
         vH = h;
-        vec4 originW = modelMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+        vec4 originLocal = vec4(0.0, 0.0, 0.0, 1.0);
+        #ifdef USE_INSTANCING
+          originLocal = instanceMatrix * originLocal;
+        #endif
+        vec4 originW = modelMatrix * originLocal;
         float seed = dot(originW.xz, vec2(1.73, 2.41)) + originW.y * 0.91;
         vSeed = seed;
 
@@ -501,8 +518,16 @@ export function getFlameCoreShaderMat(): THREE.ShaderMaterial {
         p.z += cos(uTime * 5.1 + h * 5.1 + seed * 1.3) * 0.21 * h * h;
         p.y *= 1.0 + 0.11 * sin(uTime * 7.9 + seed);
 
-        vec4 mvPos = modelViewMatrix * vec4(p, 1.0);
-        vViewNormal = normalize(normalMatrix * normal);
+        vec4 localP = vec4(p, 1.0);
+        vec3 instN = normal;
+        #ifdef USE_INSTANCING
+          localP = instanceMatrix * localP;
+          mat3 im = mat3(instanceMatrix);
+          mat3 adj = mat3(cross(im[1], im[2]), cross(im[2], im[0]), cross(im[0], im[1]));
+          instN = adj * instN;
+        #endif
+        vec4 mvPos = modelViewMatrix * localP;
+        vViewNormal = normalize(normalMatrix * instN);
         vViewDir = normalize(-mvPos.xyz);
         gl_Position = projectionMatrix * mvPos;
       }
@@ -551,7 +576,11 @@ export function getFlameWispShaderMat(): THREE.ShaderMaterial {
       void main() {
         vUv = uv;
         float h = clamp(position.y / 1.68, 0.0, 1.0);
-        vec4 originW = modelMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+        vec4 originLocal = vec4(0.0, 0.0, 0.0, 1.0);
+        #ifdef USE_INSTANCING
+          originLocal = instanceMatrix * originLocal;
+        #endif
+        vec4 originW = modelMatrix * originLocal;
         float seed = dot(originW.xz, vec2(1.73, 2.41)) + originW.y * 0.91;
         vSeed = seed;
         vStripIdx = fract(sin(dot(position.xz, vec2(12.9898, 78.233))) * 43758.5453);
@@ -562,7 +591,11 @@ export function getFlameWispShaderMat(): THREE.ShaderMaterial {
         p.x += gust;
         p.z += curl;
         p.y *= 1.0 + 0.12 * sin(uTime * 8.4 + seed);
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+        vec4 localP = vec4(p, 1.0);
+        #ifdef USE_INSTANCING
+          localP = instanceMatrix * localP;
+        #endif
+        gl_Position = projectionMatrix * modelViewMatrix * localP;
       }
     `,
     fragmentShader: `
@@ -691,10 +724,20 @@ function getSharedFlameRigParts() {
         varying vec3 vViewV;
         varying float vSeed;
         void main() {
-          vec4 originW = modelMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+          vec4 originLocal = vec4(0.0, 0.0, 0.0, 1.0);
+          vec4 localP = vec4(position, 1.0);
+          vec3 instN = normal;
+          #ifdef USE_INSTANCING
+            originLocal = instanceMatrix * originLocal;
+            localP = instanceMatrix * localP;
+            mat3 im = mat3(instanceMatrix);
+            mat3 adj = mat3(cross(im[1], im[2]), cross(im[2], im[0]), cross(im[0], im[1]));
+            instN = adj * instN;
+          #endif
+          vec4 originW = modelMatrix * originLocal;
           vSeed = dot(originW.xz, vec2(1.73, 2.41));
-          vec4 mv = modelViewMatrix * vec4(position, 1.0);
-          vNormalV = normalize(normalMatrix * normal);
+          vec4 mv = modelViewMatrix * localP;
+          vNormalV = normalize(normalMatrix * instN);
           vViewV = normalize(-mv.xyz);
           gl_Position = projectionMatrix * mv;
         }
@@ -3706,16 +3749,28 @@ export function createChowkHitiFountain(
   const outerWall = new THREE.Mesh(new THREE.CylinderGeometry(2.26, 2.34, 0.58, 28, 1, true), marbleMat);
   outerWall.position.y = 0.46;
   outerWall.castShadow = true;
-  const basinFloor = new THREE.Mesh(new THREE.CylinderGeometry(2.22, 2.22, 0.12, 28), plinthStoneMat);
+  const hitiFloorMat =
+    plinthStoneMat instanceof THREE.MeshStandardMaterial
+      ? plinthStoneMat.clone()
+      : new THREE.MeshStandardMaterial({ color: 0x52737c, roughness: 0.85 });
+  applyUnderwaterBedCaustics(hitiFloorMat, {
+    causticScale: 1.85,
+    strength: 0.95,
+  });
+  const basinFloor = new THREE.Mesh(new THREE.CylinderGeometry(2.22, 2.22, 0.12, 28), hitiFloorMat);
   basinFloor.position.y = 0.22;
+  basinFloor.receiveShadow = true;
   const lipRing = new THREE.Mesh(new THREE.TorusGeometry(2.26, 0.10, 12, 32), tealMat);
   lipRing.rotation.x = Math.PI / 2;
   lipRing.position.y = 0.74;
   lipRing.castShadow = true;
 
-  // Calm turquoise water surface inside basin (keep isolated for realistic GLSL shader animation)
-  const waterDisc = new THREE.Mesh(new THREE.CylinderGeometry(2.18, 2.18, 0.04, 32), waterMat);
+  // Crystal-clear optical turquoise water surface inside basin (keep isolated for realistic GLSL shader animation)
+  const waterDiscGeo = new THREE.RingGeometry(0.24, 2.18, 48, 8);
+  waterDiscGeo.rotateX(-Math.PI / 2);
+  const waterDisc = new THREE.Mesh(waterDiscGeo, waterMat);
   waterDisc.position.y = 0.60;
+  waterDisc.receiveShadow = true;
   waterDisc.userData.noMerge = true;
 
   // Central carved lotus fountain pedestal + brass Kalasha tier

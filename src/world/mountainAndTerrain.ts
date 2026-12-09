@@ -50,6 +50,7 @@ import {
 import {
   REFLECTIVE_WATER_ENV_UNIFORMS,
   applyRealisticWaterShader,
+  applyUnderwaterBedCaustics,
   createReflectivePondSurface,
 } from './waterShader';
 import { buildMuseumCausewayBridge } from './lumbiniBridgeAndToranaCraft';
@@ -2103,11 +2104,11 @@ export function createAnimatedRiver(
   const uTime = { value: 0 };
   const mat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
-    roughness: 0.85,
+    roughness: 0.06,
     metalness: 0.0,
     envMapIntensity: 0.0,
     transparent: true,
-    opacity: 0.95,
+    opacity: 1.0,
     depthWrite: false,
     polygonOffset: true,
     polygonOffsetFactor: 1,
@@ -2118,8 +2119,9 @@ export function createAnimatedRiver(
     mode: 'river',
     maxRadius: 12.0,
     flowSpeed: 2.35,
-    deepTint: 0x083b48,
-    shallowTint: 0x2a9492,
+    deepTint: 0x065386,
+    shallowTint: 0x1fc4dd,
+    causticScale: 0.95,
   });
 
   const waterMesh = new THREE.Mesh(geo, mat);
@@ -5054,10 +5056,11 @@ export function createLumbiniPeaceParkland(
   const canalWater = createReflectivePondSurface(canalGeo, {
     isSoftwareGl,
     textureSize: isSoftwareGl ? 128 : 512,
-    deepTint: 0x08272b,
-    shallowTint: 0x1c5c5a,
-    reflectivity: 0.78,
-    rippleStrength: 0.018,
+    deepTint: 0x054b7a,
+    shallowTint: 0x19bed9,
+    reflectivity: 0.84,
+    rippleStrength: 0.020,
+    causticScale: 1.0,
     anchorWorldPos: new THREE.Vector3(
       LUMBINI_PEACE_CANAL.centerX,
       LUMBINI_PEACE_CANAL.waterLevel,
@@ -5070,10 +5073,16 @@ export function createLumbiniPeaceParkland(
   canalWater.userData.noMerge = true;
   group.add(canalWater);
 
-  // Dark carved stone canal bed below water level
+  // Carved stone canal bed below water level with luminous sunlit Voronoi caustics
+  const canalBedMat = new THREE.MeshStandardMaterial({ color: 0x345b66, roughness: 0.88 });
+  applyUnderwaterBedCaustics(canalBedMat, {
+    waterY: LUMBINI_PEACE_CANAL.waterLevel,
+    causticScale: 1.0,
+    strength: 0.95,
+  });
   const canalBed = new THREE.Mesh(
     new THREE.BoxGeometry(canalWidthX + 1.2, 0.28, canalSpanZ + 1.2),
-    new THREE.MeshStandardMaterial({ color: 0x15292b, roughness: 0.92 }),
+    canalBedMat,
   );
   canalBed.position.set(LUMBINI_PEACE_CANAL.centerX, -1.18, canalMidZ);
   canalBed.receiveShadow = true;

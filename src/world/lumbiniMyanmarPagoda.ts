@@ -1821,13 +1821,15 @@ export function buildDetailedCeramicOfferingPot(
   bellyRib.position.y = 0.172;
   potGroup.add(neckCordon, shoulderBead, bellyRib);
 
-  // 4. Calm dark offering water surface inside the hollow ceramic vessel + miniature floating lotus blossom
+  // 4. Crystal-clear turquoise offering water surface inside the hollow ceramic vessel + miniature floating lotus blossom
   const innerWaterMat = new THREE.MeshPhysicalMaterial({
-    color: 0x0e383b,
-    roughness: 0.08,
-    metalness: 0.12,
+    color: 0x1fbcd8,
+    roughness: 0.05,
+    metalness: 0.02,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.05,
+    clearcoatRoughness: 0.04,
+    transparent: true,
+    opacity: 0.72,
   });
   const waterDisc = new THREE.Mesh(new THREE.CircleGeometry(0.107, 28), innerWaterMat);
   waterDisc.rotation.x = -Math.PI / 2;

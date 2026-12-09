@@ -412,20 +412,24 @@ export function createJanakiMandir(
   });
   const waterUTime = { value: 0 };
   const hitiWaterMat = new THREE.MeshStandardMaterial({
-    color: 0x1e7e88,
-    normalMap: textures.waterNormal,
-    normalScale: new THREE.Vector2(0.32, 0.32),
-    roughness: 0.08,
-    metalness: 0.42,
+    color: 0xffffff,
+    roughness: 0.06,
+    metalness: 0.0,
+    envMapIntensity: 0.12,
     transparent: true,
-    opacity: 0.9,
+    opacity: 1.0,
+    depthWrite: false,
   });
   applyRealisticWaterShader(hitiWaterMat, waterUTime, {
     mode: 'pond',
-    maxRadius: 2.2,
-    flowSpeed: 1.0,
-    deepTint: 0x0b3f49,
-    shallowTint: 0x25747b,
+    shape: 'circle',
+    innerRadius: 0.24,
+    maxRadius: 2.18,
+    flowSpeed: 0.95,
+    clearBasin: true,
+    deepTint: 0x085c90,
+    shallowTint: 0x26d2ea,
+    causticScale: 1.85,
   });
   const waterShaderController = new THREE.Object3D();
   waterShaderController.userData.noMerge = true;

@@ -747,9 +747,9 @@ export class WorldEngine {
     const camWater = this.getWaterSurfaceAt(this.camera.position.x, this.camera.position.z);
     const isUnderwater = camWater.inWater && this.camera.position.y < camWater.surfaceY + 0.03;
     if (isUnderwater) {
-      const underwaterColor = 0x0b3c43;
-      const underwaterBg = 0x093138;
-      const underwaterDensity = 0.068;
+      const underwaterColor = 0x0c6b8c;
+      const underwaterBg = 0x085675;
+      const underwaterDensity = 0.042;
       if (this.scene.background instanceof THREE.Color) {
         this.scene.background.setHex(underwaterBg);
       }

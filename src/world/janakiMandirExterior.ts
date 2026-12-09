@@ -17,7 +17,7 @@ import {
   createRectangularHipRoofGeometry,
   getDetailedParterreFinialGeo,
 } from './janakiMandirCraft';
-import { applyRealisticWaterShader } from './waterShader';
+import { applyRealisticWaterShader, applyUnderwaterBedCaustics } from './waterShader';
 
 function extHash01(seed: number): number {
   const s = Math.sin(seed * 127.1 + 311.7) * 43758.5453123;
@@ -726,31 +726,40 @@ export function createJanakiMandirExterior({
   addGhatHandrail(-1.05, 0.48, 8.85, -1.05, -0.5, 7.42);
   addGhatHandrail(1.05, 0.48, 8.85, 1.05, -0.5, 7.42);
 
-  // Dark mineral basin bottom bed beneath translucent water plane
+  // Carved stone mineral basin bottom beneath crystal-clear water with sunlit Voronoi caustics
+  const pondBedMat = new THREE.MeshStandardMaterial({ color: 0x38606a, roughness: 0.88 });
+  applyUnderwaterBedCaustics(pondBedMat, {
+    causticScale: 1.15,
+    strength: 1.0,
+  });
   const pondBed = new THREE.Mesh(
     new THREE.PlaneGeometry(outerW - 1.2, outerD - 1.2),
-    new THREE.MeshStandardMaterial({ color: 0x0b2528, roughness: 0.94 }),
+    pondBedMat,
   );
   pondBed.rotation.x = -Math.PI / 2;
   pondBed.position.y = -0.58;
+  pondBed.receiveShadow = true;
   kund.add(pondBed);
 
   // Realistic animated shader pond water surface (userData.noMerge prevents mergeStaticMeshes from stripping shader!)
   const pondWaterGeo = new THREE.PlaneGeometry(outerW - 1.2, outerD - 1.2, 24, 30);
   pondWaterGeo.rotateX(-Math.PI / 2);
   const pondWaterMat = new THREE.MeshStandardMaterial({
-    color: 0x1e767b,
-    roughness: 0.1,
-    metalness: 0.28,
+    color: 0xffffff,
+    roughness: 0.06,
+    metalness: 0.0,
+    envMapIntensity: 0.12,
     transparent: true,
-    opacity: 0.88,
+    opacity: 1.0,
+    depthWrite: false,
   });
   applyRealisticWaterShader(pondWaterMat, waterUTime, {
     mode: 'pond',
     maxRadius: 8.6,
     flowSpeed: 1.15,
-    deepTint: 0x0c3d45,
-    shallowTint: 0x267972,
+    deepTint: 0x065386,
+    shallowTint: 0x1fc4dd,
+    causticScale: 1.15,
   });
   const pondSurface = new THREE.Mesh(pondWaterGeo, pondWaterMat);
   pondSurface.position.y = -0.08;
@@ -1521,7 +1530,25 @@ export function createJanakiMandirExterior({
   pyCounterTop.position.set(0, 1.27, -0.2);
   const pyDripBasinRim = new THREE.Mesh(new THREE.BoxGeometry(2.44, 0.14, 0.36), marbleWallMat);
   pyDripBasinRim.position.set(0, 0.59, 0.52);
-  const pyDripWater = new THREE.Mesh(new THREE.BoxGeometry(2.26, 0.04, 0.24), pondWaterMat);
+  const pyDripWaterMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.06,
+    metalness: 0.0,
+    envMapIntensity: 0.12,
+    transparent: true,
+    opacity: 1.0,
+    depthWrite: false,
+  });
+  applyRealisticWaterShader(pyDripWaterMat, waterUTime, {
+    mode: 'pond',
+    maxRadius: 1.15,
+    flowSpeed: 1.25,
+    clearBasin: true,
+    deepTint: 0x085c90,
+    shallowTint: 0x26d2ea,
+    causticScale: 2.3,
+  });
+  const pyDripWater = new THREE.Mesh(new THREE.BoxGeometry(2.26, 0.04, 0.24), pyDripWaterMat);
   pyDripWater.position.set(0, 0.642, 0.52);
   pyDripWater.userData.noMerge = true;
 
@@ -1764,13 +1791,40 @@ export function createJanakiMandirExterior({
     }
   }
   // Stone basin floor + brass drain grate + rippling clear water (water edges tucked 1cm inside marble walls)
-  const pkBasinFloor = new THREE.Mesh(new THREE.BoxGeometry(1.96, 0.08, 0.92), passageStoneMat);
+  const pkBasinFloorMat =
+    passageStoneMat instanceof THREE.MeshStandardMaterial
+      ? passageStoneMat.clone()
+      : new THREE.MeshStandardMaterial({ color: 0x52737c, roughness: 0.85 });
+  applyUnderwaterBedCaustics(pkBasinFloorMat, {
+    causticScale: 2.2,
+    strength: 0.95,
+  });
+  const pkBasinFloor = new THREE.Mesh(new THREE.BoxGeometry(1.96, 0.08, 0.92), pkBasinFloorMat);
   pkBasinFloor.position.y = 0.20;
+  pkBasinFloor.receiveShadow = true;
   const pkDrain = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.015, 16), bronzeMat);
   pkDrain.position.set(0.62, 0.247, 0.14);
   const pkWaterGeo = new THREE.PlaneGeometry(1.98, 0.94, 16, 10);
   pkWaterGeo.rotateX(-Math.PI / 2);
-  const pkWater = new THREE.Mesh(pkWaterGeo, pondWaterMat);
+  const pkWaterMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.06,
+    metalness: 0.0,
+    envMapIntensity: 0.12,
+    transparent: true,
+    opacity: 1.0,
+    depthWrite: false,
+  });
+  applyRealisticWaterShader(pkWaterMat, waterUTime, {
+    mode: 'pond',
+    maxRadius: 1.0,
+    flowSpeed: 1.15,
+    clearBasin: true,
+    deepTint: 0x085c90,
+    shallowTint: 0x26d2ea,
+    causticScale: 2.2,
+  });
+  const pkWater = new THREE.Mesh(pkWaterGeo, pkWaterMat);
   pkWater.position.y = 0.43;
   pkWater.renderOrder = 1;
   pkWater.userData.noMerge = true;

@@ -427,22 +427,23 @@ export function createPumdikotComplex(
 
   pondGroup.add(buildPumdikotShivakundaShrineAndCurb(c, heritageMats));
 
-  // Calm clear turquoise Shivakunda water + flush floating marigold blossoms
-  const pondWaterMat = new THREE.MeshPhysicalMaterial({
-    color: 0x22aad0,
+  // Calm crystal-clear turquoise Shivakunda water + flush floating marigold blossoms
+  const pondWaterMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
     roughness: 0.06,
-    metalness: 0.06,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.06,
+    metalness: 0.0,
+    envMapIntensity: 0.12,
     transparent: true,
-    opacity: 0.66,
+    opacity: 1.0,
+    depthWrite: false,
   });
   applyRealisticWaterShader(pondWaterMat, REFLECTIVE_WATER_ENV_UNIFORMS.uWaterTime, {
     mode: 'pond',
     maxRadius: c.pondWaterHalf,
-    flowSpeed: 0.45,
-    shallowTint: 0x4ad5ef,
-    deepTint: 0x1072a2,
+    flowSpeed: 0.72,
+    shallowTint: 0x26d8ef,
+    deepTint: 0x065d98,
+    causticScale: 1.15,
   });
   const pondWater = new THREE.Mesh(
     new THREE.PlaneGeometry(c.pondWaterHalf * 2, c.pondWaterHalf * 2, 24, 24),

@@ -9,6 +9,7 @@ import {
   PumdikotPbrMaterials,
   getPumdikotCobraRealisticMaterials,
 } from './pumdikotTextures';
+import { applyUnderwaterBedCaustics } from './waterShader';
 import {
   createCobraCephalicPlatesGeometry,
   createCobraEyeCorneaGeometry,
@@ -2055,6 +2056,13 @@ export function buildPumdikotShivakundaShrineAndCurb(
   const container = new THREE.Group();
   container.name = 'PumdikotShivakundaArchitecture';
 
+  const submergedMosaicMat = mats.blueMosaicMat.clone();
+  applyUnderwaterBedCaustics(submergedMosaicMat, {
+    waterY: c.pondWaterY,
+    causticScale: 1.15,
+    strength: 1.0,
+  });
+
   // 1. World-UV-Scaled Dressed Granite Curb + Overhanging Coping + Turquoise Mosaic Tank Walls
   for (const sx of [-1, 1]) {
     const curbEW = new THREE.Mesh(
@@ -2074,9 +2082,10 @@ export function buildPumdikotShivakundaShrineAndCurb(
 
     const tileWallEW = new THREE.Mesh(
       createUvScaledBox(0.24, 1.25, c.pondWaterHalf * 2, 1.2, 0.4),
-      mats.blueMosaicMat,
+      submergedMosaicMat,
     );
     tileWallEW.position.set(sx * (c.pondWaterHalf + 0.08), c.plazaY - 0.56, 0);
+    tileWallEW.receiveShadow = true;
     container.add(curbEW, copingEW, tileWallEW);
   }
   for (const sz of [-1, 1]) {
@@ -2097,23 +2106,26 @@ export function buildPumdikotShivakundaShrineAndCurb(
 
     const tileWallNS = new THREE.Mesh(
       createUvScaledBox((c.pondWaterHalf - 0.042) * 2, 1.25, 0.24, 1.2, 0.4),
-      mats.blueMosaicMat,
+      submergedMosaicMat,
     );
     tileWallNS.position.set(0, c.plazaY - 0.56, sz * (c.pondWaterHalf + 0.08));
+    tileWallNS.receiveShadow = true;
     container.add(curbNS, copingNS, tileWallNS);
   }
 
   // Stepped turquoise ceramic tile shelf & pond floor
   const stepShelf = new THREE.Mesh(
     createUvScaledBox(c.pondWaterHalf * 2, 0.35, c.pondWaterHalf * 2, 1.5, 0.5),
-    mats.blueMosaicMat,
+    submergedMosaicMat,
   );
   stepShelf.position.y = c.pondFloorY - 0.18;
+  stepShelf.receiveShadow = true;
   const innerStep = new THREE.Mesh(
     createUvScaledBox(c.pondWaterHalf * 1.85, 0.28, c.pondWaterHalf * 1.85, 1.5, 0.5),
-    mats.blueMosaicMat,
+    submergedMosaicMat,
   );
   innerStep.position.y = c.pondFloorY + 0.02;
+  innerStep.receiveShadow = true;
   container.add(stepShelf, innerStep);
 
   // 2. Bolted Stainless-Steel Perimeter Guardrail (base flanges, collar joints & spherical caps)
@@ -2179,10 +2191,11 @@ export function buildPumdikotShivakundaShrineAndCurb(
 
   const centerPed = new THREE.Mesh(
     new THREE.CylinderGeometry(1.38, 1.56, 0.94, 8),
-    mats.blueMosaicMat,
+    submergedMosaicMat,
   );
   centerPed.rotation.y = Math.PI / 8;
   centerPed.position.y = c.pondFloorY + 0.47;
+  centerPed.receiveShadow = true;
 
   const waterTrim = new THREE.Mesh(
     new THREE.CylinderGeometry(1.36, 1.44, 0.14, 8),

@@ -20,7 +20,7 @@ import {
   sampleGlacialStreamCenterline,
 } from './worldLogic';
 import { AnimatedWaterController, WORLD_HAZE_UNIFORMS, sampleTerrainMeshHeight } from './mountainAndTerrain';
-import { REFLECTIVE_WATER_ENV_UNIFORMS } from './waterShader';
+import { REFLECTIVE_WATER_ENV_UNIFORMS, WATER_VORONOI_CAUSTICS_GLSL } from './waterShader';
 import { getCachedTexture } from './meshOptimization';
 
 const _vec3 = new THREE.Vector3();
@@ -226,9 +226,11 @@ function buildSculptedRiverbedMeshes(
     vertexColors: true,
   });
 
-  bedMat.customProgramCacheKey = () => 'sculpted-riverbed-wet-shore-v2';
+  bedMat.customProgramCacheKey = () => 'sculpted-riverbed-wet-shore-v3';
   bedMat.onBeforeCompile = (shader) => {
     shader.uniforms.uBedTime = uTime;
+    shader.uniforms.uBedSunDir = REFLECTIVE_WATER_ENV_UNIFORMS.uSunDir;
+    shader.uniforms.uBedSunColor = REFLECTIVE_WATER_ENV_UNIFORMS.uSunColor;
     shader.uniforms.uBedPebbleMap = { value: textures.pebbleMap ?? textures.rockMap };
     shader.uniforms.uBedGrassMap = { value: textures.meadowMap ?? textures.pebbleMap };
     shader.vertexShader = `
@@ -245,10 +247,13 @@ function buildSculptedRiverbedMeshes(
     );
     shader.fragmentShader = `
       uniform float uBedTime;
+      uniform vec3 uBedSunDir;
+      uniform vec3 uBedSunColor;
       uniform sampler2D uBedPebbleMap;
       uniform sampler2D uBedGrassMap;
       varying vec3 vBedWorldPos;
       varying float vBedShoreBlend;
+      ${WATER_VORONOI_CAUSTICS_GLSL}
       float rbHash(vec2 p) {
         p = fract(p * vec2(127.1, 311.7));
         p += dot(p, p + 41.32);
@@ -291,17 +296,17 @@ function buildSculptedRiverbedMeshes(
          float wetZone = 1.0 - smoothstep(rWy - 0.02, rWy + 0.18, vBedWorldPos.y);
          float submergeZone = 1.0 - smoothstep(rWy - 0.45, rWy + 0.01, vBedWorldPos.y);
 
-         // Natural mineral stones + gentle wet saturation + live underwater caustics
-         diffuseColor.rgb *= mix(0.86, 1.15, pebVar);
-         diffuseColor.rgb *= mix(1.0, 0.62, wetZone * (1.0 - submergeZone * 0.20));
-         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.72, 0.94, 0.94), submergeZone * 0.34);
+         // Natural mineral stones + gentle wet saturation + Voronoi underwater caustics
+         diffuseColor.rgb *= mix(0.88, 1.16, pebVar);
+         diffuseColor.rgb *= mix(1.0, 0.66, wetZone * (1.0 - submergeZone * 0.26));
+         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.74, 0.98, 1.02), submergeZone * 0.38);
 
          if (submergeZone > 0.01) {
-           float rct = uBedTime * 2.1;
-           float rca = 1.0 - smoothstep(0.0, 0.34, abs(sin(wpB.x * 2.2 + cos(wpB.y * 1.9 - rct)) + cos(wpB.y * 2.1 - rct * 1.1 - sin(wpB.x * 1.8))));
-           float rcb = 1.0 - smoothstep(0.0, 0.36, abs(cos(wpB.x * 3.1 - sin(wpB.y * 2.7 - rct * 1.2)) - sin(wpB.y * 2.8 - rct * 0.9 + cos(wpB.x * 2.4))));
-           float bedCaustics = clamp(rca * 0.56 + rcb * 0.48, 0.0, 1.0) * submergeZone;
-           diffuseColor.rgb += vec3(0.055, 0.145, 0.140) * bedCaustics;
+           float cDist = length(cameraPosition - vBedWorldPos);
+           float bedCaustics = evalWaterCaustics(wpB - vec2(0.0, uBedTime * 0.55), uBedTime * 0.95, cDist, 1.15) * submergeZone;
+           float daySun = smoothstep(-0.08, 0.36, uBedSunDir.y) * 0.86 + 0.14;
+           vec3 cTint = mix(vec3(0.24, 0.84, 0.96), uBedSunColor * vec3(0.70, 0.96, 1.0), 0.30);
+           diffuseColor.rgb += cTint * (bedCaustics * 0.44 * daySun);
          }
 
          // Damp bank moss hugging the upper wet edge (0.05m..0.38m above waterline)
@@ -1190,6 +1195,8 @@ export function createDetailedRiverEcosystem(
   meltBedMat.customProgramCacheKey = () => 'glacial-melt-bed-shingle-v4';
   meltBedMat.onBeforeCompile = (shader) => {
     shader.uniforms.uMbTime = uTime;
+    shader.uniforms.uMbSunDir = REFLECTIVE_WATER_ENV_UNIFORMS.uSunDir;
+    shader.uniforms.uMbSunColor = REFLECTIVE_WATER_ENV_UNIFORMS.uSunColor;
     shader.uniforms.uMbPebbleMap = { value: textures.pebbleMap ?? textures.rockMap };
     shader.uniforms.uMbRockMap = { value: textures.rockMap ?? textures.pebbleMap };
     shader.uniforms.uMbGrassMap = { value: textures.meadowMap ?? textures.pebbleMap };
@@ -1211,6 +1218,8 @@ export function createDetailedRiverEcosystem(
     );
     shader.fragmentShader = `
       uniform float uMbTime;
+      uniform vec3 uMbSunDir;
+      uniform vec3 uMbSunColor;
       uniform sampler2D uMbPebbleMap;
       uniform sampler2D uMbRockMap;
       uniform sampler2D uMbGrassMap;
@@ -1218,6 +1227,7 @@ export function createDetailedRiverEcosystem(
       varying vec3 vMbWorldNorm;
       varying float vMbWaterY;
       varying float vMbBankMix;
+      ${WATER_VORONOI_CAUSTICS_GLSL}
       float mbHash(vec2 p) {
         p = fract(p * vec2(127.1, 311.7));
         p += dot(p, p + 41.32);
@@ -1241,7 +1251,6 @@ export function createDetailedRiverEcosystem(
       .replace(
         '#include <map_fragment>',
         `{
-           // World-space anti-tiled XZ blend (zero stretched strip UVs on sloping creek banks!)
            vec2 wpM = vec2(vMbWorldPos.x, -vMbWorldPos.z);
            vec2 uvPebA = wpM * 0.62;
            vec2 uvPebB = vec2(wpM.x * 0.34 + wpM.y * 0.27, -wpM.x * 0.27 + wpM.y * 0.34) + vec2(0.41, 0.29);
@@ -1264,20 +1273,18 @@ export function createDetailedRiverEcosystem(
          float submergeT = smoothstep(0.008, 0.095, waterDepth);
          float wetCapillary = 1.0 - smoothstep(-0.02, 0.12, -waterDepth);
 
-         diffuseColor.rgb *= mix(0.86, 1.14, gravelGrain);
-         diffuseColor.rgb *= mix(1.0, 0.68, wetCapillary);
-         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.74, 0.96, 0.97), submergeT * 0.36);
+         diffuseColor.rgb *= mix(0.88, 1.16, gravelGrain);
+         diffuseColor.rgb *= mix(1.0, 0.70, wetCapillary * (1.0 - submergeT * 0.24));
+         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.75, 0.98, 1.02), submergeT * 0.38);
 
-         // Sunlit refracted caustics strictly underwater (never outside bank!)
          if (submergeT > 0.01) {
-           float mct = uMbTime * 2.1;
-           float mca = 1.0 - smoothstep(0.0, 0.32, abs(sin(wpC.x * 3.2 + cos(wpC.y * 2.9 - mct)) + cos(wpC.y * 3.0 - mct * 1.1 - sin(wpC.x * 2.6))));
-           float mcb = 1.0 - smoothstep(0.0, 0.34, abs(cos(wpC.x * 4.4 - sin(wpC.y * 3.9 - mct * 1.25)) - sin(wpC.y * 3.8 - mct * 0.95 + cos(wpC.x * 3.3))));
-           float mbCaustic = clamp(mca * 0.58 + mcb * 0.48, 0.0, 1.0) * submergeT;
-           diffuseColor.rgb += vec3(0.07, 0.17, 0.17) * mbCaustic;
+           float cDist = length(cameraPosition - vMbWorldPos);
+           float mbCaustic = evalWaterCaustics(wpC - vec2(0.0, uMbTime * 0.5), uMbTime * 1.05, cDist, 1.55) * submergeT;
+           float daySun = smoothstep(-0.08, 0.36, uMbSunDir.y) * 0.86 + 0.14;
+           vec3 cTint = mix(vec3(0.26, 0.88, 0.98), uMbSunColor * vec3(0.72, 0.96, 1.0), 0.30);
+           diffuseColor.rgb += cTint * (mbCaustic * 0.48 * daySun);
          }
 
-         // Damp alpine moss cushions along upper stone embankment above waterline
          float bankMossMask = smoothstep(0.03, 0.15, -waterDepth) * (1.0 - smoothstep(0.35, 0.85, vMbBankMix));
          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.22, 0.34, 0.15), lichenMoss * bankMossMask * 0.48);`,
       )
@@ -1294,14 +1301,14 @@ export function createDetailedRiverEcosystem(
   // NOTE: polygonOffset MUST be false so hardware Z-buffer naturally clips water edges inside rising stone banks!
   const meltStreamSurfaceMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
-    roughness: 0.86,
+    roughness: 0.06,
     metalness: 0.0,
     envMapIntensity: 0.0,
     transparent: true,
-    opacity: 0.96,
+    opacity: 1.0,
     depthWrite: false,
   });
-  meltStreamSurfaceMat.customProgramCacheKey = () => 'glacial-melt-stream-surface-v6';
+  meltStreamSurfaceMat.customProgramCacheKey = () => 'glacial-melt-stream-surface-v8';
   meltStreamSurfaceMat.onBeforeCompile = (shader) => {
     shader.uniforms.uStreamTime = uTime;
     shader.uniforms.uSkyColor = REFLECTIVE_WATER_ENV_UNIFORMS.uSkyColor;
@@ -1342,6 +1349,8 @@ export function createDetailedRiverEcosystem(
       varying float vStreamDepth;
       varying vec2 vStreamFlowDir;
 
+      ${WATER_VORONOI_CAUSTICS_GLSL}
+
       float stHash(vec2 p) {
         p = fract(p * vec2(127.1, 311.7));
         p += dot(p, p + 41.32);
@@ -1379,53 +1388,45 @@ export function createDetailedRiverEcosystem(
          float effDepth = vStreamDepth + shoreMicro;
          if (effDepth < -0.008) discard;
 
-         float meniscusFade = smoothstep(0.004, 0.072, effDepth);
+         float meniscusFade = smoothstep(0.004, 0.068, effDepth);
          float flowA = stFbm(vec2(flowCoords.x * 0.85, flowCoords.y * 0.42 - wt * 0.68));
          float flowB = stFbm(vec2(flowCoords.x * 2.4 + flowA * 1.1, flowCoords.y * 1.25 - wt * 1.15));
          float bubbleNoise = stFbm(vec2(flowCoords.x * 3.6 + flowA * 1.3, flowCoords.y * 2.8 - wt * 1.32));
 
-         // True optical Beer-Lambert glacier meltwater color: crystal-clear pebble-revealing edge -> icy jade -> alpine teal
-         vec3 crystalEdge = vec3(0.30, 0.68, 0.70);
-         vec3 glacialTeal = vec3(0.08, 0.43, 0.51);
-         vec3 deepSapphire = vec3(0.03, 0.25, 0.34);
+         // Crystal-clear glacial turquoise -> vibrant cyan -> deep alpine cerulean
+         vec3 crystalEdge = vec3(0.22, 0.84, 0.94);
+         vec3 glacialTeal = vec3(0.06, 0.56, 0.78);
+         vec3 deepSapphire = vec3(0.03, 0.34, 0.58);
          float absDepth = clamp(max(0.0, effDepth) / 0.36, 0.0, 1.0);
          vec3 col = mix(crystalEdge, glacialTeal, smoothstep(0.0, 0.52, absDepth));
          col = mix(col, deepSapphire, smoothstep(0.52, 1.0, absDepth));
-         col = mix(col, col * vec3(0.88, 1.07, 1.10), flowA * 0.24);
+         col = mix(col, col * vec3(0.90, 1.06, 1.08), flowA * 0.22);
 
-         // Sunlit refracted caustic filaments dancing over shallow stones
-         float rCausA = 1.0 - smoothstep(0.0, 0.26, abs(sin(wp.x * 3.1 + cos(wp.y * 2.8 - wt * 1.05)) + cos(wp.y * 2.9 - wt * 1.18 - sin(wp.x * 2.5))));
-         float rCausB = 1.0 - smoothstep(0.0, 0.28, abs(cos(wp.x * 4.2 - sin(wp.y * 3.7 - wt * 1.28)) - sin(wp.y * 3.6 - wt * 0.98 + cos(wp.x * 3.2))));
-         float causticWeb = clamp(rCausA * 0.56 + rCausB * 0.48, 0.0, 1.0) * (0.30 + 0.70 * (1.0 - absDepth));
-         col += vec3(0.068, 0.175, 0.170) * causticWeb;
-
-         // Delicate organic shoreline micro-foam where water kisses wet stones + fine current threads
          float shoreEdgeBand = smoothstep(0.006, 0.028, effDepth) * (1.0 - smoothstep(0.036, 0.095, effDepth));
-         float fineEdgeFoam = smoothstep(0.58, 0.86, bubbleNoise) * shoreEdgeBand * 0.42;
-         float currentThread = smoothstep(0.70, 0.90, flowB * 0.62 + bubbleNoise * 0.44) * smoothstep(0.18, 0.68, absDepth) * 0.28;
+         float fineEdgeFoam = smoothstep(0.56, 0.86, bubbleNoise) * shoreEdgeBand * 0.44;
+         float currentThread = smoothstep(0.70, 0.90, flowB * 0.62 + bubbleNoise * 0.44) * smoothstep(0.18, 0.68, absDepth) * 0.26;
          float totalFoam = clamp(fineEdgeFoam + currentThread, 0.0, 0.52);
-         col = mix(col, vec3(0.93, 0.98, 1.0), totalFoam);
+         col = mix(col, vec3(0.94, 0.99, 1.0), totalFoam);
 
-         // Optical Beer-Lambert transparency fading smoothly to 0 at zero depth
-         float beerAlpha = 1.0 - exp(-max(0.015, absDepth) * 1.85);
-         float baseAlpha = clamp(mix(0.24, 0.85, beerAlpha) + totalFoam * 0.34, 0.18, 0.90);
+         float beerAlpha = 1.0 - exp(-max(0.015, absDepth) * 1.75);
+         float baseAlpha = clamp(mix(0.16, 0.54, beerAlpha) + totalFoam * 0.36, 0.14, 0.84);
          diffuseColor.rgb = col;
          diffuseColor.a = baseAlpha * meniscusFade * clamp(vStreamFade, 0.0, 1.0);`,
       )
       .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
-         roughnessFactor = 0.90;`,
+         roughnessFactor = 0.06;`,
       )
       .replace(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
+         vec3 sWorldNorm = vec3(0.0, 1.0, 0.0);
          {
            float wtn = uStreamTime * 2.25;
            vec2 wpN = vStreamWorldPos.xz;
            vec3 toCam = cameraPosition - vStreamWorldPos;
            float cLen = length(toCam);
-           vec3 vDir = cLen > 1e-5 ? toCam / cLen : vec3(0.0, 1.0, 0.0);
 
            float fLenN = length(vStreamFlowDir);
            vec2 fDir = fLenN > 1e-4 ? vStreamFlowDir / fLenN : vec2(0.0, 1.0);
@@ -1441,35 +1442,58 @@ export function createDetailedRiverEcosystem(
            float warp2N = stFbm(wpFlow * 1.65 + vec2(4.1, 8.3)) * 1.25;
            float aaMid = 1.0 - smoothstep(20.0, 62.0, cLen);
            float aaHigh = 1.0 - smoothstep(10.0, 32.0, cLen);
-           float depthWaveGain = 0.36 + 0.64 * smoothstep(0.01, 0.14, effDepth);
+           float depthWaveGain = 0.42 + 0.68 * smoothstep(0.01, 0.14, effDepth);
 
-           vec2 nGrad = (d1N * cos(dot(wpFlow, d1N) * 3.1 + warp1N) * 0.040
-                       - d2N * sin(dot(wpFlow, d2N) * 4.4 + warp2N) * 0.030 * aaMid
-                       + d3N * cos(dot(wpFlow, d3N) * 6.5 - warp1N * 0.72) * 0.020 * aaHigh
-                       - d4N * sin(dot(wpFlow, d4N) * 9.4 + warp2N * 0.65) * 0.012 * aaHigh) * depthWaveGain;
-           vec3 wNorm = normalize(vec3(-nGrad.x, 1.0, -nGrad.y));
-           normal = normalize((viewMatrix * vec4(wNorm, 0.0)).xyz);
-
-           float F0 = 0.02;
-           float fres = F0 + (1.0 - F0) * pow(max(1.0 - clamp(dot(wNorm, vDir), 0.0, 1.0), 0.0001), 4.4);
-           vec3 refl = reflect(-vDir, wNorm);
-           float skyAlt = clamp(refl.y, 0.0, 1.0);
-           vec3 horizonRef = mix(uSkyColor * 0.90, vec3(0.68, 0.82, 0.90), 0.28);
-           vec3 zenithRef = uSkyColor * vec3(0.50, 0.72, 0.92);
-           vec3 skyRef = mix(horizonRef, zenithRef, pow(max(skyAlt, 0.0001), 0.70));
-           float bankGreenRef = (1.0 - smoothstep(-0.02, 0.26, refl.y)) * smoothstep(0.18, 0.76, abs(refl.x));
-           skyRef = mix(skyRef, vec3(0.14, 0.25, 0.16), bankGreenRef * 0.52);
-
-           diffuseColor.rgb = mix(diffuseColor.rgb, skyRef, fres * 0.72 * (1.0 - totalFoam * 0.75) * meniscusFade);
-
+           vec2 nGrad = (d1N * cos(dot(wpFlow, d1N) * 3.1 + warp1N) * 0.052
+                       - d2N * sin(dot(wpFlow, d2N) * 4.4 + warp2N) * 0.038 * aaMid
+                       + d3N * cos(dot(wpFlow, d3N) * 6.5 - warp1N * 0.72) * 0.025 * aaHigh
+                       - d4N * sin(dot(wpFlow, d4N) * 9.4 + warp2N * 0.65) * 0.015 * aaHigh) * depthWaveGain;
+           sWorldNorm = normalize(vec3(-nGrad.x, 1.0, -nGrad.y));
+           normal = normalize((viewMatrix * vec4(sWorldNorm, 0.0)).xyz);
+         }`,
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        `{
+           vec3 toCamO = cameraPosition - vStreamWorldPos;
+           float cLenO = length(toCamO);
+           vec3 vDir = cLenO > 1e-5 ? toCamO / cLenO : vec3(0.0, 1.0, 0.0);
            float sLen = length(uSunDir);
            vec3 sDir = sLen > 1e-5 ? uSunDir / sLen : vec3(0.0, 1.0, 0.0);
+           float dayLight = clamp(smoothstep(-0.10, 0.36, sDir.y) * 0.84 + 0.16, 0.16, 1.0);
+
+           // Snell-refracted Voronoi caustics dancing across shallow mountain stones
+           vec3 refrDir = refract(-vDir, sWorldNorm, 0.75);
+           vec2 refrXZ = vStreamWorldPos.xz
+             + refrDir.xz / max(abs(refrDir.y), 0.30) * max(0.08, effDepth) * 0.50
+             + sWorldNorm.xz * 0.34
+             - vec2(0.0, uStreamTime * 0.45);
+           float causticVal = evalWaterCaustics(refrXZ, uStreamTime * 1.05, cLenO, 1.55);
+           float causticDisp = evalWaterCaustics(refrXZ + refrDir.xz * 0.045, uStreamTime * 1.05, cLenO, 1.55);
+           vec3 causticGlow = vec3(0.16 * causticDisp, 0.44 * causticVal, 0.52 * causticVal) * (0.35 + 0.65 * (1.0 - absDepth)) * dayLight;
+           outgoingLight += causticGlow * (1.0 - totalFoam * 0.72) * meniscusFade;
+
+           float F0 = 0.02;
+           float fres = F0 + (1.0 - F0) * pow(max(1.0 - clamp(dot(sWorldNorm, vDir), 0.0, 1.0), 0.0001), 4.4);
+           vec3 refl = reflect(-vDir, sWorldNorm);
+           float skyAlt = clamp(refl.y, 0.0, 1.0);
+           vec3 horizonRef = mix(uSkyColor * 0.92, vec3(0.72, 0.86, 0.94), 0.28);
+           vec3 zenithRef = uSkyColor * vec3(0.52, 0.74, 0.94);
+           vec3 skyRef = mix(horizonRef, zenithRef, pow(max(skyAlt, 0.0001), 0.68));
+           float bankGreenRef = (1.0 - smoothstep(-0.02, 0.26, refl.y)) * smoothstep(0.18, 0.76, abs(refl.x));
+           skyRef = mix(skyRef, vec3(0.14, 0.25, 0.16), bankGreenRef * 0.46);
+
+           outgoingLight = mix(outgoingLight, skyRef, fres * 0.80 * (1.0 - totalFoam * 0.75) * meniscusFade);
+
            vec3 hVec = normalize(sDir + vDir);
-           float specGlint = pow(max(dot(wNorm, hVec), 0.0001), 260.0) * 0.92;
-           float specSheen = pow(max(dot(wNorm, hVec), 0.0001), 48.0) * 0.065;
-           float specTotal = min(specGlint + specSheen, 1.05);
-           diffuseColor.rgb += uSunColor * specTotal * max(0.14, sDir.y + 0.22) * (1.0 - totalFoam * 0.65) * meniscusFade;
-         }`,
+           float specGlint = pow(max(dot(sWorldNorm, hVec), 0.0001), 280.0) * 1.15;
+           float specSheen = pow(max(dot(sWorldNorm, hVec), 0.0001), 46.0) * 0.11;
+           float specTotal = min(specGlint + specSheen, 1.35);
+           outgoingLight += uSunColor * specTotal * smoothstep(0.01, 0.24, sDir.y) * (1.0 - totalFoam * 0.65) * meniscusFade;
+
+           diffuseColor.a = clamp(mix(baseAlpha, 0.88, pow(fres, 0.88)) + totalFoam * 0.34, 0.12, 0.90) * meniscusFade * clamp(vStreamFade, 0.0, 1.0);
+         }
+         #include <opaque_fragment>`,
       );
   };
 

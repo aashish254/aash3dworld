@@ -10,9 +10,9 @@ export const BOUDHA_COMPLEX = {
   halfSize: 58.0, // 116m x 116m precinct: world X [-366..-250], world Z [244..360]
   groundY: 0.25,
   plazaY: 0.35,
-  tier1Radius: 22.0,
-  tier2Radius: 18.8,
-  tier3Radius: 16.0,
+  tier1Radius: 23.0,
+  tier2Radius: 19.6,
+  tier3Radius: 16.8,
   tier1Y: 2.05,
   tier2Y: 3.85,
   tier3Y: 5.65,
@@ -185,24 +185,24 @@ export function getBoudhanathSurfaceY(x: number, z: number): number | null {
     return c.plazaY + (c.gompaFloorY - c.plazaY) * t;
   }
 
-  // 2. Check 4 Cardinal Mandala Staircases with generous flat terrace cross-walkways between flights
+  // 2. Check 4 Cardinal Mandala Staircases with generous flat terrace landings between flights & in front of Cardinal Shrines
   const checkStairAxis = (along: number, perpAbs: number): number | null => {
     if (perpAbs > c.stairHalfW) return null;
-    if (along >= 22.44 && along <= 25.82) {
-      const t = 1 - (along - 22.44) / (25.82 - 22.44);
+    if (along >= 23.0 && along <= 26.2) {
+      const t = 1 - (along - 23.0) / (26.2 - 23.0);
       return c.plazaY + (c.tier1Y - c.plazaY) * t;
     }
-    if (along > 20.48 && along < 22.44) return c.tier1Y;
-    if (along >= 18.48 && along <= 20.48) {
-      const t = 1 - (along - 18.48) / (20.48 - 18.48);
+    if (along > 20.66 && along < 23.0) return c.tier1Y;
+    if (along >= 18.46 && along <= 20.66) {
+      const t = 1 - (along - 18.46) / (20.66 - 18.46);
       return c.tier1Y + (c.tier2Y - c.tier1Y) * t;
     }
-    if (along > 17.12 && along < 18.48) return c.tier2Y;
-    if (along >= 15.12 && along <= 17.12) {
-      const t = 1 - (along - 15.12) / (17.12 - 15.12);
+    if (along > 17.14 && along < 18.46) return c.tier2Y;
+    if (along >= 15.12 && along <= 17.14) {
+      const t = 1 - (along - 15.12) / (17.14 - 15.12);
       return c.tier2Y + (c.tier3Y - c.tier2Y) * t;
     }
-    if (along >= 14.68 && along < 15.12) return c.tier3Y;
+    if (along >= 14.38 && along < 15.12) return c.tier3Y;
     return null;
   };
 
@@ -279,13 +279,13 @@ export function isBoudhanathWalkable(x: number, z: number): boolean {
     return false;
   }
 
-  // 3. Cardinal stair cheek walls only along each inclined stair flight (leaving Tier 1 & Tier 2 landings open sideways!)
+  // 3. Cardinal stair cheek balustrades strictly matching each stair flight (leaving Tier 1, Tier 2 & Tier 3 landings open sideways!)
   const checkCheek = (along: number, perpAbs: number) =>
     perpAbs > c.stairHalfW &&
-    perpAbs <= c.stairHalfW + 0.72 &&
-    ((along >= 22.02 && along <= 26.65) ||
-      (along >= 18.06 && along <= 20.44) ||
-      (along >= 14.70 && along <= 17.08));
+    perpAbs <= c.stairHalfW + 0.62 &&
+    ((along >= 23.0 && along <= 26.25) ||
+      (along >= 18.26 && along <= 20.66) ||
+      (along >= 15.08 && along <= 17.14));
   if (
     checkCheek(lz, Math.abs(lx)) ||
     checkCheek(-lz, Math.abs(lx)) ||
