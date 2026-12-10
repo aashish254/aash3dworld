@@ -341,14 +341,14 @@ export function getLungtaPoleBannerMaterial(): THREE.MeshStandardMaterial {
 
 function getSharedPoleMat(): THREE.MeshStandardMaterial {
   if (!cachedPoleMat) {
-    cachedPoleMat = new THREE.MeshStandardMaterial({ color: 0x4b3826, roughness: 0.84 });
+    cachedPoleMat = new THREE.MeshStandardMaterial({ color: 0x523b28, roughness: 0.86, metalness: 0.02 });
   }
   return cachedPoleMat;
 }
 
 function getSharedRopeMat(): THREE.MeshStandardMaterial {
   if (!cachedRopeMat) {
-    cachedRopeMat = new THREE.MeshStandardMaterial({ color: 0xc2bcb0, roughness: 0.86 });
+    cachedRopeMat = new THREE.MeshStandardMaterial({ color: 0x7a6952, roughness: 0.94, metalness: 0.01 });
   }
   return cachedRopeMat;
 }
@@ -430,6 +430,27 @@ function buildHeritagePoleGroup(
     collar.userData.nonCollidable = true;
     poleGroup.add(collar);
   }
+
+  // Coiled hemp lashing turns near upper tie point + carved cross-peg
+  const ropeLashMat = getSharedRopeMat();
+  for (const offsetY of [-0.14, -0.115, -0.09]) {
+    const lash = new THREE.Mesh(
+      new THREE.TorusGeometry(topRad + 0.011, 0.009, 6, 14),
+      ropeLashMat,
+    );
+    lash.rotation.x = Math.PI / 2 + 0.05;
+    lash.position.y = height + 0.04 + offsetY;
+    lash.userData.nonCollidable = true;
+    poleGroup.add(lash);
+  }
+  const crossPeg = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.014, 0.014, topRad * 5.2, 8),
+    poleMat,
+  );
+  crossPeg.rotation.z = Math.PI / 2;
+  crossPeg.position.y = height - 0.16;
+  crossPeg.userData.nonCollidable = true;
+  poleGroup.add(crossPeg);
 
   // Ornate Nepali Kalash / Gajur brass finial at mast crown
   const gajurPts = [

@@ -68,7 +68,7 @@ test('spawn and all landmark plazas sit on walkable terrain above water', () => 
   assert.equal(WORLD_RADIUS, 560);
   assert.equal(isWalkablePosition(SPAWN_POSITION.x, SPAWN_POSITION.z), true);
   assert.ok(groundHeightAt(SPAWN_POSITION.x, SPAWN_POSITION.z) > -0.2);
-  assert.equal(LANDMARKS.length, 10);
+  assert.equal(LANDMARKS.length, 11);
 
   for (const lm of LANDMARKS) {
     assert.ok(
@@ -2054,8 +2054,8 @@ test('findWaterEdgeRippleOrigin triggers ripples ONLY when wading inside water (
   const hasPhewaSpur = ROAD_PATHS.some((chain) => chain.some(([, rz]) => rz < -50 && chain[0][0] < -80));
   assert.equal(hasPhewaSpur, false, 'Orphaned Phewa Lake road spur must be removed');
   assert.ok(
-    ROAD_PATHS.some((chain) => chain.some(([rx, rz]) => Math.hypot(rx - -34, rz - 48) < 2)),
-    'Rebuilt road network must connect Recruiter Beacon',
+    ROAD_PATHS.some((chain) => chain.some(([rx, rz]) => Math.hypot(rx - 142, rz - 296) < 38)),
+    'Rebuilt road network must connect Kathmandu Signal Hub & Contact Plaza on East bank',
   );
 });
 
@@ -4124,8 +4124,8 @@ test('exterior roadside craft stays clear of carriageways, botanical understory 
     }
   }
   assert.equal(benchCount, 8);
-  assert.equal(wayfinderCount, 7);
-  assert.equal(topChildren, 27);
+  assert.equal(wayfinderCount, 9);
+  assert.equal(topChildren, 29);
   assert.equal(lanternTagged, 0);
 
   // 2. Curbed roads stay lantern-free while exposing earth verge skirt & stone carriageway
@@ -4158,5 +4158,147 @@ test('exterior roadside craft stays clear of carriageways, botanical understory 
   assert.equal(grassIm.length, 3);
   assert.ok(grassIm[0].count >= 25000, `Expected dense meadow grass count >= 25000, got ${grassIm[0].count}`);
 });
+
+test('East-bank scaled portfolio campuses separate cleanly, walk through gates, block structures, and construct realistic 3D precincts', async () => {
+  const {
+    EAST_PORTFOLIO_PRECINCT_LIST,
+    OPEN_SOURCE_ORG_STELES,
+    PROJECTS_FOUNDRY_PAVILIONS,
+    isInEastPortfolioPrecinct,
+  } = await import('./portfolioCampusData');
+  const {
+    createEducationCampus,
+    createExperienceCertsComplex,
+    createOpenSourceCommons,
+    createProjectsFoundryCampus,
+    createRecruiterEmbassy,
+    createResearchPatentComplex,
+  } = await import('./portfolioCampusEast');
+  const { StaticPhysicsWorld } = await import('./physicsBvh');
+  const { createInstancedGrassField, createInstancedFoliage, createDioramaTerrain } = await import('./mountainAndTerrain');
+  const { getWorldTreeSpots, getWorldBoulderSpots } = await import('./worldLogic');
+
+  // 1. All 6 East precincts sit strictly East of Bagmati River & well-separated (>= 135m)
+  assert.equal(EAST_PORTFOLIO_PRECINCT_LIST.length, 6);
+  assert.equal(PROJECTS_FOUNDRY_PAVILIONS.length, 8);
+  assert.equal(OPEN_SOURCE_ORG_STELES.length, 16);
+
+  for (let i = 0; i < EAST_PORTFOLIO_PRECINCT_LIST.length; i++) {
+    const a = EAST_PORTFOLIO_PRECINCT_LIST[i];
+    const riverX = getRiverCenterX(a.centerZ);
+    assert.ok(a.centerX - a.halfX > riverX + 24, `${a.id} compound must sit cleanly East of Bagmati River`);
+    for (let j = i + 1; j < EAST_PORTFOLIO_PRECINCT_LIST.length; j++) {
+      const b = EAST_PORTFOLIO_PRECINCT_LIST[j];
+      const dist = Math.hypot(a.centerX - b.centerX, a.centerZ - b.centerZ);
+      assert.ok(dist >= 135, `Expected >= 135m spacing between ${a.id} and ${b.id}, got ${dist.toFixed(1)}m`);
+    }
+
+    // 2. Terrain carved flat (0.20m) & paved courtyard elevated cleanly (0.30m stone)
+    assert.ok(Math.abs(groundHeightAt(a.centerX, a.centerZ) - 0.2) < 0.02, `${a.id} groundY should be 0.20m`);
+    assert.ok(
+      Math.abs(getSurfaceHeightAt(a.centerX + 5.8, a.centerZ) - 0.3) < 0.02,
+      `${a.id} open avenue surfaceY should be 0.30m`,
+    );
+    assert.equal(getFootstepSurfaceKind(a.centerX + 5.8, a.centerZ), 'stone');
+
+    // 3. Connected gates stay open & walkable, fences block away from gates, and main structures block pass-through
+    for (const side of a.connectedSides) {
+      const gx =
+        side === 'west' ? a.centerX - a.halfX : side === 'east' ? a.centerX + a.halfX : a.centerX;
+      const gz =
+        side === 'north' ? a.centerZ - a.halfZ : side === 'south' ? a.centerZ + a.halfZ : a.centerZ;
+      assert.equal(isWalkablePosition(gx, gz), true, `${a.id} ${side} gate threshold must be walkable`);
+    }
+    assert.equal(
+      isWalkablePosition(a.centerX - a.halfX, a.centerZ + a.halfZ - 3.0),
+      false,
+      `${a.id} perimeter fence must block crossing away from gates`,
+    );
+    assert.equal(
+      isWalkablePosition(a.centerX, a.centerZ),
+      false,
+      `${a.id} central monument plinth must block pass-through`,
+    );
+  }
+
+  // 3b. Open Education Quad allows walking right underneath Convocation Arch while monuments & pools block
+  assert.equal(
+    isWalkablePosition(108 - 14.5, -28 - 15.5),
+    true,
+    'Education Quad Convocation Arch portal must be walkable underneath',
+  );
+  assert.equal(
+    isWalkablePosition(108 - 18.2, -28 - 15.5),
+    false,
+    'Education Quad Convocation Arch pier must block pass-through',
+  );
+  assert.equal(
+    isWalkablePosition(108 + 14.5, -28 + 15.5),
+    false,
+    'Education Quad Lotus Reflecting Pool must block walking inside water basin',
+  );
+
+  // 4. Flora, grass, trees, and boulders exclude every scaled East portfolio compound
+  for (const t of getWorldTreeSpots()) {
+    assert.equal(isInEastPortfolioPrecinct(t.x, t.z, 2), false, `Tree at (${t.x}, ${t.z}) overlaps East campus`);
+  }
+  for (const b of getWorldBoulderSpots()) {
+    assert.equal(isInEastPortfolioPrecinct(b.x, b.z, 2), false, `Boulder at (${b.x}, ${b.z}) overlaps East campus`);
+  }
+
+  const THREE = await import('three');
+  const dummyTex = new THREE.DataTexture(new Uint8Array([200, 195, 190, 255]), 1, 1, THREE.RGBAFormat);
+  dummyTex.needsUpdate = true;
+  const mockTextures = new Proxy(
+    { janaki: new Proxy({}, { get: () => dummyTex }), createSignTexture: () => dummyTex },
+    { get: (target, prop) => (prop in target ? (target as Record<string | symbol, unknown>)[prop] : dummyTex) },
+  ) as unknown as import('./proceduralTextures').ProceduralTextureSet;
+
+  const terrain = createDioramaTerrain(mockTextures);
+  const foliage = createInstancedFoliage(mockTextures, terrain);
+  foliage.group.traverse((obj) => {
+    if (obj instanceof THREE.InstancedMesh && obj.userData.nonCollidable) {
+      const m = new THREE.Matrix4();
+      const p = new THREE.Vector3();
+      for (let i = 0; i < Math.min(obj.count, 500); i++) {
+        obj.getMatrixAt(i, m);
+        p.setFromMatrixPosition(m);
+        assert.equal(
+          isInEastPortfolioPrecinct(p.x, p.z, 0),
+          false,
+          `Understory flora (${p.x.toFixed(1)}, ${p.z.toFixed(1)}) must not spawn inside East courtyard`,
+        );
+      }
+    }
+  });
+  const grass = createInstancedGrassField(terrain);
+  assert.ok(grass.group.children.length === 3);
+
+  // 5. All 6 East 3D complexes construct cleanly, include hitMesh + single beaconLight, and build valid BVH colliders
+  const builders = [
+    { id: 'vit-vellore-tower', build: () => createEducationCampus(mockTextures) },
+    { id: 'aniflow-studio', build: () => createProjectsFoundryCampus(mockTextures) },
+    { id: 'breath-sensor-lab', build: () => createResearchPatentComplex(mockTextures) },
+    { id: 'agent-infra-monolith', build: () => createOpenSourceCommons(mockTextures) },
+    { id: 'nova-experience-campus', build: () => createExperienceCertsComplex(mockTextures) },
+    { id: 'recruiter-beacon', build: () => createRecruiterEmbassy(mockTextures) },
+  ];
+
+  const physicsScene = new THREE.Scene();
+  for (const entry of builders) {
+    const built = entry.build();
+    const spec = EAST_PORTFOLIO_PRECINCT_LIST.find((p) => p.id === entry.id)!;
+    built.group.position.set(spec.centerX, groundHeightAt(spec.centerX, spec.centerZ), spec.centerZ);
+    assert.ok(built.hitMesh, `${entry.id} missing hitMesh`);
+    assert.equal(built.beaconLights.length, 1, `${entry.id} should keep budget-friendly 1 beaconLight`);
+    assert.ok(built.group.children.length >= 6, `${entry.id} should compose rich multi-mesh architecture`);
+    physicsScene.add(built.group);
+  }
+  const physics = new StaticPhysicsWorld();
+  physics.buildFromScene(physicsScene);
+  const stats = physics.getStats();
+  assert.ok(stats.wallTriangles > 0 && stats.floorTriangles > 0, 'Expected substantial East portfolio static BVH geometry');
+});
+
 
 

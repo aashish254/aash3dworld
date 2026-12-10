@@ -26,6 +26,27 @@ import {
   isInPumdikotPrecinct,
   isPumdikotWalkable,
 } from './pumdikotData';
+import {
+  carveEastPortfolioGround,
+  getEastPortfolioSurfaceY,
+  isEastPortfolioWalkable,
+  isInEastPortfolioHardSurface,
+  isInEastPortfolioPrecinct,
+} from './portfolioCampusData';
+import {
+  HARD_LIGHT_BRIDGE_SPEC,
+  ORBITAL_ASTROLABE_PADS,
+  ORBITAL_ASTROLABE_SPEC,
+  carveOrbitalAstrolabeGround,
+  detectOrbitalAstrolabePadAt,
+  getHardLightBridgeDeckY,
+  getOrbitalAstrolabePadWorldPos,
+  getOrbitalAstrolabeSurfaceY,
+  isInOrbitalAstrolabeExclusion,
+  isInOrbitalAstrolabePlaza,
+  isOnHardLightBridge,
+  isOrbitalAstrolabeWalkable,
+} from './orbitalAstrolabeData';
 
 export type WeatherKind = 'clear' | 'mist' | 'foggy' | 'rain' | 'snow';
 export type TimePreset = 'live' | 'dawn' | 'noon' | 'dusk' | 'night';
@@ -827,21 +848,21 @@ export const ROAD_PATHS: Array<Array<[number, number]>> = [
   [[0, 6], [-24, -10], [-50, -17.5], [-78, -7], [-108, 4]],
   // [1] Pumdikot Mahadev Crimson South Gate perpendicular spur (-50, -17.5) -> (-50, -22.55)
   [[-50, -17.5], [-50, -20.0], [-50, -22.55]],
-  // [2] Recruiter Beacon (Himalayan Signal Beacon) approach spur branching cleanly off Janaki East Boulevard
-  [[-23.5, 42.0], [-29.0, 45.2], [-34.0, 48.0]],
+  // [2] Mid-Valley River Footbridge East Landing (43.5, 115) -> Experience & Credentials West Gate Apron (99.2, 146)
+  [[43.5, 115.0], [58.0, 115.0], [82.0, 134.0], [93.0, 146.0], [99.2, 146.0]],
   // [3] Spawn -> West head of Suspension Bridge
   [[0, 6], [11, -10], [19.0, -23.6], [22.5, -24]],
-  // [4] East head of Suspension Bridge -> VIT Vellore Clock Tower
-  [[37.5, -24], [41.0, -24.2], [58, -26], [78, -28]],
-  // [5] VIT Vellore -> AniFlow AI Studio
-  [[78, -28], [98, -42], [118, -56]],
-  // [6] AniFlow AI Studio -> Agent Infra Citadel
-  [[118, -56], [127, -72], [136, -88]],
-  // [7] Agent Infra Citadel -> Breath Sensor Lab
-  [[136, -88], [115, -92], [94, -96]],
-  // [8] VIT Vellore -> Breath Sensor Lab
-  [[78, -28], [87, -62], [94, -96]],
-  // [9] Smooth continuous boulevard from Spawn passing Recruiter Beacon spur -> Janaki Chowk East Gate (-53.9, 128.5)
+  // [4] East head of Suspension Bridge -> Education Precinct (VIT Vellore & KMSS) West Gate Apron (74.2, -28)
+  [[37.5, -24.0], [45.0, -25.4], [62.0, -28.0], [68.5, -28.0], [74.2, -28.0]],
+  // [5] Education Precinct East Gate Apron (141.8, -28) -> Projects Foundry (8 Builds) West Gate Apron (228.2, -72)
+  [[141.8, -28.0], [150.0, -28.0], [184.0, -48.0], [216.0, -72.0], [228.2, -72.0]],
+  // [6] Projects Foundry North Gate Apron (268, -109.8) -> Research & Patents South Gate Apron (242, -187.2)
+  [[268.0, -109.8], [268.0, -120.0], [254.0, -154.0], [242.0, -178.0], [242.0, -187.2]],
+  // [7] Research & Patents West Gate Apron (206.2, -222) -> Education Precinct North Gate Apron (108, -61.8)
+  [[206.2, -222.0], [196.0, -222.0], [156.0, -178.0], [118.0, -112.0], [108.0, -74.0], [108.0, -61.8]],
+  // [8] Education Precinct South Gate Apron (108, 5.8) -> Mid-Valley Y-Junction (58, 115)
+  [[108.0, 5.8], [108.0, 18.0], [100.0, 64.0], [82.0, 96.0], [58.0, 115.0]],
+  // [9] Smooth continuous boulevard from Spawn passing Janaki Approach -> Janaki Chowk East Gate (-53.9, 128.5)
   [[0, 6], [-14, 24], [-23.5, 42.0], [-32, 62], [-38, 94], [-42, 122], [-46.5, 128.5], [-50.5, 128.5], [-53.9, 128.5]],
   // [10] Continuous Janaki Chowk South Gate (-92, 149.5) -> Scenic Perimeter Boulevard cleanly outside expanded Lumbini Fence -> NW Crossroads (-108, 4)
   [[-92, 149.5], [-92, 158.0], [-92, 168.0], [-125, 174.0], [-170, 177.5], [-212, 178.5], [-250, 178.5], [-280, 178.5], [-320, 178.5], [-356, 178.5], [-376, 172.0], [-379, 140.0], [-379, 100.0], [-379, 60.0], [-376, 28.0], [-354, 21.0], [-315, 21.0], [-280, 21.0], [-245, 21.0], [-212, 21.0], [-176, 18.0], [-140, 15.5], [-108, 4]],
@@ -857,6 +878,18 @@ export const ROAD_PATHS: Array<Array<[number, number]>> = [
   [[-308.0, 178.5], [-308.0, 206.0], [-308.0, 230.0]],
   // [16] Boudhanath South Gate Avenue
   [[-212.0, 301.0], [-228.0, 335.0], [-244.0, 374.0], [-276.0, 384.0], [-302.0, 382.0], [-308.0, 379.0], [-308.0, 375.0]],
+  // [17] Experience & Credentials East Gate Apron (164.8, 146) -> Open Source Commons West Gate Apron (223.2, 96)
+  [[164.8, 146.0], [174.0, 146.0], [198.0, 122.0], [214.0, 96.0], [223.2, 96.0]],
+  // [18] Open Source Commons North Gate Apron (262, 59.2) -> Projects Foundry South Gate Apron (268, -34.2)
+  [[262.0, 59.2], [262.0, 48.0], [266.0, 8.0], [268.0, -24.0], [268.0, -34.2]],
+  // [19] Experience & Credentials South Gate Apron (132, 177.8) -> Kathmandu Signal Hub North Gate Apron (142, 265.2)
+  [[132.0, 177.8], [132.0, 192.0], [136.0, 224.0], [142.0, 254.0], [142.0, 265.2]],
+  // [20] Pandra Shivalaya East Gate (64.2, 300) across Sleshmantak Forest -> Kathmandu Signal Hub West Gate Apron (111.2, 296)
+  [[64.2, 300.0], [82.0, 298.5], [102.0, 296.0], [111.2, 296.0]],
+  // [21] Kathmandu Signal Hub South Gate Apron (142, 326.8) -> South Valley River Footbridge East Landing (43.5, 435)
+  [[142.0, 326.8], [142.0, 342.0], [124.0, 386.0], [84.0, 424.0], [56.0, 434.5], [43.5, 435.0]],
+  // [22] West Valley Trail Spur -> Orbital Astrolabe Hard-Light Bridge West Landing (28.5, 48.0)
+  [[-23.5, 42.0], [2.0, 46.2], [20.0, 48.0], [28.5, 48.0]],
 ];
 
 export const ROAD_LANTERN_COORDS: Array<[number, number]> = [];
@@ -1023,6 +1056,12 @@ export function getWorldTreeSpots(): TreeSpot[] {
       if (lm.id === 'pumdikot-shiva') {
         return isInPumdikotPrecinct(x, z, 5);
       }
+      if (lm.id === 'orbital-astrolabe') {
+        return isInOrbitalAstrolabeExclusion(x, z, 4.5);
+      }
+      if (isInEastPortfolioPrecinct(x, z, 5)) {
+        return true;
+      }
       const inPlazaRadius = Math.hypot(dx, dz - 2.0) < 15.0;
       const inCameraCorridor = dz >= 0 && dz < 24 && Math.abs(dx) < 10.5;
       return inPlazaRadius || inCameraCorridor;
@@ -1035,6 +1074,7 @@ export function getWorldTreeSpots(): TreeSpot[] {
         Math.abs(z - fb.centerZ) < 5.5 &&
         Math.abs(x - getRiverCenterX(fb.centerZ)) < fb.spanHalfX + 4.2,
     );
+    const nearHardLightBridge = isInOrbitalAstrolabeExclusion(x, z, 3.8);
     const nearPeaceCanal =
       x >= LUMBINI_PEACE_CANAL.minX - 6.5 &&
       x <= LUMBINI_PEACE_CANAL.maxX + 6.5 &&
@@ -1054,6 +1094,7 @@ export function getWorldTreeSpots(): TreeSpot[] {
       nearSpawn ||
       nearRiver ||
       nearFootbridgeApproach ||
+      nearHardLightBridge ||
       nearPeaceCanal ||
       nearWestCanalWalk ||
       nearRoad ||
@@ -1134,7 +1175,9 @@ export function getWorldBoulderSpots(): BoulderSpot[] {
               ? isInBoudhaPrecinct(rx, rz, 5)
               : lm.id === 'pumdikot-shiva'
                 ? isInPumdikotPrecinct(rx, rz, 5)
-                : Math.hypot(rx - lm.position.x, rz - lm.position.z) < 14,
+                : lm.id === 'orbital-astrolabe'
+                  ? isInOrbitalAstrolabeExclusion(rx, rz, 4.5)
+                  : isInEastPortfolioPrecinct(rx, rz, 5),
     );
     const nearSpawn = Math.hypot(rx - SPAWN_POSITION.x, rz - SPAWN_POSITION.z) < 12;
     const riverCenterX = getRiverCenterX(rz);
@@ -1144,6 +1187,7 @@ export function getWorldBoulderSpots(): BoulderSpot[] {
         Math.abs(rz - fb.centerZ) < 5.5 &&
         Math.abs(rx - getRiverCenterX(fb.centerZ)) < fb.spanHalfX + 4.0,
     );
+    const nearHardLightBridge = isInOrbitalAstrolabeExclusion(rx, rz, 3.8);
     const nearPeaceParkland = rx >= -376 && rx <= -210 && rz >= 24 && rz <= 176;
     const nearRoad = minDistToRoadSamples(rx, rz, roadSamples) < 4.5;
     const inGlacialShardField =
@@ -1155,6 +1199,7 @@ export function getWorldBoulderSpots(): BoulderSpot[] {
       nearSpawn ||
       nearRiver ||
       nearFootbridgeApproach ||
+      nearHardLightBridge ||
       nearPeaceParkland ||
       nearRoad ||
       inGlacialShardField
@@ -1205,13 +1250,18 @@ export function getRiverHalfWidthAt(z: number, side: -1 | 1): number {
     hw = lerp(hw, Math.min(hw, 6.25), brT);
   }
 
-  // Keep shoreline tucked cleanly inside the 2 rustic arched footbridges (z=115, 435)
+  // Keep shoreline tucked cleanly inside the 2 rustic arched footbridges (z=115, 435) and Hard-Light Bridge (z=48)
   for (let i = 0; i < RIVER_FOOTBRIDGES.length; i++) {
     const dzFb = Math.abs(z - RIVER_FOOTBRIDGES[i].centerZ);
     if (dzFb < 13.0) {
       const fbT = 1 - smoothstep(3.0, 13.0, dzFb);
       hw = lerp(hw, Math.min(hw, 6.55), fbT);
     }
+  }
+  const dzHardLight = Math.abs(z - HARD_LIGHT_BRIDGE_SPEC.centerZ);
+  if (dzHardLight < 13.0) {
+    const hlT = 1 - smoothstep(3.0, 13.0, dzHardLight);
+    hw = lerp(hw, Math.min(hw, 6.45), hlT);
   }
 
   // Taper smoothly into glacial meltwater delta mouth at north head (z = -412..-398)
@@ -1460,6 +1510,11 @@ export function groundHeightAt(
     return getLumbiniSacredBridgeDeckY(x, z);
   }
 
+  if (includeBridges && isOnHardLightBridge(x, z)) {
+    const hlY = getHardLightBridgeDeckY(x, z);
+    if (hlY !== null) return hlY;
+  }
+
   // Sweeping open-world Himalayan valley undulation
   let h =
     Math.sin(x * 0.032) * Math.cos(z * 0.028) * 1.35 +
@@ -1487,19 +1542,19 @@ export function groundHeightAt(
     h = lerp(h, -3.5, underMountain);
   }
 
-  // Flatten spawn plaza and landmark terraces smoothly
+  // Flatten spawn plaza and heritage courtyard terraces smoothly (East portfolio precincts leveled by carveEastPortfolioGround)
   const flatAnchors: Array<{ x: number; z: number; radius: number; targetY: number }> = [
-    { x: SPAWN_POSITION.x, z: SPAWN_POSITION.z, radius: 16, targetY: 0.15 },
-    ...LANDMARKS.filter((lm) => lm.id !== 'boudhanath-stupa' && lm.id !== 'pumdikot-shiva').map((lm) => ({
+    { x: SPAWN_POSITION.x, z: SPAWN_POSITION.z, radius: 19.5, targetY: 0.15 },
+    ...LANDMARKS.filter(
+      (lm) =>
+        lm.id === 'janaki-mandir' ||
+        lm.id === 'lumbini-buddha' ||
+        lm.id === 'kathmandu-stupa',
+    ).map((lm) => ({
       x: lm.position.x,
       z: lm.position.z,
       radius: lm.id === 'janaki-mandir' ? 58 : lm.id === 'lumbini-buddha' ? 92 : 18,
-      targetY:
-        lm.id === 'recruiter-beacon'
-          ? 0.75
-          : lm.id === 'janaki-mandir' || lm.id === 'lumbini-buddha' || lm.id === 'kathmandu-stupa'
-            ? 0.25
-            : 0.2,
+      targetY: 0.25,
     })),
   ];
 
@@ -1708,10 +1763,12 @@ export function groundHeightAt(
     }
   }
 
-  // Carve monumental 108m x 124m Pashupatinath courtyard, Bagmati River channel, and East Bank Pandra Shivalaya
+  // Carve monumental 108m x 124m Pashupatinath courtyard, Bagmati River channel, East Bank Pandra Shivalaya & 6 East Portfolio Campuses
   h = carvePashupatinathGround(x, z, h);
   h = carveBoudhanathGround(x, z, h);
   h = carvePumdikotGround(x, z, h);
+  h = carveEastPortfolioGround(x, z, h);
+  h = carveOrbitalAstrolabeGround(x, z, h);
 
   return h;
 }
@@ -1787,22 +1844,6 @@ function getRoadDeckSamples(): Array<{ x: number; z: number; deckY: number }> {
           const apronY = groundHeightAt(SPAWN_POSITION.x, SPAWN_POSITION.z) + 0.102;
           deckY = lerp(apronY, deckY, smoothstep(7.2, 12.2, spawnD));
         }
-        for (const lm of LANDMARKS) {
-          if (
-            lm.id === 'janaki-mandir' ||
-            lm.id === 'lumbini-buddha' ||
-            lm.id === 'kathmandu-stupa' ||
-            lm.id === 'boudhanath-stupa' ||
-            lm.id === 'pumdikot-shiva'
-          ) {
-            continue;
-          }
-          const lmD = Math.hypot(px - lm.position.x, pz - lm.position.z);
-          if (lmD < 11.8) {
-            const apronY = groundHeightAt(lm.position.x, lm.position.z) + 0.102;
-            deckY = lerp(apronY, deckY, smoothstep(6.8, 11.8, lmD));
-          }
-        }
         out.push({ x: px, z: pz, deckY });
       }
     }
@@ -1874,25 +1915,18 @@ export function getSurfaceHeightAt(x: number, z: number, refY = 0): number {
   if (pumdikotY !== null) {
     return pumdikotY;
   }
+  const eastPortfolioY = getEastPortfolioSurfaceY(x, z);
+  if (eastPortfolioY !== null) {
+    return eastPortfolioY;
+  }
+  const astrolabeY = getOrbitalAstrolabeSurfaceY(x, z, refY);
+  if (astrolabeY !== null) {
+    return astrolabeY;
+  }
 
-  // Raised circular stone plaza aprons at Spawn & small non-precinct landmarks
+  // Raised circular stone plaza apron at Spawn
   if (Math.hypot(x - SPAWN_POSITION.x, z - SPAWN_POSITION.z) <= 7.45) {
     surfaceY = Math.max(surfaceY, groundHeightAt(SPAWN_POSITION.x, SPAWN_POSITION.z) + 0.105);
-  }
-  for (const lm of LANDMARKS) {
-    if (
-      lm.id === 'janaki-mandir' ||
-      lm.id === 'lumbini-buddha' ||
-      lm.id === 'kathmandu-stupa' ||
-      lm.id === 'boudhanath-stupa' ||
-      lm.id === 'pumdikot-shiva'
-    ) {
-      continue;
-    }
-    const r = 7.05;
-    if (Math.hypot(x - lm.position.x, z - lm.position.z) <= r) {
-      surfaceY = Math.max(surfaceY, groundHeightAt(lm.position.x, lm.position.z) + 0.105);
-    }
   }
 
   // Lumbini 88m x 96m Sacred Garden lawns, red-brick paths, Maya Devi South ramp, interior boardwalk & outer pond promenade
@@ -1971,7 +2005,14 @@ export function getSurfaceHeightAt(x: number, z: number, refY = 0): number {
     x <= LUMBINI_FENCE_BOUNDS.maxX + 0.5 &&
     z >= LUMBINI_FENCE_BOUNDS.minZ - 0.5 &&
     z <= LUMBINI_FENCE_BOUNDS.maxZ + 0.5;
-  if (!inJanakiChowk && !inLumbiniPrecinct && !isInBoudhaPrecinct(x, z) && !isInPumdikotPrecinct(x, z)) {
+  if (
+    !inJanakiChowk &&
+    !inLumbiniPrecinct &&
+    !isInBoudhaPrecinct(x, z) &&
+    !isInPumdikotPrecinct(x, z) &&
+    !isInEastPortfolioPrecinct(x, z) &&
+    !isInOrbitalAstrolabePlaza(x, z, 0.4)
+  ) {
     const roadSamples = getRoadDeckSamples();
     const roadGrid = getRoadDeckGrid();
     const cs = roadGrid.cellSize;
@@ -2122,49 +2163,8 @@ export function isWalkablePosition(x: number, z: number, refY = 0): boolean {
   if (!isPashupatinathWalkable(x, z)) return false;
   if (!isBoudhanathWalkable(x, z)) return false;
   if (!isPumdikotWalkable(x, z, refY)) return false;
-
-  // Non-precinct landmark masonry bases, columns, sculptures & signposts (approachOffset points stay clear)
-  for (const lm of LANDMARKS) {
-    if (
-      lm.id === 'janaki-mandir' ||
-      lm.id === 'lumbini-buddha' ||
-      lm.id === 'kathmandu-stupa' ||
-      lm.id === 'boudhanath-stupa' ||
-      lm.id === 'pumdikot-shiva'
-    ) {
-      continue;
-    }
-    const dx = x - lm.position.x;
-    const dz = z - lm.position.z;
-    if (Math.hypot(dx, dz) > 12.0) continue;
-
-    switch (lm.id) {
-      case 'vit-vellore-tower':
-        if (Math.abs(dx) <= 2.95 && Math.abs(dz) <= 2.75) return false;
-        if (Math.hypot(dx + 3.3, dz - 3.85) <= 0.95) return false;
-        break;
-      case 'aniflow-studio':
-        if (Math.abs(dx) <= 2.75 && Math.abs(dz + 0.45) <= 0.72) return false;
-        if (Math.hypot(dx - 2.5, dz - 1.25) <= 0.92) return false;
-        if (Math.hypot(dx + 2.45, dz - 0.95) <= 0.75) return false;
-        if (Math.hypot(dx + 2.9, dz - 3.3) <= 0.95) return false;
-        break;
-      case 'agent-infra-monolith':
-        if (Math.abs(dx) <= 2.65 && dz >= -2.55 && dz <= 0.05) return false;
-        if (Math.abs(dx) <= 1.65 && Math.abs(dz - 1.85) <= 0.58) return false;
-        if (Math.hypot(dx - 3.2, dz - 3.2) <= 0.95) return false;
-        break;
-      case 'breath-sensor-lab':
-        if (Math.hypot(dx, dz) <= 2.72) return false;
-        if (Math.hypot(dx + 2.8, dz - 3.4) <= 0.95) return false;
-        break;
-      case 'recruiter-beacon':
-        if (Math.hypot(dx, dz) <= 1.65) return false;
-        if (Math.abs(dx) <= 0.65 && Math.abs(dz - 2.05) <= 0.55) return false;
-        if (Math.hypot(dx - 2.75, dz + 2.1) <= 0.95) return false;
-        break;
-    }
-  }
+  if (!isEastPortfolioWalkable(x, z)) return false;
+  if (!isOrbitalAstrolabeWalkable(x, z, refY)) return false;
 
   // Monumental Lumbini Maya Devi Temple, Sacred Pond, Peace Canal & Expanded Heritage Perimeter Fence collision bounds
   const lumbiniLm = LANDMARKS.find((l) => l.id === 'lumbini-buddha');
@@ -3743,11 +3743,6 @@ export interface SpatialAmbienceMix {
 
 const STONE_PLAZA_RADII: Record<string, number> = {
   'boudhanath-stupa': 10.5,
-  'vit-vellore-tower': 11.2,
-  'aniflow-studio': 8.2,
-  'agent-infra-monolith': 8.4,
-  'breath-sensor-lab': 8.4,
-  'recruiter-beacon': 8.2,
 };
 
 const ROAD_SEGMENTS_COARSE: Array<Array<[number, number]>> = ROAD_PATHS;
@@ -3793,6 +3788,9 @@ export function getFootstepSurfaceKind(x: number, z: number, refY = 0): Footstep
   if (pashuY !== null && x <= PASHUPATI_COMPLEX.eastBankMaxX) return 'stone';
   if (isInBoudhaHardSurface(x, z)) return 'stone';
   if (isInPumdikotHardSurface(x, z)) return 'stone';
+  if (isOnHardLightBridge(x, z) && refY >= -0.18) return 'stone';
+  if (isInOrbitalAstrolabePlaza(x, z, 0.15)) return 'stone';
+  if (isInEastPortfolioHardSurface(x, z)) return 'stone';
   if (Math.hypot(x - SPAWN_POSITION.x, z - SPAWN_POSITION.z) <= 7.5) return 'stone';
 
   const lumbini = LANDMARKS.find((l) => l.id === 'lumbini-buddha');
@@ -5058,6 +5056,16 @@ export const LANDMARK_APPROACH_CUE_SPECS: Record<string, LandmarkApproachCueSpec
     shimmerRatio: 2.756,
     baseGain: 0.028,
   },
+  'orbital-astrolabe': {
+    landmarkId: 'orbital-astrolabe',
+    motifName: 'Orbital Astrolabe Harmonic',
+    notesHz: [523.25, 659.25, 987.77],
+    waveType: 'sine',
+    stepSec: 0.13,
+    noteDurSec: 0.92,
+    shimmerRatio: 2.5,
+    baseGain: 0.028,
+  },
   'aniflow-studio': {
     landmarkId: 'aniflow-studio',
     motifName: 'AniFlow Studio Marimba',
@@ -5070,7 +5078,7 @@ export const LANDMARK_APPROACH_CUE_SPECS: Record<string, LandmarkApproachCueSpec
   },
   'agent-infra-monolith': {
     landmarkId: 'agent-infra-monolith',
-    motifName: 'Systems Citadel Harmonic Pulse',
+    motifName: 'Open Source Commons Harmonic Pulse',
     notesHz: [392.0, 587.33, 783.99],
     waveType: 'sine',
     stepSec: 0.12,
@@ -5088,9 +5096,19 @@ export const LANDMARK_APPROACH_CUE_SPECS: Record<string, LandmarkApproachCueSpec
     shimmerRatio: 2.5,
     baseGain: 0.028,
   },
+  'nova-experience-campus': {
+    landmarkId: 'nova-experience-campus',
+    motifName: 'Nova Fiber-Optic Chime Pulse',
+    notesHz: [440.0, 554.37, 659.25, 880.0],
+    waveType: 'triangle',
+    stepSec: 0.13,
+    noteDurSec: 0.8,
+    shimmerRatio: 2.0,
+    baseGain: 0.028,
+  },
   'recruiter-beacon': {
     landmarkId: 'recruiter-beacon',
-    motifName: 'Summit Beacon Signal',
+    motifName: 'Kathmandu Signal Observatory',
     notesHz: [587.33, 739.99, 880.0, 1174.66],
     waveType: 'sine',
     stepSec: 0.11,
@@ -5829,6 +5847,7 @@ export type ContextualWorldActionKind =
   | 'enter-pumdikot-sanctum'
   | 'offer-pumdikot-bel-diya'
   | 'inspect-pumdikot-shiva'
+  | 'inspect-astrolabe-pad'
   | 'light-butter-lamp'
   | 'spin-prayer-wheel'
   | 'ring-temple-bell'
@@ -5894,6 +5913,20 @@ export function computeContextualWorldAction(
   playerY = 0,
 ): ContextualWorldAction | null {
   void playerY;
+  // 00. Orbital Astrolabe interactive education pads (VIT Vellore / KMSS Kathmandu)
+  const astrolabePad = detectOrbitalAstrolabePadAt(playerX, playerZ, 1.15);
+  if (astrolabePad) {
+    const padMeta = ORBITAL_ASTROLABE_PADS.find((p) => p.id === astrolabePad)!;
+    const padWorld = getOrbitalAstrolabePadWorldPos(astrolabePad);
+    return {
+      kind: 'inspect-astrolabe-pad',
+      label: `View Qualification · ${padMeta.label}`,
+      targetX: padWorld.x,
+      targetZ: padWorld.z,
+      index: astrolabePad === 'vit' ? 0 : 1,
+    };
+  }
+
   // 0a. Boudhanath Interactive Ritual Spots
   const gompaBowl = BOUDHA_INTERACTIVE_SPOTS.gompaBowl;
   if (Math.hypot(playerX - gompaBowl.x, playerZ - gompaBowl.z) <= 3.6) {

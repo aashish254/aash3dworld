@@ -67,7 +67,7 @@ import {
 import { LumbiniFireflySystem } from './lumbiniFireflies';
 import { LumbiniIncenseSmokeSystem } from './lumbiniIncenseSmoke';
 import { UrliOfferingBowlSuite } from './urliLotusCraft';
-import { getLungtaDrapeMaterials } from './prayerFlags';
+import { createWavingPrayerFlagGarland, getLungtaDrapeMaterials } from './prayerFlags';
 import { WeatherParticleSystem } from './weatherParticles';
 import { ProceduralTextureSet, createProceduralTextures } from './proceduralTextures';
 import {
@@ -120,9 +120,6 @@ import {
   ExplorerCharacterRig,
   InteractiveProp,
   create3DNameSign,
-  createAgentCitadel,
-  createAniFlowStudio,
-  createBreathSensorLab,
   createCustomWaypointFlag,
   createExplorerCharacter,
   createInteractiveProps,
@@ -130,10 +127,18 @@ import {
   createLumbiniBuddha,
   createNoticeBoardKiosk,
   createPrayerFlagLine,
-  createRecruiterBeacon,
   createSuspensionBridge,
-  createVitClockTower,
 } from './proceduralModels';
+import {
+  createEducationCampus,
+  createExperienceCertsComplex,
+  createOpenSourceCommons,
+  createProjectsFoundryCampus,
+  createRecruiterEmbassy,
+  createResearchPatentComplex,
+} from './portfolioCampusEast';
+import { createOrbitalAstrolabe } from './orbitalAstrolabeCraft';
+import { EducationPadId, detectOrbitalAstrolabePadAt } from './orbitalAstrolabeData';
 import { soundEngine } from './soundEngine';
 import { BirdEnvironmentState, createAmbientWorldBirds } from './janakiMandirBirds';
 import {
@@ -210,6 +215,7 @@ export interface WorldEngineCallbacks {
   onPerfUpdate?: (metrics: WorldPerfMetrics) => void;
   onPlaceWaypointRequest: (x: number, z: number) => void;
   onInspectHighlight?: (highlight: { title: string; subtitle: string; description: string }) => void;
+  onOpenQualificationPad?: (padId: EducationPadId) => void;
   onBellRing?: () => void;
   onWebglError?: (message: string) => void;
 }
@@ -434,6 +440,16 @@ export class WorldEngine {
   private pumdikotDomeShivaHitTarget: THREE.Mesh | null = null;
   private pumdikotTriggerInnerOfferingFn: (() => void) | null = null;
   private pumdikotBellIndex = -1;
+  private astrolabePadHitTargets: THREE.Mesh[] = [];
+  private setAstrolabePadStateFn:
+    | ((
+        activePad: EducationPadId | null,
+        visitedPads?: ReadonlySet<EducationPadId> | readonly EducationPadId[],
+      ) => void)
+    | null = null;
+  private steppedAstrolabePad: EducationPadId | null = null;
+  private modalAstrolabePad: EducationPadId | null = null;
+  private visitedAstrolabePads = new Set<EducationPadId>();
   private activeTossedPebbles: TossedPebbleEntry[] = [];
   private tossedPebbleGeo: THREE.BufferGeometry | null = null;
   private tossedPebbleMat: THREE.MeshStandardMaterial | null = null;
@@ -880,7 +896,7 @@ export class WorldEngine {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 0.92;
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
-    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.shadowMap.needsUpdate = true;
 
@@ -959,8 +975,8 @@ export class WorldEngine {
     this.sunLight.shadow.camera.bottom = -d;
     this.sunLight.shadow.camera.near = 4;
     this.sunLight.shadow.camera.far = 260;
-    this.sunLight.shadow.bias = -0.0005;
-    this.sunLight.shadow.normalBias = 0.028;
+    this.sunLight.shadow.bias = -0.0004;
+    this.sunLight.shadow.normalBias = 0.022;
     this.scene.add(this.sunLight);
     this.scene.add(this.sunLight.target);
 
@@ -1136,11 +1152,17 @@ export class WorldEngine {
     nameSign.position.set(-1.5, sampleTerrainMeshHeight(this.terrainMesh, -1.5, -1.2), -1.2);
     nameSign.rotation.y = 0.14;
     this.scene.add(nameSign);
+    if (Array.isArray(nameSign.userData.beaconLights)) {
+      this.beaconLights.push(...(nameSign.userData.beaconLights as THREE.PointLight[]));
+    }
 
     const kiosk = createNoticeBoardKiosk(this.textures);
     kiosk.position.set(5.15, sampleTerrainMeshHeight(this.terrainMesh, 5.15, 3.2), 3.2);
     kiosk.rotation.y = -0.58;
     this.scene.add(kiosk);
+    if (Array.isArray(kiosk.userData.beaconLights)) {
+      this.beaconLights.push(...(kiosk.userData.beaconLights as THREE.PointLight[]));
+    }
 
     // Prayer flag lines across Pashupatinath Western Approach Plaza, Spawn vista, and Boudhanath mandala
     const line1 = createPrayerFlagLine(
@@ -1148,10 +1170,18 @@ export class WorldEngine {
       new THREE.Vector3(-84, getSurfaceHeightAt(-84, 287) + 3.2, 287),
       10,
     );
-    const line2 = createPrayerFlagLine(
+    const line2 = createWavingPrayerFlagGarland(
       new THREE.Vector3(-6.2, sampleTerrainMeshHeight(this.terrainMesh, -6.2, 0.5) + 4.0, 0.5),
       new THREE.Vector3(4.2, sampleTerrainMeshHeight(this.terrainMesh, 4.2, -4.5) + 4.0, -4.5),
-      10,
+      {
+        flagCount: 18,
+        flagWidth: 0.44,
+        flagHeight: 0.54,
+        sag: 0.92,
+        ropeRadius: 0.019,
+        includePoles: true,
+        poleBaseGroundY: groundHeightAt,
+      },
     );
     const line3 = createPrayerFlagLine(
       new THREE.Vector3(-114, sampleTerrainMeshHeight(this.terrainMesh, -114, 1) + 4.5, 1),
@@ -1188,11 +1218,13 @@ export class WorldEngine {
           this.handleJanakiLanternsLoaded();
         }),
       'lumbini-buddha': () => createLumbiniBuddha(this.textures, this.isSoftwareGl),
-      'vit-vellore-tower': () => createVitClockTower(this.textures),
-      'aniflow-studio': () => createAniFlowStudio(this.textures),
-      'agent-infra-monolith': () => createAgentCitadel(this.textures),
-      'breath-sensor-lab': () => createBreathSensorLab(this.textures, this.isSoftwareGl),
-      'recruiter-beacon': () => createRecruiterBeacon(this.textures),
+      'vit-vellore-tower': () => createEducationCampus(this.textures),
+      'aniflow-studio': () => createProjectsFoundryCampus(this.textures),
+      'breath-sensor-lab': () => createResearchPatentComplex(this.textures),
+      'agent-infra-monolith': () => createOpenSourceCommons(this.textures),
+      'nova-experience-campus': () => createExperienceCertsComplex(this.textures),
+      'orbital-astrolabe': () => createOrbitalAstrolabe(this.textures),
+      'recruiter-beacon': () => createRecruiterEmbassy(this.textures),
     };
 
     for (const lm of LANDMARKS) {
@@ -1441,6 +1473,26 @@ export class WorldEngine {
           this.pumdikotTriggerInnerOfferingFn = built.group.userData.triggerInnerOffering as () => void;
         }
         this.pumdikotBellIndex = this.templeBellEntries.length;
+      }
+      if (lm.id === 'orbital-astrolabe') {
+        const padHits = built.group.userData.astrolabePadHitTargets as THREE.Mesh[] | undefined;
+        if (Array.isArray(padHits)) {
+          for (const mesh of padHits) {
+            mesh.layers.set(2);
+            mesh.userData.nonCollidable = true;
+            this.astrolabePadHitTargets.push(mesh);
+          }
+        }
+        if (typeof built.group.userData.setAstrolabePadState === 'function') {
+          this.setAstrolabePadStateFn = built.group.userData.setAstrolabePadState as (
+            activePad: EducationPadId | null,
+            visitedPads?: ReadonlySet<EducationPadId> | readonly EducationPadId[],
+          ) => void;
+          this.setAstrolabePadStateFn(
+            this.modalAstrolabePad ?? this.steppedAstrolabePad,
+            this.visitedAstrolabePads,
+          );
+        }
       }
       if (built.cameraOccluders && built.cameraOccluders.length > 0) {
         this.cameraOccluders.push(...built.cameraOccluders);
@@ -4125,10 +4177,21 @@ export class WorldEngine {
       this.pumdikotNandiBellHitTarget !== null ||
       this.pumdikotPorticoHitTarget !== null ||
       this.pumdikotInnerLingamHitTarget !== null ||
-      this.pumdikotDomeShivaHitTarget !== null
+      this.pumdikotDomeShivaHitTarget !== null ||
+      this.astrolabePadHitTargets.length > 0
     ) {
       this.raycaster.layers.set(2);
       this.raycaster.setFromCamera(_pointer, this.camera);
+      if (this.astrolabePadHitTargets.length > 0) {
+        const padHits = this.raycaster.intersectObjects(this.astrolabePadHitTargets, false);
+        if (padHits.length > 0) {
+          const padId = padHits[0].object.userData.astrolabePadId as EducationPadId | undefined;
+          if (padId === 'vit' || padId === 'kmss') {
+            this.activateEducationPad(padId);
+            return;
+          }
+        }
+      }
       if (this.pumdikotInnerLingamHitTarget) {
         if (this.raycaster.intersectObject(this.pumdikotInnerLingamHitTarget, false).length > 0) {
           this.offerPumdikotBelAndDiya();
@@ -4741,6 +4804,40 @@ export class WorldEngine {
     this.callbacks.onInspectHighlight?.(PUMDIKOT_HIGHLIGHTS.colossalShiva);
   }
 
+  public syncVisitedEducationPads(pads: readonly EducationPadId[]): void {
+    this.visitedAstrolabePads.clear();
+    for (const pad of pads) {
+      this.visitedAstrolabePads.add(pad);
+    }
+    this.setAstrolabePadStateFn?.(
+      this.modalAstrolabePad ?? this.steppedAstrolabePad,
+      this.visitedAstrolabePads,
+    );
+  }
+
+  public setModalQualificationPad(padId: EducationPadId | null): void {
+    this.modalAstrolabePad = padId;
+    this.setAstrolabePadStateFn?.(
+      this.modalAstrolabePad ?? this.steppedAstrolabePad,
+      this.visitedAstrolabePads,
+    );
+    this.scheduleImmediateRender();
+  }
+
+  public activateEducationPad(padId: EducationPadId): void {
+    this.visitedAstrolabePads.add(padId);
+    this.modalAstrolabePad = padId;
+    this.keysPressed.clear();
+    this.walkTarget = null;
+    this.walkMarkerMesh.visible = false;
+    this.setAstrolabePadStateFn?.(padId, this.visitedAstrolabePads);
+    soundEngine.playBellChime();
+    this.callbacks.onOpenQualificationPad?.(padId);
+    this.lastContextualAction = this.getContextualAction();
+    this.emitHud(true);
+    this.scheduleImmediateRender();
+  }
+
   private getContextualAction(): ContextualWorldAction | null {
     const nearest = findNearestLandmark(this.playerPos.x, this.playerPos.z);
 
@@ -4897,6 +4994,11 @@ export class WorldEngine {
       this.toggleMeditation(action.index);
       return;
     }
+    if (action.kind === 'inspect-astrolabe-pad') {
+      const padId: EducationPadId = action.index === 1 ? 'kmss' : 'vit';
+      this.activateEducationPad(padId);
+      return;
+    }
     if (action.kind === 'landmark' && action.landmark) {
       soundEngine.playClick();
       this.callbacks.onSelectLandmark(action.landmark);
@@ -4916,6 +5018,12 @@ export class WorldEngine {
     const ly = groundHeightAt(lm.position.x, lm.position.z);
     const id = lm.id;
     const isTallTower = id === 'vit-vellore-tower';
+    const isAstrolabe = id === 'orbital-astrolabe';
+    const isProjects = id === 'aniflow-studio';
+    const isResearch = id === 'breath-sensor-lab';
+    const isOpenSource = id === 'agent-infra-monolith';
+    const isExperience = id === 'nova-experience-campus';
+    const isContact = id === 'recruiter-beacon';
     const isPagoda = id === 'kathmandu-stupa';
     const isBoudha = id === 'boudhanath-stupa';
     const isJanaki = id === 'janaki-mandir';
@@ -4929,11 +5037,21 @@ export class WorldEngine {
           ? 10.5
           : isBoudha
             ? 14.0
-            : isTallTower
-              ? 5.0
-              : isPumdikot
-                ? 12.5
-                : 2.8;
+            : isPumdikot
+              ? 12.5
+              : isAstrolabe
+                ? 6.4
+                : isTallTower
+                  ? 9.0
+                  : isOpenSource
+                    ? 9.5
+                    : isResearch || isContact
+                      ? 8.5
+                      : isProjects
+                        ? 8.2
+                        : isExperience
+                          ? 7.8
+                          : 2.8;
     const focusDist = isJanaki
       ? 60
       : isLumbini
@@ -4942,23 +5060,45 @@ export class WorldEngine {
           ? 72.0
           : isBoudha
             ? 70.0
-            : isTallTower
-              ? 16.5
-              : isPumdikot
-                ? 74.0
-                : 13.0;
+            : isPumdikot
+              ? 74.0
+              : isAstrolabe
+                ? 36.0
+                : isProjects
+                  ? 60.0
+                  : isOpenSource
+                    ? 58.0
+                    : isResearch
+                      ? 56.0
+                      : isTallTower
+                        ? 54.0
+                        : isExperience
+                          ? 52.0
+                          : isContact
+                            ? 50.0
+                            : 13.0;
     const camYOffset = isJanaki
       ? 8.5
       : isLumbini
         ? 10.5
         : isPagoda || isBoudha
           ? 14.5
-          : isTallTower
-            ? 5.2
-            : isPumdikot
-              ? 10.5
-              : 4.5;
-    const azimuthOffset = isJanaki ? 0.2 : isLumbini ? 0.34 : isPagoda ? -0.52 : 0.32;
+          : isPumdikot
+            ? 10.5
+            : isAstrolabe
+              ? 6.2
+              : isProjects
+                ? 10.5
+                : isOpenSource
+                  ? 10.0
+                  : isResearch
+                    ? 9.5
+                    : isTallTower
+                      ? 9.2
+                      : isExperience || isContact
+                        ? 8.8
+                        : 4.5;
+    const azimuthOffset = isJanaki ? 0.2 : isLumbini ? 0.34 : isPagoda ? -0.52 : isAstrolabe ? -0.45 : 0.32;
     lookOut.set(lm.position.x, ly + lookYOffset, lm.position.z);
     camOut.set(
       lookOut.x + Math.sin(this.cameraYaw + azimuthOffset) * focusDist,
@@ -5144,13 +5284,15 @@ export class WorldEngine {
       const inPashupatiSanctum =
         Math.abs(safe.x - PASHUPATI_COMPLEX.centerX) <= 8.2 &&
         Math.abs(safe.z - PASHUPATI_COMPLEX.centerZ) <= 8.2;
-      if (atPashupatiWestPlaza) {
-        // Face East directly toward the grand Pashupatinath Paschim Dwar Torana Gate
+      const atOrbitalAstrolabeWest =
+        Math.abs(safe.x - 56) <= 8.0 && Math.abs(safe.z - 48) <= 8.0;
+      if (atPashupatiWestPlaza || atOrbitalAstrolabeWest) {
+        // Face East directly toward the gate / Orbital Astrolabe monument
         this.playerYaw = Math.PI * 0.5;
         this.cameraYaw = -Math.PI * 0.5;
         this.targetCameraYaw = -Math.PI * 0.5;
-        this.cameraPitch = 0.24;
-        this.targetCameraPitch = 0.24;
+        this.cameraPitch = atOrbitalAstrolabeWest ? 0.2 : 0.24;
+        this.targetCameraPitch = atOrbitalAstrolabeWest ? 0.2 : 0.24;
       } else if (atBoudhaSouthPlaza) {
         // Face North directly toward Boudhanath Kora Dwar & Great Stupa spire
         this.playerYaw = Math.PI;
@@ -6947,6 +7089,21 @@ export class WorldEngine {
 
     this.character.root.position.copy(this.playerPos);
     this.character.root.rotation.y = this.playerYaw;
+
+    // Detect stepping onto Orbital Astrolabe qualification sensor pads (hysteresis prevents chattering)
+    if (this.gameState === 'playing' && !this.focusedLandmark) {
+      const padEnter = detectOrbitalAstrolabePadAt(this.playerPos.x, this.playerPos.z, 1.0);
+      if (padEnter !== null && padEnter !== this.steppedAstrolabePad) {
+        this.steppedAstrolabePad = padEnter;
+        this.activateEducationPad(padEnter);
+      } else if (this.steppedAstrolabePad !== null) {
+        const padStay = detectOrbitalAstrolabePadAt(this.playerPos.x, this.playerPos.z, 1.28);
+        if (padStay === null) {
+          this.steppedAstrolabePad = null;
+          this.setAstrolabePadStateFn?.(this.modalAstrolabePad, this.visitedAstrolabePads);
+        }
+      }
+    }
 
     const nearest = findNearestLandmark(this.playerPos.x, this.playerPos.z);
     for (const [id, ring] of this.landmarkRings.entries()) {

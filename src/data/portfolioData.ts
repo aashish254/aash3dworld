@@ -1,4 +1,11 @@
-export type LandmarkCategory = 'heritage' | 'education' | 'project' | 'research' | 'contact';
+export type LandmarkCategory =
+  | 'heritage'
+  | 'education'
+  | 'project'
+  | 'research'
+  | 'opensource'
+  | 'experience'
+  | 'contact';
 
 export interface LandmarkLink {
   label: string;
@@ -24,12 +31,16 @@ export interface LandmarkData {
 
 export const PORTFOLIO_OWNER = {
   name: 'Aashish Kumar Mahato',
-  role: 'Systems Architect & Full-Stack AI Engineer',
-  location: 'Kathmandu, Nepal',
+  role: 'Systems Architect · AI Integration Engineer',
+  location: 'Gaighat & Kathmandu, Nepal',
+  timezone: 'UTC+05:45 (Asia/Kathmandu)',
   education: 'B.Tech CSE · VIT Vellore, India',
-  email: 'aashishmahato02@gmail.com',
+  email: 'aashishmahato254@gmail.com',
   website: 'https://www.aashishkumarmahato.com.np/',
   github: 'https://github.com/aashish254',
+  linkedin: 'https://www.linkedin.com/in/aashish-mahato-572611257/',
+  leetcode: 'https://leetcode.com/u/aashish124/',
+  youtube: 'https://www.youtube.com/@Altosity',
 };
 
 export const LANDMARKS: LandmarkData[] = [
@@ -143,107 +154,277 @@ export const LANDMARKS: LandmarkData[] = [
   },
   {
     id: 'vit-vellore-tower',
-    title: 'VIT Vellore Clock Tower',
-    subtitle: 'Crossing Borders to Study Engineering in India',
-    era: 'Vellore, Tamil Nadu · B.Tech CSE',
+    title: 'Education Precinct · VIT Vellore & KMSS',
+    subtitle: 'B.Tech CSE (VIT, 2022–2026) & +2 Science (KMSS Kathmandu, 2020–2022)',
+    era: 'Vellore & Kathmandu · Academic Campus',
     category: 'education',
-    zoneName: 'Southern Campus Plaza',
-    position: { x: 78, z: -28 },
-    approachOffset: { x: 0, z: 8.5 },
-    interactRadius: 12,
+    zoneName: 'Education Academic Campus',
+    position: { x: 108, z: -28 },
+    approachOffset: { x: -32, z: 0 },
+    interactRadius: 42,
     accentColor: '#e05d44',
     summary:
-      'Traveled from Nepal to India to pursue a B.Tech in Computer Science & Engineering at VIT Vellore. Collaborated across late-night labs on distributed systems, AI tooling, and biomedical sensing research.',
+      'Open-air 56m × 56m landscaped Academic Heritage Quad east of Jhulunge Pul Suspension Bridge showcasing Aashish’s formal education without boxed walls: the towering central Indo-Saracenic VIT Vellore Clock Tower rising above manicured lawn parterres, a walk-through sandstone Convocation Arch and bronze B.Tech CSE lectern (Sep 2022 – May 2026), an open-sided Newari wooden Falcha shelter for KMSS Bagbazar (+2 Science, 2020–2022), a rotating Armillary Astronomical Garden, and a serene Lotus & Graduation Scroll reflecting pool.',
     highlights: [
-      'B.Tech in Computer Science and Engineering at VIT Vellore, India',
-      'Deepened core foundations in OS architecture, compilers, networking, and applied ML',
-      'Co-authored research bridging generative AI with hardware sensor arrays',
+      'Vellore Institute of Technology (VIT): B.Tech Computer Science & Engineering (Sept 2022 – May 2026)',
+      'Kathmandu Model Secondary School (KMSS): Higher Secondary +2 Science, Bagbazar, Kathmandu (2020 – 2022)',
+      'Open Indo-Saracenic Clock Tower, walk-through Convocation Arch, Newari Falcha pavilion & Lotus reflecting pool',
     ],
-    stack: ['Computer Science', 'Distributed Systems', 'Applied AI', 'Research'],
-    links: [{ label: 'Explore GitHub Works', url: 'https://github.com/aashish254' }],
+    stack: ['B.Tech CSE · VIT', '+2 Science · KMSS', 'OS & Compilers', 'Applied ML'],
+    links: [
+      { label: 'VIT Vellore', url: 'https://vit.ac.in/' },
+      { label: 'Portfolio Education', url: 'https://www.aashishkumarmahato.com.np/about' },
+    ],
   },
   {
     id: 'aniflow-studio',
-    title: 'AniFlow AI Studio',
-    subtitle: 'Self-Hosted Webtoon-to-Video Narration Pipeline',
-    era: 'Open Source · MIT License',
+    title: 'Systems & Projects Foundry · 8 Builds',
+    subtitle: 'AniFlow, AgentVault, Limen, burn, OriginLayer, Myna, Spillover & StratMate',
+    era: 'Local-First Infrastructure · 8 Flagship Systems',
     category: 'project',
-    zoneName: 'Creator Foundry',
-    position: { x: 118, z: -56 },
-    approachOffset: { x: 0, z: 7.0 },
-    interactRadius: 11,
+    zoneName: 'Projects Innovation Campus',
+    position: { x: 268, z: -72 },
+    approachOffset: { x: -38, z: 0 },
+    interactRadius: 52,
     accentColor: '#38bdf8',
     summary:
-      'An open-source, 100% offline AI video studio that ingests webtoon and manhwa chapters, detects panels and dialogue bubbles with YOLOv8, extracts text via OCR, scripts recaps through Ollama, and synthesizes voiceover with Edge TTS.',
+      'Expansive 68m × 64m architectural technology campus housing dedicated walk-up pavilions for all eight real-world systems built by Aashish: AniFlow (YOLOv8 + Ollama + FFmpeg webtoon-to-video pipeline), AgentVault (Go + Seatbelt + Ed25519 runtime permission firewall), Limen (zero-dep System-One proxy before spend), burn (local-first ULP 1.0 token budget ledger), OriginLayer (Next.js + FastAPI + DCT forensic image detector), Myna (ONNX pointer-probe zero-re-read decision engine), Spillover (hash-verified Google Drive storage rebalancer), and StratMate (Expo alliance strategy scheduler).',
     highlights: [
-      'Unattended batch mode capable of rendering dozens of chapters locally',
-      'Zero cloud lock-in: runs local vision, LLM narration, and TTS end-to-end',
-      'Modular pipeline engineered for deterministic, reproducible media output',
+      'AniFlow (v0.1.0), Spillover (v0.1.0), Limen (v0.1.1 PyPI) & burn (v1.0.0) in full-scale dedicated pavilions',
+      'AgentVault (103 attack variants blocked in Go/Seatbelt), OriginLayer (7-signal DCT forensics) & Myna (ONNX in-browser engine)',
+      'StratMate Expo/Neon alliance scheduler surrounding the central Local-First Systems Foundry Atrium',
     ],
-    stack: ['Python', 'YOLOv8', 'OCR', 'Ollama', 'Edge TTS', 'FFmpeg'],
-    links: [{ label: 'AniFlow Repository', url: 'https://github.com/aashish254/Aniflow' }],
-  },
-  {
-    id: 'agent-infra-monolith',
-    title: 'Local-First AI & Upstream OSS',
-    subtitle: 'Burn, Laya & Agent Sandboxing Infrastructure',
-    era: 'Systems & Tooling',
-    category: 'project',
-    zoneName: 'Systems Citadel',
-    position: { x: 136, z: -88 },
-    approachOffset: { x: 0, z: 7.0 },
-    interactRadius: 11,
-    accentColor: '#10b981',
-    summary:
-      'Engineering local-first observability, runtime permission boundaries, and cost tracking for autonomous AI agents—alongside upstream SDK, CLI, and decoder fixes across major open-source developer tools.',
-    highlights: [
-      'Burn: local-first AI token & inference cost observability without cloud telemetry',
-      'Laya & agent tooling: batching pipelines, TypeScript SDKs, MCP tools, and CLI ergonomics',
-      'Upstream contributions to OpenClaw, OpenWorker, Orca, Headroom, freeCodeCamp & MDN',
+    stack: ['Python', 'Go', 'TypeScript', 'PyTorch', 'YOLOv8', 'ONNX', 'Ollama', 'FastAPI'],
+    links: [
+      { label: 'AniFlow Repo', url: 'https://github.com/aashish254/Aniflow' },
+      { label: 'All Projects', url: 'https://www.aashishkumarmahato.com.np/projects' },
     ],
-    stack: ['TypeScript', 'Node.js', 'MCP', 'CLI Tooling', 'Sandboxing'],
-    links: [{ label: 'View Repositories', url: 'https://github.com/aashish254' }],
   },
   {
     id: 'breath-sensor-lab',
-    title: 'Breath Sensor Diagnostic Array',
-    subtitle: 'Non-Invasive Disease Screening with Generative AI',
-    era: 'Patent IN202641010439 A1',
+    title: 'Research & Patents Complex · B-SAFE.AI & OriginLayer',
+    subtitle: 'Patents IN202641010439 A1 & IN202641117426 A1 · Forensic Paper',
+    era: 'Indian Patent Office · Dual Applications 2026',
     category: 'research',
-    zoneName: 'Research Observatory',
-    position: { x: 94, z: -96 },
-    approachOffset: { x: 0, z: 7.0 },
-    interactRadius: 11,
+    zoneName: 'Research & Patents Sanctuary',
+    position: { x: 242, z: -222 },
+    approachOffset: { x: 0, z: 33 },
+    interactRadius: 48,
     accentColor: '#a78bfa',
     summary:
-      'Collaborative biomedical hardware-software architecture combining a secured gas/breath sensor array with generative AI modeling for rapid, non-invasive diagnostic screening—published under Indian Patent Application IN202641010439 A1.',
+      'Twin-wing 60m × 58m research sanctuary joined by an elevated glass skybridge and central Patent Seal Rotunda: the West Bio-Medical Geodesic Dome houses B-SAFE.AI (Indian Patent App No. 202641010439 / IN202641010439 A1, filed Feb 2026 with VIT & Dr. Yokesh Babu Sundaresan — secured breath sensor array + GenAI disease diagnosis), while the East Optical Forensics Hall houses the OriginLayer Patent (IN202641117426 A1, published Oct 2026 with Dr. E S Madhan) and the co-authored research paper with Rahul Yadav and Bibek Gami.',
     highlights: [
-      'Secured sensor-to-inference pipeline prioritizing strict data boundaries',
-      'Signal normalization across multi-channel volatile compound sensors',
-      'Co-inventor on Indian Patent Application IN202641010439 A1',
+      'B-SAFE.AI (IN202641010439 A1): Secured breath sensor array & GenAI non-invasive diagnosis (Under examination)',
+      'OriginLayer Patent (IN202641117426 A1): Forensic localization & source attribution of AI-generated/manipulated media',
+      'Co-authored research paper on dynamic reliability-weighted fusion & disagreement-aware calibration (w/ Rahul Yadav & Bibek Gami)',
     ],
-    stack: ['Sensor Arrays', 'Embedded Telemetry', 'Generative AI', 'Security'],
-    links: [{ label: 'Portfolio Overview', url: 'https://www.aashishkumarmahato.com.np/' }],
+    stack: ['IN202641010439 A1', 'IN202641117426 A1', 'Sensor Arrays', 'DCT Forensics', 'Calibration'],
+    links: [
+      { label: 'Research Overview', url: 'https://www.aashishkumarmahato.com.np/research' },
+      { label: 'Patents Record', url: 'https://www.aashishkumarmahato.com.np/patents' },
+    ],
+  },
+  {
+    id: 'agent-infra-monolith',
+    title: 'Open Source Commons · 380+ Merged PRs',
+    subtitle: '28 Repositories · 21 Owners · Laya, Apple, Meta, Microsoft & MDN',
+    era: 'Upstream Open Source · As of 9 Nov 2026',
+    category: 'opensource',
+    zoneName: 'Open Source 21-Org Plaza',
+    position: { x: 262, z: 96 },
+    approachOffset: { x: -37, z: 0 },
+    interactRadius: 50,
+    accentColor: '#10b981',
+    summary:
+      'Monumental 66m × 62m Open Source plaza commemorating 380 merged pull requests across 28 repositories and 21 upstream owners: anchored by the soaring Commit-DAG Citadel Spire, the dedicated NandhaKishorM/laya 320-PR Guardian Pavilion, the code-charity Guild Hall, and 16 sculpted organization steles honoring upstream work in Meta (astryx · 9 PRs), Apple (swift-collections & pkl · 8 PRs), freeCodeCamp (8 PRs), Microsoft (gen-ai & ai-agents · 6 PRs), public-apis (5 PRs), MDN (4 PRs), StablyAI, OpenClaw, Andrew Ng openworker, Odysseus, MemPalace & PyCQA.',
+    highlights: [
+      'NandhaKishorM/laya (320 PRs): Lead outside contributor — fail-closed abstention, SHA-256 map pin checks & TS batch parity',
+      'Upstream fixes shipped to Apple (swift-collections, pkl), Meta (astryx), Microsoft AI repos, freeCodeCamp & MDN Web Docs',
+      'Member of code-charity org alongside PRs in openclaw, openworker, orca, headroomlabs-ai, paperclipai & MemPalace',
+    ],
+    stack: ['380 Merged PRs', '28 Repos', '21 Owners', 'code-charity', 'TypeScript / Python / Swift'],
+    links: [
+      { label: 'Open Source Ledger', url: 'https://www.aashishkumarmahato.com.np/open-source' },
+      { label: 'GitHub @aashish254', url: 'https://github.com/aashish254' },
+    ],
+  },
+  {
+    id: 'nova-experience-campus',
+    title: 'Experience & Credentials Hall · Nova & Telecom',
+    subtitle: 'Nova Software Company · Nepal Telecom FTTH/ODN · 6 Certifications',
+    era: 'Career & Certifications · 2024 – Present',
+    category: 'experience',
+    zoneName: 'Career & Credentials Precinct',
+    position: { x: 132, z: 146 },
+    approachOffset: { x: -31, z: 0 },
+    interactRadius: 42,
+    accentColor: '#06b6d4',
+    summary:
+      'Dedicated 54m × 52m engineering & credentials compound linked directly to the Mid-Valley river footbridge: features the Nova Software Company Pvt. Ltd. brick-and-glass studio (Full-Time Software Developer, joined 17 July 2026), the Nepal Telecom Wire Line Directorate FTTH/ODN fiber splice yard & microwave relay tower (Chhauni Intern, May–June 2025, Ref No. 203), and twin Credentials Colonnades displaying 6 verified certifications from IBM Watsonx, Microsoft, Tata & Deloitte Forage.',
+    highlights: [
+      'Nova Software Company Pvt. Ltd.: Software Developer (Full-Time, July 2026 – Present) — shipping core features, reviews & security',
+      'Nepal Telecom (Chhauni, Kathmandu): Wire Line & Customer Service Intern — FTTH/ODN splicing, mux routing & DC power ops',
+      'Certifications: GEN AI Using IBM Watsonx, Microsoft System Admin, Tata GenAI Analytics & Deloitte Data/Tech/Cyber',
+    ],
+    stack: ['Software Dev · Nova', 'FTTH / ODN · Telecom', 'IBM Watsonx', 'Microsoft', 'Deloitte · Tata'],
+    links: [
+      { label: 'Experience Record', url: 'https://www.aashishkumarmahato.com.np/experience' },
+      { label: 'Certifications', url: 'https://www.aashishkumarmahato.com.np/certifications' },
+    ],
+  },
+  {
+    id: 'orbital-astrolabe',
+    title: 'Orbital Astrolabe (Education)',
+    subtitle: 'VIT Vellore (B.Tech CSE, 2022–2026) & KMSS Kathmandu (+2, 2020–2022)',
+    era: 'Kathmandu & Vellore · Open-Air Sky Monument',
+    category: 'education',
+    zoneName: 'Orbital Astrolabe',
+    position: { x: 68, z: 48 },
+    approachOffset: { x: -12, z: 0 },
+    interactRadius: 22,
+    accentColor: '#22d3ee',
+    summary:
+      'Open-air, building-free astronomical monument connected to the heritage valley via a translucent cyan hard-light bridge over the Bagmati River—preserving unbroken Himalayan sightlines. Twin counter-rotating orbital rings (VIT Vellore cyan-gold outer ring and KMSS Kathmandu warm bronze-gold gyroscope) frame a glowing central crystal beam and twin glowing floor sensor pads that reveal formal qualifications.',
+    highlights: [
+      'Outer Ring — Vellore Institute of Technology (VIT), Vellore: B.Tech Computer Science & Engineering (Sept 2022 – May 2026)',
+      'Inner Gyroscope — Kathmandu Model Secondary School (KMSS), Bagbazar: Higher Secondary Plus Two (+2), Class 11 & 12 (2020 – 2022)',
+      'Step onto either luminous plaza sensor pad to ignite its energy tether and open the View Qualification showcase',
+    ],
+    stack: ['B.Tech CSE · VIT', '+2 · KMSS Bagbazar', 'Software Engineering', 'AI & Computer Vision'],
+    links: [
+      { label: 'VIT Vellore', url: 'https://vit.ac.in/' },
+      { label: 'Portfolio Education', url: 'https://www.aashishkumarmahato.com.np/about' },
+    ],
   },
   {
     id: 'recruiter-beacon',
-    title: 'Himalayan Signal Beacon',
-    subtitle: 'Recruiter & Collaboration Postbox',
-    era: 'Open to Impactful Roles',
+    title: 'Kathmandu Signal Hub · Contact & Channels',
+    subtitle: 'UTC+05:45 Diplomatic Postbox, Parabolic Uplink & Social Pylons',
+    era: 'Gaighat & Kathmandu · Open for Roles',
     category: 'contact',
-    zoneName: 'Summit Overlook',
-    position: { x: -34, z: 48 },
-    approachOffset: { x: 0, z: 6.5 },
-    interactRadius: 11,
+    zoneName: 'Signal Hub & Contact Plaza',
+    position: { x: 142, z: 296 },
+    approachOffset: { x: -29, z: 0 },
+    interactRadius: 40,
     accentColor: '#f59e0b',
     summary:
-      'Looking for a Systems Architect, AI Integration Engineer, or Full-Stack Developer? Send a message directly from the 3D world to trigger an instant recruiter notification.',
+      'Monumental 50m × 50m communication plaza on the southern East Bank across from Sleshmantak: anchored by the Kathmandu UTC+05:45 Meridian Sundial Court, parabolic signal observatory tower, crimson-and-brass Diplomatic Postbox dispatching directly to aashishmahato254@gmail.com, and six channel pylons connecting GitHub, LinkedIn, LeetCode (@aashish124), YouTube (@Altosity), and aashishkumarmahato.com.np.',
     highlights: [
-      'Full-stack TypeScript, React, Three.js, Node.js, and Python AI pipelines',
-      'Local-first architecture, zero-bloat performance, and strict security boundaries',
-      'Direct email dispatch to aashishmahato02@gmail.com',
+      'Direct message dispatch & recruiter notification form connected straight to aashishmahato254@gmail.com',
+      'Interactive channel monoliths: GitHub (aashish254), LinkedIn, LeetCode (aashish124), YouTube (@Altosity) & Web',
+      'Located East of the river with every portfolio precinct — leaving all West-bank ground pure Nepal heritage',
     ],
-    stack: ['Full-Stack', 'AI Systems', 'Three.js', 'Architecture'],
+    stack: ['aashishmahato254@gmail.com', 'UTC+05:45', 'Systems & AI', 'Open to Impactful Roles'],
     links: [{ label: 'Open Contact Form', url: '#contact' }],
   },
 ];
+
+export interface QualificationCarouselItem {
+  id: string;
+  slotLabel: string;
+  title: string;
+  caption: string;
+  metrics: string;
+  accentHex: string;
+}
+
+export interface EducationQualificationRecord {
+  id: 'vit' | 'kmss';
+  padLabel: string;
+  institution: string;
+  degree: string;
+  timeline: string;
+  highlightsText: string;
+  focusAreas: string[];
+  accentHex: string;
+  carousel: QualificationCarouselItem[];
+}
+
+export const EDUCATION_QUALIFICATIONS: Record<'vit' | 'kmss', EducationQualificationRecord> = {
+  vit: {
+    id: 'vit',
+    padLabel: 'VIT Vellore · B.Tech CSE',
+    institution: 'Vellore Institute of Technology (VIT), Vellore, India',
+    degree: 'Bachelor of Technology (B.Tech), Computer Science & Engineering',
+    timeline: 'September 2022 – May 2026',
+    highlightsText:
+      'Core focus on Software Engineering, AI & Computer Vision, Web Programming, and Capstone Projects',
+    focusAreas: [
+      'Software Engineering',
+      'AI & Computer Vision',
+      'Web Programming',
+      'Capstone Projects',
+    ],
+    accentHex: '#22d3ee',
+    carousel: [
+      {
+        id: 'vit-campus',
+        slotLabel: '01 / 05 · Degree Overview',
+        title: 'B.Tech Computer Science & Engineering',
+        caption:
+          'Four-year undergraduate engineering program at VIT Vellore centered on systems design, algorithms, operating systems, and applied machine intelligence.',
+        metrics: 'Sept 2022 – May 2026 · VIT Vellore, Tamil Nadu',
+        accentHex: '#22d3ee',
+      },
+      {
+        id: 'vit-swe',
+        slotLabel: '02 / 05 · Software Engineering',
+        title: 'Local-First Systems & Security Tooling',
+        caption:
+          'Engineered deterministic runtime policies, agent guardrails (AgentVault, Limen), and zero-dependency token telemetry architecture (burn).',
+        metrics: 'Go · Python · TypeScript · Ed25519 · CI/CD',
+        accentHex: '#38bdf8',
+      },
+      {
+        id: 'vit-vision',
+        slotLabel: '03 / 05 · AI & Computer Vision',
+        title: 'Forensic Vision & Multimodal Pipelines',
+        caption:
+          'Built DCT frequency-domain synthetic media detection (OriginLayer) and YOLOv8 + Ollama OCR panel-to-video synthesis (AniFlow).',
+        metrics: 'PyTorch · YOLOv8 · ONNX · DCT Forensics',
+        accentHex: '#818cf8',
+      },
+      {
+        id: 'vit-web',
+        slotLabel: '04 / 05 · Web Programming',
+        title: 'Full-Stack & Spatial Web Engineering',
+        caption:
+          'Architected real-time WebGL/Three.js interactive environments alongside Next.js 14, React, FastAPI, and offline-resilient client interfaces.',
+        metrics: 'React · Next.js · Three.js · FastAPI · WebGL',
+        accentHex: '#2dd4bf',
+      },
+      {
+        id: 'vit-capstone',
+        slotLabel: '05 / 05 · Capstone Projects',
+        title: 'Patent-Backed Research & Capstone Builds',
+        caption:
+          'Co-authored dual 2026 Indian Patent filings (B-SAFE.AI breath diagnostics IN202641010439 A1 & OriginLayer IN202641117426 A1) with VIT faculty.',
+        metrics: '2 Published Patent Filings · Research & Fusion Calibration',
+        accentHex: '#f5b942',
+      },
+    ],
+  },
+  kmss: {
+    id: 'kmss',
+    padLabel: 'KMSS · Higher Secondary +2',
+    institution: 'Kathmandu Model Secondary School (KMSS), Bagbazar, Kathmandu, Nepal',
+    degree: 'Higher Secondary — Plus Two (+2), Class 11 and Class 12',
+    timeline: '2020 – 2022',
+    highlightsText:
+      'Foundation in Mathematics, Physics, Chemistry, and Computer Science in Kathmandu’s Bagbazar academic heartland.',
+    focusAreas: ['Class 11 & Class 12', 'Higher Secondary (+2)', 'Mathematics & Physics', 'Computer Science'],
+    accentHex: '#f5b942',
+    carousel: [
+      {
+        id: 'kmss-bagbazar',
+        slotLabel: '01 / 01 · Higher Secondary (+2)',
+        title: 'Kathmandu Model Secondary School (KMSS)',
+        caption:
+          'Completed Higher Secondary Plus Two (+2), Class 11 and Class 12 at Bagbazar, Kathmandu, Nepal—establishing strong analytical foundations in Mathematics and Computer Science prior to VIT.',
+        metrics: '2020 – 2022 · Bagbazar, Kathmandu, Nepal',
+        accentHex: '#f5b942',
+      },
+    ],
+  },
+};
+

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ProceduralTextureSet } from './proceduralTextures';
 import { BRIDGE_BOUNDS, getSurfaceHeightAt, groundHeightAt } from './worldLogic';
 import { createWavingPrayerFlagGarland, getLungtaDrapeMaterials } from './prayerFlags';
@@ -121,164 +122,473 @@ function createSignpost(
 }
 
 /**
- * Realistic Carved Stone & Cast-Bronze Gateway Monument Wall at the Spawn Courtyard
+ * Realistic Carved Newari Brick, Basalt & Cast-Bronze Heritage Monument Wall at the Spawn Courtyard
  * reading "AASHISH KUMAR MAHATO · SYSTEMS ENGINEER · KATHMANDU VALLEY TO VELLORE".
  */
 export function create3DNameSign(textures: ProceduralTextureSet): THREE.Group {
   const group = new THREE.Group();
+  const beaconLights: THREE.PointLight[] = [];
+
+  const graniteMat = new THREE.MeshStandardMaterial({
+    map: textures.cobbleMap,
+    normalMap: textures.cobbleNormal,
+    normalScale: new THREE.Vector2(0.88, 0.88),
+    roughnessMap: textures.cobbleRough,
+    aoMap: textures.cobbleAo,
+    aoMapIntensity: 0.85,
+    color: 0xa4a096,
+    roughness: 0.88,
+  });
+  const brickMat = new THREE.MeshStandardMaterial({
+    map: textures.brickMap ?? textures.cobbleMap,
+    normalMap: textures.brickNormal ?? textures.cobbleNormal,
+    normalScale: new THREE.Vector2(0.82, 0.82),
+    roughnessMap: textures.brickRough ?? textures.cobbleRough,
+    aoMap: textures.brickAo ?? textures.cobbleAo,
+    aoMapIntensity: 0.82,
+    color: 0xc26e58,
+    roughness: 0.86,
+  });
+  const basaltMat = new THREE.MeshStandardMaterial({
+    map: textures.basaltCarvedMap ?? textures.cobbleMap,
+    normalMap: textures.basaltCarvedNormal ?? textures.cobbleNormal,
+    normalScale: new THREE.Vector2(0.92, 0.92),
+    roughnessMap: textures.basaltCarvedRough ?? textures.cobbleRough,
+    color: 0x56595f,
+    roughness: 0.80,
+    metalness: 0.08,
+  });
+  const sandstoneMat = new THREE.MeshStandardMaterial({
+    map: textures.sandstoneMap,
+    normalMap: textures.sandstoneNormal,
+    normalScale: new THREE.Vector2(0.76, 0.76),
+    roughnessMap: textures.sandstoneRough,
+    color: 0xc8bfaf,
+    roughness: 0.82,
+  });
+  const timberMat = new THREE.MeshStandardMaterial({
+    map: textures.woodMap,
+    normalMap: textures.woodNormal,
+    color: 0x6b4b32,
+    roughness: 0.82,
+  });
+  const roofMat = new THREE.MeshStandardMaterial({
+    map: textures.roofTileMap,
+    normalMap: textures.roofTileNormal,
+    normalScale: new THREE.Vector2(0.90, 0.90),
+    color: 0xc97054,
+    roughness: 0.74,
+  });
+  const bronzeMat = new THREE.MeshStandardMaterial({
+    map: textures.agedBronzeMap,
+    normalMap: textures.agedBronzeNormal,
+    roughnessMap: textures.agedBronzeRough,
+    color: 0xa67c3b,
+    roughness: 0.36,
+    metalness: 0.86,
+  });
+  const plaqueMat = new THREE.MeshStandardMaterial({
+    map: textures.monumentPlaqueTex,
+    normalMap: textures.monumentPlaqueNormal ?? textures.sandstoneNormal,
+    normalScale: new THREE.Vector2(0.85, 0.85),
+    roughness: 0.30,
+    metalness: 0.78,
+  });
+  const sconceGlowMat = new THREE.MeshStandardMaterial({
+    color: 0xfff0c8,
+    emissive: 0xffae42,
+    emissiveIntensity: 1.85,
+    roughness: 0.22,
+  });
+
+  // Stepped granite foundation apron & chamfered sandstone drip course
+  const base = new THREE.Mesh(new THREE.BoxGeometry(5.76, 0.48, 1.24), graniteMat);
+  base.position.y = -0.04;
+  base.receiveShadow = true;
+  base.castShadow = true;
+  group.add(base);
+
+  const plinthStep = new THREE.Mesh(new THREE.BoxGeometry(5.48, 0.14, 1.04), sandstoneMat);
+  plinthStep.position.y = 0.25;
+  plinthStep.receiveShadow = true;
+  plinthStep.castShadow = true;
+  group.add(plinthStep);
+
+  // Main Dachi Appa Newari fired-brick wall core with sandstone lower wainscot band
+  const wainscot = new THREE.Mesh(new THREE.BoxGeometry(4.84, 0.30, 0.72), basaltMat);
+  wainscot.position.y = 0.44;
+  wainscot.castShadow = true;
+  wainscot.receiveShadow = true;
+  group.add(wainscot);
+
+  const wall = new THREE.Mesh(new THREE.BoxGeometry(4.74, 1.32, 0.64), brickMat);
+  wall.position.y = 1.16;
+  wall.castShadow = true;
+  wall.receiveShadow = true;
+  group.add(wall);
+
+  // Molded sandstone architrave & timber eaves fascia
+  const architrave = new THREE.Mesh(new THREE.BoxGeometry(5.50, 0.14, 0.94), sandstoneMat);
+  architrave.position.y = 1.88;
+  architrave.castShadow = true;
+  architrave.receiveShadow = true;
+  group.add(architrave);
+
+  // Carved Sal-wood tundal roof corbel brackets supporting the overhanging gable eaves
+  for (const bx of [-1.62, 0, 1.62]) {
+    for (const bz of [-1, 1]) {
+      const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.26, 0.24), timberMat);
+      bracket.position.set(bx, 1.78, bz * 0.41);
+      bracket.rotation.x = bz * 0.36;
+      bracket.castShadow = true;
+      group.add(bracket);
+    }
+  }
+
+  // Overhanging pitched jhingati terracotta tile gable roof & turned ridge pole
+  for (const side of [-1, 1]) {
+    const roofSlope = new THREE.Mesh(new THREE.BoxGeometry(5.58, 0.085, 0.66), roofMat);
+    roofSlope.position.set(0, 2.09, side * 0.27);
+    roofSlope.rotation.x = side * 0.34;
+    roofSlope.castShadow = true;
+    roofSlope.receiveShadow = true;
+    group.add(roofSlope);
+  }
+  const ridgePole = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 5.66, 10), timberMat);
+  ridgePole.rotation.z = Math.PI / 2;
+  ridgePole.position.y = 2.21;
+  ridgePole.castShadow = true;
+  group.add(ridgePole);
+
+  // Ornate turned Kalash brass finial geometry shared across ridge crown & pier capitals
+  const kalashPts = [
+    new THREE.Vector2(0.0, 0.0),
+    new THREE.Vector2(0.105, 0.0),
+    new THREE.Vector2(0.095, 0.03),
+    new THREE.Vector2(0.065, 0.055),
+    new THREE.Vector2(0.125, 0.115),
+    new THREE.Vector2(0.112, 0.165),
+    new THREE.Vector2(0.048, 0.215),
+    new THREE.Vector2(0.068, 0.238),
+    new THREE.Vector2(0.022, 0.295),
+    new THREE.Vector2(0.0, 0.34),
+  ];
+  const kalashGeo = new THREE.LatheGeometry(kalashPts, 16);
+  const centerKalash = new THREE.Mesh(kalashGeo, bronzeMat);
+  centerKalash.position.set(0, 2.24, 0);
+  centerKalash.castShadow = true;
+  group.add(centerKalash);
+
+  // Flanking carved basalt corner pilasters with stepped sandstone collars, capitals & brass Kalash finials
+  for (const px of [-2.44, 2.44]) {
+    const pierFoot = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.22, 0.98), sandstoneMat);
+    pierFoot.position.set(px, 0.38, 0);
+    pierFoot.castShadow = true;
+    const pier = new THREE.Mesh(new THREE.BoxGeometry(0.62, 1.56, 0.86), basaltMat);
+    pier.position.set(px, 1.18, 0);
+    pier.castShadow = true;
+    pier.receiveShadow = true;
+    const pierCapLower = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.11, 0.94), sandstoneMat);
+    pierCapLower.position.set(px, 1.98, 0);
+    const pierCapTop = new THREE.Mesh(new THREE.BoxGeometry(0.80, 0.10, 1.02), sandstoneMat);
+    pierCapTop.position.set(px, 2.08, 0);
+    pierCapTop.castShadow = true;
+    const finial = new THREE.Mesh(kalashGeo, bronzeMat);
+    finial.scale.setScalar(0.84);
+    finial.position.set(px, 2.13, 0);
+    finial.castShadow = true;
+    group.add(pierFoot, pier, pierCapLower, pierCapTop, finial);
+  }
+
+  // Front & back cast-bronze plaques recessed inside molded frames with corner studs
+  for (const zDir of [-1, 1]) {
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(3.88, 1.14, 0.08), bronzeMat);
+    frame.position.set(0, 1.16, zDir * 0.335);
+    frame.castShadow = true;
+    const plaque = new THREE.Mesh(new THREE.PlaneGeometry(3.68, 1.00), plaqueMat);
+    plaque.position.set(0, 1.16, zDir * 0.380);
+    if (zDir < 0) plaque.rotation.y = Math.PI;
+    group.add(frame, plaque);
+
+    for (const sx of [-1.86, 1.86]) {
+      for (const sy of [0.66, 1.66]) {
+        const stud = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.032, 0.035, 10), bronzeMat);
+        stud.rotation.x = Math.PI / 2;
+        stud.position.set(sx, sy, zDir * 0.382);
+        group.add(stud);
+      }
+    }
+  }
+
+  // Twin arched gooseneck brass gallery sconces illuminating the front cast-bronze inscription
+  for (const lx of [-1.05, 1.05]) {
+    const backplate = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.03, 12), bronzeMat);
+    backplate.rotation.x = Math.PI / 2;
+    backplate.position.set(lx, 1.76, 0.34);
+    const armCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(lx, 1.76, 0.35),
+      new THREE.Vector3(lx, 1.90, 0.50),
+      new THREE.Vector3(lx, 1.83, 0.64),
+    ]);
+    const arm = new THREE.Mesh(new THREE.TubeGeometry(armCurve, 10, 0.016, 8, false), bronzeMat);
+    const shade = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.09, 14, 1, true), bronzeMat);
+    shade.position.set(lx, 1.80, 0.64);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.034, 10, 8), sconceGlowMat);
+    bulb.position.set(lx, 1.77, 0.64);
+    group.add(backplate, arm, shade, bulb);
+  }
+
+  const monumentWashLight = new THREE.PointLight(0xffb454, 0.9, 6.5, 2.0);
+  monumentWashLight.position.set(0, 1.65, 0.95);
+  group.add(monumentWashLight);
+  beaconLights.push(monumentWashLight);
+
+  // Flanking carved stone diya oil lamps on low pedestals at monument front corners
+  const diyaProfile = [
+    new THREE.Vector2(0.0, 0.0),
+    new THREE.Vector2(0.16, 0.0),
+    new THREE.Vector2(0.14, 0.04),
+    new THREE.Vector2(0.08, 0.07),
+    new THREE.Vector2(0.15, 0.13),
+    new THREE.Vector2(0.16, 0.15),
+    new THREE.Vector2(0.12, 0.15),
+    new THREE.Vector2(0.0, 0.09),
+  ];
+  const diyaGeo = new THREE.LatheGeometry(diyaProfile, 14);
+  for (const dx of [-2.84, 2.84]) {
+    const ped = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.24, 0.36), sandstoneMat);
+    ped.position.set(dx, 0.24, 0.56);
+    ped.castShadow = true;
+    ped.receiveShadow = true;
+    const bowl = new THREE.Mesh(diyaGeo, basaltMat);
+    bowl.position.set(dx, 0.36, 0.56);
+    bowl.castShadow = true;
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.075, 8), sconceGlowMat);
+    flame.position.set(dx, 0.49, 0.56);
+    group.add(ped, bowl, flame);
+  }
+
+  group.userData.beaconLights = beaconLights;
+  group.add(makeShadowDisc(3.2, textures.contactShadowMap));
+  return group;
+}
+
+/**
+ * Traditional Sal-Wood & Terracotta-Shingle Valley Trailhead Information Pavilion.
+ */
+export function createNoticeBoardKiosk(textures: ProceduralTextureSet): THREE.Group {
+  const kiosk = new THREE.Group();
+  const beaconLights: THREE.PointLight[] = [];
 
   const stoneMat = new THREE.MeshStandardMaterial({
     map: textures.cobbleMap,
     normalMap: textures.cobbleNormal,
     normalScale: new THREE.Vector2(0.85, 0.85),
     roughnessMap: textures.cobbleRough,
-    color: 0xaba69d,
+    color: 0xa6a298,
     roughness: 0.88,
   });
-  const capMat = new THREE.MeshStandardMaterial({
+  const sandstoneMat = new THREE.MeshStandardMaterial({
     map: textures.sandstoneMap,
     normalMap: textures.sandstoneNormal,
-    color: 0xbcb3a4,
+    color: 0xc5bcac,
     roughness: 0.82,
   });
-  const bronzeMat = new THREE.MeshStandardMaterial({
-    color: 0x7c5a2b,
-    roughness: 0.34,
-    metalness: 0.84,
+  const basaltMat = new THREE.MeshStandardMaterial({
+    map: textures.basaltCarvedMap ?? textures.cobbleMap,
+    normalMap: textures.basaltCarvedNormal ?? textures.cobbleNormal,
+    color: 0x52565e,
+    roughness: 0.80,
+    metalness: 0.08,
   });
-  const plaqueMat = new THREE.MeshStandardMaterial({
-    map: textures.monumentPlaqueTex,
-    roughness: 0.32,
-    metalness: 0.72,
-  });
-
-  // Stepped masonry foundation apron extended below grade so corners never overhang slopes
-  const base = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.56, 1.15), stoneMat);
-  base.position.y = -0.04;
-  base.receiveShadow = true;
-  base.castShadow = true;
-  group.add(base);
-
-  // Main dressed stone stele wall
-  const wall = new THREE.Mesh(new THREE.BoxGeometry(4.95, 1.48, 0.68), stoneMat);
-  wall.position.y = 0.98;
-  wall.castShadow = true;
-  wall.receiveShadow = true;
-  group.add(wall);
-
-  // Chamfered sandstone cornice coping cap
-  const coping = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.16, 0.84), capMat);
-  coping.position.y = 1.8;
-  coping.castShadow = true;
-  group.add(coping);
-
-  // Flanking carved stone end piers with bronze finials
-  for (const px of [-2.45, 2.45]) {
-    const pier = new THREE.Mesh(new THREE.BoxGeometry(0.62, 1.82, 0.88), stoneMat);
-    pier.position.set(px, 1.12, 0);
-    pier.castShadow = true;
-    const pierCap = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.16, 0.98), capMat);
-    pierCap.position.set(px, 2.08, 0);
-    const finial = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), bronzeMat);
-    finial.position.set(px, 2.26, 0);
-    group.add(pier, pierCap, finial);
-  }
-
-  // Front & back cast-bronze plaques recessed inside bronze frame
-  for (const zDir of [-1, 1]) {
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(3.86, 1.12, 0.08), bronzeMat);
-    frame.position.set(0, 1.05, zDir * 0.35);
-    const plaque = new THREE.Mesh(new THREE.PlaneGeometry(3.68, 0.98), plaqueMat);
-    plaque.position.set(0, 1.05, zDir * 0.395);
-    if (zDir < 0) plaque.rotation.y = Math.PI;
-    group.add(frame, plaque);
-  }
-
-  group.add(makeShadowDisc(3.1, textures.contactShadowMap));
-  return group;
-}
-
-/**
- * Traditional Weathered Timber & Terracotta-Shingle Valley Information Pavilion.
- */
-export function createNoticeBoardKiosk(textures: ProceduralTextureSet): THREE.Group {
-  const kiosk = new THREE.Group();
   const timberMat = new THREE.MeshStandardMaterial({
     map: textures.woodMap,
     normalMap: textures.woodNormal,
-    color: 0xffffff,
-    roughness: 0.78,
+    normalScale: new THREE.Vector2(0.78, 0.78),
+    color: 0x7d5738,
+    roughness: 0.80,
   });
   const roofMat = new THREE.MeshStandardMaterial({
     map: textures.roofTileMap,
     normalMap: textures.roofTileNormal,
-    color: 0xffffff,
+    normalScale: new THREE.Vector2(0.92, 0.92),
+    color: 0xc86f54,
     roughness: 0.72,
   });
   const ironMat = new THREE.MeshStandardMaterial({
     color: 0x22262d,
-    roughness: 0.42,
-    metalness: 0.82,
+    roughness: 0.40,
+    metalness: 0.84,
   });
-  const lanternGlowMat = new THREE.MeshStandardMaterial({
-    color: 0xffebba,
-    emissive: 0xe69832,
-    emissiveIntensity: 1.55,
-    roughness: 0.25,
+  const brassMat = new THREE.MeshStandardMaterial({
+    map: textures.agedBronzeMap,
+    color: 0xc89942,
+    roughness: 0.30,
+    metalness: 0.88,
+  });
+  const frostedGlassMat = new THREE.MeshStandardMaterial({
+    color: 0xffe4ad,
+    emissive: 0xe6942a,
+    emissiveIntensity: 1.05,
+    roughness: 0.32,
+    transparent: true,
+    opacity: 0.86,
+  });
+  const filamentGlowMat = new THREE.MeshStandardMaterial({
+    color: 0xfff7dc,
+    emissive: 0xffc65c,
+    emissiveIntensity: 2.2,
+    roughness: 0.15,
   });
 
-  const pad = new THREE.Mesh(
-    new THREE.BoxGeometry(2.9, 0.44, 0.95),
-    new THREE.MeshStandardMaterial({
-      map: textures.cobbleMap,
-      normalMap: textures.cobbleNormal,
-      color: 0xa6a298,
-      roughness: 0.88,
-    }),
-  );
-  pad.position.y = -0.06;
+  // Stepped cobble plinth & chamfered sandstone threshold apron
+  const pad = new THREE.Mesh(new THREE.BoxGeometry(3.06, 0.44, 1.12), stoneMat);
+  pad.position.y = -0.04;
   pad.receiveShadow = true;
-  kiosk.add(pad);
+  pad.castShadow = true;
+  const threshold = new THREE.Mesh(new THREE.BoxGeometry(2.86, 0.10, 0.94), sandstoneMat);
+  threshold.position.y = 0.22;
+  threshold.receiveShadow = true;
+  kiosk.add(pad, threshold);
 
-  for (const px of [-1.15, 1.15]) {
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.35, 0.16), timberMat);
-    post.position.set(px, 1.25, 0);
+  // Carved basalt ilaka post shoes + timber posts + curved metha knee brackets
+  for (const px of [-1.18, 1.18]) {
+    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.22, 0.25), basaltMat);
+    shoe.position.set(px, 0.35, 0);
+    shoe.castShadow = true;
+    shoe.receiveShadow = true;
+
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.15, 2.32, 0.15), timberMat);
+    post.position.set(px, 1.38, 0);
     post.castShadow = true;
-    kiosk.add(post);
+    post.receiveShadow = true;
+    kiosk.add(shoe, post);
 
-    const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.28, 6), ironMat);
-    chain.position.set(px * 1.18, 2.15, 0.22);
-    const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.24, 0.18), lanternGlowMat);
-    bulb.position.set(px * 1.18, 1.94, 0.22);
-    const lCap = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.11, 4), ironMat);
-    lCap.rotation.y = Math.PI / 4;
-    lCap.position.set(px * 1.18, 2.09, 0.22);
-    kiosk.add(chain, bulb, lCap);
+    // Angled knee braces supporting header beam & eaves overhang
+    const innerDir = px < 0 ? 1 : -1;
+    const innerBrace = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.38, 0.085), timberMat);
+    innerBrace.position.set(px + innerDir * 0.16, 2.18, 0);
+    innerBrace.rotation.z = innerDir * 0.72;
+    innerBrace.castShadow = true;
+    kiosk.add(innerBrace);
+
+    // Wrought-iron bracket + hexagonal caged glass hanging lantern
+    const bracketX = px * 1.14;
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.025, 0.025), ironMat);
+    arm.position.set(px + (px < 0 ? -0.10 : 0.10), 2.24, 0.14);
+    arm.rotation.y = px < 0 ? 0.55 : -0.55;
+    const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.18, 6), ironMat);
+    chain.position.set(bracketX, 2.15, 0.23);
+    const lCap = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.105, 6), ironMat);
+    lCap.position.set(bracketX, 2.04, 0.23);
+    const lBase = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.055, 0.045, 6), ironMat);
+    lBase.position.set(bracketX, 1.80, 0.23);
+    const glassChimney = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.072, 0.19, 6), frostedGlassMat);
+    glassChimney.position.set(bracketX, 1.91, 0.23);
+    const flameCore = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), filamentGlowMat);
+    flameCore.position.set(bracketX, 1.91, 0.23);
+    kiosk.add(arm, chain, lCap, lBase, glassChimney, flameCore);
+
+    for (let mi = 0; mi < 6; mi++) {
+      const a = (mi / 6) * Math.PI * 2;
+      const mullion = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.20, 4), ironMat);
+      mullion.position.set(bracketX + Math.cos(a) * 0.092, 1.91, 0.23 + Math.sin(a) * 0.092);
+      kiosk.add(mullion);
+    }
+
+    const lanternPt = new THREE.PointLight(0xffb44d, 0.85, 5.5, 2.0);
+    lanternPt.position.set(bracketX, 1.88, 0.28);
+    kiosk.add(lanternPt);
+    beaconLights.push(lanternPt);
   }
 
-  const backing = new THREE.Mesh(new THREE.BoxGeometry(2.15, 1.38, 0.14), timberMat);
-  backing.position.set(0, 1.52, 0);
+  // Sill beam, header lintel, recessed timber frame & glazed parchment topographic map
+  const sillBeam = new THREE.Mesh(new THREE.BoxGeometry(2.26, 0.12, 0.19), timberMat);
+  sillBeam.position.set(0, 0.84, 0);
+  sillBeam.castShadow = true;
+  const headerBeam = new THREE.Mesh(new THREE.BoxGeometry(2.58, 0.14, 0.20), timberMat);
+  headerBeam.position.set(0, 2.28, 0);
+  headerBeam.castShadow = true;
+
+  const backing = new THREE.Mesh(new THREE.BoxGeometry(2.18, 1.38, 0.13), timberMat);
+  backing.position.set(0, 1.56, 0);
   backing.castShadow = true;
+  backing.receiveShadow = true;
+  const brassTrim = new THREE.Mesh(new THREE.BoxGeometry(2.04, 1.26, 0.03), brassMat);
+  brassTrim.position.set(0, 1.56, 0.062);
   const mapFace = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.94, 1.2),
+    new THREE.PlaneGeometry(1.96, 1.18),
     new THREE.MeshStandardMaterial({ map: textures.valleyMapBoardTex, roughness: 0.72 }),
   );
-  mapFace.position.set(0, 1.52, 0.075);
-  kiosk.add(backing, mapFace);
+  mapFace.position.set(0, 1.56, 0.080);
 
+  const glassPane = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.98, 1.20),
+    new THREE.MeshPhysicalMaterial({
+      color: 0xeef6ff,
+      transparent: true,
+      opacity: 0.14,
+      roughness: 0.08,
+      metalness: 0.05,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.06,
+      depthWrite: false,
+    }),
+  );
+  glassPane.position.set(0, 1.56, 0.086);
+  kiosk.add(sillBeam, headerBeam, backing, brassTrim, mapFace, glassPane);
+
+  // Trail Register / Field Pamphlet Box mounted neatly on right timber post
+  const logBox = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.28, 0.16), timberMat);
+  logBox.position.set(1.30, 1.16, 0.05);
+  logBox.castShadow = true;
+  const logLid = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.04, 0.20), roofMat);
+  logLid.position.set(1.30, 1.31, 0.06);
+  logLid.rotation.x = 0.22;
+  kiosk.add(logBox, logLid);
+
+  // Exposed underside rafters supporting twin overhanging pitched terracotta-shingle roof slopes
+  for (let ri = -3; ri <= 3; ri++) {
+    const rx = ri * 0.44;
+    const rafter = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.075, 1.48), timberMat);
+    rafter.position.set(rx, 2.40, 0);
+    rafter.castShadow = true;
+    kiosk.add(rafter);
+  }
   for (const side of [-1, 1]) {
-    const slope = new THREE.Mesh(new THREE.BoxGeometry(3.05, 0.1, 0.88), roofMat);
-    slope.position.set(0, 2.48, side * 0.34);
-    slope.rotation.x = side * 0.48;
+    const slope = new THREE.Mesh(new THREE.BoxGeometry(3.22, 0.085, 0.94), roofMat);
+    slope.position.set(0, 2.52, side * 0.35);
+    slope.rotation.x = side * 0.46;
     slope.castShadow = true;
+    slope.receiveShadow = true;
     kiosk.add(slope);
   }
-  const ridgeBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 3.12, 8), timberMat);
+  const ridgeBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.072, 3.28, 10), timberMat);
   ridgeBeam.rotation.z = Math.PI / 2;
-  ridgeBeam.position.set(0, 2.66, 0);
+  ridgeBeam.position.set(0, 2.71, 0);
+  ridgeBeam.castShadow = true;
   kiosk.add(ridgeBeam);
 
-  kiosk.add(makeShadowDisc(2.1, textures.contactShadowMap));
+  // Twin turned brass Gajur finials crowning the kiosk ridge ends
+  const finialPts = [
+    new THREE.Vector2(0.0, 0.0),
+    new THREE.Vector2(0.065, 0.0),
+    new THREE.Vector2(0.075, 0.045),
+    new THREE.Vector2(0.032, 0.085),
+    new THREE.Vector2(0.048, 0.115),
+    new THREE.Vector2(0.012, 0.175),
+    new THREE.Vector2(0.0, 0.195),
+  ];
+  const finialGeo = new THREE.LatheGeometry(finialPts, 12);
+  for (const fx of [-1.46, 1.46]) {
+    const finial = new THREE.Mesh(finialGeo, brassMat);
+    finial.position.set(fx, 2.74, 0);
+    finial.castShadow = true;
+    kiosk.add(finial);
+  }
+
+  kiosk.userData.beaconLights = beaconLights;
+  kiosk.add(makeShadowDisc(2.2, textures.contactShadowMap));
   return kiosk;
 }
 
@@ -3511,53 +3821,93 @@ export function createCustomWaypointFlag(colorHex: string): THREE.Group {
 
 /**
  * Interactive real-world expedition & playground props:
- * Weathered stenciled timber shipping crates, terracotta Gagri water vessels,
- * anodized aluminum lab cases, stacked stone trail cairns, stacked architectural blocks,
- * buoyant banded river barrels, and high-bounce expedition balls.
+ * Weathered stenciled 3D-framed shipping crates, wheel-thrown terracotta Gagri water vessels,
+ * anodized aluminum lab cases, hand-balanced 5-stone trail cairns, beveled architectural heritage blocks,
+ * buoyant banded river barrels, and hand-stitched expedition leather balls.
  */
 export function createInteractiveProps(textures: ProceduralTextureSet): InteractiveProp[] {
   const props: InteractiveProp[] = [];
   const crateMat = new THREE.MeshStandardMaterial({
     map: textures.crateFaceMap,
     normalMap: textures.crateNormal,
+    normalScale: new THREE.Vector2(0.85, 0.85),
     color: 0xffffff,
     roughness: 0.84,
   });
+  const crateFrameMat = new THREE.MeshStandardMaterial({
+    map: textures.woodMap ?? textures.crateFaceMap,
+    normalMap: textures.woodNormal ?? textures.crateNormal,
+    color: 0xc29869,
+    roughness: 0.82,
+  });
   const potMat = new THREE.MeshStandardMaterial({
-    normalMap: textures.brickNormal,
-    normalScale: new THREE.Vector2(0.45, 0.45),
-    color: 0x8c4a30,
-    roughness: 0.84,
-    metalness: 0.03,
+    map: textures.terracottaMap ?? textures.brickMap ?? textures.crateFaceMap,
+    normalMap: textures.terracottaNormal ?? textures.brickNormal ?? textures.crateNormal,
+    normalScale: new THREE.Vector2(0.68, 0.68),
+    roughnessMap: textures.terracottaRough ?? textures.brickRough,
+    color: 0xd98765,
+    roughness: 0.88,
+    metalness: 0.02,
+  });
+  const hempMat = new THREE.MeshStandardMaterial({
+    color: 0x8b7556,
+    roughness: 0.94,
+    metalness: 0.01,
+  });
+  const copperAccentMat = new THREE.MeshStandardMaterial({
+    color: 0xb86f42,
+    roughness: 0.34,
+    metalness: 0.82,
   });
   const caseMat = new THREE.MeshStandardMaterial({
     color: 0x2b3440,
     roughness: 0.36,
     metalness: 0.68,
   });
-  const cairnMat = new THREE.MeshStandardMaterial({
+  const cairnSlateMat = new THREE.MeshStandardMaterial({
+    map: textures.rockMap ?? textures.sandstoneMap,
+    normalMap: textures.rockNormal ?? textures.sandstoneNormal,
+    normalScale: new THREE.Vector2(0.85, 0.85),
+    roughnessMap: textures.rockRough ?? textures.sandstoneRough,
+    color: 0x6b7078,
+    roughness: 0.90,
+  });
+  const cairnGraniteMat = new THREE.MeshStandardMaterial({
+    map: textures.cobbleMap ?? textures.sandstoneMap,
+    normalMap: textures.cobbleNormal ?? textures.sandstoneNormal,
+    normalScale: new THREE.Vector2(0.75, 0.75),
+    color: 0x99958c,
+    roughness: 0.86,
+  });
+  const cairnQuartzMat = new THREE.MeshStandardMaterial({
     map: textures.sandstoneMap,
     normalMap: textures.sandstoneNormal,
-    normalScale: new THREE.Vector2(0.75, 0.75),
-    roughnessMap: textures.sandstoneRough,
-    aoMap: textures.sandstoneAo,
-    aoMapIntensity: 0.84,
-    color: 0x9b9589,
-    roughness: 1.0,
+    color: 0xe6e1d7,
+    roughness: 0.72,
+  });
+  const khadaRibbonMat = new THREE.MeshStandardMaterial({
+    color: 0xa62626,
+    roughness: 0.84,
   });
   const blockLightMat = new THREE.MeshStandardMaterial({
-    color: 0xf4ede2,
+    map: textures.sandstoneMap,
+    color: 0xe7dfd0,
     normalMap: textures.sandstoneNormal,
-    normalScale: new THREE.Vector2(0.28, 0.28),
-    roughness: 0.66,
-    metalness: 0.04,
+    normalScale: new THREE.Vector2(0.65, 0.65),
+    roughnessMap: textures.sandstoneRough,
+    aoMap: textures.sandstoneAo,
+    aoMapIntensity: 0.75,
+    roughness: 0.76,
+    metalness: 0.03,
   });
   const blockWarmMat = new THREE.MeshStandardMaterial({
-    color: 0xe6886c,
-    normalMap: textures.sandstoneNormal,
-    normalScale: new THREE.Vector2(0.28, 0.28),
-    roughness: 0.64,
-    metalness: 0.04,
+    map: textures.terracottaMap ?? textures.brickMap ?? textures.sandstoneMap,
+    color: 0xcc6e50,
+    normalMap: textures.terracottaNormal ?? textures.brickNormal ?? textures.sandstoneNormal,
+    normalScale: new THREE.Vector2(0.68, 0.68),
+    roughnessMap: textures.terracottaRough ?? textures.brickRough,
+    roughness: 0.80,
+    metalness: 0.03,
   });
   const barrelWoodMat = new THREE.MeshStandardMaterial({
     map: textures.woodMap,
@@ -3566,19 +3916,18 @@ export function createInteractiveProps(textures: ProceduralTextureSet): Interact
     roughness: 0.8,
   });
   const barrelBandMat = new THREE.MeshStandardMaterial({
-    color: 0x2b3038,
-    roughness: 0.42,
-    metalness: 0.78,
+    color: 0x282d35,
+    roughness: 0.40,
+    metalness: 0.82,
   });
   const ballMainMat = new THREE.MeshStandardMaterial({
-    color: 0xf59e0b,
-    roughness: 0.38,
-    metalness: 0.05,
-  });
-  const ballStripeMat = new THREE.MeshStandardMaterial({
-    color: 0xfef3c7,
-    roughness: 0.42,
-    metalness: 0.05,
+    map: textures.leatherBallMap ?? textures.crateFaceMap,
+    normalMap: textures.leatherBallNormal ?? textures.crateNormal,
+    normalScale: new THREE.Vector2(0.82, 0.82),
+    roughnessMap: textures.leatherBallRough,
+    color: 0xffffff,
+    roughness: 0.68,
+    metalness: 0.04,
   });
 
   interface PropPlacement {
@@ -3635,41 +3984,112 @@ export function createInteractiveProps(textures: ProceduralTextureSet): Interact
     { x: -112.5, z: 10.5, kind: 'cairn' },
   ];
 
-  // Center ALL lathe geometries around (0, 0, 0) for accurate 3D rigid-body tumbling
-  // Outer wall bottom->top (+radial normals), then rolled rim & inner wall top->bottom (-radial normals)
+  // Center ALL geometries around (0, 0, 0) for accurate 3D rigid-body tumbling
+  // 1. 28-segment wheel-thrown Gagri vessel (outer wall + rolled rim + closed inner cavity bottom)
   const potPts = [
     new THREE.Vector2(0.0, -0.31),
-    new THREE.Vector2(0.24, -0.26),
-    new THREE.Vector2(0.32, -0.03),
-    new THREE.Vector2(0.18, 0.21),
-    new THREE.Vector2(0.24, 0.31),
-    new THREE.Vector2(0.20, 0.315),
-    new THREE.Vector2(0.145, 0.20),
+    new THREE.Vector2(0.20, -0.295),
+    new THREE.Vector2(0.245, -0.25),
+    new THREE.Vector2(0.32, -0.04),
+    new THREE.Vector2(0.26, 0.12),
+    new THREE.Vector2(0.175, 0.215),
+    new THREE.Vector2(0.235, 0.295),
+    new THREE.Vector2(0.225, 0.315),
+    new THREE.Vector2(0.185, 0.312),
+    new THREE.Vector2(0.145, 0.205),
     new THREE.Vector2(0.265, -0.03),
     new THREE.Vector2(0.19, -0.23),
-    new THREE.Vector2(0.0, -0.26),
+    new THREE.Vector2(0.0, -0.255),
   ];
-  const potGeo = new THREE.LatheGeometry(potPts, 16);
+  const potGeo = new THREE.LatheGeometry(potPts, 28);
   potGeo.computeVertexNormals();
-  const crateGeo = new THREE.BoxGeometry(0.7, 0.7, 0.7);
-  const blockGeo = new THREE.BoxGeometry(0.88, 0.56, 0.62);
-  const cairnGeo = new THREE.LatheGeometry(
-    [
-      new THREE.Vector2(0.01, -0.325),
-      new THREE.Vector2(0.32, -0.245),
-      new THREE.Vector2(0.24, -0.085),
-      new THREE.Vector2(0.22, 0.015),
-      new THREE.Vector2(0.15, 0.155),
-      new THREE.Vector2(0.06, 0.295),
-      new THREE.Vector2(0, 0.325),
-    ],
-    12,
-  );
-  const barrelBodyGeo = new THREE.CylinderGeometry(0.31, 0.31, 0.78, 14);
-  const barrelHoopGeo = new THREE.TorusGeometry(0.316, 0.02, 6, 16);
+  const potRopeGeo = new THREE.TorusGeometry(0.182, 0.012, 8, 24);
+  potRopeGeo.rotateX(Math.PI / 2);
+  const potCopperRimGeo = new THREE.TorusGeometry(0.232, 0.008, 6, 24);
+  potCopperRimGeo.rotateX(Math.PI / 2);
+
+  // 2. Multi-part 3D framed shipping crate (recessed pine plank core + merged timber rails + forged iron corners)
+  const crateCoreGeo = new THREE.BoxGeometry(0.652, 0.652, 0.652);
+  const battenParts: THREE.BufferGeometry[] = [];
+  const addBatten = (w: number, h: number, d: number, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) => {
+    const gPart = new THREE.BoxGeometry(w, h, d).toNonIndexed();
+    const m = new THREE.Matrix4().compose(
+      new THREE.Vector3(x, y, z),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)),
+      new THREE.Vector3(1, 1, 1),
+    );
+    gPart.applyMatrix4(m);
+    battenParts.push(gPart);
+  };
+  for (const s of [-1, 1]) {
+    // 12 outer frame edge rails (strictly bounded within [-0.35, +0.35])
+    addBatten(0.698, 0.056, 0.024, 0, 0.322, s * 0.338);
+    addBatten(0.698, 0.056, 0.024, 0, -0.322, s * 0.338);
+    addBatten(0.056, 0.588, 0.024, -0.322, 0, s * 0.338);
+    addBatten(0.056, 0.588, 0.024, 0.322, 0, s * 0.338);
+    addBatten(0.024, 0.056, 0.652, s * 0.338, 0.322, 0);
+    addBatten(0.024, 0.056, 0.652, s * 0.338, -0.322, 0);
+    addBatten(0.024, 0.588, 0.056, s * 0.338, 0, -0.322);
+    addBatten(0.024, 0.588, 0.056, s * 0.338, 0, 0.322);
+    addBatten(0.588, 0.024, 0.056, 0, s * 0.338, -0.322);
+    addBatten(0.588, 0.024, 0.056, 0, s * 0.338, 0.322);
+    // Diagonal timber cross-braces on all 4 side walls
+    addBatten(0.72, 0.044, 0.018, 0, 0, s * 0.334, 0, 0, Math.PI / 4);
+    addBatten(0.018, 0.044, 0.72, s * 0.334, 0, 0, Math.PI / 4, 0, 0);
+  }
+  const crateBattensGeo = mergeGeometries(battenParts, false);
+  battenParts.forEach((p) => p.dispose());
+
+  const cornerParts: THREE.BufferGeometry[] = [];
+  for (const cx of [-1, 1]) {
+    for (const cy of [-1, 1]) {
+      for (const cz of [-1, 1]) {
+        const bracket = new THREE.BoxGeometry(0.11, 0.11, 0.11).toNonIndexed();
+        bracket.translate(cx * 0.296, cy * 0.296, cz * 0.296);
+        cornerParts.push(bracket);
+      }
+    }
+  }
+  const crateCornersGeo = mergeGeometries(cornerParts, false);
+  cornerParts.forEach((p) => p.dispose());
+
+  // 3. Chamfered carved heritage ashlar masonry block (0.88 x 0.56 x 0.62) + relief trim
+  const blkShape = new THREE.Shape();
+  blkShape.moveTo(-0.415, -0.255);
+  blkShape.lineTo(0.415, -0.255);
+  blkShape.lineTo(0.415, 0.255);
+  blkShape.lineTo(-0.415, 0.255);
+  blkShape.closePath();
+  const blockGeo = new THREE.ExtrudeGeometry(blkShape, {
+    depth: 0.57,
+    bevelEnabled: true,
+    bevelThickness: 0.025,
+    bevelSize: 0.025,
+    bevelSegments: 2,
+  });
+  blockGeo.center();
+  const blockReliefParts: THREE.BufferGeometry[] = [];
+  for (const rz of [-1, 1]) {
+    const tRail = new THREE.BoxGeometry(0.68, 0.045, 0.025).toNonIndexed();
+    tRail.translate(0, 0.15, rz * 0.305);
+    const bRail = new THREE.BoxGeometry(0.68, 0.045, 0.025).toNonIndexed();
+    bRail.translate(0, -0.15, rz * 0.305);
+    const lRail = new THREE.BoxGeometry(0.045, 0.26, 0.025).toNonIndexed();
+    lRail.translate(-0.3175, 0, rz * 0.305);
+    const rRail = new THREE.BoxGeometry(0.045, 0.26, 0.025).toNonIndexed();
+    rRail.translate(0.3175, 0, rz * 0.305);
+    blockReliefParts.push(tRail, bRail, lRail, rRail);
+  }
+  const blockReliefGeo = mergeGeometries(blockReliefParts, false);
+  blockReliefParts.forEach((p) => p.dispose());
+  const blockLewisSlotGeo = new THREE.BoxGeometry(0.14, 0.018, 0.065);
+
+  // 4. Sculpted river-cobble geometry for balanced Himalayan cairn
+  const cobbleBaseGeo = new THREE.IcosahedronGeometry(1, 1);
+  const barrelBodyGeo = new THREE.CylinderGeometry(0.31, 0.31, 0.78, 18);
+  const barrelHoopGeo = new THREE.TorusGeometry(0.316, 0.02, 6, 20);
   barrelHoopGeo.rotateX(Math.PI / 2);
-  const ballGeo = new THREE.SphereGeometry(0.34, 18, 14);
-  const ballBandGeo = new THREE.TorusGeometry(0.338, 0.022, 6, 22);
+  const ballGeo = new THREE.SphereGeometry(0.34, 28, 22);
 
   placements.forEach((pl, idx) => {
     const g = new THREE.Group();
@@ -3688,10 +4108,15 @@ export function createInteractiveProps(textures: ProceduralTextureSet): Interact
     let buoyancy = 0;
 
     if (pl.kind === 'crate') {
-      const mesh = new THREE.Mesh(crateGeo, crateMat);
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      visualGroup.add(mesh);
+      const coreMesh = new THREE.Mesh(crateCoreGeo, crateMat);
+      coreMesh.castShadow = true;
+      coreMesh.receiveShadow = true;
+      const battensMesh = new THREE.Mesh(crateBattensGeo, crateFrameMat);
+      battensMesh.castShadow = true;
+      battensMesh.receiveShadow = true;
+      const cornersMesh = new THREE.Mesh(crateCornersGeo, barrelBandMat);
+      cornersMesh.castShadow = true;
+      visualGroup.add(coreMesh, battensMesh, cornersMesh);
       shape = 'box';
       halfExtentX = 0.35;
       halfHeight = 0.35;
@@ -3703,10 +4128,16 @@ export function createInteractiveProps(textures: ProceduralTextureSet): Interact
       friction = 0.76;
       buoyancy = 1.18;
     } else if (pl.kind === 'block') {
-      const mesh = new THREE.Mesh(blockGeo, pl.variant === 1 ? blockWarmMat : blockLightMat);
+      const blkMat = pl.variant === 1 ? blockWarmMat : blockLightMat;
+      const mesh = new THREE.Mesh(blockGeo, blkMat);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
-      visualGroup.add(mesh);
+      const relief = new THREE.Mesh(blockReliefGeo, blkMat);
+      relief.castShadow = true;
+      relief.receiveShadow = true;
+      const slot = new THREE.Mesh(blockLewisSlotGeo, cairnSlateMat);
+      slot.position.y = 0.275;
+      visualGroup.add(mesh, relief, slot);
       shape = 'box';
       halfExtentX = 0.44;
       halfHeight = 0.28;
@@ -3721,7 +4152,11 @@ export function createInteractiveProps(textures: ProceduralTextureSet): Interact
       const mesh = new THREE.Mesh(potGeo, potMat);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
-      visualGroup.add(mesh);
+      const neckCord = new THREE.Mesh(potRopeGeo, hempMat);
+      neckCord.position.y = 0.205;
+      const rimBand = new THREE.Mesh(potCopperRimGeo, copperAccentMat);
+      rimBand.position.y = 0.305;
+      visualGroup.add(mesh, neckCord, rimBand);
       shape = 'cylinder';
       halfExtentX = 0.32;
       halfHeight = 0.31;
@@ -3733,10 +4168,35 @@ export function createInteractiveProps(textures: ProceduralTextureSet): Interact
       friction = 0.78;
       buoyancy = 0;
     } else if (pl.kind === 'cairn') {
-      const mesh = new THREE.Mesh(cairnGeo, cairnMat);
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      visualGroup.add(mesh);
+      const stones: Array<{
+        x: number;
+        y: number;
+        z: number;
+        sx: number;
+        sy: number;
+        sz: number;
+        ry: number;
+        mat: THREE.Material;
+      }> = [
+        { x: 0.0, y: -0.235, z: 0.0, sx: 0.31, sy: 0.09, sz: 0.28, ry: 0.2, mat: cairnSlateMat },
+        { x: -0.02, y: -0.105, z: 0.015, sx: 0.25, sy: 0.075, sz: 0.23, ry: 1.1, mat: cairnGraniteMat },
+        { x: 0.022, y: 0.02, z: -0.01, sx: 0.20, sy: 0.068, sz: 0.19, ry: 2.3, mat: cairnQuartzMat },
+        { x: -0.012, y: 0.135, z: 0.01, sx: 0.145, sy: 0.056, sz: 0.14, ry: 0.7, mat: cairnSlateMat },
+        { x: 0.004, y: 0.245, z: 0.0, sx: 0.095, sy: 0.075, sz: 0.088, ry: 1.8, mat: cairnQuartzMat },
+      ];
+      for (const st of stones) {
+        const sm = new THREE.Mesh(cobbleBaseGeo, st.mat);
+        sm.position.set(st.x, st.y, st.z);
+        sm.scale.set(st.sx, st.sy, st.sz);
+        sm.rotation.y = st.ry;
+        sm.castShadow = true;
+        sm.receiveShadow = true;
+        visualGroup.add(sm);
+      }
+      const khada = new THREE.Mesh(new THREE.TorusGeometry(0.188, 0.014, 6, 20), khadaRibbonMat);
+      khada.rotation.x = Math.PI / 2;
+      khada.position.set(0.022, 0.02, -0.01);
+      visualGroup.add(khada);
       shape = 'cylinder';
       halfExtentX = 0.32;
       halfHeight = 0.325;
@@ -3770,10 +4230,7 @@ export function createInteractiveProps(textures: ProceduralTextureSet): Interact
       const sphere = new THREE.Mesh(ballGeo, ballMainMat);
       sphere.castShadow = true;
       sphere.receiveShadow = true;
-      const stripeA = new THREE.Mesh(ballBandGeo, ballStripeMat);
-      const stripeB = new THREE.Mesh(ballBandGeo, ballStripeMat);
-      stripeB.rotation.y = Math.PI / 2;
-      visualGroup.add(sphere, stripeA, stripeB);
+      visualGroup.add(sphere);
       shape = 'sphere';
       halfExtentX = 0.34;
       halfHeight = 0.34;

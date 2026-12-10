@@ -10,6 +10,7 @@ export interface AchievementProgressInput {
   totalDistanceWalked: number;
   customWaypointCount: number;
   bellRingsCount: number;
+  visitedEducationPads?: string[];
 }
 
 export interface AchievementEvaluation {
@@ -39,9 +40,11 @@ export const HERITAGE_GROUP_IDS = [
 
 export const ENGINEERING_GROUP_IDS = [
   'vit-vellore-tower',
+  'orbital-astrolabe',
   'aniflow-studio',
   'agent-infra-monolith',
   'breath-sensor-lab',
+  'nova-experience-campus',
 ];
 
 function evaluateLandmarkGroup(
@@ -92,6 +95,23 @@ export const ACHIEVEMENTS: AchievementDefinition[] = [
     },
   },
   {
+    id: 'academic-odyssey',
+    title: 'Academic Odyssey',
+    description: 'Step onto both VIT Vellore and KMSS sensor pads at The Orbital Astrolabe.',
+    category: 'engineering',
+    evaluate: ({ visitedEducationPads }) => {
+      const pads = new Set(visitedEducationPads ?? []);
+      const current = (pads.has('vit') ? 1 : 0) + (pads.has('kmss') ? 1 : 0);
+      return {
+        unlocked: current >= 2,
+        current,
+        target: 2,
+        ratio: current / 2,
+        progressLabel: `${current}/2 pads`,
+      };
+    },
+  },
+  {
     id: 'nepal-pilgrim',
     title: 'Nepal Heritage Pilgrim',
     description: 'Visit Pashupatinath, Boudhanath, Pumdikot, Janaki Mandir & Lumbini.',
@@ -102,7 +122,7 @@ export const ACHIEVEMENTS: AchievementDefinition[] = [
   {
     id: 'builder-circuit',
     title: 'Systems & Research Trail',
-    description: 'Explore VIT Vellore, AniFlow AI, Local-First OSS & Breath Sensor Lab.',
+    description: 'Explore Education, Orbital Astrolabe, Flagship Projects, Open Source Commons, Research & Patents, and Career Experience.',
     category: 'engineering',
     requiredLandmarkIds: ENGINEERING_GROUP_IDS,
     evaluate: ({ discoveredIds }) => evaluateLandmarkGroup(discoveredIds, ENGINEERING_GROUP_IDS),

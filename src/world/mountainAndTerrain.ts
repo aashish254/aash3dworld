@@ -48,6 +48,17 @@ import {
   isInPumdikotPrecinct,
 } from './pumdikotData';
 import {
+  isInEastPortfolioHardSurface,
+  isInEastPortfolioPrecinct,
+} from './portfolioCampusData';
+import {
+  HARD_LIGHT_BRIDGE_SPEC,
+  ORBITAL_ASTROLABE_SPEC,
+  isInOrbitalAstrolabeExclusion,
+  isInOrbitalAstrolabePlaza,
+  isOnHardLightBridge,
+} from './orbitalAstrolabeData';
+import {
   REFLECTIVE_WATER_ENV_UNIFORMS,
   applyRealisticWaterShader,
   applyUnderwaterBedCaustics,
@@ -865,7 +876,21 @@ export function createDioramaTerrain(textures: ProceduralTextureSet): THREE.Mesh
               ? 88
               : lm.id === 'boudhanath-stupa'
                 ? 68
-                : 20,
+                : lm.id === 'aniflow-studio'
+                  ? 50
+                  : lm.id === 'agent-infra-monolith'
+                    ? 48
+                    : lm.id === 'breath-sensor-lab'
+                      ? 44
+                      : lm.id === 'vit-vellore-tower'
+                        ? 42
+                        : lm.id === 'nova-experience-campus'
+                          ? 40
+                          : lm.id === 'orbital-astrolabe'
+                            ? 20
+                            : lm.id === 'recruiter-beacon'
+                              ? 38
+                              : 20,
     })),
   ];
 
@@ -937,7 +962,7 @@ export function createDioramaTerrain(textures: ProceduralTextureSet): THREE.Mesh
       Math.abs(z - LUMBINI_PEACE_CANAL.bridgeCenterZ) <= 3.1;
 
     const roadDist =
-      x > -470 && x < 240 && z > -340 && z < 405 ? minDistanceToRoadsFast(x, z, roadGrid) : 99;
+      x > -470 && x < 340 && z > -340 && z < 465 ? minDistanceToRoadsFast(x, z, roadGrid) : 99;
     roadDistCache[i] = roadDist;
 
     const underPashupatiAryaghat =
@@ -949,6 +974,12 @@ export function createDioramaTerrain(textures: ProceduralTextureSet): THREE.Mesh
       (x >= 41.5 && x <= 62.5 && z >= 236.0 && z <= 364.0);
     const inBoudhaClear = isInBoudhaPrecinct(x, z, 2.5);
     const inPumdikotClear = isInPumdikotPrecinct(x, z, 2.5);
+    const inEastPortfolioClear =
+      isInEastPortfolioPrecinct(x, z, 2.5) ||
+      isInEastPortfolioHardSurface(x, z) ||
+      isInOrbitalAstrolabePlaza(x, z, 2.5);
+    const underHardLightBridge =
+      isOnHardLightBridge(x, z) && Math.abs(x - getRiverCenterX(z)) < 5.6;
     const underPumdikotShivakunda =
       Math.abs(x - (PUMDIKOT_COMPLEX.centerX + PUMDIKOT_COMPLEX.pondLocalX)) <= PUMDIKOT_COMPLEX.pondWaterHalf - 0.15 &&
       Math.abs(z - (PUMDIKOT_COMPLEX.centerZ + PUMDIKOT_COMPLEX.pondLocalZ)) <= PUMDIKOT_COMPLEX.pondWaterHalf - 0.15;
@@ -975,15 +1006,18 @@ export function createDioramaTerrain(textures: ProceduralTextureSet): THREE.Mesh
       underPashupatiAryaghat ||
       underPashupatiDeck ||
       inBoudhaClear ||
-      inPumdikotClear;
+      inPumdikotClear ||
+      inEastPortfolioClear;
     if (isStructuralClear) {
       pondMaskCache[i] = inWaterBasin ? 2 : 1;
     }
 
     if (underPumdikotShivakunda) {
       y = -1.15;
-    } else if (inBoudhaClear || inPumdikotClear) {
-      // Preserve carved flat Boudhanath Kora & Pumdikot View Plazas
+    } else if (underHardLightBridge) {
+      y = Math.min(y, -0.58);
+    } else if (inBoudhaClear || inPumdikotClear || inEastPortfolioClear) {
+      // Preserve carved flat Boudhanath Kora, Pumdikot View & East Portfolio Precinct Plazas
     } else if (underPashupatiAryaghat) {
       // Preserve smooth carved Bagmati river channel & 14m transitions from carvePashupatinathGround
       y = Math.min(y, 0.25);
@@ -1049,6 +1083,13 @@ export function createDioramaTerrain(textures: ProceduralTextureSet): THREE.Mesh
         if (Math.abs(z - fb.centerZ) < 6.0 && distRiver < fb.spanHalfX + 4.5) {
           riverBridgeClear = 0;
         }
+      }
+      if (
+        x >= HARD_LIGHT_BRIDGE_SPEC.minX - 5 &&
+        x <= HARD_LIGHT_BRIDGE_SPEC.maxX + 5 &&
+        Math.abs(z - HARD_LIGHT_BRIDGE_SPEC.centerZ) < 6.0
+      ) {
+        riverBridgeClear = 0;
       }
       const roadFade = THREE.MathUtils.smoothstep(roadDist, 3.6, 7.2);
       const riverFade = THREE.MathUtils.smoothstep(distRiver, 7.5, 13.5);
@@ -1339,17 +1380,12 @@ export function createInstancedGrassField(terrainMesh?: THREE.Mesh): AnimatedGra
   const roadGrid = buildRoadSampleGrid(roadSamples, 10);
   const plazas = [
     { x: SPAWN_POSITION.x, z: SPAWN_POSITION.z, r: 8.8 },
-    ...LANDMARKS.filter((lm) => lm.id !== 'boudhanath-stupa').map((lm) => ({
+    ...LANDMARKS.filter(
+      (lm) => lm.id === 'janaki-mandir' || lm.id === 'lumbini-buddha',
+    ).map((lm) => ({
       x: lm.position.x,
       z: lm.position.z,
-      r:
-        lm.id === 'janaki-mandir'
-          ? 32
-          : lm.id === 'lumbini-buddha'
-            ? 60
-            : lm.id === 'vit-vellore-tower'
-              ? 12.2
-              : 11.4,
+      r: lm.id === 'janaki-mandir' ? 32 : 60,
     })),
   ];
 
@@ -1360,24 +1396,24 @@ export function createInstancedGrassField(terrainMesh?: THREE.Mesh): AnimatedGra
   const tuftIndices: number[] = [];
   const blades = [
     // 6 tall primary swaying meadow blades
-    { ox: 0.0, oz: 0.0, rot: 0.18, tiltX: 0.24, h: 0.76, w: 0.050 },
-    { ox: -0.14, oz: 0.10, rot: 1.12, tiltX: 0.28, h: 0.66, w: 0.046 },
-    { ox: 0.14, oz: -0.09, rot: 2.08, tiltX: 0.26, h: 0.69, w: 0.048 },
-    { ox: -0.10, oz: -0.14, rot: 3.16, tiltX: 0.27, h: 0.61, w: 0.044 },
-    { ox: 0.11, oz: 0.13, rot: 4.22, tiltX: 0.29, h: 0.64, w: 0.045 },
-    { ox: -0.03, oz: 0.17, rot: 5.18, tiltX: 0.23, h: 0.56, w: 0.042 },
+    { ox: 0.0, oz: 0.0, rot: 0.18, tiltX: 0.26, h: 0.72, w: 0.034 },
+    { ox: -0.14, oz: 0.10, rot: 1.12, tiltX: 0.30, h: 0.64, w: 0.032 },
+    { ox: 0.14, oz: -0.09, rot: 2.08, tiltX: 0.28, h: 0.67, w: 0.033 },
+    { ox: -0.10, oz: -0.14, rot: 3.16, tiltX: 0.29, h: 0.59, w: 0.030 },
+    { ox: 0.11, oz: 0.13, rot: 4.22, tiltX: 0.31, h: 0.62, w: 0.031 },
+    { ox: -0.03, oz: 0.17, rot: 5.18, tiltX: 0.25, h: 0.54, w: 0.029 },
     // 6 lush mid-canopy spreading blades filling visual density
-    { ox: 0.08, oz: -0.17, rot: 5.88, tiltX: 0.26, h: 0.50, w: 0.048 },
-    { ox: -0.21, oz: -0.04, rot: 0.68, tiltX: 0.30, h: 0.48, w: 0.050 },
-    { ox: 0.22, oz: 0.04, rot: 2.58, tiltX: 0.29, h: 0.52, w: 0.049 },
-    { ox: 0.02, oz: -0.22, rot: 3.68, tiltX: 0.27, h: 0.46, w: 0.046 },
-    { ox: -0.17, oz: 0.18, rot: 4.72, tiltX: 0.29, h: 0.44, w: 0.046 },
-    { ox: 0.18, oz: -0.17, rot: 1.62, tiltX: 0.28, h: 0.45, w: 0.047 },
-    // 4 broad basal cushion/clover blades cupping ground contact seamlessly
-    { ox: -0.12, oz: 0.02, rot: 0.45, tiltX: 0.24, h: 0.28, w: 0.068 },
-    { ox: 0.12, oz: -0.02, rot: 2.25, tiltX: 0.24, h: 0.27, w: 0.066 },
-    { ox: 0.01, oz: 0.12, rot: 3.85, tiltX: 0.23, h: 0.25, w: 0.068 },
-    { ox: -0.02, oz: -0.12, rot: 5.45, tiltX: 0.25, h: 0.26, w: 0.066 },
+    { ox: 0.08, oz: -0.17, rot: 5.88, tiltX: 0.28, h: 0.48, w: 0.033 },
+    { ox: -0.21, oz: -0.04, rot: 0.68, tiltX: 0.32, h: 0.46, w: 0.035 },
+    { ox: 0.22, oz: 0.04, rot: 2.58, tiltX: 0.30, h: 0.50, w: 0.034 },
+    { ox: 0.02, oz: -0.22, rot: 3.68, tiltX: 0.28, h: 0.44, w: 0.031 },
+    { ox: -0.17, oz: 0.18, rot: 4.72, tiltX: 0.31, h: 0.42, w: 0.031 },
+    { ox: 0.18, oz: -0.17, rot: 1.62, tiltX: 0.29, h: 0.43, w: 0.032 },
+    // 4 low basal cushion blades grounding contact seamlessly
+    { ox: -0.12, oz: 0.02, rot: 0.45, tiltX: 0.22, h: 0.25, w: 0.042 },
+    { ox: 0.12, oz: -0.02, rot: 2.25, tiltX: 0.22, h: 0.24, w: 0.040 },
+    { ox: 0.01, oz: 0.12, rot: 3.85, tiltX: 0.21, h: 0.22, w: 0.042 },
+    { ox: -0.02, oz: -0.12, rot: 5.45, tiltX: 0.23, h: 0.23, w: 0.040 },
   ];
   blades.forEach((b, bi) => {
     const c = Math.cos(b.rot);
@@ -1540,12 +1576,12 @@ export function createInstancedGrassField(terrainMesh?: THREE.Mesh): AnimatedGra
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-         vec3 rootTint = vec3(0.46, 0.66, 0.38);
-         vec3 tipTint = vec3(1.34, 1.32, 0.86);
+         vec3 rootTint = vec3(0.32, 0.48, 0.24);
+         vec3 tipTint = vec3(1.18, 1.18, 0.76);
          diffuseColor.rgb *= mix(rootTint, tipTint, smoothstep(0.0, 1.0, vTip));
          // Sun-kissed translucent subsurface wind crest shimmer + parted meadow highlight
-         diffuseColor.rgb += diffuseColor.rgb * (0.14 * vTip * vTip * vWindWave + 0.08 * vTip);
-         diffuseColor.rgb += vec3(0.09, 0.12, 0.03) * (vTip * vMeadowDisp);`,
+         diffuseColor.rgb += diffuseColor.rgb * (0.12 * vTip * vTip * vWindWave + 0.06 * vTip);
+         diffuseColor.rgb += vec3(0.08, 0.10, 0.03) * (vTip * vMeadowDisp);`,
       );
   };
 
@@ -1640,7 +1676,10 @@ export function createInstancedGrassField(terrainMesh?: THREE.Mesh): AnimatedGra
       isInBoudhaHardSurface(px, pz) ||
       isInPumdikotPrecinct(px, pz, 1.4) ||
       inPumdikotGateApron ||
-      isInPumdikotHardSurface(px, pz)
+      isInPumdikotHardSurface(px, pz) ||
+      isInEastPortfolioPrecinct(px, pz, 2.0) ||
+      isInEastPortfolioHardSurface(px, pz) ||
+      isInOrbitalAstrolabeExclusion(px, pz, 1.4)
     ) {
       return { excluded: true, roadD: 99, distRiver };
     }
@@ -2393,21 +2432,13 @@ export function createCurbedRoads(
   });
 
   const aprons = [
-    { x: SPAWN_POSITION.x, z: SPAWN_POSITION.z, r: 7.4, mat: roadMat, y: sampleTerrainMeshHeight(terrainMesh, SPAWN_POSITION.x, SPAWN_POSITION.z) },
-    ...LANDMARKS.filter(
-      (lm) =>
-        lm.id !== 'janaki-mandir' &&
-        lm.id !== 'lumbini-buddha' &&
-        lm.id !== 'kathmandu-stupa' &&
-        lm.id !== 'boudhanath-stupa' &&
-        lm.id !== 'pumdikot-shiva',
-    ).map((lm) => ({
-      x: lm.position.x,
-      z: lm.position.z,
-      r: 7.0,
-      mat: lm.id === 'vit-vellore-tower' ? sandstonePlazaMat : roadMat,
-      y: sampleTerrainMeshHeight(terrainMesh, lm.position.x, lm.position.z),
-    })),
+    {
+      x: SPAWN_POSITION.x,
+      z: SPAWN_POSITION.z,
+      r: 7.4,
+      mat: roadMat,
+      y: sampleTerrainMeshHeight(terrainMesh, SPAWN_POSITION.x, SPAWN_POSITION.z),
+    },
   ];
 
   // Pre-sample every road chain so plaza curb rings and T/Y-intersections open cleanly into gateways
@@ -2540,7 +2571,18 @@ export function createCurbedRoads(
     pad.receiveShadow = true;
     group.add(pad);
 
-    // Dressed stone perimeter inlay collar + center compass medallion for Spawn courtyard
+    // Dressed stone perimeter inlay collar + dark basalt fillet & lotus compass medallion for Spawn courtyard
+    const basaltFilletMat = new THREE.MeshStandardMaterial({
+      map: textures.basaltCarvedMap ?? textures.cobbleMap,
+      normalMap: textures.basaltCarvedNormal ?? textures.cobbleNormal,
+      roughnessMap: textures.basaltCarvedRough ?? textures.cobbleRough,
+      color: 0x4b4e54,
+      roughness: 0.84,
+      metalness: 0.08,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    });
     const outerInlayGeo = new THREE.RingGeometry(ap.r - 0.56, ap.r - 0.12, 56);
     outerInlayGeo.rotateX(-Math.PI / 2);
     const outerInlay = new THREE.Mesh(outerInlayGeo, sandstonePlazaMat);
@@ -2548,13 +2590,48 @@ export function createCurbedRoads(
     outerInlay.receiveShadow = true;
     group.add(outerInlay);
 
-    if (Math.hypot(ap.x - SPAWN_POSITION.x, ap.z - SPAWN_POSITION.z) < 2) {
-      const innerInlayGeo = new THREE.RingGeometry(1.75, 2.25, 40);
-      innerInlayGeo.rotateX(-Math.PI / 2);
-      const innerInlay = new THREE.Mesh(innerInlayGeo, sandstonePlazaMat);
-      innerInlay.position.set(ap.x, y + 0.105, ap.z);
-      innerInlay.receiveShadow = true;
-      group.add(innerInlay);
+    const outerFilletGeo = new THREE.RingGeometry(ap.r - 0.63, ap.r - 0.56, 56);
+    outerFilletGeo.rotateX(-Math.PI / 2);
+    const outerFillet = new THREE.Mesh(outerFilletGeo, basaltFilletMat);
+    outerFillet.position.set(ap.x, y + 0.105, ap.z);
+    outerFillet.receiveShadow = true;
+    group.add(outerFillet);
+
+    const isSpawnPlaza = Math.hypot(ap.x - SPAWN_POSITION.x, ap.z - SPAWN_POSITION.z) < 2;
+    if (isSpawnPlaza) {
+      // Sculpted lotus & compass rose stone inlay medallion in the heart of the trailhead plaza
+      const mandalaTex = textures.courtyardMandalaMap ?? textures.sandstoneMap;
+      const mandalaNormal = textures.courtyardMandalaNormal ?? textures.sandstoneNormal;
+      const mandalaMat = new THREE.MeshStandardMaterial({
+        map: mandalaTex,
+        normalMap: mandalaNormal,
+        normalScale: new THREE.Vector2(0.95, 0.95),
+        roughness: 0.76,
+        metalness: 0.10,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
+      });
+      const mandalaMesh = new THREE.Mesh(new THREE.CircleGeometry(2.30, 56), mandalaMat);
+      mandalaMesh.rotation.x = -Math.PI / 2;
+      mandalaMesh.position.set(ap.x, y + 0.106, ap.z);
+      mandalaMesh.receiveShadow = true;
+      group.add(mandalaMesh);
+
+      // Chamfered carved sandstone border ring framing the medallion
+      const collarPts = [
+        new THREE.Vector2(2.24, 0.0),
+        new THREE.Vector2(2.24, 0.020),
+        new THREE.Vector2(2.29, 0.032),
+        new THREE.Vector2(2.43, 0.032),
+        new THREE.Vector2(2.48, 0.016),
+        new THREE.Vector2(2.48, 0.0),
+      ];
+      const collarMesh = new THREE.Mesh(new THREE.LatheGeometry(collarPts, 56), sandstonePlazaMat);
+      collarMesh.position.set(ap.x, y + 0.102, ap.z);
+      collarMesh.receiveShadow = true;
+      collarMesh.castShadow = true;
+      group.add(collarMesh);
     }
 
     // Open-gateway segmented granite perimeter curbing around circular plazas (leaves wide road openings)
@@ -2562,6 +2639,7 @@ export function createCurbedRoads(
     const apronTopY = y + 0.10;
     const curbInnerR = ap.r - 0.06;
     const curbOuterR = ap.r + 0.24;
+    const curbBlockTransforms: THREE.Matrix4[] = [];
     let arcPts: Array<{
       ix: number;
       iz: number;
@@ -2596,9 +2674,49 @@ export function createCurbedRoads(
         botY: apronTopY - 0.22,
         v: ang * ap.r * 0.28,
       });
+      if (isSpawnPlaza && si < ringSegs) {
+        const blkAng = ((si + 0.5) / ringSegs) * Math.PI * 2;
+        const bx = ap.x + Math.cos(blkAng) * (ap.r + 0.09);
+        const bz = ap.z + Math.sin(blkAng) * (ap.r + 0.09);
+        if (minDistToOtherRoad(-1, bx, bz) >= 2.38) {
+          const m = new THREE.Matrix4();
+          const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -blkAng + Math.PI / 2);
+          m.compose(
+            new THREE.Vector3(bx, apronTopY + 0.045, bz),
+            q,
+            new THREE.Vector3(1, 0.96 + ((si % 3) - 1) * 0.04, 1),
+          );
+          curbBlockTransforms.push(m);
+        }
+      }
     }
     if (arcPts.length >= 2) {
       appendCurbRibbon(arcPts, false);
+    }
+    if (isSpawnPlaza && curbBlockTransforms.length > 0) {
+      // Individual chamfered hand-cut granite coping stones along the plaza edge
+      const blkShape = new THREE.Shape();
+      blkShape.moveTo(-0.31, -0.14);
+      blkShape.lineTo(0.31, -0.14);
+      blkShape.lineTo(0.31, 0.14);
+      blkShape.lineTo(-0.31, 0.14);
+      blkShape.closePath();
+      const blkGeo = new THREE.ExtrudeGeometry(blkShape, {
+        depth: 0.068,
+        bevelEnabled: true,
+        bevelThickness: 0.016,
+        bevelSize: 0.014,
+        bevelSegments: 2,
+      });
+      blkGeo.rotateX(-Math.PI / 2);
+      blkGeo.center();
+      const blkIm = new THREE.InstancedMesh(blkGeo, curbMat, curbBlockTransforms.length);
+      curbBlockTransforms.forEach((m, bi) => blkIm.setMatrixAt(bi, m));
+      blkIm.instanceMatrix.needsUpdate = true;
+      blkIm.castShadow = true;
+      blkIm.receiveShadow = true;
+      blkIm.userData.nonCollidable = true;
+      group.add(blkIm);
     }
   }
 
@@ -2751,6 +2869,7 @@ export function createCurbedRoads(
           baseZ < LUMBINI_FENCE_BOUNDS.maxZ + 0.5;
         const inBoudhaGate = isInBoudhaPrecinct(baseX, baseZ, 4.5);
         const inPumdikotGate = isInPumdikotPrecinct(baseX, baseZ, 3.0);
+        const inEastPortfolioGate = isInEastPortfolioPrecinct(baseX, baseZ, 4.2);
         const inPashupatiWestPlaza =
           baseX >= -100.5 && baseX <= -79.0 && baseZ >= 281.5 && baseZ <= 318.5;
         const nearSuspensionBridge =
@@ -2771,6 +2890,7 @@ export function createCurbedRoads(
           inLumbini ||
           inBoudhaGate ||
           inPumdikotGate ||
+          inEastPortfolioGate ||
           inPashupatiWestPlaza ||
           nearSuspensionBridge ||
           crossesOtherRoad ||
@@ -2940,10 +3060,22 @@ export function createCurbedRoads(
       lines: ['PUMDIKOT ^', '108-FT SHIVA', 'RIVER BRIDGE ->'],
     },
     {
-      x: 58.0,
-      z: -20.5,
+      x: 56.0,
+      z: -19.5,
       rotY: 0.25,
-      lines: ['VIT VELLORE ->', 'ANIFLOW STUDIO ^', 'SYSTEMS CITADEL'],
+      lines: ['EDUCATION QUAD ->', 'PROJECTS FOUNDRY ^', 'RESEARCH · OSS'],
+    },
+    {
+      x: 182.0,
+      z: -39.0,
+      rotY: -0.22,
+      lines: ['<- VIT · KMSS', 'PROJECTS FOUNDRY ->', 'RESEARCH ^'],
+    },
+    {
+      x: 78.0,
+      z: 120.5,
+      rotY: 0.35,
+      lines: ['EXPERIENCE HALL ->', 'OPEN SOURCE ^', 'v CONTACT HUB'],
     },
   ];
   for (const mp of milepostSpecs) {
@@ -4519,9 +4651,14 @@ export function createInstancedFoliage(
         return true;
       }
       if (ux >= -102.5 && ux <= PASHUPATI_COMPLEX.eastBankMaxX + 1.5 && uz >= 230 && uz <= 370) return true;
-      if (isInBoudhaPrecinct(ux, uz, 4.5) || isInPumdikotPrecinct(ux, uz, 4.5)) return true;
-      for (const lm of LANDMARKS) {
-        if (Math.hypot(ux - lm.position.x, uz - lm.position.z) < 12.2) return true;
+      if (
+        isInBoudhaPrecinct(ux, uz, 4.5) ||
+        isInPumdikotPrecinct(ux, uz, 4.5) ||
+        isInEastPortfolioPrecinct(ux, uz, 3.8) ||
+        isInEastPortfolioHardSurface(ux, uz) ||
+        isInOrbitalAstrolabeExclusion(ux, uz, 2.2)
+      ) {
+        return true;
       }
       for (const art of OUTER_TEMPLE_ARTIFACT_SPOTS) {
         if (Math.hypot(ux - art.x, uz - art.z) < 2.1) return true;

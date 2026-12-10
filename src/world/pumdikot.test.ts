@@ -26,7 +26,7 @@ import {
   isWalkablePosition,
 } from './worldLogic';
 
-test('River separation keeps all 5 Nepal heritage complexes West and all 4 project/academic landmarks East', () => {
+test('River separation keeps all 5 Nepal heritage complexes West and all 6 portfolio campuses East', () => {
   const westHeritageIds = [
     'kathmandu-stupa',
     'boudhanath-stupa',
@@ -34,11 +34,13 @@ test('River separation keeps all 5 Nepal heritage complexes West and all 4 proje
     'janaki-mandir',
     'lumbini-buddha',
   ];
-  const eastAcademicProjectIds = [
+  const eastPortfolioIds = [
     'vit-vellore-tower',
-    'breath-sensor-lab',
     'aniflow-studio',
+    'breath-sensor-lab',
     'agent-infra-monolith',
+    'nova-experience-campus',
+    'recruiter-beacon',
   ];
 
   for (const id of westHeritageIds) {
@@ -51,13 +53,13 @@ test('River separation keeps all 5 Nepal heritage complexes West and all 4 proje
     );
   }
 
-  for (const id of eastAcademicProjectIds) {
+  for (const id of eastPortfolioIds) {
     const lm = LANDMARKS.find((l) => l.id === id);
-    assert.ok(lm, `Missing academic/project landmark ${id}`);
+    assert.ok(lm, `Missing portfolio landmark ${id}`);
     const riverX = getRiverCenterX(lm.position.z);
     assert.ok(
-      lm.position.x > riverX + 20,
-      `Project/academic landmark ${id} (x=${lm.position.x}) must sit strictly East of river (riverX=${riverX.toFixed(1)})`,
+      lm.position.x > riverX + 40,
+      `Portfolio campus ${id} (x=${lm.position.x}) must sit strictly East of river (riverX=${riverX.toFixed(1)})`,
     );
   }
 });

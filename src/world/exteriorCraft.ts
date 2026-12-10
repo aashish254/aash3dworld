@@ -313,12 +313,30 @@ export function createExteriorRoadsideCraft(
       ],
     },
     {
-      x: 95.5,
-      z: -33.0,
-      rotY: -0.4,
+      x: 64.0,
+      z: -32.2,
+      rotY: -0.32,
       arms: [
-        { text: 'ANIFLOW STUDIO', dir: 'right', yaw: 0.28 },
-        { text: 'BREATH LAB', dir: 'left', yaw: -0.45 },
+        { text: 'EDUCATION PRECINCT', dir: 'right', yaw: 0.22 },
+        { text: 'JHULUNGE BRIDGE', dir: 'left', yaw: -0.35 },
+      ],
+    },
+    {
+      x: 152.5,
+      z: -35.5,
+      rotY: 0.28,
+      arms: [
+        { text: 'PROJECTS FOUNDRY', dir: 'right', yaw: 0.25 },
+        { text: 'RESEARCH LABS', dir: 'left', yaw: -0.52 },
+      ],
+    },
+    {
+      x: 171.0,
+      z: 141.5,
+      rotY: -0.35,
+      arms: [
+        { text: 'OPEN SOURCE HALL', dir: 'right', yaw: 0.32 },
+        { text: 'CONTACT HUB', dir: 'left', yaw: -0.4 },
       ],
     },
   ];
@@ -401,8 +419,8 @@ export function createExteriorRoadsideCraft(
     { x: -130.0, z: 179.0, rotY: 0.22, hasCurblet: true },
     { x: -27.5, z: 184.0, rotY: 1.18, hasCurblet: false },
     { x: -228.0, z: 344.0, rotY: 0.55, hasCurblet: true },
-    { x: 117.5, z: -67.5, rotY: -0.95, hasCurblet: true },
-    { x: 84.5, z: -78.5, rotY: 0.35, hasCurblet: false },
+    { x: 184.0, z: -53.0, rotY: -0.75, hasCurblet: true },
+    { x: 154.0, z: -183.0, rotY: 0.35, hasCurblet: true },
   ];
 
   const cairnTiers = [

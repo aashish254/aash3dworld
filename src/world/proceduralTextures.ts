@@ -54,7 +54,16 @@ export interface ProceduralTextureSet {
   marbleWalkRough: THREE.CanvasTexture;
   marbleWalkAo: THREE.CanvasTexture;
   monumentPlaqueTex: THREE.CanvasTexture;
+  monumentPlaqueNormal: THREE.CanvasTexture;
   valleyMapBoardTex: THREE.CanvasTexture;
+  courtyardMandalaMap: THREE.CanvasTexture;
+  courtyardMandalaNormal: THREE.CanvasTexture;
+  terracottaMap: THREE.CanvasTexture;
+  terracottaNormal: THREE.CanvasTexture;
+  terracottaRough: THREE.CanvasTexture;
+  leatherBallMap: THREE.CanvasTexture;
+  leatherBallNormal: THREE.CanvasTexture;
+  leatherBallRough: THREE.CanvasTexture;
   contactShadowMap: THREE.CanvasTexture;
   aniflowScreenMap: THREE.CanvasTexture;
   agentScreenMap: THREE.CanvasTexture;
@@ -1297,44 +1306,74 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   }
   const palmFrondMap = register(palmC, true, 1, 1, true);
 
-  // 10. Weathered Expedition Timber Shipping Crate (natural pine wood + dark iron corner plates)
-  const [crateC, crateCtx] = makeCanvas(256, 256);
-  const [crateHC, crateHCtx] = makeCanvas(256, 256);
-  crateCtx.fillStyle = '#8b6a47';
-  crateCtx.fillRect(0, 0, 256, 256);
-  crateHCtx.fillStyle = '#909090';
-  crateHCtx.fillRect(0, 0, 256, 256);
-  for (let y = 26; y < 230; y += 34) {
-    crateCtx.fillStyle = '#6c5033';
-    crateCtx.fillRect(24, y, 208, 3);
-    crateCtx.fillStyle = 'rgba(255, 232, 196, 0.08)';
-    crateCtx.fillRect(24, y + 3, 208, 12);
-    crateHCtx.fillStyle = '#383838';
-    crateHCtx.fillRect(24, y, 208, 3);
+  // 10. Weathered Expedition Timber Shipping Crate (512x512 natural pine grain, knots, bevel plank seams & stencil)
+  const [crateC, crateCtx] = makeCanvas(512, 512);
+  const [crateHC, crateHCtx] = makeCanvas(512, 512);
+  const crateRand = makeSeedRand(3017);
+  crateCtx.fillStyle = '#92704a';
+  crateCtx.fillRect(0, 0, 512, 512);
+  crateHCtx.fillStyle = '#929292';
+  crateHCtx.fillRect(0, 0, 512, 512);
+  const plankCount = 7;
+  const plankH = 512 / plankCount;
+  for (let p = 0; p < plankCount; p++) {
+    const py = p * plankH;
+    const toneShift = ((p * 37) % 18) - 9;
+    crateCtx.fillStyle = `rgb(${146 + toneShift}, ${112 + Math.floor(toneShift * 0.7)}, ${74 + Math.floor(toneShift * 0.5)})`;
+    crateCtx.fillRect(0, py + 2, 512, plankH - 3);
+    // Fine horizontal pine wood fibers & knots
+    for (let g = 0; g < 24; g++) {
+      const gy = py + 4 + (g / 24) * (plankH - 8);
+      const wave = (crateRand() - 0.5) * 4;
+      crateCtx.strokeStyle = g % 3 === 0 ? 'rgba(68, 45, 24, 0.22)' : 'rgba(214, 182, 140, 0.14)';
+      crateCtx.lineWidth = 1.2 + crateRand() * 1.4;
+      crateCtx.beginPath();
+      crateCtx.moveTo(0, gy);
+      crateCtx.bezierCurveTo(170, gy + wave, 340, gy - wave, 512, gy);
+      crateCtx.stroke();
+      const gh = g % 3 === 0 ? 114 : 158;
+      crateHCtx.strokeStyle = `rgba(${gh},${gh},${gh},0.42)`;
+      crateHCtx.lineWidth = 1.5;
+      crateHCtx.beginPath();
+      crateHCtx.moveTo(0, gy);
+      crateHCtx.lineTo(512, gy);
+      crateHCtx.stroke();
+    }
+    if (p % 2 === 1) {
+      const kx = 96 + ((p * 131) % 320);
+      const ky = py + plankH * 0.52;
+      crateCtx.fillStyle = 'rgba(62, 40, 22, 0.42)';
+      crateCtx.beginPath();
+      crateCtx.ellipse(kx, ky, 14, 6, 0.08, 0, Math.PI * 2);
+      crateCtx.fill();
+      crateHCtx.fillStyle = '#585858';
+      crateHCtx.beginPath();
+      crateHCtx.ellipse(kx, ky, 13, 5, 0.08, 0, Math.PI * 2);
+      crateHCtx.fill();
+    }
+    // Deep tongue-and-groove shadow seam between planks
+    crateCtx.fillStyle = 'rgba(38, 25, 14, 0.65)';
+    crateCtx.fillRect(0, py, 512, 3);
+    crateCtx.fillStyle = 'rgba(255, 232, 198, 0.10)';
+    crateCtx.fillRect(0, py + 3, 512, 2);
+    crateHCtx.fillStyle = '#2e2e2e';
+    crateHCtx.fillRect(0, py, 512, 3);
   }
-  // Diagonal cross-brace & perimeter frame slats
-  crateCtx.strokeStyle = '#a38059';
-  crateCtx.lineWidth = 22;
-  crateCtx.beginPath();
-  crateCtx.moveTo(22, 22);
-  crateCtx.lineTo(234, 234);
-  crateCtx.stroke();
-  crateCtx.strokeStyle = '#ab8760';
-  crateCtx.lineWidth = 26;
-  crateCtx.strokeRect(13, 13, 230, 230);
-  crateHCtx.strokeStyle = '#d4d4d4';
-  crateHCtx.lineWidth = 22;
-  crateHCtx.strokeRect(13, 13, 230, 230);
-  // Oxidized iron corner straps & stencil
-  crateCtx.fillStyle = '#2d3138';
-  for (const [cx, cy] of [[4, 4], [220, 4], [4, 220], [220, 220]]) {
-    crateCtx.fillRect(cx, cy, 32, 32);
-  }
-  crateCtx.fillStyle = 'rgba(38, 30, 22, 0.55)';
-  crateCtx.font = 'bold 20px monospace';
-  crateCtx.fillText('KTM · 04', 76, 136);
+  // Subtle weathered cargo stencil in matte charcoal ink
+  crateCtx.save();
+  crateCtx.fillStyle = 'rgba(32, 26, 20, 0.62)';
+  crateCtx.font = 'bold 34px monospace';
+  crateCtx.textAlign = 'center';
+  crateCtx.fillText('KTM · 04', 256, 238);
+  crateCtx.font = 'bold 17px monospace';
+  crateCtx.fillStyle = 'rgba(38, 30, 22, 0.50)';
+  crateCtx.fillText('EXPEDITION · NEPAL', 256, 266);
+  crateCtx.strokeStyle = 'rgba(42, 34, 24, 0.40)';
+  crateCtx.lineWidth = 3;
+  crateCtx.strokeRect(148, 194, 216, 90);
+  crateCtx.restore();
   const crateFaceMap = register(crateC, true, 1, 1, true);
-  const crateNormal = register(heightToNormalCanvas(crateHC, 2.2), false, 1, 1, true);
+  const crateNormal = register(heightToNormalCanvas(crateHC, 2.3), false, 1, 1, true);
 
   // 11. Architectural Smoked Curtain-Wall Glass & Iron Mullions
   const [glassC, glassCtx] = makeCanvas(256, 256);
@@ -1422,94 +1461,473 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   eyesCtx.stroke();
   const stupaEyesMap = register(eyesC, true, 1, 1, true);
 
-  // 14. Cast-Bronze Heritage Monument Plaque ("AASHISH KUMAR MAHATO")
-  const [plqC, plqCtx] = makeCanvas(768, 224);
-  const pGrad = plqCtx.createLinearGradient(0, 0, 768, 224);
-  pGrad.addColorStop(0, '#3a2c1c');
-  pGrad.addColorStop(0.5, '#523e28');
-  pGrad.addColorStop(1, '#2f2417');
+  // 14. Embossed Cast-Bronze Heritage Monument Plaque ("AASHISH KUMAR MAHATO") + Height-Derived Normal Map
+  const [plqC, plqCtx] = makeCanvas(1024, 320);
+  const [plqHC, plqHCtx] = makeCanvas(1024, 320);
+  const pGrad = plqCtx.createLinearGradient(0, 0, 1024, 320);
+  pGrad.addColorStop(0, '#332517');
+  pGrad.addColorStop(0.35, '#4c3823');
+  pGrad.addColorStop(0.65, '#3d2c1b');
+  pGrad.addColorStop(1, '#261b10');
   plqCtx.fillStyle = pGrad;
-  plqCtx.fillRect(0, 0, 768, 224);
-  plqCtx.strokeStyle = '#b48a4e';
-  plqCtx.lineWidth = 8;
-  plqCtx.strokeRect(12, 12, 744, 200);
-  plqCtx.strokeStyle = '#7c5d33';
-  plqCtx.lineWidth = 2;
-  plqCtx.strokeRect(22, 22, 724, 180);
-  // Corner rivets
-  plqCtx.fillStyle = '#c89e62';
-  for (const [rx, ry] of [[34, 34], [734, 34], [34, 190], [734, 190]]) {
-    plqCtx.beginPath();
-    plqCtx.arc(rx, ry, 5, 0, Math.PI * 2);
-    plqCtx.fill();
-  }
-  plqCtx.fillStyle = '#e7cf9d';
-  plqCtx.textAlign = 'center';
-  plqCtx.font = 'bold 46px Georgia, serif';
-  plqCtx.fillText('AASHISH KUMAR MAHATO', 384, 104);
-  plqCtx.fillStyle = '#c7ad7c';
-  plqCtx.font = '21px sans-serif';
-  plqCtx.fillText('SYSTEMS ENGINEER · KATHMANDU VALLEY TO VELLORE', 384, 152);
-  plqCtx.textAlign = 'left';
-  const monumentPlaqueTex = register(plqC, true, 1, 1, true);
+  plqCtx.fillRect(0, 0, 1024, 320);
+  plqHCtx.fillStyle = '#5c5c5c';
+  plqHCtx.fillRect(0, 0, 1024, 320);
 
-  // 15. Architectural Parchment Valley Trail Map (Updated with All Nepal & India Landmarks)
-  const [mapC, mapCtx] = makeCanvas(512, 320);
-  mapCtx.fillStyle = '#d6cab2';
-  mapCtx.fillRect(0, 0, 512, 320);
-  mapCtx.strokeStyle = '#5e442c';
-  mapCtx.lineWidth = 10;
-  mapCtx.strokeRect(10, 10, 492, 300);
-  mapCtx.strokeStyle = 'rgba(110, 92, 68, 0.22)';
-  mapCtx.lineWidth = 1.5;
-  for (let ring = 0; ring < 5; ring++) {
+  // Subtle hammered bronze micro-pebble & verdigris oxidation patina in recesses
+  const plqRand = makeSeedRand(4419);
+  for (let i = 0; i < 1600; i++) {
+    const px = plqRand() * 1024;
+    const py = plqRand() * 320;
+    const r = 1.2 + plqRand() * 2.8;
+    plqCtx.fillStyle =
+      i % 9 === 0
+        ? 'rgba(72, 114, 92, 0.14)'
+        : i % 2 === 0
+          ? 'rgba(196, 152, 92, 0.06)'
+          : 'rgba(18, 12, 7, 0.12)';
+    plqCtx.beginPath();
+    plqCtx.arc(px, py, r, 0, Math.PI * 2);
+    plqCtx.fill();
+    const hv = i % 2 === 0 ? 104 : 80;
+    plqHCtx.fillStyle = `rgba(${hv},${hv},${hv},0.28)`;
+    plqHCtx.fillRect(px, py, 2, 2);
+  }
+
+  // Raised double bronze bevel border & corner lotus rosettes
+  plqCtx.strokeStyle = '#c89b56';
+  plqCtx.lineWidth = 10;
+  plqCtx.strokeRect(16, 16, 992, 288);
+  plqHCtx.strokeStyle = '#ececec';
+  plqHCtx.lineWidth = 10;
+  plqHCtx.strokeRect(16, 16, 992, 288);
+
+  plqCtx.strokeStyle = '#8b6837';
+  plqCtx.lineWidth = 3;
+  plqCtx.strokeRect(30, 30, 964, 260);
+  plqHCtx.strokeStyle = '#bcbcbc';
+  plqHCtx.lineWidth = 3;
+  plqHCtx.strokeRect(30, 30, 964, 260);
+
+  for (const [rx, ry] of [
+    [48, 48],
+    [976, 48],
+    [48, 272],
+    [976, 272],
+  ]) {
+    for (let p = 0; p < 8; p++) {
+      const a = (p / 8) * Math.PI * 2;
+      plqCtx.fillStyle = '#c99c58';
+      plqCtx.beginPath();
+      plqCtx.ellipse(rx + Math.cos(a) * 8, ry + Math.sin(a) * 8, 5, 2.8, a, 0, Math.PI * 2);
+      plqCtx.fill();
+      plqHCtx.fillStyle = '#dfdfdf';
+      plqHCtx.beginPath();
+      plqHCtx.ellipse(rx + Math.cos(a) * 8, ry + Math.sin(a) * 8, 5, 2.8, a, 0, Math.PI * 2);
+      plqHCtx.fill();
+    }
+    plqCtx.fillStyle = '#e6c688';
+    plqCtx.beginPath();
+    plqCtx.arc(rx, ry, 4.5, 0, Math.PI * 2);
+    plqCtx.fill();
+    plqHCtx.fillStyle = '#ffffff';
+    plqHCtx.beginPath();
+    plqHCtx.arc(rx, ry, 4.5, 0, Math.PI * 2);
+    plqHCtx.fill();
+  }
+
+  // Ornamental bronze divider rule & embossed serif lettering
+  plqCtx.strokeStyle = '#b48849';
+  plqCtx.lineWidth = 2.5;
+  plqCtx.beginPath();
+  plqCtx.moveTo(190, 174);
+  plqCtx.lineTo(834, 174);
+  plqCtx.stroke();
+  plqHCtx.strokeStyle = '#d4d4d4';
+  plqHCtx.lineWidth = 2.5;
+  plqHCtx.beginPath();
+  plqHCtx.moveTo(190, 174);
+  plqHCtx.lineTo(834, 174);
+  plqHCtx.stroke();
+
+  plqCtx.textAlign = 'center';
+  plqHCtx.textAlign = 'center';
+  // Shadow recess behind raised bronze letters
+  plqCtx.fillStyle = 'rgba(18, 12, 6, 0.72)';
+  plqCtx.font = 'bold 60px Georgia, serif';
+  plqCtx.fillText('AASHISH KUMAR MAHATO', 514, 140);
+  plqCtx.fillStyle = '#f0d79f';
+  plqCtx.fillText('AASHISH KUMAR MAHATO', 512, 137);
+  plqHCtx.fillStyle = '#ffffff';
+  plqHCtx.font = 'bold 60px Georgia, serif';
+  plqHCtx.fillText('AASHISH KUMAR MAHATO', 512, 137);
+
+  plqCtx.fillStyle = '#d1b581';
+  plqCtx.font = '600 25px sans-serif';
+  plqCtx.fillText('SYSTEMS ENGINEER · KATHMANDU VALLEY TO VELLORE', 512, 224);
+  plqHCtx.fillStyle = '#e0e0e0';
+  plqHCtx.font = '600 25px sans-serif';
+  plqHCtx.fillText('SYSTEMS ENGINEER · KATHMANDU VALLEY TO VELLORE', 512, 224);
+
+  plqCtx.fillStyle = '#a88754';
+  plqCtx.font = 'italic 19px Georgia, serif';
+  plqCtx.fillText('27°43′N 85°19′E  ·  HIMALAYAN HERITAGE TRAILHEAD', 512, 264);
+  plqCtx.textAlign = 'left';
+  plqHCtx.textAlign = 'left';
+  const monumentPlaqueTex = register(plqC, true, 1, 1, true);
+  const monumentPlaqueNormal = register(heightToNormalCanvas(plqHC, 2.35), false, 1, 1, true);
+
+  // 15. Architectural Handmade Lokta Parchment Valley Trail Map (1024x640 Topographic Cartography)
+  const [mapC, mapCtx] = makeCanvas(1024, 640);
+  const mapGrad = mapCtx.createRadialGradient(512, 320, 40, 512, 320, 620);
+  mapGrad.addColorStop(0, '#e2d7be');
+  mapGrad.addColorStop(1, '#c4b392');
+  mapCtx.fillStyle = mapGrad;
+  mapCtx.fillRect(0, 0, 1024, 640);
+  // Subtle Lokta paper fibers & aged coffee-stain foxing
+  const mapRand = makeSeedRand(8821);
+  for (let i = 0; i < 1400; i++) {
+    const mx = mapRand() * 1024;
+    const my = mapRand() * 640;
+    mapCtx.strokeStyle = i % 3 === 0 ? 'rgba(92, 72, 46, 0.08)' : 'rgba(255, 248, 232, 0.14)';
+    mapCtx.lineWidth = 1;
     mapCtx.beginPath();
-    mapCtx.ellipse(140, 130, 45 + ring * 26, 30 + ring * 18, 0.3, 0, Math.PI * 2);
+    mapCtx.moveTo(mx, my);
+    mapCtx.lineTo(mx + (mapRand() - 0.5) * 18, my + (mapRand() - 0.5) * 18);
     mapCtx.stroke();
   }
-  // Glacial river contour
-  mapCtx.strokeStyle = '#2d626e';
-  mapCtx.lineWidth = 20;
+  mapCtx.strokeStyle = '#523b24';
+  mapCtx.lineWidth = 12;
+  mapCtx.strokeRect(14, 14, 996, 612);
+  mapCtx.strokeStyle = '#7e5d3b';
+  mapCtx.lineWidth = 2.5;
+  mapCtx.strokeRect(26, 26, 972, 588);
+
+  // Topographic elevation contour rings (Himalayan valley & foothills)
+  mapCtx.strokeStyle = 'rgba(104, 84, 56, 0.24)';
+  mapCtx.lineWidth = 1.8;
+  for (let ring = 0; ring < 7; ring++) {
+    mapCtx.beginPath();
+    mapCtx.ellipse(275, 255, 70 + ring * 44, 48 + ring * 30, 0.28, 0, Math.PI * 2);
+    mapCtx.stroke();
+  }
+  for (let ring = 0; ring < 4; ring++) {
+    mapCtx.beginPath();
+    mapCtx.ellipse(810, 185, 50 + ring * 34, 38 + ring * 24, -0.35, 0, Math.PI * 2);
+    mapCtx.stroke();
+  }
+  // Glacial river contour with pale sandbar edge
+  mapCtx.strokeStyle = 'rgba(218, 206, 178, 0.72)';
+  mapCtx.lineWidth = 42;
   mapCtx.beginPath();
-  mapCtx.moveTo(318, 20);
-  mapCtx.bezierCurveTo(288, 110, 348, 210, 318, 300);
+  mapCtx.moveTo(636, 36);
+  mapCtx.bezierCurveTo(576, 220, 696, 420, 636, 604);
   mapCtx.stroke();
-  mapCtx.strokeStyle = '#8b4c32';
-  mapCtx.lineWidth = 4;
-  mapCtx.setLineDash([8, 5]);
+  mapCtx.strokeStyle = '#2d626e';
+  mapCtx.lineWidth = 28;
   mapCtx.beginPath();
-  mapCtx.moveTo(235, 215);
-  mapCtx.lineTo(155, 165);
-  mapCtx.lineTo(80, 180);
-  mapCtx.moveTo(80, 180);
-  mapCtx.lineTo(80, 115);
-  mapCtx.moveTo(235, 215);
-  mapCtx.lineTo(235, 275);
-  mapCtx.moveTo(235, 215);
-  mapCtx.lineTo(395, 155);
-  mapCtx.lineTo(425, 68);
+  mapCtx.moveTo(636, 36);
+  mapCtx.bezierCurveTo(576, 220, 696, 420, 636, 604);
+  mapCtx.stroke();
+  // Dotted heritage trail paths
+  mapCtx.strokeStyle = '#8b472b';
+  mapCtx.lineWidth = 6;
+  mapCtx.setLineDash([12, 8]);
+  mapCtx.beginPath();
+  mapCtx.moveTo(470, 430);
+  mapCtx.lineTo(310, 330);
+  mapCtx.lineTo(160, 360);
+  mapCtx.moveTo(160, 360);
+  mapCtx.lineTo(160, 230);
+  mapCtx.moveTo(470, 430);
+  mapCtx.lineTo(470, 550);
+  mapCtx.moveTo(470, 430);
+  mapCtx.lineTo(790, 310);
+  mapCtx.lineTo(850, 136);
   mapCtx.stroke();
   mapCtx.setLineDash([]);
+
+  // Cartographic title banner & compass rose
+  mapCtx.fillStyle = 'rgba(72, 52, 32, 0.88)';
+  mapCtx.font = 'bold 24px Georgia, serif';
+  mapCtx.fillText('KATHMANDU VALLEY — VELLORE HERITAGE TRAIL', 48, 66);
+  mapCtx.fillStyle = 'rgba(92, 68, 42, 0.75)';
+  mapCtx.font = '15px monospace';
+  mapCtx.fillText('ELEV. 1,350M → 220M  ·  SCALE 1:2500', 48, 92);
+
+  // Compass rose top-right
+  mapCtx.save();
+  mapCtx.translate(932, 96);
+  mapCtx.strokeStyle = '#523b24';
+  mapCtx.lineWidth = 2;
+  mapCtx.beginPath();
+  mapCtx.arc(0, 0, 34, 0, Math.PI * 2);
+  mapCtx.stroke();
+  for (let i = 0; i < 4; i++) {
+    mapCtx.save();
+    mapCtx.rotate((i * Math.PI) / 2);
+    mapCtx.fillStyle = i === 0 ? '#9c2d19' : '#523b24';
+    mapCtx.beginPath();
+    mapCtx.moveTo(0, -32);
+    mapCtx.lineTo(7, -8);
+    mapCtx.lineTo(0, 0);
+    mapCtx.closePath();
+    mapCtx.fill();
+    mapCtx.restore();
+  }
+  mapCtx.fillStyle = '#332415';
+  mapCtx.font = 'bold 13px Georgia, serif';
+  mapCtx.textAlign = 'center';
+  mapCtx.fillText('N', 0, -38);
+  mapCtx.restore();
+
   const pins: Array<[number, number, string, string]> = [
-    [155, 165, '#a6621c', 'PASHUPATI'],
-    [76, 178, '#b47b14', 'BOUDHA'],
-    [78, 115, '#19759e', 'PUMDIKOT'],
-    [78, 250, '#c07119', 'JANAKPUR'],
-    [235, 276, '#1c6b4d', 'LUMBINI'],
-    [395, 155, '#a84332', 'VIT INDIA'],
-    [425, 68, '#5a448c', 'SENSOR LAB'],
-    [235, 215, '#7a3e14', 'COURTYARD'],
+    [310, 330, '#a6621c', 'PASHUPATI'],
+    [152, 356, '#b47b14', 'BOUDHA'],
+    [156, 230, '#19759e', 'PUMDIKOT'],
+    [156, 500, '#c07119', 'JANAKPUR'],
+    [470, 552, '#1c6b4d', 'LUMBINI'],
+    [790, 310, '#a84332', 'VIT INDIA'],
+    [850, 136, '#5a448c', 'SENSOR LAB'],
+    [470, 430, '#7a3e14', 'COURTYARD'],
   ];
   for (const [px, py, col, lbl] of pins) {
+    mapCtx.fillStyle = 'rgba(20, 16, 12, 0.25)';
+    mapCtx.beginPath();
+    mapCtx.arc(px + 2, py + 2, 12, 0, Math.PI * 2);
+    mapCtx.fill();
     mapCtx.fillStyle = col;
     mapCtx.beginPath();
-    mapCtx.arc(px, py, 7, 0, Math.PI * 2);
+    mapCtx.arc(px, py, 11, 0, Math.PI * 2);
     mapCtx.fill();
-    mapCtx.fillStyle = '#241f18';
-    mapCtx.font = 'bold 11px sans-serif';
-    mapCtx.fillText(lbl, px + 10, py + 4);
+    mapCtx.strokeStyle = '#efe5cf';
+    mapCtx.lineWidth = 2.5;
+    mapCtx.stroke();
+    mapCtx.fillStyle = '#241c13';
+    mapCtx.font = 'bold 18px sans-serif';
+    mapCtx.fillText(lbl, px + 16, py + 6);
   }
   const valleyMapBoardTex = register(mapC, true, 1, 1, true);
+
+  // 15a. Carved 8-Petalled Nepali Mandala & Brass Compass Medallion (Spawn Courtyard Center)
+  const [cmC, cmCtx] = makeCanvas(512, 512);
+  const [cmHC, cmHCtx] = makeCanvas(512, 512);
+  cmCtx.fillStyle = '#6f6b63';
+  cmCtx.fillRect(0, 0, 512, 512);
+  cmHCtx.fillStyle = '#626262';
+  cmHCtx.fillRect(0, 0, 512, 512);
+  const cmRand = makeSeedRand(5527);
+  for (let i = 0; i < 2400; i++) {
+    const x = cmRand() * 512;
+    const y = cmRand() * 512;
+    cmCtx.fillStyle = i % 3 === 0 ? 'rgba(220,214,200,0.09)' : 'rgba(42,40,36,0.12)';
+    cmCtx.fillRect(x, y, 2.5, 2.5);
+  }
+  // Outer carved sandstone ring & 16 radial masonry joints
+  cmCtx.strokeStyle = '#b9ad97';
+  cmCtx.lineWidth = 44;
+  cmCtx.beginPath();
+  cmCtx.arc(256, 256, 218, 0, Math.PI * 2);
+  cmCtx.stroke();
+  cmHCtx.strokeStyle = '#d4d4d4';
+  cmHCtx.lineWidth = 42;
+  cmHCtx.beginPath();
+  cmHCtx.arc(256, 256, 218, 0, Math.PI * 2);
+  cmHCtx.stroke();
+  for (let j = 0; j < 16; j++) {
+    const a = (j / 16) * Math.PI * 2;
+    cmCtx.strokeStyle = 'rgba(48, 44, 38, 0.72)';
+    cmCtx.lineWidth = 3;
+    cmCtx.beginPath();
+    cmCtx.moveTo(256 + Math.cos(a) * 194, 256 + Math.sin(a) * 194);
+    cmCtx.lineTo(256 + Math.cos(a) * 242, 256 + Math.sin(a) * 242);
+    cmCtx.stroke();
+    cmHCtx.strokeStyle = '#363636';
+    cmHCtx.lineWidth = 3;
+    cmHCtx.beginPath();
+    cmHCtx.moveTo(256 + Math.cos(a) * 194, 256 + Math.sin(a) * 194);
+    cmHCtx.lineTo(256 + Math.cos(a) * 242, 256 + Math.sin(a) * 242);
+    cmHCtx.stroke();
+  }
+  // Inner dark slate field & 8 carved lotus petals
+  cmCtx.fillStyle = '#4e4e4b';
+  cmCtx.beginPath();
+  cmCtx.arc(256, 256, 188, 0, Math.PI * 2);
+  cmCtx.fill();
+  cmHCtx.fillStyle = '#828282';
+  cmHCtx.beginPath();
+  cmHCtx.arc(256, 256, 188, 0, Math.PI * 2);
+  cmHCtx.fill();
+  for (let p = 0; p < 8; p++) {
+    const a = (p / 8) * Math.PI * 2;
+    cmCtx.save();
+    cmCtx.translate(256, 256);
+    cmCtx.rotate(a);
+    cmCtx.fillStyle = p % 2 === 0 ? '#a89a82' : '#968870';
+    cmCtx.beginPath();
+    cmCtx.moveTo(0, -64);
+    cmCtx.quadraticCurveTo(38, -118, 0, -178);
+    cmCtx.quadraticCurveTo(-38, -118, 0, -64);
+    cmCtx.closePath();
+    cmCtx.fill();
+    cmCtx.strokeStyle = '#38342e';
+    cmCtx.lineWidth = 3;
+    cmCtx.stroke();
+    cmCtx.restore();
+
+    cmHCtx.save();
+    cmHCtx.translate(256, 256);
+    cmHCtx.rotate(a);
+    cmHCtx.fillStyle = '#cfcfcf';
+    cmHCtx.beginPath();
+    cmHCtx.moveTo(0, -66);
+    cmHCtx.quadraticCurveTo(34, -118, 0, -174);
+    cmHCtx.quadraticCurveTo(-34, -118, 0, -66);
+    cmHCtx.closePath();
+    cmHCtx.fill();
+    cmHCtx.restore();
+  }
+  // Center inlaid bronze compass star & N/E/S/W engraved collar
+  cmCtx.fillStyle = '#7b5f33';
+  cmCtx.beginPath();
+  cmCtx.arc(256, 256, 68, 0, Math.PI * 2);
+  cmCtx.fill();
+  cmCtx.strokeStyle = '#c49b56';
+  cmCtx.lineWidth = 5;
+  cmCtx.stroke();
+  cmHCtx.fillStyle = '#e4e4e4';
+  cmHCtx.beginPath();
+  cmHCtx.arc(256, 256, 68, 0, Math.PI * 2);
+  cmHCtx.fill();
+  for (let d = 0; d < 4; d++) {
+    cmCtx.save();
+    cmCtx.translate(256, 256);
+    cmCtx.rotate((d * Math.PI) / 2);
+    cmCtx.fillStyle = d === 0 ? '#e3b866' : '#b78e48';
+    cmCtx.beginPath();
+    cmCtx.moveTo(0, -58);
+    cmCtx.lineTo(13, -12);
+    cmCtx.lineTo(0, 0);
+    cmCtx.lineTo(-13, -12);
+    cmCtx.closePath();
+    cmCtx.fill();
+    cmCtx.restore();
+  }
+  const courtyardMandalaMap = register(cmC, true, 1, 1, true);
+  const courtyardMandalaNormal = register(heightToNormalCanvas(cmHC, 2.2), false, 1, 1, true);
+
+  // 15a2. Wheel-Thrown Terracotta Gagri Clay PBR Set (horizontal wheel grooves + kiln soot mottling)
+  const [tcC, tcCtx] = makeCanvas(512, 512);
+  const [tcHC, tcHCtx] = makeCanvas(512, 512);
+  const [tcRC, tcRCtx] = makeCanvas(512, 512);
+  const tcGrad = tcCtx.createLinearGradient(0, 0, 0, 512);
+  tcGrad.addColorStop(0.0, '#613322'); // Kiln-charred dark base
+  tcGrad.addColorStop(0.28, '#934c31');
+  tcGrad.addColorStop(0.65, '#ab5a3a');
+  tcGrad.addColorStop(0.88, '#8d482e');
+  tcGrad.addColorStop(1.0, '#723a26');
+  tcCtx.fillStyle = tcGrad;
+  tcCtx.fillRect(0, 0, 512, 512);
+  tcHCtx.fillStyle = '#888888';
+  tcHCtx.fillRect(0, 0, 512, 512);
+  tcRCtx.fillStyle = '#d4d4d4';
+  tcRCtx.fillRect(0, 0, 512, 512);
+  // Subtle wheel-throwing striations
+  for (let y = 0; y < 512; y += 5) {
+    const wave = Math.sin(y * 0.24) * 14;
+    tcCtx.fillStyle = y % 10 === 0 ? 'rgba(54, 24, 14, 0.14)' : 'rgba(224, 152, 114, 0.10)';
+    tcCtx.fillRect(0, y, 512, 3);
+    const hv = Math.round(136 + wave);
+    tcHCtx.fillStyle = `rgb(${hv},${hv},${hv})`;
+    tcHCtx.fillRect(0, y, 512, 3);
+  }
+  const tcRand = makeSeedRand(6621);
+  for (let i = 0; i < 650; i++) {
+    const tx = tcRand() * 512;
+    const ty = tcRand() * 512;
+    const r = 4 + tcRand() * 18;
+    tcCtx.fillStyle =
+      i % 6 === 0
+        ? 'rgba(218, 206, 188, 0.08)' // mineral lime bloom
+        : i % 2 === 0
+          ? 'rgba(42, 22, 14, 0.12)'
+          : 'rgba(196, 108, 68, 0.09)';
+    tcCtx.beginPath();
+    tcCtx.arc(tx, ty, r, 0, Math.PI * 2);
+    tcCtx.fill();
+    const rv = i % 6 === 0 ? 236 : 194 + (i % 34);
+    tcRCtx.fillStyle = `rgba(${rv},${rv},${rv},0.28)`;
+    tcRCtx.beginPath();
+    tcRCtx.arc(tx, ty, r, 0, Math.PI * 2);
+    tcRCtx.fill();
+  }
+  const terracottaMap = register(tcC, true, 1, 1);
+  const terracottaNormal = register(heightToNormalCanvas(tcHC, 1.65), false, 1, 1);
+  const terracottaRough = register(tcRC, false, 1, 1);
+
+  // 15a3. Hand-Stitched Vintage Expedition Leather Sphere PBR Set (512x256 equirectangular)
+  const [lbC, lbCtx] = makeCanvas(512, 256);
+  const [lbHC, lbHCtx] = makeCanvas(512, 256);
+  const [lbRC, lbRCtx] = makeCanvas(512, 256);
+  lbCtx.fillStyle = '#7e4824';
+  lbCtx.fillRect(0, 0, 512, 256);
+  lbHCtx.fillStyle = '#b4b4b4';
+  lbHCtx.fillRect(0, 0, 512, 256);
+  lbRCtx.fillStyle = '#9e9e9e';
+  lbRCtx.fillRect(0, 0, 512, 256);
+  // 6 alternating vertical leather gores + equatorial seam
+  const goreCount = 6;
+  const goreW = 512 / goreCount;
+  const goreColors = ['#7c4422', '#5b2819', '#9b6738', '#7c4422', '#5b2819', '#8a552c'];
+  for (let g = 0; g < goreCount; g++) {
+    const gx = g * goreW;
+    const gGrad = lbCtx.createLinearGradient(gx, 0, gx + goreW, 0);
+    gGrad.addColorStop(0, '#472512');
+    gGrad.addColorStop(0.15, goreColors[g]);
+    gGrad.addColorStop(0.5, goreColors[g]);
+    gGrad.addColorStop(0.85, goreColors[g]);
+    gGrad.addColorStop(1, '#472512');
+    lbCtx.fillStyle = gGrad;
+    lbCtx.fillRect(gx, 0, goreW + 1, 256);
+    // Seam groove
+    lbCtx.fillStyle = '#2d160b';
+    lbCtx.fillRect(gx - 1.5, 0, 3, 256);
+    lbHCtx.fillStyle = '#3c3c3c';
+    lbHCtx.fillRect(gx - 2, 0, 4, 256);
+    // Waxed linen saddle-stitch ticks along each seam
+    lbCtx.fillStyle = '#d8c5a0';
+    lbHCtx.fillStyle = '#e0e0e0';
+    for (let sy = 14; sy < 246; sy += 10) {
+      lbCtx.fillRect(gx + 3, sy, 4, 2);
+      lbCtx.fillRect(gx - 7, sy, 4, 2);
+      lbHCtx.fillRect(gx + 3, sy, 4, 2);
+      lbHCtx.fillRect(gx - 7, sy, 4, 2);
+    }
+  }
+  // Equatorial stitched belt
+  lbCtx.fillStyle = '#2d160b';
+  lbCtx.fillRect(0, 126, 512, 4);
+  lbHCtx.fillStyle = '#3a3a3a';
+  lbHCtx.fillRect(0, 126, 512, 4);
+  lbCtx.fillStyle = '#d8c5a0';
+  for (let sx = 6; sx < 510; sx += 10) {
+    lbCtx.fillRect(sx, 121, 4, 2.5);
+    lbCtx.fillRect(sx, 132, 4, 2.5);
+  }
+  // Leather grain & natural ground scuff variation
+  const lbRand = makeSeedRand(7741);
+  for (let i = 0; i < 900; i++) {
+    const lx = lbRand() * 512;
+    const ly = lbRand() * 256;
+    lbCtx.fillStyle = i % 3 === 0 ? 'rgba(218, 178, 132, 0.08)' : 'rgba(32, 16, 8, 0.10)';
+    lbCtx.fillRect(lx, ly, 3 + (i % 5), 2);
+    const rv = 138 + (i % 68);
+    lbRCtx.fillStyle = `rgba(${rv},${rv},${rv},0.25)`;
+    lbRCtx.fillRect(lx, ly, 4, 3);
+  }
+  const leatherBallMap = register(lbC, true, 1, 1);
+  const leatherBallNormal = register(heightToNormalCanvas(lbHC, 2.1), false, 1, 1);
+  const leatherBallRough = register(lbRC, false, 1, 1);
 
   // 15b. Boudhanath Stupa Limewashed Dome + Saffron Lotus-Petal Garlands
   const [sdC, sdCtx] = makeCanvas(512, 256);
@@ -2534,7 +2952,16 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     marbleWalkRough,
     marbleWalkAo,
     monumentPlaqueTex,
+    monumentPlaqueNormal,
     valleyMapBoardTex,
+    courtyardMandalaMap,
+    courtyardMandalaNormal,
+    terracottaMap,
+    terracottaNormal,
+    terracottaRough,
+    leatherBallMap,
+    leatherBallNormal,
+    leatherBallRough,
     contactShadowMap,
     aniflowScreenMap,
     agentScreenMap,

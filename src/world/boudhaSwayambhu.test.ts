@@ -58,13 +58,13 @@ test('Only Boudhanath Stupa & Kora Plaza exists among stupa landmarks, separated
   const bApproach = getLandmarkApproachPoint(boudha);
   assert.equal(isWalkablePosition(bApproach.x, bApproach.z), true, 'Boudhanath South Gate approach walkable');
 
-  // Verify land around former Swayambhunath location (236, 120) is restored to natural low valley terrain (no 20m hill, no spur road)
+  // Verify open land outside Open Source Commons (262, 96) sits at natural low valley terrain (no 20m Swayambhunath hill, no spur road)
   for (const [tx, tz] of [
-    [236, 120],
-    [270, 120],
+    [208, 128],
     [304, 120],
+    [318, 134],
     [220, 108],
-    [252, 134],
+    [252, 136],
   ]) {
     const h = groundHeightAt(tx, tz);
     const s = getSurfaceHeightAt(tx, tz);
