@@ -38,15 +38,12 @@ import { ContactModal } from './components/ContactModal';
 import { PauseModal } from './components/PauseModal';
 import { WaypointPromptModal } from './components/WaypointPromptModal';
 import { PerfOverlay } from './components/PerfOverlay';
-import { QualificationModal } from './components/QualificationModal';
-import type { EducationPadId } from './world/orbitalAstrolabeData';
 
 const STORAGE_PROGRESS_KEY = 'aashish_3d_progress_v1';
 const DISTANCE_MILESTONES = [1000, 5000, 10000];
 
 interface PersistedState {
   discoveredIds: string[];
-  visitedEducationPads: EducationPadId[];
   customWaypoints: CustomWaypoint[];
   visitHistory: VisitHistoryEntry[];
   totalDistanceWalked: number;
@@ -55,7 +52,6 @@ interface PersistedState {
 
 function loadPersistedState(): PersistedState {
   let discoveredIds: string[] = [];
-  let visitedEducationPads: EducationPadId[] = [];
   let customWaypoints: CustomWaypoint[] = [];
   let visitHistory: VisitHistoryEntry[] = [];
   let totalDistanceWalked = 0;
@@ -65,11 +61,8 @@ function loadPersistedState(): PersistedState {
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<PersistedState>;
       if (Array.isArray(parsed.discoveredIds)) {
-        discoveredIds = parsed.discoveredIds.filter((id) => typeof id === 'string');
-      }
-      if (Array.isArray(parsed.visitedEducationPads)) {
-        visitedEducationPads = parsed.visitedEducationPads.filter(
-          (id): id is EducationPadId => id === 'vit' || id === 'kmss',
+        discoveredIds = parsed.discoveredIds.filter(
+          (id) => typeof id === 'string' && id !== 'orbital-astrolabe',
         );
       }
       if (Array.isArray(parsed.customWaypoints)) {
@@ -80,6 +73,7 @@ function loadPersistedState(): PersistedState {
           (entry): entry is VisitHistoryEntry =>
             Boolean(entry) &&
             typeof entry.id === 'string' &&
+            entry.id !== 'orbital-astrolabe' &&
             typeof entry.visitedAt === 'number' &&
             Number.isFinite(entry.visitedAt),
         );
@@ -116,7 +110,6 @@ function loadPersistedState(): PersistedState {
   }
   return {
     discoveredIds,
-    visitedEducationPads,
     customWaypoints,
     visitHistory,
     totalDistanceWalked,
@@ -140,7 +133,6 @@ export default function App() {
   persistedRef.current = persisted;
 
   const [selectedLandmark, setSelectedLandmark] = useState<LandmarkData | null>(null);
-  const [activeQualificationPad, setActiveQualificationPad] = useState<EducationPadId | null>(null);
   const [atlasOpen, setAtlasOpen] = useState(false);
   const [achievementsOpen, setAchievementsOpen] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
@@ -209,7 +201,6 @@ export default function App() {
   const achievementProgress = useMemo(
     () => ({
       discoveredIds: persisted.discoveredIds,
-      visitedEducationPads: persisted.visitedEducationPads,
       totalDistanceWalked: Math.max(persisted.totalDistanceWalked, Math.round(latestDistanceRef.current)),
       customWaypointCount: persisted.customWaypoints.length,
       bellRingsCount: persisted.bellRingsCount,
@@ -255,10 +246,6 @@ export default function App() {
   useEffect(() => {
     engineRef.current?.syncDiscoveredLandmarks(persisted.discoveredIds);
   }, [persisted.discoveredIds]);
-
-  useEffect(() => {
-    engineRef.current?.syncVisitedEducationPads(persisted.visitedEducationPads);
-  }, [persisted.visitedEducationPads]);
 
   // Flush walked distance synchronously on page hide / unload / unmount
   useEffect(() => {
@@ -334,39 +321,8 @@ export default function App() {
     [],
   );
 
-  const openQualificationPad = useCallback((padId: EducationPadId) => {
-    const roundedDist = Math.round(latestDistanceRef.current);
-    setActiveQualificationPad(padId);
-    setAtlasOpen(false);
-    setAchievementsOpen(false);
-    engineRef.current?.markLandmarkDiscovered('orbital-astrolabe');
-    engineRef.current?.setModalQualificationPad(padId);
-    setPersisted((prev) => {
-      const visitedEducationPads = prev.visitedEducationPads.includes(padId)
-        ? prev.visitedEducationPads
-        : [...prev.visitedEducationPads, padId];
-      const discoveredIds = prev.discoveredIds.includes('orbital-astrolabe')
-        ? prev.discoveredIds
-        : [...prev.discoveredIds, 'orbital-astrolabe'];
-      const visitHistory = recordVisitHistory(prev.visitHistory, 'orbital-astrolabe');
-      return {
-        ...prev,
-        visitedEducationPads,
-        discoveredIds,
-        visitHistory,
-        totalDistanceWalked: Math.max(prev.totalDistanceWalked, roundedDist),
-      };
-    });
-  }, []);
-
-  const handleCloseQualificationModal = useCallback(() => {
-    setActiveQualificationPad(null);
-    engineRef.current?.setModalQualificationPad(null);
-  }, []);
-
   const callbacksRef = useRef({
     onSelectLandmark: openLandmark,
-    onOpenQualificationPad: openQualificationPad,
     onHudTick: (tick: WorldHudContinuousSnapshot) => {
       latestDistanceRef.current = tick.distanceWalked;
       const rounded = Math.round(tick.distanceWalked);
@@ -437,7 +393,6 @@ export default function App() {
       onBellRing: () => callbacksRef.current.onBellRing(),
       onPlaceWaypointRequest: (x, z) => callbacksRef.current.onPlaceWaypointRequest(x, z),
       onInspectHighlight: (hl) => callbacksRef.current.onInspectHighlight(hl),
-      onOpenQualificationPad: (padId) => callbacksRef.current.onOpenQualificationPad(padId),
       onWebglError: (msg) => callbacksRef.current.onWebglError(msg),
     });
     engineRef.current = engine;
@@ -446,7 +401,6 @@ export default function App() {
     engine.setGameState(initialAutostart ? 'playing' : 'title');
     engine.syncCustomWaypoints(persisted.customWaypoints);
     engine.syncDiscoveredLandmarks(persisted.discoveredIds);
-    engine.syncVisitedEducationPads(persisted.visitedEducationPads);
 
     return () => {
       delete (window as unknown as { __worldEngine?: WorldEngine }).__worldEngine;
@@ -589,10 +543,6 @@ export default function App() {
           setActiveHighlight(null);
           return;
         }
-        if (activeQualificationPad) {
-          handleCloseQualificationModal();
-          return;
-        }
         if (achievementsOpen) {
           setAchievementsOpen(false);
           return;
@@ -622,13 +572,11 @@ export default function App() {
   }, [
     achievementsOpen,
     activeHighlight,
-    activeQualificationPad,
     atlasOpen,
     contactOpen,
     flushDistanceWalked,
     gameState,
     handleCloseLandmark,
-    handleCloseQualificationModal,
     handleStart,
     hud.contextualAction,
     hud.isMeditating,
@@ -843,18 +791,6 @@ export default function App() {
         coords={pendingWaypointCoords}
         onCancel={() => setPendingWaypointCoords(null)}
         onSave={handleSaveWaypoint}
-      />
-
-      {/* Orbital Astrolabe View Qualification Modal */}
-      <QualificationModal
-        open={activeQualificationPad !== null}
-        activePad={activeQualificationPad ?? 'vit'}
-        visitedPads={persisted.visitedEducationPads}
-        onSelectPad={(padId) => {
-          soundEngine.playClick();
-          openQualificationPad(padId);
-        }}
-        onClose={handleCloseQualificationModal}
       />
 
       {/* Recruiter Contact Modal */}

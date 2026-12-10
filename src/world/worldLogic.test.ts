@@ -496,9 +496,10 @@ test('660 botanical multi-species trees, outer temple artifacts, and raised surf
   const trees = getWorldTreeSpots();
   assert.equal(trees.length, 660, 'Expected 660 diverse trees across the expanded valley');
   const speciesSet = new Set(trees.map((t) => t.type));
-  for (const required of ['sakura', 'maple', 'willow', 'jacaranda', 'birch', 'deodar', 'peepal']) {
+  for (const required of ['sakura', 'maple', 'jacaranda', 'birch', 'deodar', 'peepal']) {
     assert.ok(speciesSet.has(required as never), `Missing species ${required} in world trees`);
   }
+  assert.equal(speciesSet.has('willow' as never), false, 'Weeping willow trees should be removed');
 
   // Spawn plaza apron and road decks sit cleanly above groundHeightAt so props never sink
   assert.ok(
@@ -4221,16 +4222,31 @@ test('East-bank scaled portfolio campuses separate cleanly, walk through gates, 
     );
   }
 
-  // 3b. Open Education Quad allows walking right underneath Convocation Arch while monuments & pools block
+  // 3b. Open Education Quad allows walking on the plaza before the VIT Main Gate Monolith while monoliths & pools block
   assert.equal(
-    isWalkablePosition(108 - 14.5, -28 - 15.5),
+    isWalkablePosition(108 - 14.0, -28 - 11.5),
     true,
-    'Education Quad Convocation Arch portal must be walkable underneath',
+    'Education Quad plaza in front of VIT Main Gate Monolith must be walkable',
   );
   assert.equal(
-    isWalkablePosition(108 - 18.2, -28 - 15.5),
+    isWalkablePosition(108 - 13.9, -28 - 15.8),
     false,
-    'Education Quad Convocation Arch pier must block pass-through',
+    'Education Quad VIT Main Gate Granite Monolith must block pass-through',
+  );
+  assert.equal(
+    isWalkablePosition(108 - 19.0, -28 - 16.4),
+    true,
+    'Education Quad cleared lawn left of VIT Main Gate Monolith must be walkable',
+  );
+  assert.equal(
+    isWalkablePosition(108 + 14.5, -28 - 11.2),
+    true,
+    'Education Quad plaza in front of KMC Stone Statue must be walkable',
+  );
+  assert.equal(
+    isWalkablePosition(108 + 14.8, -28 - 16.0),
+    false,
+    'Education Quad KMC Stone Statue must block pass-through',
   );
   assert.equal(
     isWalkablePosition(108 + 14.5, -28 + 15.5),

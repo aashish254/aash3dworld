@@ -1273,9 +1273,7 @@ export function createAmbientWorldBirds(): {
         ? 3.85
         : tr.type === 'birch'
           ? 3.75
-          : tr.type === 'willow'
-            ? 3.55
-            : 3.25;
+          : 3.25;
     const perchY = gy - 0.12 + localCanopyY * tr.scale;
     const radial = 0.42 * tr.scale;
     const angle = pIdx * 1.85;

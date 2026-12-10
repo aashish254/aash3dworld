@@ -33,20 +33,6 @@ import {
   isInEastPortfolioHardSurface,
   isInEastPortfolioPrecinct,
 } from './portfolioCampusData';
-import {
-  HARD_LIGHT_BRIDGE_SPEC,
-  ORBITAL_ASTROLABE_PADS,
-  ORBITAL_ASTROLABE_SPEC,
-  carveOrbitalAstrolabeGround,
-  detectOrbitalAstrolabePadAt,
-  getHardLightBridgeDeckY,
-  getOrbitalAstrolabePadWorldPos,
-  getOrbitalAstrolabeSurfaceY,
-  isInOrbitalAstrolabeExclusion,
-  isInOrbitalAstrolabePlaza,
-  isOnHardLightBridge,
-  isOrbitalAstrolabeWalkable,
-} from './orbitalAstrolabeData';
 
 export type WeatherKind = 'clear' | 'mist' | 'foggy' | 'rain' | 'snow';
 export type TimePreset = 'live' | 'dawn' | 'noon' | 'dusk' | 'night';
@@ -888,8 +874,6 @@ export const ROAD_PATHS: Array<Array<[number, number]>> = [
   [[64.2, 300.0], [82.0, 298.5], [102.0, 296.0], [111.2, 296.0]],
   // [21] Kathmandu Signal Hub South Gate Apron (142, 326.8) -> South Valley River Footbridge East Landing (43.5, 435)
   [[142.0, 326.8], [142.0, 342.0], [124.0, 386.0], [84.0, 424.0], [56.0, 434.5], [43.5, 435.0]],
-  // [22] West Valley Trail Spur -> Orbital Astrolabe Hard-Light Bridge West Landing (28.5, 48.0)
-  [[-23.5, 42.0], [2.0, 46.2], [20.0, 48.0], [28.5, 48.0]],
 ];
 
 export const ROAD_LANTERN_COORDS: Array<[number, number]> = [];
@@ -910,7 +894,6 @@ export type TreeSpecies =
   | 'maple'
   | 'peepal'
   | 'jacaranda'
-  | 'willow'
   | 'birch'
   | 'gulmohar'
   | 'cypress'
@@ -1056,9 +1039,6 @@ export function getWorldTreeSpots(): TreeSpot[] {
       if (lm.id === 'pumdikot-shiva') {
         return isInPumdikotPrecinct(x, z, 5);
       }
-      if (lm.id === 'orbital-astrolabe') {
-        return isInOrbitalAstrolabeExclusion(x, z, 4.5);
-      }
       if (isInEastPortfolioPrecinct(x, z, 5)) {
         return true;
       }
@@ -1074,7 +1054,6 @@ export function getWorldTreeSpots(): TreeSpot[] {
         Math.abs(z - fb.centerZ) < 5.5 &&
         Math.abs(x - getRiverCenterX(fb.centerZ)) < fb.spanHalfX + 4.2,
     );
-    const nearHardLightBridge = isInOrbitalAstrolabeExclusion(x, z, 3.8);
     const nearPeaceCanal =
       x >= LUMBINI_PEACE_CANAL.minX - 6.5 &&
       x <= LUMBINI_PEACE_CANAL.maxX + 6.5 &&
@@ -1094,7 +1073,6 @@ export function getWorldTreeSpots(): TreeSpot[] {
       nearSpawn ||
       nearRiver ||
       nearFootbridgeApproach ||
-      nearHardLightBridge ||
       nearPeaceCanal ||
       nearWestCanalWalk ||
       nearRoad ||
@@ -1116,10 +1094,10 @@ export function getWorldTreeSpots(): TreeSpot[] {
 
     let type: TreeSpecies;
     if (nearPeaceGarden) {
-      const pool: TreeSpecies[] = ['sakura', 'peepal', 'sakura', 'jacaranda', 'willow', 'maple'];
+      const pool: TreeSpecies[] = ['sakura', 'peepal', 'sakura', 'jacaranda', 'birch', 'maple'];
       type = pool[i % pool.length];
     } else if (nearWater) {
-      const pool: TreeSpecies[] = ['willow', 'sakura', 'birch', 'willow', 'maple'];
+      const pool: TreeSpecies[] = ['birch', 'sakura', 'peepal', 'sakura', 'maple'];
       type = pool[i % pool.length];
     } else if (isEastBank) {
       const pool: TreeSpecies[] = ['palm', 'gulmohar', 'jacaranda', 'peepal', 'cypress', 'sakura'];
@@ -1138,7 +1116,7 @@ export function getWorldTreeSpots(): TreeSpot[] {
         'peepal',
         'cypress',
         'gulmohar',
-        'willow',
+        'birch',
       ];
       type = pool[i % pool.length];
     }
@@ -1175,9 +1153,7 @@ export function getWorldBoulderSpots(): BoulderSpot[] {
               ? isInBoudhaPrecinct(rx, rz, 5)
               : lm.id === 'pumdikot-shiva'
                 ? isInPumdikotPrecinct(rx, rz, 5)
-                : lm.id === 'orbital-astrolabe'
-                  ? isInOrbitalAstrolabeExclusion(rx, rz, 4.5)
-                  : isInEastPortfolioPrecinct(rx, rz, 5),
+                : isInEastPortfolioPrecinct(rx, rz, 5),
     );
     const nearSpawn = Math.hypot(rx - SPAWN_POSITION.x, rz - SPAWN_POSITION.z) < 12;
     const riverCenterX = getRiverCenterX(rz);
@@ -1187,7 +1163,6 @@ export function getWorldBoulderSpots(): BoulderSpot[] {
         Math.abs(rz - fb.centerZ) < 5.5 &&
         Math.abs(rx - getRiverCenterX(fb.centerZ)) < fb.spanHalfX + 4.0,
     );
-    const nearHardLightBridge = isInOrbitalAstrolabeExclusion(rx, rz, 3.8);
     const nearPeaceParkland = rx >= -376 && rx <= -210 && rz >= 24 && rz <= 176;
     const nearRoad = minDistToRoadSamples(rx, rz, roadSamples) < 4.5;
     const inGlacialShardField =
@@ -1199,7 +1174,6 @@ export function getWorldBoulderSpots(): BoulderSpot[] {
       nearSpawn ||
       nearRiver ||
       nearFootbridgeApproach ||
-      nearHardLightBridge ||
       nearPeaceParkland ||
       nearRoad ||
       inGlacialShardField
@@ -1250,18 +1224,13 @@ export function getRiverHalfWidthAt(z: number, side: -1 | 1): number {
     hw = lerp(hw, Math.min(hw, 6.25), brT);
   }
 
-  // Keep shoreline tucked cleanly inside the 2 rustic arched footbridges (z=115, 435) and Hard-Light Bridge (z=48)
+  // Keep shoreline tucked cleanly inside the 2 rustic arched footbridges (z=115, 435)
   for (let i = 0; i < RIVER_FOOTBRIDGES.length; i++) {
     const dzFb = Math.abs(z - RIVER_FOOTBRIDGES[i].centerZ);
     if (dzFb < 13.0) {
       const fbT = 1 - smoothstep(3.0, 13.0, dzFb);
       hw = lerp(hw, Math.min(hw, 6.55), fbT);
     }
-  }
-  const dzHardLight = Math.abs(z - HARD_LIGHT_BRIDGE_SPEC.centerZ);
-  if (dzHardLight < 13.0) {
-    const hlT = 1 - smoothstep(3.0, 13.0, dzHardLight);
-    hw = lerp(hw, Math.min(hw, 6.45), hlT);
   }
 
   // Taper smoothly into glacial meltwater delta mouth at north head (z = -412..-398)
@@ -1508,11 +1477,6 @@ export function groundHeightAt(
 
   if (includeBridges && isOnLumbiniSacredBridge(x, z)) {
     return getLumbiniSacredBridgeDeckY(x, z);
-  }
-
-  if (includeBridges && isOnHardLightBridge(x, z)) {
-    const hlY = getHardLightBridgeDeckY(x, z);
-    if (hlY !== null) return hlY;
   }
 
   // Sweeping open-world Himalayan valley undulation
@@ -1768,7 +1732,6 @@ export function groundHeightAt(
   h = carveBoudhanathGround(x, z, h);
   h = carvePumdikotGround(x, z, h);
   h = carveEastPortfolioGround(x, z, h);
-  h = carveOrbitalAstrolabeGround(x, z, h);
 
   return h;
 }
@@ -1919,10 +1882,6 @@ export function getSurfaceHeightAt(x: number, z: number, refY = 0): number {
   if (eastPortfolioY !== null) {
     return eastPortfolioY;
   }
-  const astrolabeY = getOrbitalAstrolabeSurfaceY(x, z, refY);
-  if (astrolabeY !== null) {
-    return astrolabeY;
-  }
 
   // Raised circular stone plaza apron at Spawn
   if (Math.hypot(x - SPAWN_POSITION.x, z - SPAWN_POSITION.z) <= 7.45) {
@@ -2010,8 +1969,7 @@ export function getSurfaceHeightAt(x: number, z: number, refY = 0): number {
     !inLumbiniPrecinct &&
     !isInBoudhaPrecinct(x, z) &&
     !isInPumdikotPrecinct(x, z) &&
-    !isInEastPortfolioPrecinct(x, z) &&
-    !isInOrbitalAstrolabePlaza(x, z, 0.4)
+    !isInEastPortfolioPrecinct(x, z)
   ) {
     const roadSamples = getRoadDeckSamples();
     const roadGrid = getRoadDeckGrid();
@@ -2164,7 +2122,6 @@ export function isWalkablePosition(x: number, z: number, refY = 0): boolean {
   if (!isBoudhanathWalkable(x, z)) return false;
   if (!isPumdikotWalkable(x, z, refY)) return false;
   if (!isEastPortfolioWalkable(x, z)) return false;
-  if (!isOrbitalAstrolabeWalkable(x, z, refY)) return false;
 
   // Monumental Lumbini Maya Devi Temple, Sacred Pond, Peace Canal & Expanded Heritage Perimeter Fence collision bounds
   const lumbiniLm = LANDMARKS.find((l) => l.id === 'lumbini-buddha');
@@ -3542,7 +3499,7 @@ export const FOREST_LANDMARK_AREAS: ForestLandmarkArea[] = [
   },
   {
     id: 'bagmati-willow-woods',
-    name: 'Bagmati Willow & Birch Woods',
+    name: 'Bagmati Birch & Blossom Woods',
     x: 20,
     z: 42,
     innerRadius: 10,
@@ -3788,8 +3745,6 @@ export function getFootstepSurfaceKind(x: number, z: number, refY = 0): Footstep
   if (pashuY !== null && x <= PASHUPATI_COMPLEX.eastBankMaxX) return 'stone';
   if (isInBoudhaHardSurface(x, z)) return 'stone';
   if (isInPumdikotHardSurface(x, z)) return 'stone';
-  if (isOnHardLightBridge(x, z) && refY >= -0.18) return 'stone';
-  if (isInOrbitalAstrolabePlaza(x, z, 0.15)) return 'stone';
   if (isInEastPortfolioHardSurface(x, z)) return 'stone';
   if (Math.hypot(x - SPAWN_POSITION.x, z - SPAWN_POSITION.z) <= 7.5) return 'stone';
 
@@ -5056,16 +5011,6 @@ export const LANDMARK_APPROACH_CUE_SPECS: Record<string, LandmarkApproachCueSpec
     shimmerRatio: 2.756,
     baseGain: 0.028,
   },
-  'orbital-astrolabe': {
-    landmarkId: 'orbital-astrolabe',
-    motifName: 'Orbital Astrolabe Harmonic',
-    notesHz: [523.25, 659.25, 987.77],
-    waveType: 'sine',
-    stepSec: 0.13,
-    noteDurSec: 0.92,
-    shimmerRatio: 2.5,
-    baseGain: 0.028,
-  },
   'aniflow-studio': {
     landmarkId: 'aniflow-studio',
     motifName: 'AniFlow Studio Marimba',
@@ -5299,7 +5244,7 @@ export const WORLD_FOREST_BIRD_EMITTERS: LumbiniSpatialEmitterSpec[] = [
   {
     id: 'forest-bagmati-willows',
     kind: 'bird-pond',
-    label: 'Bagmati Willow & Birch Woods',
+    label: 'Bagmati Birch & Blossom Woods',
     x: 20.0,
     y: 5.0,
     z: 42.0,
@@ -5847,7 +5792,6 @@ export type ContextualWorldActionKind =
   | 'enter-pumdikot-sanctum'
   | 'offer-pumdikot-bel-diya'
   | 'inspect-pumdikot-shiva'
-  | 'inspect-astrolabe-pad'
   | 'light-butter-lamp'
   | 'spin-prayer-wheel'
   | 'ring-temple-bell'
@@ -5913,20 +5857,6 @@ export function computeContextualWorldAction(
   playerY = 0,
 ): ContextualWorldAction | null {
   void playerY;
-  // 00. Orbital Astrolabe interactive education pads (VIT Vellore / KMSS Kathmandu)
-  const astrolabePad = detectOrbitalAstrolabePadAt(playerX, playerZ, 1.15);
-  if (astrolabePad) {
-    const padMeta = ORBITAL_ASTROLABE_PADS.find((p) => p.id === astrolabePad)!;
-    const padWorld = getOrbitalAstrolabePadWorldPos(astrolabePad);
-    return {
-      kind: 'inspect-astrolabe-pad',
-      label: `View Qualification · ${padMeta.label}`,
-      targetX: padWorld.x,
-      targetZ: padWorld.z,
-      index: astrolabePad === 'vit' ? 0 : 1,
-    };
-  }
-
   // 0a. Boudhanath Interactive Ritual Spots
   const gompaBowl = BOUDHA_INTERACTIVE_SPOTS.gompaBowl;
   if (Math.hypot(playerX - gompaBowl.x, playerZ - gompaBowl.z) <= 3.6) {

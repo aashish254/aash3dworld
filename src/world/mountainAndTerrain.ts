@@ -52,13 +52,6 @@ import {
   isInEastPortfolioPrecinct,
 } from './portfolioCampusData';
 import {
-  HARD_LIGHT_BRIDGE_SPEC,
-  ORBITAL_ASTROLABE_SPEC,
-  isInOrbitalAstrolabeExclusion,
-  isInOrbitalAstrolabePlaza,
-  isOnHardLightBridge,
-} from './orbitalAstrolabeData';
-import {
   REFLECTIVE_WATER_ENV_UNIFORMS,
   applyRealisticWaterShader,
   applyUnderwaterBedCaustics,
@@ -419,7 +412,7 @@ export interface AnimatedGrassController {
 
 export interface AnimatedFoliageController {
   group: THREE.Group;
-  update: (elapsed: number, bumpPos?: THREE.Vector3, bumpStrength?: number) => void;
+  update: (elapsed: number, bumpPos?: THREE.Vector3, bumpStrength?: number, windSpeed?: number) => void;
 }
 
 export interface MountainCloudController {
@@ -886,11 +879,9 @@ export function createDioramaTerrain(textures: ProceduralTextureSet): THREE.Mesh
                         ? 42
                         : lm.id === 'nova-experience-campus'
                           ? 40
-                          : lm.id === 'orbital-astrolabe'
-                            ? 20
-                            : lm.id === 'recruiter-beacon'
-                              ? 38
-                              : 20,
+                          : lm.id === 'recruiter-beacon'
+                            ? 38
+                            : 20,
     })),
   ];
 
@@ -976,10 +967,7 @@ export function createDioramaTerrain(textures: ProceduralTextureSet): THREE.Mesh
     const inPumdikotClear = isInPumdikotPrecinct(x, z, 2.5);
     const inEastPortfolioClear =
       isInEastPortfolioPrecinct(x, z, 2.5) ||
-      isInEastPortfolioHardSurface(x, z) ||
-      isInOrbitalAstrolabePlaza(x, z, 2.5);
-    const underHardLightBridge =
-      isOnHardLightBridge(x, z) && Math.abs(x - getRiverCenterX(z)) < 5.6;
+      isInEastPortfolioHardSurface(x, z);
     const underPumdikotShivakunda =
       Math.abs(x - (PUMDIKOT_COMPLEX.centerX + PUMDIKOT_COMPLEX.pondLocalX)) <= PUMDIKOT_COMPLEX.pondWaterHalf - 0.15 &&
       Math.abs(z - (PUMDIKOT_COMPLEX.centerZ + PUMDIKOT_COMPLEX.pondLocalZ)) <= PUMDIKOT_COMPLEX.pondWaterHalf - 0.15;
@@ -1014,8 +1002,6 @@ export function createDioramaTerrain(textures: ProceduralTextureSet): THREE.Mesh
 
     if (underPumdikotShivakunda) {
       y = -1.15;
-    } else if (underHardLightBridge) {
-      y = Math.min(y, -0.58);
     } else if (inBoudhaClear || inPumdikotClear || inEastPortfolioClear) {
       // Preserve carved flat Boudhanath Kora, Pumdikot View & East Portfolio Precinct Plazas
     } else if (underPashupatiAryaghat) {
@@ -1083,13 +1069,6 @@ export function createDioramaTerrain(textures: ProceduralTextureSet): THREE.Mesh
         if (Math.abs(z - fb.centerZ) < 6.0 && distRiver < fb.spanHalfX + 4.5) {
           riverBridgeClear = 0;
         }
-      }
-      if (
-        x >= HARD_LIGHT_BRIDGE_SPEC.minX - 5 &&
-        x <= HARD_LIGHT_BRIDGE_SPEC.maxX + 5 &&
-        Math.abs(z - HARD_LIGHT_BRIDGE_SPEC.centerZ) < 6.0
-      ) {
-        riverBridgeClear = 0;
       }
       const roadFade = THREE.MathUtils.smoothstep(roadDist, 3.6, 7.2);
       const riverFade = THREE.MathUtils.smoothstep(distRiver, 7.5, 13.5);
@@ -1678,8 +1657,7 @@ export function createInstancedGrassField(terrainMesh?: THREE.Mesh): AnimatedGra
       inPumdikotGateApron ||
       isInPumdikotHardSurface(px, pz) ||
       isInEastPortfolioPrecinct(px, pz, 2.0) ||
-      isInEastPortfolioHardSurface(px, pz) ||
-      isInOrbitalAstrolabeExclusion(px, pz, 1.4)
+      isInEastPortfolioHardSurface(px, pz)
     ) {
       return { excluded: true, roadD: 99, distRiver };
     }
@@ -3414,14 +3392,19 @@ interface TreeSkeletonBundle {
 function buildVolumetricSprigCanopyGeo(
   anchors: BotanicalSprigAnchor[],
   crownCenterY: number,
-  options?: { cupArch?: number; cardAspect?: number },
+  options?: { cupArch?: number; cardAspect?: number; embedOffset?: number },
 ): THREE.BufferGeometry {
-  const cupArch = options?.cupArch ?? 0.24;
-  const aspect = options?.cardAspect ?? 0.96;
+  const cupArch = options?.cupArch ?? 0.14;
+  const aspect = options?.cardAspect ?? 1.04;
+  const embedOffset = options?.embedOffset ?? -0.025;
   const cards: THREE.BufferGeometry[] = [];
   const upVec = new THREE.Vector3(0, 1, 0);
   const dirVec = new THREE.Vector3();
   const qAlign = new THREE.Quaternion();
+  const qRoll = new THREE.Quaternion();
+  const mat4 = new THREE.Matrix4();
+  const posVec = new THREE.Vector3();
+  const scaleVec = new THREE.Vector3(1, 1, 1);
 
   for (let ai = 0; ai < anchors.length; ai++) {
     const a = anchors[ai];
@@ -3433,9 +3416,10 @@ function buildVolumetricSprigCanopyGeo(
     const w = a.size;
     const h = a.size * aspect;
 
-    // 2 compact crossed cupped curved sprigs oriented around the outward branch vector (zero giant 2m flat sheets!)
+    // 2 interlocking base-pivoted (uv.y == 0 at origin) arched & V-cupped sprays seated INSIDE the woody twig socket
     for (let cross = 0; cross < 2; cross++) {
-      const g = new THREE.PlaneGeometry(w, h, 2, 2);
+      const g = new THREE.PlaneGeometry(w, h, 3, 4);
+      g.translate(0, h * 0.5, 0);
       const pos = g.attributes.position;
       const count = pos.count;
       const occArr = new Float32Array(count);
@@ -3444,28 +3428,32 @@ function buildVolumetricSprigCanopyGeo(
       for (let vi = 0; vi < count; vi++) {
         const px = pos.getX(vi);
         const py = pos.getY(vi);
-        const nx = px / (w * 0.5);
-        const ny = py / (h * 0.5);
-        const r2 = nx * nx * 0.55 + ny * ny * 0.55;
-        const cup = (1.0 - r2) * w * cupArch;
-        pos.setZ(vi, cup);
-        occArr[vi] = THREE.MathUtils.clamp(a.occ + (ny * 0.08) + (1 - r2) * 0.05, 0.38, 1.15);
-        twArr[vi] = THREE.MathUtils.clamp(a.twigWeight * (0.65 + (ny * 0.5 + 0.5) * 0.35), 0.15, 1.0);
+        const normY = THREE.MathUtils.clamp(py / h, 0, 1);
+        const normX = px / (w * 0.5);
+        const archZ =
+          -0.11 * h * Math.pow(normY, 1.55) + (1.0 - normX * normX) * w * (cupArch * 0.52);
+        pos.setZ(vi, archZ);
+        occArr[vi] = THREE.MathUtils.clamp(a.occ + normY * 0.12 - normX * normX * 0.04, 0.36, 1.15);
+        // Zero flutter strictly at uv.y == 0 so painted woody shoot stays 100% locked onto the 3D twig!
+        twArr[vi] = a.twigWeight * THREE.MathUtils.smoothstep(normY, 0.04, 0.94);
       }
       g.setAttribute('aCrownOcc', new THREE.BufferAttribute(occArr, 1));
       g.setAttribute('aTwigWeight', new THREE.BufferAttribute(twArr, 1));
       g.computeVertexNormals();
 
-      g.rotateY(a.roll + cross * 1.18);
-      g.rotateX(cross === 0 ? 0.24 : -0.26);
-      g.applyQuaternion(qAlign);
-      g.translate(a.x, a.y, a.z);
+      g.rotateY(cross === 0 ? 0.08 : 1.18);
+      g.rotateX(cross === 0 ? 0.14 : -0.16);
+      qRoll.setFromAxisAngle(dirVec, a.roll);
+      const qFinal = qAlign.clone().premultiply(qRoll);
+      posVec.set(a.x, a.y, a.z).addScaledVector(dirVec, embedOffset);
+      mat4.compose(posVec, qFinal, scaleVec);
+      g.applyMatrix4(mat4);
       cards.push(g);
     }
   }
 
   const merged = mergeStaticGeometries(cards);
-  // Blend volumetric radial crown normals (72%) with curved sprig surface normals (28%) for sunlit organic puff depth
+  // Blend volumetric radial crown normals (68%) with curved sprig surface normals (32%) for sunlit organic canopy depth
   const mPos = merged.attributes.position;
   const mNorm = merged.attributes.normal;
   for (let i = 0; i < mPos.count; i++) {
@@ -3473,9 +3461,9 @@ function buildVolumetricSprigCanopyGeo(
     const ry = (mPos.getY(i) - crownCenterY) * 0.78 + 0.68;
     const rz = mPos.getZ(i) * 0.72;
     const rLen = Math.hypot(rx, ry, rz) || 1;
-    const nx = mNorm.getX(i) * 0.28 + (rx / rLen) * 0.72;
-    const ny = mNorm.getY(i) * 0.28 + (ry / rLen) * 0.72;
-    const nz = mNorm.getZ(i) * 0.28 + (rz / rLen) * 0.72;
+    const nx = mNorm.getX(i) * 0.32 + (rx / rLen) * 0.68;
+    const ny = mNorm.getY(i) * 0.32 + (ry / rLen) * 0.68;
+    const nz = mNorm.getZ(i) * 0.32 + (rz / rLen) * 0.68;
     const nLen = Math.hypot(nx, ny, nz) || 1;
     mNorm.setXYZ(i, nx / nLen, ny / nLen, nz / nLen);
   }
@@ -3500,16 +3488,18 @@ export function createInstancedFoliage(
   const uTreeTime = { value: 0 };
   const uBumpPos = { value: new THREE.Vector3(0, -999, 0) };
   const uBumpStrength = { value: 0 };
+  const uWindPower = { value: 1.0 };
 
   const applyBarkGroundAndSwayShader = (
     mat: THREE.MeshStandardMaterial,
     darkenBottom: boolean,
   ) => {
-    mat.customProgramCacheKey = () => (darkenBottom ? 'tree-bark-sway-birch-v2' : 'tree-bark-sway-v2');
+    mat.customProgramCacheKey = () => (darkenBottom ? 'tree-bark-sway-birch-v4' : 'tree-bark-sway-v4');
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.uTreeTime = uTreeTime;
       shader.uniforms.uBumpPos = uBumpPos;
       shader.uniforms.uBumpStrength = uBumpStrength;
+      shader.uniforms.uWindPower = uWindPower;
       shader.vertexShader = shader.vertexShader
         .replace(
           '#include <common>',
@@ -3517,6 +3507,7 @@ export function createInstancedFoliage(
            uniform float uTreeTime;
            uniform vec3 uBumpPos;
            uniform float uBumpStrength;
+           uniform float uWindPower;
            varying float vBarkLocalY;`,
         )
         .replace(
@@ -3527,15 +3518,19 @@ export function createInstancedFoliage(
            #ifdef USE_INSTANCING
              instBase = instanceMatrix * instBase;
            #endif
-           float limbWeight = clamp((position.y - 1.25) / 3.6, 0.0, 1.0);
-           float limbSway = sin(uTreeTime * 1.45 + instBase.x * 0.17 + instBase.z * 0.13 + position.y * 0.55) * 0.09;
-           transformed.x += limbSway * limbWeight;
-           transformed.z += cos(uTreeTime * 1.2 + instBase.z * 0.15) * 0.06 * limbWeight;
+           float limbWeight = smoothstep(0.95, 5.05, position.y);
+           float gustWave = (1.0 + 0.36 * sin(uTreeTime * 0.45 + instBase.x * 0.045 + instBase.z * 0.035)) * uWindPower;
+           float macroPhaseX = instBase.x * 0.17 + instBase.z * 0.13 + position.y * 0.42;
+           float macroPhaseZ = instBase.z * 0.15 + instBase.x * 0.11 + position.y * 0.36;
+           float limbSwayX = (sin(uTreeTime * 1.35 + macroPhaseX) * 0.088 + sin(uTreeTime * 0.72 + macroPhaseX * 0.5) * 0.028) * gustWave;
+           float limbSwayZ = (cos(uTreeTime * 1.12 + macroPhaseZ) * 0.064 + cos(uTreeTime * 0.64 + macroPhaseZ * 0.5) * 0.022) * gustWave;
+           transformed.x += limbSwayX * limbWeight;
+           transformed.z += limbSwayZ * limbWeight;
            if (uBumpStrength > 0.001) {
              float bDist = length(instBase.xz - uBumpPos.xz);
              float bMask = 1.0 - smoothstep(0.5, 4.2, bDist);
-             transformed.x += sin(uTreeTime * 26.0) * uBumpStrength * bMask * limbWeight * 0.24;
-             transformed.z += cos(uTreeTime * 23.0) * uBumpStrength * bMask * limbWeight * 0.19;
+             transformed.x += sin(uTreeTime * 26.0) * uBumpStrength * bMask * limbWeight * 0.25;
+             transformed.z += cos(uTreeTime * 23.0) * uBumpStrength * bMask * limbWeight * 0.20;
            }`,
         );
       shader.fragmentShader = shader.fragmentShader
@@ -3547,7 +3542,7 @@ export function createInstancedFoliage(
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
-           float rootCollarAO = mix(0.62, 1.0, smoothstep(-0.15, 0.48, vBarkLocalY));
+           float rootCollarAO = mix(0.66, 1.0, smoothstep(-0.15, 0.48, vBarkLocalY));
            diffuseColor.rgb *= rootCollarAO;
            ${
              darkenBottom
@@ -3563,11 +3558,12 @@ export function createInstancedFoliage(
     mat: THREE.MeshStandardMaterial | THREE.MeshDepthMaterial,
     isDepth: boolean,
   ) => {
-    mat.customProgramCacheKey = () => (isDepth ? 'tree-sway-depth-v2' : 'tree-sway-v2');
+    mat.customProgramCacheKey = () => (isDepth ? 'tree-sway-depth-v4' : 'tree-sway-v4');
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.uTreeTime = uTreeTime;
       shader.uniforms.uBumpPos = uBumpPos;
       shader.uniforms.uBumpStrength = uBumpStrength;
+      shader.uniforms.uWindPower = uWindPower;
       shader.uniforms.uSunDir = WORLD_HAZE_UNIFORMS.uSunDir;
 
       shader.vertexShader = shader.vertexShader
@@ -3579,6 +3575,7 @@ export function createInstancedFoliage(
            uniform float uTreeTime;
            uniform vec3 uBumpPos;
            uniform float uBumpStrength;
+           uniform float uWindPower;
            varying float vCanopyHeight;
            varying float vCrownOcc;
            varying vec3 vFoliageWorldPos;`,
@@ -3590,22 +3587,27 @@ export function createInstancedFoliage(
            #ifdef USE_INSTANCING
              instBase = instanceMatrix * instBase;
            #endif
-           float crownWeight = clamp((position.y - 1.0) / 3.4, 0.0, 1.0);
-           float tw = max(0.2, aTwigWeight);
-           vCanopyHeight = crownWeight;
-           vCrownOcc = aCrownOcc > 0.01 ? aCrownOcc : 0.85;
-           float breeze = sin(uTreeTime * 1.45 + instBase.x * 0.17 + instBase.z * 0.13 + position.y * 0.55);
-           float flutter = cos(uTreeTime * 3.6 + position.x * 2.4 + position.z * 2.1 + instBase.x) * 0.048 * tw;
-           transformed.x += (breeze * 0.09 + flutter) * crownWeight;
-           transformed.z += (breeze * 0.06 - flutter * 0.65) * crownWeight;
-           transformed.y += sin(uTreeTime * 2.8 + position.x * 3.1) * 0.018 * tw;
+           float limbWeight = smoothstep(0.95, 5.05, position.y);
+           float tw = clamp(aTwigWeight, 0.0, 1.2);
+           vCanopyHeight = limbWeight;
+           vCrownOcc = aCrownOcc > 0.01 ? aCrownOcc : 0.88;
+           float gustWave = (1.0 + 0.36 * sin(uTreeTime * 0.45 + instBase.x * 0.045 + instBase.z * 0.035)) * uWindPower;
+           float macroPhaseX = instBase.x * 0.17 + instBase.z * 0.13 + position.y * 0.42;
+           float macroPhaseZ = instBase.z * 0.15 + instBase.x * 0.11 + position.y * 0.36;
+           float limbSwayX = (sin(uTreeTime * 1.35 + macroPhaseX) * 0.088 + sin(uTreeTime * 0.72 + macroPhaseX * 0.5) * 0.028) * gustWave;
+           float limbSwayZ = (cos(uTreeTime * 1.12 + macroPhaseZ) * 0.064 + cos(uTreeTime * 0.64 + macroPhaseZ * 0.5) * 0.022) * gustWave;
+           // High-frequency tip flutter scales strictly with aTwigWeight (0.0 at every branch attachment socket!)
+           float tipFlutterX = sin(uTreeTime * 3.6 + position.x * 2.5 + position.z * 2.1 + instBase.x) * 0.038 * tw * gustWave;
+           float tipFlutterZ = cos(uTreeTime * 3.1 + position.z * 2.4 + position.x * 1.9 + instBase.z) * 0.030 * tw * gustWave;
+           transformed.x += limbSwayX * limbWeight + tipFlutterX;
+           transformed.z += limbSwayZ * limbWeight + tipFlutterZ;
+           transformed.y += sin(uTreeTime * 2.8 + position.x * 3.0 + position.z * 2.3) * 0.019 * tw * gustWave;
 
            if (uBumpStrength > 0.001) {
              float bDist = length(instBase.xz - uBumpPos.xz);
              float bMask = 1.0 - smoothstep(0.5, 4.2, bDist);
-             float shake = sin(uTreeTime * 26.0) * uBumpStrength * bMask * crownWeight * 0.28;
-             transformed.x += shake;
-             transformed.z += cos(uTreeTime * 23.0) * uBumpStrength * bMask * crownWeight * 0.22;
+             transformed.x += sin(uTreeTime * 26.0) * uBumpStrength * bMask * limbWeight * 0.25 + sin(uTreeTime * 34.0) * uBumpStrength * bMask * tw * 0.06;
+             transformed.z += cos(uTreeTime * 23.0) * uBumpStrength * bMask * limbWeight * 0.20 + cos(uTreeTime * 31.0) * uBumpStrength * bMask * tw * 0.05;
            }
            vec4 fwPos = vec4(transformed, 1.0);
            #ifdef USE_INSTANCING
@@ -3627,12 +3629,12 @@ export function createInstancedFoliage(
           .replace(
             '#include <color_fragment>',
             `#include <color_fragment>
-             float crownGrad = mix(0.84, 1.18, smoothstep(0.0, 1.0, vCanopyHeight));
-             float occShade = mix(0.48, 1.10, clamp(vCrownOcc, 0.0, 1.15));
+             float crownGrad = mix(0.88, 1.18, smoothstep(0.0, 1.0, vCanopyHeight));
+             float occShade = mix(0.64, 1.14, clamp(vCrownOcc, 0.0, 1.15));
              diffuseColor.rgb *= crownGrad * occShade;
              vec3 fViewDir = normalize(cameraPosition - vFoliageWorldPos);
              vec3 sDir = normalize(uSunDir);
-             float sssGlow = pow(clamp(dot(fViewDir, -sDir), 0.0, 1.0), 2.8) * clamp(vCrownOcc, 0.2, 1.0);
+             float sssGlow = pow(clamp(dot(fViewDir, -sDir), 0.0, 1.0), 2.8) * clamp(vCrownOcc, 0.25, 1.0);
              diffuseColor.rgb += diffuseColor.rgb * vec3(0.28, 0.24, 0.14) * sssGlow * 0.65;`,
           );
       }
@@ -3693,45 +3695,108 @@ export function createInstancedFoliage(
   // 5 High-Resolution Botanical Branching Skeletons + Anchored Sprig Crowns
   // ===========================================================================
 
-  // 1) Broad-Spreading Gnarled Canopy Tree (Sakura, Maple, Peepal, Jacaranda, Gulmohar, Rhodo)
+  // 1) Broad-Spreading 4-Tier Hierarchical Canopy Tree (Sakura, Maple, Peepal, Jacaranda, Gulmohar, Rhodo)
   const buildWideCanopySkeleton = (): TreeSkeletonBundle => {
     const parts: THREE.BufferGeometry[] = [];
     const anchors: BotanicalSprigAnchor[] = [];
+    const rootAngles = [0.1, 1.4, 2.7, 4.1, 5.4];
     parts.push(
       buildFlaredRootTrunkGeo(
         [[0, -0.82, 0], [0.02, 0.1, 0.01], [0.07, 1.02, 0.04], [-0.03, 1.98, -0.02]],
-        [0.1, 1.4, 2.7, 4.1, 5.4],
+        rootAngles,
         0.25,
         0.135,
         20,
-        16,
+        14,
         1.0,
       ),
     );
-    // Central apical ascending bough
-    const apicalPts: Array<[number, number, number]> = [
-      [-0.02, 1.85, -0.01],
-      [0.08, 2.65, 0.06],
-      [-0.04, 3.45, -0.04],
-    ];
-    parts.push(buildTaperedCurvedBranchGeo(apicalPts, 0.105, 0.026, 10, 8));
-    anchors.push(
-      { x: 0.04, y: 3.15, z: 0.03, dx: 0.1, dy: 0.99, dz: 0.05, size: 0.92, occ: 0.62, twigWeight: 0.65, roll: 0.2 },
-      { x: -0.05, y: 3.82, z: -0.04, dx: -0.05, dy: 0.99, dz: -0.05, size: 1.02, occ: 1.04, twigWeight: 0.92, roll: 1.1 },
-    );
+    for (let r = 0; r < rootAngles.length; r++) {
+      const ra = rootAngles[r];
+      parts.push(
+        buildTaperedCurvedBranchGeo(
+          [
+            [Math.cos(ra) * 0.16, 0.08, Math.sin(ra) * 0.16],
+            [Math.cos(ra) * 0.36, -0.04, Math.sin(ra) * 0.36],
+            [Math.cos(ra) * 0.52, -0.18, Math.sin(ra) * 0.52],
+          ],
+          0.085,
+          0.022,
+          5,
+          5,
+          false,
+        ),
+      );
+    }
 
+    // Central ascending leader splitting into 2 forked crown leaders + twiglets
+    const leaderOrigins: Array<{ pts: Array<[number, number, number]>; az: number }> = [
+      {
+        pts: [
+          [-0.02, 1.85, -0.01],
+          [0.10, 2.68, 0.08],
+          [0.24, 3.48, 0.18],
+        ],
+        az: 0.64,
+      },
+      {
+        pts: [
+          [-0.01, 1.92, -0.01],
+          [-0.14, 2.74, -0.09],
+          [-0.28, 3.55, -0.18],
+        ],
+        az: -2.55,
+      },
+    ];
+    for (const ld of leaderOrigins) {
+      parts.push(buildTaperedCurvedBranchGeo(ld.pts, 0.092, 0.022, 8, 7));
+      const tip = ld.pts[2];
+      for (const side of [-1, 1]) {
+        const ta = ld.az + side * 0.85;
+        const tx = tip[0] + Math.cos(ta) * 0.44;
+        const ty = tip[1] + 0.36;
+        const tz = tip[2] + Math.sin(ta) * 0.44;
+        parts.push(buildTaperedCurvedBranchGeo([tip, [tx, ty, tz]], 0.022, 0.005, 5, 5));
+        anchors.push({
+          x: tx,
+          y: ty,
+          z: tz,
+          dx: Math.cos(ta) * 0.55,
+          dy: 0.84,
+          dz: Math.sin(ta) * 0.55,
+          size: 0.68,
+          occ: 1.05,
+          twigWeight: 0.96,
+          roll: ta,
+        });
+      }
+      anchors.push({
+        x: tip[0],
+        y: tip[1],
+        z: tip[2],
+        dx: Math.cos(ld.az) * 0.25,
+        dy: 0.97,
+        dz: Math.sin(ld.az) * 0.25,
+        size: 0.72,
+        occ: 0.96,
+        twigWeight: 0.9,
+        roll: ld.az,
+      });
+    }
+
+    // 5 Primary Sinuous Boughs -> 15 Secondary Limbs -> 30 Tertiary Shoots -> 60 Fine Terminal Twiglets
     const boughAngles = [0.22, 1.48, 2.75, 4.02, 5.28];
     for (let b = 0; b < boughAngles.length; b++) {
       const a = boughAngles[b];
       const cosA = Math.cos(a);
       const sinA = Math.sin(a);
-      const reach = 1.28 + (b % 2) * 0.24;
-      const startY = 1.62 + (b % 3) * 0.16;
-      const midX = cosA * reach * 0.52;
-      const midY = startY + 0.58;
-      const midZ = sinA * reach * 0.52;
+      const reach = 1.24 + (b % 2) * 0.22;
+      const startY = 1.62 + (b % 3) * 0.14;
+      const midX = cosA * reach * 0.52 + Math.sin(a) * 0.08;
+      const midY = startY + 0.56;
+      const midZ = sinA * reach * 0.52 - Math.cos(a) * 0.08;
       const tipX = cosA * reach;
-      const tipY = startY + 1.04 + (b % 2) * 0.18;
+      const tipY = startY + 1.02 + (b % 2) * 0.16;
       const tipZ = sinA * reach;
 
       parts.push(
@@ -3742,138 +3807,175 @@ export function createInstancedFoliage(
             [tipX, tipY, tipZ],
           ],
           0.108,
-          0.034,
-          10,
-          8,
+          0.032,
+          9,
+          7,
         ),
       );
-      // Inner shadowed leaf/blossom cluster seated near primary fork
+
+      // Inner shaded shootlet anchored directly on primary bough collar
+      const innerA = a + (b % 2 === 0 ? 0.52 : -0.52);
+      const ix = midX * 0.88 + Math.cos(innerA) * 0.22;
+      const iy = midY + 0.20;
+      const iz = midZ * 0.88 + Math.sin(innerA) * 0.22;
+      parts.push(
+        buildTaperedCurvedBranchGeo(
+          [
+            [midX * 0.88, midY - 0.04, midZ * 0.88],
+            [ix, iy, iz],
+          ],
+          0.026,
+          0.006,
+          4,
+          4,
+        ),
+      );
       anchors.push({
-        x: midX * 0.95,
-        y: midY + 0.18,
-        z: midZ * 0.95,
-        dx: cosA * 0.55,
-        dy: 0.82,
-        dz: sinA * 0.55,
-        size: 0.88,
-        occ: 0.48,
+        x: ix,
+        y: iy,
+        z: iz,
+        dx: Math.cos(innerA) * 0.55,
+        dy: 0.83,
+        dz: Math.sin(innerA) * 0.55,
+        size: 0.62,
+        occ: 0.52,
         twigWeight: 0.45,
-        roll: a * 0.9,
-      });
-      anchors.push({
-        x: tipX,
-        y: tipY + 0.16,
-        z: tipZ,
-        dx: cosA * 0.72,
-        dy: 0.68,
-        dz: sinA * 0.72,
-        size: 0.96,
-        occ: 0.88,
-        twigWeight: 0.82,
-        roll: a * 1.4,
+        roll: innerA,
       });
 
-      // 2 secondary curved limbs + outer twiglets off each primary bough
-      for (const side of [-1, 1]) {
-        const sa = a + side * 0.46;
-        const sCos = Math.cos(sa);
-        const sSin = Math.sin(sa);
-        const originX = side < 0 ? midX : tipX * 0.82;
-        const originY = side < 0 ? midY : tipY - 0.10;
-        const originZ = side < 0 ? midZ : tipZ * 0.82;
-        const sReach = 0.78 + (b % 2) * 0.14;
-        const smx = originX + sCos * sReach * 0.52;
-        const smy = originY + 0.36;
-        const smz = originZ + sSin * sReach * 0.52;
-        const stx = originX + sCos * sReach;
-        const sty = originY + 0.62 + (side > 0 ? 0.18 : 0.04);
-        const stz = originZ + sSin * sReach;
+      const secSpecs: Array<{
+        ox: number;
+        oy: number;
+        oz: number;
+        sa: number;
+        sReach: number;
+        sRise: number;
+      }> = [
+        { ox: midX, oy: midY, oz: midZ, sa: a - 0.54, sReach: 0.78, sRise: 0.56 },
+        { ox: midX * 0.45 + tipX * 0.55, oy: (midY + tipY) * 0.5, oz: midZ * 0.45 + tipZ * 0.55, sa: a + 0.52, sReach: 0.74, sRise: 0.58 },
+        { ox: tipX, oy: tipY, oz: tipZ, sa: a + ((b % 2 === 0 ? 1 : -1) * 0.14), sReach: 0.68, sRise: 0.46 },
+      ];
+
+      for (let si = 0; si < secSpecs.length; si++) {
+        const sp = secSpecs[si];
+        const sCos = Math.cos(sp.sa);
+        const sSin = Math.sin(sp.sa);
+        const smx = sp.ox + sCos * sp.sReach * 0.52;
+        const smy = sp.oy + sp.sRise * 0.56;
+        const smz = sp.oz + sSin * sp.sReach * 0.52;
+        const stx = sp.ox + sCos * sp.sReach;
+        const sty = sp.oy + sp.sRise;
+        const stz = sp.oz + sSin * sp.sReach;
 
         parts.push(
           buildTaperedCurvedBranchGeo(
             [
-              [originX, originY, originZ],
+              [sp.ox, sp.oy, sp.oz],
               [smx, smy, smz],
               [stx, sty, stz],
             ],
             0.052,
             0.015,
-            8,
-            6,
-          ),
-        );
-        anchors.push({
-          x: smx,
-          y: smy + 0.12,
-          z: smz,
-          dx: sCos * 0.65,
-          dy: 0.75,
-          dz: sSin * 0.65,
-          size: 0.86,
-          occ: 0.72,
-          twigWeight: 0.72,
-          roll: sa + 0.4,
-        });
-        anchors.push({
-          x: stx,
-          y: sty + 0.08,
-          z: stz,
-          dx: sCos * 0.82,
-          dy: 0.56,
-          dz: sSin * 0.82,
-          size: 0.90,
-          occ: 1.02,
-          twigWeight: 0.95,
-          roll: sa + 1.2,
-        });
-
-        // Fine tertiary outer twig tip carrying delicate crown-edge blossom puffs
-        const ta = sa + side * 0.34;
-        const ttx = stx + Math.cos(ta) * 0.48;
-        const tty = sty + 0.28;
-        const ttz = stz + Math.sin(ta) * 0.48;
-        parts.push(
-          buildTaperedCurvedBranchGeo(
-            [
-              [smx * 0.35 + stx * 0.65, smy * 0.35 + sty * 0.65, smz * 0.35 + stz * 0.65],
-              [ttx, tty, ttz],
-            ],
-            0.026,
-            0.009,
-            6,
+            7,
             5,
           ),
         );
-        anchors.push({
-          x: ttx,
-          y: tty + 0.04,
-          z: ttz,
-          dx: Math.cos(ta) * 0.75,
-          dy: 0.64,
-          dz: Math.sin(ta) * 0.75,
-          size: 0.80,
-          occ: 1.05,
-          twigWeight: 1.0,
-          roll: ta * 1.7,
-        });
-      }
-    }
 
-    // Upper dome crown puffs uniting the overarching boughs
-    for (let u = 0; u < 6; u++) {
-      const ua = (u / 6) * Math.PI * 2 + 0.42;
-      anchors.push({
-        x: Math.cos(ua) * 0.62,
-        y: 3.55 + (u % 2) * 0.22,
-        z: Math.sin(ua) * 0.62,
-        dx: Math.cos(ua) * 0.38,
-        dy: 0.92,
-        dz: Math.sin(ua) * 0.38,
-        size: 0.95,
-        occ: 0.96,
-        twigWeight: 0.88,
-        roll: ua,
-      });
+        // Secondary midpoint shootlet
+        anchors.push({
+          x: smx,
+          y: smy,
+          z: smz,
+          dx: sCos * 0.56,
+          dy: 0.82,
+          dz: sSin * 0.56,
+          size: 0.62,
+          occ: 0.72,
+          twigWeight: 0.7,
+          roll: sp.sa + 0.35,
+        });
+
+        // 2 Curved Tertiary Shoots per secondary limb -> each forks into 2 fine Terminal Twiglets
+        for (const tSide of [-1, 1]) {
+          const ta = sp.sa + tSide * 0.46;
+          const tCos = Math.cos(ta);
+          const tSin = Math.sin(ta);
+          const tox = tSide < 0 ? smx * 0.3 + stx * 0.7 : stx;
+          const toy = tSide < 0 ? smy * 0.3 + sty * 0.7 : sty;
+          const toz = tSide < 0 ? smz * 0.3 + stz * 0.7 : stz;
+          const tReach = 0.44 + (si === 2 ? 0.05 : 0);
+          const tmx = tox + tCos * tReach * 0.55;
+          const tmy = toy + 0.22;
+          const tmz = toz + tSin * tReach * 0.55;
+          const ttx = tox + tCos * tReach;
+          const tty = toy + 0.32 + (tSide > 0 ? 0.08 : -0.02);
+          const ttz = toz + tSin * tReach;
+
+          parts.push(
+            buildTaperedCurvedBranchGeo(
+              [
+                [tox, toy, toz],
+                [tmx, tmy, tmz],
+                [ttx, tty, ttz],
+              ],
+              0.022,
+              0.0065,
+              5,
+              4,
+            ),
+          );
+          anchors.push({
+            x: tmx,
+            y: tmy,
+            z: tmz,
+            dx: tCos * 0.72,
+            dy: 0.69,
+            dz: tSin * 0.72,
+            size: 0.60,
+            occ: 0.88,
+            twigWeight: 0.86,
+            roll: ta + 0.7,
+          });
+
+          // 2 Fine Terminal Twiglets whose tips seat the outer sunlit blossom/leaf bouquets
+          for (const fSide of [-1, 1]) {
+            const fa = ta + fSide * 0.42;
+            const fCos = Math.cos(fa);
+            const fSin = Math.sin(fa);
+            const fOriginX = fSide < 0 ? tmx * 0.25 + ttx * 0.75 : ttx;
+            const fOriginY = fSide < 0 ? tmy * 0.25 + tty * 0.75 : tty;
+            const fOriginZ = fSide < 0 ? tmz * 0.25 + ttz * 0.75 : ttz;
+            const fLen = 0.26;
+            const ftx = fOriginX + fCos * fLen;
+            const fty = fOriginY + 0.16 + (fSide > 0 ? 0.05 : -0.03);
+            const ftz = fOriginZ + fSin * fLen;
+            parts.push(
+              buildTaperedCurvedBranchGeo(
+                [
+                  [fOriginX, fOriginY, fOriginZ],
+                  [ftx, fty, ftz],
+                ],
+                0.011,
+                0.0035,
+                4,
+                4,
+              ),
+            );
+            anchors.push({
+              x: ftx,
+              y: fty,
+              z: ftz,
+              dx: fCos * 0.78,
+              dy: 0.62,
+              dz: fSin * 0.78,
+              size: 0.62,
+              occ: 1.06,
+              twigWeight: 1.0,
+              roll: fa * 1.3,
+            });
+          }
+        }
+      }
     }
 
     return {
@@ -3883,7 +3985,7 @@ export function createInstancedFoliage(
     };
   };
 
-  // 2) Himalayan Silver Birch (3 gracefully curved sinuous stems, fine ascending whip-twigs, ZERO sawed stubs!)
+  // 2) Himalayan Silver Birch (3 gracefully curved sinuous stems -> forked ascending twigs -> branch-rooted bouquets)
   const buildBirchSkeleton = (): TreeSkeletonBundle => {
     const parts: THREE.BufferGeometry[] = [];
     const anchors: BotanicalSprigAnchor[] = [];
@@ -3930,22 +4032,21 @@ export function createInstancedFoliage(
       const st = stems[si];
       const stemCurve = new THREE.CatmullRomCurve3(st.pts.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
       parts.push(
-        buildFlaredRootTrunkGeo(st.pts, [0.3, 2.2, 4.1], st.rBase, st.rTop, 22, 14, 0.72),
+        buildFlaredRootTrunkGeo(st.pts, [0.3, 2.2, 4.1], st.rBase, st.rTop, 22, 12, 0.72),
       );
 
-      // Ascending & gently arching birch branches tapering to fine closed whip-twigs (ZERO blunt cut tubes!)
       for (let bi = 0; bi < 5; bi++) {
-        const tOrig = 0.48 + bi * 0.105;
+        const tOrig = 0.46 + bi * 0.105;
         const orig = stemCurve.getPointAt(tOrig);
         const brAng = st.az + (bi % 2 === 0 ? 1 : -1) * (0.75 + bi * 0.42) + si * 0.85;
-        const reach = 0.78 - bi * 0.08;
+        const reach = 0.76 - bi * 0.07;
         const bCos = Math.cos(brAng);
         const bSin = Math.sin(brAng);
         const midX = orig.x + bCos * reach * 0.56;
-        const midY = orig.y + 0.48;
+        const midY = orig.y + 0.46;
         const midZ = orig.z + bSin * reach * 0.56;
         const tipX = orig.x + bCos * reach;
-        const tipY = orig.y + 0.76 - bi * 0.04;
+        const tipY = orig.y + 0.74 - bi * 0.04;
         const tipZ = orig.z + bSin * reach;
 
         parts.push(
@@ -3957,52 +4058,55 @@ export function createInstancedFoliage(
             ],
             0.038 * (1 - bi * 0.1),
             0.008,
-            8,
-            6,
+            7,
+            5,
           ),
         );
 
-        // Airy dappled birch foliage clusters anchored directly along slender ascending twigs
         anchors.push({
           x: midX,
-          y: midY + 0.05,
+          y: midY,
           z: midZ,
-          dx: bCos * 0.62,
-          dy: 0.78,
-          dz: bSin * 0.62,
-          size: 0.76,
+          dx: bCos * 0.58,
+          dy: 0.81,
+          dz: bSin * 0.58,
+          size: 0.62,
           occ: 0.64,
           twigWeight: 0.72,
           roll: brAng,
         });
         anchors.push({
           x: tipX,
-          y: tipY + 0.04,
+          y: tipY,
           z: tipZ,
-          dx: bCos * 0.78,
-          dy: 0.62,
-          dz: bSin * 0.78,
-          size: 0.82,
+          dx: bCos * 0.76,
+          dy: 0.65,
+          dz: bSin * 0.76,
+          size: 0.66,
           occ: 1.0,
           twigWeight: 0.95,
           roll: brAng + 0.7,
         });
 
-        if (bi < 3) {
-          const subAng = brAng + (bi % 2 === 0 ? -0.55 : 0.55);
-          const sx = midX + Math.cos(subAng) * 0.46;
-          const sy = midY + 0.32;
-          const sz = midZ + Math.sin(subAng) * 0.46;
+        for (const tSide of [-1, 1]) {
+          if (bi >= 3 && tSide < 0) continue;
+          const subAng = brAng + tSide * 0.52;
+          const ox = tSide < 0 ? midX : tipX * 0.25 + midX * 0.75;
+          const oy = tSide < 0 ? midY : tipY * 0.25 + midY * 0.75;
+          const oz = tSide < 0 ? midZ : tipZ * 0.25 + midZ * 0.75;
+          const sx = ox + Math.cos(subAng) * 0.42;
+          const sy = oy + 0.28;
+          const sz = oz + Math.sin(subAng) * 0.42;
           parts.push(
             buildTaperedCurvedBranchGeo(
               [
-                [midX, midY, midZ],
+                [ox, oy, oz],
                 [sx, sy, sz],
               ],
-              0.022,
-              0.007,
-              6,
+              0.018,
+              0.005,
               5,
+              4,
             ),
           );
           anchors.push({
@@ -4010,25 +4114,24 @@ export function createInstancedFoliage(
             y: sy,
             z: sz,
             dx: Math.cos(subAng) * 0.7,
-            dy: 0.7,
+            dy: 0.71,
             dz: Math.sin(subAng) * 0.7,
-            size: 0.74,
-            occ: 0.96,
+            size: 0.60,
+            occ: 0.98,
             twigWeight: 0.98,
             roll: subAng,
           });
         }
       }
-      // Crown leader tuft at top of each slender stem
       const apex = stemCurve.getPointAt(0.97);
       anchors.push({
         x: apex.x,
-        y: apex.y + 0.08,
+        y: apex.y,
         z: apex.z,
         dx: 0.05,
         dy: 0.99,
         dz: 0.05,
-        size: 0.86,
+        size: 0.70,
         occ: 1.06,
         twigWeight: 1.0,
         roll: si * 1.1,
@@ -4042,181 +4145,7 @@ export function createInstancedFoliage(
     };
   };
 
-  // 3) Weeping Willow (Furrowed trunk + vaulted overarching boughs + 32 S-curved cascading weeping tresses!)
-  const buildWillowTreeBundle = (): { trunkGeo: THREE.BufferGeometry; canopyGeo: THREE.BufferGeometry } => {
-    const parts: THREE.BufferGeometry[] = [];
-    const domeAnchors: BotanicalSprigAnchor[] = [];
-    const curtainTips: Array<{ x: number; y: number; z: number; az: number; len: number; width: number }> = [];
-
-    parts.push(
-      buildFlaredRootTrunkGeo(
-        [[0, -0.82, 0], [0.03, 0.12, 0.02], [0.08, 1.25, -0.03], [-0.02, 2.38, 0.03]],
-        [0.0, 1.25, 2.5, 3.8, 5.0],
-        0.28,
-        0.16,
-        20,
-        16,
-        1.05,
-      ),
-    );
-    parts.push(
-      buildTaperedCurvedBranchGeo(
-        [[-0.02, 2.25, 0.02], [0.04, 3.25, -0.02], [0.0, 4.18, 0.0]],
-        0.115,
-        0.028,
-        10,
-        8,
-      ),
-    );
-    domeAnchors.push({ x: 0, y: 4.25, z: 0, dx: 0, dy: 1, dz: 0, size: 1.08, occ: 0.98, twigWeight: 0.85, roll: 0.4 });
-
-    const boughs = 5;
-    for (let b = 0; b < boughs; b++) {
-      const a = (b / boughs) * Math.PI * 2 + 0.18;
-      const cosA = Math.cos(a);
-      const sinA = Math.sin(a);
-      const reach = 1.65 + (b % 2) * 0.22;
-      const midX = cosA * reach * 0.54;
-      const midY = 3.38 + (b % 2) * 0.16;
-      const midZ = sinA * reach * 0.54;
-      const tipX = cosA * reach;
-      const tipY = 3.55 - (b % 2) * 0.12;
-      const tipZ = sinA * reach;
-
-      // Primary arching bough sweeping up then bending gently outward/downward
-      parts.push(
-        buildTaperedCurvedBranchGeo(
-          [
-            [0.0, 2.15 + (b % 2) * 0.15, 0.0],
-            [midX, midY, midZ],
-            [tipX, tipY, tipZ],
-          ],
-          0.118,
-          0.032,
-          12,
-          8,
-        ),
-      );
-      domeAnchors.push({
-        x: midX,
-        y: midY + 0.28,
-        z: midZ,
-        dx: cosA * 0.45,
-        dy: 0.88,
-        dz: sinA * 0.45,
-        size: 1.02,
-        occ: 0.62,
-        twigWeight: 0.6,
-        roll: a,
-      });
-      domeAnchors.push({
-        x: tipX * 0.92,
-        y: tipY + 0.22,
-        z: tipZ * 0.92,
-        dx: cosA * 0.72,
-        dy: 0.68,
-        dz: sinA * 0.72,
-        size: 0.98,
-        occ: 0.95,
-        twigWeight: 0.85,
-        roll: a + 0.5,
-      });
-      curtainTips.push({ x: tipX, y: tipY + 0.12, z: tipZ, az: a, len: 2.28, width: 0.88 });
-
-      for (const side of [-1, 1]) {
-        const sa = a + side * 0.44;
-        const sCos = Math.cos(sa);
-        const sSin = Math.sin(sa);
-        const sx = midX + sCos * 0.92;
-        const sy = midY + 0.16;
-        const sz = midZ + sSin * 0.92;
-        parts.push(
-          buildTaperedCurvedBranchGeo(
-            [
-              [midX, midY, midZ],
-              [midX + sCos * 0.48, midY + 0.34, midZ + sSin * 0.48],
-              [sx, sy, sz],
-            ],
-            0.056,
-            0.015,
-            9,
-            6,
-          ),
-        );
-        domeAnchors.push({
-          x: (midX + sx) * 0.5,
-          y: midY + 0.44,
-          z: (midZ + sz) * 0.5,
-          dx: sCos * 0.4,
-          dy: 0.9,
-          dz: sSin * 0.4,
-          size: 0.96,
-          occ: 0.86,
-          twigWeight: 0.75,
-          roll: sa,
-        });
-        curtainTips.push({
-          x: sx,
-          y: sy + 0.08,
-          z: sz,
-          az: sa,
-          len: 2.05 + (b % 2) * 0.24,
-          width: 0.84,
-        });
-        // Inner secondary drape creating lush volumetric multi-layer curtain depth
-        curtainTips.push({
-          x: sx * 0.72,
-          y: sy + 0.22,
-          z: sz * 0.72,
-          az: sa + 0.35,
-          len: 1.92,
-          width: 0.78,
-        });
-      }
-    }
-
-    // Build upper vaulted willow dome + gracefully curved 3D cascading drape ribbons (ZERO rigid box curtains!)
-    const domeGeo = buildVolumetricSprigCanopyGeo(domeAnchors, 3.85, { cupArch: 0.22, cardAspect: 0.92 });
-    const drapeGeos: THREE.BufferGeometry[] = [domeGeo];
-    for (let ci = 0; ci < curtainTips.length; ci++) {
-      const ct = curtainTips[ci];
-      for (let sub = 0; sub < 2; sub++) {
-        const g = new THREE.PlaneGeometry(ct.width, ct.len, 2, 6);
-        const pos = g.attributes.position;
-        const vCount = pos.count;
-        const occArr = new Float32Array(vCount);
-        const twArr = new Float32Array(vCount);
-        const isInner = sub === 1;
-
-        for (let vi = 0; vi < vCount; vi++) {
-          const px = pos.getX(vi);
-          const py = pos.getY(vi);
-          const vt = 0.5 - py / ct.len; // 0 at top branch anchor -> 1 at hanging tip
-          const xNorm = px / (ct.width * 0.5);
-          // Outward arch off the bough tip -> gentle vertical S-drape -> curved cylindrical arc across width
-          const outwardArch = Math.sin(Math.min(1, vt * 1.45) * Math.PI * 0.65) * 0.22;
-          const wrapCurve = (1.0 - xNorm * xNorm) * 0.16;
-          pos.setXYZ(vi, px, -vt * ct.len, outwardArch + wrapCurve);
-          occArr[vi] = isInner ? 0.58 + vt * 0.22 : 0.78 + (1 - Math.abs(vt - 0.35)) * 0.26;
-          twArr[vi] = Math.pow(vt, 1.15);
-        }
-        g.setAttribute('aCrownOcc', new THREE.BufferAttribute(occArr, 1));
-        g.setAttribute('aTwigWeight', new THREE.BufferAttribute(twArr, 1));
-        g.computeVertexNormals();
-
-        // Face outward radially + add gentle yaw jitter so drapes overlap organically from all angles
-        const yaw = Math.atan2(ct.x, ct.z) + (sub === 0 ? 0.28 : -0.78) + ((ci % 3) - 1) * 0.14;
-        g.rotateY(yaw);
-        g.translate(ct.x * (isInner ? 0.84 : 1.0), ct.y, ct.z * (isInner ? 0.84 : 1.0));
-        drapeGeos.push(g);
-      }
-    }
-
-    const canopyGeo = mergeStaticGeometries(drapeGeos);
-    return { trunkGeo: mergeStaticGeometries(parts), canopyGeo };
-  };
-
-  // 4) Himalayan Deodar Cedar (Sweeping tiered horizontal-drooping cedar boughs + apical spire)
+  // 3) Himalayan Deodar Cedar (Sweeping tiered horizontal-drooping cedar boughs + lateral forked twigs + apical spire)
   const buildDeodarSkeleton = (): TreeSkeletonBundle => {
     const parts: THREE.BufferGeometry[] = [];
     const anchors: BotanicalSprigAnchor[] = [];
@@ -4227,17 +4156,17 @@ export function createInstancedFoliage(
         0.25,
         0.018,
         24,
-        14,
+        12,
         1.0,
       ),
     );
 
     const tiers = [
-      { y: 1.68, count: 5, reach: 1.48, size: 1.12 },
-      { y: 2.52, count: 5, reach: 1.24, size: 1.02 },
-      { y: 3.36, count: 4, reach: 0.96, size: 0.88 },
-      { y: 4.18, count: 4, reach: 0.68, size: 0.74 },
-      { y: 4.92, count: 3, reach: 0.42, size: 0.58 },
+      { y: 1.68, count: 5, reach: 1.48, size: 0.94 },
+      { y: 2.52, count: 5, reach: 1.24, size: 0.86 },
+      { y: 3.36, count: 4, reach: 0.96, size: 0.76 },
+      { y: 4.18, count: 4, reach: 0.68, size: 0.66 },
+      { y: 4.92, count: 3, reach: 0.42, size: 0.54 },
     ];
 
     for (let ti = 0; ti < tiers.length; ti++) {
@@ -4249,49 +4178,88 @@ export function createInstancedFoliage(
         const midR = tr.reach * 0.55;
         const bx = cosA * tr.reach;
         const bz = sinA * tr.reach;
-        // Real Deodar Cedar boughs dip softly in the middle then sweep gently up at needle tips
+        const midX = cosA * midR;
+        const midY = tr.y - 0.18;
+        const midZ = sinA * midR;
+        const tipY = tr.y - 0.08;
+
         parts.push(
           buildTaperedCurvedBranchGeo(
             [
               [0, tr.y, 0],
-              [cosA * midR, tr.y - 0.18, sinA * midR],
-              [bx, tr.y - 0.08, bz],
+              [midX, midY, midZ],
+              [bx, tipY, bz],
             ],
             0.056 * (1 - ti * 0.13),
             0.012,
-            8,
-            6,
+            7,
+            5,
           ),
         );
         anchors.push({
-          x: cosA * midR,
-          y: tr.y - 0.10,
-          z: sinA * midR,
+          x: midX,
+          y: midY,
+          z: midZ,
           dx: cosA * 0.92,
-          dy: 0.36,
+          dy: 0.38,
           dz: sinA * 0.92,
-          size: tr.size * 0.88,
-          occ: 0.54,
-          twigWeight: 0.45,
+          size: tr.size * 0.82,
+          occ: 0.56,
+          twigWeight: 0.48,
           roll: a,
         });
         anchors.push({
-          x: bx * 0.92,
-          y: tr.y - 0.04,
-          z: bz * 0.92,
+          x: bx,
+          y: tipY,
+          z: bz,
           dx: cosA * 0.96,
-          dy: 0.25,
+          dy: 0.28,
           dz: sinA * 0.96,
           size: tr.size,
           occ: 0.98,
-          twigWeight: 0.85,
-          roll: a + 0.6,
+          twigWeight: 0.88,
+          roll: a + 0.5,
         });
+
+        // Lateral forked cedar needle twiglets fanning off the primary shelf bough
+        if (ti < 3) {
+          for (const side of [-1, 1]) {
+            const sa = a + side * 0.52;
+            const sLen = tr.reach * 0.44;
+            const sx = midX + Math.cos(sa) * sLen;
+            const sy = midY + 0.02;
+            const sz = midZ + Math.sin(sa) * sLen;
+            parts.push(
+              buildTaperedCurvedBranchGeo(
+                [
+                  [midX, midY, midZ],
+                  [sx, sy, sz],
+                ],
+                0.022,
+                0.006,
+                4,
+                4,
+              ),
+            );
+            anchors.push({
+              x: sx,
+              y: sy,
+              z: sz,
+              dx: Math.cos(sa) * 0.94,
+              dy: 0.32,
+              dz: Math.sin(sa) * 0.94,
+              size: tr.size * 0.84,
+              occ: 0.92,
+              twigWeight: 0.92,
+              roll: sa,
+            });
+          }
+        }
       }
     }
     anchors.push(
-      { x: 0, y: 5.38, z: 0, dx: 0.04, dy: 0.99, dz: 0, size: 0.66, occ: 1.0, twigWeight: 0.95, roll: 0.3 },
-      { x: 0, y: 5.76, z: 0, dx: -0.04, dy: 0.99, dz: 0.04, size: 0.50, occ: 1.08, twigWeight: 1.0, roll: 1.2 },
+      { x: 0, y: 5.25, z: 0, dx: 0.04, dy: 0.99, dz: 0, size: 0.58, occ: 1.0, twigWeight: 0.95, roll: 0.3 },
+      { x: 0, y: 5.65, z: 0, dx: -0.04, dy: 0.99, dz: 0.04, size: 0.46, occ: 1.08, twigWeight: 1.0, roll: 1.2 },
     );
 
     return {
@@ -4301,66 +4269,239 @@ export function createInstancedFoliage(
     };
   };
 
-  // 5) Columnar Cypress (Steeply ascending fastigiate branches inside dense flame column — ZERO poking sticks!)
+  // 5) Columnar Cypress (Root spurs + sinuous trunk -> 20 ascending boughs -> 40 secondary forks -> terminal twigs & cones)
   const buildCypressSkeleton = (): TreeSkeletonBundle => {
     const parts: THREE.BufferGeometry[] = [];
     const anchors: BotanicalSprigAnchor[] = [];
+    const rootAngles = [0.2, 1.45, 2.75, 4.05, 5.3];
     parts.push(
       buildFlaredRootTrunkGeo(
-        [[0, -0.82, 0], [0.01, 0.15, 0], [0.02, 2.2, -0.01], [-0.01, 4.4, 0.01], [0, 5.82, 0]],
-        [0.0, 1.5, 3.1, 4.6],
+        [[0, -0.82, 0], [0.015, 0.14, 0.01], [0.04, 2.1, -0.02], [-0.03, 4.2, 0.02], [0, 5.92, 0]],
+        rootAngles,
         0.22,
-        0.015,
-        22,
+        0.014,
+        24,
         14,
         0.95,
       ),
     );
+    for (let r = 0; r < rootAngles.length; r++) {
+      const ra = rootAngles[r];
+      parts.push(
+        buildTaperedCurvedBranchGeo(
+          [
+            [Math.cos(ra) * 0.13, 0.06, Math.sin(ra) * 0.13],
+            [Math.cos(ra) * 0.30, -0.04, Math.sin(ra) * 0.30],
+            [Math.cos(ra) * 0.44, -0.16, Math.sin(ra) * 0.44],
+          ],
+          0.068,
+          0.018,
+          5,
+          5,
+          false,
+        ),
+      );
+    }
 
-    // Tight fastigiate ascending inner twigs hugging close to the central trunk (never protruding horizontally)
-    for (let i = 0; i < 12; i++) {
-      const t = i / 11;
-      const baseY = 1.08 + t * 3.85;
+    // 20 Ascending fastigiate primary boughs -> 40 secondary ascending forks -> terminal woody twigs
+    const boughCount = 20;
+    for (let i = 0; i < boughCount; i++) {
+      const t = i / (boughCount - 1);
+      const baseY = 0.92 + t * 4.28;
       const a = i * 2.39996;
-      const rSpan = THREE.MathUtils.lerp(0.32, 0.10, t);
-      const hSpan = THREE.MathUtils.lerp(0.85, 0.45, t);
+      const cosA = Math.cos(a);
+      const sinA = Math.sin(a);
+      const env = Math.sin(Math.pow(t, 0.62) * Math.PI * 0.88 + 0.18);
+      const rSpan = 0.16 + 0.46 * env * (1 - t * 0.35);
+      const hSpan = THREE.MathUtils.lerp(0.95, 0.44, t);
+
+      const midX = cosA * rSpan * 0.68;
+      const midY = baseY + hSpan * 0.44;
+      const midZ = sinA * rSpan * 0.68;
+      const tipX = cosA * rSpan;
+      const tipY = baseY + hSpan;
+      const tipZ = sinA * rSpan;
+
       parts.push(
         buildTaperedCurvedBranchGeo(
           [
             [0, baseY, 0],
-            [Math.cos(a) * rSpan * 0.72, baseY + hSpan * 0.5, Math.sin(a) * rSpan * 0.72],
-            [Math.cos(a) * rSpan * 0.45, baseY + hSpan, Math.sin(a) * rSpan * 0.45],
+            [midX, midY, midZ],
+            [tipX, tipY, tipZ],
           ],
-          0.036 * (1 - t * 0.45),
+          0.042 * (1 - t * 0.48),
           0.009,
           7,
           5,
         ),
       );
+
+      const plumeSize = THREE.MathUtils.lerp(0.46, 0.25, Math.pow(t, 1.15));
+      // Primary bough tip plume
+      anchors.push({
+        x: tipX,
+        y: tipY,
+        z: tipZ,
+        dx: cosA * 0.32,
+        dy: 0.95,
+        dz: sinA * 0.32,
+        size: plumeSize,
+        occ: 0.90 + t * 0.22,
+        twigWeight: 0.45 + t * 0.55,
+        roll: a + 0.4,
+      });
+
+      // Mid-bough ascending collar twiglet so lower/mid crown stays lush with zero bare bark gaps
+      if (i < 15) {
+        const ca = a + (i % 2 === 0 ? 0.22 : -0.22);
+        const cx = midX * 0.82 + Math.cos(ca) * 0.10;
+        const cy = midY + 0.20;
+        const cz = midZ * 0.82 + Math.sin(ca) * 0.10;
+        parts.push(
+          buildTaperedCurvedBranchGeo(
+            [
+              [midX * 0.82, midY - 0.03, midZ * 0.82],
+              [cx, cy, cz],
+            ],
+            0.014,
+            0.004,
+            4,
+            4,
+          ),
+        );
+        anchors.push({
+          x: cx,
+          y: cy,
+          z: cz,
+          dx: Math.cos(ca) * 0.34,
+          dy: 0.94,
+          dz: Math.sin(ca) * 0.34,
+          size: plumeSize * 0.90,
+          occ: 0.78 + t * 0.22,
+          twigWeight: 0.42 + t * 0.50,
+          roll: ca + 0.9,
+        });
+      }
+
+      // 2 Forked ascending secondary limbs per primary bough -> terminal twiglets
+      for (const side of [-1, 1]) {
+        const sa = a + side * 0.46;
+        const sCos = Math.cos(sa);
+        const sSin = Math.sin(sa);
+        const origX = side < 0 ? midX * 0.85 : midX;
+        const origY = side < 0 ? midY - 0.04 : midY;
+        const origZ = side < 0 ? midZ * 0.85 : midZ;
+        const sReach = rSpan * 0.48;
+        const sRise = hSpan * 0.46;
+        const sx = origX + sCos * sReach;
+        const sy = origY + sRise;
+        const sz = origZ + sSin * sReach;
+
+        parts.push(
+          buildTaperedCurvedBranchGeo(
+            [
+              [origX, origY, origZ],
+              [origX + sCos * sReach * 0.56, origY + sRise * 0.38, origZ + sSin * sReach * 0.56],
+              [sx, sy, sz],
+            ],
+            0.020 * (1 - t * 0.4),
+            0.0055,
+            5,
+            4,
+          ),
+        );
+        anchors.push({
+          x: sx,
+          y: sy,
+          z: sz,
+          dx: sCos * 0.38,
+          dy: 0.92,
+          dz: sSin * 0.38,
+          size: plumeSize * 0.90,
+          occ: 0.84 + t * 0.24,
+          twigWeight: 0.52 + t * 0.48,
+          roll: sa,
+        });
+
+        // Lower/mid boughs fork once more into fine outer terminal twiglets
+        if (i < 13) {
+          const fa = sa + side * 0.34;
+          const fCos = Math.cos(fa);
+          const fSin = Math.sin(fa);
+          const fx = sx + fCos * 0.16;
+          const fy = sy + 0.26;
+          const fz = sz + fSin * 0.16;
+          parts.push(
+            buildTaperedCurvedBranchGeo(
+              [
+                [sx, sy, sz],
+                [fx, fy, fz],
+              ],
+              0.0095,
+              0.0032,
+              4,
+              4,
+            ),
+          );
+          anchors.push({
+            x: fx,
+            y: fy,
+            z: fz,
+            dx: fCos * 0.36,
+            dy: 0.93,
+            dz: fSin * 0.36,
+            size: plumeSize * 0.82,
+            occ: 0.94 + t * 0.18,
+            twigWeight: 0.65 + t * 0.35,
+            roll: fa + 0.7,
+          });
+        }
+      }
     }
 
-    // 44 tightly spiraling cupped scale-foliage tufts sculpting a velvety natural flame-cypress column
-    for (let i = 0; i < 44; i++) {
-      const t = i / 43;
-      const y = 1.18 + t * 4.55;
-      const env = Math.sin(Math.pow(t, 0.62) * Math.PI * 0.88 + 0.16);
-      const colRadius = 0.36 * env * (1 - t * 0.38) + 0.04;
-      const a = i * 2.39996;
-      const isCore = i % 4 === 0;
-      const rad = isCore ? colRadius * 0.38 : colRadius;
+    // Apical flame-spire leader twigs + terminal crown plumes
+    for (let s = 0; s < 3; s++) {
+      const sa = s * ((Math.PI * 2) / 3) + 0.5;
+      const sx = Math.cos(sa) * 0.08;
+      const sy = 5.64 + s * 0.08;
+      const sz = Math.sin(sa) * 0.08;
+      parts.push(
+        buildTaperedCurvedBranchGeo(
+          [
+            [0, 5.36, 0],
+            [sx, sy, sz],
+          ],
+          0.011,
+          0.0035,
+          4,
+          4,
+        ),
+      );
       anchors.push({
-        x: Math.cos(a) * rad,
-        y,
-        z: Math.sin(a) * rad,
-        dx: Math.cos(a) * 0.34,
-        dy: 0.94,
-        dz: Math.sin(a) * 0.34,
-        size: THREE.MathUtils.lerp(0.76, 0.38, Math.pow(t, 1.3)),
-        occ: isCore ? 0.46 : 0.76 + t * 0.28,
-        twigWeight: 0.28 + t * 0.72,
-        roll: a,
+        x: sx,
+        y: sy,
+        z: sz,
+        dx: Math.cos(sa) * 0.14,
+        dy: 0.99,
+        dz: Math.sin(sa) * 0.14,
+        size: 0.26,
+        occ: 1.06,
+        twigWeight: 1.0,
+        roll: sa,
       });
     }
+    anchors.push({
+      x: 0,
+      y: 5.88,
+      z: 0,
+      dx: 0.02,
+      dy: 1.0,
+      dz: -0.02,
+      size: 0.24,
+      occ: 1.10,
+      twigWeight: 1.0,
+      roll: 0.3,
+    });
 
     return {
       trunkGeo: mergeStaticGeometries(parts),
@@ -4371,28 +4512,27 @@ export function createInstancedFoliage(
 
   const wideBundle = buildWideCanopySkeleton();
   const wideCrownCanopyGeo = buildVolumetricSprigCanopyGeo(wideBundle.anchors, wideBundle.crownCenterY, {
-    cupArch: 0.25,
-    cardAspect: 0.96,
+    cupArch: 0.16,
+    cardAspect: 1.06,
   });
 
   const birchBundle = buildBirchSkeleton();
   const birchCrownCanopyGeo = buildVolumetricSprigCanopyGeo(birchBundle.anchors, birchBundle.crownCenterY, {
-    cupArch: 0.22,
-    cardAspect: 0.94,
+    cupArch: 0.14,
+    cardAspect: 1.04,
   });
-
-  const willowBundle = buildWillowTreeBundle();
 
   const deodarBundle = buildDeodarSkeleton();
   const deodarCrownCanopyGeo = buildVolumetricSprigCanopyGeo(deodarBundle.anchors, deodarBundle.crownCenterY, {
-    cupArch: 0.18,
-    cardAspect: 0.86,
+    cupArch: 0.12,
+    cardAspect: 0.96,
   });
 
   const cypressBundle = buildCypressSkeleton();
   const cypressCrownCanopyGeo = buildVolumetricSprigCanopyGeo(cypressBundle.anchors, cypressBundle.crownCenterY, {
-    cupArch: 0.26,
-    cardAspect: 1.15,
+    cupArch: 0.11,
+    cardAspect: 1.48,
+    embedOffset: -0.022,
   });
 
   interface SpeciesBuildConfig {
@@ -4437,14 +4577,6 @@ export function createInstancedFoliage(
       palette: [0xf25b2e, 0xf57e32, 0xde4528, 0xf79938],
       roughness: 0.68,
     },
-    willow: {
-      trunkGeo: willowBundle.trunkGeo,
-      trunkMat: barkMat,
-      canopyGeo: willowBundle.canopyGeo,
-      canopyTex: textures.willowFrondMap,
-      palette: [0x88ae54, 0x7aa048, 0x95b960, 0x709440],
-      roughness: 0.74,
-    },
     birch: {
       trunkGeo: birchBundle.trunkGeo,
       trunkMat: silverBirchBarkMat,
@@ -4474,16 +4606,16 @@ export function createInstancedFoliage(
       trunkMat: barkMat,
       canopyGeo: deodarCrownCanopyGeo,
       canopyTex: textures.pineNeedlesMap,
-      palette: [0x547852, 0x496b47, 0x5f855c, 0x426141],
-      roughness: 0.82,
+      palette: [0xd6eccb, 0xc7e2bd, 0xe2f3d6, 0xbad6b0],
+      roughness: 0.78,
     },
     cypress: {
       trunkGeo: cypressBundle.trunkGeo,
       trunkMat: barkMat,
       canopyGeo: cypressCrownCanopyGeo,
       canopyTex: textures.cypressFoliageMap ?? textures.pineNeedlesMap,
-      palette: [0x47694b, 0x3d5c41, 0x527556],
-      roughness: 0.82,
+      palette: [0xddf0d3, 0xd0e7c6, 0xe8f5dc, 0xc3ddb6],
+      roughness: 0.76,
     },
   };
 
@@ -4655,8 +4787,7 @@ export function createInstancedFoliage(
         isInBoudhaPrecinct(ux, uz, 4.5) ||
         isInPumdikotPrecinct(ux, uz, 4.5) ||
         isInEastPortfolioPrecinct(ux, uz, 3.8) ||
-        isInEastPortfolioHardSurface(ux, uz) ||
-        isInOrbitalAstrolabeExclusion(ux, uz, 2.2)
+        isInEastPortfolioHardSurface(ux, uz)
       ) {
         return true;
       }
@@ -4754,34 +4885,35 @@ export function createInstancedFoliage(
       group.add(fernMesh);
     }
 
-    // 2) Sculpted Multi-Card Flowering Roadside & Woodland Shrub Bushes
-    const shrubCard = new THREE.PlaneGeometry(0.95, 0.85, 2, 2);
+    // 2) Sculpted Multi-Card Flowering Roadside & Woodland Shrub Bushes (base-pivoted at y=0 so stems root in terrain)
+    const shrubCard = new THREE.PlaneGeometry(0.95, 0.88, 2, 3);
+    shrubCard.translate(0, 0.44, 0);
     const scPos = shrubCard.attributes.position;
     const scOcc = new Float32Array(scPos.count);
     const scTw = new Float32Array(scPos.count);
     for (let vi = 0; vi < scPos.count; vi++) {
       const sx = scPos.getX(vi);
-      const sy = scPos.getY(vi) + 0.36;
-      const t = THREE.MathUtils.clamp(sy / 0.85, 0, 1);
-      scPos.setXYZ(vi, sx, sy, Math.sin(t * Math.PI) * 0.12 - Math.abs(sx) * 0.10);
+      const sy = scPos.getY(vi);
+      const t = THREE.MathUtils.clamp(sy / 0.88, 0, 1);
+      scPos.setXYZ(vi, sx, sy, -0.09 * Math.pow(t, 1.5) + (1 - (sx / 0.475) * (sx / 0.475)) * 0.08);
       scOcc[vi] = 0.56 + t * 0.48;
-      scTw[vi] = Math.pow(t, 1.2);
+      scTw[vi] = THREE.MathUtils.smoothstep(t, 0.06, 0.94);
     }
     shrubCard.setAttribute('aCrownOcc', new THREE.BufferAttribute(scOcc, 1));
     shrubCard.setAttribute('aTwigWeight', new THREE.BufferAttribute(scTw, 1));
     shrubCard.computeVertexNormals();
 
     const shrubParts: THREE.BufferGeometry[] = [];
-    for (let c = 0; c < 4; c++) {
+    for (let c = 0; c < 5; c++) {
       const cg = shrubCard.clone();
-      cg.rotateX((c % 2 === 0 ? -0.18 : 0.16));
-      cg.rotateY((c / 4) * Math.PI);
-      cg.translate(Math.cos(c * 1.6) * 0.12, 0, Math.sin(c * 1.6) * 0.12);
+      cg.rotateX(0.28 + (c % 2) * 0.12);
+      cg.rotateY((c / 5) * Math.PI * 2);
+      cg.translate(Math.cos((c / 5) * Math.PI * 2) * 0.06, 0, Math.sin((c / 5) * Math.PI * 2) * 0.06);
       shrubParts.push(cg);
     }
     const shrubTop = shrubCard.clone();
-    shrubTop.rotateX(-Math.PI * 0.42);
-    shrubTop.translate(0, 0.42, 0);
+    shrubTop.rotateX(0.12);
+    shrubTop.translate(0, 0.05, 0);
     shrubParts.push(shrubTop);
     const shrubBushGeo = mergeStaticGeometries(shrubParts);
     const greenShrubMat = makeFoliageMat(textures.broadleafFoliageMap, 0.78);
@@ -4923,10 +5055,11 @@ export function createInstancedFoliage(
 
   return {
     group,
-    update: (elapsed: number, bumpPos?: THREE.Vector3, bumpStrength = 0) => {
+    update: (elapsed: number, bumpPos?: THREE.Vector3, bumpStrength = 0, windSpeed = 0.5) => {
       uTreeTime.value = elapsed;
       if (bumpPos) uBumpPos.value.copy(bumpPos);
       uBumpStrength.value = bumpStrength;
+      uWindPower.value = THREE.MathUtils.clamp(0.72 + windSpeed * 0.58, 0.65, 1.85);
     },
   };
 }
@@ -4965,29 +5098,31 @@ export function createMountainBotanicalFoliageGroup(
     const anchors: BotanicalSprigAnchor[] = [];
     parts.push(
       buildFlaredRootTrunkGeo(
-        [[0, -0.85, 0], [0.01, 0.15, 0], [0.03, 2.2, -0.02], [-0.02, 4.3, 0.02], [0, 5.8, 0]],
-        [0, 1.5, 3.1, 4.7],
-        0.25,
+        [[0, -0.85, 0], [0.01, 0.15, 0], [0.02, 2.2, -0.02], [-0.01, 4.3, 0.02], [0, 5.72, 0]],
+        [0.0, 1.5, 3.1, 4.6],
+        0.24,
         0.018,
-        20,
+        22,
         12,
         0.95,
       ),
     );
     const tiers = [
-      { y: 1.65, count: 5, reach: 1.44, size: 1.08 },
-      { y: 2.55, count: 4, reach: 1.15, size: 0.96 },
-      { y: 3.45, count: 4, reach: 0.85, size: 0.82 },
-      { y: 4.35, count: 3, reach: 0.56, size: 0.66 },
+      { y: 1.65, count: 5, reach: 1.44, size: 0.92 },
+      { y: 2.55, count: 4, reach: 1.15, size: 0.84 },
+      { y: 3.45, count: 4, reach: 0.85, size: 0.74 },
+      { y: 4.35, count: 3, reach: 0.56, size: 0.62 },
     ];
     for (let ti = 0; ti < tiers.length; ti++) {
       const tr = tiers[ti];
       for (let b = 0; b < tr.count; b++) {
         const a = (b / tr.count) * Math.PI * 2 + ti * 0.6;
         const c = Math.cos(a), s = Math.sin(a);
+        const mx = c * tr.reach * 0.55, my = tr.y - 0.16, mz = s * tr.reach * 0.55;
+        const bx = c * tr.reach, by = tr.y - 0.06, bz = s * tr.reach;
         parts.push(
           buildTaperedCurvedBranchGeo(
-            [[0, tr.y, 0], [c * tr.reach * 0.55, tr.y - 0.16, s * tr.reach * 0.55], [c * tr.reach, tr.y - 0.06, s * tr.reach]],
+            [[0, tr.y, 0], [mx, my, mz], [bx, by, bz]],
             0.052 * (1 - ti * 0.15),
             0.012,
             7,
@@ -4995,15 +5130,25 @@ export function createMountainBotanicalFoliageGroup(
           ),
         );
         anchors.push(
-          { x: c * tr.reach * 0.55, y: tr.y - 0.08, z: s * tr.reach * 0.55, dx: c * 0.9, dy: 0.35, dz: s * 0.9, size: tr.size * 0.85, occ: 0.56, twigWeight: 0.45, roll: a },
-          { x: c * tr.reach * 0.92, y: tr.y - 0.03, z: s * tr.reach * 0.92, dx: c * 0.95, dy: 0.25, dz: s * 0.95, size: tr.size, occ: 0.98, twigWeight: 0.85, roll: a + 0.5 },
+          { x: mx, y: my, z: mz, dx: c * 0.92, dy: 0.38, dz: s * 0.92, size: tr.size * 0.82, occ: 0.56, twigWeight: 0.45, roll: a },
+          { x: bx, y: by, z: bz, dx: c * 0.95, dy: 0.30, dz: s * 0.95, size: tr.size, occ: 0.98, twigWeight: 0.85, roll: a + 0.5 },
         );
+        if (ti < 2) {
+          for (const side of [-1, 1]) {
+            const sa = a + side * 0.52;
+            const sx = mx + Math.cos(sa) * tr.reach * 0.42;
+            const sy = my + 0.02;
+            const sz = mz + Math.sin(sa) * tr.reach * 0.42;
+            parts.push(buildTaperedCurvedBranchGeo([[mx, my, mz], [sx, sy, sz]], 0.020, 0.006, 4, 4));
+            anchors.push({ x: sx, y: sy, z: sz, dx: Math.cos(sa) * 0.94, dy: 0.34, dz: Math.sin(sa) * 0.94, size: tr.size * 0.82, occ: 0.9, twigWeight: 0.9, roll: sa });
+          }
+        }
       }
     }
-    anchors.push({ x: 0, y: 5.45, z: 0, dx: 0, dy: 1, dz: 0, size: 0.62, occ: 1.04, twigWeight: 1.0, roll: 0.3 });
+    anchors.push({ x: 0, y: 5.35, z: 0, dx: 0, dy: 1, dz: 0, size: 0.56, occ: 1.04, twigWeight: 1.0, roll: 0.3 });
     return {
       trunkGeo: mergeStaticGeometries(parts),
-      canopyGeo: buildVolumetricSprigCanopyGeo(anchors, 3.35, { cupArch: 0.18, cardAspect: 0.86 }),
+      canopyGeo: buildVolumetricSprigCanopyGeo(anchors, 3.35, { cupArch: 0.12, cardAspect: 0.96 }),
     };
   };
 
@@ -5021,29 +5166,37 @@ export function createMountainBotanicalFoliageGroup(
         0.95,
       ),
     );
+    parts.push(buildTaperedCurvedBranchGeo([[0, 1.9, 0], [0.04, 2.75, -0.04], [0, 3.45, 0]], 0.088, 0.020, 7, 6));
+    anchors.push({ x: 0, y: 3.42, z: 0, dx: 0, dy: 1, dz: 0, size: 0.76, occ: 1.0, twigWeight: 0.9, roll: 0.5 });
+
     for (let b = 0; b < 5; b++) {
       const a = (b / 5) * Math.PI * 2 + 0.2;
       const c = Math.cos(a), s = Math.sin(a);
       const reach = 1.24 + (b % 2) * 0.2;
       const mx = c * reach * 0.52, my = 2.25, mz = s * reach * 0.52;
       const tx = c * reach, ty = 2.75 + (b % 2) * 0.16, tz = s * reach;
-      parts.push(buildTaperedCurvedBranchGeo([[0, 1.65 + (b % 2) * 0.15, 0], [mx, my, mz], [tx, ty, tz]], 0.105, 0.032, 8, 7));
+      parts.push(buildTaperedCurvedBranchGeo([[0, 1.65 + (b % 2) * 0.15, 0], [mx, my, mz], [tx, ty, tz]], 0.105, 0.030, 8, 6));
       anchors.push(
-        { x: mx, y: my + 0.16, z: mz, dx: c * 0.55, dy: 0.82, dz: s * 0.55, size: 0.88, occ: 0.54, twigWeight: 0.5, roll: a },
-        { x: tx, y: ty + 0.14, z: tz, dx: c * 0.72, dy: 0.68, dz: s * 0.72, size: 0.94, occ: 0.92, twigWeight: 0.85, roll: a + 0.8 },
+        { x: mx, y: my, z: mz, dx: c * 0.55, dy: 0.83, dz: s * 0.55, size: 0.68, occ: 0.56, twigWeight: 0.5, roll: a },
+        { x: tx, y: ty, z: tz, dx: c * 0.72, dy: 0.69, dz: s * 0.72, size: 0.70, occ: 0.92, twigWeight: 0.85, roll: a + 0.8 },
       );
       for (const side of [-1, 1]) {
         const sa = a + side * 0.48;
         const sc = Math.cos(sa), ss = Math.sin(sa);
         const stx = mx + sc * 0.78, sty = my + 0.56, stz = mz + ss * 0.78;
         parts.push(buildTaperedCurvedBranchGeo([[mx, my, mz], [stx, sty, stz]], 0.048, 0.014, 6, 5));
-        anchors.push({ x: stx, y: sty + 0.08, z: stz, dx: sc * 0.8, dy: 0.58, dz: ss * 0.8, size: 0.88, occ: 1.02, twigWeight: 0.95, roll: sa });
+        anchors.push({ x: stx, y: sty, z: stz, dx: sc * 0.76, dy: 0.65, dz: ss * 0.76, size: 0.66, occ: 1.0, twigWeight: 0.94, roll: sa });
+        for (const fSide of [-1, 1]) {
+          const fa = sa + fSide * 0.42;
+          const ftx = stx + Math.cos(fa) * 0.34, fty = sty + 0.22, ftz = stz + Math.sin(fa) * 0.34;
+          parts.push(buildTaperedCurvedBranchGeo([[stx, sty, stz], [ftx, fty, ftz]], 0.016, 0.004, 4, 4));
+          anchors.push({ x: ftx, y: fty, z: ftz, dx: Math.cos(fa) * 0.78, dy: 0.62, dz: Math.sin(fa) * 0.78, size: 0.62, occ: 1.05, twigWeight: 1.0, roll: fa });
+        }
       }
     }
-    anchors.push({ x: 0, y: 3.45, z: 0, dx: 0, dy: 1, dz: 0, size: 0.98, occ: 1.0, twigWeight: 0.9, roll: 0.5 });
     return {
       trunkGeo: mergeStaticGeometries(parts),
-      canopyGeo: buildVolumetricSprigCanopyGeo(anchors, 2.95, { cupArch: 0.24, cardAspect: 0.96 }),
+      canopyGeo: buildVolumetricSprigCanopyGeo(anchors, 2.95, { cupArch: 0.16, cardAspect: 1.04 }),
     };
   };
 
@@ -5055,7 +5208,7 @@ export function createMountainBotanicalFoliageGroup(
       trunkGeo: mtnDeodar.trunkGeo,
       canopyGeo: mtnDeodar.canopyGeo,
       tex: textures.pineNeedlesMap,
-      palette: [0x547852, 0x496b47, 0x5f855c, 0x426141],
+      palette: [0xd6eccb, 0xc7e2bd, 0xe2f3d6, 0xbad6b0],
     },
     rhodo: {
       trunkGeo: mtnWide.trunkGeo,

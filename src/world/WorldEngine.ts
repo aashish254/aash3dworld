@@ -92,6 +92,7 @@ import { HIMALAYA_TERRAIN_UNIFORMS } from './himalayaAmphitheater';
 import { createEverestMassif } from './himalayaEverestMassif';
 import { REFLECTIVE_WATER_ENV_UNIFORMS, triggerWaterRipple } from './waterShader';
 import { updateSacredFlameTime } from './janakiMandirCraft';
+import { updateBotanicalCraftTime } from './botanicalCraft';
 import { createPashupatinathComplex } from './pashupatinathComplex';
 import {
   PASHUPATI_COMPLEX,
@@ -137,8 +138,6 @@ import {
   createRecruiterEmbassy,
   createResearchPatentComplex,
 } from './portfolioCampusEast';
-import { createOrbitalAstrolabe } from './orbitalAstrolabeCraft';
-import { EducationPadId, detectOrbitalAstrolabePadAt } from './orbitalAstrolabeData';
 import { soundEngine } from './soundEngine';
 import { BirdEnvironmentState, createAmbientWorldBirds } from './janakiMandirBirds';
 import {
@@ -215,7 +214,6 @@ export interface WorldEngineCallbacks {
   onPerfUpdate?: (metrics: WorldPerfMetrics) => void;
   onPlaceWaypointRequest: (x: number, z: number) => void;
   onInspectHighlight?: (highlight: { title: string; subtitle: string; description: string }) => void;
-  onOpenQualificationPad?: (padId: EducationPadId) => void;
   onBellRing?: () => void;
   onWebglError?: (message: string) => void;
 }
@@ -440,16 +438,6 @@ export class WorldEngine {
   private pumdikotDomeShivaHitTarget: THREE.Mesh | null = null;
   private pumdikotTriggerInnerOfferingFn: (() => void) | null = null;
   private pumdikotBellIndex = -1;
-  private astrolabePadHitTargets: THREE.Mesh[] = [];
-  private setAstrolabePadStateFn:
-    | ((
-        activePad: EducationPadId | null,
-        visitedPads?: ReadonlySet<EducationPadId> | readonly EducationPadId[],
-      ) => void)
-    | null = null;
-  private steppedAstrolabePad: EducationPadId | null = null;
-  private modalAstrolabePad: EducationPadId | null = null;
-  private visitedAstrolabePads = new Set<EducationPadId>();
   private activeTossedPebbles: TossedPebbleEntry[] = [];
   private tossedPebbleGeo: THREE.BufferGeometry | null = null;
   private tossedPebbleMat: THREE.MeshStandardMaterial | null = null;
@@ -1223,7 +1211,6 @@ export class WorldEngine {
       'breath-sensor-lab': () => createResearchPatentComplex(this.textures),
       'agent-infra-monolith': () => createOpenSourceCommons(this.textures),
       'nova-experience-campus': () => createExperienceCertsComplex(this.textures),
-      'orbital-astrolabe': () => createOrbitalAstrolabe(this.textures),
       'recruiter-beacon': () => createRecruiterEmbassy(this.textures),
     };
 
@@ -1473,26 +1460,6 @@ export class WorldEngine {
           this.pumdikotTriggerInnerOfferingFn = built.group.userData.triggerInnerOffering as () => void;
         }
         this.pumdikotBellIndex = this.templeBellEntries.length;
-      }
-      if (lm.id === 'orbital-astrolabe') {
-        const padHits = built.group.userData.astrolabePadHitTargets as THREE.Mesh[] | undefined;
-        if (Array.isArray(padHits)) {
-          for (const mesh of padHits) {
-            mesh.layers.set(2);
-            mesh.userData.nonCollidable = true;
-            this.astrolabePadHitTargets.push(mesh);
-          }
-        }
-        if (typeof built.group.userData.setAstrolabePadState === 'function') {
-          this.setAstrolabePadStateFn = built.group.userData.setAstrolabePadState as (
-            activePad: EducationPadId | null,
-            visitedPads?: ReadonlySet<EducationPadId> | readonly EducationPadId[],
-          ) => void;
-          this.setAstrolabePadStateFn(
-            this.modalAstrolabePad ?? this.steppedAstrolabePad,
-            this.visitedAstrolabePads,
-          );
-        }
       }
       if (built.cameraOccluders && built.cameraOccluders.length > 0) {
         this.cameraOccluders.push(...built.cameraOccluders);
@@ -2215,31 +2182,58 @@ export class WorldEngine {
   }
 
   private buildSakuraPetals(): void {
-    const sakuraSpots = getWorldTreeSpots().filter((s) => s.type === 'sakura');
-    if (sakuraSpots.length === 0) return;
+    const floweringSpots = getWorldTreeSpots().filter(
+      (s) => s.type === 'sakura' || s.type === 'maple' || s.type === 'jacaranda' || s.type === 'gulmohar',
+    );
+    if (floweringSpots.length === 0) return;
 
-    const petalsPerTree = 24;
-    const count = Math.min(1100, sakuraSpots.length * petalsPerTree);
+    const particlesPerTree = 22;
+    const count = Math.min(1450, floweringSpots.length * particlesPerTree);
     const positions = new Float32Array(count * 3);
     const seeds = new Float32Array(count * 3);
+    const colors = new Float32Array(count * 3);
+    const shapes = new Float32Array(count); // 0 = delicate petal, 1 = autumn leaf
+
+    const palette = new THREE.Color();
+    const sakuraTones = ['#ffd9e8', '#ffb7d2', '#ffeef5'];
+    const mapleTones = ['#d94b22', '#b82e14', '#e87e24'];
+    const jacarandaTones = ['#9d7ce6', '#b79cf2', '#7d5cc9'];
+    const gulmoharTones = ['#eb4d28', '#ff7034', '#d4331a'];
 
     for (let i = 0; i < count; i++) {
-      const tree = sakuraSpots[i % sakuraSpots.length];
+      const tree = floweringSpots[i % floweringSpots.length];
       const ang = (i * 2.399963) % (Math.PI * 2);
-      const rad = 0.45 + ((i * 19) % 100) / 28;
+      const rad = 0.55 + ((i * 19) % 100) / 26;
       const baseY = groundHeightAt(tree.x, tree.z);
       positions[i * 3] = tree.x + Math.cos(ang) * rad;
-      positions[i * 3 + 1] = baseY + 1.6 + ((i * 37) % 100) / 24;
+      positions[i * 3 + 1] = baseY + 1.85 + ((i * 37) % 100) / 22;
       positions[i * 3 + 2] = tree.z + Math.sin(ang) * rad;
 
-      seeds[i * 3] = 0.62 + ((i * 13) % 100) / 105; // fall speed
+      const isLeaf = tree.type === 'maple';
+      shapes[i] = isLeaf ? 1.0 : 0.0;
+      seeds[i * 3] = (isLeaf ? 0.52 : 0.62) + ((i * 13) % 100) / 105; // fall speed
       seeds[i * 3 + 1] = ((i * 71) % 628) / 100; // phase
-      seeds[i * 3 + 2] = 0.85 + ((i * 29) % 100) / 120; // size
+      seeds[i * 3 + 2] = (isLeaf ? 1.15 : 0.85) + ((i * 29) % 100) / 120; // size
+
+      const hexList =
+        tree.type === 'maple'
+          ? mapleTones
+          : tree.type === 'jacaranda'
+            ? jacarandaTones
+            : tree.type === 'gulmohar'
+              ? gulmoharTones
+              : sakuraTones;
+      palette.set(hexList[i % hexList.length]);
+      colors[i * 3] = palette.r;
+      colors[i * 3 + 1] = palette.g;
+      colors[i * 3 + 2] = palette.b;
     }
 
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     geo.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 3));
+    geo.setAttribute('aColor', new THREE.BufferAttribute(colors, 3));
+    geo.setAttribute('aShape', new THREE.BufferAttribute(shapes, 1));
 
     const initialHeight = Math.max(1, this.container.clientHeight || window.innerHeight);
     const initialPixelScale =
@@ -2256,19 +2250,23 @@ export class WorldEngine {
       },
       vertexShader: `
         attribute vec3 aSeed;
+        attribute vec3 aColor;
+        attribute float aShape;
         uniform float uTime;
         uniform float uPixelScale;
         uniform vec2 uWind;
         varying float vAlpha;
         varying float vRot;
+        varying vec3 vColor;
+        varying float vShape;
         void main() {
           float fallCycle = fract(uTime * 0.13 * aSeed.x + aSeed.y * 0.159);
-          float yOffset = (0.55 - fallCycle) * 4.4;
+          float yOffset = (0.58 - fallCycle) * 4.5;
           vec2 swirl = vec2(
-            sin(uTime * 1.25 + aSeed.y) * 1.25,
-            cos(uTime * 1.05 + aSeed.y * 1.3) * 1.25
+            sin(uTime * 1.25 + aSeed.y) * 1.32 + cos(uTime * 2.1 + aSeed.y * 1.7) * 0.28,
+            cos(uTime * 1.05 + aSeed.y * 1.3) * 1.32 + sin(uTime * 1.85 + aSeed.y * 0.9) * 0.26
           );
-          vec2 windSweep = uWind * (fallCycle * 2.2);
+          vec2 windSweep = uWind * (fallCycle * 2.4);
           vec3 p = position + vec3(
             swirl.x + windSweep.x,
             yOffset,
@@ -2279,27 +2277,34 @@ export class WorldEngine {
           float farFade = 1.0 - smoothstep(46.0, 108.0, camDist);
           float cycleFade = smoothstep(0.0, 0.12, fallCycle) * (1.0 - smoothstep(0.84, 1.0, fallCycle));
           vAlpha = farFade * cycleFade * 0.92;
-          vRot = uTime * 2.3 + aSeed.y;
+          vRot = uTime * (2.2 + aShape * 0.7) + aSeed.y;
+          vColor = aColor;
+          vShape = aShape;
           gl_Position = projectionMatrix * mvPosition;
-          gl_PointSize = clamp((16.5 * aSeed.z * uPixelScale) / max(camDist, 1.0), 1.8, 18.0 * uPixelScale);
+          gl_PointSize = clamp((16.5 * aSeed.z * uPixelScale) / max(camDist, 1.0), 1.8, 19.0 * uPixelScale);
         }
       `,
       fragmentShader: `
         uniform vec3 uLightTint;
         varying float vAlpha;
         varying float vRot;
+        varying vec3 vColor;
+        varying float vShape;
         void main() {
           vec2 uv = gl_PointCoord - vec2(0.5);
           float c = cos(vRot);
           float s = sin(vRot);
           vec2 p = vec2(uv.x * c - uv.y * s, uv.x * s + uv.y * c);
-          // Delicate notched cherry blossom petal silhouette
           float notch = smoothstep(0.0, 0.18, p.y) * 0.12 * exp(-p.x * p.x * 40.0);
-          float d = length(vec2(p.x * 1.15, (p.y + notch) * 1.78)) * 2.0;
+          float petalD = length(vec2(p.x * 1.15, (p.y + notch) * 1.78)) * 2.0;
+          float leafAngle = atan(p.y, p.x);
+          float leafLobes = 1.0 + 0.24 * cos(leafAngle * 5.0);
+          float leafD = (length(p) * 2.25) / leafLobes;
+          float d = mix(petalD, leafD, vShape);
           float a = smoothstep(1.0, 0.22, d) * vAlpha;
           if (a < 0.02) discard;
-          vec3 basePetal = mix(vec3(1.0, 0.86, 0.92), vec3(0.97, 0.62, 0.77), clamp(d, 0.0, 1.0));
-          gl_FragColor = vec4(basePetal * uLightTint, a);
+          vec3 baseTone = mix(vColor * 1.08, vColor * 0.82, clamp(d, 0.0, 1.0));
+          gl_FragColor = vec4(baseTone * uLightTint, a);
         }
       `,
     });
@@ -4177,21 +4182,10 @@ export class WorldEngine {
       this.pumdikotNandiBellHitTarget !== null ||
       this.pumdikotPorticoHitTarget !== null ||
       this.pumdikotInnerLingamHitTarget !== null ||
-      this.pumdikotDomeShivaHitTarget !== null ||
-      this.astrolabePadHitTargets.length > 0
+      this.pumdikotDomeShivaHitTarget !== null
     ) {
       this.raycaster.layers.set(2);
       this.raycaster.setFromCamera(_pointer, this.camera);
-      if (this.astrolabePadHitTargets.length > 0) {
-        const padHits = this.raycaster.intersectObjects(this.astrolabePadHitTargets, false);
-        if (padHits.length > 0) {
-          const padId = padHits[0].object.userData.astrolabePadId as EducationPadId | undefined;
-          if (padId === 'vit' || padId === 'kmss') {
-            this.activateEducationPad(padId);
-            return;
-          }
-        }
-      }
       if (this.pumdikotInnerLingamHitTarget) {
         if (this.raycaster.intersectObject(this.pumdikotInnerLingamHitTarget, false).length > 0) {
           this.offerPumdikotBelAndDiya();
@@ -4804,40 +4798,6 @@ export class WorldEngine {
     this.callbacks.onInspectHighlight?.(PUMDIKOT_HIGHLIGHTS.colossalShiva);
   }
 
-  public syncVisitedEducationPads(pads: readonly EducationPadId[]): void {
-    this.visitedAstrolabePads.clear();
-    for (const pad of pads) {
-      this.visitedAstrolabePads.add(pad);
-    }
-    this.setAstrolabePadStateFn?.(
-      this.modalAstrolabePad ?? this.steppedAstrolabePad,
-      this.visitedAstrolabePads,
-    );
-  }
-
-  public setModalQualificationPad(padId: EducationPadId | null): void {
-    this.modalAstrolabePad = padId;
-    this.setAstrolabePadStateFn?.(
-      this.modalAstrolabePad ?? this.steppedAstrolabePad,
-      this.visitedAstrolabePads,
-    );
-    this.scheduleImmediateRender();
-  }
-
-  public activateEducationPad(padId: EducationPadId): void {
-    this.visitedAstrolabePads.add(padId);
-    this.modalAstrolabePad = padId;
-    this.keysPressed.clear();
-    this.walkTarget = null;
-    this.walkMarkerMesh.visible = false;
-    this.setAstrolabePadStateFn?.(padId, this.visitedAstrolabePads);
-    soundEngine.playBellChime();
-    this.callbacks.onOpenQualificationPad?.(padId);
-    this.lastContextualAction = this.getContextualAction();
-    this.emitHud(true);
-    this.scheduleImmediateRender();
-  }
-
   private getContextualAction(): ContextualWorldAction | null {
     const nearest = findNearestLandmark(this.playerPos.x, this.playerPos.z);
 
@@ -4994,11 +4954,6 @@ export class WorldEngine {
       this.toggleMeditation(action.index);
       return;
     }
-    if (action.kind === 'inspect-astrolabe-pad') {
-      const padId: EducationPadId = action.index === 1 ? 'kmss' : 'vit';
-      this.activateEducationPad(padId);
-      return;
-    }
     if (action.kind === 'landmark' && action.landmark) {
       soundEngine.playClick();
       this.callbacks.onSelectLandmark(action.landmark);
@@ -5018,7 +4973,6 @@ export class WorldEngine {
     const ly = groundHeightAt(lm.position.x, lm.position.z);
     const id = lm.id;
     const isTallTower = id === 'vit-vellore-tower';
-    const isAstrolabe = id === 'orbital-astrolabe';
     const isProjects = id === 'aniflow-studio';
     const isResearch = id === 'breath-sensor-lab';
     const isOpenSource = id === 'agent-infra-monolith';
@@ -5039,19 +4993,17 @@ export class WorldEngine {
             ? 14.0
             : isPumdikot
               ? 12.5
-              : isAstrolabe
-                ? 6.4
-                : isTallTower
-                  ? 9.0
-                  : isOpenSource
-                    ? 9.5
-                    : isResearch || isContact
-                      ? 8.5
-                      : isProjects
-                        ? 8.2
-                        : isExperience
-                          ? 7.8
-                          : 2.8;
+              : isTallTower
+                ? 9.0
+                : isOpenSource
+                  ? 9.5
+                  : isResearch || isContact
+                    ? 8.5
+                    : isProjects
+                      ? 8.2
+                      : isExperience
+                        ? 7.8
+                        : 2.8;
     const focusDist = isJanaki
       ? 60
       : isLumbini
@@ -5062,21 +5014,19 @@ export class WorldEngine {
             ? 70.0
             : isPumdikot
               ? 74.0
-              : isAstrolabe
-                ? 36.0
-                : isProjects
-                  ? 60.0
-                  : isOpenSource
-                    ? 58.0
-                    : isResearch
-                      ? 56.0
-                      : isTallTower
-                        ? 54.0
-                        : isExperience
-                          ? 52.0
-                          : isContact
-                            ? 50.0
-                            : 13.0;
+              : isProjects
+                ? 60.0
+                : isOpenSource
+                  ? 58.0
+                  : isResearch
+                    ? 56.0
+                    : isTallTower
+                      ? 54.0
+                      : isExperience
+                        ? 52.0
+                        : isContact
+                          ? 50.0
+                          : 13.0;
     const camYOffset = isJanaki
       ? 8.5
       : isLumbini
@@ -5085,20 +5035,18 @@ export class WorldEngine {
           ? 14.5
           : isPumdikot
             ? 10.5
-            : isAstrolabe
-              ? 6.2
-              : isProjects
-                ? 10.5
-                : isOpenSource
-                  ? 10.0
-                  : isResearch
-                    ? 9.5
-                    : isTallTower
-                      ? 9.2
-                      : isExperience || isContact
-                        ? 8.8
-                        : 4.5;
-    const azimuthOffset = isJanaki ? 0.2 : isLumbini ? 0.34 : isPagoda ? -0.52 : isAstrolabe ? -0.45 : 0.32;
+            : isProjects
+              ? 10.5
+              : isOpenSource
+                ? 10.0
+                : isResearch
+                  ? 9.5
+                  : isTallTower
+                    ? 9.2
+                    : isExperience || isContact
+                      ? 8.8
+                      : 4.5;
+    const azimuthOffset = isJanaki ? 0.2 : isLumbini ? 0.34 : isPagoda ? -0.52 : 0.32;
     lookOut.set(lm.position.x, ly + lookYOffset, lm.position.z);
     camOut.set(
       lookOut.x + Math.sin(this.cameraYaw + azimuthOffset) * focusDist,
@@ -5284,15 +5232,13 @@ export class WorldEngine {
       const inPashupatiSanctum =
         Math.abs(safe.x - PASHUPATI_COMPLEX.centerX) <= 8.2 &&
         Math.abs(safe.z - PASHUPATI_COMPLEX.centerZ) <= 8.2;
-      const atOrbitalAstrolabeWest =
-        Math.abs(safe.x - 56) <= 8.0 && Math.abs(safe.z - 48) <= 8.0;
-      if (atPashupatiWestPlaza || atOrbitalAstrolabeWest) {
-        // Face East directly toward the gate / Orbital Astrolabe monument
+      if (atPashupatiWestPlaza) {
+        // Face East directly toward the gate
         this.playerYaw = Math.PI * 0.5;
         this.cameraYaw = -Math.PI * 0.5;
         this.targetCameraYaw = -Math.PI * 0.5;
-        this.cameraPitch = atOrbitalAstrolabeWest ? 0.2 : 0.24;
-        this.targetCameraPitch = atOrbitalAstrolabeWest ? 0.2 : 0.24;
+        this.cameraPitch = 0.24;
+        this.targetCameraPitch = 0.24;
       } else if (atBoudhaSouthPlaza) {
         // Face North directly toward Boudhanath Kora Dwar & Great Stupa spire
         this.playerYaw = Math.PI;
@@ -5698,6 +5644,7 @@ export class WorldEngine {
     this.birdEnvState.windX = profile.windDriftX * gust;
     this.birdEnvState.windZ = profile.windDriftZ * gust;
     this.birdEnvState.windSpeed = Math.hypot(this.birdEnvState.windX, this.birdEnvState.windZ);
+    updateBotanicalCraftTime(elapsed, this.birdEnvState.windSpeed);
     this.birdEnvState.sunColorHex = state.sunColor;
     this.birdEnvState.skyColorHex = state.skyHorizonColor;
     this.birdEnvState.lanternIntensity = state.lanternIntensity;
@@ -5977,7 +5924,12 @@ export class WorldEngine {
       this.peaceParklandController?.update(elapsed);
     }
     this.treeBumpStrength *= Math.exp(-5.5 * dt);
-    this.foliageController.update(elapsed, this.treeBumpPos, this.treeBumpStrength);
+    this.foliageController.update(
+      elapsed,
+      this.treeBumpPos,
+      this.treeBumpStrength,
+      this.birdEnvState.windSpeed,
+    );
 
     // Pick up to 6 closest/active props to bend grass blades dynamically
     let interactorCount = 0;
@@ -7089,21 +7041,6 @@ export class WorldEngine {
 
     this.character.root.position.copy(this.playerPos);
     this.character.root.rotation.y = this.playerYaw;
-
-    // Detect stepping onto Orbital Astrolabe qualification sensor pads (hysteresis prevents chattering)
-    if (this.gameState === 'playing' && !this.focusedLandmark) {
-      const padEnter = detectOrbitalAstrolabePadAt(this.playerPos.x, this.playerPos.z, 1.0);
-      if (padEnter !== null && padEnter !== this.steppedAstrolabePad) {
-        this.steppedAstrolabePad = padEnter;
-        this.activateEducationPad(padEnter);
-      } else if (this.steppedAstrolabePad !== null) {
-        const padStay = detectOrbitalAstrolabePadAt(this.playerPos.x, this.playerPos.z, 1.28);
-        if (padStay === null) {
-          this.steppedAstrolabePad = null;
-          this.setAstrolabePadStateFn?.(this.modalAstrolabePad, this.visitedAstrolabePads);
-        }
-      }
-    }
 
     const nearest = findNearestLandmark(this.playerPos.x, this.playerPos.z);
     for (const [id, ring] of this.landmarkRings.entries()) {

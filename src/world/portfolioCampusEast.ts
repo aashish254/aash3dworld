@@ -13,6 +13,13 @@ import {
   PortfolioCampusMaterials,
   createPortfolioCampusMaterials,
 } from './portfolioCampusTextures';
+import { buildVitMainGateMonument } from './vitGateMonumentCraft';
+import { buildKmcStoneStatue } from './kmcStoneStatueCraft';
+import {
+  addDetailedQuadCornerTree,
+  addDetailedTerracottaPlanter,
+  updateBotanicalCraftTime,
+} from './botanicalCraft';
 
 function makeContactShadowDisc(radius: number, shadowTex: THREE.Texture): THREE.Mesh {
   const mat = new THREE.MeshBasicMaterial({
@@ -143,22 +150,9 @@ function addCourtyardPlanter(
   x: number,
   z: number,
   mats: PortfolioCampusMaterials,
+  seed = 3107,
 ): void {
-  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.44, 0.56, 12), mats.terracottaMat);
-  pot.position.set(x, 0.38, z);
-  pot.castShadow = true;
-  pot.receiveShadow = true;
-  const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.56, 1), mats.planterLeafMat);
-  bush.position.set(x, 0.88, z);
-  bush.scale.set(1.1, 0.88, 1.1);
-  bush.castShadow = true;
-  parent.add(pot, bush);
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * Math.PI * 2 + 0.4;
-    const bloom = new THREE.Mesh(new THREE.DodecahedronGeometry(0.14, 0), mats.planterBloomMat);
-    bloom.position.set(x + Math.cos(a) * 0.36, 1.08 + (i % 2) * 0.08, z + Math.sin(a) * 0.36);
-    parent.add(bloom);
-  }
+  addDetailedTerracottaPlanter(parent, x, 0.1, z, mats.terracottaMat, mats.botanical, seed);
 }
 
 /**
@@ -449,8 +443,8 @@ function buildPrecinctShell(
     addLampBollard(group, lx, plazaTopY, lz, mats);
   }
 
-  addCourtyardPlanter(group, -spec.halfX + 2.4, -spec.gateHalfW - 3.4, mats);
-  addCourtyardPlanter(group, -spec.halfX + 2.4, spec.gateHalfW + 3.4, mats);
+  addCourtyardPlanter(group, -spec.halfX + 2.4, -spec.gateHalfW - 3.4, mats, 3107);
+  addCourtyardPlanter(group, -spec.halfX + 2.4, spec.gateHalfW + 3.4, mats, 3191);
 }
 
 function addAngledLectern(
@@ -534,45 +528,26 @@ function addQuadCornerTree(
   parent: THREE.Group,
   x: number,
   z: number,
-  foliageMat: THREE.Material,
+  species: 'crimson' | 'green',
   mats: PortfolioCampusMaterials,
   seed: number,
 ): void {
-  const g = new THREE.Group();
-  g.position.set(x, 0.1, z);
-
-  const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.05, 0.28, 16), mats.sandstoneMat);
-  ring.position.y = 0.14;
-  ring.castShadow = true;
-  ring.receiveShadow = true;
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.32, 2.75, 10), mats.teakWoodMat);
-  trunk.position.y = 1.5;
-  trunk.castShadow = true;
-  g.add(ring, trunk);
-
-  const puffs: Array<[number, number, number, number]> = [
-    [0, 3.65, 0, 1.65],
-    [-0.95, 3.15, 0.55, 1.2],
-    [0.95, 3.2, -0.45, 1.25],
-    [0.35, 3.1, 0.95, 1.15],
-    [-0.45, 3.25, -0.85, 1.15],
-  ];
-  puffs.forEach(([px, py, pz, r], idx) => {
-    const c = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 1), foliageMat);
-    c.position.set(px, py + Math.sin(seed + idx) * 0.12, pz);
-    c.scale.set(1.12, 0.84, 1.12);
-    c.castShadow = true;
-    c.receiveShadow = true;
-    g.add(c);
-  });
-
-  parent.add(g);
+  addDetailedQuadCornerTree(
+    parent,
+    x,
+    0.1,
+    z,
+    species,
+    mats.sandstoneMat,
+    mats.botanical,
+    seed,
+  );
 }
 
 /**
  * 1. EDUCATION PRECINCT (56m x 56m) — Open Landscaped Academic Heritage Quad:
- *    Central Indo-Saracenic VIT Clock Tower, Walk-Through Convocation Arch,
- *    Open-Sided Nepali Newari Falcha for KMSS Bagbazar, Rotating Armillary Garden,
+ *    Central Indo-Saracenic VIT Clock Tower, Monumental VIT University Main Gate Granite Monolith,
+ *    Sculpted KMC Bagbazar Stone Statue Monument, Rotating Armillary Garden,
  *    Lotus & Brass Scroll Reflecting Pool, and Museum Bronze Lecterns.
  */
 export function createEducationCampus(textures: ProceduralTextureSet): LandmarkBuildResult {
@@ -776,101 +751,18 @@ export function createEducationCampus(textures: ProceduralTextureSet): LandmarkB
   group.add(tower);
 
   // ---------------------------------------------------------------------------
-  // NW QUAD (-14.5, -15.5): Walk-Through VIT Convocation Arch & B.Tech Lectern
+  // NW QUAD (-14.0, -16.2): Monumental VIT University Main Gate Granite Monolith
   // ---------------------------------------------------------------------------
-  const convArch = new THREE.Group();
-  convArch.position.set(-14.5, 0.1, -15.5);
+  group.add(buildVitMainGateMonument(textures, mats));
 
-  const archRunner = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.08, 4.4), mats.sandstoneMat);
-  archRunner.position.y = 0.06;
-  archRunner.receiveShadow = true;
-  convArch.add(archRunner);
-
-  for (const px of [-3.7, 3.7]) {
-    const pBase = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.65, 1.75), mats.sandstoneMat);
-    pBase.position.set(px, 0.36, 0);
-    pBase.castShadow = true;
-    const pShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.62, 4.2, 12), mats.brickMat);
-    pShaft.position.set(px, 2.75, 0);
-    pShaft.castShadow = true;
-    const pCap = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.44, 1.58), mats.sandstoneMat);
-    pCap.position.set(px, 5.05, 0);
-    pCap.castShadow = true;
-    const pFinial = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.88, 10), mats.copperDomeMat);
-    pFinial.position.set(px, 5.7, 0);
-    convArch.add(pBase, pShaft, pCap, pFinial);
-  }
-
-  const archRib = new THREE.Mesh(new THREE.TorusGeometry(3.7, 0.38, 10, 24, Math.PI), mats.sandstoneMat);
-  archRib.position.y = 5.05;
-  archRib.castShadow = true;
-  const archEntablature = new THREE.Mesh(new THREE.BoxGeometry(8.9, 0.55, 1.35), mats.sandstoneMat);
-  archEntablature.position.y = 5.45;
-  archEntablature.castShadow = true;
-  // Sculpted Gilded Mortarboard & Scroll Crest atop the Convocation Arch
-  const capBoard = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.14, 1.45), mats.obsidianSteelMat);
-  capBoard.position.set(0, 6.25, 0);
-  capBoard.rotation.y = Math.PI / 4;
-  const capCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.56, 0.48, 12), mats.brassMat);
-  capCrown.position.y = 5.95;
-  const scrollRoll = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 1.6, 12), mats.sandstoneMat);
-  scrollRoll.rotation.z = Math.PI / 2;
-  scrollRoll.position.set(0, 5.95, 0.78);
-  convArch.add(archRib, archEntablature, capBoard, capCrown, scrollRoll);
-  group.add(convArch);
-
-  addAngledLectern(group, -14.5, -11.0, 3.2, 1.6, 0.42, mats.vitBannerMat, mats);
+  addAngledLectern(group, -9.5, -11.4, 3.2, 1.6, 0.35, mats.vitBannerMat, mats);
 
   // ---------------------------------------------------------------------------
-  // NE QUAD (+14.5, -15.5): Open-Sided Nepali Newari Falcha Pavilion (KMSS)
+  // NE QUAD (+14.8, -16.0): Sculpted KMC Bagbazar Stone Statue Monument (No Building)
   // ---------------------------------------------------------------------------
-  const falcha = new THREE.Group();
-  falcha.position.set(14.5, 0.1, -15.5);
+  group.add(buildKmcStoneStatue(textures, mats));
 
-  const falchaPlinth = new THREE.Mesh(new THREE.BoxGeometry(7.0, 0.42, 5.4), mats.brickMat);
-  falchaPlinth.position.y = 0.21;
-  falchaPlinth.castShadow = true;
-  falchaPlinth.receiveShadow = true;
-  const falchaDeck = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.08, 4.8), mats.sandstoneMat);
-  falchaDeck.position.y = 0.44;
-  falchaDeck.receiveShadow = true;
-  falcha.add(falchaPlinth, falchaDeck);
-
-  // Carved open Sal-wood corner pillars & diagonal struts (ZERO closed walls)
-  for (const fx of [-2.55, 2.55]) {
-    for (const fz of [-1.85, 1.85]) {
-      const fBase = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.28, 0.46), mats.sandstoneMat);
-      fBase.position.set(fx, 0.58, fz);
-      const fPost = new THREE.Mesh(new THREE.BoxGeometry(0.26, 2.95, 0.26), mats.teakWoodMat);
-      fPost.position.set(fx, 2.15, fz);
-      fPost.castShadow = true;
-      falcha.add(fBase, fPost);
-    }
-  }
-  const fBeamF = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.28, 0.28), mats.teakWoodMat);
-  fBeamF.position.set(0, 3.65, 1.85);
-  const fBeamB = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.28, 0.28), mats.teakWoodMat);
-  fBeamB.position.set(0, 3.65, -1.85);
-  const fRoof1 = new THREE.Mesh(new THREE.ConeGeometry(4.65, 1.45, 4), mats.terracottaMat);
-  fRoof1.rotation.y = Math.PI / 4;
-  fRoof1.scale.set(1.18, 1.0, 0.92);
-  fRoof1.position.y = 4.52;
-  fRoof1.castShadow = true;
-  const fRoof2 = new THREE.Mesh(new THREE.ConeGeometry(2.65, 0.95, 4), mats.crimsonGateMat);
-  fRoof2.rotation.y = Math.PI / 4;
-  fRoof2.scale.set(1.14, 1.0, 0.9);
-  fRoof2.position.y = 5.45;
-  fRoof2.castShadow = true;
-  const fGajur = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.92, 12), mats.brassMat);
-  fGajur.position.y = 6.28;
-  // Interior open wooden rest bench inside Falcha
-  const fBenchSeat = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.12, 0.72), mats.teakWoodMat);
-  fBenchSeat.position.set(0, 0.88, -0.35);
-  fBenchSeat.castShadow = true;
-  falcha.add(fBeamF, fBeamB, fRoof1, fRoof2, fGajur, fBenchSeat);
-  group.add(falcha);
-
-  addAngledLectern(group, 14.5, -11.0, 3.2, 1.6, -0.42, mats.kmssBannerMat, mats);
+  addAngledLectern(group, 18.4, -11.2, 3.2, 1.6, -0.42, mats.kmssBannerMat, mats);
 
   // ---------------------------------------------------------------------------
   // SW QUAD (-14.5, +15.5): Rotating Armillary Sphere Garden & Curriculum Lecterns
@@ -967,11 +859,209 @@ export function createEducationCampus(textures: ProceduralTextureSet): LandmarkB
   addAngledLectern(group, 14.5, 9.8, 3.1, 1.55, -2.65, mats.eduResearchVitMat, mats);
   addGardenBench(group, 20.2, 15.5, -Math.PI / 2, mats);
 
-  // 4 Ornamental Maple & Blossom Campus Trees in Corner Tree-Wells
-  addQuadCornerTree(group, -22.8, -22.8, mats.crimsonLeafMat, mats, 1.1);
-  addQuadCornerTree(group, 22.8, -22.8, mats.planterLeafMat, mats, 2.3);
-  addQuadCornerTree(group, -22.8, 22.8, mats.crimsonLeafMat, mats, 3.7);
-  addQuadCornerTree(group, 22.8, 22.8, mats.planterLeafMat, mats, 4.9);
+  // 4 Ornamental Maple & Peepal Specimen Trees in Corner Tree-Wells
+  addQuadCornerTree(group, -22.8, -22.8, 'crimson', mats, 1011);
+  addQuadCornerTree(group, 22.8, -22.8, 'green', mats, 2023);
+  addQuadCornerTree(group, -22.8, 22.8, 'crimson', mats, 3037);
+  addQuadCornerTree(group, 22.8, 22.8, 'green', mats, 4049);
+
+  // Drifting 5-lobed crimson/scarlet maple leaves spiraling gently down from the NW & SW canopies
+  const mapleLeafCount = 72;
+  const leafPositions = new Float32Array(mapleLeafCount * 3);
+  const leafSeeds = new Float32Array(mapleLeafCount);
+  const mapleTreeOrigins: Array<[number, number]> = [
+    [-22.8, -22.8],
+    [-22.8, 22.8],
+  ];
+  for (let i = 0; i < mapleLeafCount; i++) {
+    const [tx, tz] = mapleTreeOrigins[i % 2];
+    const ang = i * 2.39996323;
+    const rad = 0.8 + ((i * 37) % 100) / 100 * 3.1;
+    leafPositions[i * 3] = tx + Math.cos(ang) * rad;
+    leafPositions[i * 3 + 1] = 0.35 + ((i * 53) % 100) / 100 * 4.55;
+    leafPositions[i * 3 + 2] = tz + Math.sin(ang) * rad;
+    leafSeeds[i] = ((i * 19) % 100) / 100 * 6.2831;
+  }
+  const mapleLeafGeo = new THREE.BufferGeometry();
+  mapleLeafGeo.setAttribute('position', new THREE.BufferAttribute(leafPositions, 3));
+  mapleLeafGeo.setAttribute('aSeed', new THREE.BufferAttribute(leafSeeds, 1));
+  const mapleLeafUniforms = {
+    uTime: { value: 0 },
+    uWind: { value: 0.45 },
+    uWindDir: { value: new THREE.Vector2(0.7, 0.35) },
+  };
+  const mapleLeafMat = new THREE.ShaderMaterial({
+    uniforms: mapleLeafUniforms,
+    transparent: true,
+    depthWrite: false,
+    vertexShader: `
+      attribute float aSeed;
+      uniform float uTime;
+      uniform float uWind;
+      uniform vec2 uWindDir;
+      varying float vAlpha;
+      varying float vSpin;
+      varying float vHue;
+      void main() {
+        vec3 p = position;
+        float fallSpan = 4.65;
+        float cycle = mod(p.y - uTime * (0.24 + uWind * 0.14) + aSeed, fallSpan);
+        float fallProg = 1.0 - cycle / fallSpan;
+        p.y = 0.24 + cycle;
+        float flutter = 0.55 + uWind * 0.85;
+        p.x += sin(uTime * 1.3 + aSeed * 2.1 + cycle * 1.45) * flutter + uWindDir.x * fallProg * 1.15;
+        p.z += cos(uTime * 1.05 + aSeed * 1.7 + cycle * 1.25) * flutter + uWindDir.y * fallProg * 1.15;
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        gl_PointSize = clamp(36.0 / max(1.5, -mv.z), 3.5, 13.0);
+        vAlpha = smoothstep(0.24, 0.85, p.y) * (1.0 - smoothstep(4.2, 4.88, p.y));
+        vSpin = uTime * 2.35 + aSeed * 2.0;
+        vHue = fract(aSeed * 1.618);
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: `
+      varying float vAlpha;
+      varying float vSpin;
+      varying float vHue;
+      void main() {
+        vec2 uv = gl_PointCoord - 0.5;
+        float c = cos(vSpin);
+        float s = sin(vSpin);
+        vec2 ruv = vec2(uv.x * c - uv.y * s, uv.x * s + uv.y * c);
+        float ang = atan(ruv.y, ruv.x);
+        float r = length(ruv);
+        // 5-lobed serrated Japanese maple silhouette
+        float lobe = 0.24 + 0.135 * cos(ang * 5.0 - 1.57) + 0.045 * cos(ang * 10.0);
+        if (r > lobe) discard;
+        vec3 crimson = vec3(0.56, 0.07, 0.05);
+        vec3 scarlet = vec3(0.84, 0.18, 0.07);
+        vec3 copper = vec3(0.88, 0.34, 0.10);
+        vec3 col = mix(crimson, mix(scarlet, copper, vHue), 0.45 + 0.45 * sin(vSpin * 0.7));
+        gl_FragColor = vec4(col, vAlpha * 0.9);
+      }
+    `,
+  });
+  const fallingMapleLeaves = new THREE.Points(mapleLeafGeo, mapleLeafMat);
+  fallingMapleLeaves.name = 'EducationFallingMapleLeaves';
+  fallingMapleLeaves.frustumCulled = false;
+  fallingMapleLeaves.userData.noMerge = true;
+  fallingMapleLeaves.userData.nonCollidable = true;
+  group.add(fallingMapleLeaves);
+
+  // 4 Animated Garden Butterflies orbiting the VIT Gate hibiscus hedge & SE lotus pool
+  interface GardenButterflyRig {
+    root: THREE.Group;
+    wingL: THREE.Mesh;
+    wingR: THREE.Mesh;
+    anchorX: number;
+    anchorY: number;
+    anchorZ: number;
+    rx: number;
+    rz: number;
+    speed: number;
+    phase: number;
+  }
+  const gardenButterflies: GardenButterflyRig[] = [];
+  const butterflyBodyGeo = new THREE.BoxGeometry(0.012, 0.012, 0.048);
+  const butterflyBodyMat = new THREE.MeshStandardMaterial({
+    color: 0x1e1815,
+    roughness: 0.7,
+    metalness: 0.05,
+  });
+  const wingGeoL = new THREE.PlaneGeometry(0.052, 0.046);
+  wingGeoL.rotateX(-Math.PI / 2);
+  wingGeoL.translate(-0.026, 0, 0);
+  const wingGeoR = new THREE.PlaneGeometry(0.052, 0.046);
+  wingGeoR.rotateX(-Math.PI / 2);
+  wingGeoR.translate(0.026, 0, 0);
+
+  const butterflySpecs: Array<{
+    ax: number;
+    ay: number;
+    az: number;
+    rx: number;
+    rz: number;
+    speed: number;
+    phase: number;
+    hex: number;
+  }> = [
+    { ax: -14.2, ay: 1.38, az: -14.6, rx: 1.65, rz: 0.95, speed: 0.72, phase: 0.4, hex: 0xf59e0b },
+    { ax: -13.6, ay: 1.48, az: -15.1, rx: 1.35, rz: 0.85, speed: 0.88, phase: 2.1, hex: 0xfb7185 },
+    { ax: 14.5, ay: 1.28, az: 15.6, rx: 2.15, rz: 1.85, speed: 0.64, phase: 3.7, hex: 0xfbbf24 },
+    { ax: 15.1, ay: 1.38, az: 14.9, rx: 1.75, rz: 1.55, speed: 0.79, phase: 5.2, hex: 0xf97316 },
+  ];
+
+  for (const bSpec of butterflySpecs) {
+    const bRoot = new THREE.Group();
+    bRoot.position.set(bSpec.ax, bSpec.ay, bSpec.az);
+    bRoot.userData.noMerge = true;
+    bRoot.userData.nonCollidable = true;
+
+    const wingMat = new THREE.MeshStandardMaterial({
+      color: bSpec.hex,
+      emissive: bSpec.hex,
+      emissiveIntensity: 0.14,
+      roughness: 0.45,
+      metalness: 0.05,
+      side: THREE.DoubleSide,
+    });
+    const body = new THREE.Mesh(butterflyBodyGeo, butterflyBodyMat);
+    const wingL = new THREE.Mesh(wingGeoL, wingMat);
+    const wingR = new THREE.Mesh(wingGeoR, wingMat);
+    bRoot.add(body, wingL, wingR);
+    group.add(bRoot);
+
+    gardenButterflies.push({
+      root: bRoot,
+      wingL,
+      wingR,
+      anchorX: bSpec.ax,
+      anchorY: bSpec.ay,
+      anchorZ: bSpec.az,
+      rx: bSpec.rx,
+      rz: bSpec.rz,
+      speed: bSpec.speed,
+      phase: bSpec.phase,
+    });
+  }
+
+  // Wind & Ambience Animation Driver for Education Precinct flora & butterflies
+  const botanyWindDriver = new THREE.Object3D();
+  botanyWindDriver.name = 'EducationBotanyWindDriver';
+  botanyWindDriver.position.set(0, 1.0, 0);
+  botanyWindDriver.userData.noMerge = true;
+  botanyWindDriver.userData.nonCollidable = true;
+  botanyWindDriver.userData.onEnvironmentUpdate = (env: {
+    elapsed: number;
+    windSpeed?: number;
+    windX?: number;
+    windZ?: number;
+  }) => {
+    const t = env.elapsed;
+    const windSpeed = env.windSpeed ?? 1.0;
+    updateBotanicalCraftTime(t, windSpeed);
+    mapleLeafUniforms.uTime.value = t;
+    mapleLeafUniforms.uWind.value = THREE.MathUtils.clamp(windSpeed * 0.32, 0.2, 1.15);
+    mapleLeafUniforms.uWindDir.value.set(env.windX ?? 0.65, env.windZ ?? 0.35);
+
+    for (const bf of gardenButterflies) {
+      const a = t * bf.speed + bf.phase;
+      const nx = bf.anchorX + Math.sin(a) * bf.rx + Math.sin(a * 2.1) * 0.28;
+      const nz = bf.anchorZ + Math.cos(a * 0.85) * bf.rz + Math.cos(a * 1.7) * 0.24;
+      const ny = bf.anchorY + Math.sin(t * 2.6 + bf.phase) * 0.16;
+      const dx = nx - bf.root.position.x;
+      const dz = nz - bf.root.position.z;
+      bf.root.position.set(nx, ny, nz);
+      if (dx * dx + dz * dz > 1e-7) {
+        bf.root.rotation.y = Math.atan2(dx, dz);
+      }
+      const flap = Math.sin(t * 16.5 + bf.phase * 3.0) * 0.86;
+      bf.wingL.rotation.z = flap;
+      bf.wingR.rotation.z = -flap;
+    }
+  };
+  group.add(botanyWindDriver);
+  animatedNodes.push(botanyWindDriver);
 
   addEntranceStele(
     group,

@@ -79,7 +79,6 @@ export interface ProceduralTextureSet {
   mapleFoliageMap: THREE.CanvasTexture;
   broadleafFoliageMap: THREE.CanvasTexture;
   jacarandaBloomMap: THREE.CanvasTexture;
-  willowFrondMap: THREE.CanvasTexture;
   gulmoharBloomMap: THREE.CanvasTexture;
   birchLeafMap: THREE.CanvasTexture;
   barkSilverBirchMap: THREE.CanvasTexture;
@@ -1158,28 +1157,27 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   }
   const pineCanopyMap = register(pcC, true, 3, 2);
 
-  // 8. Alpha-Cutout Botanical Foliage: Himalayan Deodar Cedar Needle Rosette Bough (512x512)
+  // 8. Alpha-Cutout Botanical Foliage: Himalayan Deodar Cedar Needle Rosette Bough (512x512, rooted at uv.y=0)
   const [pineC, pineCtx] = makeCanvas(512, 512);
   pineCtx.clearRect(0, 0, 512, 512);
   const deodarRand = makeSeedRand(8101);
-  // Woody reddish-brown forked cedar twig skeleton
   pineCtx.lineCap = 'round';
-  pineCtx.strokeStyle = '#4f3825';
-  pineCtx.lineWidth = 10;
+  pineCtx.strokeStyle = '#4e3724';
+  pineCtx.lineWidth = 10.5;
   pineCtx.beginPath();
-  pineCtx.moveTo(256, 496);
-  pineCtx.quadraticCurveTo(248, 300, 256, 86);
+  pineCtx.moveTo(256, 512);
+  pineCtx.quadraticCurveTo(249, 320, 256, 118);
   pineCtx.stroke();
   const twigNodes: Array<{ x: number; y: number }> = [];
   for (let b = 0; b < 8; b++) {
     const t = b / 7;
-    const by = 435 - t * 310;
+    const by = 456 - t * 308;
     const dir = b % 2 === 0 ? -1 : 1;
-    const span = (175 - t * 92) * (0.85 + deodarRand() * 0.3);
+    const span = (165 - t * 88) * (0.85 + deodarRand() * 0.25);
     const ex = 256 + dir * span;
-    const ey = by - 46 - deodarRand() * 34;
-    pineCtx.strokeStyle = '#573f2a';
-    pineCtx.lineWidth = 6 - t * 2.5;
+    const ey = by - 46 - deodarRand() * 28;
+    pineCtx.strokeStyle = '#5a412b';
+    pineCtx.lineWidth = 6.2 - t * 2.8;
     pineCtx.beginPath();
     pineCtx.moveTo(256, by);
     pineCtx.quadraticCurveTo(256 + dir * span * 0.48, by - 12, ex, ey);
@@ -1193,7 +1191,7 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     }
   }
   for (let s = 0; s < 10; s++) {
-    twigNodes.push({ x: 256 + (deodarRand() - 0.5) * 14, y: 440 - s * 39 });
+    twigNodes.push({ x: 256 + (deodarRand() - 0.5) * 14, y: 468 - s * 39 });
   }
   // Clustered cedar needle rosettes around twig nodes (dark shadowed base -> sunlit glaucous tips)
   for (let layer = 0; layer < 2; layer++) {
@@ -1204,8 +1202,8 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
         const len = (layer === 0 ? 28 : 22) + deodarRand() * 24;
         const tx = node.x + Math.cos(ang) * len;
         const ty = node.y + Math.sin(ang) * len * 0.85 - 6;
-        const gBase = layer === 0 ? 44 + Math.floor(deodarRand() * 24) : 74 + Math.floor(deodarRand() * 36);
-        pineCtx.strokeStyle = `rgb(${Math.round(gBase * 0.50)}, ${gBase}, ${Math.round(gBase * 0.46)})`;
+        const gBase = layer === 0 ? 58 + Math.floor(deodarRand() * 28) : 96 + Math.floor(deodarRand() * 44);
+        pineCtx.strokeStyle = `rgb(${Math.round(gBase * 0.56)}, ${gBase}, ${Math.round(gBase * 0.48)})`;
         pineCtx.lineWidth = layer === 0 ? 3.2 : 2.3;
         pineCtx.beginPath();
         pineCtx.moveTo(node.x, node.y);
@@ -1216,50 +1214,193 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   }
   const pineNeedlesMap = register(pineC, true, 1, 1, true);
 
-  // 8b. Alpha-Cutout Soft Feathered Cupressus Cypress Scale-Spray Card (512x512)
+  // 8b. Alpha-Cutout Detailed Cupressus Cypress Forked Branchlet & Scale-Plume Spray (512x512, rooted at uv.y=0)
   const [cypC, cypCtx] = makeCanvas(512, 512);
   cypCtx.clearRect(0, 0, 512, 512);
   const cypRand = makeSeedRand(8102);
-  const drawCypressPlume = (cx: number, cy: number, ang: number, len: number, col: string) => {
+
+  // Draw central cinnamon-umber woody shoot + sunlit rim rooted strictly at (256, 512)
+  cypCtx.lineCap = 'round';
+  cypCtx.strokeStyle = '#5a3f28';
+  cypCtx.lineWidth = 10.5;
+  cypCtx.beginPath();
+  cypCtx.moveTo(256, 512);
+  cypCtx.bezierCurveTo(248, 392, 263, 250, 256, 108);
+  cypCtx.stroke();
+
+  cypCtx.strokeStyle = '#7d5b3b';
+  cypCtx.lineWidth = 3.2;
+  cypCtx.beginPath();
+  cypCtx.moveTo(253, 506);
+  cypCtx.bezierCurveTo(245, 392, 260, 250, 254, 114);
+  cypCtx.stroke();
+
+  interface CypShootNode {
+    x: number;
+    y: number;
+    ang: number;
+    scale: number;
+    layerShift: number;
+  }
+  const cypShootNodes: CypShootNode[] = [];
+
+  // 8 ascending curved lateral woody branchlets + forked sub-twigs
+  for (let b = 0; b < 8; b++) {
+    const t = b / 7;
+    const dir = b % 2 === 0 ? -1 : 1;
+    const baseY = 468 - t * 296;
+    const spanX = (86 - t * 44) * (0.9 + cypRand() * 0.22);
+    const riseY = 88 - t * 34;
+    const midX = 256 + dir * spanX * 0.56;
+    const midY = baseY - riseY * 0.42;
+    const endX = 256 + dir * spanX;
+    const endY = baseY - riseY;
+
+    cypCtx.strokeStyle = '#5c4129';
+    cypCtx.lineWidth = 6.2 - t * 3.0;
+    cypCtx.beginPath();
+    cypCtx.moveTo(256, baseY);
+    cypCtx.quadraticCurveTo(midX, midY + 10, endX, endY);
+    cypCtx.stroke();
+
+    cypCtx.strokeStyle = '#7c5b3c';
+    cypCtx.lineWidth = 1.9 - t * 0.8;
+    cypCtx.beginPath();
+    cypCtx.moveTo(256, baseY - 1);
+    cypCtx.quadraticCurveTo(midX, midY + 8, endX, endY - 1);
+    cypCtx.stroke();
+
+    const brAng = Math.atan2(endX - 256, -(endY - baseY));
+    cypShootNodes.push(
+      { x: midX, y: midY, ang: brAng * 0.72, scale: 0.92 - t * 0.25, layerShift: 0 },
+      { x: endX, y: endY, ang: brAng * 0.82, scale: 1.02 - t * 0.30, layerShift: 1 },
+    );
+
+    // Forked ascending sub-twiglet off each lateral branchlet
+    for (const forkSide of [-1, 1]) {
+      const fAng = brAng + forkSide * 0.36;
+      const fLen = (48 - t * 18) * (0.85 + cypRand() * 0.25);
+      const origX = forkSide < 0 ? midX : (midX + endX) * 0.54;
+      const origY = forkSide < 0 ? midY : (midY + endY) * 0.54;
+      const fx = origX + Math.sin(fAng) * fLen;
+      const fy = origY - Math.cos(fAng) * fLen;
+      cypCtx.strokeStyle = '#654930';
+      cypCtx.lineWidth = 2.6 - t * 1.1;
+      cypCtx.beginPath();
+      cypCtx.moveTo(origX, origY);
+      cypCtx.quadraticCurveTo((origX + fx) * 0.5, (origY + fy) * 0.5 + 4, fx, fy);
+      cypCtx.stroke();
+      cypShootNodes.push({
+        x: fx,
+        y: fy,
+        ang: fAng * 0.8,
+        scale: 0.82 - t * 0.24,
+        layerShift: forkSide > 0 ? 1 : 0,
+      });
+    }
+  }
+  // Apical shoot nodes along the top spine
+  for (let a = 0; a < 5; a++) {
+    const at = a / 4;
+    cypShootNodes.push({
+      x: 256 + (cypRand() - 0.5) * 14,
+      y: 235 - at * 135,
+      ang: (cypRand() - 0.5) * 0.24,
+      scale: 0.86 - at * 0.28,
+      layerShift: 1,
+    });
+  }
+
+  // Paint feathered cypress scale-leaf sprays strictly anchored onto branchlet nodes
+  const drawCypressPlume = (cx: number, cy: number, ang: number, len: number, palette: string[]) => {
     cypCtx.save();
     cypCtx.translate(cx, cy);
     cypCtx.rotate(ang);
-    cypCtx.strokeStyle = col;
     cypCtx.lineCap = 'round';
-    cypCtx.lineWidth = 4.2;
+
+    // Central woody-green shoot rachis
+    cypCtx.strokeStyle = palette[0];
+    cypCtx.lineWidth = 3.0;
     cypCtx.beginPath();
     cypCtx.moveTo(0, 0);
-    cypCtx.quadraticCurveTo(len * 0.08, -len * 0.55, 0, -len);
+    cypCtx.quadraticCurveTo(len * 0.06, -len * 0.52, 0, -len);
     cypCtx.stroke();
-    for (let k = 0; k < 12; k++) {
-      const kt = 0.14 + (k / 12) * 0.82;
+
+    const sprays = 9;
+    for (let k = 0; k < sprays; k++) {
+      const kt = 0.08 + (k / (sprays - 1)) * 0.86;
       const ky = -len * kt;
-      const spread = (1 - kt * 0.65) * len * 0.34;
+      const spread = (1 - kt * 0.62) * len * 0.36;
+      const col = palette[Math.min(palette.length - 1, Math.floor(kt * palette.length))];
       for (const side of [-1, 1]) {
-        cypCtx.lineWidth = 3.2 - kt * 1.4;
+        cypCtx.strokeStyle = col;
+        cypCtx.lineWidth = 2.9 - kt * 1.4;
         cypCtx.beginPath();
         cypCtx.moveTo(0, ky);
-        cypCtx.quadraticCurveTo(side * spread * 0.6, ky - 10, side * spread, ky - 22);
+        cypCtx.quadraticCurveTo(side * spread * 0.55, ky - 7, side * spread, ky - 17);
+        cypCtx.stroke();
+
+        // Fine overlapping scale-needle sub-tufts for crisp botanical silhouette
+        cypCtx.strokeStyle = palette[Math.min(palette.length - 1, Math.floor(kt * palette.length) + 1)];
+        cypCtx.lineWidth = 1.9 - kt * 0.8;
+        cypCtx.beginPath();
+        cypCtx.moveTo(side * spread * 0.45, ky - 5);
+        cypCtx.lineTo(side * spread * 0.85, ky - 19);
         cypCtx.stroke();
       }
     }
     cypCtx.restore();
   };
-  cypCtx.strokeStyle = '#403022';
-  cypCtx.lineWidth = 9;
-  cypCtx.beginPath();
-  cypCtx.moveTo(256, 492);
-  cypCtx.lineTo(256, 120);
-  cypCtx.stroke();
-  const cypLayers = ['#223a24', '#2c4a2e', '#385c39', '#486e46'];
-  for (let i = 0; i < 115; i++) {
-    const r = Math.pow(cypRand(), 0.55) * 175;
-    const a = cypRand() * Math.PI * 2;
-    const cx = 256 + Math.cos(a) * r * 0.88;
-    const cy = 262 + Math.sin(a) * r * 0.98;
-    const pAng = (cx - 256) * 0.0028 + (cypRand() - 0.5) * 0.62;
-    const col = cypLayers[Math.min(3, Math.floor((i / 115) * 4))];
-    drawCypressPlume(cx, cy, pAng, 44 + cypRand() * 44, col);
+
+  const cypDeepPalette = ['#2d542d', '#3b6a38', '#4c7e45', '#5f9453'];
+  const cypMidPalette = ['#396837', '#4b7e44', '#609653', '#77ad64'];
+  const cypSunPalette = ['#4b7d44', '#639754', '#7db268', '#98cb7c'];
+
+  // 2 layered sprays per woody shoot node (back shaded plume + forward sunlit plume)
+  for (let layer = 0; layer < 2; layer++) {
+    for (let ni = 0; ni < cypShootNodes.length; ni++) {
+      const node = cypShootNodes[ni];
+      const count = layer === 0 ? 3 : 3;
+      for (let s = 0; s < count; s++) {
+        const fan = (s - 1) * 0.28 + (cypRand() - 0.5) * 0.14;
+        const plumeLen = (48 + cypRand() * 28) * node.scale;
+        const pal =
+          layer === 0
+            ? cypDeepPalette
+            : node.layerShift > 0 || s === 1
+              ? cypSunPalette
+              : cypMidPalette;
+        drawCypressPlume(
+          node.x + (s - 1) * 3.5,
+          node.y + (layer === 0 ? 3 : 0),
+          node.ang + fan,
+          plumeLen,
+          pal,
+        );
+      }
+    }
+  }
+
+  // Tiny faceted warm-brown woody cypress cones nestled at inner branch forks
+  for (let ci = 0; ci < 6; ci++) {
+    const node = cypShootNodes[(ci * 3) % cypShootNodes.length];
+    const cx = THREE.MathUtils.clamp(node.x + (ci % 2 === 0 ? -4 : 4), 170, 342);
+    const cy = THREE.MathUtils.clamp(node.y + 8, 160, 445);
+    cypCtx.save();
+    cypCtx.translate(cx, cy);
+    cypCtx.fillStyle = '#6c4b2d';
+    cypCtx.beginPath();
+    cypCtx.ellipse(0, 0, 5.2, 6.8, (ci % 2 === 0 ? -1 : 1) * 0.25, 0, Math.PI * 2);
+    cypCtx.fill();
+    cypCtx.strokeStyle = '#926c47';
+    cypCtx.lineWidth = 1.1;
+    cypCtx.beginPath();
+    cypCtx.moveTo(-3.5, -1);
+    cypCtx.lineTo(3.5, -1);
+    cypCtx.moveTo(-3.5, 2.2);
+    cypCtx.lineTo(3.5, 2.2);
+    cypCtx.stroke();
+    cypCtx.restore();
   }
   const cypressFoliageMap = register(cypC, true, 1, 1, true);
 
@@ -2358,34 +2499,95 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
 
   // 19. High-Detail Alpha-Cutout Botanical Tree Canopy & Blossom Sprays (512x512)
 
-  const drawFoliageTwigs = (ctx: CanvasRenderingContext2D, twigCol: string, rand: () => number) => {
-    ctx.strokeStyle = twigCol;
+  /**
+   * Draws an organic, smoothly tapered forked woody shoot skeleton rooted strictly at (256, 512)
+   * (uv.y = 0) and returns the exact lateral twiglet & terminal bud nodes so every leaf blade
+   * and blossom cluster grows directly off the branchlet without protruding straight sticks.
+   */
+  const drawBranchAnchoredShootSkeleton = (
+    ctx: CanvasRenderingContext2D,
+    twigCol: string,
+    twigHiCol: string,
+    rand: () => number,
+  ): Array<{ x: number; y: number; ang: number; spread: number }> => {
     ctx.lineCap = 'round';
-    ctx.lineWidth = 10;
-    ctx.beginPath();
-    ctx.moveTo(256, 506);
-    ctx.quadraticCurveTo(244, 340, 256, 128);
-    ctx.stroke();
-    for (let b = 0; b < 10; b++) {
-      const yStart = 446 - b * 35;
-      const dir = b % 2 === 0 ? -1 : 1;
-      const len = 96 + rand() * 88;
-      const midX = 256 + dir * len * 0.52;
-      const midY = yStart - 28;
-      const endX = 256 + dir * len;
-      const endY = yStart - 66 - rand() * 34;
-      ctx.lineWidth = 5.0 - b * 0.32;
-      ctx.beginPath();
-      ctx.moveTo(255, yStart);
-      ctx.quadraticCurveTo(midX, midY, endX, endY);
-      ctx.stroke();
-      // Fine forked sub-twigs
-      ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      ctx.moveTo(midX, midY);
-      ctx.lineTo(midX + dir * 28, midY - 42 - rand() * 22);
-      ctx.stroke();
+    ctx.lineJoin = 'round';
+
+    const twigPaths: Array<{
+      x0: number;
+      y0: number;
+      cx: number;
+      cy: number;
+      x1: number;
+      y1: number;
+      w0: number;
+      w1: number;
+    }> = [
+      // Central woody shoot stem rising from bottom-center (256, 512)
+      { x0: 256, y0: 512, cx: 248, cy: 368, x1: 256, y1: 154, w0: 11.5, w1: 4.2 },
+      // Lower forked lateral twiglets
+      { x0: 253, y0: 452, cx: 192, cy: 398, x1: 126, y1: 332, w0: 7.4, w1: 2.8 },
+      { x0: 254, y0: 438, cx: 318, cy: 386, x1: 388, y1: 318, w0: 7.4, w1: 2.8 },
+      // Mid forked twiglets
+      { x0: 250, y0: 364, cx: 178, cy: 298, x1: 112, y1: 214, w0: 6.2, w1: 2.4 },
+      { x0: 252, y0: 348, cx: 332, cy: 282, x1: 402, y1: 202, w0: 6.2, w1: 2.4 },
+      // Upper forked terminal shoots
+      { x0: 253, y0: 256, cx: 202, cy: 194, x1: 164, y1: 122, w0: 4.8, w1: 2.0 },
+      { x0: 254, y0: 242, cx: 306, cy: 184, x1: 348, y1: 116, w0: 4.8, w1: 2.0 },
+      // Fine sub-twigs branching inward/outward cleanly inside crown silhouette
+      { x0: 192, y0: 396, cx: 146, cy: 374, x1: 108, y1: 348, w0: 3.4, w1: 1.6 },
+      { x0: 320, y0: 382, cx: 366, cy: 360, x1: 404, y1: 332, w0: 3.4, w1: 1.6 },
+      { x0: 176, y0: 296, cx: 198, cy: 236, x1: 212, y1: 176, w0: 3.2, w1: 1.6 },
+      { x0: 330, y0: 280, cx: 310, cy: 224, x1: 296, y1: 168, w0: 3.2, w1: 1.6 },
+    ];
+
+    const nodes: Array<{ x: number; y: number; ang: number; spread: number }> = [];
+
+    for (let bi = 0; bi < twigPaths.length; bi++) {
+      const tp = twigPaths[bi];
+      const segs = 7;
+      for (let s = 0; s < segs; s++) {
+        const t0 = s / segs;
+        const t1 = (s + 1) / segs;
+        const qx = (t: number) =>
+          (1 - t) * (1 - t) * tp.x0 + 2 * (1 - t) * t * tp.cx + t * t * tp.x1;
+        const qy = (t: number) =>
+          (1 - t) * (1 - t) * tp.y0 + 2 * (1 - t) * t * tp.cy + t * t * tp.y1;
+        const lw = THREE.MathUtils.lerp(tp.w0, tp.w1, (t0 + t1) * 0.5);
+
+        ctx.strokeStyle = twigCol;
+        ctx.lineWidth = lw;
+        ctx.beginPath();
+        ctx.moveTo(qx(t0), qy(t0));
+        ctx.lineTo(qx(t1), qy(t1));
+        ctx.stroke();
+
+        ctx.strokeStyle = twigHiCol;
+        ctx.lineWidth = Math.max(0.8, lw * 0.28);
+        ctx.beginPath();
+        ctx.moveTo(qx(t0) - lw * 0.16, qy(t0));
+        ctx.lineTo(qx(t1) - lw * 0.16, qy(t1));
+        ctx.stroke();
+      }
+
+      const midX = 0.25 * tp.x0 + 0.5 * tp.cx + 0.25 * tp.x1;
+      const midY = 0.25 * tp.y0 + 0.5 * tp.cy + 0.25 * tp.y1;
+      const dirAng = Math.atan2(tp.y1 - tp.cy, tp.x1 - tp.cx);
+      if (bi > 0) {
+        nodes.push(
+          { x: midX, y: midY, ang: dirAng + (rand() - 0.5) * 0.55, spread: 44 },
+          { x: tp.x1, y: tp.y1, ang: dirAng, spread: 54 },
+        );
+      } else {
+        nodes.push(
+          { x: 252, y: 404, ang: -Math.PI * 0.5, spread: 48 },
+          { x: 251, y: 310, ang: -Math.PI * 0.5, spread: 50 },
+          { x: 254, y: 214, ang: -Math.PI * 0.5, spread: 52 },
+          { x: tp.x1, y: tp.y1, ang: -Math.PI * 0.5, spread: 58 },
+        );
+      }
     }
+    return nodes;
   };
 
   const drawLeafSprayCard = (
@@ -2402,18 +2604,35 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     const [c, ctx] = makeCanvas(512, 512);
     ctx.clearRect(0, 0, 512, 512);
     const rand = makeSeedRand(seed);
-    drawFoliageTwigs(ctx, twigCol, rand);
+    const twigNodes = drawBranchAnchoredShootSkeleton(ctx, twigCol, 'rgba(185,155,128,0.28)', rand);
 
+    // Every leaf or blossom attaches via a curved petiole/pedicel to a real twiglet node
     for (let i = 0; i < leafCount; i++) {
       const depthLayer = i / leafCount; // 0 = dark inner depth leaves, 1 = sunlit outer tips
-      const radius = Math.pow(rand(), 0.56) * 204;
-      const ang = rand() * Math.PI * 2;
-      const cx = 256 + Math.cos(ang) * radius;
-      const cy = 248 + Math.sin(ang) * radius * 0.94;
-      const lAngle = ang + (rand() - 0.5) * 1.15;
-      const sc = (0.72 + rand() * 0.56) * (1.0 - radius / 620);
+      const node = twigNodes[i % twigNodes.length];
+      const ang = node.ang + (rand() - 0.5) * 2.25;
+      const reach = (0.28 + Math.pow(rand(), 0.72) * 0.92) * node.spread;
+      const cx = THREE.MathUtils.clamp(node.x + Math.cos(ang) * reach, 44, 468);
+      const cy = THREE.MathUtils.clamp(node.y + Math.sin(ang) * reach, 44, 472);
+      const lAngle = Math.atan2(cy - node.y, cx - node.x) + Math.PI * 0.5 + (rand() - 0.5) * 0.45;
+      const sc = 0.76 + rand() * 0.52;
       const pal = depthLayer < 0.34 ? shadowPalette : depthLayer < 0.72 ? midPalette : sunPalette;
       const col = pal[Math.floor(rand() * pal.length)];
+
+      // Draw curved wooden/green petiole connecting twig node -> leaf base
+      const pEndX = cx - Math.sin(lAngle) * (leafLen * 0.25 * sc);
+      const pEndY = cy + Math.cos(lAngle) * (leafLen * 0.25 * sc);
+      ctx.strokeStyle = twigCol;
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.moveTo(node.x, node.y);
+      ctx.quadraticCurveTo(
+        (node.x + pEndX) * 0.5 + (rand() - 0.5) * 8,
+        (node.y + pEndY) * 0.5 + 4,
+        pEndX,
+        pEndY,
+      );
+      ctx.stroke();
 
       ctx.save();
       ctx.translate(cx, cy);
@@ -2421,14 +2640,6 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
       ctx.scale(sc, sc);
 
       if (shapeKind === 'maple') {
-        // Real curved 5-lobed palmate serrated maple leaf + slender petiole
-        ctx.strokeStyle = twigCol;
-        ctx.lineWidth = 2.0;
-        ctx.beginPath();
-        ctx.moveTo(0, leafLen * 0.55);
-        ctx.lineTo(0, leafLen * 0.25);
-        ctx.stroke();
-
         ctx.fillStyle = col;
         ctx.beginPath();
         ctx.moveTo(0, leafLen * 0.28);
@@ -2445,7 +2656,7 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
         ctx.closePath();
         ctx.fill();
 
-        ctx.strokeStyle = 'rgba(255, 225, 190, 0.22)';
+        ctx.strokeStyle = 'rgba(255, 225, 190, 0.24)';
         ctx.lineWidth = 1.4;
         ctx.beginPath();
         ctx.moveTo(0, leafLen * 0.24);
@@ -2456,7 +2667,6 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
         ctx.lineTo(-leafWid * 0.98, -leafLen * 0.32);
         ctx.stroke();
       } else if (shapeKind === 'birch') {
-        // Doubly-serrated ovate-deltoid birch leaf
         ctx.fillStyle = col;
         ctx.beginPath();
         ctx.moveTo(0, leafLen * 0.48);
@@ -2480,7 +2690,6 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
         ctx.stroke();
       } else if (shapeKind === 'jacaranda') {
         if (i % 3 === 0) {
-          // Feathery bipinnate fern-like leaf spray
           ctx.fillStyle = '#3f632e';
           for (let p = -3; p <= 3; p++) {
             ctx.beginPath();
@@ -2488,7 +2697,6 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
             ctx.fill();
           }
         } else {
-          // Trumpet-bell violet blossom cluster
           ctx.fillStyle = col;
           ctx.beginPath();
           ctx.moveTo(-leafWid * 0.5, leafLen * 0.35);
@@ -2505,13 +2713,11 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
         }
       } else if (shapeKind === 'bloom') {
         if (i % 4 === 0) {
-          // Dark evergreen backing leaf
           ctx.fillStyle = '#2d4b24';
           ctx.beginPath();
           ctx.ellipse(0, 0, leafWid * 0.65, leafLen * 0.92, 0, 0, Math.PI * 2);
           ctx.fill();
         } else {
-          // Ruffled 5-petal blossom (Gulmohar / Lali Gurans Rhododendron)
           for (let p = 0; p < 5; p++) {
             ctx.save();
             ctx.rotate((p / 5) * Math.PI * 2);
@@ -2527,7 +2733,6 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
           ctx.fill();
         }
       } else {
-        // Heart-shaped long-drip-tip Pipal / Broadleaf blade with herringbone veins
         ctx.fillStyle = col;
         ctx.beginPath();
         ctx.moveTo(0, -leafLen * 1.12);
@@ -2556,45 +2761,66 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     return register(c, true, 1, 1, true);
   };
 
-  // 19a. Japanese Sakura (210 depth-layered notched cherry blossoms, rose throats, stamen anthers, plump buds & twigs)
+  // 19a. Japanese Sakura (Branch-rooted umbel clusters: forked cherry twigs -> green spur leaves -> pedicel buds -> 5-notched cherry blossoms)
   const [sakC, sakCtx] = makeCanvas(512, 512);
   sakCtx.clearRect(0, 0, 512, 512);
   const sakRand = makeSeedRand(9101);
-  drawFoliageTwigs(sakCtx, '#3e2624', sakRand);
+  const sakTwigNodes = drawBranchAnchoredShootSkeleton(
+    sakCtx,
+    '#3e2421',
+    'rgba(168, 122, 114, 0.34)',
+    sakRand,
+  );
   const sakShadowCols = ['#c87592', '#d2849e', '#be6987'];
   const sakMidCols = ['#f3b5c9', '#f7c8d7', '#eea1bc'];
   const sakSunCols = ['#fce3ec', '#fff0f5', '#fad4e2'];
-  // Young serrated bronze-green cherry leaves peeking between umbel stems
+
+  // Young bronze-green serrated cherry leaves emerging directly at twig spur nodes
   for (let i = 0; i < 42; i++) {
-    const r = Math.pow(sakRand(), 0.58) * 188;
-    const a = sakRand() * Math.PI * 2;
+    const node = sakTwigNodes[i % sakTwigNodes.length];
+    const ang = node.ang + (sakRand() - 0.5) * 1.85;
+    const dist = 12 + sakRand() * 28;
+    const lx = node.x + Math.cos(ang) * dist;
+    const ly = node.y + Math.sin(ang) * dist;
     sakCtx.save();
-    sakCtx.translate(256 + Math.cos(a) * r, 246 + Math.sin(a) * r * 0.92);
-    sakCtx.rotate(a);
-    sakCtx.fillStyle = i % 2 === 0 ? '#506f3b' : '#658549';
+    sakCtx.translate(lx, ly);
+    sakCtx.rotate(ang + Math.PI * 0.5);
+    sakCtx.fillStyle = i % 2 === 0 ? '#4e6c38' : '#648247';
     sakCtx.beginPath();
-    sakCtx.moveTo(0, -24);
-    sakCtx.quadraticCurveTo(11, 0, 0, 22);
-    sakCtx.quadraticCurveTo(-11, 0, 0, -24);
+    sakCtx.moveTo(0, -21);
+    sakCtx.quadraticCurveTo(10, 0, 0, 20);
+    sakCtx.quadraticCurveTo(-10, 0, 0, -21);
     sakCtx.fill();
     sakCtx.restore();
   }
+
+  // 210 Sakura blossoms & plump buds tethered via delicate crimson-green pedicels to branch nodes
   for (let i = 0; i < 210; i++) {
     const depthLayer = i / 210;
-    const r = Math.pow(sakRand(), 0.54) * 204;
-    const a = sakRand() * Math.PI * 2;
-    const bx = 256 + Math.cos(a) * r;
-    const by = 248 + Math.sin(a) * r * 0.94;
-    const sc = (0.58 + sakRand() * 0.56) * (1.0 - r / 680);
+    const node = sakTwigNodes[i % sakTwigNodes.length];
+    const ang = node.ang + (sakRand() - 0.5) * 2.35;
+    const reach = (0.22 + Math.pow(sakRand(), 0.72) * 0.94) * node.spread;
+    const bx = THREE.MathUtils.clamp(node.x + Math.cos(ang) * reach, 42, 470);
+    const by = THREE.MathUtils.clamp(node.y + Math.sin(ang) * reach, 42, 474);
+    const sc = 0.62 + sakRand() * 0.54;
     const pal = depthLayer < 0.3 ? sakShadowCols : depthLayer < 0.72 ? sakMidCols : sakSunCols;
     const pCol = pal[Math.floor(sakRand() * pal.length)];
+
+    // Slender floral pedicel connecting twig spur to blossom calyx
+    if (i % 2 === 0) {
+      sakCtx.strokeStyle = '#6b4248';
+      sakCtx.lineWidth = 1.4;
+      sakCtx.beginPath();
+      sakCtx.moveTo(node.x, node.y);
+      sakCtx.quadraticCurveTo((node.x + bx) * 0.5, (node.y + by) * 0.5 + 3, bx, by);
+      sakCtx.stroke();
+    }
 
     sakCtx.save();
     sakCtx.translate(bx, by);
     sakCtx.rotate(sakRand() * Math.PI * 2);
     sakCtx.scale(sc, sc);
     if (i % 7 === 0) {
-      // Plump unopened deep-pink sakura bud
       sakCtx.fillStyle = '#cf5c82';
       sakCtx.beginPath();
       sakCtx.ellipse(0, 0, 6.5, 11, 0, 0, Math.PI * 2);
@@ -2614,7 +2840,6 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
         sakCtx.fill();
         sakCtx.restore();
       }
-      // Deep crimson throat + radial stamen filaments & golden anthers
       sakCtx.fillStyle = '#9e264d';
       sakCtx.beginPath();
       sakCtx.arc(0, 0, 4.5, 0, Math.PI * 2);
@@ -2695,70 +2920,6 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     13,
     'bloom',
   );
-
-  // 19d. Weeping Willow Organic Tapered Pendulous Tress Curtain (512x512, zero boxy rectangle edges!)
-  const [wilC, wilCtx] = makeCanvas(512, 512);
-  wilCtx.clearRect(0, 0, 512, 512);
-  const wilRand = makeSeedRand(9107);
-  // Top horizontal arching branchlet spine at y=16..34
-  wilCtx.strokeStyle = '#584e2e';
-  wilCtx.lineWidth = 8;
-  wilCtx.lineCap = 'round';
-  wilCtx.beginPath();
-  wilCtx.moveTo(46, 38);
-  wilCtx.quadraticCurveTo(256, 4, 466, 38);
-  wilCtx.stroke();
-
-  const wilShadow = ['#395626', '#42622c', '#324d21'];
-  const wilMid = ['#547a39', '#628842', '#4c7033'];
-  const wilSun = ['#73984c', '#82a756', '#91b35f'];
-
-  for (let s = 0; s < 21; s++) {
-    const u = s / 20;
-    const archFactor = Math.sin(u * Math.PI); // tallest/longest in center, feathered short at sides
-    const sx = 34 + u * 444 + (wilRand() - 0.5) * 10;
-    const sy = 34 - archFactor * 24;
-    const strandLen = 250 + archFactor * 210 + wilRand() * 48;
-    const ctrlSway = (wilRand() - 0.5) * 38;
-    const endSway = (wilRand() - 0.5) * 28;
-
-    wilCtx.strokeStyle = '#606d32';
-    wilCtx.lineWidth = 2.0;
-    wilCtx.beginPath();
-    wilCtx.moveTo(sx, sy);
-    wilCtx.quadraticCurveTo(sx + ctrlSway, sy + strandLen * 0.5, sx + endSway, sy + strandLen);
-    wilCtx.stroke();
-
-    const stepY = 12;
-    for (let dy = 8; dy < strandLen; dy += stepY) {
-      const vt = dy / strandLen;
-      const curX = sx + ctrlSway * 2 * vt * (1 - vt) + endSway * vt * vt;
-      const curY = sy + dy;
-      const layerCol =
-        s % 3 === 0
-          ? wilShadow[Math.floor(wilRand() * wilShadow.length)]
-          : s % 3 === 1
-            ? wilMid[Math.floor(wilRand() * wilMid.length)]
-            : wilSun[Math.floor(wilRand() * wilSun.length)];
-
-      for (const side of [-1, 1]) {
-        const lLen = (26 + wilRand() * 14) * (1.0 - vt * 0.28);
-        wilCtx.save();
-        wilCtx.translate(curX + side * 2, curY);
-        wilCtx.rotate(side * (0.28 + wilRand() * 0.22));
-        wilCtx.fillStyle = layerCol;
-        // Slender curving lanceolate willow leaf blade
-        wilCtx.beginPath();
-        wilCtx.moveTo(0, 0);
-        wilCtx.quadraticCurveTo(side * 4.2, lLen * 0.42, side * 2.0, lLen);
-        wilCtx.quadraticCurveTo(-side * 2.5, lLen * 0.48, 0, 0);
-        wilCtx.closePath();
-        wilCtx.fill();
-        wilCtx.restore();
-      }
-    }
-  }
-  const willowFrondMap = register(wilC, true, 1, 1, true);
 
   // 19e. Silver Birch Papery Peeling Ivory Bark + Tapered Lenticels + Knot Scars + Normal Map (512x512)
   const [sbC, sbCtx] = makeCanvas(512, 512);
@@ -2977,7 +3138,6 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     mapleFoliageMap,
     broadleafFoliageMap,
     jacarandaBloomMap,
-    willowFrondMap,
     gulmoharBloomMap,
     birchLeafMap,
     barkSilverBirchMap,

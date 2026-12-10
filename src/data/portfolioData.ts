@@ -164,11 +164,11 @@ export const LANDMARKS: LandmarkData[] = [
     interactRadius: 42,
     accentColor: '#e05d44',
     summary:
-      'Open-air 56m × 56m landscaped Academic Heritage Quad east of Jhulunge Pul Suspension Bridge showcasing Aashish’s formal education without boxed walls: the towering central Indo-Saracenic VIT Vellore Clock Tower rising above manicured lawn parterres, a walk-through sandstone Convocation Arch and bronze B.Tech CSE lectern (Sep 2022 – May 2026), an open-sided Newari wooden Falcha shelter for KMSS Bagbazar (+2 Science, 2020–2022), a rotating Armillary Astronomical Garden, and a serene Lotus & Graduation Scroll reflecting pool.',
+      'Open-air 56m × 56m landscaped Academic Heritage Quad east of Jhulunge Pul Suspension Bridge showcasing Aashish’s formal education without boxed walls: the towering central Indo-Saracenic VIT Vellore Clock Tower rising above manicured lawn parterres, the stepped granite VIT University Main Gate Monolith & bronze B.Tech CSE lectern (Sep 2022 – May 2026), a sculpted 3D granite KMC emblem stone statue for KMSS Bagbazar (+2 Science, 2020–2022), a rotating Armillary Astronomical Garden, and a serene Lotus & Graduation Scroll reflecting pool.',
     highlights: [
       'Vellore Institute of Technology (VIT): B.Tech Computer Science & Engineering (Sept 2022 – May 2026)',
       'Kathmandu Model Secondary School (KMSS): Higher Secondary +2 Science, Bagbazar, Kathmandu (2020 – 2022)',
-      'Open Indo-Saracenic Clock Tower, walk-through Convocation Arch, Newari Falcha pavilion & Lotus reflecting pool',
+      'Open Indo-Saracenic Clock Tower, VIT Main Gate Granite Monolith, KMC stone statue & Lotus reflecting pool',
     ],
     stack: ['B.Tech CSE · VIT', '+2 Science · KMSS', 'OS & Compilers', 'Applied ML'],
     links: [
@@ -273,30 +273,6 @@ export const LANDMARKS: LandmarkData[] = [
     ],
   },
   {
-    id: 'orbital-astrolabe',
-    title: 'Orbital Astrolabe (Education)',
-    subtitle: 'VIT Vellore (B.Tech CSE, 2022–2026) & KMSS Kathmandu (+2, 2020–2022)',
-    era: 'Kathmandu & Vellore · Open-Air Sky Monument',
-    category: 'education',
-    zoneName: 'Orbital Astrolabe',
-    position: { x: 68, z: 48 },
-    approachOffset: { x: -12, z: 0 },
-    interactRadius: 22,
-    accentColor: '#22d3ee',
-    summary:
-      'Open-air, building-free astronomical monument connected to the heritage valley via a translucent cyan hard-light bridge over the Bagmati River—preserving unbroken Himalayan sightlines. Twin counter-rotating orbital rings (VIT Vellore cyan-gold outer ring and KMSS Kathmandu warm bronze-gold gyroscope) frame a glowing central crystal beam and twin glowing floor sensor pads that reveal formal qualifications.',
-    highlights: [
-      'Outer Ring — Vellore Institute of Technology (VIT), Vellore: B.Tech Computer Science & Engineering (Sept 2022 – May 2026)',
-      'Inner Gyroscope — Kathmandu Model Secondary School (KMSS), Bagbazar: Higher Secondary Plus Two (+2), Class 11 & 12 (2020 – 2022)',
-      'Step onto either luminous plaza sensor pad to ignite its energy tether and open the View Qualification showcase',
-    ],
-    stack: ['B.Tech CSE · VIT', '+2 · KMSS Bagbazar', 'Software Engineering', 'AI & Computer Vision'],
-    links: [
-      { label: 'VIT Vellore', url: 'https://vit.ac.in/' },
-      { label: 'Portfolio Education', url: 'https://www.aashishkumarmahato.com.np/about' },
-    ],
-  },
-  {
     id: 'recruiter-beacon',
     title: 'Kathmandu Signal Hub · Contact & Channels',
     subtitle: 'UTC+05:45 Diplomatic Postbox, Parabolic Uplink & Social Pylons',
@@ -318,113 +294,4 @@ export const LANDMARKS: LandmarkData[] = [
     links: [{ label: 'Open Contact Form', url: '#contact' }],
   },
 ];
-
-export interface QualificationCarouselItem {
-  id: string;
-  slotLabel: string;
-  title: string;
-  caption: string;
-  metrics: string;
-  accentHex: string;
-}
-
-export interface EducationQualificationRecord {
-  id: 'vit' | 'kmss';
-  padLabel: string;
-  institution: string;
-  degree: string;
-  timeline: string;
-  highlightsText: string;
-  focusAreas: string[];
-  accentHex: string;
-  carousel: QualificationCarouselItem[];
-}
-
-export const EDUCATION_QUALIFICATIONS: Record<'vit' | 'kmss', EducationQualificationRecord> = {
-  vit: {
-    id: 'vit',
-    padLabel: 'VIT Vellore · B.Tech CSE',
-    institution: 'Vellore Institute of Technology (VIT), Vellore, India',
-    degree: 'Bachelor of Technology (B.Tech), Computer Science & Engineering',
-    timeline: 'September 2022 – May 2026',
-    highlightsText:
-      'Core focus on Software Engineering, AI & Computer Vision, Web Programming, and Capstone Projects',
-    focusAreas: [
-      'Software Engineering',
-      'AI & Computer Vision',
-      'Web Programming',
-      'Capstone Projects',
-    ],
-    accentHex: '#22d3ee',
-    carousel: [
-      {
-        id: 'vit-campus',
-        slotLabel: '01 / 05 · Degree Overview',
-        title: 'B.Tech Computer Science & Engineering',
-        caption:
-          'Four-year undergraduate engineering program at VIT Vellore centered on systems design, algorithms, operating systems, and applied machine intelligence.',
-        metrics: 'Sept 2022 – May 2026 · VIT Vellore, Tamil Nadu',
-        accentHex: '#22d3ee',
-      },
-      {
-        id: 'vit-swe',
-        slotLabel: '02 / 05 · Software Engineering',
-        title: 'Local-First Systems & Security Tooling',
-        caption:
-          'Engineered deterministic runtime policies, agent guardrails (AgentVault, Limen), and zero-dependency token telemetry architecture (burn).',
-        metrics: 'Go · Python · TypeScript · Ed25519 · CI/CD',
-        accentHex: '#38bdf8',
-      },
-      {
-        id: 'vit-vision',
-        slotLabel: '03 / 05 · AI & Computer Vision',
-        title: 'Forensic Vision & Multimodal Pipelines',
-        caption:
-          'Built DCT frequency-domain synthetic media detection (OriginLayer) and YOLOv8 + Ollama OCR panel-to-video synthesis (AniFlow).',
-        metrics: 'PyTorch · YOLOv8 · ONNX · DCT Forensics',
-        accentHex: '#818cf8',
-      },
-      {
-        id: 'vit-web',
-        slotLabel: '04 / 05 · Web Programming',
-        title: 'Full-Stack & Spatial Web Engineering',
-        caption:
-          'Architected real-time WebGL/Three.js interactive environments alongside Next.js 14, React, FastAPI, and offline-resilient client interfaces.',
-        metrics: 'React · Next.js · Three.js · FastAPI · WebGL',
-        accentHex: '#2dd4bf',
-      },
-      {
-        id: 'vit-capstone',
-        slotLabel: '05 / 05 · Capstone Projects',
-        title: 'Patent-Backed Research & Capstone Builds',
-        caption:
-          'Co-authored dual 2026 Indian Patent filings (B-SAFE.AI breath diagnostics IN202641010439 A1 & OriginLayer IN202641117426 A1) with VIT faculty.',
-        metrics: '2 Published Patent Filings · Research & Fusion Calibration',
-        accentHex: '#f5b942',
-      },
-    ],
-  },
-  kmss: {
-    id: 'kmss',
-    padLabel: 'KMSS · Higher Secondary +2',
-    institution: 'Kathmandu Model Secondary School (KMSS), Bagbazar, Kathmandu, Nepal',
-    degree: 'Higher Secondary — Plus Two (+2), Class 11 and Class 12',
-    timeline: '2020 – 2022',
-    highlightsText:
-      'Foundation in Mathematics, Physics, Chemistry, and Computer Science in Kathmandu’s Bagbazar academic heartland.',
-    focusAreas: ['Class 11 & Class 12', 'Higher Secondary (+2)', 'Mathematics & Physics', 'Computer Science'],
-    accentHex: '#f5b942',
-    carousel: [
-      {
-        id: 'kmss-bagbazar',
-        slotLabel: '01 / 01 · Higher Secondary (+2)',
-        title: 'Kathmandu Model Secondary School (KMSS)',
-        caption:
-          'Completed Higher Secondary Plus Two (+2), Class 11 and Class 12 at Bagbazar, Kathmandu, Nepal—establishing strong analytical foundations in Mathematics and Computer Science prior to VIT.',
-        metrics: '2020 – 2022 · Bagbazar, Kathmandu, Nepal',
-        accentHex: '#f5b942',
-      },
-    ],
-  },
-};
 

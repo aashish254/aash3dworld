@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { getCachedMaterial, getCachedTexture } from './meshOptimization';
 import { ProceduralTextureSet } from './proceduralTextures';
 import { OpenSourceOrgSteleMeta, ProjectPavilionSpec } from './portfolioCampusData';
+import { BotanicalMaterialBundle, getBotanicalMaterialBundle } from './botanicalCraft';
 
 function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
   if (typeof document === 'undefined') {
@@ -23,6 +24,7 @@ function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingCo
       strokeRect: noop,
       fillText: noop,
       strokeText: noop,
+      measureText: (txt: string) => ({ width: txt.length * 14 }),
       setLineDash: noop,
       beginPath: noop,
       arc: noop,
@@ -98,6 +100,26 @@ function drawRoundedFrame(
   ctx.strokeRect(20, 20, w - 40, h - 40);
 }
 
+function drawFittedCenteredText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  maxWidth: number,
+  family: string,
+  startPx: number,
+  weight = 'bold',
+): void {
+  let px = startPx;
+  while (px > 16) {
+    ctx.font = `${weight} ${px}px ${family}`;
+    if (ctx.measureText(text).width <= maxWidth) break;
+    px -= 2;
+  }
+  ctx.font = `${weight} ${px}px ${family}`;
+  ctx.fillText(text, x, y, maxWidth);
+}
+
 export interface PortfolioCampusMaterials {
   granitePlazaMat: THREE.MeshStandardMaterial;
   slatePlazaMat: THREE.MeshStandardMaterial;
@@ -140,6 +162,7 @@ export interface PortfolioCampusMaterials {
   novaStudioMat: THREE.MeshStandardMaterial;
   nepalTelecomMat: THREE.MeshStandardMaterial;
   contactDispatchMat: THREE.MeshStandardMaterial;
+  botanical: BotanicalMaterialBundle;
   getProjectScreenMat: (spec: ProjectPavilionSpec) => THREE.MeshStandardMaterial;
   getOrgSteleMat: (stele: OpenSourceOrgSteleMeta) => THREE.MeshStandardMaterial;
   getCertPlaqueMat: (id: string, title: string, issuer: string, date: string, accent: string) => THREE.MeshStandardMaterial;
@@ -444,19 +467,16 @@ export function createPortfolioCampusMaterials(
     512,
     (ctx, w, h) => {
       drawRoundedFrame(ctx, w, h, '#261412', '#170d0c', '#e08b44');
-      ctx.fillStyle = '#fbbf24';
-      ctx.font = 'bold 34px Georgia, serif';
+      const maxTextW = w - 104;
       ctx.textAlign = 'center';
-      ctx.fillText('VELLORE INSTITUTE OF TECHNOLOGY (VIT)', w / 2, 110);
+      ctx.fillStyle = '#fbbf24';
+      drawFittedCenteredText(ctx, 'VELLORE INSTITUTE OF TECHNOLOGY (VIT)', w / 2, 112, maxTextW, 'Georgia, serif', 32, 'bold');
       ctx.fillStyle = '#fff5e4';
-      ctx.font = 'bold 54px Georgia, serif';
-      ctx.fillText('B.Tech in Computer Science & Engineering', w / 2, 210);
+      drawFittedCenteredText(ctx, 'B.Tech in Computer Science & Engineering', w / 2, 212, maxTextW, 'Georgia, serif', 44, 'bold');
       ctx.fillStyle = '#fca5a5';
-      ctx.font = '600 32px monospace';
-      ctx.fillText('SEPTEMBER 2022 – MAY 2026  ·  VELLORE, INDIA', w / 2, 290);
+      drawFittedCenteredText(ctx, 'SEPTEMBER 2022 – MAY 2026  ·  VELLORE, INDIA', w / 2, 294, maxTextW, 'monospace', 30, '600');
       ctx.fillStyle = '#d1d5db';
-      ctx.font = '28px sans-serif';
-      ctx.fillText('Operating Systems · Compilers · Distributed Systems · Applied ML', w / 2, 378);
+      drawFittedCenteredText(ctx, 'Operating Systems · Compilers · Distributed Systems · Applied ML', w / 2, 378, maxTextW, 'sans-serif', 26, 'normal');
     },
     0xffffff,
   );
@@ -467,19 +487,16 @@ export function createPortfolioCampusMaterials(
     512,
     (ctx, w, h) => {
       drawRoundedFrame(ctx, w, h, '#182436', '#0f172a', '#d97706');
-      ctx.fillStyle = '#f59e0b';
-      ctx.font = 'bold 34px Georgia, serif';
+      const maxTextW = w - 104;
       ctx.textAlign = 'center';
-      ctx.fillText('KATHMANDU MODEL SECONDARY SCHOOL (KMSS)', w / 2, 112);
+      ctx.fillStyle = '#f59e0b';
+      drawFittedCenteredText(ctx, 'KATHMANDU MODEL SECONDARY SCHOOL (KMSS)', w / 2, 112, maxTextW, 'Georgia, serif', 32, 'bold');
       ctx.fillStyle = '#f8fafc';
-      ctx.font = 'bold 54px Georgia, serif';
-      ctx.fillText('Higher Secondary · +2 Science', w / 2, 212);
+      drawFittedCenteredText(ctx, 'Higher Secondary · +2 Science', w / 2, 212, maxTextW, 'Georgia, serif', 50, 'bold');
       ctx.fillStyle = '#93c5fd';
-      ctx.font = '600 32px monospace';
-      ctx.fillText('2020 – 2022  ·  BAGBAZAR, KATHMANDU, NEPAL', w / 2, 294);
+      drawFittedCenteredText(ctx, '2020 – 2022  ·  BAGBAZAR, KATHMANDU, NEPAL', w / 2, 294, maxTextW, 'monospace', 30, '600');
       ctx.fillStyle = '#cbd5e1';
-      ctx.font = '28px sans-serif';
-      ctx.fillText('Physics · Chemistry · Mathematics · Computer Foundations', w / 2, 378);
+      drawFittedCenteredText(ctx, 'Physics · Chemistry · Mathematics · Computer Foundations', w / 2, 378, maxTextW, 'sans-serif', 26, 'normal');
     },
     0xffffff,
   );
@@ -490,10 +507,10 @@ export function createPortfolioCampusMaterials(
     512,
     (ctx, w, h) => {
       drawRoundedFrame(ctx, w, h, '#13201b', '#0b1411', '#34d399');
-      ctx.fillStyle = '#6ee7b7';
-      ctx.font = 'bold 34px monospace';
+      const maxTextW = w - 104;
       ctx.textAlign = 'center';
-      ctx.fillText('ACADEMIC & ENGINEERING FOUNDATIONS', w / 2, 96);
+      ctx.fillStyle = '#6ee7b7';
+      drawFittedCenteredText(ctx, 'ACADEMIC & ENGINEERING FOUNDATIONS', w / 2, 96, maxTextW, 'monospace', 32, 'bold');
       const cols = [
         ['VIT VELLORE · B.TECH CSE', 'Systems Architecture · AI Tooling'],
         ['RESEARCH & PATENTS AT VIT', 'B-SAFE.AI (IN202641010439) · OriginLayer'],
@@ -502,11 +519,9 @@ export function createPortfolioCampusMaterials(
       cols.forEach((c, idx) => {
         const y = 185 + idx * 95;
         ctx.fillStyle = '#f8fafc';
-        ctx.font = 'bold 32px Georgia, serif';
-        ctx.fillText(c[0], w / 2, y);
+        drawFittedCenteredText(ctx, c[0], w / 2, y, maxTextW, 'Georgia, serif', 32, 'bold');
         ctx.fillStyle = '#94a3b8';
-        ctx.font = '26px sans-serif';
-        ctx.fillText(c[1], w / 2, y + 36);
+        drawFittedCenteredText(ctx, c[1], w / 2, y + 36, maxTextW, 'sans-serif', 25, 'normal');
       });
     },
     0xffffff,
@@ -518,19 +533,16 @@ export function createPortfolioCampusMaterials(
     448,
     (ctx, w, h) => {
       drawRoundedFrame(ctx, w, h, '#162032', '#0a101b', '#38bdf8');
-      ctx.fillStyle = '#7dd3fc';
-      ctx.font = 'bold 28px monospace';
+      const maxTextW = w - 96;
       ctx.textAlign = 'center';
-      ctx.fillText('COURSEWORK · CORE COMPUTER SCIENCE', w / 2, 88);
+      ctx.fillStyle = '#7dd3fc';
+      drawFittedCenteredText(ctx, 'COURSEWORK · CORE COMPUTER SCIENCE', w / 2, 88, maxTextW, 'monospace', 26, 'bold');
       ctx.fillStyle = '#f8fafc';
-      ctx.font = 'bold 42px Georgia, serif';
-      ctx.fillText('Operating Systems & Compilers', w / 2, 174);
+      drawFittedCenteredText(ctx, 'Operating Systems & Compilers', w / 2, 174, maxTextW, 'Georgia, serif', 40, 'bold');
       ctx.fillStyle = '#cbd5e1';
-      ctx.font = '26px sans-serif';
-      ctx.fillText('Distributed Consensus · Concurrency · Linux Internals', w / 2, 246);
+      drawFittedCenteredText(ctx, 'Distributed Consensus · Concurrency · Linux Internals', w / 2, 246, maxTextW, 'sans-serif', 25, 'normal');
       ctx.fillStyle = '#38bdf8';
-      ctx.font = 'bold 26px monospace';
-      ctx.fillText('C++ · Rust · Go · Python · Low-Level Runtime Engineering', w / 2, 336);
+      drawFittedCenteredText(ctx, 'C++ · Rust · Go · Python · Low-Level Runtime Engineering', w / 2, 336, maxTextW, 'monospace', 24, 'bold');
     },
     0xffffff,
   );
@@ -541,19 +553,16 @@ export function createPortfolioCampusMaterials(
     448,
     (ctx, w, h) => {
       drawRoundedFrame(ctx, w, h, '#1f1635', '#0d0919', '#c084fc');
-      ctx.fillStyle = '#e9d5ff';
-      ctx.font = 'bold 28px monospace';
+      const maxTextW = w - 96;
       ctx.textAlign = 'center';
-      ctx.fillText('UNDERGRADUATE RESEARCH & PATENTS AT VIT', w / 2, 88);
+      ctx.fillStyle = '#e9d5ff';
+      drawFittedCenteredText(ctx, 'UNDERGRADUATE RESEARCH & PATENTS AT VIT', w / 2, 88, maxTextW, 'monospace', 26, 'bold');
       ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 40px Georgia, serif';
-      ctx.fillText('Two Published Indian Patents', w / 2, 174);
+      drawFittedCenteredText(ctx, 'Two Published Indian Patents', w / 2, 174, maxTextW, 'Georgia, serif', 38, 'bold');
       ctx.fillStyle = '#fde68a';
-      ctx.font = 'bold 26px monospace';
-      ctx.fillText('B-SAFE.AI (IN202641010439) · OriginLayer (IN202641117426)', w / 2, 250);
+      drawFittedCenteredText(ctx, 'B-SAFE.AI (IN202641010439) · OriginLayer (IN202641117426)', w / 2, 250, maxTextW, 'monospace', 24, 'bold');
       ctx.fillStyle = '#cbd5e1';
-      ctx.font = '26px sans-serif';
-      ctx.fillText('Co-authored AI Forensic Authorship Paper with Dr. Yokesh Babu S.', w / 2, 336);
+      drawFittedCenteredText(ctx, 'Co-authored AI Forensic Authorship Paper with Dr. Yokesh Babu S.', w / 2, 336, maxTextW, 'sans-serif', 24, 'normal');
     },
     0xffffff,
   );
@@ -962,6 +971,7 @@ export function createPortfolioCampusMaterials(
     novaStudioMat,
     nepalTelecomMat,
     contactDispatchMat,
+    botanical: getBotanicalMaterialBundle(textures),
     getProjectScreenMat,
     getOrgSteleMat,
     getCertPlaqueMat,
