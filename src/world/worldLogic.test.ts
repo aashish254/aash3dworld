@@ -4249,9 +4249,24 @@ test('East-bank scaled portfolio campuses separate cleanly, walk through gates, 
     'Education Quad KMC Stone Statue must block pass-through',
   );
   assert.equal(
+    isWalkablePosition(108 - 14.5, -28 + 15.5),
+    false,
+    'Education Quad Patent I (B-SAFE.AI) Stone Statue must block pass-through',
+  );
+  assert.equal(
+    isWalkablePosition(108 - 14.5, -28 + 12.2),
+    true,
+    'Education Quad plaza in front of Patent I (B-SAFE.AI) Stone Statue must be walkable',
+  );
+  assert.equal(
     isWalkablePosition(108 + 14.5, -28 + 15.5),
     false,
-    'Education Quad Lotus Reflecting Pool must block walking inside water basin',
+    'Education Quad Patent II (OriginLayer) Stone Statue must block pass-through',
+  );
+  assert.equal(
+    isWalkablePosition(108 + 14.5, -28 + 12.2),
+    true,
+    'Education Quad plaza in front of Patent II (OriginLayer) Stone Statue must be walkable',
   );
 
   // 4. Flora, grass, trees, and boulders exclude every scaled East portfolio compound

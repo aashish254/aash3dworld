@@ -35,6 +35,11 @@ export interface ProceduralTextureSet {
   pineCanopyMap: THREE.CanvasTexture;
   pineNeedlesMap: THREE.CanvasTexture;
   palmFrondMap: THREE.CanvasTexture;
+  palmBarkMap: THREE.CanvasTexture;
+  palmBarkNormal: THREE.CanvasTexture;
+  palmCrownFiberMap: THREE.CanvasTexture;
+  coconutHuskMap: THREE.CanvasTexture;
+  coconutHuskNormal: THREE.CanvasTexture;
   rockMap: THREE.CanvasTexture;
   rockNormal: THREE.CanvasTexture;
   rockRough: THREE.CanvasTexture;
@@ -80,6 +85,7 @@ export interface ProceduralTextureSet {
   broadleafFoliageMap: THREE.CanvasTexture;
   jacarandaBloomMap: THREE.CanvasTexture;
   gulmoharBloomMap: THREE.CanvasTexture;
+  rhodoBloomMap: THREE.CanvasTexture;
   birchLeafMap: THREE.CanvasTexture;
   barkSilverBirchMap: THREE.CanvasTexture;
   barkSilverBirchNormal: THREE.CanvasTexture;
@@ -1404,48 +1410,246 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   }
   const cypressFoliageMap = register(cypC, true, 1, 1, true);
 
-  // 9. Alpha-Cutout Pinnate Coconut Palm Frond Leaflets (256x512 with midribs & curved tips)
-  const [palmC, palmCtx] = makeCanvas(256, 512);
-  palmCtx.clearRect(0, 0, 256, 512);
-  palmCtx.strokeStyle = '#627434';
-  palmCtx.lineWidth = 7;
+  // 9. Hyper-Detailed Alpha-Cutout Pinnate Coconut Palm Frond (512x1024: stout petiole base -> tapering rachis -> 76 pairs of veined leaflets)
+  const [palmC, palmCtx] = makeCanvas(512, 1024);
+  const palmRand = makeSeedRand(7409);
+  palmCtx.clearRect(0, 0, 512, 1024);
   palmCtx.lineCap = 'round';
-  palmCtx.beginPath();
-  palmCtx.moveTo(128, 508);
-  palmCtx.lineTo(128, 16);
-  palmCtx.stroke();
-  for (let i = 0; i < 54; i++) {
-    const t = i / 53;
-    const y = 492 - t * 470;
-    const span = 120 * Math.sin(Math.pow(1 - t * 0.88, 0.62) * Math.PI * 0.58 + 0.24);
+  palmCtx.lineJoin = 'round';
+
+  // Fibrous olive-brown clasping petiole base (bottom 15% of frond: y = 870..1024) -> tapering golden-olive rachis spine
+  for (let s = 0; s < 32; s++) {
+    const t0 = s / 32;
+    const t1 = (s + 1) / 32;
+    const y0 = 1020 - t0 * 996;
+    const y1 = 1020 - t1 * 996;
+    const tMid = (t0 + t1) * 0.5;
+    const lw = tMid < 0.14 ? THREE.MathUtils.lerp(24, 15, tMid / 0.14) : THREE.MathUtils.lerp(15, 2.5, (tMid - 0.14) / 0.86);
+    const r = Math.round(THREE.MathUtils.lerp(116, 134, tMid));
+    const g = Math.round(THREE.MathUtils.lerp(96, 152, Math.min(1, tMid * 1.8)));
+    const b = Math.round(THREE.MathUtils.lerp(48, 56, tMid));
+    palmCtx.strokeStyle = `rgb(${r},${g},${b})`;
+    palmCtx.lineWidth = lw;
+    palmCtx.beginPath();
+    palmCtx.moveTo(256, y0);
+    palmCtx.lineTo(256, y1);
+    palmCtx.stroke();
+
+    // Sunlit ridge highlight along rachis spine
+    palmCtx.strokeStyle = 'rgba(218, 226, 134, 0.36)';
+    palmCtx.lineWidth = Math.max(1.2, lw * 0.28);
+    palmCtx.beginPath();
+    palmCtx.moveTo(256 - lw * 0.14, y0);
+    palmCtx.lineTo(256 - lw * 0.14, y1);
+    palmCtx.stroke();
+  }
+
+  // Fibrous burlap-like coir strands fringing the lower petiole sheath
+  for (let f = 0; f < 26; f++) {
+    const side = f % 2 === 0 ? -1 : 1;
+    const sy = 905 + palmRand() * 112;
+    const sx = 256 + side * (8 + palmRand() * 8);
+    palmCtx.strokeStyle = f % 3 === 0 ? 'rgba(92, 62, 30, 0.72)' : 'rgba(138, 102, 54, 0.62)';
+    palmCtx.lineWidth = 1.6 + palmRand() * 1.4;
+    palmCtx.beginPath();
+    palmCtx.moveTo(sx, sy);
+    palmCtx.quadraticCurveTo(sx + side * (16 + palmRand() * 18), sy - 10, sx + side * (26 + palmRand() * 20), sy - 24);
+    palmCtx.stroke();
+  }
+
+  // 76 pairs of crisp sword-shaped pinnate leaflets (pinnae) attached directly to the central rachis (x=256)
+  for (let i = 0; i < 76; i++) {
+    const t = i / 75;
+    const y = 875 - t * 848; // leaflets begin cleanly above the 15% woody petiole stalk!
+    const env = Math.sin(Math.pow(t, 0.56) * Math.PI * 0.88 + 0.16);
+    const baseSpan = (38 + 206 * env) * (0.94 + palmRand() * 0.12);
     for (const side of [-1, 1]) {
-      const g = 74 + ((i * 17 + (side > 0 ? 11 : 0)) % 36);
-      palmCtx.fillStyle = `rgb(${Math.round(g * 0.52)}, ${g}, ${Math.round(g * 0.34)})`;
+      // Natural wind-split gap occasionally near outer half
+      if (t > 0.45 && palmRand() < 0.06) continue;
+      const span = baseSpan * (0.95 + palmRand() * 0.1);
+      const liftY = 24 + (1 - t) * 12 + (palmRand() - 0.5) * 8;
+      const droopY = 34 + t * 14 + (palmRand() - 0.5) * 12;
+
+      // Rich emerald-to-sun-lime leaflet gradient
+      const lg = palmCtx.createLinearGradient(256, y, 256 + side * span, y + droopY);
+      const shadeBoost = (palmRand() - 0.5) * 14;
+      const darkG = Math.round(78 + t * 22 + shadeBoost);
+      const midG = Math.round(112 + t * 28 + shadeBoost);
+      const tipG = Math.round(138 + t * 26 + shadeBoost);
+      lg.addColorStop(0, `rgb(${Math.round(darkG * 0.56)}, ${darkG}, ${Math.round(darkG * 0.30)})`);
+      lg.addColorStop(0.52, `rgb(${Math.round(midG * 0.54)}, ${midG}, ${Math.round(midG * 0.30)})`);
+      lg.addColorStop(1, `rgb(${Math.round(tipG * 0.62)}, ${tipG}, ${Math.round(tipG * 0.32)})`);
+
+      // Subtle leaflet collar darkening where pinna joins rachis
+      palmCtx.fillStyle = '#5c722c';
       palmCtx.beginPath();
-      palmCtx.moveTo(128, y);
+      palmCtx.ellipse(256 + side * 4, y + 1, 5, 3, 0, 0, Math.PI * 2);
+      palmCtx.fill();
+
+      palmCtx.fillStyle = lg;
+      palmCtx.beginPath();
+      palmCtx.moveTo(256, y - 3);
       palmCtx.quadraticCurveTo(
-        128 + side * span * 0.58,
-        y - 16,
-        128 + side * span,
-        y + 20,
+        256 + side * span * 0.48,
+        y - liftY,
+        256 + side * span,
+        y + droopY,
       );
       palmCtx.quadraticCurveTo(
-        128 + side * span * 0.45,
-        y - 3,
-        128,
-        y + 6,
+        256 + side * span * 0.46,
+        y - liftY * 0.18 + 7,
+        256,
+        y + 5.5,
       );
       palmCtx.closePath();
       palmCtx.fill();
-      palmCtx.strokeStyle = 'rgba(170, 205, 110, 0.34)';
-      palmCtx.lineWidth = 1.0;
+
+      // Prominent pale chartreuse central midrib vein running full length of each leaflet
+      palmCtx.strokeStyle = 'rgba(196, 224, 120, 0.52)';
+      palmCtx.lineWidth = 1.45;
       palmCtx.beginPath();
-      palmCtx.moveTo(128, y + 2);
-      palmCtx.quadraticCurveTo(128 + side * span * 0.52, y - 9, 128 + side * span * 0.9, y + 14);
+      palmCtx.moveTo(256, y + 1);
+      palmCtx.quadraticCurveTo(
+        256 + side * span * 0.48,
+        y - liftY * 0.58 + 2,
+        256 + side * span * 0.96,
+        y + droopY * 0.94,
+      );
       palmCtx.stroke();
     }
   }
   const palmFrondMap = register(palmC, true, 1, 1, true);
+
+  // 9b. Coconut Palm Ringed Trunk Bark + Normal Map (512x512)
+  const [pBarkC, pBarkCtx] = makeCanvas(512, 512);
+  const [pBarkHC, pBarkHCtx] = makeCanvas(512, 512);
+  const pBarkRand = makeSeedRand(7411);
+  pBarkCtx.fillStyle = '#6f5b47';
+  pBarkCtx.fillRect(0, 0, 512, 512);
+  pBarkHCtx.fillStyle = '#7e7e7e';
+  pBarkHCtx.fillRect(0, 0, 512, 512);
+
+  // Rhythmic horizontal annular leaf-scar rings
+  const ringBandCount = 12;
+  const bandH = 512 / ringBandCount;
+  for (let b = 0; b < ringBandCount; b++) {
+    const y0 = b * bandH;
+    const toneShift = Math.round((pBarkRand() - 0.5) * 16);
+    const rg = pBarkCtx.createLinearGradient(0, y0, 0, y0 + bandH);
+    rg.addColorStop(0, `rgb(${94 + toneShift},${76 + toneShift},${60 + toneShift})`);
+    rg.addColorStop(0.22, `rgb(${124 + toneShift},${106 + toneShift},${88 + toneShift})`);
+    rg.addColorStop(0.76, `rgb(${112 + toneShift},${94 + toneShift},${76 + toneShift})`);
+    rg.addColorStop(1, `rgb(${76 + toneShift},${60 + toneShift},${46 + toneShift})`);
+    pBarkCtx.fillStyle = rg;
+    pBarkCtx.fillRect(0, y0, 512, bandH);
+
+    const hg = pBarkHCtx.createLinearGradient(0, y0, 0, y0 + bandH);
+    hg.addColorStop(0, '#444444');
+    hg.addColorStop(0.18, '#cacaca');
+    hg.addColorStop(0.84, '#929292');
+    hg.addColorStop(1, '#3e3e3e');
+    pBarkHCtx.fillStyle = hg;
+    pBarkHCtx.fillRect(0, y0, 512, bandH);
+
+    // Wavy horizontal scar lip
+    pBarkCtx.strokeStyle = 'rgba(42, 32, 22, 0.55)';
+    pBarkCtx.lineWidth = 2.2;
+    pBarkCtx.beginPath();
+    for (let x = 0; x <= 512; x += 16) {
+      const yy = y0 + 2 + Math.sin(x * 0.049 + b * 1.3) * 2.5;
+      if (x === 0) pBarkCtx.moveTo(x, yy);
+      else pBarkCtx.lineTo(x, yy);
+    }
+    pBarkCtx.stroke();
+  }
+  // Vertical fibrous palm-wood grain cracks & silver-grey weathered flecks
+  for (let i = 0; i < 900; i++) {
+    const x = pBarkRand() * 512;
+    const y = pBarkRand() * 512;
+    const len = 10 + pBarkRand() * 28;
+    const isDark = i % 3 !== 0;
+    pBarkCtx.strokeStyle = isDark ? 'rgba(46, 35, 24, 0.38)' : 'rgba(164, 152, 134, 0.28)';
+    pBarkCtx.lineWidth = 1.0 + pBarkRand() * 1.6;
+    pBarkCtx.beginPath();
+    pBarkCtx.moveTo(x, y);
+    pBarkCtx.lineTo(x + (pBarkRand() - 0.5) * 4, y + len);
+    pBarkCtx.stroke();
+
+    pBarkHCtx.strokeStyle = isDark ? 'rgba(40, 40, 40, 0.35)' : 'rgba(210, 210, 210, 0.28)';
+    pBarkHCtx.lineWidth = 1.2;
+    pBarkHCtx.beginPath();
+    pBarkHCtx.moveTo(x, y);
+    pBarkHCtx.lineTo(x, y + len);
+    pBarkHCtx.stroke();
+  }
+  const palmBarkMap = register(pBarkC, true, 1, 1);
+  const palmBarkNormal = register(heightToNormalCanvas(pBarkHC, 2.8), false, 1, 1);
+
+  // 9c. Woven Coconut Palm Crownshaft Stipule Fiber Texture (256x256)
+  const [pFibC, pFibCtx] = makeCanvas(256, 256);
+  const pFibRand = makeSeedRand(7419);
+  pFibCtx.fillStyle = '#5c4c2a';
+  pFibCtx.fillRect(0, 0, 256, 256);
+  // Subtle olive-green vertical vascular sheath ribs underneath woven brown coir matting
+  for (let x = 0; x < 256; x += 6) {
+    pFibCtx.strokeStyle = 'rgba(98, 122, 52, 0.38)';
+    pFibCtx.lineWidth = 2.5;
+    pFibCtx.beginPath();
+    pFibCtx.moveTo(x, 0);
+    pFibCtx.lineTo(x, 256);
+    pFibCtx.stroke();
+  }
+  for (let i = 0; i < 420; i++) {
+    const x = pFibRand() * 256;
+    const y = pFibRand() * 256;
+    const dir = i % 2 === 0 ? 1 : -1;
+    pFibCtx.strokeStyle = i % 3 === 0 ? 'rgba(138, 106, 58, 0.65)' : 'rgba(54, 38, 20, 0.58)';
+    pFibCtx.lineWidth = 1.2 + pFibRand() * 1.4;
+    pFibCtx.beginPath();
+    pFibCtx.moveTo(x - 16, y - dir * 16);
+    pFibCtx.lineTo(x + 16, y + dir * 16);
+    pFibCtx.stroke();
+  }
+  const palmCrownFiberMap = register(pFibC, true, 1, 1);
+
+  // 9d. Coconut Husk Coir Texture + Normal Map (256x256 neutral warm tone so vertexColors tint green/gold/russet!)
+  const [cocoC, cocoCtx] = makeCanvas(256, 256);
+  const [cocoHC, cocoHCtx] = makeCanvas(256, 256);
+  const cocoRand = makeSeedRand(7427);
+  cocoCtx.fillStyle = '#d4cab8';
+  cocoCtx.fillRect(0, 0, 256, 256);
+  cocoHCtx.fillStyle = '#808080';
+  cocoHCtx.fillRect(0, 0, 256, 256);
+  // Subtle natural skin mottling + fibrous longitudinal striations
+  for (let i = 0; i < 240; i++) {
+    const x = cocoRand() * 256;
+    const y = cocoRand() * 256;
+    cocoCtx.fillStyle = i % 2 === 0 ? 'rgba(182, 162, 128, 0.24)' : 'rgba(232, 224, 205, 0.20)';
+    cocoCtx.beginPath();
+    cocoCtx.ellipse(x, y, 4 + cocoRand() * 10, 10 + cocoRand() * 18, 0, 0, Math.PI * 2);
+    cocoCtx.fill();
+  }
+  for (let i = 0; i < 720; i++) {
+    const x = cocoRand() * 256;
+    const y = cocoRand() * 256;
+    const len = 14 + cocoRand() * 28;
+    const lean = (cocoRand() - 0.5) * 5;
+    cocoCtx.strokeStyle = i % 3 === 0 ? 'rgba(136, 114, 82, 0.34)' : 'rgba(244, 236, 218, 0.28)';
+    cocoCtx.lineWidth = 0.9 + cocoRand() * 1.1;
+    cocoCtx.beginPath();
+    cocoCtx.moveTo(x, y);
+    cocoCtx.lineTo(x + lean, y + len);
+    cocoCtx.stroke();
+
+    cocoHCtx.strokeStyle = i % 2 === 0 ? 'rgba(205, 205, 205, 0.45)' : 'rgba(65, 65, 65, 0.45)';
+    cocoHCtx.lineWidth = 1.0;
+    cocoHCtx.beginPath();
+    cocoHCtx.moveTo(x, y);
+    cocoHCtx.lineTo(x + lean, y + len);
+    cocoHCtx.stroke();
+  }
+  const coconutHuskMap = register(cocoC, true, 1, 1);
+  const coconutHuskNormal = register(heightToNormalCanvas(cocoHC, 2.2), false, 1, 1);
 
   // 10. Weathered Expedition Timber Shipping Crate (512x512 natural pine grain, knots, bevel plank seams & stencil)
   const [crateC, crateCtx] = makeCanvas(512, 512);
@@ -2497,19 +2701,30 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   const agedBronzeNormal = register(heightToNormalCanvas(brzHC, 2.0), false, 2, 2);
   const agedBronzeRough = register(brzRC, false, 2, 2);
 
-  // 19. High-Detail Alpha-Cutout Botanical Tree Canopy & Blossom Sprays (512x512)
+  // 19. High-Resolution Branch-Anchored Foliage & Blossom Shoot Sprays (100% twig/petiole-connected)
+  const evalQuadPt = (
+    x0: number,
+    y0: number,
+    cx: number,
+    cy: number,
+    x1: number,
+    y1: number,
+    t: number,
+  ): [number, number, number] => {
+    const mt = 1 - t;
+    const x = mt * mt * x0 + 2 * mt * t * cx + t * t * x1;
+    const y = mt * mt * y0 + 2 * mt * t * cy + t * t * y1;
+    const dx = 2 * mt * (cx - x0) + 2 * t * (x1 - cx);
+    const dy = 2 * mt * (cy - y0) + 2 * t * (y1 - cy);
+    return [x, y, Math.atan2(dy, dx)];
+  };
 
-  /**
-   * Draws an organic, smoothly tapered forked woody shoot skeleton rooted strictly at (256, 512)
-   * (uv.y = 0) and returns the exact lateral twiglet & terminal bud nodes so every leaf blade
-   * and blossom cluster grows directly off the branchlet without protruding straight sticks.
-   */
   const drawBranchAnchoredShootSkeleton = (
     ctx: CanvasRenderingContext2D,
     twigCol: string,
     twigHiCol: string,
     rand: () => number,
-  ): Array<{ x: number; y: number; ang: number; spread: number }> => {
+  ) => {
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
@@ -2523,71 +2738,106 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
       w0: number;
       w1: number;
     }> = [
-      // Central woody shoot stem rising from bottom-center (256, 512)
-      { x0: 256, y0: 512, cx: 248, cy: 368, x1: 256, y1: 154, w0: 11.5, w1: 4.2 },
-      // Lower forked lateral twiglets
-      { x0: 253, y0: 452, cx: 192, cy: 398, x1: 126, y1: 332, w0: 7.4, w1: 2.8 },
-      { x0: 254, y0: 438, cx: 318, cy: 386, x1: 388, y1: 318, w0: 7.4, w1: 2.8 },
-      // Mid forked twiglets
-      { x0: 250, y0: 364, cx: 178, cy: 298, x1: 112, y1: 214, w0: 6.2, w1: 2.4 },
-      { x0: 252, y0: 348, cx: 332, cy: 282, x1: 402, y1: 202, w0: 6.2, w1: 2.4 },
-      // Upper forked terminal shoots
-      { x0: 253, y0: 256, cx: 202, cy: 194, x1: 164, y1: 122, w0: 4.8, w1: 2.0 },
-      { x0: 254, y0: 242, cx: 306, cy: 184, x1: 348, y1: 116, w0: 4.8, w1: 2.0 },
-      // Fine sub-twigs branching inward/outward cleanly inside crown silhouette
-      { x0: 192, y0: 396, cx: 146, cy: 374, x1: 108, y1: 348, w0: 3.4, w1: 1.6 },
-      { x0: 320, y0: 382, cx: 366, cy: 360, x1: 404, y1: 332, w0: 3.4, w1: 1.6 },
-      { x0: 176, y0: 296, cx: 198, cy: 236, x1: 212, y1: 176, w0: 3.2, w1: 1.6 },
-      { x0: 330, y0: 280, cx: 310, cy: 224, x1: 296, y1: 168, w0: 3.2, w1: 1.6 },
+      // Sturdy central woody shoot rising directly out of bottom-center (256, 512) 3D twig socket
+      { x0: 256, y0: 512, cx: 249, cy: 356, x1: 256, y1: 120, w0: 16.5, w1: 4.5 },
+      // Lower primary forked lateral woody twigs
+      { x0: 254, y0: 462, cx: 186, cy: 408, x1: 112, y1: 332, w0: 10.5, w1: 3.4 },
+      { x0: 255, y0: 448, cx: 326, cy: 394, x1: 400, y1: 318, w0: 10.5, w1: 3.4 },
+      // Mid primary forked twigs
+      { x0: 251, y0: 368, cx: 170, cy: 298, x1: 96, y1: 204, w0: 9.0, w1: 3.0 },
+      { x0: 253, y0: 352, cx: 338, cy: 282, x1: 416, y1: 190, w0: 9.0, w1: 3.0 },
+      // Upper forked terminal twigs
+      { x0: 253, y0: 252, cx: 194, cy: 184, x1: 148, y1: 100, w0: 7.2, w1: 2.6 },
+      { x0: 255, y0: 238, cx: 314, cy: 174, x1: 364, y1: 94, w0: 7.2, w1: 2.6 },
+      // Secondary sub-twigs branching cleanly off primary forks (zero disconnected gaps!)
+      { x0: 186, y0: 406, cx: 142, cy: 392, x1: 94, y1: 368, w0: 5.2, w1: 2.2 },
+      { x0: 186, y0: 406, cx: 172, cy: 344, x1: 160, y1: 286, w0: 4.8, w1: 2.2 },
+      { x0: 326, y0: 392, cx: 372, cy: 378, x1: 422, y1: 352, w0: 5.2, w1: 2.2 },
+      { x0: 326, y0: 392, cx: 342, cy: 332, x1: 356, y1: 274, w0: 4.8, w1: 2.2 },
+      { x0: 170, y0: 296, cx: 196, cy: 228, x1: 212, y1: 162, w0: 4.6, w1: 2.0 },
+      { x0: 338, y0: 280, cx: 312, cy: 216, x1: 296, y1: 152, w0: 4.6, w1: 2.0 },
+      { x0: 194, y0: 182, cx: 156, cy: 168, x1: 120, y1: 144, w0: 4.0, w1: 2.0 },
+      { x0: 314, y0: 172, cx: 352, cy: 158, x1: 390, y1: 134, w0: 4.0, w1: 2.0 },
     ];
 
     const nodes: Array<{ x: number; y: number; ang: number; spread: number }> = [];
 
     for (let bi = 0; bi < twigPaths.length; bi++) {
       const tp = twigPaths[bi];
-      const segs = 7;
+      const segs = 9;
       for (let s = 0; s < segs; s++) {
         const t0 = s / segs;
         const t1 = (s + 1) / segs;
-        const qx = (t: number) =>
-          (1 - t) * (1 - t) * tp.x0 + 2 * (1 - t) * t * tp.cx + t * t * tp.x1;
-        const qy = (t: number) =>
-          (1 - t) * (1 - t) * tp.y0 + 2 * (1 - t) * t * tp.cy + t * t * tp.y1;
+        const [ax, ay] = evalQuadPt(tp.x0, tp.y0, tp.cx, tp.cy, tp.x1, tp.y1, t0);
+        const [bx, by] = evalQuadPt(tp.x0, tp.y0, tp.cx, tp.cy, tp.x1, tp.y1, t1);
         const lw = THREE.MathUtils.lerp(tp.w0, tp.w1, (t0 + t1) * 0.5);
 
         ctx.strokeStyle = twigCol;
         ctx.lineWidth = lw;
         ctx.beginPath();
-        ctx.moveTo(qx(t0), qy(t0));
-        ctx.lineTo(qx(t1), qy(t1));
+        ctx.moveTo(ax, ay);
+        ctx.lineTo(bx, by);
         ctx.stroke();
 
         ctx.strokeStyle = twigHiCol;
-        ctx.lineWidth = Math.max(0.8, lw * 0.28);
+        ctx.lineWidth = Math.max(1.0, lw * 0.28);
         ctx.beginPath();
-        ctx.moveTo(qx(t0) - lw * 0.16, qy(t0));
-        ctx.lineTo(qx(t1) - lw * 0.16, qy(t1));
+        ctx.moveTo(ax - lw * 0.16, ay);
+        ctx.lineTo(bx - lw * 0.16, by);
         ctx.stroke();
       }
 
-      const midX = 0.25 * tp.x0 + 0.5 * tp.cx + 0.25 * tp.x1;
-      const midY = 0.25 * tp.y0 + 0.5 * tp.cy + 0.25 * tp.y1;
-      const dirAng = Math.atan2(tp.y1 - tp.cy, tp.x1 - tp.cx);
-      if (bi > 0) {
-        nodes.push(
-          { x: midX, y: midY, ang: dirAng + (rand() - 0.5) * 0.55, spread: 44 },
-          { x: tp.x1, y: tp.y1, ang: dirAng, spread: 54 },
-        );
-      } else {
-        nodes.push(
-          { x: 252, y: 404, ang: -Math.PI * 0.5, spread: 48 },
-          { x: 251, y: 310, ang: -Math.PI * 0.5, spread: 50 },
-          { x: 254, y: 214, ang: -Math.PI * 0.5, spread: 52 },
-          { x: tp.x1, y: tp.y1, ang: -Math.PI * 0.5, spread: 58 },
-        );
+      // Sample dense attachment nodes directly ON every woody twig curve
+      const sampleCount = bi === 0 ? 7 : bi <= 6 ? 5 : 4;
+      for (let k = 0; k < sampleCount; k++) {
+        const t = THREE.MathUtils.lerp(bi === 0 ? 0.22 : 0.28, 0.99, k / Math.max(1, sampleCount - 1));
+        const [nx, ny, dirAng] = evalQuadPt(tp.x0, tp.y0, tp.cx, tp.cy, tp.x1, tp.y1, t);
+        nodes.push({
+          x: nx,
+          y: ny,
+          ang: dirAng + (rand() - 0.5) * 0.35,
+          spread: k === sampleCount - 1 ? 26 : 22,
+        });
       }
     }
     return nodes;
+  };
+
+  // Helper to paint feathery bipinnate fern-like leaflet spray (used on real Gulmohar & Jacaranda beneath flowers)
+  const paintBipinnateCompoundLeaf = (
+    ctx: CanvasRenderingContext2D,
+    twigX: number,
+    twigY: number,
+    ang: number,
+    len: number,
+    darkCol: string,
+    brightCol: string,
+  ) => {
+    const endX = twigX + Math.cos(ang) * len;
+    const endY = twigY + Math.sin(ang) * len;
+    ctx.strokeStyle = darkCol;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(twigX, twigY);
+    ctx.quadraticCurveTo((twigX + endX) * 0.5, (twigY + endY) * 0.5 + 4, endX, endY);
+    ctx.stroke();
+
+    const perp = ang + Math.PI * 0.5;
+    const pairs = 9;
+    for (let p = 1; p <= pairs; p++) {
+      const pt = p / (pairs + 1);
+      const px = THREE.MathUtils.lerp(twigX, endX, pt);
+      const py = THREE.MathUtils.lerp(twigY, endY, pt) + 4 * pt * (1 - pt) * 4;
+      const pinnaLen = (10 + 14 * Math.sin(pt * Math.PI)) * (len / 72);
+      ctx.fillStyle = p % 2 === 0 ? brightCol : darkCol;
+      for (const side of [-1, 1]) {
+        const lx = px + Math.cos(perp) * side * pinnaLen * 0.55;
+        const ly = py + Math.sin(perp) * side * pinnaLen * 0.55;
+        ctx.beginPath();
+        ctx.ellipse(lx, ly, pinnaLen * 0.52, 2.7, ang + side * 1.12, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
   };
 
   const drawLeafSprayCard = (
@@ -2599,36 +2849,56 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     leafCount: number,
     leafLen: number,
     leafWid: number,
-    shapeKind: 'maple' | 'birch' | 'heart' | 'jacaranda' | 'bloom' = 'heart',
+    shapeKind: 'maple' | 'birch' | 'heart' | 'jacaranda' | 'gulmohar' | 'rhodo' = 'heart',
   ): THREE.CanvasTexture => {
     const [c, ctx] = makeCanvas(512, 512);
     ctx.clearRect(0, 0, 512, 512);
     const rand = makeSeedRand(seed);
-    const twigNodes = drawBranchAnchoredShootSkeleton(ctx, twigCol, 'rgba(185,155,128,0.28)', rand);
+    const twigNodes = drawBranchAnchoredShootSkeleton(ctx, twigCol, 'rgba(195,165,134,0.34)', rand);
 
-    // Every leaf or blossom attaches via a curved petiole/pedicel to a real twiglet node
+    // For flowering compound trees (Gulmohar & Jacaranda), first anchor lush feathery green bipinnate leaves onto the twigs!
+    if (shapeKind === 'gulmohar' || shapeKind === 'jacaranda') {
+      for (let i = 0; i < 38; i++) {
+        const node = twigNodes[i % twigNodes.length];
+        const side = i % 2 === 0 ? 1 : -1;
+        const lAng = node.ang + side * (0.55 + rand() * 0.65);
+        const lLen = 46 + rand() * 34;
+        paintBipinnateCompoundLeaf(
+          ctx,
+          node.x,
+          node.y,
+          lAng,
+          lLen,
+          i % 3 === 0 ? '#2b4d1e' : '#396227',
+          '#558536',
+        );
+      }
+    }
+
+    // Every leaf or blossom attaches via a sturdy visible petiole/pedicel directly to its parent twig node!
     for (let i = 0; i < leafCount; i++) {
       const depthLayer = i / leafCount; // 0 = dark inner depth leaves, 1 = sunlit outer tips
       const node = twigNodes[i % twigNodes.length];
-      const ang = node.ang + (rand() - 0.5) * 2.25;
-      const reach = (0.28 + Math.pow(rand(), 0.72) * 0.92) * node.spread;
-      const cx = THREE.MathUtils.clamp(node.x + Math.cos(ang) * reach, 44, 468);
-      const cy = THREE.MathUtils.clamp(node.y + Math.sin(ang) * reach, 44, 472);
-      const lAngle = Math.atan2(cy - node.y, cx - node.x) + Math.PI * 0.5 + (rand() - 0.5) * 0.45;
-      const sc = 0.76 + rand() * 0.52;
-      const pal = depthLayer < 0.34 ? shadowPalette : depthLayer < 0.72 ? midPalette : sunPalette;
+      const side = i % 2 === 0 ? 1 : -1;
+      const ang = node.ang + side * (0.38 + rand() * 0.92) + (rand() - 0.5) * 0.35;
+      const reach = 10 + Math.pow(rand(), 0.78) * node.spread;
+      const cx = THREE.MathUtils.clamp(node.x + Math.cos(ang) * reach, 34, 478);
+      const cy = THREE.MathUtils.clamp(node.y + Math.sin(ang) * reach, 34, 478);
+      const lAngle = Math.atan2(cy - node.y, cx - node.x) + Math.PI * 0.5 + (rand() - 0.5) * 0.36;
+      const sc = 0.86 + rand() * 0.48;
+      const pal = depthLayer < 0.32 ? shadowPalette : depthLayer < 0.72 ? midPalette : sunPalette;
       const col = pal[Math.floor(rand() * pal.length)];
 
-      // Draw curved wooden/green petiole connecting twig node -> leaf base
-      const pEndX = cx - Math.sin(lAngle) * (leafLen * 0.25 * sc);
-      const pEndY = cy + Math.cos(lAngle) * (leafLen * 0.25 * sc);
-      ctx.strokeStyle = twigCol;
-      ctx.lineWidth = 2.0;
+      // Draw sturdy curved woody/green petiole or floral pedicel bridging twig node -> leaf/blossom base
+      const pEndX = cx - Math.sin(lAngle) * (leafLen * 0.22 * sc);
+      const pEndY = cy + Math.cos(lAngle) * (leafLen * 0.22 * sc);
+      ctx.strokeStyle = shapeKind === 'birch' ? '#706a5f' : twigCol;
+      ctx.lineWidth = shapeKind === 'maple' || shapeKind === 'heart' || shapeKind === 'rhodo' ? 3.0 : 2.4;
       ctx.beginPath();
       ctx.moveTo(node.x, node.y);
       ctx.quadraticCurveTo(
-        (node.x + pEndX) * 0.5 + (rand() - 0.5) * 8,
-        (node.y + pEndY) * 0.5 + 4,
+        (node.x + pEndX) * 0.5 + (rand() - 0.5) * 6,
+        (node.y + pEndY) * 0.5 + 3,
         pEndX,
         pEndY,
       );
@@ -2638,6 +2908,13 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
       ctx.translate(cx, cy);
       ctx.rotate(lAngle);
       ctx.scale(sc, sc);
+
+      if (depthLayer > 0.32) {
+        ctx.shadowColor = 'rgba(10, 18, 8, 0.32)';
+        ctx.shadowBlur = 4;
+        ctx.shadowOffsetX = 1;
+        ctx.shadowOffsetY = 2;
+      }
 
       if (shapeKind === 'maple') {
         ctx.fillStyle = col;
@@ -2656,7 +2933,8 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
         ctx.closePath();
         ctx.fill();
 
-        ctx.strokeStyle = 'rgba(255, 225, 190, 0.24)';
+        ctx.shadowColor = 'transparent';
+        ctx.strokeStyle = 'rgba(255, 225, 190, 0.28)';
         ctx.lineWidth = 1.4;
         ctx.beginPath();
         ctx.moveTo(0, leafLen * 0.24);
@@ -2676,7 +2954,8 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
         ctx.quadraticCurveTo(-leafWid * 1.15, leafLen * 0.24, 0, leafLen * 0.48);
         ctx.closePath();
         ctx.fill();
-        ctx.strokeStyle = depthLayer > 0.5 ? 'rgba(255,250,200,0.28)' : 'rgba(25,38,16,0.28)';
+        ctx.shadowColor = 'transparent';
+        ctx.strokeStyle = depthLayer > 0.5 ? 'rgba(255,250,200,0.32)' : 'rgba(25,38,16,0.32)';
         ctx.lineWidth = 1.3;
         ctx.beginPath();
         ctx.moveTo(0, leafLen * 0.44);
@@ -2689,47 +2968,78 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
         }
         ctx.stroke();
       } else if (shapeKind === 'jacaranda') {
-        if (i % 3 === 0) {
-          ctx.fillStyle = '#3f632e';
-          for (let p = -3; p <= 3; p++) {
-            ctx.beginPath();
-            ctx.ellipse(p * 4, p * 4.5, 9, 3.2, 0.35, 0, Math.PI * 2);
-            ctx.fill();
-          }
-        } else {
-          ctx.fillStyle = col;
+        // Trumpet/bell-shaped lavender-violet Jacaranda florets clustered on the pedicel
+        for (let b = -1; b <= 1; b++) {
+          ctx.save();
+          ctx.translate(b * 6.5, Math.abs(b) * 3.5);
+          ctx.rotate(b * 0.38);
+          ctx.fillStyle = b === 0 ? col : pal[(i + Math.abs(b)) % pal.length];
           ctx.beginPath();
-          ctx.moveTo(-leafWid * 0.5, leafLen * 0.35);
-          ctx.quadraticCurveTo(-leafWid * 0.9, -leafLen * 0.35, -leafWid * 0.35, -leafLen * 0.82);
-          ctx.lineTo(0, -leafLen * 0.56);
-          ctx.lineTo(leafWid * 0.35, -leafLen * 0.82);
-          ctx.quadraticCurveTo(leafWid * 0.9, -leafLen * 0.35, leafWid * 0.5, leafLen * 0.35);
+          ctx.moveTo(-leafWid * 0.42, leafLen * 0.34);
+          ctx.quadraticCurveTo(-leafWid * 0.84, -leafLen * 0.32, -leafWid * 0.32, -leafLen * 0.78);
+          ctx.lineTo(0, -leafLen * 0.54);
+          ctx.lineTo(leafWid * 0.32, -leafLen * 0.78);
+          ctx.quadraticCurveTo(leafWid * 0.84, -leafLen * 0.32, leafWid * 0.42, leafLen * 0.34);
           ctx.closePath();
           ctx.fill();
-          ctx.fillStyle = 'rgba(244, 232, 255, 0.42)';
+          ctx.shadowColor = 'transparent';
+          ctx.fillStyle = 'rgba(246, 236, 255, 0.48)';
           ctx.beginPath();
-          ctx.arc(0, leafLen * 0.08, leafWid * 0.22, 0, Math.PI * 2);
+          ctx.arc(0, leafLen * 0.08, leafWid * 0.2, 0, Math.PI * 2);
           ctx.fill();
+          ctx.restore();
         }
-      } else if (shapeKind === 'bloom') {
-        if (i % 4 === 0) {
-          ctx.fillStyle = '#2d4b24';
+      } else if (shapeKind === 'gulmohar') {
+        // Orchid-like 5-petaled fiery scarlet Gulmohar flower with white/gold upper standard petal
+        for (let p = 0; p < 5; p++) {
+          ctx.save();
+          ctx.rotate((p / 5) * Math.PI * 2);
+          ctx.fillStyle = p === 0 ? '#ffd86b' : col;
           ctx.beginPath();
-          ctx.ellipse(0, 0, leafWid * 0.65, leafLen * 0.92, 0, 0, Math.PI * 2);
+          ctx.moveTo(0, 0);
+          ctx.quadraticCurveTo(-leafWid * 0.46, -leafLen * 0.52, -leafWid * 0.34, -leafLen * 0.96);
+          ctx.quadraticCurveTo(0, -leafLen * 1.10, leafWid * 0.34, -leafLen * 0.96);
+          ctx.quadraticCurveTo(leafWid * 0.46, -leafLen * 0.52, 0, 0);
+          ctx.closePath();
           ctx.fill();
+          ctx.restore();
+        }
+        ctx.shadowColor = 'transparent';
+        ctx.fillStyle = '#fff0a6';
+        ctx.beginPath();
+        ctx.arc(0, 0, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (shapeKind === 'rhodo') {
+        // Alternating glossy dark green laurel leaves & bell-truss crimson Lali Gurans blossoms
+        if (i % 3 === 0) {
+          ctx.fillStyle = i % 6 === 0 ? '#24471b' : '#345e25';
+          ctx.beginPath();
+          ctx.moveTo(0, leafLen * 0.4);
+          ctx.quadraticCurveTo(leafWid * 0.95, 0, 0, -leafLen * 1.05);
+          ctx.quadraticCurveTo(-leafWid * 0.95, 0, 0, leafLen * 0.4);
+          ctx.closePath();
+          ctx.fill();
+          ctx.shadowColor = 'transparent';
+          ctx.strokeStyle = 'rgba(170, 210, 120, 0.34)';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(0, leafLen * 0.35);
+          ctx.lineTo(0, -leafLen * 0.92);
+          ctx.stroke();
         } else {
           for (let p = 0; p < 5; p++) {
             ctx.save();
             ctx.rotate((p / 5) * Math.PI * 2);
             ctx.fillStyle = col;
             ctx.beginPath();
-            ctx.ellipse(0, -leafLen * 0.46, leafWid * 0.46, leafLen * 0.46, 0, 0, Math.PI * 2);
+            ctx.ellipse(0, -leafLen * 0.44, leafWid * 0.46, leafLen * 0.46, 0, 0, Math.PI * 2);
             ctx.fill();
             ctx.restore();
           }
-          ctx.fillStyle = '#ffd97d';
+          ctx.shadowColor = 'transparent';
+          ctx.fillStyle = '#ffe594';
           ctx.beginPath();
-          ctx.arc(0, 0, 3.2, 0, Math.PI * 2);
+          ctx.arc(0, 0, 3.0, 0, Math.PI * 2);
           ctx.fill();
         }
       } else {
@@ -2743,7 +3053,8 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
         ctx.closePath();
         ctx.fill();
 
-        ctx.strokeStyle = depthLayer > 0.5 ? 'rgba(240,255,212,0.28)' : 'rgba(18,32,14,0.28)';
+        ctx.shadowColor = 'transparent';
+        ctx.strokeStyle = depthLayer > 0.5 ? 'rgba(240,255,212,0.32)' : 'rgba(18,32,14,0.32)';
         ctx.lineWidth = 1.4;
         ctx.beginPath();
         ctx.moveTo(0, leafLen * 0.42);
@@ -2761,60 +3072,67 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     return register(c, true, 1, 1, true);
   };
 
-  // 19a. Japanese Sakura (Branch-rooted umbel clusters: forked cherry twigs -> green spur leaves -> pedicel buds -> 5-notched cherry blossoms)
+  // 19a. Japanese Sakura (100% pedicel-connected cherry blossom umbels + spur leaves along dark cherry twigs)
   const [sakC, sakCtx] = makeCanvas(512, 512);
   sakCtx.clearRect(0, 0, 512, 512);
   const sakRand = makeSeedRand(9101);
   const sakTwigNodes = drawBranchAnchoredShootSkeleton(
     sakCtx,
     '#3e2421',
-    'rgba(168, 122, 114, 0.34)',
+    'rgba(182, 134, 126, 0.36)',
     sakRand,
   );
   const sakShadowCols = ['#c87592', '#d2849e', '#be6987'];
   const sakMidCols = ['#f3b5c9', '#f7c8d7', '#eea1bc'];
   const sakSunCols = ['#fce3ec', '#fff0f5', '#fad4e2'];
 
-  // Young bronze-green serrated cherry leaves emerging directly at twig spur nodes
-  for (let i = 0; i < 42; i++) {
+  // Young bronze-green serrated cherry spur leaves emerging on visible petioles at twig nodes
+  for (let i = 0; i < 48; i++) {
     const node = sakTwigNodes[i % sakTwigNodes.length];
-    const ang = node.ang + (sakRand() - 0.5) * 1.85;
-    const dist = 12 + sakRand() * 28;
+    const side = i % 2 === 0 ? 1 : -1;
+    const ang = node.ang + side * (0.45 + sakRand() * 0.85);
+    const dist = 12 + sakRand() * 18;
     const lx = node.x + Math.cos(ang) * dist;
     const ly = node.y + Math.sin(ang) * dist;
+    sakCtx.strokeStyle = '#586936';
+    sakCtx.lineWidth = 2.0;
+    sakCtx.beginPath();
+    sakCtx.moveTo(node.x, node.y);
+    sakCtx.lineTo(lx, ly);
+    sakCtx.stroke();
+
     sakCtx.save();
     sakCtx.translate(lx, ly);
     sakCtx.rotate(ang + Math.PI * 0.5);
     sakCtx.fillStyle = i % 2 === 0 ? '#4e6c38' : '#648247';
     sakCtx.beginPath();
-    sakCtx.moveTo(0, -21);
-    sakCtx.quadraticCurveTo(10, 0, 0, 20);
-    sakCtx.quadraticCurveTo(-10, 0, 0, -21);
+    sakCtx.moveTo(0, -23);
+    sakCtx.quadraticCurveTo(10.5, 0, 0, 18);
+    sakCtx.quadraticCurveTo(-10.5, 0, 0, -23);
     sakCtx.fill();
     sakCtx.restore();
   }
 
-  // 210 Sakura blossoms & plump buds tethered via delicate crimson-green pedicels to branch nodes
-  for (let i = 0; i < 210; i++) {
-    const depthLayer = i / 210;
+  // 195 Sakura blossoms & plump buds 100% tethered via crimson-green pedicels directly to twig nodes
+  for (let i = 0; i < 195; i++) {
+    const depthLayer = i / 195;
     const node = sakTwigNodes[i % sakTwigNodes.length];
-    const ang = node.ang + (sakRand() - 0.5) * 2.35;
-    const reach = (0.22 + Math.pow(sakRand(), 0.72) * 0.94) * node.spread;
-    const bx = THREE.MathUtils.clamp(node.x + Math.cos(ang) * reach, 42, 470);
-    const by = THREE.MathUtils.clamp(node.y + Math.sin(ang) * reach, 42, 474);
-    const sc = 0.62 + sakRand() * 0.54;
+    const side = i % 2 === 0 ? 1 : -1;
+    const ang = node.ang + side * (0.35 + sakRand() * 0.95) + (sakRand() - 0.5) * 0.3;
+    const reach = 9 + Math.pow(sakRand(), 0.78) * node.spread;
+    const bx = THREE.MathUtils.clamp(node.x + Math.cos(ang) * reach, 34, 478);
+    const by = THREE.MathUtils.clamp(node.y + Math.sin(ang) * reach, 34, 478);
+    const sc = 0.74 + sakRand() * 0.52;
     const pal = depthLayer < 0.3 ? sakShadowCols : depthLayer < 0.72 ? sakMidCols : sakSunCols;
     const pCol = pal[Math.floor(sakRand() * pal.length)];
 
-    // Slender floral pedicel connecting twig spur to blossom calyx
-    if (i % 2 === 0) {
-      sakCtx.strokeStyle = '#6b4248';
-      sakCtx.lineWidth = 1.4;
-      sakCtx.beginPath();
-      sakCtx.moveTo(node.x, node.y);
-      sakCtx.quadraticCurveTo((node.x + bx) * 0.5, (node.y + by) * 0.5 + 3, bx, by);
-      sakCtx.stroke();
-    }
+    // Visible curved floral pedicel connecting EVERY blossom & bud to the woody twig spur!
+    sakCtx.strokeStyle = '#6b4248';
+    sakCtx.lineWidth = 2.1;
+    sakCtx.beginPath();
+    sakCtx.moveTo(node.x, node.y);
+    sakCtx.quadraticCurveTo((node.x + bx) * 0.5, (node.y + by) * 0.5 + 3, bx, by);
+    sakCtx.stroke();
 
     sakCtx.save();
     sakCtx.translate(bx, by);
@@ -2869,9 +3187,9 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     ['#751e16', '#8a261a', '#641b13'],
     ['#b83a24', '#cf4e27', '#9b2a1e'],
     ['#df7626', '#e89532', '#efab3e'],
-    190,
-    24,
-    20,
+    135,
+    27,
+    22,
     'maple',
   );
   const broadleafFoliageMap = drawLeafSprayCard(
@@ -2880,9 +3198,9 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     ['#213b1c', '#2a4822', '#26411e'],
     ['#36592e', '#466c36', '#3d6331'],
     ['#567e3e', '#688d46', '#769a50'],
-    220,
-    24,
-    15,
+    155,
+    26,
+    17,
     'heart',
   );
   const birchLeafMap = drawLeafSprayCard(
@@ -2891,34 +3209,45 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     ['#5b702b', '#6d8234', '#4e6325'],
     ['#98aa3c', '#b4b83c', '#889e39'],
     ['#d9bc46', '#e8cf60', '#c8c448'],
-    235,
-    19,
-    13,
+    170,
+    22,
+    15,
     'birch',
   );
 
-  // 19c. Jacaranda & Gulmohar / Rhododendron
+  // 19c. Jacaranda, Gulmohar, & Himalayan Rhododendron (Lali Gurans)
   const jacarandaBloomMap = drawLeafSprayCard(
     9105,
     '#4e4034',
-    ['#4f3894', '#5c43a8', '#3c592a'],
-    ['#755bc7', '#8970d9', '#6148b2'],
-    ['#9d87e6', '#b29ef2', '#8f78e0'],
-    225,
-    19,
-    13,
+    ['#523b96', '#6248ad', '#6b52bd'],
+    ['#7b62cf', '#8f77e2', '#7056c2'],
+    ['#a792ee', '#bca9f7', '#9982ea'],
+    145,
+    18,
+    12,
     'jacaranda',
   );
   const gulmoharBloomMap = drawLeafSprayCard(
     9106,
     '#4a3a2a',
-    ['#8f1f14', '#a32418', '#345424'],
-    ['#dc411e', '#ee5a24', '#bf2c16'],
-    ['#f27c22', '#f79834', '#ef6820'],
-    220,
-    19,
-    13,
-    'bloom',
+    ['#9c2214', '#b52b19', '#c2341b'],
+    ['#e0431d', '#f25c22', '#cc3116'],
+    ['#f77d24', '#fa9932', '#f26a20'],
+    135,
+    18,
+    12,
+    'gulmohar',
+  );
+  const rhodoBloomMap = drawLeafSprayCard(
+    9107,
+    '#473527',
+    ['#87152c', '#9c1b36', '#751226'],
+    ['#bf2444', '#d43152', '#ad1d3b'],
+    ['#e64768', '#f0607e', '#db3959'],
+    145,
+    20,
+    14,
+    'rhodo',
   );
 
   // 19e. Silver Birch Papery Peeling Ivory Bark + Tapered Lenticels + Knot Scars + Normal Map (512x512)
@@ -3094,6 +3423,11 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     pineCanopyMap,
     pineNeedlesMap,
     palmFrondMap,
+    palmBarkMap,
+    palmBarkNormal,
+    palmCrownFiberMap,
+    coconutHuskMap,
+    coconutHuskNormal,
     rockMap,
     rockNormal,
     rockRough,
@@ -3139,6 +3473,7 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     broadleafFoliageMap,
     jacarandaBloomMap,
     gulmoharBloomMap,
+    rhodoBloomMap,
     birchLeafMap,
     barkSilverBirchMap,
     barkSilverBirchNormal,

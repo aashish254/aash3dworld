@@ -16,6 +16,10 @@ import {
 import { buildVitMainGateMonument } from './vitGateMonumentCraft';
 import { buildKmcStoneStatue } from './kmcStoneStatueCraft';
 import {
+  buildBsafeBreathPatentStoneStatue,
+  buildOriginLayerForensicPatentStoneStatue,
+} from './patentStoneStatuesCraft';
+import {
   addDetailedQuadCornerTree,
   addDetailedTerracottaPlanter,
   updateBotanicalCraftTime,
@@ -547,8 +551,8 @@ function addQuadCornerTree(
 /**
  * 1. EDUCATION PRECINCT (56m x 56m) — Open Landscaped Academic Heritage Quad:
  *    Central Indo-Saracenic VIT Clock Tower, Monumental VIT University Main Gate Granite Monolith,
- *    Sculpted KMC Bagbazar Stone Statue Monument, Rotating Armillary Garden,
- *    Lotus & Brass Scroll Reflecting Pool, and Museum Bronze Lecterns.
+ *    Sculpted KMC Bagbazar Stone Statue Monument, Patent I B-SAFE.AI Stone Statue Section,
+ *    Patent II OriginLayer Forensic Stone Statue Section, and Museum Bronze Lecterns.
  */
 export function createEducationCampus(textures: ProceduralTextureSet): LandmarkBuildResult {
   const spec = EAST_PORTFOLIO_PRECINCTS['vit-vellore-tower'];
@@ -765,85 +769,22 @@ export function createEducationCampus(textures: ProceduralTextureSet): LandmarkB
   addAngledLectern(group, 18.4, -11.2, 3.2, 1.6, -0.42, mats.kmssBannerMat, mats);
 
   // ---------------------------------------------------------------------------
-  // SW QUAD (-14.5, +15.5): Rotating Armillary Sphere Garden & Curriculum Lecterns
+  // SW QUAD (-14.5, +15.5): Patent I Stone Statue — B-SAFE.AI Breath Sensor Array
   // ---------------------------------------------------------------------------
-  const armBaseRing = new THREE.Mesh(new THREE.CylinderGeometry(2.55, 2.75, 0.14, 24), mats.sandstoneMat);
-  armBaseRing.position.set(-14.5, 0.17, 15.5);
-  armBaseRing.receiveShadow = true;
-  const armPed = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.18, 1.15, 16), mats.sandstoneMat);
-  armPed.position.set(-14.5, 0.74, 15.5);
-  armPed.castShadow = true;
-  group.add(armBaseRing, armPed);
+  const bsafePatentMonument = buildBsafeBreathPatentStoneStatue(textures, mats);
+  group.add(bsafePatentMonument.root);
+  animatedNodes.push(...bsafePatentMonument.animatedNodes);
 
-  const armSphere = new THREE.Group();
-  armSphere.position.set(-14.5, 2.55, 15.5);
-  const armRing1 = new THREE.Mesh(new THREE.TorusGeometry(1.12, 0.065, 10, 32), mats.brassMat);
-  const armRing2 = new THREE.Mesh(new THREE.TorusGeometry(0.94, 0.055, 10, 28), mats.brassMat);
-  armRing2.rotation.y = Math.PI / 3;
-  armRing2.rotation.x = 0.55;
-  const armRing3 = new THREE.Mesh(new THREE.TorusGeometry(0.76, 0.048, 10, 24), mats.copperDomeMat);
-  armRing3.rotation.x = Math.PI / 2;
-  const armCore = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 12), mats.brassMat);
-  armSphere.add(armRing1, armRing2, armRing3, armCore);
-  group.add(armSphere);
-  animatedNodes.push(armSphere);
-
-  addAngledLectern(group, -11.2, 11.0, 2.3, 1.15, 2.55, mats.eduSystemsMat, mats);
-  addAngledLectern(group, -17.8, 11.0, 2.3, 1.15, 2.75, mats.eduCurriculumMat, mats);
+  addAngledLectern(group, -11.2, 11.0, 2.8, 1.4, 2.55, mats.eduBsafePatentMat, mats);
+  addAngledLectern(group, -17.8, 11.0, 2.3, 1.15, 2.75, mats.eduSystemsMat, mats);
   addGardenBench(group, -14.5, 20.2, 0, mats);
 
   // ---------------------------------------------------------------------------
-  // SE QUAD (+14.5, +15.5): Lotus Reflecting Pool, Brass Sundial & Research Scroll
+  // SE QUAD (+14.5, +15.5): Patent II Stone Statue — OriginLayer Image Forensics
   // ---------------------------------------------------------------------------
-  const poolX = 14.5;
-  const poolZ = 15.5;
-  const octR = 3.85;
-  const octSideLen = 2 * octR * Math.tan(Math.PI / 8) + 0.36;
-  for (let i = 0; i < 8; i++) {
-    const theta = (i / 8) * Math.PI * 2;
-    const seg = new THREE.Mesh(
-      new THREE.BoxGeometry(octSideLen, 0.44, 0.46),
-      mats.sandstoneMat,
-    );
-    seg.position.set(
-      poolX + Math.sin(theta) * octR,
-      0.32,
-      poolZ + Math.cos(theta) * octR,
-    );
-    seg.rotation.y = theta;
-    seg.castShadow = true;
-    seg.receiveShadow = true;
-    const capSeg = new THREE.Mesh(
-      new THREE.BoxGeometry(octSideLen + 0.04, 0.08, 0.58),
-      mats.sandstoneMat,
-    );
-    capSeg.position.set(
-      poolX + Math.sin(theta) * octR,
-      0.56,
-      poolZ + Math.cos(theta) * octR,
-    );
-    capSeg.rotation.y = theta;
-    capSeg.castShadow = true;
-    group.add(seg, capSeg);
-  }
-  const poolInnerFloor = new THREE.Mesh(new THREE.CylinderGeometry(3.68, 3.68, 0.14, 8), mats.slatePlazaMat);
-  poolInnerFloor.position.set(poolX, 0.18, poolZ);
-  poolInnerFloor.rotation.y = Math.PI / 8;
-  const poolWater = new THREE.Mesh(new THREE.CylinderGeometry(3.64, 3.64, 0.05, 8), mats.poolWaterMat);
-  poolWater.position.set(poolX, 0.43, poolZ);
-  poolWater.rotation.y = Math.PI / 8;
-  poolWater.userData.noMerge = true;
-  poolWater.userData.nonCollidable = true;
-  group.add(poolInnerFloor, poolWater);
-
-  // Sculpted Centerpiece Graduation Scroll & Compass Pedestal inside Pool
-  const lotusPed = new THREE.Mesh(new THREE.CylinderGeometry(0.88, 1.18, 0.85, 12), mats.sandstoneMat);
-  lotusPed.position.set(poolX, 0.62, poolZ);
-  lotusPed.castShadow = true;
-  const scrollOrb = new THREE.Mesh(new THREE.TorusKnotGeometry(0.48, 0.08, 42, 8), mats.brassMat);
-  scrollOrb.position.set(poolX, 1.75, poolZ);
-  group.add(lotusPed, scrollOrb);
-  animatedNodes.push(scrollOrb);
+  const originPatentMonument = buildOriginLayerForensicPatentStoneStatue(textures, mats);
+  group.add(originPatentMonument.root);
+  animatedNodes.push(...originPatentMonument.animatedNodes);
 
   // Sundial monument at NE quad entrance (7.2, -7.2)
   const sundialPed = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.15, 1.1, 16), mats.sandstoneMat);
@@ -856,7 +797,7 @@ export function createEducationCampus(textures: ProceduralTextureSet): LandmarkB
   gnomon.rotation.x = 0.35;
   group.add(sundialPed, sundialPlate, gnomon);
 
-  addAngledLectern(group, 14.5, 9.8, 3.1, 1.55, -2.65, mats.eduResearchVitMat, mats);
+  addAngledLectern(group, 14.5, 9.8, 3.1, 1.55, -2.65, mats.eduOriginPatentMat, mats);
   addGardenBench(group, 20.2, 15.5, -Math.PI / 2, mats);
 
   // 4 Ornamental Maple & Peepal Specimen Trees in Corner Tree-Wells
@@ -948,7 +889,7 @@ export function createEducationCampus(textures: ProceduralTextureSet): LandmarkB
   fallingMapleLeaves.userData.nonCollidable = true;
   group.add(fallingMapleLeaves);
 
-  // 4 Animated Garden Butterflies orbiting the VIT Gate hibiscus hedge & SE lotus pool
+  // 4 Animated Garden Butterflies orbiting the VIT Gate hibiscus hedge & both Patent Statue beds
   interface GardenButterflyRig {
     root: THREE.Group;
     wingL: THREE.Mesh;
@@ -987,8 +928,8 @@ export function createEducationCampus(textures: ProceduralTextureSet): LandmarkB
   }> = [
     { ax: -14.2, ay: 1.38, az: -14.6, rx: 1.65, rz: 0.95, speed: 0.72, phase: 0.4, hex: 0xf59e0b },
     { ax: -13.6, ay: 1.48, az: -15.1, rx: 1.35, rz: 0.85, speed: 0.88, phase: 2.1, hex: 0xfb7185 },
-    { ax: 14.5, ay: 1.28, az: 15.6, rx: 2.15, rz: 1.85, speed: 0.64, phase: 3.7, hex: 0xfbbf24 },
-    { ax: 15.1, ay: 1.38, az: 14.9, rx: 1.75, rz: 1.55, speed: 0.79, phase: 5.2, hex: 0xf97316 },
+    { ax: -14.5, ay: 1.36, az: 15.5, rx: 2.05, rz: 1.65, speed: 0.68, phase: 3.7, hex: 0x2dd4bf },
+    { ax: 14.5, ay: 1.38, az: 15.5, rx: 2.05, rz: 1.65, speed: 0.76, phase: 5.2, hex: 0xfbbf24 },
   ];
 
   for (const bSpec of butterflySpecs) {

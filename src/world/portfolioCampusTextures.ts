@@ -152,6 +152,8 @@ export interface PortfolioCampusMaterials {
   eduCurriculumMat: THREE.MeshStandardMaterial;
   eduSystemsMat: THREE.MeshStandardMaterial;
   eduResearchVitMat: THREE.MeshStandardMaterial;
+  eduBsafePatentMat: THREE.MeshStandardMaterial;
+  eduOriginPatentMat: THREE.MeshStandardMaterial;
   foundryHubMat: THREE.MeshStandardMaterial;
   bsafePatentMat: THREE.MeshStandardMaterial;
   originPatentMat: THREE.MeshStandardMaterial;
@@ -567,6 +569,50 @@ export function createPortfolioCampusMaterials(
     0xffffff,
   );
 
+  const eduBsafePatentMat = makeBoardMat(
+    'east-edu-bsafe-patent-v1',
+    1024,
+    512,
+    (ctx, w, h) => {
+      drawRoundedFrame(ctx, w, h, '#0f2426', '#071315', '#2dd4bf');
+      const maxTextW = w - 104;
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#5eead4';
+      drawFittedCenteredText(ctx, 'PATENT I · BIO-MEDICAL ENGINEERING · UNDER EXAMINATION', w / 2, 86, maxTextW, 'monospace', 25, 'bold');
+      ctx.fillStyle = '#ffffff';
+      drawFittedCenteredText(ctx, 'B-SAFE.AI · Breath Sensor Array', w / 2, 166, maxTextW, 'Georgia, serif', 44, 'bold');
+      ctx.fillStyle = '#fde68a';
+      drawFittedCenteredText(ctx, 'App No. 202641010439 · Co-Inventor · VIT Vellore', w / 2, 240, maxTextW, 'monospace', 27, 'bold');
+      ctx.fillStyle = '#e2e8f0';
+      drawFittedCenteredText(ctx, 'Secured Breath Sensor Array Framework for Non-Invasive Disease Diagnosis Using GenAI', w / 2, 316, maxTextW, 'sans-serif', 24, 'normal');
+      ctx.fillStyle = '#99f6e4';
+      drawFittedCenteredText(ctx, 'Filed 1 Feb 2026 · Pub 13 Feb 2026 · RFE 12 Sep 2026 · Guide: Dr. Yokesh Babu Sundaresan', w / 2, 396, maxTextW, 'monospace', 21, 'normal');
+    },
+    0xffffff,
+  );
+
+  const eduOriginPatentMat = makeBoardMat(
+    'east-edu-origin-patent-v1',
+    1024,
+    512,
+    (ctx, w, h) => {
+      drawRoundedFrame(ctx, w, h, '#102138', '#07101c', '#38bdf8');
+      const maxTextW = w - 104;
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#7dd3fc';
+      drawFittedCenteredText(ctx, 'PATENT II · COMPUTER SCIENCE · PUBLISHED (U/S 11A)', w / 2, 86, maxTextW, 'monospace', 25, 'bold');
+      ctx.fillStyle = '#ffffff';
+      drawFittedCenteredText(ctx, 'OriginLayer · Forensic Image System', w / 2, 166, maxTextW, 'Georgia, serif', 44, 'bold');
+      ctx.fillStyle = '#fde68a';
+      drawFittedCenteredText(ctx, 'App No. 202641117426 · Co-Inventor · VIT Vellore', w / 2, 240, maxTextW, 'monospace', 27, 'bold');
+      ctx.fillStyle = '#e2e8f0';
+      drawFittedCenteredText(ctx, 'Forensic Image Analysis for Detection, Localization & Source Attribution of AI Content', w / 2, 316, maxTextW, 'sans-serif', 24, 'normal');
+      ctx.fillStyle = '#bae6fd';
+      drawFittedCenteredText(ctx, 'Filed 30 Sep 2026 · Pub 9 Oct 2026 · Awaiting Examination · Guide: Dr. E S Madhan', w / 2, 396, maxTextW, 'monospace', 21, 'normal');
+    },
+    0xffffff,
+  );
+
   const foundryHubMat = makeBoardMat(
     'east-foundry-hub',
     1024,
@@ -961,6 +1007,8 @@ export function createPortfolioCampusMaterials(
     eduCurriculumMat,
     eduSystemsMat,
     eduResearchVitMat,
+    eduBsafePatentMat,
+    eduOriginPatentMat,
     foundryHubMat,
     bsafePatentMat,
     originPatentMat,

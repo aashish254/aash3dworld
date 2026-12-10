@@ -164,11 +164,11 @@ export const LANDMARKS: LandmarkData[] = [
     interactRadius: 42,
     accentColor: '#e05d44',
     summary:
-      'Open-air 56m × 56m landscaped Academic Heritage Quad east of Jhulunge Pul Suspension Bridge showcasing Aashish’s formal education without boxed walls: the towering central Indo-Saracenic VIT Vellore Clock Tower rising above manicured lawn parterres, the stepped granite VIT University Main Gate Monolith & bronze B.Tech CSE lectern (Sep 2022 – May 2026), a sculpted 3D granite KMC emblem stone statue for KMSS Bagbazar (+2 Science, 2020–2022), a rotating Armillary Astronomical Garden, and a serene Lotus & Graduation Scroll reflecting pool.',
+      'Open-air 56m × 56m landscaped Academic Heritage Quad east of Jhulunge Pul Suspension Bridge showcasing Aashish’s formal education and VIT-filed patents without boxed walls: the towering central Indo-Saracenic VIT Vellore Clock Tower, the stepped granite VIT University Main Gate Monolith, a sculpted 3D granite KMC emblem stone statue for KMSS Bagbazar (+2 Science, 2020–2022), and two dedicated carved stone statue sections representing Indian Patent 202641010439 (B-SAFE.AI Secured Breath Sensor Array & GenAI Diagnosis) and Indian Patent 202641117426 (OriginLayer Forensic Image Analysis, Localization & Source Attribution).',
     highlights: [
       'Vellore Institute of Technology (VIT): B.Tech Computer Science & Engineering (Sept 2022 – May 2026)',
       'Kathmandu Model Secondary School (KMSS): Higher Secondary +2 Science, Bagbazar, Kathmandu (2020 – 2022)',
-      'Open Indo-Saracenic Clock Tower, VIT Main Gate Granite Monolith, KMC stone statue & Lotus reflecting pool',
+      'Sculpted Granite Patent Statues: B-SAFE.AI Breath Sensor Array (202641010439) & OriginLayer Forensics (202641117426)',
     ],
     stack: ['B.Tech CSE · VIT', '+2 Science · KMSS', 'OS & Compilers', 'Applied ML'],
     links: [
