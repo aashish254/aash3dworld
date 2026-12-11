@@ -13,7 +13,14 @@ import {
 } from 'lucide-react';
 import { LandmarkData } from '../data/portfolioData';
 import { LiveWeatherInfo } from '../services/weatherService';
-import { ContextualWorldAction, TimeLightingState, WeatherKind } from '../world/worldLogic';
+import {
+  ContextualWorldAction,
+  CustomWaypoint,
+  TimeLightingState,
+  WeatherKind,
+} from '../world/worldLogic';
+import { PlayerPoseSnapshot } from './LandmarksIndexModal';
+import { LiveMinimap } from './LiveMinimap';
 
 interface WorldHudProps {
   zoneName: string;
@@ -48,6 +55,9 @@ interface WorldHudProps {
   onCloseHighlight: () => void;
   onJoystickMove: (x: number, y: number) => void;
   onJump: () => void;
+  getPlayerPose?: () => PlayerPoseSnapshot | null;
+  discoveredIds?: string[];
+  customWaypoints?: CustomWaypoint[];
 }
 
 const WEATHER_LABELS: Record<WeatherKind, string> = {
@@ -91,6 +101,9 @@ export const WorldHud: React.FC<WorldHudProps> = ({
   onCloseHighlight,
   onJoystickMove,
   onJump,
+  getPlayerPose,
+  discoveredIds = [],
+  customWaypoints = [],
 }) => {
   const padRef = useRef<HTMLDivElement>(null);
   const [knobPos, setKnobPos] = useState({ x: 0, y: 0 });
@@ -181,90 +194,99 @@ export const WorldHud: React.FC<WorldHudProps> = ({
           </div>
         </div>
 
-        {/* Top-Right Compact Utility Controls */}
-        <div className="pointer-events-auto flex items-center gap-1 sm:gap-2 shrink-0">
-          <button
-            type="button"
-            tabIndex={-1}
-            onClick={(e) => {
-              e.currentTarget.blur();
-              onToggleSound();
-            }}
-            aria-label={soundEnabled ? 'Mute sound (M)' : 'Enable sound (M)'}
-            title={soundEnabled ? 'Mute sound (M)' : 'Enable sound (M)'}
-            className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg border border-slate-300/15 text-slate-100 hover:border-amber-400/60 hover:text-amber-300 flex items-center justify-center transition-colors cursor-pointer"
-            style={{ backgroundColor: 'rgba(13, 20, 34, 0.90)' }}
-          >
-            {soundEnabled ? (
-              <Volume2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" aria-hidden="true" />
-            ) : (
-              <VolumeX className="w-3.5 h-3.5 sm:w-4 sm:h-4" aria-hidden="true" />
-            )}
-          </button>
+        {/* Top-Right Compact Utility Controls + Live Radar Minimap */}
+        <div className="flex flex-col items-end gap-2 shrink-0">
+          <div className="pointer-events-auto flex items-center gap-1 sm:gap-2 shrink-0">
+            <button
+              type="button"
+              tabIndex={-1}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                onToggleSound();
+              }}
+              aria-label={soundEnabled ? 'Mute sound (M)' : 'Enable sound (M)'}
+              title={soundEnabled ? 'Mute sound (M)' : 'Enable sound (M)'}
+              className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg border border-slate-300/15 text-slate-100 hover:border-amber-400/60 hover:text-amber-300 flex items-center justify-center transition-colors cursor-pointer"
+              style={{ backgroundColor: 'rgba(13, 20, 34, 0.90)' }}
+            >
+              {soundEnabled ? (
+                <Volume2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" aria-hidden="true" />
+              ) : (
+                <VolumeX className="w-3.5 h-3.5 sm:w-4 sm:h-4" aria-hidden="true" />
+              )}
+            </button>
 
-          <button
-            type="button"
-            tabIndex={-1}
-            onClick={(e) => {
-              e.currentTarget.blur();
-              onOpenAchievements();
-            }}
-            aria-label={`Open Achievements (${unlockedAchievementsCount} of ${totalAchievementsCount} unlocked)`}
-            title="Achievements & Milestones"
-            className="w-8 h-8 sm:w-auto sm:h-10 sm:px-3 rounded-lg border border-slate-300/15 text-slate-100 hover:border-amber-400/60 hover:text-amber-300 inline-flex items-center justify-center gap-1.5 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 tabular-nums"
-            style={{ backgroundColor: 'rgba(13, 20, 34, 0.90)' }}
-          >
-            <Award className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400" aria-hidden="true" />
-            <span className="hidden sm:inline">
-              Badges {unlockedAchievementsCount}/{totalAchievementsCount}
-            </span>
-          </button>
+            <button
+              type="button"
+              tabIndex={-1}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                onOpenAchievements();
+              }}
+              aria-label={`Open Achievements (${unlockedAchievementsCount} of ${totalAchievementsCount} unlocked)`}
+              title="Achievements & Milestones"
+              className="w-8 h-8 sm:w-auto sm:h-10 sm:px-3 rounded-lg border border-slate-300/15 text-slate-100 hover:border-amber-400/60 hover:text-amber-300 inline-flex items-center justify-center gap-1.5 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 tabular-nums"
+              style={{ backgroundColor: 'rgba(13, 20, 34, 0.90)' }}
+            >
+              <Award className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400" aria-hidden="true" />
+              <span className="hidden sm:inline">
+                Badges {unlockedAchievementsCount}/{totalAchievementsCount}
+              </span>
+            </button>
 
-          <button
-            type="button"
-            tabIndex={-1}
-            onClick={(e) => {
-              e.currentTarget.blur();
-              onOpenAtlas();
-            }}
-            aria-label="Open World Atlas (L)"
-            title="World Atlas (L)"
-            className="w-8 h-8 sm:w-auto sm:h-10 sm:px-3 rounded-lg border border-slate-300/15 text-slate-100 hover:border-amber-400/60 hover:text-amber-300 inline-flex items-center justify-center gap-1.5 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0"
-            style={{ backgroundColor: 'rgba(13, 20, 34, 0.90)' }}
-          >
-            <MapIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" aria-hidden="true" />
-            <span className="hidden sm:inline">Atlas</span>
-          </button>
+            <button
+              type="button"
+              tabIndex={-1}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                onOpenAtlas();
+              }}
+              aria-label="Open World Atlas (L)"
+              title="World Atlas (L)"
+              className="w-8 h-8 sm:w-auto sm:h-10 sm:px-3 rounded-lg border border-slate-300/15 text-slate-100 hover:border-amber-400/60 hover:text-amber-300 inline-flex items-center justify-center gap-1.5 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              style={{ backgroundColor: 'rgba(13, 20, 34, 0.90)' }}
+            >
+              <MapIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" aria-hidden="true" />
+              <span className="hidden sm:inline">Atlas</span>
+            </button>
 
-          <button
-            type="button"
-            tabIndex={-1}
-            onClick={(e) => {
-              e.currentTarget.blur();
-              onOpenContact();
-            }}
-            aria-label="Contact Recruiter Form"
-            className="h-8 sm:h-10 px-2 sm:px-3.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-[11px] sm:text-xs inline-flex items-center gap-1 sm:gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow"
-          >
-            <Mail className="w-3.5 h-3.5 sm:w-4 sm:h-4" aria-hidden="true" />
-            <span className="sm:hidden">Contact</span>
-            <span className="hidden sm:inline">Hire / Contact</span>
-          </button>
+            <button
+              type="button"
+              tabIndex={-1}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                onOpenContact();
+              }}
+              aria-label="Contact Recruiter Form"
+              className="h-8 sm:h-10 px-2 sm:px-3.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-[11px] sm:text-xs inline-flex items-center gap-1 sm:gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow"
+            >
+              <Mail className="w-3.5 h-3.5 sm:w-4 sm:h-4" aria-hidden="true" />
+              <span className="sm:hidden">Contact</span>
+              <span className="hidden sm:inline">Hire / Contact</span>
+            </button>
 
-          <button
-            type="button"
-            tabIndex={-1}
-            onClick={(e) => {
-              e.currentTarget.blur();
-              onPause();
-            }}
-            aria-label="Pause Menu (Esc)"
-            title="Pause Menu (Esc)"
-            className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg border border-slate-300/15 text-slate-100 hover:border-amber-400/60 hover:text-amber-300 flex items-center justify-center transition-colors cursor-pointer"
-            style={{ backgroundColor: 'rgba(13, 20, 34, 0.90)' }}
-          >
-            <Pause className="w-3.5 h-3.5 sm:w-4 sm:h-4" aria-hidden="true" />
-          </button>
+            <button
+              type="button"
+              tabIndex={-1}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                onPause();
+              }}
+              aria-label="Pause Menu (Esc)"
+              title="Pause Menu (Esc)"
+              className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg border border-slate-300/15 text-slate-100 hover:border-amber-400/60 hover:text-amber-300 flex items-center justify-center transition-colors cursor-pointer"
+              style={{ backgroundColor: 'rgba(13, 20, 34, 0.90)' }}
+            >
+              <Pause className="w-3.5 h-3.5 sm:w-4 sm:h-4" aria-hidden="true" />
+            </button>
+          </div>
+
+          <LiveMinimap
+            getPlayerPose={getPlayerPose}
+            discoveredIds={discoveredIds}
+            customWaypoints={customWaypoints}
+            onOpenAtlas={onOpenAtlas}
+          />
         </div>
       </div>
 

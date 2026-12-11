@@ -324,7 +324,7 @@ export function mergeStaticMeshesByMaterial(
     }
   });
   geosToMergeFrom.forEach((g) => {
-    if (!stillReferenced.has(g)) g.dispose();
+    if (!g.userData?.__cachedSingleton && !stillReferenced.has(g)) g.dispose();
   });
 
   if (options.cameraOccludersOut) {

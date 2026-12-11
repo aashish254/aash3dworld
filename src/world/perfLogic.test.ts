@@ -10,12 +10,20 @@ import {
   raySegmentHitsSphere,
   selectClosestIndicesZeroAlloc,
   shouldUpdateShadowMap,
+  stepSmoothCameraOcclusionDistance,
+  stepSmoothElevation,
+  stepSmoothHorizontalVelocity,
   writeDirtyDatasetAttr,
 } from './perfLogic';
 import {
   getCachedMaterial,
   mergeStaticMeshesByMaterial,
 } from './meshOptimization';
+import { forEachNearbyTreeSpot, getWorldTreeSpots } from './worldLogic';
+import {
+  getCachedPalmAssetBundle,
+  getGroundedShrubPrototype,
+} from './botanicalCraft';
 
 test('shouldUpdateShadowMap caches static frames and triggers on movement, sun shift, prop motion, or forceDirty', () => {
   const base: ShadowUpdateCheckInput = {
@@ -158,3 +166,90 @@ test('getCachedMaterial and mergeStaticMeshesByMaterial reduce draw calls while 
   });
   assert.equal(meshCount, 2, '6 static walls merged to 1 + 1 interactive spinner = 2 meshes');
 });
+
+test('stepSmoothHorizontalVelocity smoothly ramps velocity and snaps cleanly to zero', () => {
+  const start = stepSmoothHorizontalVelocity(0, 0, 9.4, 0, 0.016);
+  assert.ok(start.vx > 0 && start.vx < 9.4, 'horizontal velocity ramps instead of snapping');
+  assert.equal(start.vz, 0);
+
+  let vx = 0;
+  let vz = 0;
+  for (let i = 0; i < 40; i++) {
+    ({ vx, vz } = stepSmoothHorizontalVelocity(vx, vz, 0, -9.4, 0.016));
+  }
+  assert.ok(Math.abs(vz + 9.4) < 0.02, 'converges cleanly to target speed');
+
+  let stopVx = 9.4;
+  let stopVz = 0;
+  for (let i = 0; i < 60; i++) {
+    ({ vx: stopVx, vz: stopVz } = stepSmoothHorizontalVelocity(stopVx, stopVz, 0, 0, 0.016));
+  }
+  assert.equal(stopVx, 0);
+  assert.equal(stopVz, 0);
+});
+
+test('stepSmoothElevation smooths gradual slopes and snaps over large teleports/drops', () => {
+  const smoothed = stepSmoothElevation(1.0, 1.25, 0.016);
+  assert.ok(smoothed > 1.0 && smoothed < 1.25);
+
+  const snapped = stepSmoothElevation(1.0, 6.0, 0.016);
+  assert.equal(snapped, 6.0);
+});
+
+test('stepSmoothCameraOcclusionDistance snaps inward on wall hit and recovers smoothly outward', () => {
+  const occluded = stepSmoothCameraOcclusionDistance(13.8, 13.8, 5.2, 0.016);
+  assert.equal(occluded, 5.2, 'snaps inward immediately to keep camera clear of obstacles');
+
+  const recovering = stepSmoothCameraOcclusionDistance(5.2, 13.8, null, 0.016);
+  assert.ok(recovering > 5.2 && recovering < 13.8, 'recovers smoothly outward once sightline clears');
+});
+
+test('forEachNearbyTreeSpot matches brute-force search over getWorldTreeSpots and supports early exit', () => {
+  const spots = getWorldTreeSpots();
+  assert.ok(spots.length > 50);
+  const sample = spots[Math.floor(spots.length / 2)];
+
+  const radius = 14;
+  const brute = spots
+    .filter((t) => Math.hypot(t.x - sample.x, t.z - sample.z) <= radius)
+    .map((t) => `${t.x.toFixed(3)},${t.z.toFixed(3)}`)
+    .sort();
+
+  const spatial: string[] = [];
+  forEachNearbyTreeSpot(sample.x, sample.z, radius, (t) => {
+    spatial.push(`${t.x.toFixed(3)},${t.z.toFixed(3)}`);
+  });
+  spatial.sort();
+
+  assert.deepEqual(spatial, brute);
+
+  let earlyCount = 0;
+  forEachNearbyTreeSpot(sample.x, sample.z, 30, () => {
+    earlyCount++;
+    return false;
+  });
+  assert.equal(earlyCount, 1);
+});
+
+test('getGroundedShrubPrototype and getCachedPalmAssetBundle return cached singleton geometries', () => {
+  const shrubA = getGroundedShrubPrototype(42, { flowerKind: 'hibiscus', cardCount: 20 });
+  const shrubB = getGroundedShrubPrototype(42, { flowerKind: 'hibiscus', cardCount: 20 });
+  assert.strictEqual(shrubA, shrubB);
+  assert.strictEqual(shrubA.woodGeo.userData.__cachedSingleton, true);
+  assert.ok(shrubA.deepLeafGeo && shrubA.deepLeafGeo.getAttribute('position'));
+
+  const palmSpec = {
+    height: 5.5,
+    leanX: 0.4,
+    leanZ: -0.2,
+    rBase: 0.18,
+    rTop: 0.092,
+    seed: 101,
+  };
+  const palmA = getCachedPalmAssetBundle(palmSpec);
+  const palmB = getCachedPalmAssetBundle(palmSpec);
+  assert.strictEqual(palmA, palmB);
+  assert.strictEqual(palmA.trunkGeo.userData.__cachedSingleton, true);
+  assert.ok(palmA.frondsGeo.getAttribute('uv'), 'frond wind shader UV attribute preserved');
+});
+

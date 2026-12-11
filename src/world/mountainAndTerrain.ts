@@ -62,7 +62,7 @@ import { getCachedMaterial, getCachedTexture, mergeStaticMeshesByMaterial } from
 import { createHimalayanAmphitheater } from './himalayaAmphitheater';
 import { EVEREST_MASSIF_ANCHORS } from './himalayaEverestMassif';
 import { createDetailedRiverEcosystem } from './riverCraft';
-import { buildDetailedPalmAssetBundle } from './botanicalCraft';
+import { buildDetailedPalmAssetBundle, getCachedPalmAssetBundle } from './botanicalCraft';
 
 export const WORLD_HAZE_UNIFORMS = {
   uHazeColor: { value: new THREE.Color('#c9dfef') },
@@ -3128,6 +3128,11 @@ export function createCurbedRoads(
   return { group, lanternGroup, lanternLights };
 }
 
+function markSharedTreeGeo<T extends THREE.BufferGeometry>(geo: T): T {
+  geo.userData = { ...geo.userData, __cachedSingleton: true };
+  return geo;
+}
+
 function mergeStaticGeometries(geos: THREE.BufferGeometry[]): THREE.BufferGeometry {
   const nonIndexed = geos.map((g) => (g.index ? g.toNonIndexed() : g));
   let totalVerts = 0;
@@ -3167,6 +3172,13 @@ function mergeStaticGeometries(geos: THREE.BufferGeometry[]): THREE.BufferGeomet
       if (twigArr && tw) twigArr[vOffset + i] = tw.getX(i);
     }
     vOffset += pos.count;
+  }
+
+  for (const g of nonIndexed) {
+    if (!geos.includes(g)) g.dispose();
+  }
+  for (const g of geos) {
+    if (!g.userData?.__cachedSingleton) g.dispose();
   }
 
   const out = new THREE.BufferGeometry();
@@ -3478,6 +3490,995 @@ function buildVolumetricSprigCanopyGeo(
   return merged;
 }
 
+// ===========================================================================
+// Global Shared Tree Asset Factories (cached trunk + branch-rooted sprig crown)
+// ===========================================================================
+
+export interface SharedTreeAsset {
+  trunkGeo: THREE.BufferGeometry;
+  canopyGeo: THREE.BufferGeometry;
+}
+
+export interface InstancedTreePlacement {
+  x: number;
+  y: number;
+  z: number;
+  scale: number;
+  rotY: number;
+}
+
+const _treePlacementMat4 = new THREE.Matrix4();
+const _treePlacementPos = new THREE.Vector3();
+const _treePlacementQuat = new THREE.Quaternion();
+const _treePlacementScale = new THREE.Vector3();
+const _treePlacementEuler = new THREE.Euler();
+const _treePlacementColor = new THREE.Color();
+
+/**
+ * Reusable global instanced tree-species placement helper used by both valley forests
+ * and mountain slope groves. Places trunks and foliage canopies with synchronized transforms,
+ * palette tinting, shadow setup, and computed bounding volumes for clean frustum culling.
+ */
+export function placeInstancedTreeSpeciesGroup(
+  targetGroup: THREE.Group,
+  placements: ReadonlyArray<InstancedTreePlacement>,
+  trunkGeo: THREE.BufferGeometry,
+  trunkMat: THREE.Material,
+  canopyGeo: THREE.BufferGeometry,
+  canopyMat: THREE.Material,
+  palette: ReadonlyArray<number>,
+  options?: {
+    depthMat?: THREE.Material;
+    trunkNonCollidable?: boolean;
+  },
+): void {
+  if (placements.length === 0) return;
+
+  const mTrunks = new THREE.InstancedMesh(trunkGeo, trunkMat, placements.length);
+  const mCanopy = new THREE.InstancedMesh(canopyGeo, canopyMat, placements.length);
+  if (options?.trunkNonCollidable) mTrunks.userData.nonCollidable = true;
+  mCanopy.userData.nonCollidable = true;
+  if (options?.depthMat) mCanopy.customDepthMaterial = options.depthMat;
+
+  for (let idx = 0; idx < placements.length; idx++) {
+    const p = placements[idx];
+    _treePlacementPos.set(p.x, p.y, p.z);
+    _treePlacementQuat.setFromEuler(_treePlacementEuler.set(0, p.rotY, 0));
+    _treePlacementScale.setScalar(p.scale);
+    _treePlacementMat4.compose(_treePlacementPos, _treePlacementQuat, _treePlacementScale);
+    mTrunks.setMatrixAt(idx, _treePlacementMat4);
+    mCanopy.setMatrixAt(idx, _treePlacementMat4);
+    _treePlacementColor.setHex(palette[idx % palette.length]);
+    mCanopy.setColorAt(idx, _treePlacementColor);
+  }
+
+  mTrunks.castShadow = true;
+  mTrunks.receiveShadow = true;
+  mTrunks.instanceMatrix.needsUpdate = true;
+  mTrunks.computeBoundingBox();
+  mTrunks.computeBoundingSphere();
+
+  mCanopy.castShadow = true;
+  mCanopy.receiveShadow = true;
+  mCanopy.instanceMatrix.needsUpdate = true;
+  if (mCanopy.instanceColor) mCanopy.instanceColor.needsUpdate = true;
+  mCanopy.computeBoundingBox();
+  mCanopy.computeBoundingSphere();
+
+  targetGroup.add(mTrunks);
+  targetGroup.add(mCanopy);
+}
+
+// 1) Broad-Spreading 4-Tier Hierarchical Canopy Tree (Sakura, Maple, Peepal, Jacaranda, Gulmohar, Rhodo)
+function buildWideCanopySkeleton(): TreeSkeletonBundle {
+  const parts: THREE.BufferGeometry[] = [];
+  const anchors: BotanicalSprigAnchor[] = [];
+  const rootAngles = [0.1, 1.4, 2.7, 4.1, 5.4];
+  parts.push(
+    buildFlaredRootTrunkGeo(
+      [[0, -0.82, 0], [0.02, 0.1, 0.01], [0.07, 1.02, 0.04], [-0.03, 1.98, -0.02]],
+      rootAngles,
+      0.25,
+      0.135,
+      20,
+      14,
+      1.0,
+    ),
+  );
+  for (let r = 0; r < rootAngles.length; r++) {
+    const ra = rootAngles[r];
+    parts.push(
+      buildTaperedCurvedBranchGeo(
+        [
+          [Math.cos(ra) * 0.16, 0.08, Math.sin(ra) * 0.16],
+          [Math.cos(ra) * 0.36, -0.04, Math.sin(ra) * 0.36],
+          [Math.cos(ra) * 0.52, -0.18, Math.sin(ra) * 0.52],
+        ],
+        0.085,
+        0.022,
+        5,
+        5,
+        false,
+      ),
+    );
+  }
+
+  // Central ascending leader splitting into 2 forked crown leaders + twiglets
+  const leaderOrigins: Array<{ pts: Array<[number, number, number]>; az: number }> = [
+    {
+      pts: [
+        [-0.02, 1.85, -0.01],
+        [0.10, 2.68, 0.08],
+        [0.24, 3.48, 0.18],
+      ],
+      az: 0.64,
+    },
+    {
+      pts: [
+        [-0.01, 1.92, -0.01],
+        [-0.14, 2.74, -0.09],
+        [-0.28, 3.55, -0.18],
+      ],
+      az: -2.55,
+    },
+  ];
+  for (const ld of leaderOrigins) {
+    parts.push(buildTaperedCurvedBranchGeo(ld.pts, 0.092, 0.022, 8, 7));
+    const tip = ld.pts[2];
+    for (const side of [-1, 1]) {
+      const ta = ld.az + side * 0.85;
+      const tx = tip[0] + Math.cos(ta) * 0.44;
+      const ty = tip[1] + 0.36;
+      const tz = tip[2] + Math.sin(ta) * 0.44;
+      parts.push(buildTaperedCurvedBranchGeo([tip, [tx, ty, tz]], 0.022, 0.005, 5, 5));
+      anchors.push({
+        x: tx,
+        y: ty,
+        z: tz,
+        dx: Math.cos(ta) * 0.55,
+        dy: 0.84,
+        dz: Math.sin(ta) * 0.55,
+        size: 0.52,
+        occ: 1.05,
+        twigWeight: 0.96,
+        roll: ta,
+      });
+    }
+    anchors.push({
+      x: tip[0],
+      y: tip[1],
+      z: tip[2],
+      dx: Math.cos(ld.az) * 0.25,
+      dy: 0.97,
+      dz: Math.sin(ld.az) * 0.25,
+      size: 0.54,
+      occ: 0.96,
+      twigWeight: 0.9,
+      roll: ld.az,
+    });
+  }
+
+  // 5 Primary Sinuous Boughs -> 15 Secondary Limbs -> 30 Tertiary Shoots -> 90 Fine Terminal Twiglets
+  const boughAngles = [0.22, 1.48, 2.75, 4.02, 5.28];
+  for (let b = 0; b < boughAngles.length; b++) {
+    const a = boughAngles[b];
+    const cosA = Math.cos(a);
+    const sinA = Math.sin(a);
+    const reach = 1.24 + (b % 2) * 0.22;
+    const startY = 1.62 + (b % 3) * 0.14;
+    const midX = cosA * reach * 0.52 + Math.sin(a) * 0.08;
+    const midY = startY + 0.56;
+    const midZ = sinA * reach * 0.52 - Math.cos(a) * 0.08;
+    const tipX = cosA * reach;
+    const tipY = startY + 1.02 + (b % 2) * 0.16;
+    const tipZ = sinA * reach;
+
+    parts.push(
+      buildTaperedCurvedBranchGeo(
+        [
+          [-0.01, startY, 0.01],
+          [midX, midY, midZ],
+          [tipX, tipY, tipZ],
+        ],
+        0.108,
+        0.032,
+        9,
+        7,
+      ),
+    );
+
+    const innerA = a + (b % 2 === 0 ? 0.52 : -0.52);
+    const ix = midX * 0.88 + Math.cos(innerA) * 0.24;
+    const iy = midY + 0.22;
+    const iz = midZ * 0.88 + Math.sin(innerA) * 0.24;
+    parts.push(
+      buildTaperedCurvedBranchGeo(
+        [
+          [midX * 0.88, midY - 0.04, midZ * 0.88],
+          [ix, iy, iz],
+        ],
+        0.026,
+        0.006,
+        4,
+        4,
+      ),
+    );
+    anchors.push({
+      x: ix,
+      y: iy,
+      z: iz,
+      dx: Math.cos(innerA) * 0.55,
+      dy: 0.83,
+      dz: Math.sin(innerA) * 0.55,
+      size: 0.48,
+      occ: 0.54,
+      twigWeight: 0.45,
+      roll: innerA,
+    });
+
+    const secSpecs: Array<{
+      ox: number;
+      oy: number;
+      oz: number;
+      sa: number;
+      sReach: number;
+      sRise: number;
+    }> = [
+      { ox: midX, oy: midY, oz: midZ, sa: a - 0.54, sReach: 0.78, sRise: 0.56 },
+      { ox: midX * 0.45 + tipX * 0.55, oy: (midY + tipY) * 0.5, oz: midZ * 0.45 + tipZ * 0.55, sa: a + 0.52, sReach: 0.74, sRise: 0.58 },
+      { ox: tipX, oy: tipY, oz: tipZ, sa: a + ((b % 2 === 0 ? 1 : -1) * 0.14), sReach: 0.68, sRise: 0.46 },
+    ];
+
+    for (let si = 0; si < secSpecs.length; si++) {
+      const sp = secSpecs[si];
+      const sCos = Math.cos(sp.sa);
+      const sSin = Math.sin(sp.sa);
+      const smx = sp.ox + sCos * sp.sReach * 0.52;
+      const smy = sp.oy + sp.sRise * 0.56;
+      const smz = sp.oz + sSin * sp.sReach * 0.52;
+      const stx = sp.ox + sCos * sp.sReach;
+      const sty = sp.oy + sp.sRise;
+      const stz = sp.oz + sSin * sp.sReach;
+
+      parts.push(
+        buildTaperedCurvedBranchGeo(
+          [
+            [sp.ox, sp.oy, sp.oz],
+            [smx, smy, smz],
+            [stx, sty, stz],
+          ],
+          0.052,
+          0.015,
+          7,
+          5,
+        ),
+      );
+
+      const spx = smx + sCos * 0.14;
+      const spy = smy + 0.16;
+      const spz = smz + sSin * 0.14;
+      parts.push(
+        buildTaperedCurvedBranchGeo(
+          [
+            [smx, smy, smz],
+            [spx, spy, spz],
+          ],
+          0.016,
+          0.005,
+          4,
+          4,
+        ),
+      );
+      anchors.push({
+        x: spx,
+        y: spy,
+        z: spz,
+        dx: sCos * 0.56,
+        dy: 0.82,
+        dz: sSin * 0.56,
+        size: 0.48,
+        occ: 0.72,
+        twigWeight: 0.7,
+        roll: sp.sa + 0.35,
+      });
+
+      for (const tSide of [-1, 1]) {
+        const ta = sp.sa + tSide * 0.46;
+        const tCos = Math.cos(ta);
+        const tSin = Math.sin(ta);
+        const tox = tSide < 0 ? smx * 0.3 + stx * 0.7 : stx;
+        const toy = tSide < 0 ? smy * 0.3 + sty * 0.7 : sty;
+        const toz = tSide < 0 ? smz * 0.3 + stz * 0.7 : stz;
+        const tReach = 0.44 + (si === 2 ? 0.05 : 0);
+        const tmx = tox + tCos * tReach * 0.55;
+        const tmy = toy + 0.22;
+        const tmz = toz + tSin * tReach * 0.55;
+        const ttx = tox + tCos * tReach;
+        const tty = toy + 0.32 + (tSide > 0 ? 0.08 : -0.02);
+        const ttz = toz + tSin * tReach;
+
+        parts.push(
+          buildTaperedCurvedBranchGeo(
+            [
+              [tox, toy, toz],
+              [tmx, tmy, tmz],
+              [ttx, tty, ttz],
+            ],
+            0.022,
+            0.0065,
+            5,
+            4,
+          ),
+        );
+        anchors.push({
+          x: tmx,
+          y: tmy,
+          z: tmz,
+          dx: tCos * 0.72,
+          dy: 0.69,
+          dz: tSin * 0.72,
+          size: 0.48,
+          occ: 0.88,
+          twigWeight: 0.86,
+          roll: ta + 0.7,
+        });
+
+        for (const fSide of [-1, 0, 1]) {
+          const fa = ta + fSide * 0.44;
+          const fCos = Math.cos(fa);
+          const fSin = Math.sin(fa);
+          const tOrigFrac = fSide === -1 ? 0.45 : fSide === 0 ? 0.78 : 1.0;
+          const fOriginX = tmx * (1 - tOrigFrac) + ttx * tOrigFrac;
+          const fOriginY = tmy * (1 - tOrigFrac) + tty * tOrigFrac;
+          const fOriginZ = tmz * (1 - tOrigFrac) + ttz * tOrigFrac;
+          const fLen = fSide === 0 ? 0.24 : 0.28;
+          const fMidX = fOriginX + fCos * fLen * 0.52;
+          const fMidY = fOriginY + 0.09;
+          const fMidZ = fOriginZ + fSin * fLen * 0.52;
+          const ftx = fOriginX + fCos * fLen;
+          const fty = fOriginY + 0.16 + (fSide > 0 ? 0.05 : fSide === 0 ? 0.08 : -0.02);
+          const ftz = fOriginZ + fSin * fLen;
+          parts.push(
+            buildTaperedCurvedBranchGeo(
+              [
+                [fOriginX, fOriginY, fOriginZ],
+                [fMidX, fMidY, fMidZ],
+                [ftx, fty, ftz],
+              ],
+              0.011,
+              0.0032,
+              4,
+              4,
+            ),
+          );
+          anchors.push({
+            x: ftx,
+            y: fty,
+            z: ftz,
+            dx: fCos * 0.78,
+            dy: 0.62,
+            dz: fSin * 0.78,
+            size: 0.49,
+            occ: 1.06,
+            twigWeight: 1.0,
+            roll: fa * 1.3,
+          });
+        }
+      }
+    }
+  }
+
+  return {
+    trunkGeo: mergeStaticGeometries(parts),
+    anchors,
+    crownCenterY: 3.15,
+  };
+}
+
+// 2) Himalayan Silver Birch (3 gracefully curved sinuous stems -> forked ascending twigs -> branch-rooted bouquets)
+function buildBirchSkeleton(): TreeSkeletonBundle {
+  const parts: THREE.BufferGeometry[] = [];
+  const anchors: BotanicalSprigAnchor[] = [];
+  const stems: Array<{ pts: Array<[number, number, number]>; rBase: number; rTop: number; az: number }> = [
+    {
+      pts: [
+        [-0.14, -0.82, 0.05],
+        [-0.16, 0.12, 0.06],
+        [-0.32, 1.55, 0.18],
+        [-0.48, 3.05, 0.26],
+        [-0.42, 4.35, 0.22],
+      ],
+      rBase: 0.135,
+      rTop: 0.018,
+      az: 2.55,
+    },
+    {
+      pts: [
+        [0.15, -0.82, -0.06],
+        [0.17, 0.12, -0.07],
+        [0.36, 1.72, -0.18],
+        [0.52, 3.22, -0.26],
+        [0.44, 4.55, -0.20],
+      ],
+      rBase: 0.135,
+      rTop: 0.018,
+      az: -0.48,
+    },
+    {
+      pts: [
+        [0.01, -0.82, 0.0],
+        [0.02, 0.14, 0.01],
+        [0.06, 1.88, 0.05],
+        [-0.06, 3.48, -0.04],
+        [0.03, 4.92, 0.02],
+      ],
+      rBase: 0.15,
+      rTop: 0.016,
+      az: 0.92,
+    },
+  ];
+
+  for (let si = 0; si < stems.length; si++) {
+    const st = stems[si];
+    const stemCurve = new THREE.CatmullRomCurve3(st.pts.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
+    parts.push(
+      buildFlaredRootTrunkGeo(st.pts, [0.3, 2.2, 4.1], st.rBase, st.rTop, 22, 12, 0.72),
+    );
+
+    for (let bi = 0; bi < 5; bi++) {
+      const tOrig = 0.46 + bi * 0.105;
+      const orig = stemCurve.getPointAt(tOrig);
+      const brAng = st.az + (bi % 2 === 0 ? 1 : -1) * (0.75 + bi * 0.42) + si * 0.85;
+      const reach = 0.76 - bi * 0.07;
+      const bCos = Math.cos(brAng);
+      const bSin = Math.sin(brAng);
+      const midX = orig.x + bCos * reach * 0.56;
+      const midY = orig.y + 0.46;
+      const midZ = orig.z + bSin * reach * 0.56;
+      const tipX = orig.x + bCos * reach;
+      const tipY = orig.y + 0.74 - bi * 0.04;
+      const tipZ = orig.z + bSin * reach;
+
+      parts.push(
+        buildTaperedCurvedBranchGeo(
+          [
+            [orig.x, orig.y, orig.z],
+            [midX, midY, midZ],
+            [tipX, tipY, tipZ],
+          ],
+          0.038 * (1 - bi * 0.1),
+          0.008,
+          7,
+          5,
+        ),
+      );
+
+      anchors.push({
+        x: midX,
+        y: midY,
+        z: midZ,
+        dx: bCos * 0.58,
+        dy: 0.81,
+        dz: bSin * 0.58,
+        size: 0.48,
+        occ: 0.64,
+        twigWeight: 0.72,
+        roll: brAng,
+      });
+      anchors.push({
+        x: tipX,
+        y: tipY,
+        z: tipZ,
+        dx: bCos * 0.76,
+        dy: 0.65,
+        dz: bSin * 0.76,
+        size: 0.52,
+        occ: 1.0,
+        twigWeight: 0.95,
+        roll: brAng + 0.7,
+      });
+
+      for (const tSide of [-1, 1]) {
+        if (bi >= 4 && tSide < 0) continue;
+        const subAng = brAng + tSide * 0.52;
+        const ox = tSide < 0 ? midX : tipX * 0.25 + midX * 0.75;
+        const oy = tSide < 0 ? midY : tipY * 0.25 + midY * 0.75;
+        const oz = tSide < 0 ? midZ : tipZ * 0.25 + midZ * 0.75;
+        const sx = ox + Math.cos(subAng) * 0.42;
+        const sy = oy + 0.28;
+        const sz = oz + Math.sin(subAng) * 0.42;
+        parts.push(
+          buildTaperedCurvedBranchGeo(
+            [
+              [ox, oy, oz],
+              [sx, sy, sz],
+            ],
+            0.018,
+            0.005,
+            5,
+            4,
+          ),
+        );
+        anchors.push({
+          x: sx,
+          y: sy,
+          z: sz,
+          dx: Math.cos(subAng) * 0.7,
+          dy: 0.71,
+          dz: Math.sin(subAng) * 0.7,
+          size: 0.48,
+          occ: 0.98,
+          twigWeight: 0.98,
+          roll: subAng,
+        });
+        for (const fSide of [-1, 1]) {
+          const fa = subAng + fSide * 0.46;
+          const fx = sx + Math.cos(fa) * 0.22;
+          const fy = sy + 0.14;
+          const fz = sz + Math.sin(fa) * 0.22;
+          parts.push(buildTaperedCurvedBranchGeo([[sx, sy, sz], [fx, fy, fz]], 0.0085, 0.0028, 4, 4));
+          anchors.push({
+            x: fx,
+            y: fy,
+            z: fz,
+            dx: Math.cos(fa) * 0.72,
+            dy: 0.69,
+            dz: Math.sin(fa) * 0.72,
+            size: 0.46,
+            occ: 1.04,
+            twigWeight: 1.0,
+            roll: fa + 0.5,
+          });
+        }
+      }
+    }
+    const apex = stemCurve.getPointAt(0.97);
+    anchors.push({
+      x: apex.x,
+      y: apex.y,
+      z: apex.z,
+      dx: 0.05,
+      dy: 0.99,
+      dz: 0.05,
+      size: 0.54,
+      occ: 1.06,
+      twigWeight: 1.0,
+      roll: si * 1.1,
+    });
+  }
+
+  return {
+    trunkGeo: mergeStaticGeometries(parts),
+    anchors,
+    crownCenterY: 3.65,
+  };
+}
+
+// 3) Himalayan Deodar Cedar (Sweeping tiered horizontal-drooping cedar boughs + lateral forked twigs + apical spire)
+function buildDeodarSkeleton(): TreeSkeletonBundle {
+  const parts: THREE.BufferGeometry[] = [];
+  const anchors: BotanicalSprigAnchor[] = [];
+  parts.push(
+    buildFlaredRootTrunkGeo(
+      [[0, -0.82, 0], [0.01, 0.15, 0], [0.03, 2.2, -0.02], [-0.02, 4.3, 0.02], [0, 5.85, 0]],
+      [0.0, 1.25, 2.5, 3.75, 5.0],
+      0.25,
+      0.018,
+      24,
+      12,
+      1.0,
+    ),
+  );
+
+  const tiers = [
+    { y: 1.68, count: 5, reach: 1.48, size: 0.94 },
+    { y: 2.52, count: 5, reach: 1.24, size: 0.86 },
+    { y: 3.36, count: 4, reach: 0.96, size: 0.76 },
+    { y: 4.18, count: 4, reach: 0.68, size: 0.66 },
+    { y: 4.92, count: 3, reach: 0.42, size: 0.54 },
+  ];
+
+  for (let ti = 0; ti < tiers.length; ti++) {
+    const tr = tiers[ti];
+    for (let b = 0; b < tr.count; b++) {
+      const a = (b / tr.count) * Math.PI * 2 + ti * 0.58;
+      const cosA = Math.cos(a);
+      const sinA = Math.sin(a);
+      const midR = tr.reach * 0.55;
+      const bx = cosA * tr.reach;
+      const bz = sinA * tr.reach;
+      const midX = cosA * midR;
+      const midY = tr.y - 0.18;
+      const midZ = sinA * midR;
+      const tipY = tr.y - 0.08;
+
+      parts.push(
+        buildTaperedCurvedBranchGeo(
+          [
+            [0, tr.y, 0],
+            [midX, midY, midZ],
+            [bx, tipY, bz],
+          ],
+          0.056 * (1 - ti * 0.13),
+          0.012,
+          7,
+          5,
+        ),
+      );
+      anchors.push({
+        x: midX,
+        y: midY,
+        z: midZ,
+        dx: cosA * 0.92,
+        dy: 0.38,
+        dz: sinA * 0.92,
+        size: tr.size * 0.82,
+        occ: 0.56,
+        twigWeight: 0.48,
+        roll: a,
+      });
+      anchors.push({
+        x: bx,
+        y: tipY,
+        z: bz,
+        dx: cosA * 0.96,
+        dy: 0.28,
+        dz: sinA * 0.96,
+        size: tr.size,
+        occ: 0.98,
+        twigWeight: 0.88,
+        roll: a + 0.5,
+      });
+
+      for (const side of [-1, 1]) {
+        const sa = a + side * 0.52;
+        const sLen = tr.reach * 0.44;
+        const sx = midX + Math.cos(sa) * sLen;
+        const sy = midY + 0.02;
+        const sz = midZ + Math.sin(sa) * sLen;
+        parts.push(
+          buildTaperedCurvedBranchGeo(
+            [
+              [midX, midY, midZ],
+              [sx, sy, sz],
+            ],
+            0.022 * (1 - ti * 0.14),
+            0.006,
+            4,
+            4,
+          ),
+        );
+        anchors.push({
+          x: sx,
+          y: sy,
+          z: sz,
+          dx: Math.cos(sa) * 0.94,
+          dy: 0.32,
+          dz: Math.sin(sa) * 0.94,
+          size: tr.size * 0.76,
+          occ: 0.92,
+          twigWeight: 0.92,
+          roll: sa,
+        });
+      }
+    }
+  }
+  anchors.push(
+    { x: 0, y: 5.25, z: 0, dx: 0.04, dy: 0.99, dz: 0, size: 0.58, occ: 1.0, twigWeight: 0.95, roll: 0.3 },
+    { x: 0, y: 5.65, z: 0, dx: -0.04, dy: 0.99, dz: 0.04, size: 0.46, occ: 1.08, twigWeight: 1.0, roll: 1.2 },
+  );
+
+  return {
+    trunkGeo: mergeStaticGeometries(parts),
+    anchors,
+    crownCenterY: 3.35,
+  };
+}
+
+// 5) Columnar Cypress (Root spurs + sinuous trunk -> 20 ascending boughs -> 40 secondary forks -> terminal twigs & cones)
+function buildCypressSkeleton(): TreeSkeletonBundle {
+  const parts: THREE.BufferGeometry[] = [];
+  const anchors: BotanicalSprigAnchor[] = [];
+  const rootAngles = [0.2, 1.45, 2.75, 4.05, 5.3];
+  parts.push(
+    buildFlaredRootTrunkGeo(
+      [[0, -0.82, 0], [0.015, 0.14, 0.01], [0.04, 2.1, -0.02], [-0.03, 4.2, 0.02], [0, 5.92, 0]],
+      rootAngles,
+      0.22,
+      0.014,
+      24,
+      14,
+      0.95,
+    ),
+  );
+  for (let r = 0; r < rootAngles.length; r++) {
+    const ra = rootAngles[r];
+    parts.push(
+      buildTaperedCurvedBranchGeo(
+        [
+          [Math.cos(ra) * 0.13, 0.06, Math.sin(ra) * 0.13],
+          [Math.cos(ra) * 0.30, -0.04, Math.sin(ra) * 0.30],
+          [Math.cos(ra) * 0.44, -0.16, Math.sin(ra) * 0.44],
+        ],
+        0.068,
+        0.018,
+        5,
+        5,
+        false,
+      ),
+    );
+  }
+
+  const boughCount = 20;
+  for (let i = 0; i < boughCount; i++) {
+    const t = i / (boughCount - 1);
+    const baseY = 0.92 + t * 4.28;
+    const a = i * 2.39996;
+    const cosA = Math.cos(a);
+    const sinA = Math.sin(a);
+    const env = Math.sin(Math.pow(t, 0.62) * Math.PI * 0.88 + 0.18);
+    const rSpan = 0.16 + 0.46 * env * (1 - t * 0.35);
+    const hSpan = THREE.MathUtils.lerp(0.95, 0.44, t);
+
+    const midX = cosA * rSpan * 0.68;
+    const midY = baseY + hSpan * 0.44;
+    const midZ = sinA * rSpan * 0.68;
+    const tipX = cosA * rSpan;
+    const tipY = baseY + hSpan;
+    const tipZ = sinA * rSpan;
+
+    parts.push(
+      buildTaperedCurvedBranchGeo(
+        [
+          [0, baseY, 0],
+          [midX, midY, midZ],
+          [tipX, tipY, tipZ],
+        ],
+        0.042 * (1 - t * 0.48),
+        0.009,
+        7,
+        5,
+      ),
+    );
+
+    const plumeSize = THREE.MathUtils.lerp(0.46, 0.25, Math.pow(t, 1.15));
+    anchors.push({
+      x: tipX,
+      y: tipY,
+      z: tipZ,
+      dx: cosA * 0.32,
+      dy: 0.95,
+      dz: sinA * 0.32,
+      size: plumeSize,
+      occ: 0.90 + t * 0.22,
+      twigWeight: 0.45 + t * 0.55,
+      roll: a + 0.4,
+    });
+
+    if (i < 15) {
+      const ca = a + (i % 2 === 0 ? 0.22 : -0.22);
+      const cx = midX * 0.82 + Math.cos(ca) * 0.10;
+      const cy = midY + 0.20;
+      const cz = midZ * 0.82 + Math.sin(ca) * 0.10;
+      parts.push(
+        buildTaperedCurvedBranchGeo(
+          [
+            [midX * 0.82, midY - 0.03, midZ * 0.82],
+            [cx, cy, cz],
+          ],
+          0.014,
+          0.004,
+          4,
+          4,
+        ),
+      );
+      anchors.push({
+        x: cx,
+        y: cy,
+        z: cz,
+        dx: Math.cos(ca) * 0.34,
+        dy: 0.94,
+        dz: Math.sin(ca) * 0.34,
+        size: plumeSize * 0.90,
+        occ: 0.78 + t * 0.22,
+        twigWeight: 0.42 + t * 0.50,
+        roll: ca + 0.9,
+      });
+    }
+
+    for (const side of [-1, 1]) {
+      const sa = a + side * 0.46;
+      const sCos = Math.cos(sa);
+      const sSin = Math.sin(sa);
+      const origX = side < 0 ? midX * 0.85 : midX;
+      const origY = side < 0 ? midY - 0.04 : midY;
+      const origZ = side < 0 ? midZ * 0.85 : midZ;
+      const sReach = rSpan * 0.48;
+      const sRise = hSpan * 0.46;
+      const sx = origX + sCos * sReach;
+      const sy = origY + sRise;
+      const sz = origZ + sSin * sReach;
+
+      parts.push(
+        buildTaperedCurvedBranchGeo(
+          [
+            [origX, origY, origZ],
+            [origX + sCos * sReach * 0.56, origY + sRise * 0.38, origZ + sSin * sReach * 0.56],
+            [sx, sy, sz],
+          ],
+          0.020 * (1 - t * 0.4),
+          0.0055,
+          5,
+          4,
+        ),
+      );
+      anchors.push({
+        x: sx,
+        y: sy,
+        z: sz,
+        dx: sCos * 0.38,
+        dy: 0.92,
+        dz: sSin * 0.38,
+        size: plumeSize * 0.90,
+        occ: 0.84 + t * 0.24,
+        twigWeight: 0.52 + t * 0.48,
+        roll: sa,
+      });
+
+      if (i < 13) {
+        const fa = sa + side * 0.34;
+        const fCos = Math.cos(fa);
+        const fSin = Math.sin(fa);
+        const fx = sx + fCos * 0.16;
+        const fy = sy + 0.26;
+        const fz = sz + fSin * 0.16;
+        parts.push(
+          buildTaperedCurvedBranchGeo(
+            [
+              [sx, sy, sz],
+              [fx, fy, fz],
+            ],
+            0.0095,
+            0.0032,
+            4,
+            4,
+          ),
+        );
+        anchors.push({
+          x: fx,
+          y: fy,
+          z: fz,
+          dx: fCos * 0.36,
+          dy: 0.93,
+          dz: fSin * 0.36,
+          size: plumeSize * 0.82,
+          occ: 0.94 + t * 0.18,
+          twigWeight: 0.65 + t * 0.35,
+          roll: fa + 0.7,
+        });
+      }
+    }
+  }
+
+  for (let s = 0; s < 3; s++) {
+    const sa = s * ((Math.PI * 2) / 3) + 0.5;
+    const sx = Math.cos(sa) * 0.08;
+    const sy = 5.64 + s * 0.08;
+    const sz = Math.sin(sa) * 0.08;
+    parts.push(
+      buildTaperedCurvedBranchGeo(
+        [
+          [0, 5.36, 0],
+          [sx, sy, sz],
+        ],
+        0.011,
+        0.0035,
+        4,
+        4,
+      ),
+    );
+    anchors.push({
+      x: sx,
+      y: sy,
+      z: sz,
+      dx: Math.cos(sa) * 0.14,
+      dy: 0.99,
+      dz: Math.sin(sa) * 0.14,
+      size: 0.26,
+      occ: 1.06,
+      twigWeight: 1.0,
+      roll: sa,
+    });
+  }
+  anchors.push({
+    x: 0,
+    y: 5.88,
+    z: 0,
+    dx: 0.02,
+    dy: 1.0,
+    dz: -0.02,
+    size: 0.24,
+    occ: 1.10,
+    twigWeight: 1.0,
+    roll: 0.3,
+  });
+
+  return {
+    trunkGeo: mergeStaticGeometries(parts),
+    anchors,
+    crownCenterY: 3.45,
+  };
+}
+
+let _cachedWideTreeAsset: SharedTreeAsset | null = null;
+let _cachedBirchTreeAsset: SharedTreeAsset | null = null;
+let _cachedDeodarTreeAsset: SharedTreeAsset | null = null;
+let _cachedCypressTreeAsset: SharedTreeAsset | null = null;
+let _cachedFernRosetteGeo: THREE.BufferGeometry | null = null;
+let _cachedShrubBushGeo: THREE.BufferGeometry | null = null;
+let _cachedFieldRockGeo: THREE.BufferGeometry | null = null;
+
+function getSharedWideTreeAsset(): SharedTreeAsset {
+  if (!_cachedWideTreeAsset) {
+    const bundle = buildWideCanopySkeleton();
+    const canopyGeo = buildVolumetricSprigCanopyGeo(bundle.anchors, bundle.crownCenterY, {
+      cupArch: 0.16,
+      cardAspect: 1.06,
+    });
+    _cachedWideTreeAsset = {
+      trunkGeo: markSharedTreeGeo(bundle.trunkGeo),
+      canopyGeo: markSharedTreeGeo(canopyGeo),
+    };
+  }
+  return _cachedWideTreeAsset;
+}
+
+function getSharedBirchTreeAsset(): SharedTreeAsset {
+  if (!_cachedBirchTreeAsset) {
+    const bundle = buildBirchSkeleton();
+    const canopyGeo = buildVolumetricSprigCanopyGeo(bundle.anchors, bundle.crownCenterY, {
+      cupArch: 0.14,
+      cardAspect: 1.04,
+    });
+    _cachedBirchTreeAsset = {
+      trunkGeo: markSharedTreeGeo(bundle.trunkGeo),
+      canopyGeo: markSharedTreeGeo(canopyGeo),
+    };
+  }
+  return _cachedBirchTreeAsset;
+}
+
+function getSharedDeodarTreeAsset(): SharedTreeAsset {
+  if (!_cachedDeodarTreeAsset) {
+    const bundle = buildDeodarSkeleton();
+    const canopyGeo = buildVolumetricSprigCanopyGeo(bundle.anchors, bundle.crownCenterY, {
+      cupArch: 0.12,
+      cardAspect: 0.96,
+    });
+    _cachedDeodarTreeAsset = {
+      trunkGeo: markSharedTreeGeo(bundle.trunkGeo),
+      canopyGeo: markSharedTreeGeo(canopyGeo),
+    };
+  }
+  return _cachedDeodarTreeAsset;
+}
+
+function getSharedCypressTreeAsset(): SharedTreeAsset {
+  if (!_cachedCypressTreeAsset) {
+    const bundle = buildCypressSkeleton();
+    const canopyGeo = buildVolumetricSprigCanopyGeo(bundle.anchors, bundle.crownCenterY, {
+      cupArch: 0.11,
+      cardAspect: 1.48,
+      embedOffset: -0.022,
+    });
+    _cachedCypressTreeAsset = {
+      trunkGeo: markSharedTreeGeo(bundle.trunkGeo),
+      canopyGeo: markSharedTreeGeo(canopyGeo),
+    };
+  }
+  return _cachedCypressTreeAsset;
+}
+
 export function createInstancedFoliage(
   textures: ProceduralTextureSet,
   terrainMesh?: THREE.Mesh,
@@ -3603,7 +4604,6 @@ export function createInstancedFoliage(
            float macroPhaseZ = instBase.z * 0.15 + instBase.x * 0.11 + position.y * 0.36;
            float limbSwayX = (sin(uTreeTime * 1.35 + macroPhaseX) * 0.088 + sin(uTreeTime * 0.72 + macroPhaseX * 0.5) * 0.028) * gustWave;
            float limbSwayZ = (cos(uTreeTime * 1.12 + macroPhaseZ) * 0.064 + cos(uTreeTime * 0.64 + macroPhaseZ * 0.5) * 0.022) * gustWave;
-           // High-frequency tip flutter scales strictly with aTwigWeight (0.0 at every branch attachment socket!)
            float tipFlutterX = sin(uTreeTime * 3.6 + position.x * 2.5 + position.z * 2.1 + instBase.x) * 0.038 * tw * gustWave;
            float tipFlutterZ = cos(uTreeTime * 3.1 + position.z * 2.4 + position.x * 1.9 + instBase.z) * 0.030 * tw * gustWave;
            transformed.x += limbSwayX * limbWeight + tipFlutterX;
@@ -3698,887 +4698,10 @@ export function createInstancedFoliage(
     return dm;
   };
 
-  // ===========================================================================
-  // 5 High-Resolution Botanical Branching Skeletons + Anchored Sprig Crowns
-  // ===========================================================================
-
-  // 1) Broad-Spreading 4-Tier Hierarchical Canopy Tree (Sakura, Maple, Peepal, Jacaranda, Gulmohar, Rhodo)
-  const buildWideCanopySkeleton = (): TreeSkeletonBundle => {
-    const parts: THREE.BufferGeometry[] = [];
-    const anchors: BotanicalSprigAnchor[] = [];
-    const rootAngles = [0.1, 1.4, 2.7, 4.1, 5.4];
-    parts.push(
-      buildFlaredRootTrunkGeo(
-        [[0, -0.82, 0], [0.02, 0.1, 0.01], [0.07, 1.02, 0.04], [-0.03, 1.98, -0.02]],
-        rootAngles,
-        0.25,
-        0.135,
-        20,
-        14,
-        1.0,
-      ),
-    );
-    for (let r = 0; r < rootAngles.length; r++) {
-      const ra = rootAngles[r];
-      parts.push(
-        buildTaperedCurvedBranchGeo(
-          [
-            [Math.cos(ra) * 0.16, 0.08, Math.sin(ra) * 0.16],
-            [Math.cos(ra) * 0.36, -0.04, Math.sin(ra) * 0.36],
-            [Math.cos(ra) * 0.52, -0.18, Math.sin(ra) * 0.52],
-          ],
-          0.085,
-          0.022,
-          5,
-          5,
-          false,
-        ),
-      );
-    }
-
-    // Central ascending leader splitting into 2 forked crown leaders + twiglets
-    const leaderOrigins: Array<{ pts: Array<[number, number, number]>; az: number }> = [
-      {
-        pts: [
-          [-0.02, 1.85, -0.01],
-          [0.10, 2.68, 0.08],
-          [0.24, 3.48, 0.18],
-        ],
-        az: 0.64,
-      },
-      {
-        pts: [
-          [-0.01, 1.92, -0.01],
-          [-0.14, 2.74, -0.09],
-          [-0.28, 3.55, -0.18],
-        ],
-        az: -2.55,
-      },
-    ];
-    for (const ld of leaderOrigins) {
-      parts.push(buildTaperedCurvedBranchGeo(ld.pts, 0.092, 0.022, 8, 7));
-      const tip = ld.pts[2];
-      for (const side of [-1, 1]) {
-        const ta = ld.az + side * 0.85;
-        const tx = tip[0] + Math.cos(ta) * 0.44;
-        const ty = tip[1] + 0.36;
-        const tz = tip[2] + Math.sin(ta) * 0.44;
-        parts.push(buildTaperedCurvedBranchGeo([tip, [tx, ty, tz]], 0.022, 0.005, 5, 5));
-        anchors.push({
-          x: tx,
-          y: ty,
-          z: tz,
-          dx: Math.cos(ta) * 0.55,
-          dy: 0.84,
-          dz: Math.sin(ta) * 0.55,
-          size: 0.52,
-          occ: 1.05,
-          twigWeight: 0.96,
-          roll: ta,
-        });
-      }
-      anchors.push({
-        x: tip[0],
-        y: tip[1],
-        z: tip[2],
-        dx: Math.cos(ld.az) * 0.25,
-        dy: 0.97,
-        dz: Math.sin(ld.az) * 0.25,
-        size: 0.54,
-        occ: 0.96,
-        twigWeight: 0.9,
-        roll: ld.az,
-      });
-    }
-
-    // 5 Primary Sinuous Boughs -> 15 Secondary Limbs -> 30 Tertiary Shoots -> 90 Fine Terminal Twiglets
-    const boughAngles = [0.22, 1.48, 2.75, 4.02, 5.28];
-    for (let b = 0; b < boughAngles.length; b++) {
-      const a = boughAngles[b];
-      const cosA = Math.cos(a);
-      const sinA = Math.sin(a);
-      const reach = 1.24 + (b % 2) * 0.22;
-      const startY = 1.62 + (b % 3) * 0.14;
-      const midX = cosA * reach * 0.52 + Math.sin(a) * 0.08;
-      const midY = startY + 0.56;
-      const midZ = sinA * reach * 0.52 - Math.cos(a) * 0.08;
-      const tipX = cosA * reach;
-      const tipY = startY + 1.02 + (b % 2) * 0.16;
-      const tipZ = sinA * reach;
-
-      parts.push(
-        buildTaperedCurvedBranchGeo(
-          [
-            [-0.01, startY, 0.01],
-            [midX, midY, midZ],
-            [tipX, tipY, tipZ],
-          ],
-          0.108,
-          0.032,
-          9,
-          7,
-        ),
-      );
-
-      // Inner shaded shootlet anchored directly on primary bough collar
-      const innerA = a + (b % 2 === 0 ? 0.52 : -0.52);
-      const ix = midX * 0.88 + Math.cos(innerA) * 0.24;
-      const iy = midY + 0.22;
-      const iz = midZ * 0.88 + Math.sin(innerA) * 0.24;
-      parts.push(
-        buildTaperedCurvedBranchGeo(
-          [
-            [midX * 0.88, midY - 0.04, midZ * 0.88],
-            [ix, iy, iz],
-          ],
-          0.026,
-          0.006,
-          4,
-          4,
-        ),
-      );
-      anchors.push({
-        x: ix,
-        y: iy,
-        z: iz,
-        dx: Math.cos(innerA) * 0.55,
-        dy: 0.83,
-        dz: Math.sin(innerA) * 0.55,
-        size: 0.48,
-        occ: 0.54,
-        twigWeight: 0.45,
-        roll: innerA,
-      });
-
-      const secSpecs: Array<{
-        ox: number;
-        oy: number;
-        oz: number;
-        sa: number;
-        sReach: number;
-        sRise: number;
-      }> = [
-        { ox: midX, oy: midY, oz: midZ, sa: a - 0.54, sReach: 0.78, sRise: 0.56 },
-        { ox: midX * 0.45 + tipX * 0.55, oy: (midY + tipY) * 0.5, oz: midZ * 0.45 + tipZ * 0.55, sa: a + 0.52, sReach: 0.74, sRise: 0.58 },
-        { ox: tipX, oy: tipY, oz: tipZ, sa: a + ((b % 2 === 0 ? 1 : -1) * 0.14), sReach: 0.68, sRise: 0.46 },
-      ];
-
-      for (let si = 0; si < secSpecs.length; si++) {
-        const sp = secSpecs[si];
-        const sCos = Math.cos(sp.sa);
-        const sSin = Math.sin(sp.sa);
-        const smx = sp.ox + sCos * sp.sReach * 0.52;
-        const smy = sp.oy + sp.sRise * 0.56;
-        const smz = sp.oz + sSin * sp.sReach * 0.52;
-        const stx = sp.ox + sCos * sp.sReach;
-        const sty = sp.oy + sp.sRise;
-        const stz = sp.oz + sSin * sp.sReach;
-
-        parts.push(
-          buildTaperedCurvedBranchGeo(
-            [
-              [sp.ox, sp.oy, sp.oz],
-              [smx, smy, smz],
-              [stx, sty, stz],
-            ],
-            0.052,
-            0.015,
-            7,
-            5,
-          ),
-        );
-
-        // Secondary midpoint shootlet anchored via short woody spur
-        const spx = smx + sCos * 0.14;
-        const spy = smy + 0.16;
-        const spz = smz + sSin * 0.14;
-        parts.push(
-          buildTaperedCurvedBranchGeo(
-            [
-              [smx, smy, smz],
-              [spx, spy, spz],
-            ],
-            0.016,
-            0.005,
-            4,
-            4,
-          ),
-        );
-        anchors.push({
-          x: spx,
-          y: spy,
-          z: spz,
-          dx: sCos * 0.56,
-          dy: 0.82,
-          dz: sSin * 0.56,
-          size: 0.48,
-          occ: 0.72,
-          twigWeight: 0.7,
-          roll: sp.sa + 0.35,
-        });
-
-        // 2 Curved Tertiary Shoots per secondary limb -> each forks into 3 fine Terminal Twiglets
-        for (const tSide of [-1, 1]) {
-          const ta = sp.sa + tSide * 0.46;
-          const tCos = Math.cos(ta);
-          const tSin = Math.sin(ta);
-          const tox = tSide < 0 ? smx * 0.3 + stx * 0.7 : stx;
-          const toy = tSide < 0 ? smy * 0.3 + sty * 0.7 : sty;
-          const toz = tSide < 0 ? smz * 0.3 + stz * 0.7 : stz;
-          const tReach = 0.44 + (si === 2 ? 0.05 : 0);
-          const tmx = tox + tCos * tReach * 0.55;
-          const tmy = toy + 0.22;
-          const tmz = toz + tSin * tReach * 0.55;
-          const ttx = tox + tCos * tReach;
-          const tty = toy + 0.32 + (tSide > 0 ? 0.08 : -0.02);
-          const ttz = toz + tSin * tReach;
-
-          parts.push(
-            buildTaperedCurvedBranchGeo(
-              [
-                [tox, toy, toz],
-                [tmx, tmy, tmz],
-                [ttx, tty, ttz],
-              ],
-              0.022,
-              0.0065,
-              5,
-              4,
-            ),
-          );
-          anchors.push({
-            x: tmx,
-            y: tmy,
-            z: tmz,
-            dx: tCos * 0.72,
-            dy: 0.69,
-            dz: tSin * 0.72,
-            size: 0.48,
-            occ: 0.88,
-            twigWeight: 0.86,
-            roll: ta + 0.7,
-          });
-
-          // 3 Fine Terminal Twiglets whose tips seat compact branch-anchored blossom/leaf bouquets
-          for (const fSide of [-1, 0, 1]) {
-            const fa = ta + fSide * 0.44;
-            const fCos = Math.cos(fa);
-            const fSin = Math.sin(fa);
-            const tOrigFrac = fSide === -1 ? 0.45 : fSide === 0 ? 0.78 : 1.0;
-            const fOriginX = tmx * (1 - tOrigFrac) + ttx * tOrigFrac;
-            const fOriginY = tmy * (1 - tOrigFrac) + tty * tOrigFrac;
-            const fOriginZ = tmz * (1 - tOrigFrac) + ttz * tOrigFrac;
-            const fLen = fSide === 0 ? 0.24 : 0.28;
-            const fMidX = fOriginX + fCos * fLen * 0.52;
-            const fMidY = fOriginY + 0.09;
-            const fMidZ = fOriginZ + fSin * fLen * 0.52;
-            const ftx = fOriginX + fCos * fLen;
-            const fty = fOriginY + 0.16 + (fSide > 0 ? 0.05 : fSide === 0 ? 0.08 : -0.02);
-            const ftz = fOriginZ + fSin * fLen;
-            parts.push(
-              buildTaperedCurvedBranchGeo(
-                [
-                  [fOriginX, fOriginY, fOriginZ],
-                  [fMidX, fMidY, fMidZ],
-                  [ftx, fty, ftz],
-                ],
-                0.011,
-                0.0032,
-                4,
-                4,
-              ),
-            );
-            anchors.push({
-              x: ftx,
-              y: fty,
-              z: ftz,
-              dx: fCos * 0.78,
-              dy: 0.62,
-              dz: fSin * 0.78,
-              size: 0.49,
-              occ: 1.06,
-              twigWeight: 1.0,
-              roll: fa * 1.3,
-            });
-          }
-        }
-      }
-    }
-
-    return {
-      trunkGeo: mergeStaticGeometries(parts),
-      anchors,
-      crownCenterY: 3.15,
-    };
-  };
-
-  // 2) Himalayan Silver Birch (3 gracefully curved sinuous stems -> forked ascending twigs -> branch-rooted bouquets)
-  const buildBirchSkeleton = (): TreeSkeletonBundle => {
-    const parts: THREE.BufferGeometry[] = [];
-    const anchors: BotanicalSprigAnchor[] = [];
-    const stems: Array<{ pts: Array<[number, number, number]>; rBase: number; rTop: number; az: number }> = [
-      {
-        pts: [
-          [-0.14, -0.82, 0.05],
-          [-0.16, 0.12, 0.06],
-          [-0.32, 1.55, 0.18],
-          [-0.48, 3.05, 0.26],
-          [-0.42, 4.35, 0.22],
-        ],
-        rBase: 0.135,
-        rTop: 0.018,
-        az: 2.55,
-      },
-      {
-        pts: [
-          [0.15, -0.82, -0.06],
-          [0.17, 0.12, -0.07],
-          [0.36, 1.72, -0.18],
-          [0.52, 3.22, -0.26],
-          [0.44, 4.55, -0.20],
-        ],
-        rBase: 0.135,
-        rTop: 0.018,
-        az: -0.48,
-      },
-      {
-        pts: [
-          [0.01, -0.82, 0.0],
-          [0.02, 0.14, 0.01],
-          [0.06, 1.88, 0.05],
-          [-0.06, 3.48, -0.04],
-          [0.03, 4.92, 0.02],
-        ],
-        rBase: 0.15,
-        rTop: 0.016,
-        az: 0.92,
-      },
-    ];
-
-    for (let si = 0; si < stems.length; si++) {
-      const st = stems[si];
-      const stemCurve = new THREE.CatmullRomCurve3(st.pts.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
-      parts.push(
-        buildFlaredRootTrunkGeo(st.pts, [0.3, 2.2, 4.1], st.rBase, st.rTop, 22, 12, 0.72),
-      );
-
-      for (let bi = 0; bi < 5; bi++) {
-        const tOrig = 0.46 + bi * 0.105;
-        const orig = stemCurve.getPointAt(tOrig);
-        const brAng = st.az + (bi % 2 === 0 ? 1 : -1) * (0.75 + bi * 0.42) + si * 0.85;
-        const reach = 0.76 - bi * 0.07;
-        const bCos = Math.cos(brAng);
-        const bSin = Math.sin(brAng);
-        const midX = orig.x + bCos * reach * 0.56;
-        const midY = orig.y + 0.46;
-        const midZ = orig.z + bSin * reach * 0.56;
-        const tipX = orig.x + bCos * reach;
-        const tipY = orig.y + 0.74 - bi * 0.04;
-        const tipZ = orig.z + bSin * reach;
-
-        parts.push(
-          buildTaperedCurvedBranchGeo(
-            [
-              [orig.x, orig.y, orig.z],
-              [midX, midY, midZ],
-              [tipX, tipY, tipZ],
-            ],
-            0.038 * (1 - bi * 0.1),
-            0.008,
-            7,
-            5,
-          ),
-        );
-
-        anchors.push({
-          x: midX,
-          y: midY,
-          z: midZ,
-          dx: bCos * 0.58,
-          dy: 0.81,
-          dz: bSin * 0.58,
-          size: 0.48,
-          occ: 0.64,
-          twigWeight: 0.72,
-          roll: brAng,
-        });
-        anchors.push({
-          x: tipX,
-          y: tipY,
-          z: tipZ,
-          dx: bCos * 0.76,
-          dy: 0.65,
-          dz: bSin * 0.76,
-          size: 0.52,
-          occ: 1.0,
-          twigWeight: 0.95,
-          roll: brAng + 0.7,
-        });
-
-        for (const tSide of [-1, 1]) {
-          if (bi >= 4 && tSide < 0) continue;
-          const subAng = brAng + tSide * 0.52;
-          const ox = tSide < 0 ? midX : tipX * 0.25 + midX * 0.75;
-          const oy = tSide < 0 ? midY : tipY * 0.25 + midY * 0.75;
-          const oz = tSide < 0 ? midZ : tipZ * 0.25 + midZ * 0.75;
-          const sx = ox + Math.cos(subAng) * 0.42;
-          const sy = oy + 0.28;
-          const sz = oz + Math.sin(subAng) * 0.42;
-          parts.push(
-            buildTaperedCurvedBranchGeo(
-              [
-                [ox, oy, oz],
-                [sx, sy, sz],
-              ],
-              0.018,
-              0.005,
-              5,
-              4,
-            ),
-          );
-          anchors.push({
-            x: sx,
-            y: sy,
-            z: sz,
-            dx: Math.cos(subAng) * 0.7,
-            dy: 0.71,
-            dz: Math.sin(subAng) * 0.7,
-            size: 0.48,
-            occ: 0.98,
-            twigWeight: 0.98,
-            roll: subAng,
-          });
-          // Fine forked terminal birch twiglets
-          for (const fSide of [-1, 1]) {
-            const fa = subAng + fSide * 0.46;
-            const fx = sx + Math.cos(fa) * 0.22;
-            const fy = sy + 0.14;
-            const fz = sz + Math.sin(fa) * 0.22;
-            parts.push(buildTaperedCurvedBranchGeo([[sx, sy, sz], [fx, fy, fz]], 0.0085, 0.0028, 4, 4));
-            anchors.push({
-              x: fx,
-              y: fy,
-              z: fz,
-              dx: Math.cos(fa) * 0.72,
-              dy: 0.69,
-              dz: Math.sin(fa) * 0.72,
-              size: 0.46,
-              occ: 1.04,
-              twigWeight: 1.0,
-              roll: fa + 0.5,
-            });
-          }
-        }
-      }
-      const apex = stemCurve.getPointAt(0.97);
-      anchors.push({
-        x: apex.x,
-        y: apex.y,
-        z: apex.z,
-        dx: 0.05,
-        dy: 0.99,
-        dz: 0.05,
-        size: 0.54,
-        occ: 1.06,
-        twigWeight: 1.0,
-        roll: si * 1.1,
-      });
-    }
-
-    return {
-      trunkGeo: mergeStaticGeometries(parts),
-      anchors,
-      crownCenterY: 3.65,
-    };
-  };
-
-  // 3) Himalayan Deodar Cedar (Sweeping tiered horizontal-drooping cedar boughs + lateral forked twigs + apical spire)
-  const buildDeodarSkeleton = (): TreeSkeletonBundle => {
-    const parts: THREE.BufferGeometry[] = [];
-    const anchors: BotanicalSprigAnchor[] = [];
-    parts.push(
-      buildFlaredRootTrunkGeo(
-        [[0, -0.82, 0], [0.01, 0.15, 0], [0.03, 2.2, -0.02], [-0.02, 4.3, 0.02], [0, 5.85, 0]],
-        [0.0, 1.25, 2.5, 3.75, 5.0],
-        0.25,
-        0.018,
-        24,
-        12,
-        1.0,
-      ),
-    );
-
-    const tiers = [
-      { y: 1.68, count: 5, reach: 1.48, size: 0.94 },
-      { y: 2.52, count: 5, reach: 1.24, size: 0.86 },
-      { y: 3.36, count: 4, reach: 0.96, size: 0.76 },
-      { y: 4.18, count: 4, reach: 0.68, size: 0.66 },
-      { y: 4.92, count: 3, reach: 0.42, size: 0.54 },
-    ];
-
-    for (let ti = 0; ti < tiers.length; ti++) {
-      const tr = tiers[ti];
-      for (let b = 0; b < tr.count; b++) {
-        const a = (b / tr.count) * Math.PI * 2 + ti * 0.58;
-        const cosA = Math.cos(a);
-        const sinA = Math.sin(a);
-        const midR = tr.reach * 0.55;
-        const bx = cosA * tr.reach;
-        const bz = sinA * tr.reach;
-        const midX = cosA * midR;
-        const midY = tr.y - 0.18;
-        const midZ = sinA * midR;
-        const tipY = tr.y - 0.08;
-
-        parts.push(
-          buildTaperedCurvedBranchGeo(
-            [
-              [0, tr.y, 0],
-              [midX, midY, midZ],
-              [bx, tipY, bz],
-            ],
-            0.056 * (1 - ti * 0.13),
-            0.012,
-            7,
-            5,
-          ),
-        );
-        anchors.push({
-          x: midX,
-          y: midY,
-          z: midZ,
-          dx: cosA * 0.92,
-          dy: 0.38,
-          dz: sinA * 0.92,
-          size: tr.size * 0.82,
-          occ: 0.56,
-          twigWeight: 0.48,
-          roll: a,
-        });
-        anchors.push({
-          x: bx,
-          y: tipY,
-          z: bz,
-          dx: cosA * 0.96,
-          dy: 0.28,
-          dz: sinA * 0.96,
-          size: tr.size,
-          occ: 0.98,
-          twigWeight: 0.88,
-          roll: a + 0.5,
-        });
-
-        // Lateral forked cedar needle twiglets fanning off EVERY tier's primary shelf bough
-        for (const side of [-1, 1]) {
-          const sa = a + side * 0.52;
-          const sLen = tr.reach * 0.44;
-          const sx = midX + Math.cos(sa) * sLen;
-          const sy = midY + 0.02;
-          const sz = midZ + Math.sin(sa) * sLen;
-          parts.push(
-            buildTaperedCurvedBranchGeo(
-              [
-                [midX, midY, midZ],
-                [sx, sy, sz],
-              ],
-              0.022 * (1 - ti * 0.14),
-              0.006,
-              4,
-              4,
-            ),
-          );
-          anchors.push({
-            x: sx,
-            y: sy,
-            z: sz,
-            dx: Math.cos(sa) * 0.94,
-            dy: 0.32,
-            dz: Math.sin(sa) * 0.94,
-            size: tr.size * 0.76,
-            occ: 0.92,
-            twigWeight: 0.92,
-            roll: sa,
-          });
-        }
-      }
-    }
-    anchors.push(
-      { x: 0, y: 5.25, z: 0, dx: 0.04, dy: 0.99, dz: 0, size: 0.58, occ: 1.0, twigWeight: 0.95, roll: 0.3 },
-      { x: 0, y: 5.65, z: 0, dx: -0.04, dy: 0.99, dz: 0.04, size: 0.46, occ: 1.08, twigWeight: 1.0, roll: 1.2 },
-    );
-
-    return {
-      trunkGeo: mergeStaticGeometries(parts),
-      anchors,
-      crownCenterY: 3.35,
-    };
-  };
-
-  // 5) Columnar Cypress (Root spurs + sinuous trunk -> 20 ascending boughs -> 40 secondary forks -> terminal twigs & cones)
-  const buildCypressSkeleton = (): TreeSkeletonBundle => {
-    const parts: THREE.BufferGeometry[] = [];
-    const anchors: BotanicalSprigAnchor[] = [];
-    const rootAngles = [0.2, 1.45, 2.75, 4.05, 5.3];
-    parts.push(
-      buildFlaredRootTrunkGeo(
-        [[0, -0.82, 0], [0.015, 0.14, 0.01], [0.04, 2.1, -0.02], [-0.03, 4.2, 0.02], [0, 5.92, 0]],
-        rootAngles,
-        0.22,
-        0.014,
-        24,
-        14,
-        0.95,
-      ),
-    );
-    for (let r = 0; r < rootAngles.length; r++) {
-      const ra = rootAngles[r];
-      parts.push(
-        buildTaperedCurvedBranchGeo(
-          [
-            [Math.cos(ra) * 0.13, 0.06, Math.sin(ra) * 0.13],
-            [Math.cos(ra) * 0.30, -0.04, Math.sin(ra) * 0.30],
-            [Math.cos(ra) * 0.44, -0.16, Math.sin(ra) * 0.44],
-          ],
-          0.068,
-          0.018,
-          5,
-          5,
-          false,
-        ),
-      );
-    }
-
-    // 20 Ascending fastigiate primary boughs -> 40 secondary ascending forks -> terminal woody twigs
-    const boughCount = 20;
-    for (let i = 0; i < boughCount; i++) {
-      const t = i / (boughCount - 1);
-      const baseY = 0.92 + t * 4.28;
-      const a = i * 2.39996;
-      const cosA = Math.cos(a);
-      const sinA = Math.sin(a);
-      const env = Math.sin(Math.pow(t, 0.62) * Math.PI * 0.88 + 0.18);
-      const rSpan = 0.16 + 0.46 * env * (1 - t * 0.35);
-      const hSpan = THREE.MathUtils.lerp(0.95, 0.44, t);
-
-      const midX = cosA * rSpan * 0.68;
-      const midY = baseY + hSpan * 0.44;
-      const midZ = sinA * rSpan * 0.68;
-      const tipX = cosA * rSpan;
-      const tipY = baseY + hSpan;
-      const tipZ = sinA * rSpan;
-
-      parts.push(
-        buildTaperedCurvedBranchGeo(
-          [
-            [0, baseY, 0],
-            [midX, midY, midZ],
-            [tipX, tipY, tipZ],
-          ],
-          0.042 * (1 - t * 0.48),
-          0.009,
-          7,
-          5,
-        ),
-      );
-
-      const plumeSize = THREE.MathUtils.lerp(0.46, 0.25, Math.pow(t, 1.15));
-      // Primary bough tip plume
-      anchors.push({
-        x: tipX,
-        y: tipY,
-        z: tipZ,
-        dx: cosA * 0.32,
-        dy: 0.95,
-        dz: sinA * 0.32,
-        size: plumeSize,
-        occ: 0.90 + t * 0.22,
-        twigWeight: 0.45 + t * 0.55,
-        roll: a + 0.4,
-      });
-
-      // Mid-bough ascending collar twiglet so lower/mid crown stays lush with zero bare bark gaps
-      if (i < 15) {
-        const ca = a + (i % 2 === 0 ? 0.22 : -0.22);
-        const cx = midX * 0.82 + Math.cos(ca) * 0.10;
-        const cy = midY + 0.20;
-        const cz = midZ * 0.82 + Math.sin(ca) * 0.10;
-        parts.push(
-          buildTaperedCurvedBranchGeo(
-            [
-              [midX * 0.82, midY - 0.03, midZ * 0.82],
-              [cx, cy, cz],
-            ],
-            0.014,
-            0.004,
-            4,
-            4,
-          ),
-        );
-        anchors.push({
-          x: cx,
-          y: cy,
-          z: cz,
-          dx: Math.cos(ca) * 0.34,
-          dy: 0.94,
-          dz: Math.sin(ca) * 0.34,
-          size: plumeSize * 0.90,
-          occ: 0.78 + t * 0.22,
-          twigWeight: 0.42 + t * 0.50,
-          roll: ca + 0.9,
-        });
-      }
-
-      // 2 Forked ascending secondary limbs per primary bough -> terminal twiglets
-      for (const side of [-1, 1]) {
-        const sa = a + side * 0.46;
-        const sCos = Math.cos(sa);
-        const sSin = Math.sin(sa);
-        const origX = side < 0 ? midX * 0.85 : midX;
-        const origY = side < 0 ? midY - 0.04 : midY;
-        const origZ = side < 0 ? midZ * 0.85 : midZ;
-        const sReach = rSpan * 0.48;
-        const sRise = hSpan * 0.46;
-        const sx = origX + sCos * sReach;
-        const sy = origY + sRise;
-        const sz = origZ + sSin * sReach;
-
-        parts.push(
-          buildTaperedCurvedBranchGeo(
-            [
-              [origX, origY, origZ],
-              [origX + sCos * sReach * 0.56, origY + sRise * 0.38, origZ + sSin * sReach * 0.56],
-              [sx, sy, sz],
-            ],
-            0.020 * (1 - t * 0.4),
-            0.0055,
-            5,
-            4,
-          ),
-        );
-        anchors.push({
-          x: sx,
-          y: sy,
-          z: sz,
-          dx: sCos * 0.38,
-          dy: 0.92,
-          dz: sSin * 0.38,
-          size: plumeSize * 0.90,
-          occ: 0.84 + t * 0.24,
-          twigWeight: 0.52 + t * 0.48,
-          roll: sa,
-        });
-
-        // Lower/mid boughs fork once more into fine outer terminal twiglets
-        if (i < 13) {
-          const fa = sa + side * 0.34;
-          const fCos = Math.cos(fa);
-          const fSin = Math.sin(fa);
-          const fx = sx + fCos * 0.16;
-          const fy = sy + 0.26;
-          const fz = sz + fSin * 0.16;
-          parts.push(
-            buildTaperedCurvedBranchGeo(
-              [
-                [sx, sy, sz],
-                [fx, fy, fz],
-              ],
-              0.0095,
-              0.0032,
-              4,
-              4,
-            ),
-          );
-          anchors.push({
-            x: fx,
-            y: fy,
-            z: fz,
-            dx: fCos * 0.36,
-            dy: 0.93,
-            dz: fSin * 0.36,
-            size: plumeSize * 0.82,
-            occ: 0.94 + t * 0.18,
-            twigWeight: 0.65 + t * 0.35,
-            roll: fa + 0.7,
-          });
-        }
-      }
-    }
-
-    // Apical flame-spire leader twigs + terminal crown plumes
-    for (let s = 0; s < 3; s++) {
-      const sa = s * ((Math.PI * 2) / 3) + 0.5;
-      const sx = Math.cos(sa) * 0.08;
-      const sy = 5.64 + s * 0.08;
-      const sz = Math.sin(sa) * 0.08;
-      parts.push(
-        buildTaperedCurvedBranchGeo(
-          [
-            [0, 5.36, 0],
-            [sx, sy, sz],
-          ],
-          0.011,
-          0.0035,
-          4,
-          4,
-        ),
-      );
-      anchors.push({
-        x: sx,
-        y: sy,
-        z: sz,
-        dx: Math.cos(sa) * 0.14,
-        dy: 0.99,
-        dz: Math.sin(sa) * 0.14,
-        size: 0.26,
-        occ: 1.06,
-        twigWeight: 1.0,
-        roll: sa,
-      });
-    }
-    anchors.push({
-      x: 0,
-      y: 5.88,
-      z: 0,
-      dx: 0.02,
-      dy: 1.0,
-      dz: -0.02,
-      size: 0.24,
-      occ: 1.10,
-      twigWeight: 1.0,
-      roll: 0.3,
-    });
-
-    return {
-      trunkGeo: mergeStaticGeometries(parts),
-      anchors,
-      crownCenterY: 3.45,
-    };
-  };
-
-  const wideBundle = buildWideCanopySkeleton();
-  const wideCrownCanopyGeo = buildVolumetricSprigCanopyGeo(wideBundle.anchors, wideBundle.crownCenterY, {
-    cupArch: 0.16,
-    cardAspect: 1.06,
-  });
-
-  const birchBundle = buildBirchSkeleton();
-  const birchCrownCanopyGeo = buildVolumetricSprigCanopyGeo(birchBundle.anchors, birchBundle.crownCenterY, {
-    cupArch: 0.14,
-    cardAspect: 1.04,
-  });
-
-  const deodarBundle = buildDeodarSkeleton();
-  const deodarCrownCanopyGeo = buildVolumetricSprigCanopyGeo(deodarBundle.anchors, deodarBundle.crownCenterY, {
-    cupArch: 0.12,
-    cardAspect: 0.96,
-  });
-
-  const cypressBundle = buildCypressSkeleton();
-  const cypressCrownCanopyGeo = buildVolumetricSprigCanopyGeo(cypressBundle.anchors, cypressBundle.crownCenterY, {
-    cupArch: 0.11,
-    cardAspect: 1.48,
-    embedOffset: -0.022,
-  });
+  const wideAsset = getSharedWideTreeAsset();
+  const birchAsset = getSharedBirchTreeAsset();
+  const deodarAsset = getSharedDeodarTreeAsset();
+  const cypressAsset = getSharedCypressTreeAsset();
 
   interface SpeciesBuildConfig {
     trunkGeo: THREE.BufferGeometry;
@@ -4591,73 +4714,73 @@ export function createInstancedFoliage(
 
   const speciesConfigs: Record<Exclude<TreeSpecies, 'palm'>, SpeciesBuildConfig> = {
     sakura: {
-      trunkGeo: wideBundle.trunkGeo,
+      trunkGeo: wideAsset.trunkGeo,
       trunkMat: cherryBarkMat,
-      canopyGeo: wideCrownCanopyGeo,
+      canopyGeo: wideAsset.canopyGeo,
       canopyTex: textures.sakuraBlossomMap,
       palette: [0xfff6f9, 0xfcf0f4, 0xffffff, 0xf6eaf0],
       roughness: 0.64,
     },
     maple: {
-      trunkGeo: wideBundle.trunkGeo,
+      trunkGeo: wideAsset.trunkGeo,
       trunkMat: cherryBarkMat,
-      canopyGeo: wideCrownCanopyGeo,
+      canopyGeo: wideAsset.canopyGeo,
       canopyTex: textures.mapleFoliageMap,
       palette: [0xfef3ee, 0xfbf0ea, 0xffffff, 0xf6ece4],
       roughness: 0.7,
     },
     jacaranda: {
-      trunkGeo: wideBundle.trunkGeo,
+      trunkGeo: wideAsset.trunkGeo,
       trunkMat: barkMat,
-      canopyGeo: wideCrownCanopyGeo,
+      canopyGeo: wideAsset.canopyGeo,
       canopyTex: textures.jacarandaBloomMap,
       palette: [0xf7f5fe, 0xf1effb, 0xffffff, 0xedeaf8],
       roughness: 0.66,
     },
     gulmohar: {
-      trunkGeo: wideBundle.trunkGeo,
+      trunkGeo: wideAsset.trunkGeo,
       trunkMat: barkMat,
-      canopyGeo: wideCrownCanopyGeo,
+      canopyGeo: wideAsset.canopyGeo,
       canopyTex: textures.gulmoharBloomMap,
       palette: [0xfff6f0, 0xfdf1e8, 0xffffff, 0xf8ece2],
       roughness: 0.66,
     },
     birch: {
-      trunkGeo: birchBundle.trunkGeo,
+      trunkGeo: birchAsset.trunkGeo,
       trunkMat: silverBirchBarkMat,
-      canopyGeo: birchCrownCanopyGeo,
+      canopyGeo: birchAsset.canopyGeo,
       canopyTex: textures.birchLeafMap,
       palette: [0xf9fae8, 0xf3f6df, 0xffffff, 0xedf2d6],
       roughness: 0.7,
     },
     peepal: {
-      trunkGeo: wideBundle.trunkGeo,
+      trunkGeo: wideAsset.trunkGeo,
       trunkMat: barkMat,
-      canopyGeo: wideCrownCanopyGeo,
+      canopyGeo: wideAsset.canopyGeo,
       canopyTex: textures.broadleafFoliageMap,
       palette: [0xf5faee, 0xeef6e4, 0xffffff, 0xe6f0db],
       roughness: 0.72,
     },
     rhodo: {
-      trunkGeo: wideBundle.trunkGeo,
+      trunkGeo: wideAsset.trunkGeo,
       trunkMat: barkMat,
-      canopyGeo: wideCrownCanopyGeo,
+      canopyGeo: wideAsset.canopyGeo,
       canopyTex: textures.rhodoBloomMap ?? textures.gulmoharBloomMap,
       palette: [0xfdf3f5, 0xf7eaee, 0xffffff, 0xf2e4e8],
       roughness: 0.68,
     },
     deodar: {
-      trunkGeo: deodarBundle.trunkGeo,
+      trunkGeo: deodarAsset.trunkGeo,
       trunkMat: barkMat,
-      canopyGeo: deodarCrownCanopyGeo,
+      canopyGeo: deodarAsset.canopyGeo,
       canopyTex: textures.pineNeedlesMap,
       palette: [0xe6f3db, 0xdcecd0, 0xf0f8e8, 0xd2e4c6],
       roughness: 0.76,
     },
     cypress: {
-      trunkGeo: cypressBundle.trunkGeo,
+      trunkGeo: cypressAsset.trunkGeo,
       trunkMat: barkMat,
-      canopyGeo: cypressCrownCanopyGeo,
+      canopyGeo: cypressAsset.canopyGeo,
       canopyTex: textures.cypressFoliageMap ?? textures.pineNeedlesMap,
       palette: [0xe8f4de, 0xdeedd2, 0xf1f8e9, 0xd4e5c8],
       roughness: 0.74,
@@ -4671,12 +4794,7 @@ export function createInstancedFoliage(
     const canopyMat = makeFoliageMat(cfg.canopyTex, cfg.roughness ?? 0.74);
     const depthMat = makeFoliageDepthMat(cfg.canopyTex);
 
-    const mTrunks = new THREE.InstancedMesh(cfg.trunkGeo, cfg.trunkMat, spots.length);
-    const mCanopy = new THREE.InstancedMesh(cfg.canopyGeo, canopyMat, spots.length);
-    mCanopy.userData.nonCollidable = true;
-    mCanopy.customDepthMaterial = depthMat;
-
-    spots.forEach((p, idx) => {
+    const placements: InstancedTreePlacement[] = spots.map((p, idx) => {
       const rRim = 0.48 * p.scale;
       const y = Math.min(
         sampleTerrainMeshHeight(terrainMesh, p.x, p.z),
@@ -4686,30 +4804,31 @@ export function createInstancedFoliage(
         sampleTerrainMeshHeight(terrainMesh, p.x, p.z + rRim),
         sampleTerrainMeshHeight(terrainMesh, p.x, p.z - rRim),
       );
-      _vec3.set(p.x, y - 0.12, p.z);
-      _quat.setFromEuler(_euler.set(0, idx * 1.47 + spIdx * 0.7, 0));
-      _scale.setScalar(p.scale);
-      _mat4.compose(_vec3, _quat, _scale);
-      mTrunks.setMatrixAt(idx, _mat4);
-      mCanopy.setMatrixAt(idx, _mat4);
-      _color.setHex(cfg.palette[idx % cfg.palette.length]);
-      mCanopy.setColorAt(idx, _color);
+      return {
+        x: p.x,
+        y: y - 0.12,
+        z: p.z,
+        scale: p.scale,
+        rotY: idx * 1.47 + spIdx * 0.7,
+      };
     });
 
-    [mTrunks, mCanopy].forEach((m) => {
-      m.castShadow = true;
-      m.receiveShadow = true;
-      m.instanceMatrix.needsUpdate = true;
-      if (m.instanceColor) m.instanceColor.needsUpdate = true;
-      m.computeBoundingSphere();
-      group.add(m);
-    });
+    placeInstancedTreeSpeciesGroup(
+      group,
+      placements,
+      cfg.trunkGeo,
+      cfg.trunkMat,
+      cfg.canopyGeo,
+      canopyMat,
+      cfg.palette,
+      { depthMat },
+    );
   });
 
   // Instanced Tropical Coconut Palms: Stepped Ringed Trunk + Rootlets + Woven Crownshaft + 3D Rachises + 18 V-Folded Fronds + Stalked Calyx Coconuts
   const palms = bySpecies.get('palm') ?? [];
   if (palms.length > 0) {
-    const palmBundle = buildDetailedPalmAssetBundle({
+    const palmBundle = getCachedPalmAssetBundle({
       height: 4.72,
       leanX: 0.40,
       leanZ: 0.20,
@@ -4905,6 +5024,7 @@ export function createInstancedFoliage(
       m.receiveShadow = true;
       m.instanceMatrix.needsUpdate = true;
       if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      m.computeBoundingBox();
       m.computeBoundingSphere();
       group.add(m);
     });
@@ -4954,33 +5074,37 @@ export function createInstancedFoliage(
       return false;
     };
 
-    // 1) Sculpted 6-frond arching woodland fern rosette geometry
-    const fernCardGeo = new THREE.PlaneGeometry(0.62, 0.72, 2, 4);
-    const fcPos = fernCardGeo.attributes.position;
-    const fcOcc = new Float32Array(fcPos.count);
-    const fcTw = new Float32Array(fcPos.count);
-    for (let vi = 0; vi < fcPos.count; vi++) {
-      const fx = fcPos.getX(vi);
-      const fy = fcPos.getY(vi) + 0.36;
-      const t = THREE.MathUtils.clamp(fy / 0.72, 0, 1);
-      const archY = Math.sin(t * Math.PI * 0.74) * 0.44 - t * t * 0.14 - 0.04;
-      const outZ = t * 0.42;
-      fcPos.setXYZ(vi, fx, archY - Math.abs(fx) * 0.08, outZ);
-      fcOcc[vi] = 0.58 + t * 0.46;
-      fcTw[vi] = Math.pow(t, 1.15);
-    }
-    fernCardGeo.setAttribute('aCrownOcc', new THREE.BufferAttribute(fcOcc, 1));
-    fernCardGeo.setAttribute('aTwigWeight', new THREE.BufferAttribute(fcTw, 1));
-    fernCardGeo.computeVertexNormals();
+    if (!_cachedFernRosetteGeo) {
+      // 1) Sculpted 6-frond arching woodland fern rosette geometry
+      const fernCardGeo = new THREE.PlaneGeometry(0.62, 0.72, 2, 4);
+      const fcPos = fernCardGeo.attributes.position;
+      const fcOcc = new Float32Array(fcPos.count);
+      const fcTw = new Float32Array(fcPos.count);
+      for (let vi = 0; vi < fcPos.count; vi++) {
+        const fx = fcPos.getX(vi);
+        const fy = fcPos.getY(vi) + 0.36;
+        const t = THREE.MathUtils.clamp(fy / 0.72, 0, 1);
+        const archY = Math.sin(t * Math.PI * 0.74) * 0.44 - t * t * 0.14 - 0.04;
+        const outZ = t * 0.42;
+        fcPos.setXYZ(vi, fx, archY - Math.abs(fx) * 0.08, outZ);
+        fcOcc[vi] = 0.58 + t * 0.46;
+        fcTw[vi] = Math.pow(t, 1.15);
+      }
+      fernCardGeo.setAttribute('aCrownOcc', new THREE.BufferAttribute(fcOcc, 1));
+      fernCardGeo.setAttribute('aTwigWeight', new THREE.BufferAttribute(fcTw, 1));
+      fernCardGeo.computeVertexNormals();
 
-    const fernParts: THREE.BufferGeometry[] = [];
-    for (let f = 0; f < 6; f++) {
-      const fg = fernCardGeo.clone();
-      fg.rotateX(f % 2 === 0 ? 0.12 : -0.14);
-      fg.rotateY((f / 6) * Math.PI * 2 + (f % 2) * 0.18);
-      fernParts.push(fg);
+      const fernParts: THREE.BufferGeometry[] = [];
+      for (let f = 0; f < 6; f++) {
+        const fg = fernCardGeo.clone();
+        fg.rotateX(f % 2 === 0 ? 0.12 : -0.14);
+        fg.rotateY((f / 6) * Math.PI * 2 + (f % 2) * 0.18);
+        fernParts.push(fg);
+      }
+      fernCardGeo.dispose();
+      _cachedFernRosetteGeo = markSharedTreeGeo(mergeStaticGeometries(fernParts));
     }
-    const fernRosetteGeo = mergeStaticGeometries(fernParts);
+    const fernRosetteGeo = _cachedFernRosetteGeo;
     const fernMat = makeFoliageMat(textures.fernFrondMap ?? textures.broadleafFoliageMap, 0.76);
 
     const fernPlacements: Array<{ x: number; z: number; s: number; r: number; c: number }> = [];
@@ -5037,41 +5161,46 @@ export function createInstancedFoliage(
       });
       fernMesh.instanceMatrix.needsUpdate = true;
       if (fernMesh.instanceColor) fernMesh.instanceColor.needsUpdate = true;
+      fernMesh.computeBoundingBox();
       fernMesh.computeBoundingSphere();
       group.add(fernMesh);
     }
 
     // 2) Sculpted Multi-Card Flowering Roadside & Woodland Shrub Bushes (base-pivoted at y=0 so stems root in terrain)
-    const shrubCard = new THREE.PlaneGeometry(0.95, 0.88, 2, 3);
-    shrubCard.translate(0, 0.44, 0);
-    const scPos = shrubCard.attributes.position;
-    const scOcc = new Float32Array(scPos.count);
-    const scTw = new Float32Array(scPos.count);
-    for (let vi = 0; vi < scPos.count; vi++) {
-      const sx = scPos.getX(vi);
-      const sy = scPos.getY(vi);
-      const t = THREE.MathUtils.clamp(sy / 0.88, 0, 1);
-      scPos.setXYZ(vi, sx, sy, -0.09 * Math.pow(t, 1.5) + (1 - (sx / 0.475) * (sx / 0.475)) * 0.08);
-      scOcc[vi] = 0.56 + t * 0.48;
-      scTw[vi] = THREE.MathUtils.smoothstep(t, 0.06, 0.94);
-    }
-    shrubCard.setAttribute('aCrownOcc', new THREE.BufferAttribute(scOcc, 1));
-    shrubCard.setAttribute('aTwigWeight', new THREE.BufferAttribute(scTw, 1));
-    shrubCard.computeVertexNormals();
+    if (!_cachedShrubBushGeo) {
+      const shrubCard = new THREE.PlaneGeometry(0.95, 0.88, 2, 3);
+      shrubCard.translate(0, 0.44, 0);
+      const scPos = shrubCard.attributes.position;
+      const scOcc = new Float32Array(scPos.count);
+      const scTw = new Float32Array(scPos.count);
+      for (let vi = 0; vi < scPos.count; vi++) {
+        const sx = scPos.getX(vi);
+        const sy = scPos.getY(vi);
+        const t = THREE.MathUtils.clamp(sy / 0.88, 0, 1);
+        scPos.setXYZ(vi, sx, sy, -0.09 * Math.pow(t, 1.5) + (1 - (sx / 0.475) * (sx / 0.475)) * 0.08);
+        scOcc[vi] = 0.56 + t * 0.48;
+        scTw[vi] = THREE.MathUtils.smoothstep(t, 0.06, 0.94);
+      }
+      shrubCard.setAttribute('aCrownOcc', new THREE.BufferAttribute(scOcc, 1));
+      shrubCard.setAttribute('aTwigWeight', new THREE.BufferAttribute(scTw, 1));
+      shrubCard.computeVertexNormals();
 
-    const shrubParts: THREE.BufferGeometry[] = [];
-    for (let c = 0; c < 5; c++) {
-      const cg = shrubCard.clone();
-      cg.rotateX(0.28 + (c % 2) * 0.12);
-      cg.rotateY((c / 5) * Math.PI * 2);
-      cg.translate(Math.cos((c / 5) * Math.PI * 2) * 0.06, 0, Math.sin((c / 5) * Math.PI * 2) * 0.06);
-      shrubParts.push(cg);
+      const shrubParts: THREE.BufferGeometry[] = [];
+      for (let c = 0; c < 5; c++) {
+        const cg = shrubCard.clone();
+        cg.rotateX(0.28 + (c % 2) * 0.12);
+        cg.rotateY((c / 5) * Math.PI * 2);
+        cg.translate(Math.cos((c / 5) * Math.PI * 2) * 0.06, 0, Math.sin((c / 5) * Math.PI * 2) * 0.06);
+        shrubParts.push(cg);
+      }
+      const shrubTop = shrubCard.clone();
+      shrubTop.rotateX(0.12);
+      shrubTop.translate(0, 0.05, 0);
+      shrubParts.push(shrubTop);
+      shrubCard.dispose();
+      _cachedShrubBushGeo = markSharedTreeGeo(mergeStaticGeometries(shrubParts));
     }
-    const shrubTop = shrubCard.clone();
-    shrubTop.rotateX(0.12);
-    shrubTop.translate(0, 0.05, 0);
-    shrubParts.push(shrubTop);
-    const shrubBushGeo = mergeStaticGeometries(shrubParts);
+    const shrubBushGeo = _cachedShrubBushGeo;
     const greenShrubMat = makeFoliageMat(textures.broadleafFoliageMap, 0.78);
     const bloomShrubMat = makeFoliageMat(textures.gulmoharBloomMap ?? textures.sakuraBlossomMap, 0.72);
 
@@ -5125,6 +5254,7 @@ export function createInstancedFoliage(
       });
       greenShrubMesh.instanceMatrix.needsUpdate = true;
       if (greenShrubMesh.instanceColor) greenShrubMesh.instanceColor.needsUpdate = true;
+      greenShrubMesh.computeBoundingBox();
       greenShrubMesh.computeBoundingSphere();
       group.add(greenShrubMesh);
     }
@@ -5147,6 +5277,7 @@ export function createInstancedFoliage(
       });
       bloomShrubMesh.instanceMatrix.needsUpdate = true;
       if (bloomShrubMesh.instanceColor) bloomShrubMesh.instanceColor.needsUpdate = true;
+      bloomShrubMesh.computeBoundingBox();
       bloomShrubMesh.computeBoundingSphere();
       group.add(bloomShrubMesh);
     }
@@ -5155,21 +5286,25 @@ export function createInstancedFoliage(
   // Real Subdivided Displaced Granite Field Boulders across the 200m valley (MUST remain last InstancedMesh in foliage.group!)
   const rockSpots = getWorldBoulderSpots();
 
-  const rockGeo = new THREE.IcosahedronGeometry(0.75, 4);
-  if (rockGeo.attributes.uv) {
-    rockGeo.setAttribute('uv1', rockGeo.attributes.uv.clone());
+  if (!_cachedFieldRockGeo) {
+    const gRock = new THREE.IcosahedronGeometry(0.75, 4);
+    if (gRock.attributes.uv) {
+      gRock.setAttribute('uv1', gRock.attributes.uv.clone());
+    }
+    const rPos = gRock.attributes.position;
+    for (let i = 0; i < rPos.count; i++) {
+      const vx = rPos.getX(i);
+      const vy = rPos.getY(i);
+      const vz = rPos.getZ(i);
+      const r1 = 1 - Math.abs(Math.sin(vx * 3.1 + vz * 2.2) * Math.cos(vy * 3.7 - vx * 1.5));
+      const r2 = 1 - Math.abs(Math.sin(vx * 6.9 - vy * 5.4 + vz * 4.7));
+      const crag = 0.74 + r1 * 0.24 + r2 * 0.11 + 0.045 * Math.sin(vx * 14.2 + vy * 11.8 - vz * 13.1);
+      rPos.setXYZ(i, vx * crag, vy * crag * (vy < -0.25 ? 0.78 : 1.04), vz * crag);
+    }
+    gRock.computeVertexNormals();
+    _cachedFieldRockGeo = markSharedTreeGeo(gRock);
   }
-  const rPos = rockGeo.attributes.position;
-  for (let i = 0; i < rPos.count; i++) {
-    const vx = rPos.getX(i);
-    const vy = rPos.getY(i);
-    const vz = rPos.getZ(i);
-    const r1 = 1 - Math.abs(Math.sin(vx * 3.1 + vz * 2.2) * Math.cos(vy * 3.7 - vx * 1.5));
-    const r2 = 1 - Math.abs(Math.sin(vx * 6.9 - vy * 5.4 + vz * 4.7));
-    const crag = 0.74 + r1 * 0.24 + r2 * 0.11 + 0.045 * Math.sin(vx * 14.2 + vy * 11.8 - vz * 13.1);
-    rPos.setXYZ(i, vx * crag, vy * crag * (vy < -0.25 ? 0.78 : 1.04), vz * crag);
-  }
-  rockGeo.computeVertexNormals();
+  const rockGeo = _cachedFieldRockGeo;
 
   const rockMat = new THREE.MeshStandardMaterial({
     map: textures.rockMap ?? textures.meadowMap,
@@ -5206,6 +5341,7 @@ export function createInstancedFoliage(
   });
   rocks.instanceMatrix.needsUpdate = true;
   if (rocks.instanceColor) rocks.instanceColor.needsUpdate = true;
+  rocks.computeBoundingBox();
   rocks.computeBoundingSphere();
   group.add(rocks);
 
@@ -5249,115 +5385,8 @@ export function createMountainBotanicalFoliageGroup(
     }),
   );
 
-  const buildMtnDeodar = () => {
-    const parts: THREE.BufferGeometry[] = [];
-    const anchors: BotanicalSprigAnchor[] = [];
-    parts.push(
-      buildFlaredRootTrunkGeo(
-        [[0, -0.85, 0], [0.01, 0.15, 0], [0.02, 2.2, -0.02], [-0.01, 4.3, 0.02], [0, 5.72, 0]],
-        [0.0, 1.5, 3.1, 4.6],
-        0.24,
-        0.018,
-        22,
-        12,
-        0.95,
-      ),
-    );
-    const tiers = [
-      { y: 1.65, count: 5, reach: 1.44, size: 0.92 },
-      { y: 2.55, count: 4, reach: 1.15, size: 0.84 },
-      { y: 3.45, count: 4, reach: 0.85, size: 0.74 },
-      { y: 4.35, count: 3, reach: 0.56, size: 0.62 },
-    ];
-    for (let ti = 0; ti < tiers.length; ti++) {
-      const tr = tiers[ti];
-      for (let b = 0; b < tr.count; b++) {
-        const a = (b / tr.count) * Math.PI * 2 + ti * 0.6;
-        const c = Math.cos(a), s = Math.sin(a);
-        const mx = c * tr.reach * 0.55, my = tr.y - 0.16, mz = s * tr.reach * 0.55;
-        const bx = c * tr.reach, by = tr.y - 0.06, bz = s * tr.reach;
-        parts.push(
-          buildTaperedCurvedBranchGeo(
-            [[0, tr.y, 0], [mx, my, mz], [bx, by, bz]],
-            0.052 * (1 - ti * 0.15),
-            0.012,
-            7,
-            6,
-          ),
-        );
-        anchors.push(
-          { x: mx, y: my, z: mz, dx: c * 0.92, dy: 0.38, dz: s * 0.92, size: tr.size * 0.82, occ: 0.56, twigWeight: 0.45, roll: a },
-          { x: bx, y: by, z: bz, dx: c * 0.95, dy: 0.30, dz: s * 0.95, size: tr.size, occ: 0.98, twigWeight: 0.85, roll: a + 0.5 },
-        );
-        if (ti < 2) {
-          for (const side of [-1, 1]) {
-            const sa = a + side * 0.52;
-            const sx = mx + Math.cos(sa) * tr.reach * 0.42;
-            const sy = my + 0.02;
-            const sz = mz + Math.sin(sa) * tr.reach * 0.42;
-            parts.push(buildTaperedCurvedBranchGeo([[mx, my, mz], [sx, sy, sz]], 0.020, 0.006, 4, 4));
-            anchors.push({ x: sx, y: sy, z: sz, dx: Math.cos(sa) * 0.94, dy: 0.34, dz: Math.sin(sa) * 0.94, size: tr.size * 0.82, occ: 0.9, twigWeight: 0.9, roll: sa });
-          }
-        }
-      }
-    }
-    anchors.push({ x: 0, y: 5.35, z: 0, dx: 0, dy: 1, dz: 0, size: 0.56, occ: 1.04, twigWeight: 1.0, roll: 0.3 });
-    return {
-      trunkGeo: mergeStaticGeometries(parts),
-      canopyGeo: buildVolumetricSprigCanopyGeo(anchors, 3.35, { cupArch: 0.12, cardAspect: 0.96 }),
-    };
-  };
-
-  const buildMtnWide = () => {
-    const parts: THREE.BufferGeometry[] = [];
-    const anchors: BotanicalSprigAnchor[] = [];
-    parts.push(
-      buildFlaredRootTrunkGeo(
-        [[0, -0.85, 0], [0.02, 0.12, 0.01], [0.06, 1.05, 0.03], [-0.04, 2.02, -0.02]],
-        [0.1, 1.6, 3.2, 4.8],
-        0.25,
-        0.13,
-        18,
-        12,
-        0.95,
-      ),
-    );
-    parts.push(buildTaperedCurvedBranchGeo([[0, 1.9, 0], [0.04, 2.75, -0.04], [0, 3.45, 0]], 0.088, 0.020, 7, 6));
-    anchors.push({ x: 0, y: 3.42, z: 0, dx: 0, dy: 1, dz: 0, size: 0.76, occ: 1.0, twigWeight: 0.9, roll: 0.5 });
-
-    for (let b = 0; b < 5; b++) {
-      const a = (b / 5) * Math.PI * 2 + 0.2;
-      const c = Math.cos(a), s = Math.sin(a);
-      const reach = 1.24 + (b % 2) * 0.2;
-      const mx = c * reach * 0.52, my = 2.25, mz = s * reach * 0.52;
-      const tx = c * reach, ty = 2.75 + (b % 2) * 0.16, tz = s * reach;
-      parts.push(buildTaperedCurvedBranchGeo([[0, 1.65 + (b % 2) * 0.15, 0], [mx, my, mz], [tx, ty, tz]], 0.105, 0.030, 8, 6));
-      anchors.push(
-        { x: mx, y: my, z: mz, dx: c * 0.55, dy: 0.83, dz: s * 0.55, size: 0.68, occ: 0.56, twigWeight: 0.5, roll: a },
-        { x: tx, y: ty, z: tz, dx: c * 0.72, dy: 0.69, dz: s * 0.72, size: 0.70, occ: 0.92, twigWeight: 0.85, roll: a + 0.8 },
-      );
-      for (const side of [-1, 1]) {
-        const sa = a + side * 0.48;
-        const sc = Math.cos(sa), ss = Math.sin(sa);
-        const stx = mx + sc * 0.78, sty = my + 0.56, stz = mz + ss * 0.78;
-        parts.push(buildTaperedCurvedBranchGeo([[mx, my, mz], [stx, sty, stz]], 0.048, 0.014, 6, 5));
-        anchors.push({ x: stx, y: sty, z: stz, dx: sc * 0.76, dy: 0.65, dz: ss * 0.76, size: 0.66, occ: 1.0, twigWeight: 0.94, roll: sa });
-        for (const fSide of [-1, 1]) {
-          const fa = sa + fSide * 0.42;
-          const ftx = stx + Math.cos(fa) * 0.34, fty = sty + 0.22, ftz = stz + Math.sin(fa) * 0.34;
-          parts.push(buildTaperedCurvedBranchGeo([[stx, sty, stz], [ftx, fty, ftz]], 0.016, 0.004, 4, 4));
-          anchors.push({ x: ftx, y: fty, z: ftz, dx: Math.cos(fa) * 0.78, dy: 0.62, dz: Math.sin(fa) * 0.78, size: 0.62, occ: 1.05, twigWeight: 1.0, roll: fa });
-        }
-      }
-    }
-    return {
-      trunkGeo: mergeStaticGeometries(parts),
-      canopyGeo: buildVolumetricSprigCanopyGeo(anchors, 2.95, { cupArch: 0.16, cardAspect: 1.04 }),
-    };
-  };
-
-  const mtnDeodar = buildMtnDeodar();
-  const mtnWide = buildMtnWide();
+  const mtnDeodar = getSharedDeodarTreeAsset();
+  const mtnWide = getSharedWideTreeAsset();
 
   const specs = {
     deodar: {
@@ -5380,13 +5409,6 @@ export function createMountainBotanicalFoliageGroup(
     },
   } as const;
 
-  const mat4 = new THREE.Matrix4();
-  const pos = new THREE.Vector3();
-  const quat = new THREE.Quaternion();
-  const sc = new THREE.Vector3();
-  const eul = new THREE.Euler();
-  const col = new THREE.Color();
-
   (['deodar', 'rhodo', 'pipal'] as const).forEach((kind) => {
     const items = placements.filter((p) => p.kind === kind);
     if (items.length === 0) return;
@@ -5401,30 +5423,25 @@ export function createMountainBotanicalFoliageGroup(
         side: THREE.DoubleSide,
       }),
     );
-    const mTrunks = new THREE.InstancedMesh(cfg.trunkGeo, barkMat, items.length);
-    const mCanopy = new THREE.InstancedMesh(cfg.canopyGeo, canopyMat, items.length);
-    mTrunks.userData.nonCollidable = true;
-    mCanopy.userData.nonCollidable = true;
 
-    items.forEach((p, idx) => {
-      pos.set(p.x, p.y - 0.18, p.z);
-      quat.setFromEuler(eul.set(0, p.rotY, 0));
-      sc.setScalar(p.scale);
-      mat4.compose(pos, quat, sc);
-      mTrunks.setMatrixAt(idx, mat4);
-      mCanopy.setMatrixAt(idx, mat4);
-      col.setHex(cfg.palette[idx % cfg.palette.length]);
-      mCanopy.setColorAt(idx, col);
-    });
+    const instPlacements: InstancedTreePlacement[] = items.map((p) => ({
+      x: p.x,
+      y: p.y - 0.18,
+      z: p.z,
+      scale: p.scale,
+      rotY: p.rotY,
+    }));
 
-    [mTrunks, mCanopy].forEach((m) => {
-      m.castShadow = true;
-      m.receiveShadow = true;
-      m.instanceMatrix.needsUpdate = true;
-      if (m.instanceColor) m.instanceColor.needsUpdate = true;
-      m.computeBoundingSphere();
-      group.add(m);
-    });
+    placeInstancedTreeSpeciesGroup(
+      group,
+      instPlacements,
+      cfg.trunkGeo,
+      barkMat,
+      cfg.canopyGeo,
+      canopyMat,
+      cfg.palette,
+      { trunkNonCollidable: true },
+    );
   });
 
   return group;

@@ -63,6 +63,19 @@ import {
   validateContactPayload,
 } from './worldLogic';
 import { LANDMARKS } from '../data/portfolioData';
+import {
+  ATLAS_TEX_H,
+  ATLAS_TEX_W,
+  CONTOUR_LEVELS,
+  WORLD_MAP_BOUNDS,
+  extractContourSegments,
+  getElevationDemGrid,
+  getMapBridgeCrossings,
+  getZoneLabelAt,
+  mapPixelToWorld,
+  sampleMapElevation,
+  worldToMapPixel,
+} from './worldCartography';
 
 test('spawn and all landmark plazas sit on walkable terrain above water', () => {
   assert.equal(WORLD_RADIUS, 560);
@@ -4329,6 +4342,48 @@ test('East-bank scaled portfolio campuses separate cleanly, walk through gates, 
   physics.buildFromScene(physicsScene);
   const stats = physics.getStats();
   assert.ok(stats.wallTriangles > 0 && stats.floorTriangles > 0, 'Expected substantial East portfolio static BVH geometry');
+});
+
+test('Topographic World Atlas DEM, Marching-Squares contours, coordinate projection & bridge crossings are valid', () => {
+  // Round-trip pixel <-> world projection
+  for (const [wx, wz] of [
+    [0, 6],
+    [-308, 302],
+    [268, -72],
+    [WORLD_MAP_BOUNDS.minX, WORLD_MAP_BOUNDS.minZ],
+    [WORLD_MAP_BOUNDS.maxX, WORLD_MAP_BOUNDS.maxZ],
+  ]) {
+    const px = worldToMapPixel(wx, wz, ATLAS_TEX_W, ATLAS_TEX_H);
+    const rt = mapPixelToWorld(px.px, px.py, ATLAS_TEX_W, ATLAS_TEX_H);
+    assert.ok(Math.abs(rt.x - wx) < 1e-6, `Expected X round-trip for ${wx}, got ${rt.x}`);
+    assert.ok(Math.abs(rt.z - wz) < 1e-6, `Expected Z round-trip for ${wz}, got ${rt.z}`);
+  }
+
+  // Elevation DEM grid contains finite numbers and climbs steeply in northern Himalayas
+  const dem = getElevationDemGrid();
+  assert.equal(dem.data.length, dem.cols * dem.rows);
+  for (let i = 0; i < dem.data.length; i++) {
+    assert.ok(Number.isFinite(dem.data[i]), `Non-finite DEM cell at index ${i}`);
+  }
+  const spawnElev = sampleMapElevation(SPAWN_POSITION.x, SPAWN_POSITION.z);
+  const mountainElev = sampleMapElevation(-380, -720);
+  assert.ok(mountainElev > spawnElev + 40, `Expected northern mountain ridge elevation (${mountainElev}) > valley floor (${spawnElev})`);
+
+  // Marching-squares contours produce rich elevation rings across terrain
+  const contours = extractContourSegments(CONTOUR_LEVELS);
+  assert.equal(contours.length, CONTOUR_LEVELS.length);
+  const totalSegments = contours.reduce((acc, g) => acc + g.segments.length, 0);
+  assert.ok(totalSegments > 1500, `Expected dense topographic contour segments, got ${totalSegments}`);
+
+  // All bridges + 4 stepping fords are indexed for the map
+  const crossings = getMapBridgeCrossings();
+  assert.ok(crossings.some((b) => b.id === 'jhulunge-pul'));
+  assert.ok(crossings.some((b) => b.id === 'pashupati-bagmati-bridge'));
+  assert.equal(crossings.filter((b) => b.kind === 'ford').length, 4);
+
+  // Zone labeling matches exact heritage/campus boundaries
+  assert.equal(getZoneLabelAt(-308, 302), 'Boudha Kora Plaza');
+  assert.equal(getZoneLabelAt(108, -28), 'Education Academic Campus');
 });
 
 
