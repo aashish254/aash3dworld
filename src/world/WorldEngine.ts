@@ -219,6 +219,7 @@ export interface WorldEngineCallbacks {
   onPerfUpdate?: (metrics: WorldPerfMetrics) => void;
   onPlaceWaypointRequest: (x: number, z: number) => void;
   onInspectHighlight?: (highlight: { title: string; subtitle: string; description: string }) => void;
+  onOpenResearchHologram?: () => void;
   onBellRing?: () => void;
   onWebglError?: (message: string) => void;
 }
@@ -440,6 +441,7 @@ export class WorldEngine {
   private pumdikotPorticoHitTarget: THREE.Mesh | null = null;
   private pumdikotInnerLingamHitTarget: THREE.Mesh | null = null;
   private pumdikotDomeShivaHitTarget: THREE.Mesh | null = null;
+  private researchHandStoneHitTarget: THREE.Mesh | null = null;
   private pumdikotTriggerInnerOfferingFn: (() => void) | null = null;
   private pumdikotBellIndex = -1;
   private activeTossedPebbles: TossedPebbleEntry[] = [];
@@ -1253,6 +1255,14 @@ export class WorldEngine {
           } else {
             this.animatedNodeAnchors.push({ isGlobal, x: lm.position.x, z: lm.position.z });
           }
+        }
+      }
+      if (lm.id === 'vit-vellore-tower') {
+        const handTarget = built.group.userData.researchHandStoneHitTarget as THREE.Mesh | undefined;
+        if (handTarget) {
+          handTarget.layers.set(2);
+          handTarget.userData.nonCollidable = true;
+          this.researchHandStoneHitTarget = handTarget;
         }
       }
       if (lm.id === 'kathmandu-stupa') {
@@ -4210,10 +4220,18 @@ export class WorldEngine {
       this.pumdikotNandiBellHitTarget !== null ||
       this.pumdikotPorticoHitTarget !== null ||
       this.pumdikotInnerLingamHitTarget !== null ||
-      this.pumdikotDomeShivaHitTarget !== null
+      this.pumdikotDomeShivaHitTarget !== null ||
+      this.researchHandStoneHitTarget !== null
     ) {
       this.raycaster.layers.set(2);
       this.raycaster.setFromCamera(_pointer, this.camera);
+      if (this.researchHandStoneHitTarget) {
+        if (this.raycaster.intersectObject(this.researchHandStoneHitTarget, false).length > 0) {
+          soundEngine.playBellChime();
+          this.callbacks.onOpenResearchHologram?.();
+          return;
+        }
+      }
       if (this.pumdikotInnerLingamHitTarget) {
         if (this.raycaster.intersectObject(this.pumdikotInnerLingamHitTarget, false).length > 0) {
           this.offerPumdikotBelAndDiya();
@@ -4914,6 +4932,11 @@ export class WorldEngine {
     }
     if (action.kind === 'inspect-pumdikot-shiva') {
       this.inspectPumdikotColossus();
+      return;
+    }
+    if (action.kind === 'open-research-hologram') {
+      soundEngine.playBellChime();
+      this.callbacks.onOpenResearchHologram?.();
       return;
     }
     if (action.kind === 'spin-boudha-kora-wheels') {

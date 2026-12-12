@@ -164,14 +164,15 @@ export const LANDMARKS: LandmarkData[] = [
     interactRadius: 42,
     accentColor: '#e05d44',
     summary:
-      'Open-air 56m × 56m landscaped Academic Heritage Quad east of Jhulunge Pul Suspension Bridge showcasing Aashish’s formal education and VIT-filed patents without boxed walls: the towering central Indo-Saracenic VIT Vellore Clock Tower, the stepped granite VIT University Main Gate Monolith, a sculpted 3D granite KMC emblem stone statue for KMSS Bagbazar (+2 Science, 2020–2022), and two dedicated carved stone statue sections representing Indian Patent 202641010439 (B-SAFE.AI Secured Breath Sensor Array & GenAI Diagnosis) and Indian Patent 202641117426 (OriginLayer Forensic Image Analysis, Localization & Source Attribution).',
+      'Open-air 56m × 56m landscaped Academic & Research Heritage Quad east of Jhulunge Pul Suspension Bridge showcasing Aashish’s formal education, VIT-filed patents, and unpublished works in progress: the towering silver-limestone & claret-brick VIT Research Clock Tower crowned with a hovering open book, its interactive Carved Hand-Sign Hologram Stone displaying in-review manuscripts (Zenodo #24552593), the stepped granite VIT University Main Gate Monolith, KMC Bagbazar Stone Statue, and dedicated B-SAFE.AI (202641010439) & OriginLayer (202641117426) stone monuments.',
     highlights: [
-      'Vellore Institute of Technology (VIT): B.Tech Computer Science & Engineering (Sept 2022 – May 2026)',
-      'Kathmandu Model Secondary School (KMSS): Higher Secondary +2 Science, Bagbazar, Kathmandu (2020 – 2022)',
+      'VIT Research & Clock Tower: Hovering Open Book + Interactive Hand-Sign Hologram Stone for in-review preprints',
+      'Vellore Institute of Technology (VIT): B.Tech CSE (2022–2026) & KMSS Bagbazar +2 Science (2020–2022)',
       'Sculpted Granite Patent Statues: B-SAFE.AI Breath Sensor Array (202641010439) & OriginLayer Forensics (202641117426)',
     ],
-    stack: ['B.Tech CSE · VIT', '+2 Science · KMSS', 'OS & Compilers', 'Applied ML'],
+    stack: ['Research Tower', 'In-Review WIP', 'B.Tech CSE · VIT', 'Applied ML'],
     links: [
+      { label: 'WIP Zenodo Preprint', url: 'https://zenodo.org/records/24552593' },
       { label: 'VIT Vellore', url: 'https://vit.ac.in/' },
       { label: 'Portfolio Education', url: 'https://www.aashishkumarmahato.com.np/about' },
     ],

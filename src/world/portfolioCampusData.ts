@@ -37,6 +37,7 @@ export interface EastPortfolioPrecinctSpec {
   plazaY: number;
   gateHalfW: number;
   connectedSides: ReadonlyArray<'west' | 'east' | 'north' | 'south'>;
+  openPerimeter?: boolean;
   rects: ReadonlyArray<PrecinctRectCollider>;
   circles: ReadonlyArray<PrecinctCircleCollider>;
   raisedSteps?: ReadonlyArray<{
@@ -199,6 +200,11 @@ export const PROJECTS_FOUNDRY_PAVILIONS: ReadonlyArray<ProjectPavilionSpec> = [
   },
 ];
 
+export const RESEARCH_HAND_STONE_WORLD = {
+  x: 108 - 6.8,
+  z: -28 + 5.2,
+} as const;
+
 export const EAST_PORTFOLIO_PRECINCTS: Record<EastPrecinctId, EastPortfolioPrecinctSpec> = {
   'vit-vellore-tower': {
     id: 'vit-vellore-tower',
@@ -210,6 +216,7 @@ export const EAST_PORTFOLIO_PRECINCTS: Record<EastPrecinctId, EastPortfolioPreci
     plazaY: 0.3,
     gateHalfW: 3.8,
     connectedSides: ['west', 'east', 'north', 'south'],
+    openPerimeter: true,
     rects: [
       { id: 'vit-clock-tower-plinth', lx: 0, lz: 0, halfX: 4.5, halfZ: 4.5 },
       { id: 'vit-gate-main-monolith', lx: -13.9, lz: -15.8, halfX: 3.4, halfZ: 2.0 },
@@ -217,7 +224,6 @@ export const EAST_PORTFOLIO_PRECINCTS: Record<EastPrecinctId, EastPortfolioPreci
       { id: 'kmss-stone-statue', lx: 14.8, lz: -16.0, halfX: 3.05, halfZ: 2.45 },
       { id: 'kmss-degree-lectern', lx: 18.4, lz: -11.2, halfX: 1.9, halfZ: 0.9 },
       { id: 'edu-lectern-systems', lx: -11.2, lz: 11.0, halfX: 1.65, halfZ: 0.85 },
-      { id: 'edu-lectern-compilers', lx: -17.8, lz: 11.0, halfX: 1.45, halfZ: 0.8 },
       { id: 'patent-bsafe-stone-statue', lx: -14.5, lz: 15.5, halfX: 3.05, halfZ: 2.55 },
       { id: 'edu-bench-sw', lx: -14.5, lz: 20.2, halfX: 1.6, halfZ: 0.65 },
       { id: 'edu-lectern-vit-patents', lx: 14.5, lz: 9.8, halfX: 1.85, halfZ: 0.85 },
@@ -227,6 +233,7 @@ export const EAST_PORTFOLIO_PRECINCTS: Record<EastPrecinctId, EastPortfolioPreci
     ],
     circles: [
       { id: 'quad-sundial-ne', lx: 7.2, lz: -7.2, radius: 1.3 },
+      { id: 'research-hand-stone-pedestal', lx: -6.8, lz: 5.2, radius: 0.95 },
       { id: 'edu-tree-nw', lx: -22.8, lz: -22.8, radius: 0.85 },
       { id: 'edu-tree-ne', lx: 22.8, lz: -22.8, radius: 0.85 },
       { id: 'edu-tree-sw', lx: -22.8, lz: 22.8, radius: 0.85 },
@@ -500,21 +507,23 @@ export function isEastPortfolioWalkable(x: number, z: number): boolean {
     }
   }
 
-  // Compound perimeter masonry-and-iron fence + gatehouse stone pylons
-  const wallPad = 0.62;
-  if (
-    Math.abs(Math.abs(lx) - p.halfX) <= wallPad &&
-    Math.abs(lz) <= p.halfZ + wallPad &&
-    Math.abs(lz) > p.gateHalfW
-  ) {
-    return false;
-  }
-  if (
-    Math.abs(Math.abs(lz) - p.halfZ) <= wallPad &&
-    Math.abs(lx) <= p.halfX + wallPad &&
-    Math.abs(lx) > p.gateHalfW
-  ) {
-    return false;
+  // Compound perimeter masonry-and-iron fence + gatehouse stone pylons (skipped for open-perimeter gardens)
+  if (!p.openPerimeter) {
+    const wallPad = 0.62;
+    if (
+      Math.abs(Math.abs(lx) - p.halfX) <= wallPad &&
+      Math.abs(lz) <= p.halfZ + wallPad &&
+      Math.abs(lz) > p.gateHalfW
+    ) {
+      return false;
+    }
+    if (
+      Math.abs(Math.abs(lz) - p.halfZ) <= wallPad &&
+      Math.abs(lx) <= p.halfX + wallPad &&
+      Math.abs(lx) > p.gateHalfW
+    ) {
+      return false;
+    }
   }
 
   if (Math.abs(lx) > p.halfX || Math.abs(lz) > p.halfZ) {

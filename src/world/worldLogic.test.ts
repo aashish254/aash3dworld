@@ -4212,8 +4212,10 @@ test('East-bank scaled portfolio campuses separate cleanly, walk through gates, 
     }
     assert.equal(
       isWalkablePosition(a.centerX - a.halfX, a.centerZ + a.halfZ - 3.0),
-      false,
-      `${a.id} perimeter fence must block crossing away from gates`,
+      Boolean(a.openPerimeter),
+      a.openPerimeter
+        ? `${a.id} open garden perimeter must allow crossing away from gates`
+        : `${a.id} perimeter fence must block crossing away from gates`,
     );
     assert.equal(
       isWalkablePosition(a.centerX, a.centerZ),

@@ -1,7 +1,12 @@
 import * as THREE from 'three';
 import { ProceduralTextureSet } from './proceduralTextures';
 import { LandmarkBuildResult } from './proceduralModels';
-import { mergeStaticMeshesByMaterial } from './meshOptimization';
+import {
+  getCachedMaterial,
+  getCachedTexture,
+  mergeStaticMeshesByMaterial,
+} from './meshOptimization';
+import { makeHeadlessSafeCanvas as makeCanvas } from './canvasCraft';
 import {
   EAST_PORTFOLIO_PRECINCTS,
   EastPortfolioPrecinctSpec,
@@ -14,6 +19,7 @@ import {
   createPortfolioCampusMaterials,
 } from './portfolioCampusTextures';
 import { buildVitMainGateMonument } from './vitGateMonumentCraft';
+import { buildVitClockTower } from './vitClockTowerCraft';
 import { buildKmcStoneStatue } from './kmcStoneStatueCraft';
 import {
   buildBsafeBreathPatentStoneStatue,
@@ -318,10 +324,12 @@ function buildPrecinctShell(
     }
   };
 
-  buildFenceWall('z', -spec.halfZ, spec.halfX);
-  buildFenceWall('z', spec.halfZ, spec.halfX);
-  buildFenceWall('x', -spec.halfX, spec.halfZ);
-  buildFenceWall('x', spec.halfX, spec.halfZ);
+  if (!isOpenGarden) {
+    buildFenceWall('z', -spec.halfZ, spec.halfX);
+    buildFenceWall('z', spec.halfZ, spec.halfX);
+    buildFenceWall('x', -spec.halfX, spec.halfZ);
+    buildFenceWall('x', spec.halfX, spec.halfZ);
+  }
 
   // Cardinal Gatehouse Portal Arches & Connected Stepped Gate Aprons
   const sides: Array<{ side: 'west' | 'east' | 'north' | 'south'; axis: 'x' | 'z'; sign: -1 | 1; wallPos: number }> = [
@@ -335,7 +343,7 @@ function buildPrecinctShell(
     const isConnected = spec.connectedSides.includes(s.side);
     const rotY = s.axis === 'x' ? Math.PI / 2 : 0;
 
-    // Monumental twin gatehouse piers + lintel beam at every cardinal gate
+    // Monumental twin gatehouse piers + lintel beam at every cardinal gate (omitted on open-garden perimeters)
     const gateGroup = new THREE.Group();
     gateGroup.position.set(
       s.axis === 'x' ? s.wallPos : 0,
@@ -345,21 +353,23 @@ function buildPrecinctShell(
     gateGroup.rotation.y = rotY;
 
     const gateSpan = spec.gateHalfW * 2 + 0.8;
-    const pylonH = isOpenGarden ? 2.65 : 4.4;
-    for (const gx of [-spec.gateHalfW - 0.35, spec.gateHalfW + 0.35]) {
-      const col = new THREE.Mesh(
-        new THREE.BoxGeometry(0.88, pylonH, 0.88),
-        isOpenGarden ? mats.sandstoneMat : options.trimMat,
-      );
-      col.position.set(gx, pylonH * 0.5, 0);
-      col.castShadow = true;
-      col.receiveShadow = true;
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.26, 1.14), mats.sandstoneMat);
-      cap.position.set(gx, pylonH + 0.1, 0);
-      cap.castShadow = true;
-      const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), mats.warmLampMat);
-      lantern.position.set(gx, pylonH + 0.44, 0);
-      gateGroup.add(col, cap, lantern);
+    if (!isOpenGarden) {
+      const pylonH = 4.4;
+      for (const gx of [-spec.gateHalfW - 0.35, spec.gateHalfW + 0.35]) {
+        const col = new THREE.Mesh(
+          new THREE.BoxGeometry(0.88, pylonH, 0.88),
+          options.trimMat,
+        );
+        col.position.set(gx, pylonH * 0.5, 0);
+        col.castShadow = true;
+        col.receiveShadow = true;
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.26, 1.14), mats.sandstoneMat);
+        cap.position.set(gx, pylonH + 0.1, 0);
+        cap.castShadow = true;
+        const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), mats.warmLampMat);
+        lantern.position.set(gx, pylonH + 0.44, 0);
+        gateGroup.add(col, cap, lantern);
+      }
     }
 
     if (isConnected) {
@@ -498,33 +508,556 @@ function addAngledLectern(
   parent.add(g);
 }
 
+function createOiledHoneyTeakBenchMaterial(
+  textures: ProceduralTextureSet,
+): THREE.MeshPhysicalMaterial {
+  const s = 512;
+  const grainTex = getCachedTexture('east-oiled-honey-teak-wood-v2', () => {
+    const [c, ctx] = makeCanvas(s, s);
+    const bg = ctx.createLinearGradient(0, 0, s, 0);
+    bg.addColorStop(0, '#a86734');
+    bg.addColorStop(0.32, '#ba7941');
+    bg.addColorStop(0.68, '#a1602f');
+    bg.addColorStop(1, '#b3713b');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, s, s);
+
+    // Fine natural teak grain fibers & subtle annual ring variation
+    for (let y = 0; y < s; y += 1) {
+      const wave = Math.sin(y * 0.24) * 0.5 + Math.cos(y * 0.063) * 0.5;
+      ctx.fillStyle =
+        wave > 0.22
+          ? 'rgba(86, 44, 16, 0.20)'
+          : wave < -0.25
+            ? 'rgba(235, 184, 130, 0.14)'
+            : 'rgba(120, 65, 24, 0.08)';
+      ctx.fillRect(0, y, s, 1);
+    }
+
+    ctx.strokeStyle = 'rgba(78, 38, 12, 0.22)';
+    ctx.lineWidth = 1.6;
+    for (let k = 0; k < 18; k++) {
+      const yBase = ((k * 29) % (s - 16)) + 8;
+      ctx.beginPath();
+      ctx.moveTo(0, yBase);
+      ctx.bezierCurveTo(
+        s * 0.33,
+        yBase + Math.sin(k * 1.9) * 10,
+        s * 0.66,
+        yBase - Math.cos(k * 1.4) * 10,
+        s,
+        yBase,
+      );
+      ctx.stroke();
+    }
+
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = THREE.RepeatWrapping;
+    t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = 8;
+    t.needsUpdate = true;
+    return t;
+  });
+
+  return getCachedMaterial(textures, 'east-oiled-honey-teak-bench-mat-v2', () =>
+    new THREE.MeshPhysicalMaterial({
+      map: grainTex,
+      normalMap: textures.woodNormal,
+      normalScale: new THREE.Vector2(0.55, 0.55),
+      color: 0xffffff,
+      roughness: 0.62,
+      metalness: 0.02,
+      clearcoat: 0.12,
+      clearcoatRoughness: 0.45,
+    }),
+  );
+}
+
+function createArchitecturalGraniteLegMaterial(
+  textures: ProceduralTextureSet,
+): THREE.MeshStandardMaterial {
+  const s = 512;
+  const graniteTex = getCachedTexture('east-monolithic-granite-leg-v1', () => {
+    const [c, ctx] = makeCanvas(s, s);
+    ctx.fillStyle = '#a4aab3';
+    ctx.fillRect(0, 0, s, s);
+
+    // Deterministic seeded bush-hammered granite mineral speckles (quartz, feldspar, biotite)
+    let seed = 4129;
+    const nextRand = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    for (let i = 0; i < 11000; i++) {
+      const rx = nextRand() * s;
+      const ry = nextRand() * s;
+      const rad = 0.8 + nextRand() * 2.1;
+      const tone = nextRand();
+      ctx.fillStyle =
+        tone < 0.25
+          ? 'rgba(58, 64, 74, 0.34)'
+          : tone < 0.58
+            ? 'rgba(226, 232, 240, 0.36)'
+            : 'rgba(138, 144, 154, 0.28)';
+      ctx.fillRect(rx, ry, rad, rad);
+    }
+
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = THREE.RepeatWrapping;
+    t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = 8;
+    t.needsUpdate = true;
+    return t;
+  });
+
+  return getCachedMaterial(textures, 'east-monolithic-granite-leg-mat-v1', () =>
+    new THREE.MeshStandardMaterial({
+      map: graniteTex,
+      bumpMap: graniteTex,
+      bumpScale: 0.008,
+      color: 0xffffff,
+      roughness: 0.84,
+      metalness: 0.04,
+    }),
+  );
+}
+
+function makeChamferedPlankGeo(
+  width: number,
+  height: number,
+  depth: number,
+  bevel = 0.0045,
+): THREE.BufferGeometry {
+  const hw = depth * 0.5 - bevel;
+  const hh = height * 0.5 - bevel;
+  const shape = new THREE.Shape();
+  shape.moveTo(-hw, -hh);
+  shape.lineTo(hw, -hh);
+  shape.lineTo(hw, hh);
+  shape.lineTo(-hw, hh);
+  shape.closePath();
+
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: width - bevel * 2,
+    bevelEnabled: true,
+    bevelThickness: bevel,
+    bevelSize: bevel,
+    bevelSegments: 2,
+    curveSegments: 4,
+  });
+  // Extrusion starts along +Z (width); rotateY(PI/2) maps Z -> +X and X -> -Z
+  geo.rotateY(Math.PI * 0.5);
+  geo.translate(-(width - bevel * 2) * 0.5, 0, 0);
+  return geo;
+}
+
 function addGardenBench(
   parent: THREE.Group,
   x: number,
   z: number,
   rotY: number,
   mats: PortfolioCampusMaterials,
+  textures: ProceduralTextureSet,
 ): void {
   const g = new THREE.Group();
-  g.position.set(x, 0.1, z);
+  // Ground bench pad cleanly at quad lawn level y = 0.20 so shoes & bolts sit flush above grass
+  g.position.set(x, 0.2, z);
   g.rotation.y = rotY;
 
-  for (const lx of [-1.05, 1.05]) {
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.44, 0.56), mats.sandstoneMat);
-    leg.position.set(lx, 0.22, 0);
-    leg.castShadow = true;
-    leg.receiveShadow = true;
-    g.add(leg);
+  const honeyTeakMat = createOiledHoneyTeakBenchMaterial(textures);
+  const graniteLegMat = createArchitecturalGraniteLegMaterial(textures);
+  const darkSlateShoeMat = getCachedMaterial(textures, 'east-monolithic-dark-slate-bench-v1', () =>
+    new THREE.MeshStandardMaterial({
+      map: graniteLegMat.map,
+      bumpMap: graniteLegMat.map,
+      bumpScale: 0.006,
+      color: 0x3b4452,
+      roughness: 0.76,
+      metalness: 0.08,
+    }),
+  );
+
+  // 0. Dressed Granite Paving Terrace Pad underneath bench (sits slightly proud of lawn at 0.20)
+  const padStone = new THREE.Mesh(
+    new THREE.BoxGeometry(2.86, 0.042, 1.04),
+    graniteLegMat,
+  );
+  padStone.position.set(0, 0.014, -0.04);
+  padStone.receiveShadow = true;
+  padStone.castShadow = true;
+  const padCurbTrim = new THREE.Mesh(
+    new THREE.BoxGeometry(2.94, 0.026, 1.12),
+    darkSlateShoeMat,
+  );
+  padCurbTrim.position.set(0, 0.006, -0.04);
+  padCurbTrim.receiveShadow = true;
+  g.add(padCurbTrim, padStone);
+
+  const baseY = 0.035;
+
+  // Sculpted Monolithic Granite Pedestal Leg profile (side XY -> local ZY)
+  const legShape = new THREE.Shape();
+  legShape.moveTo(-0.27, 0.045);
+  legShape.lineTo(0.27, 0.045);
+  legShape.lineTo(0.25, 0.105);
+  legShape.quadraticCurveTo(0.165, 0.15, 0.155, 0.235);
+  legShape.quadraticCurveTo(0.165, 0.32, 0.248, 0.365);
+  legShape.lineTo(0.258, 0.405);
+  legShape.lineTo(-0.25, 0.405);
+  legShape.lineTo(-0.238, 0.36);
+  legShape.quadraticCurveTo(-0.158, 0.315, -0.152, 0.235);
+  legShape.quadraticCurveTo(-0.158, 0.15, -0.24, 0.105);
+  legShape.closePath();
+  const legGeo = new THREE.ExtrudeGeometry(legShape, {
+    depth: 0.135,
+    bevelEnabled: true,
+    bevelThickness: 0.014,
+    bevelSize: 0.012,
+    bevelSegments: 3,
+    curveSegments: 16,
+  });
+  legGeo.rotateY(-Math.PI * 0.5);
+  legGeo.translate(0.0675, baseY, 0);
+
+  // Rear wrought-iron backrest stanchions positioned strictly BEHIND backrest slats (zero slat clipping!)
+  const spineShape = new THREE.Shape();
+  spineShape.moveTo(-0.268, 0.415);
+  spineShape.lineTo(-0.236, 0.415);
+  spineShape.quadraticCurveTo(-0.276, 0.65, -0.352, 0.895);
+  spineShape.lineTo(-0.386, 0.902);
+  spineShape.quadraticCurveTo(-0.308, 0.65, -0.268, 0.415);
+  spineShape.closePath();
+  const spineGeo = new THREE.ExtrudeGeometry(spineShape, {
+    depth: 0.034,
+    bevelEnabled: true,
+    bevelThickness: 0.004,
+    bevelSize: 0.004,
+    bevelSegments: 2,
+    curveSegments: 12,
+  });
+  spineGeo.rotateY(-Math.PI * 0.5);
+  spineGeo.translate(0.017, baseY, 0);
+
+  // Forged cast-iron curved armrest (mounts cleanly at rear to seat rail z=-0.18 & front z=+0.22, clear of backrest)
+  const armShape = new THREE.Shape();
+  armShape.moveTo(-0.20, 0.435);
+  armShape.lineTo(-0.162, 0.435);
+  armShape.lineTo(-0.165, 0.635);
+  armShape.lineTo(0.185, 0.635);
+  armShape.quadraticCurveTo(0.248, 0.635, 0.252, 0.575);
+  armShape.quadraticCurveTo(0.252, 0.515, 0.195, 0.505);
+  armShape.quadraticCurveTo(0.165, 0.495, 0.162, 0.435);
+  armShape.lineTo(0.198, 0.435);
+  armShape.quadraticCurveTo(0.205, 0.485, 0.224, 0.512);
+  armShape.quadraticCurveTo(0.288, 0.538, 0.285, 0.595);
+  armShape.quadraticCurveTo(0.28, 0.668, 0.19, 0.668);
+  armShape.lineTo(-0.175, 0.668);
+  armShape.quadraticCurveTo(-0.202, 0.668, -0.202, 0.635);
+  armShape.closePath();
+  const armGeo = new THREE.ExtrudeGeometry(armShape, {
+    depth: 0.034,
+    bevelEnabled: true,
+    bevelThickness: 0.004,
+    bevelSize: 0.004,
+    bevelSegments: 2,
+    curveSegments: 12,
+  });
+  armGeo.rotateY(-Math.PI * 0.5);
+  armGeo.translate(0.017, baseY, 0);
+
+  const legXs = [-0.96, 0.96];
+  const seatW = 2.44;
+  const rivetGeo = new THREE.SphereGeometry(0.0082, 8, 6);
+  const anchorHexGeo = new THREE.CylinderGeometry(0.0105, 0.0105, 0.022, 6);
+
+  // 1. Monolithic Carved Granite Pedestal Legs, Slate Plinth Shoes, Anchors & Armrests
+  for (const lx of legXs) {
+    const outerSign = Math.sign(lx);
+
+    const slateShoe = new THREE.Mesh(
+      new THREE.BoxGeometry(0.22, 0.045, 0.62),
+      darkSlateShoeMat,
+    );
+    slateShoe.position.set(lx, baseY + 0.0225, 0);
+    slateShoe.castShadow = true;
+    slateShoe.receiveShadow = true;
+
+    const stoneLeg = new THREE.Mesh(legGeo, graniteLegMat);
+    stoneLeg.position.set(lx, 0, 0);
+    stoneLeg.castShadow = true;
+    stoneLeg.receiveShadow = true;
+
+    const bolsterPad = new THREE.Mesh(
+      new THREE.BoxGeometry(0.185, 0.028, 0.54),
+      darkSlateShoeMat,
+    );
+    bolsterPad.position.set(lx, baseY + 0.418, 0);
+    bolsterPad.castShadow = true;
+    g.add(slateShoe, stoneLeg, bolsterPad);
+
+    // Wrought-iron floor anchor flanges + hex brass anchor bolts resting cleanly on paving pad
+    for (const sz of [-0.275, 0.275]) {
+      const flange = new THREE.Mesh(
+        new THREE.BoxGeometry(0.24, 0.016, 0.052),
+        mats.wroughtIronMat,
+      );
+      flange.position.set(lx, baseY + 0.008, sz);
+      g.add(flange);
+      for (const bx of [-0.088, 0.088]) {
+        const aBolt = new THREE.Mesh(anchorHexGeo, mats.brassMat);
+        aBolt.position.set(lx + bx, baseY + 0.014, sz);
+        g.add(aBolt);
+      }
+    }
+
+    // Outer architectural bronze medallion inlaid on each sculpted granite leg
+    const legRosette = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.042, 0.046, 0.014, 18),
+      mats.brassMat,
+    );
+    legRosette.rotation.z = Math.PI * 0.5;
+    legRosette.position.set(lx + outerSign * 0.078, baseY + 0.235, 0);
+    const legRosetteBoss = new THREE.Mesh(
+      new THREE.SphereGeometry(0.015, 10, 8),
+      mats.wroughtIronMat,
+    );
+    legRosetteBoss.position.set(lx + outerSign * 0.084, baseY + 0.235, 0);
+    g.add(legRosette, legRosetteBoss);
+
+    // Sculpted wrought-iron armrest positioned at outer edge x = ±1.06 (clear of backrest slats!)
+    const armX = outerSign * 1.06;
+    const arm = new THREE.Mesh(armGeo, mats.wroughtIronMat);
+    arm.position.set(armX, 0, 0);
+    arm.castShadow = true;
+
+    const armShoeFront = new THREE.Mesh(
+      new THREE.BoxGeometry(0.056, 0.018, 0.068),
+      mats.wroughtIronMat,
+    );
+    armShoeFront.position.set(armX, baseY + 0.458, 0.18);
+    const armShoeRear = new THREE.Mesh(
+      new THREE.BoxGeometry(0.056, 0.018, 0.068),
+      mats.wroughtIronMat,
+    );
+    armShoeRear.position.set(armX, baseY + 0.458, -0.18);
+
+    const voluteRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.032, 0.0065, 8, 18),
+      mats.wroughtIronMat,
+    );
+    voluteRing.rotation.y = Math.PI * 0.5;
+    voluteRing.position.set(armX + outerSign * 0.016, baseY + 0.576, 0.205);
+    const voluteCap = new THREE.Mesh(
+      new THREE.SphereGeometry(0.011, 8, 6),
+      mats.brassMat,
+    );
+    voluteCap.position.set(armX + outerSign * 0.02, baseY + 0.576, 0.205);
+
+    const armPadGeo = makeChamferedPlankGeo(0.084, 0.028, 0.39, 0.004);
+    const armPad = new THREE.Mesh(armPadGeo, honeyTeakMat);
+    armPad.position.set(armX, baseY + 0.682, 0.015);
+    armPad.castShadow = true;
+    armPad.receiveShadow = true;
+    g.add(arm, armShoeFront, armShoeRear, voluteRing, voluteCap, armPad);
+
+    for (const az of [-0.11, 0.015, 0.14]) {
+      const aRiv = new THREE.Mesh(rivetGeo, mats.brassMat);
+      aRiv.position.set(armX, baseY + 0.696, az);
+      g.add(aRiv);
+    }
   }
-  const seat = new THREE.Mesh(new THREE.BoxGeometry(2.65, 0.1, 0.62), mats.teakWoodMat);
-  seat.position.y = 0.48;
-  seat.castShadow = true;
-  seat.receiveShadow = true;
-  const back = new THREE.Mesh(new THREE.BoxGeometry(2.65, 0.42, 0.09), mats.teakWoodMat);
-  back.position.set(0, 0.82, -0.26);
-  back.rotation.x = -0.14;
-  back.castShadow = true;
-  g.add(seat, back);
+
+  // 2. Dual Forged Wrought-Iron Cross-Stretcher Tie-Rods + Under-Seat Gusset Brackets
+  for (const sz of [-0.105, 0.105]) {
+    const rod = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.015, 0.015, 1.92, 12),
+      mats.wroughtIronMat,
+    );
+    rod.rotation.z = Math.PI * 0.5;
+    rod.position.set(0, baseY + 0.165, sz);
+    rod.castShadow = true;
+    g.add(rod);
+
+    for (const cx of [-0.84, 0.0, 0.84]) {
+      const collar = new THREE.Mesh(
+        new THREE.TorusGeometry(0.021, 0.0065, 8, 16),
+        mats.brassMat,
+      );
+      collar.rotation.y = Math.PI * 0.5;
+      collar.position.set(cx, baseY + 0.165, sz);
+      g.add(collar);
+    }
+  }
+
+  // Realistic under-seat cast-iron knee braces linking inner face of stone legs to seat underside
+  for (const sxSign of [-1, 1] as const) {
+    const kneeBrace = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.012, 0.012, 0.34, 8),
+      mats.wroughtIronMat,
+    );
+    kneeBrace.position.set(sxSign * 0.78, baseY + 0.335, 0);
+    kneeBrace.rotation.z = sxSign * 0.78;
+    g.add(kneeBrace);
+  }
+
+  // 3. Forged Cast-Iron Rear Stanchions (strictly behind slats) + Under-Seat Spine Ribs
+  for (const sx of [-0.96, 0.0, 0.96]) {
+    const spine = new THREE.Mesh(spineGeo, mats.wroughtIronMat);
+    spine.position.set(sx, 0, 0);
+    spine.castShadow = true;
+
+    const underBar = new THREE.Mesh(
+      new THREE.BoxGeometry(0.036, 0.032, 0.51),
+      mats.wroughtIronMat,
+    );
+    underBar.position.set(sx, baseY + 0.422, 0.005);
+    g.add(spine, underBar);
+  }
+
+  // Outer wrought-iron end stiles framing the left/right edges of the backrest + finial caps
+  for (const sideSign of [-1, 1] as const) {
+    const endPost = new THREE.Mesh(spineGeo, mats.wroughtIronMat);
+    endPost.position.set(sideSign * (seatW * 0.5 + 0.018), 0, 0);
+    endPost.castShadow = true;
+    const fNeck = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.013, 0.018, 0.022, 12),
+      mats.wroughtIronMat,
+    );
+    fNeck.position.set(sideSign * (seatW * 0.5 + 0.018), baseY + 0.912, -0.366);
+    const fBall = new THREE.Mesh(
+      new THREE.SphereGeometry(0.024, 12, 10),
+      mats.brassMat,
+    );
+    fBall.position.set(sideSign * (seatW * 0.5 + 0.018), baseY + 0.934, -0.366);
+    g.add(endPost, fNeck, fBall);
+  }
+
+  // 4. 7 Chamfered Individually Spaced Oiled Honey-Teak Seat Slats + Waterfall Front Bullnose
+  const seatSlats: Array<[number, number, number]> = [
+    [0.244, 0.436, 0.24],
+    [0.168, 0.451, 0.05],
+    [0.090, 0.452, 0.01],
+    [0.012, 0.448, -0.02],
+    [-0.066, 0.443, -0.04],
+    [-0.144, 0.442, -0.03],
+    [-0.220, 0.446, 0.04],
+  ];
+  const seatSlatGeo = makeChamferedPlankGeo(seatW, 0.028, 0.066, 0.0045);
+  for (let i = 0; i < seatSlats.length; i++) {
+    const [sz, sy, rx] = seatSlats[i];
+    const slat = new THREE.Mesh(seatSlatGeo, honeyTeakMat);
+    slat.position.set(0, baseY + sy, sz);
+    slat.rotation.x = rx;
+    slat.castShadow = true;
+    slat.receiveShadow = true;
+    g.add(slat);
+
+    if (i === 0) {
+      const bullnose = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.014, 0.014, seatW - 0.008, 12),
+        honeyTeakMat,
+      );
+      bullnose.rotation.z = Math.PI * 0.5;
+      bullnose.position.set(0, baseY + sy - 0.008, sz + 0.03);
+      bullnose.castShadow = true;
+      g.add(bullnose);
+    }
+
+    for (const bx of [-0.96, 0.0, 0.96]) {
+      const bRiv = new THREE.Mesh(rivetGeo, mats.brassMat);
+      bRiv.position.set(bx, baseY + sy + 0.014, sz);
+      g.add(bRiv);
+    }
+  }
+
+  // 5. 4 Reclined Beveled Oiled Honey-Teak Backrest Slats (zero metal piercing!)
+  const backTilt = -0.21;
+  const backSlatsY = [0.535, 0.622, 0.709, 0.796];
+  const backSlatGeo = makeChamferedPlankGeo(seatW, 0.066, 0.028, 0.0045);
+  for (const by of backSlatsY) {
+    const bz = -0.236 - (by - 0.415) * 0.212;
+    const bSlat = new THREE.Mesh(backSlatGeo, honeyTeakMat);
+    bSlat.position.set(0, baseY + by, bz);
+    bSlat.rotation.x = backTilt;
+    bSlat.castShadow = true;
+    bSlat.receiveShadow = true;
+    g.add(bSlat);
+
+    for (const bx of [-0.96, 0.0, 0.96]) {
+      const bRiv = new THREE.Mesh(rivetGeo, mats.brassMat);
+      bRiv.position.set(bx, baseY + by, bz + 0.015);
+      g.add(bRiv);
+    }
+  }
+
+  // 6. Sculpted Camelback Arched Crest Rail with Inlaid Cast-Bronze Heritage Compass Medallion
+  const crestHalfW = seatW * 0.5;
+  const crestShape = new THREE.Shape();
+  crestShape.moveTo(-crestHalfW, -0.036);
+  crestShape.lineTo(crestHalfW, -0.036);
+  crestShape.lineTo(crestHalfW, 0.036);
+  crestShape.lineTo(0.38, 0.036);
+  crestShape.bezierCurveTo(0.24, 0.036, 0.18, 0.092, 0.0, 0.092);
+  crestShape.bezierCurveTo(-0.18, 0.092, -0.24, 0.036, -0.38, 0.036);
+  crestShape.lineTo(-crestHalfW, 0.036);
+  crestShape.closePath();
+
+  const crestGeo = new THREE.ExtrudeGeometry(crestShape, {
+    depth: 0.032,
+    bevelEnabled: true,
+    bevelThickness: 0.005,
+    bevelSize: 0.005,
+    bevelSegments: 2,
+    curveSegments: 16,
+  });
+  crestGeo.translate(0, 0, -0.016);
+
+  const crestY = baseY + 0.888;
+  const crestZ = -0.236 - (0.888 - 0.415) * 0.212;
+  const crestMesh = new THREE.Mesh(crestGeo, honeyTeakMat);
+  crestMesh.position.set(0, crestY, crestZ);
+  crestMesh.rotation.x = backTilt;
+  crestMesh.castShadow = true;
+  crestMesh.receiveShadow = true;
+
+  const medY = crestY + 0.026;
+  const medZ = crestZ + 0.018;
+  const medallionBackPlate = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.056, 0.056, 0.01, 24),
+    mats.wroughtIronMat,
+  );
+  medallionBackPlate.rotation.x = Math.PI * 0.5 + backTilt;
+  medallionBackPlate.position.set(0, medY, medZ);
+
+  const medallionRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.05, 0.0075, 10, 24),
+    mats.brassMat,
+  );
+  medallionRing.position.set(0, medY, medZ + 0.005);
+  medallionRing.rotation.x = backTilt;
+
+  const medallionBoss = new THREE.Mesh(
+    new THREE.SphereGeometry(0.015, 10, 8),
+    mats.brassMat,
+  );
+  medallionBoss.position.set(0, medY, medZ + 0.008);
+
+  g.add(crestMesh, medallionBackPlate, medallionRing, medallionBoss);
+
+  for (let sp = 0; sp < 4; sp++) {
+    const spoke = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.0034, 0.0034, 0.09, 6),
+      mats.brassMat,
+    );
+    spoke.position.set(0, medY, medZ + 0.006);
+    spoke.rotation.order = 'YXZ';
+    spoke.rotation.x = backTilt;
+    spoke.rotation.z = (sp / 4) * Math.PI;
+    g.add(spoke);
+  }
+
   parent.add(g);
 }
 
@@ -570,7 +1103,7 @@ export function createEducationCampus(textures: ProceduralTextureSet): LandmarkB
   });
 
   // ---------------------------------------------------------------------------
-  // 4 Manicured Green Campus Quad Lawn Parterres with Sandstone Curbs (open & airy!)
+  // 4 Manicured Green Campus Quad Lawns (open & unfenced, flush with courtyard)
   // ---------------------------------------------------------------------------
   for (const [qx, qz] of [
     [-15.2, -15.2],
@@ -578,181 +1111,19 @@ export function createEducationCampus(textures: ProceduralTextureSet): LandmarkB
     [-15.2, 15.2],
     [15.2, 15.2],
   ] as Array<[number, number]>) {
-    const curb = new THREE.Mesh(new THREE.BoxGeometry(19.6, 0.06, 19.6), mats.sandstoneMat);
-    curb.position.set(qx, 0.12, qz);
-    curb.receiveShadow = true;
-    const turf = new THREE.Mesh(new THREE.BoxGeometry(18.9, 0.068, 18.9), mats.quadLawnMat);
-    turf.position.set(qx, 0.122, qz);
+    const turf = new THREE.Mesh(new THREE.BoxGeometry(19.6, 0.024, 19.6), mats.quadLawnMat);
+    turf.position.set(qx, 0.11, qz);
     turf.receiveShadow = true;
-    group.add(curb, turf);
-  }
-
-  // Diagonal Sandstone Flagstone Garden Walks from Quadrants to Central Tower
-  for (const angle of [Math.PI / 4, -Math.PI / 4]) {
-    const diagWalk = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.072, 42.0), mats.sandstoneMat);
-    diagWalk.position.y = 0.123;
-    diagWalk.rotation.y = angle;
-    diagWalk.receiveShadow = true;
-    group.add(diagWalk);
+    group.add(turf);
   }
 
   // ---------------------------------------------------------------------------
-  // Central Scaled-Up Indo-Saracenic VIT Vellore Clock Tower (9.0m base, 18.8m tall)
+  // Central Hyper-Detailed Indo-Saracenic VIT Vellore Clock Tower + Hovering Open Book
   // ---------------------------------------------------------------------------
-  const tower = new THREE.Group();
-  tower.position.y = 0.1;
-
-  const outerRingStep = new THREE.Mesh(new THREE.CylinderGeometry(6.8, 7.2, 0.22, 8), mats.sandstoneMat);
-  outerRingStep.rotation.y = Math.PI / 8;
-  outerRingStep.position.y = 0.11;
-  outerRingStep.receiveShadow = true;
-  tower.add(outerRingStep);
-
-  const basePlinth = new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.74, 8.8), mats.sandstoneMat);
-  basePlinth.position.y = 0.42;
-  basePlinth.castShadow = true;
-  basePlinth.receiveShadow = true;
-  tower.add(basePlinth);
-
-  const porticoCore = new THREE.Mesh(new THREE.BoxGeometry(5.6, 4.6, 5.6), mats.brickMat);
-  porticoCore.position.y = 3.05;
-  porticoCore.castShadow = true;
-  porticoCore.receiveShadow = true;
-  tower.add(porticoCore);
-
-  for (const [wx, wz, ry] of [
-    [-1.4, 2.82, 0],
-    [1.4, 2.82, 0],
-    [-1.4, -2.82, Math.PI],
-    [1.4, -2.82, Math.PI],
-    [-2.82, 1.4, -Math.PI / 2],
-    [-2.82, -1.4, -Math.PI / 2],
-    [2.82, 1.4, Math.PI / 2],
-    [2.82, -1.4, Math.PI / 2],
-  ] as Array<[number, number, number]>) {
-    const win = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 2.6), mats.windowBayMat);
-    win.position.set(wx, 3.0, wz);
-    win.rotation.y = ry;
-    tower.add(win);
-  }
-
-  for (const [cx, cz] of [
-    [-3.4, 3.4], [0, 3.4], [3.4, 3.4],
-    [-3.4, -3.4], [0, -3.4], [3.4, -3.4],
-    [-3.4, 0], [3.4, 0],
-  ] as Array<[number, number]>) {
-    const ped = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.54, 0.76), mats.sandstoneMat);
-    ped.position.set(cx, 1.02, cz);
-    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 3.9, 14), mats.sandstoneMat);
-    col.position.set(cx, 3.2, cz);
-    col.castShadow = true;
-    tower.add(ped, col);
-  }
-
-  for (const [ax, az, ry] of [
-    [-1.7, 3.4, 0], [1.7, 3.4, 0],
-    [-1.7, -3.4, 0], [1.7, -3.4, 0],
-    [-3.4, -1.7, Math.PI / 2], [-3.4, 1.7, Math.PI / 2],
-    [3.4, -1.7, Math.PI / 2], [3.4, 1.7, Math.PI / 2],
-  ] as Array<[number, number, number]>) {
-    const arch = new THREE.Mesh(new THREE.TorusGeometry(1.26, 0.22, 8, 18, Math.PI), mats.sandstoneMat);
-    arch.position.set(ax, 4.0, az);
-    arch.rotation.y = ry;
-    arch.castShadow = true;
-    tower.add(arch);
-  }
-
-  const cornice = new THREE.Mesh(new THREE.BoxGeometry(7.9, 0.62, 7.9), mats.sandstoneMat);
-  cornice.position.y = 5.5;
-  cornice.castShadow = true;
-  tower.add(cornice);
-
-  // 4 Corner Chhatri Cupolas
-  for (const cx of [-3.2, 3.2]) {
-    for (const cz of [-3.2, 3.2]) {
-      const mBase = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.28, 1.25), mats.sandstoneMat);
-      mBase.position.set(cx, 5.95, cz);
-      const mDome = new THREE.Mesh(
-        new THREE.SphereGeometry(0.62, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.56),
-        mats.copperDomeMat,
-      );
-      mDome.position.set(cx, 6.95, cz);
-      const mFinial = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.48, 10), mats.brassMat);
-      mFinial.position.set(cx, 7.7, cz);
-      for (const px of [-0.4, 0.4]) {
-        for (const pz of [-0.4, 0.4]) {
-          const pCol = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.88, 8), mats.sandstoneMat);
-          pCol.position.set(cx + px, 6.5, cz + pz);
-          tower.add(pCol);
-        }
-      }
-      tower.add(mBase, mDome, mFinial);
-    }
-  }
-
-  // Tall Red-Brick Tower Shaft + Quoins + Lancet Windows
-  const shaft = new THREE.Mesh(new THREE.BoxGeometry(4.1, 6.4, 4.1), mats.brickMat);
-  shaft.position.y = 9.0;
-  shaft.castShadow = true;
-  tower.add(shaft);
-
-  for (const qx of [-2.05, 2.05]) {
-    for (const qz of [-2.05, 2.05]) {
-      const pilaster = new THREE.Mesh(new THREE.BoxGeometry(0.36, 6.44, 0.36), mats.sandstoneMat);
-      pilaster.position.set(qx, 9.0, qz);
-      tower.add(pilaster);
-    }
-  }
-
-  for (const [wx, wz, ry] of [
-    [0, 2.08, 0], [0, -2.08, Math.PI],
-    [-2.08, 0, -Math.PI / 2], [2.08, 0, Math.PI / 2],
-  ] as Array<[number, number, number]>) {
-    const lFrame = new THREE.Mesh(new THREE.BoxGeometry(1.38, 3.2, 0.12), mats.sandstoneMat);
-    lFrame.position.set(wx, 9.05, wz);
-    lFrame.rotation.y = ry;
-    const lGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.98, 2.75), mats.windowBayMat);
-    lGlass.position.set(wx + Math.sin(ry) * 0.07, 9.05, wz + Math.cos(ry) * 0.07);
-    lGlass.rotation.y = ry;
-    tower.add(lFrame, lGlass);
-  }
-
-  // Clock Stage + 4 Illuminated Roman Numeral Clock Dials
-  const clockCrown = new THREE.Mesh(new THREE.BoxGeometry(4.65, 2.65, 4.65), mats.sandstoneMat);
-  clockCrown.position.y = 13.5;
-  clockCrown.castShadow = true;
-  tower.add(clockCrown);
-
-  for (const [dx, dz, ry] of [
-    [0, 2.36, 0], [0, -2.36, Math.PI],
-    [-2.36, 0, -Math.PI / 2], [2.36, 0, Math.PI / 2],
-  ] as Array<[number, number, number]>) {
-    const bezel = new THREE.Mesh(new THREE.TorusGeometry(1.02, 0.085, 8, 28), mats.brassMat);
-    bezel.position.set(dx, 13.53, dz);
-    bezel.rotation.y = ry;
-    const dial = new THREE.Mesh(new THREE.CircleGeometry(0.98, 28), mats.clockFaceMat);
-    dial.position.set(dx, 13.53, dz);
-    dial.rotation.y = ry;
-    tower.add(bezel, dial);
-  }
-
-  const drum = new THREE.Mesh(new THREE.CylinderGeometry(1.92, 2.12, 0.95, 16), mats.sandstoneMat);
-  drum.position.y = 15.27;
-  const cupola = new THREE.Mesh(
-    new THREE.SphereGeometry(2.02, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.56),
-    mats.copperDomeMat,
-  );
-  cupola.position.y = 15.67;
-  const spire = new THREE.Mesh(new THREE.ConeGeometry(0.24, 1.85, 12), mats.brassMat);
-  spire.position.y = 18.3;
-  tower.add(drum, cupola, spire);
-
-  const emblem = new THREE.Mesh(new THREE.TorusKnotGeometry(0.55, 0.095, 48, 8), mats.brassMat);
-  emblem.position.set(-3.75, 2.95, 3.75);
-  tower.add(emblem);
-  animatedNodes.push(emblem);
-
-  group.add(tower);
+  const clockTowerBuild = buildVitClockTower(textures, mats);
+  group.add(clockTowerBuild.root);
+  animatedNodes.push(...clockTowerBuild.animatedNodes);
+  group.userData.researchHandStoneHitTarget = clockTowerBuild.researchHandStoneHitTarget;
 
   // ---------------------------------------------------------------------------
   // NW QUAD (-14.0, -16.2): Monumental VIT University Main Gate Granite Monolith
@@ -776,8 +1147,7 @@ export function createEducationCampus(textures: ProceduralTextureSet): LandmarkB
   animatedNodes.push(...bsafePatentMonument.animatedNodes);
 
   addAngledLectern(group, -11.2, 11.0, 2.8, 1.4, 2.55, mats.eduBsafePatentMat, mats);
-  addAngledLectern(group, -17.8, 11.0, 2.3, 1.15, 2.75, mats.eduSystemsMat, mats);
-  addGardenBench(group, -14.5, 20.2, 0, mats);
+  addGardenBench(group, -14.5, 20.2, 0, mats, textures);
 
   // ---------------------------------------------------------------------------
   // SE QUAD (+14.5, +15.5): Patent II Stone Statue — OriginLayer Image Forensics
@@ -798,7 +1168,7 @@ export function createEducationCampus(textures: ProceduralTextureSet): LandmarkB
   group.add(sundialPed, sundialPlate, gnomon);
 
   addAngledLectern(group, 14.5, 9.8, 3.1, 1.55, -2.65, mats.eduOriginPatentMat, mats);
-  addGardenBench(group, 20.2, 15.5, -Math.PI / 2, mats);
+  addGardenBench(group, 20.2, 15.5, -Math.PI / 2, mats, textures);
 
   // 4 Ornamental Maple & Peepal Specimen Trees in Corner Tree-Wells
   addQuadCornerTree(group, -22.8, -22.8, 'crimson', mats, 1011);
@@ -1023,10 +1393,10 @@ export function createEducationCampus(textures: ProceduralTextureSet): LandmarkB
   group.add(makeContactShadowDisc(7.4, textures.contactShadowMap));
 
   const hitMesh = new THREE.Mesh(
-    new THREE.BoxGeometry(56, 20, 56),
+    new THREE.BoxGeometry(56, 22, 56),
     new THREE.MeshBasicMaterial({ visible: false }),
   );
-  hitMesh.position.y = 9.0;
+  hitMesh.position.y = 10.0;
   hitMesh.layers.set(1);
   hitMesh.userData.noMerge = true;
   group.add(hitMesh);

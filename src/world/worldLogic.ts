@@ -28,6 +28,7 @@ import {
   isPumdikotWalkable,
 } from './pumdikotData';
 import {
+  RESEARCH_HAND_STONE_WORLD,
   carveEastPortfolioGround,
   getEastPortfolioSurfaceY,
   isEastPortfolioWalkable,
@@ -5823,6 +5824,7 @@ export type ContextualWorldActionKind =
   | 'enter-pumdikot-sanctum'
   | 'offer-pumdikot-bel-diya'
   | 'inspect-pumdikot-shiva'
+  | 'open-research-hologram'
   | 'light-butter-lamp'
   | 'spin-prayer-wheel'
   | 'ring-temple-bell'
@@ -6043,6 +6045,18 @@ export function computeContextualWorldAction(
       label: 'Inspect Sacred Marker Stone',
       targetX: -280.0,
       targetZ: 74.0,
+    };
+  }
+
+  // 1b. VIT Research Tower Carved Hand-Sign Stone Pedestal
+  if (
+    Math.hypot(playerX - RESEARCH_HAND_STONE_WORLD.x, playerZ - RESEARCH_HAND_STONE_WORLD.z) <= 3.6
+  ) {
+    return {
+      kind: 'open-research-hologram',
+      label: 'Open Research Tower WIP Hologram',
+      targetX: RESEARCH_HAND_STONE_WORLD.x,
+      targetZ: RESEARCH_HAND_STONE_WORLD.z,
     };
   }
 

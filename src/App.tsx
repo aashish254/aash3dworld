@@ -38,6 +38,7 @@ import { ContactModal } from './components/ContactModal';
 import { PauseModal } from './components/PauseModal';
 import { WaypointPromptModal } from './components/WaypointPromptModal';
 import { PerfOverlay } from './components/PerfOverlay';
+import { ResearchHologramModal } from './components/ResearchHologramModal';
 
 const STORAGE_PROGRESS_KEY = 'aashish_3d_progress_v1';
 const DISTANCE_MILESTONES = [1000, 5000, 10000];
@@ -136,6 +137,7 @@ export default function App() {
   const [atlasOpen, setAtlasOpen] = useState(false);
   const [achievementsOpen, setAchievementsOpen] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
+  const [researchHologramOpen, setResearchHologramOpen] = useState(false);
   const [perfOverlayOpen, setPerfOverlayOpen] = useState(false);
 
   const latestDistanceRef = useRef<number>(persisted.totalDistanceWalked);
@@ -377,6 +379,14 @@ export default function App() {
     onInspectHighlight: (highlight: { title: string; subtitle: string; description: string }) => {
       setActiveHighlight(highlight);
     },
+    onOpenResearchHologram: () => {
+      setSelectedLandmark(null);
+      setAtlasOpen(false);
+      setAchievementsOpen(false);
+      setContactOpen(false);
+      setActiveHighlight(null);
+      setResearchHologramOpen(true);
+    },
     onWebglError: (msg: string) => setWebglError(msg),
   });
 
@@ -393,6 +403,7 @@ export default function App() {
       onBellRing: () => callbacksRef.current.onBellRing(),
       onPlaceWaypointRequest: (x, z) => callbacksRef.current.onPlaceWaypointRequest(x, z),
       onInspectHighlight: (hl) => callbacksRef.current.onInspectHighlight(hl),
+      onOpenResearchHologram: () => callbacksRef.current.onOpenResearchHologram(),
       onWebglError: (msg) => callbacksRef.current.onWebglError(msg),
     });
     engineRef.current = engine;
@@ -493,6 +504,11 @@ export default function App() {
       }
 
       if (e.code === 'KeyE' && gameState === 'playing') {
+        if (researchHologramOpen) {
+          e.preventDefault();
+          setResearchHologramOpen(false);
+          return;
+        }
         if (activeHighlight) {
           e.preventDefault();
           setActiveHighlight(null);
@@ -531,6 +547,10 @@ export default function App() {
 
       if (e.code === 'Escape') {
         e.preventDefault();
+        if (researchHologramOpen) {
+          setResearchHologramOpen(false);
+          return;
+        }
         if (contactOpen) {
           setContactOpen(false);
           return;
@@ -584,6 +604,7 @@ export default function App() {
     openLandmark,
     pendingWaypointCoords,
     placementMode,
+    researchHologramOpen,
     selectedLandmark,
   ]);
 
@@ -719,9 +740,6 @@ export default function App() {
               onCloseHighlight={() => setActiveHighlight(null)}
               onJoystickMove={(x, y) => engineRef.current?.setJoystickInput(x, y)}
               onJump={() => engineRef.current?.triggerJump()}
-              getPlayerPose={() => engineRef.current?.getPlayerPose() ?? null}
-              discoveredIds={persisted.discoveredIds}
-              customWaypoints={persisted.customWaypoints}
             />
 
             <ControlDock
@@ -807,6 +825,12 @@ export default function App() {
 
       {/* Recruiter Contact Modal */}
       <ContactModal open={contactOpen} onClose={() => setContactOpen(false)} />
+
+      {/* Research Tower Work-in-Progress Hologram Modal */}
+      <ResearchHologramModal
+        open={researchHologramOpen}
+        onClose={() => setResearchHologramOpen(false)}
+      />
 
       {/* Pause Modal */}
       <PauseModal

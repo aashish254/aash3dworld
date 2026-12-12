@@ -15,12 +15,9 @@ import { LandmarkData } from '../data/portfolioData';
 import { LiveWeatherInfo } from '../services/weatherService';
 import {
   ContextualWorldAction,
-  CustomWaypoint,
   TimeLightingState,
   WeatherKind,
 } from '../world/worldLogic';
-import { PlayerPoseSnapshot } from './LandmarksIndexModal';
-import { LiveMinimap } from './LiveMinimap';
 
 interface WorldHudProps {
   zoneName: string;
@@ -55,9 +52,6 @@ interface WorldHudProps {
   onCloseHighlight: () => void;
   onJoystickMove: (x: number, y: number) => void;
   onJump: () => void;
-  getPlayerPose?: () => PlayerPoseSnapshot | null;
-  discoveredIds?: string[];
-  customWaypoints?: CustomWaypoint[];
 }
 
 const WEATHER_LABELS: Record<WeatherKind, string> = {
@@ -101,9 +95,6 @@ export const WorldHud: React.FC<WorldHudProps> = ({
   onCloseHighlight,
   onJoystickMove,
   onJump,
-  getPlayerPose,
-  discoveredIds = [],
-  customWaypoints = [],
 }) => {
   const padRef = useRef<HTMLDivElement>(null);
   const [knobPos, setKnobPos] = useState({ x: 0, y: 0 });
@@ -194,9 +185,8 @@ export const WorldHud: React.FC<WorldHudProps> = ({
           </div>
         </div>
 
-        {/* Top-Right Compact Utility Controls + Live Radar Minimap */}
-        <div className="flex flex-col items-end gap-2 shrink-0">
-          <div className="pointer-events-auto flex items-center gap-1 sm:gap-2 shrink-0">
+        {/* Top-Right Compact Utility Controls */}
+        <div className="pointer-events-auto flex items-center gap-1 sm:gap-2 shrink-0">
             <button
               type="button"
               tabIndex={-1}
@@ -279,14 +269,6 @@ export const WorldHud: React.FC<WorldHudProps> = ({
             >
               <Pause className="w-3.5 h-3.5 sm:w-4 sm:h-4" aria-hidden="true" />
             </button>
-          </div>
-
-          <LiveMinimap
-            getPlayerPose={getPlayerPose}
-            discoveredIds={discoveredIds}
-            customWaypoints={customWaypoints}
-            onOpenAtlas={onOpenAtlas}
-          />
         </div>
       </div>
 
