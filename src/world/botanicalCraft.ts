@@ -1,7 +1,11 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { makeHeadlessSafeCanvas } from './canvasCraft';
+import { mulberry32 } from './mathCraft';
 import { getCachedMaterial, getCachedTexture } from './meshOptimization';
 import { ProceduralTextureSet } from './proceduralTextures';
+
+export { mulberry32, makeHeadlessSafeCanvas };
 
 const BOTANICAL_WIND_TIME = { value: 0 };
 const BOTANICAL_WIND_STRENGTH = { value: 0.65 };
@@ -204,86 +208,6 @@ diffuseColor.rgb *= mix(0.68, 1.14, clamp(vPalmOcc, 0.0, 1.15));`,
         );
     }
   };
-}
-
-export function mulberry32(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-/**
- * Headless-safe canvas factory so worldLogic.test.ts runs cleanly under Node without DOM.
- */
-export function makeHeadlessSafeCanvas(
-  w: number,
-  h: number,
-): [HTMLCanvasElement, CanvasRenderingContext2D] {
-  if (typeof document === 'undefined') {
-    const noop = () => {};
-    let lazyData: { data: Uint8ClampedArray } | null = null;
-    const getLazyData = () => {
-      if (!lazyData) lazyData = { data: new Uint8ClampedArray(w * h * 4) };
-      return lazyData;
-    };
-    const fakeGrad = { addColorStop: noop };
-    const fakeCtx = {
-      fillStyle: '',
-      strokeStyle: '',
-      lineWidth: 1,
-      lineCap: 'butt',
-      lineJoin: 'miter',
-      globalAlpha: 1,
-      shadowColor: 'transparent',
-      shadowBlur: 0,
-      shadowOffsetX: 0,
-      shadowOffsetY: 0,
-      font: '',
-      textAlign: 'left',
-      textBaseline: 'alphabetic',
-      fillRect: noop,
-      clearRect: noop,
-      strokeRect: noop,
-      fillText: noop,
-      strokeText: noop,
-      measureText: (txt: string) => ({ width: txt.length * 14 }),
-      setLineDash: noop,
-      beginPath: noop,
-      arc: noop,
-      ellipse: noop,
-      moveTo: noop,
-      lineTo: noop,
-      quadraticCurveTo: noop,
-      bezierCurveTo: noop,
-      closePath: noop,
-      clip: noop,
-      fill: noop,
-      stroke: noop,
-      save: noop,
-      restore: noop,
-      translate: noop,
-      rotate: noop,
-      scale: noop,
-      createLinearGradient: () => fakeGrad,
-      createRadialGradient: () => fakeGrad,
-      getImageData: getLazyData,
-      createImageData: getLazyData,
-      putImageData: noop,
-    } as unknown as CanvasRenderingContext2D;
-    return [
-      { width: w, height: h, getContext: () => fakeCtx } as unknown as HTMLCanvasElement,
-      fakeCtx,
-    ];
-  }
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  return [c, c.getContext('2d', { willReadFrequently: true })!];
 }
 
 /**
@@ -1422,21 +1346,6 @@ function stitchSeamNormals(
   norm.needsUpdate = true;
 }
 
-function markCachedGeo<T extends THREE.BufferGeometry>(geo: T): T {
-  geo.userData = { ...geo.userData, __cachedSingleton: true };
-  return geo;
-}
-
-const _cuppedCardCache = new Map<string, THREE.BufferGeometry>();
-const _archedFernCache = new Map<string, THREE.BufferGeometry>();
-let _cachedUrnGeo: THREE.BufferGeometry | null = null;
-let _cachedPlanterSoilGeo: THREE.BufferGeometry | null = null;
-let _cachedPlanterFernClusterGeo: THREE.BufferGeometry | null = null;
-let _cachedPalmSoilCollarGeo: THREE.BufferGeometry | null = null;
-let _cachedPalmFernCollarGeo: THREE.BufferGeometry | null = null;
-let _cachedTreeWellCurbGeo: THREE.BufferGeometry | null = null;
-let _cachedTreeWellSoilGeo: THREE.BufferGeometry | null = null;
-
 /**
  * Builds a gently cupped curved 3D card geometry (retains standard position/normal/uv
  * so mergeStaticMeshesByMaterial merges across meshes cleanly).
@@ -1460,22 +1369,6 @@ export function buildCuppedCardGeometry(
   }
   g.computeVertexNormals();
   return g;
-}
-
-export function getCachedCuppedCardGeometry(
-  w: number,
-  h: number,
-  cupDepth = 0.22,
-  segX = 2,
-  segY = 2,
-): THREE.BufferGeometry {
-  const key = `${w.toFixed(4)}_${h.toFixed(4)}_${cupDepth.toFixed(3)}_${segX}_${segY}`;
-  let geo = _cuppedCardCache.get(key);
-  if (!geo) {
-    geo = markCachedGeo(buildCuppedCardGeometry(w, h, cupDepth, segX, segY));
-    _cuppedCardCache.set(key, geo);
-  }
-  return geo;
 }
 
 /**
@@ -2149,42 +2042,6 @@ function buildArchedPalmFrondGeometry(width: number, len: number, droop = 1.0): 
   return g;
 }
 
-const _palmAssetCache = new Map<string, DetailedPalmAssetBundle>();
-
-/**
- * Returns a shared cached palm asset bundle for quantized parameters + 4-variant seed pool,
- * avoiding redundant spline & geometry reconstruction when identical/similar palms appear multiple times.
- */
-export function getCachedPalmAssetBundle(options: DetailedPalmAssetOptions): DetailedPalmAssetBundle {
-  const variant = Math.abs(options.seed ?? 701) % 4;
-  const key = [
-    options.height.toFixed(2),
-    options.leanX.toFixed(2),
-    options.leanZ.toFixed(2),
-    (options.rBase ?? 0.18).toFixed(3),
-    (options.rTop ?? 0.092).toFixed(3),
-    (options.baseY ?? -0.18).toFixed(2),
-    options.ringCount ?? 0,
-    options.frondCount ?? 18,
-    options.bunchCount ?? 4,
-    options.includeRootlets === false ? 0 : 1,
-    variant,
-  ].join('_');
-  const existing = _palmAssetCache.get(key);
-  if (existing) return existing;
-
-  const built = buildDetailedPalmAssetBundle({
-    ...options,
-    seed: (options.seed ?? 701) - variant + variant * 131,
-  });
-  markCachedGeo(built.trunkGeo);
-  markCachedGeo(built.crownWoodGeo);
-  markCachedGeo(built.frondsGeo);
-  markCachedGeo(built.coconutsGeo);
-  _palmAssetCache.set(key, built);
-  return built;
-}
-
 /**
  * Builds the complete hyper-detailed Coconut Palm asset bundle:
  * - Stepped leaf-scar ringed trunk + flared bole + emerging rootlets
@@ -2458,89 +2315,6 @@ function buildArchedFernFrondGeometry(width: number, len: number, droop = 0.28):
   return g;
 }
 
-function getCachedArchedFernFrondGeometry(width: number, len: number, droop = 0.28): THREE.BufferGeometry {
-  const key = `${width.toFixed(3)}_${len.toFixed(3)}_${droop.toFixed(3)}`;
-  let geo = _archedFernCache.get(key);
-  if (!geo) {
-    geo = markCachedGeo(buildArchedFernFrondGeometry(width, len, droop));
-    _archedFernCache.set(key, geo);
-  }
-  return geo;
-}
-
-interface HibiscusPrototype {
-  petalsGeo: THREE.BufferGeometry;
-  styleGeo: THREE.BufferGeometry;
-  anthersGeo: THREE.BufferGeometry;
-}
-
-const _hibiscusProtoCache = new Map<number, HibiscusPrototype>();
-const _marigoldProtoCache = new Map<number, THREE.BufferGeometry>();
-
-function getHibiscusBlossomPrototype(variantIdx: number): HibiscusPrototype {
-  const v = ((variantIdx % 4) + 4) % 4;
-  const cached = _hibiscusProtoCache.get(v);
-  if (cached) return cached;
-
-  const rand = mulberry32(4100 + v * 97);
-  const petalParts: THREE.BufferGeometry[] = [];
-  for (let layer = 0; layer < 2; layer++) {
-    const sz = layer === 0 ? 0.115 : 0.095;
-    const cupGeo = toCleanNonIndexed(buildCuppedCardGeometry(sz, sz, -0.26, 2, 2));
-    cupGeo.rotateX(-Math.PI / 2 + (layer === 0 ? 0.04 : 0.22));
-    cupGeo.rotateZ(layer * 0.62 + rand() * 0.3);
-    cupGeo.translate(0, layer * 0.004, 0);
-    petalParts.push(cupGeo);
-  }
-  const petalsGeo = markCachedGeo(mergeGeometries(petalParts, false)!);
-  for (const p of petalParts) p.dispose();
-
-  const styleH = 0.042;
-  const styleGeo = new THREE.CylinderGeometry(0.0022, 0.0038, styleH, 6);
-  styleGeo.translate(0, styleH * 0.5, 0);
-  markCachedGeo(styleGeo);
-
-  const antherParts: THREE.BufferGeometry[] = [];
-  for (let a = 0; a < 4; a++) {
-    const ang = (a / 4) * Math.PI * 2 + rand() * 0.5;
-    const s = toCleanNonIndexed(new THREE.SphereGeometry(0.0046, 5, 5));
-    s.translate(Math.cos(ang) * 0.0075, styleH * (0.86 + a * 0.04), Math.sin(ang) * 0.0075);
-    antherParts.push(s);
-  }
-  const anthersGeo = markCachedGeo(mergeGeometries(antherParts, false)!);
-  for (const a of antherParts) a.dispose();
-
-  const proto = { petalsGeo, styleGeo, anthersGeo };
-  _hibiscusProtoCache.set(v, proto);
-  return proto;
-}
-
-function getMarigoldBlossomPrototype(variantIdx: number): THREE.BufferGeometry {
-  const v = ((variantIdx % 4) + 4) % 4;
-  const cached = _marigoldProtoCache.get(v);
-  if (cached) return cached;
-
-  const tilts: Array<[number, number, number]> = [
-    [-Math.PI / 2, 0, 0],
-    [-Math.PI / 2 + 0.62, 0.9 + v * 0.12, 0.35],
-    [-Math.PI / 2 - 0.58, -0.8 - v * 0.1, -0.3],
-  ];
-  const parts: THREE.BufferGeometry[] = [];
-  tilts.forEach(([rx, ry, rz], idx) => {
-    const sz = 0.145 - idx * 0.014;
-    const disc = toCleanNonIndexed(buildCuppedCardGeometry(sz, sz, 0.22, 2, 2));
-    disc.rotateZ(rz);
-    disc.rotateY(ry);
-    disc.rotateX(rx);
-    disc.translate(0, idx * 0.006, 0);
-    parts.push(disc);
-  });
-  const bloomGeo = markCachedGeo(mergeGeometries(parts, false)!);
-  for (const p of parts) p.dispose();
-  _marigoldProtoCache.set(v, bloomGeo);
-  return bloomGeo;
-}
-
 /**
  * Adds a realistic 3D cupped hibiscus/ixora blossom using 2 crossed concave floral rosette
  * cards + projecting central staminal style & golden pollen anthers (zero flat hexagon discs!).
@@ -2555,20 +2329,47 @@ export function addDetailedHibiscusBlossom(
   seed: number,
 ): void {
   const rand = mulberry32(seed);
-  const proto = getHibiscusBlossomPrototype(seed);
   const g = new THREE.Group();
   g.position.set(x, y, z);
   g.rotation.set((rand() - 0.5) * 0.65 + 0.35, rand() * Math.PI * 2, (rand() - 0.5) * 0.45);
-  g.scale.setScalar(scale);
   g.userData.nonCollidable = true;
 
-  const petalsMesh = new THREE.Mesh(proto.petalsGeo, mats.hibiscusMat);
-  petalsMesh.userData.nonCollidable = true;
-  const styleMesh = new THREE.Mesh(proto.styleGeo, mats.stamenStemMat);
-  styleMesh.userData.nonCollidable = true;
-  const anthersMesh = new THREE.Mesh(proto.anthersGeo, mats.stamenGoldMat);
-  anthersMesh.userData.nonCollidable = true;
-  g.add(petalsMesh, styleMesh, anthersMesh);
+  // Two interlocking cupped floral rosette cards for true 3D bowl depth from any camera angle
+  for (let layer = 0; layer < 2; layer++) {
+    const sz = (layer === 0 ? 0.115 : 0.095) * scale;
+    const cupGeo = buildCuppedCardGeometry(sz, sz, -0.26, 2, 2);
+    const petalBowl = new THREE.Mesh(cupGeo, mats.hibiscusMat);
+    petalBowl.rotation.x = -Math.PI / 2 + (layer === 0 ? 0.04 : 0.22);
+    petalBowl.rotation.z = layer * 0.62 + rand() * 0.3;
+    petalBowl.position.y = layer * 0.004 * scale;
+    petalBowl.userData.nonCollidable = true;
+    g.add(petalBowl);
+  }
+
+  // Projecting central hibiscus staminal column & golden pollen anthers
+  const styleH = 0.042 * scale;
+  const style = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.0022 * scale, 0.0038 * scale, styleH, 6),
+    mats.stamenStemMat,
+  );
+  style.position.y = styleH * 0.5;
+  style.userData.nonCollidable = true;
+  g.add(style);
+
+  for (let a = 0; a < 4; a++) {
+    const ang = (a / 4) * Math.PI * 2 + rand() * 0.5;
+    const anther = new THREE.Mesh(
+      new THREE.SphereGeometry(0.0046 * scale, 5, 5),
+      mats.stamenGoldMat,
+    );
+    anther.position.set(
+      Math.cos(ang) * 0.0075 * scale,
+      styleH * (0.86 + a * 0.04),
+      Math.sin(ang) * 0.0075 * scale,
+    );
+    anther.userData.nonCollidable = true;
+    g.add(anther);
+  }
 
   parent.add(g);
 }
@@ -2587,16 +2388,27 @@ export function addDetailedMarigoldBlossom(
   seed: number,
 ): void {
   const rand = mulberry32(seed);
-  const bloomGeo = getMarigoldBlossomPrototype(seed);
   const g = new THREE.Group();
   g.position.set(x, y, z);
   g.rotation.set((rand() - 0.5) * 0.5, rand() * Math.PI * 2, (rand() - 0.5) * 0.5);
-  g.scale.setScalar(scale);
   g.userData.nonCollidable = true;
 
-  const bloomMesh = new THREE.Mesh(bloomGeo, mats.marigoldMat);
-  bloomMesh.userData.nonCollidable = true;
-  g.add(bloomMesh);
+  const tilts: Array<[number, number, number]> = [
+    [-Math.PI / 2, 0, 0],
+    [-Math.PI / 2 + 0.62, 0.9, 0.35],
+    [-Math.PI / 2 - 0.58, -0.8, -0.3],
+  ];
+  tilts.forEach(([rx, ry, rz], idx) => {
+    const sz = (0.145 - idx * 0.014) * scale;
+    const disc = new THREE.Mesh(
+      buildCuppedCardGeometry(sz, sz, 0.22, 2, 2),
+      mats.marigoldMat,
+    );
+    disc.rotation.set(rx, ry, rz);
+    disc.position.y = idx * 0.006 * scale;
+    disc.userData.nonCollidable = true;
+    g.add(disc);
+  });
 
   parent.add(g);
 }
@@ -2667,101 +2479,83 @@ function buildTwigAnchoredCrossedSprayGeo(w: number, h: number): THREE.BufferGeo
 let cachedCornerTreeSprayGeo: THREE.BufferGeometry | null = null;
 function getCornerTreeSprayGeo(): THREE.BufferGeometry {
   if (!cachedCornerTreeSprayGeo) {
-    cachedCornerTreeSprayGeo = markCachedGeo(buildTwigAnchoredCrossedSprayGeo(0.54, 0.60));
+    cachedCornerTreeSprayGeo = buildTwigAnchoredCrossedSprayGeo(0.54, 0.60);
   }
   return cachedCornerTreeSprayGeo;
 }
 
-export interface GroundedShrubOptions {
-  withMulchMound?: boolean;
-  withRocks?: boolean;
-  withBorderFerns?: boolean;
-  flowerKind?: 'hibiscus' | 'marigold' | 'none';
-  flowerCount?: number;
-  cardCount?: number;
-}
-
-export interface GroundedShrubPrototype {
-  mulchGeo: THREE.BufferGeometry | null;
-  rocksGeo: THREE.BufferGeometry | null;
-  fernsGeo: THREE.BufferGeometry | null;
-  woodGeo: THREE.BufferGeometry;
-  deepLeafGeo: THREE.BufferGeometry | null;
-  sunLeafGeo: THREE.BufferGeometry | null;
-  hibiscusPetalsGeo: THREE.BufferGeometry | null;
-  hibiscusStyleGeo: THREE.BufferGeometry | null;
-  hibiscusAnthersGeo: THREE.BufferGeometry | null;
-  marigoldGeo: THREE.BufferGeometry | null;
-}
-
-const _shrubProtoCache = new Map<string, GroundedShrubPrototype>();
-
-function mergeGeosAndDispose(parts: THREE.BufferGeometry[]): THREE.BufferGeometry | null {
-  if (parts.length === 0) return null;
-  const merged = markCachedGeo(mergeGeometries(parts, false)!);
-  for (const p of parts) {
-    if (!p.userData?.__cachedSingleton) p.dispose();
-  }
-  return merged;
-}
-
-export function getGroundedShrubPrototype(
+/**
+ * Grounded realistic flowering garden shrub:
+ * - Organic dark-mulch soil mound + optional mossy boulders & border ferns (zero poles into flat turf)
+ * - Forked crooked woody stems whose tips feed directly into base-pivoted cupped leaf sprays
+ * - Optional hibiscus or marigold floral blooms
+ */
+export function addGroundedLeafyShrub(
+  parent: THREE.Group,
+  x: number,
+  y: number,
+  z: number,
+  scale: number,
+  mats: BotanicalMaterialBundle,
   seed: number,
-  options?: GroundedShrubOptions,
-): GroundedShrubPrototype {
-  const variant = ((Math.abs(Math.floor(seed)) % 4) + 4) % 4;
-  const withMulch = options?.withMulchMound !== false;
-  const withRocks = Boolean(options?.withRocks);
-  const withFerns = Boolean(options?.withBorderFerns);
-  const flowerKind = options?.flowerKind ?? 'hibiscus';
-  const flowerCount = options?.flowerCount ?? (flowerKind === 'none' ? 0 : 7);
-  const cardCount = options?.cardCount ?? 24;
+  options?: {
+    withMulchMound?: boolean;
+    withRocks?: boolean;
+    withBorderFerns?: boolean;
+    flowerKind?: 'hibiscus' | 'marigold' | 'none';
+    flowerCount?: number;
+    cardCount?: number;
+  },
+): void {
+  const rand = mulberry32(seed);
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
 
-  const key = `${withMulch ? 1 : 0}_${withRocks ? 1 : 0}_${withFerns ? 1 : 0}_${flowerKind}_${flowerCount}_${cardCount}_${variant}`;
-  const existing = _shrubProtoCache.get(key);
-  if (existing) return existing;
-
-  const protoSeed = 6200 + variant * 137 + flowerCount * 11 + cardCount * 3;
-  const rand = mulberry32(protoSeed);
-
-  let mulchGeo: THREE.BufferGeometry | null = null;
-  if (withMulch) {
-    const moundGeo = new THREE.CylinderGeometry(0.52 * 0.72, 0.52, 0.11, 12);
-    moundGeo.scale(1.08, 1.0, 0.96);
-    moundGeo.translate(0, 0.045, 0);
-    mulchGeo = markCachedGeo(moundGeo);
+  if (options?.withMulchMound !== false) {
+    const moundR = 0.52 * scale;
+    const moundGeo = new THREE.CylinderGeometry(moundR * 0.72, moundR, 0.11 * scale, 12);
+    const mound = new THREE.Mesh(moundGeo, mats.soilMulchMat);
+    mound.position.y = 0.045 * scale;
+    mound.scale.set(1.08, 1.0, 0.96);
+    mound.receiveShadow = true;
+    mound.userData.nonCollidable = true;
+    g.add(mound);
   }
 
-  let rocksGeo: THREE.BufferGeometry | null = null;
-  if (withRocks) {
-    const rockParts: THREE.BufferGeometry[] = [];
-    for (let r = 0; r < 3; r++) {
-      const a = (r / 3) * Math.PI * 2 + rand() * 0.8;
-      const dist = 0.36 + rand() * 0.14;
-      const rk = toCleanNonIndexed(new THREE.DodecahedronGeometry(0.11 + rand() * 0.06, 1));
-      rk.scale(1.25, 0.65, 1.05);
-      rk.rotateZ(rand() * 0.4);
-      rk.rotateY(rand() * Math.PI);
-      rk.rotateX(rand() * 0.5);
-      rk.translate(Math.cos(a) * dist, 0.04, Math.sin(a) * dist);
-      rockParts.push(rk);
+  if (options?.withRocks) {
+    const rockCount = 3;
+    for (let r = 0; r < rockCount; r++) {
+      const a = (r / rockCount) * Math.PI * 2 + rand() * 0.8;
+      const dist = (0.36 + rand() * 0.14) * scale;
+      const rock = new THREE.Mesh(
+        new THREE.DodecahedronGeometry((0.11 + rand() * 0.06) * scale, 1),
+        mats.mossStoneMat,
+      );
+      rock.position.set(Math.cos(a) * dist, 0.04 * scale, Math.sin(a) * dist);
+      rock.scale.set(1.25, 0.65, 1.05);
+      rock.rotation.set(rand() * 0.5, rand() * Math.PI, rand() * 0.4);
+      rock.castShadow = true;
+      rock.receiveShadow = true;
+      rock.userData.nonCollidable = true;
+      g.add(rock);
     }
-    rocksGeo = mergeGeosAndDispose(rockParts);
   }
 
-  let fernsGeo: THREE.BufferGeometry | null = null;
-  if (withFerns) {
-    const fernParts: THREE.BufferGeometry[] = [];
-    for (let f = 0; f < 6; f++) {
-      const a = (f / 6) * Math.PI * 2 + rand() * 0.35;
-      const len = 0.34 + rand() * 0.14;
-      const frond = toCleanNonIndexed(buildArchedFernFrondGeometry(len * 0.56, len, 0.32));
-      frond.rotateX(0.18 + rand() * 0.16);
-      frond.rotateY(-a + Math.PI / 2);
-      frond.translate(Math.cos(a) * 0.16, 0.07, Math.sin(a) * 0.16);
-      fernParts.push(frond);
+  if (options?.withBorderFerns) {
+    const fernCount = 6;
+    for (let f = 0; f < fernCount; f++) {
+      const a = (f / fernCount) * Math.PI * 2 + rand() * 0.35;
+      const len = (0.34 + rand() * 0.14) * scale;
+      const frond = new THREE.Mesh(
+        buildArchedFernFrondGeometry(len * 0.56, len, 0.32),
+        mats.fernMat,
+      );
+      frond.position.set(Math.cos(a) * 0.16 * scale, 0.07 * scale, Math.sin(a) * 0.16 * scale);
+      frond.rotation.y = -a + Math.PI / 2;
+      frond.rotation.x = 0.18 + rand() * 0.16;
+      frond.userData.nonCollidable = true;
+      g.add(frond);
     }
-    fernsGeo = mergeGeosAndDispose(fernParts);
   }
 
   // Multi-forked crooked dark-bark woody stems whose attachment nodes drive the leaf sprays
@@ -2770,14 +2564,14 @@ export function getGroundedShrubPrototype(
   const stemCount = 4;
   for (let s = 0; s < stemCount; s++) {
     const sa = (s / stemCount) * Math.PI * 2 + rand() * 0.55;
-    const reach = 0.22 + rand() * 0.11;
-    const h = 0.48 + rand() * 0.16;
+    const reach = (0.22 + rand() * 0.11) * scale;
+    const h = (0.48 + rand() * 0.16) * scale;
     const midX = Math.cos(sa) * reach * 0.5;
     const midZ = Math.sin(sa) * reach * 0.5;
     const tipX = Math.cos(sa) * reach;
     const tipZ = Math.sin(sa) * reach;
 
-    const p0 = new THREE.Vector3(Math.cos(sa) * 0.03, 0.02, Math.sin(sa) * 0.03);
+    const p0 = new THREE.Vector3(Math.cos(sa) * 0.03 * scale, 0.02, Math.sin(sa) * 0.03 * scale);
     const p1 = new THREE.Vector3(midX, h * 0.5, midZ);
     const p2 = new THREE.Vector3(tipX, h, tipZ);
     woodParts.push(
@@ -2788,8 +2582,8 @@ export function getGroundedShrubPrototype(
             [p1.x, p1.y, p1.z],
             [p2.x, p2.y, p2.z],
           ],
-          0.024,
-          0.007,
+          0.024 * scale,
+          0.007 * scale,
           6,
           5,
         ),
@@ -2802,9 +2596,9 @@ export function getGroundedShrubPrototype(
 
     const subA = sa + (s % 2 === 0 ? 0.68 : -0.68);
     const subTip = new THREE.Vector3(
-      midX + Math.cos(subA) * 0.17,
+      midX + Math.cos(subA) * 0.17 * scale,
       h * 0.84,
-      midZ + Math.sin(subA) * 0.17,
+      midZ + Math.sin(subA) * 0.17 * scale,
     );
     woodParts.push(
       toCleanNonIndexed(
@@ -2813,8 +2607,8 @@ export function getGroundedShrubPrototype(
             [p1.x, p1.y, p1.z],
             [subTip.x, subTip.y, subTip.z],
           ],
-          0.014,
-          0.005,
+          0.014 * scale,
+          0.005 * scale,
           5,
           5,
         ),
@@ -2822,21 +2616,26 @@ export function getGroundedShrubPrototype(
     );
     stemAnchors.push({ pos: subTip.clone(), dir: subTip.clone().sub(p1).normalize() });
   }
-  const woodGeo = mergeGeosAndDispose(woodParts)!;
+  const mergedWood = mergeGeometries(woodParts, false)!;
+  for (const w of woodParts) w.dispose();
+  const woodMesh = new THREE.Mesh(mergedWood, mats.barkMat);
+  woodMesh.castShadow = true;
+  woodMesh.userData.nonCollidable = true;
+  g.add(woodMesh);
 
-  // Shrub leaf sprays merged into 2 batched geometries anchored onto woody stem tips
+  // Merge shrub leaf sprays into 2 batched meshes (deep core + sunlit outer) anchored onto woody stem tips
   const sunGeos: THREE.BufferGeometry[] = [];
   const deepGeos: THREE.BufferGeometry[] = [];
+  const totalCards = options?.cardCount ?? 24;
   const upVec = new THREE.Vector3(0, 1, 0);
   const shootDir = new THREE.Vector3();
   const qAlign = new THREE.Quaternion();
   const qRoll = new THREE.Quaternion();
   const m4 = new THREE.Matrix4();
-  const sVec = new THREE.Vector3(1, 1, 1);
-  const posVec = new THREE.Vector3();
+  const sVec = new THREE.Vector3();
 
-  for (let c = 0; c < cardCount; c++) {
-    const isCore = c < Math.floor(cardCount * 0.34);
+  for (let c = 0; c < totalCards; c++) {
+    const isCore = c < Math.floor(totalCards * 0.34);
     const anc = stemAnchors[c % stemAnchors.length];
     const az = c * 2.39996 + rand() * 0.45;
     const radSpread = isCore ? 0.42 : 0.72;
@@ -2848,236 +2647,70 @@ export function getGroundedShrubPrototype(
       .setY(Math.max(0.18, anc.dir.y * (isCore ? 0.8 : 0.45) + (rand() - 0.35) * 0.35))
       .normalize();
 
-    const cardW = isCore ? 0.36 : 0.44 + rand() * 0.14;
+    const cardW = (isCore ? 0.36 : 0.44 + rand() * 0.14) * scale;
     const cardH = cardW * (0.94 + rand() * 0.14);
     const cardGeo = buildBaseAnchoredCurvedSprayPlane(cardW, cardH, 0.11, 0.085);
 
     qAlign.setFromUnitVectors(upVec, shootDir);
     qRoll.setFromAxisAngle(shootDir, (rand() - 0.5) * 1.4);
     qAlign.premultiply(qRoll);
-    posVec.copy(anc.pos).addScaledVector(shootDir, -0.02);
-    m4.compose(posVec, qAlign, sVec);
+    sVec.set(1, 1, 1);
+    const pos = anc.pos.clone().addScaledVector(shootDir, -0.02 * scale);
+    m4.compose(pos, qAlign, sVec);
     cardGeo.applyMatrix4(m4);
 
     if (isCore) deepGeos.push(cardGeo);
     else sunGeos.push(cardGeo);
   }
-  const deepLeafGeo = mergeGeosAndDispose(deepGeos);
-  const sunLeafGeo = mergeGeosAndDispose(sunGeos);
 
-  // Merge all blossoms per shrub material layer so each shrub prototype reuses cached flower geometry
-  let hibiscusPetalsGeo: THREE.BufferGeometry | null = null;
-  let hibiscusStyleGeo: THREE.BufferGeometry | null = null;
-  let hibiscusAnthersGeo: THREE.BufferGeometry | null = null;
-  let marigoldGeo: THREE.BufferGeometry | null = null;
-
-  if (flowerKind === 'hibiscus' && flowerCount > 0) {
-    const hPetals: THREE.BufferGeometry[] = [];
-    const hStyles: THREE.BufferGeometry[] = [];
-    const hAnthers: THREE.BufferGeometry[] = [];
-    for (let f = 0; f < flowerCount; f++) {
-      const fa = (f / Math.max(1, flowerCount)) * Math.PI * 2 + rand() * 0.55;
-      const fr = 0.22 + rand() * 0.18;
-      const fy = 0.42 + rand() * 0.24;
-      const fScale = 0.78 + rand() * 0.25;
-      const fRand = mulberry32(protoSeed + 400 + f * 13);
-      const bProto = getHibiscusBlossomPrototype(f);
-      const eul = new THREE.Euler((fRand() - 0.5) * 0.65 + 0.35, fRand() * Math.PI * 2, (fRand() - 0.5) * 0.45);
-      const bMat4 = new THREE.Matrix4().compose(
-        new THREE.Vector3(Math.cos(fa) * fr, fy, Math.sin(fa) * fr),
-        new THREE.Quaternion().setFromEuler(eul),
-        new THREE.Vector3(fScale, fScale, fScale),
-      );
-      const pClone = toCleanNonIndexed(bProto.petalsGeo.clone());
-      pClone.applyMatrix4(bMat4);
-      hPetals.push(pClone);
-      const stClone = toCleanNonIndexed(bProto.styleGeo.clone());
-      stClone.applyMatrix4(bMat4);
-      hStyles.push(stClone);
-      const anClone = toCleanNonIndexed(bProto.anthersGeo.clone());
-      anClone.applyMatrix4(bMat4);
-      hAnthers.push(anClone);
-    }
-    hibiscusPetalsGeo = mergeGeosAndDispose(hPetals);
-    hibiscusStyleGeo = mergeGeosAndDispose(hStyles);
-    hibiscusAnthersGeo = mergeGeosAndDispose(hAnthers);
-  } else if (flowerKind === 'marigold' && flowerCount > 0) {
-    const mParts: THREE.BufferGeometry[] = [];
-    for (let f = 0; f < flowerCount; f++) {
-      const fa = (f / Math.max(1, flowerCount)) * Math.PI * 2 + rand() * 0.55;
-      const fr = 0.22 + rand() * 0.18;
-      const fy = 0.42 + rand() * 0.24;
-      const fScale = 0.68 + rand() * 0.24;
-      const fRand = mulberry32(protoSeed + 400 + f * 13);
-      const bGeo = getMarigoldBlossomPrototype(f);
-      const eul = new THREE.Euler((fRand() - 0.5) * 0.5, fRand() * Math.PI * 2, (fRand() - 0.5) * 0.5);
-      const bMat4 = new THREE.Matrix4().compose(
-        new THREE.Vector3(Math.cos(fa) * fr, fy, Math.sin(fa) * fr),
-        new THREE.Quaternion().setFromEuler(eul),
-        new THREE.Vector3(fScale, fScale, fScale),
-      );
-      const clone = toCleanNonIndexed(bGeo.clone());
-      clone.applyMatrix4(bMat4);
-      mParts.push(clone);
-    }
-    marigoldGeo = mergeGeosAndDispose(mParts);
+  if (deepGeos.length > 0) {
+    const deepMerged = mergeGeometries(deepGeos, false)!;
+    for (const d of deepGeos) d.dispose();
+    const deepMesh = new THREE.Mesh(deepMerged, mats.leafSprayDeepMat);
+    deepMesh.receiveShadow = true;
+    deepMesh.userData.nonCollidable = true;
+    g.add(deepMesh);
+  }
+  if (sunGeos.length > 0) {
+    const sunMerged = mergeGeometries(sunGeos, false)!;
+    for (const s of sunGeos) s.dispose();
+    const sunMesh = new THREE.Mesh(sunMerged, mats.leafSpraySunMat);
+    sunMesh.castShadow = true;
+    sunMesh.receiveShadow = true;
+    sunMesh.userData.nonCollidable = true;
+    g.add(sunMesh);
   }
 
-  const proto: GroundedShrubPrototype = {
-    mulchGeo,
-    rocksGeo,
-    fernsGeo,
-    woodGeo,
-    deepLeafGeo,
-    sunLeafGeo,
-    hibiscusPetalsGeo,
-    hibiscusStyleGeo,
-    hibiscusAnthersGeo,
-    marigoldGeo,
-  };
-  _shrubProtoCache.set(key, proto);
-  return proto;
-}
-
-/**
- * Grounded realistic flowering garden shrub:
- * - Organic dark-mulch soil mound + optional mossy boulders & border ferns (zero poles into flat turf)
- * - Forked crooked woody stems whose tips feed directly into base-pivoted cupped leaf sprays
- * - Optional hibiscus or marigold floral blooms
- * Reuses a 4-variant cached prototype pool to eliminate per-shrub curve/geometry rebuilds.
- */
-export function addGroundedLeafyShrub(
-  parent: THREE.Group,
-  x: number,
-  y: number,
-  z: number,
-  scale: number,
-  mats: BotanicalMaterialBundle,
-  seed: number,
-  options?: GroundedShrubOptions,
-): void {
-  const proto = getGroundedShrubPrototype(seed, options);
-  const g = new THREE.Group();
-  g.position.set(x, y, z);
-  g.rotation.y = (((Math.abs(seed) * 0.6180339887) % 1) * Math.PI * 2);
-  g.scale.setScalar(scale);
-
-  const addLayer = (
-    geo: THREE.BufferGeometry | null,
-    mat: THREE.Material,
-    castShadow: boolean,
-    receiveShadow: boolean,
-  ) => {
-    if (!geo) return;
-    const m = new THREE.Mesh(geo, mat);
-    m.castShadow = castShadow;
-    m.receiveShadow = receiveShadow;
-    m.userData.nonCollidable = true;
-    g.add(m);
-  };
-
-  addLayer(proto.mulchGeo, mats.soilMulchMat, false, true);
-  addLayer(proto.rocksGeo, mats.mossStoneMat, true, true);
-  addLayer(proto.fernsGeo, mats.fernMat, false, false);
-  addLayer(proto.woodGeo, mats.barkMat, true, false);
-  addLayer(proto.deepLeafGeo, mats.leafSprayDeepMat, false, true);
-  addLayer(proto.sunLeafGeo, mats.leafSpraySunMat, true, true);
-  addLayer(proto.hibiscusPetalsGeo, mats.hibiscusMat, false, false);
-  addLayer(proto.hibiscusStyleGeo, mats.stamenStemMat, false, false);
-  addLayer(proto.hibiscusAnthersGeo, mats.stamenGoldMat, false, false);
-  addLayer(proto.marigoldGeo, mats.marigoldMat, false, false);
+  const fKind = options?.flowerKind ?? 'hibiscus';
+  const fCount = options?.flowerCount ?? (fKind === 'none' ? 0 : 7);
+  for (let f = 0; f < fCount; f++) {
+    const fa = (f / Math.max(1, fCount)) * Math.PI * 2 + rand() * 0.55;
+    const fr = (0.22 + rand() * 0.18) * scale;
+    const fy = (0.42 + rand() * 0.24) * scale;
+    if (fKind === 'marigold') {
+      addDetailedMarigoldBlossom(
+        g,
+        Math.cos(fa) * fr,
+        fy,
+        Math.sin(fa) * fr,
+        scale * (0.68 + rand() * 0.24),
+        mats,
+        seed + 400 + f * 13,
+      );
+    } else if (fKind === 'hibiscus') {
+      addDetailedHibiscusBlossom(
+        g,
+        Math.cos(fa) * fr,
+        fy,
+        Math.sin(fa) * fr,
+        scale * (0.78 + rand() * 0.25),
+        mats,
+        seed + 400 + f * 13,
+      );
+    }
+  }
 
   parent.add(g);
-}
-
-export interface ShrubPlacementItem {
-  x: number;
-  y: number;
-  z: number;
-  scale: number;
-  rotY?: number;
-}
-
-/**
- * Global instancing batch helper for placing clusters of detailed shrubs with minimal draw calls.
- */
-export function placeShrubClusterBatch(
-  parent: THREE.Group,
-  placements: ReadonlyArray<ShrubPlacementItem>,
-  mats: BotanicalMaterialBundle,
-  seed = 9001,
-  options?: GroundedShrubOptions,
-): void {
-  if (placements.length === 0) return;
-  const proto = getGroundedShrubPrototype(seed, options);
-  const m4 = new THREE.Matrix4();
-  const pos = new THREE.Vector3();
-  const quat = new THREE.Quaternion();
-  const sc = new THREE.Vector3();
-  const eul = new THREE.Euler();
-
-  const layers: Array<{
-    geo: THREE.BufferGeometry | null;
-    mat: THREE.Material;
-    cast: boolean;
-    receive: boolean;
-  }> = [
-    { geo: proto.mulchGeo, mat: mats.soilMulchMat, cast: false, receive: true },
-    { geo: proto.rocksGeo, mat: mats.mossStoneMat, cast: true, receive: true },
-    { geo: proto.fernsGeo, mat: mats.fernMat, cast: false, receive: false },
-    { geo: proto.woodGeo, mat: mats.barkMat, cast: true, receive: false },
-    { geo: proto.deepLeafGeo, mat: mats.leafSprayDeepMat, cast: false, receive: true },
-    { geo: proto.sunLeafGeo, mat: mats.leafSpraySunMat, cast: true, receive: true },
-    { geo: proto.hibiscusPetalsGeo, mat: mats.hibiscusMat, cast: false, receive: false },
-    { geo: proto.hibiscusStyleGeo, mat: mats.stamenStemMat, cast: false, receive: false },
-    { geo: proto.hibiscusAnthersGeo, mat: mats.stamenGoldMat, cast: false, receive: false },
-    { geo: proto.marigoldGeo, mat: mats.marigoldMat, cast: false, receive: false },
-  ];
-
-  for (const layer of layers) {
-    if (!layer.geo) continue;
-    const inst = new THREE.InstancedMesh(layer.geo, layer.mat, placements.length);
-    inst.userData.nonCollidable = true;
-    inst.castShadow = layer.cast;
-    inst.receiveShadow = layer.receive;
-    for (let i = 0; i < placements.length; i++) {
-      const p = placements[i];
-      pos.set(p.x, p.y, p.z);
-      eul.set(0, p.rotY ?? i * 1.618, 0);
-      quat.setFromEuler(eul);
-      sc.setScalar(p.scale);
-      m4.compose(pos, quat, sc);
-      inst.setMatrixAt(i, m4);
-    }
-    inst.instanceMatrix.needsUpdate = true;
-    inst.computeBoundingBox();
-    inst.computeBoundingSphere();
-    parent.add(inst);
-  }
-}
-
-function getCachedPalmSoilCollarGeometry(): THREE.BufferGeometry {
-  if (!_cachedPalmSoilCollarGeo) {
-    _cachedPalmSoilCollarGeo = markCachedGeo(new THREE.CylinderGeometry(0.34, 0.48, 0.1, 12));
-  }
-  return _cachedPalmSoilCollarGeo;
-}
-
-function getCachedPalmFernCollarGeometry(): THREE.BufferGeometry {
-  if (!_cachedPalmFernCollarGeo) {
-    const rand = mulberry32(7155);
-    const parts: THREE.BufferGeometry[] = [];
-    for (let f = 0; f < 6; f++) {
-      const a = (f / 6) * Math.PI * 2 + rand() * 0.35;
-      const frond = toCleanNonIndexed(buildArchedFernFrondGeometry(0.22, 0.4, 0.3));
-      frond.rotateX(0.22);
-      frond.rotateY(-a + Math.PI / 2);
-      frond.translate(Math.cos(a) * 0.18, 0.06, Math.sin(a) * 0.18);
-      parts.push(frond);
-    }
-    _cachedPalmFernCollarGeo = mergeGeosAndDispose(parts)!;
-  }
-  return _cachedPalmFernCollarGeo;
 }
 
 /**
@@ -3099,22 +2732,34 @@ export function addDetailedPalmTree(
   mats: BotanicalMaterialBundle,
   seed: number,
 ): void {
+  const rand = mulberry32(seed);
   const g = new THREE.Group();
   g.position.set(x, y, z);
 
-  // Grounding mulch soil collar & border fern tufts around root flare (shared cached geometry)
-  const soilCollar = new THREE.Mesh(getCachedPalmSoilCollarGeometry(), mats.soilMulchMat);
+  // Grounding mulch soil collar & border fern tufts around root flare
+  const soilCollar = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.34, 0.48, 0.1, 12),
+    mats.soilMulchMat,
+  );
   soilCollar.position.y = 0.04;
   soilCollar.receiveShadow = true;
   soilCollar.userData.nonCollidable = true;
   g.add(soilCollar);
 
-  const fernCollar = new THREE.Mesh(getCachedPalmFernCollarGeometry(), mats.fernMat);
-  fernCollar.rotation.y = (((Math.abs(seed) * 0.6180339887) % 1) * Math.PI * 2);
-  fernCollar.userData.nonCollidable = true;
-  g.add(fernCollar);
+  for (let f = 0; f < 6; f++) {
+    const a = (f / 6) * Math.PI * 2 + rand() * 0.35;
+    const fern = new THREE.Mesh(
+      buildArchedFernFrondGeometry(0.22, 0.4, 0.3),
+      mats.fernMat,
+    );
+    fern.position.set(Math.cos(a) * 0.18, 0.06, Math.sin(a) * 0.18);
+    fern.rotation.y = -a + Math.PI / 2;
+    fern.rotation.x = 0.22;
+    fern.userData.nonCollidable = true;
+    g.add(fern);
+  }
 
-  const palmBundle = getCachedPalmAssetBundle({
+  const palmBundle = buildDetailedPalmAssetBundle({
     height,
     leanX,
     leanZ,
@@ -3156,52 +2801,6 @@ export function addDetailedPalmTree(
   parent.add(g);
 }
 
-function getCachedTerracottaUrnGeometry(): THREE.BufferGeometry {
-  if (!_cachedUrnGeo) {
-    const urnPts: THREE.Vector2[] = [
-      new THREE.Vector2(0.0, 0.0),
-      new THREE.Vector2(0.39, 0.0),
-      new THREE.Vector2(0.42, 0.055),
-      new THREE.Vector2(0.38, 0.095),
-      new THREE.Vector2(0.45, 0.22),
-      new THREE.Vector2(0.51, 0.38),
-      new THREE.Vector2(0.47, 0.46),
-      new THREE.Vector2(0.57, 0.51),
-      new THREE.Vector2(0.57, 0.575),
-      new THREE.Vector2(0.49, 0.585),
-      new THREE.Vector2(0.46, 0.48),
-    ];
-    const g = new THREE.LatheGeometry(urnPts, 28);
-    g.computeVertexNormals();
-    _cachedUrnGeo = markCachedGeo(g);
-  }
-  return _cachedUrnGeo;
-}
-
-function getCachedPlanterSoilBedGeometry(): THREE.BufferGeometry {
-  if (!_cachedPlanterSoilGeo) {
-    _cachedPlanterSoilGeo = markCachedGeo(new THREE.CylinderGeometry(0.44, 0.45, 0.07, 18));
-  }
-  return _cachedPlanterSoilGeo;
-}
-
-function getCachedPlanterTrailingFernsGeometry(): THREE.BufferGeometry {
-  if (!_cachedPlanterFernClusterGeo) {
-    const rand = mulberry32(3199);
-    const parts: THREE.BufferGeometry[] = [];
-    for (let f = 0; f < 6; f++) {
-      const a = (f / 6) * Math.PI * 2 + rand() * 0.35;
-      const frond = toCleanNonIndexed(buildArchedFernFrondGeometry(0.28, 0.46, 0.62));
-      frond.rotateX(0.32 + rand() * 0.14);
-      frond.rotateY(-a + Math.PI / 2);
-      frond.translate(Math.cos(a) * 0.32, 0.55, Math.sin(a) * 0.32);
-      parts.push(frond);
-    }
-    _cachedPlanterFernClusterGeo = mergeGeosAndDispose(parts)!;
-  }
-  return _cachedPlanterFernClusterGeo;
-}
-
 /**
  * Profiled classical terracotta garden urn planter with dark potting soil, woody stems,
  * borderless botanical leaf sprays, trailing fern fronds over the rolled rim, and layered
@@ -3216,23 +2815,42 @@ export function addDetailedTerracottaPlanter(
   mats: BotanicalMaterialBundle,
   seed = 3107,
 ): void {
+  const rand = mulberry32(seed);
   const g = new THREE.Group();
   g.position.set(x, y, z);
 
-  // Classical profiled terracotta urn silhouette (shared cached LatheGeometry, 28 segments)
-  const urnMesh = new THREE.Mesh(getCachedTerracottaUrnGeometry(), terracottaMat);
+  // Classical profiled terracotta urn silhouette (LatheGeometry, 28 segments)
+  const urnPts: THREE.Vector2[] = [
+    new THREE.Vector2(0.0, 0.0),
+    new THREE.Vector2(0.39, 0.0),
+    new THREE.Vector2(0.42, 0.055),
+    new THREE.Vector2(0.38, 0.095),
+    new THREE.Vector2(0.45, 0.22),
+    new THREE.Vector2(0.51, 0.38),
+    new THREE.Vector2(0.47, 0.46),
+    new THREE.Vector2(0.57, 0.51),
+    new THREE.Vector2(0.57, 0.575),
+    new THREE.Vector2(0.49, 0.585),
+    new THREE.Vector2(0.46, 0.48),
+  ];
+  const urnGeo = new THREE.LatheGeometry(urnPts, 28);
+  urnGeo.computeVertexNormals();
+  const urnMesh = new THREE.Mesh(urnGeo, terracottaMat);
   urnMesh.castShadow = true;
   urnMesh.receiveShadow = true;
   g.add(urnMesh);
 
   // Dark potting soil mound inside the planter mouth
-  const soilBed = new THREE.Mesh(getCachedPlanterSoilBedGeometry(), mats.soilMulchMat);
+  const soilBed = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.44, 0.45, 0.07, 18),
+    mats.soilMulchMat,
+  );
   soilBed.position.y = 0.5;
   soilBed.receiveShadow = true;
   soilBed.userData.nonCollidable = true;
   g.add(soilBed);
 
-  // Lush grounded botanical shrub growing inside the urn (uses global prototype cache)
+  // Lush grounded botanical shrub growing inside the urn
   addGroundedLeafyShrub(g, 0, 0.52, 0, 0.88, mats, seed + 17, {
     withMulchMound: false,
     withRocks: false,
@@ -3243,83 +2861,97 @@ export function addDetailedTerracottaPlanter(
   });
 
   // 6 Graceful cascading trailing fern fronds draping slightly over the terracotta rim
-  const trailingFerns = new THREE.Mesh(getCachedPlanterTrailingFernsGeometry(), mats.fernMat);
-  trailingFerns.rotation.y = (((Math.abs(seed) * 0.6180339887) % 1) * Math.PI * 2);
-  trailingFerns.castShadow = true;
-  trailingFerns.userData.nonCollidable = true;
-  g.add(trailingFerns);
+  for (let f = 0; f < 6; f++) {
+    const a = (f / 6) * Math.PI * 2 + rand() * 0.35;
+    const frond = new THREE.Mesh(
+      buildArchedFernFrondGeometry(0.28, 0.46, 0.62),
+      mats.fernMat,
+    );
+    frond.position.set(Math.cos(a) * 0.32, 0.55, Math.sin(a) * 0.32);
+    frond.rotation.y = -a + Math.PI / 2;
+    frond.rotation.x = 0.32 + rand() * 0.14;
+    frond.castShadow = true;
+    frond.userData.nonCollidable = true;
+    g.add(frond);
+  }
 
   parent.add(g);
 }
 
-function getCachedTreeWellCurbGeometry(): THREE.BufferGeometry {
-  if (!_cachedTreeWellCurbGeo) {
-    const curbPts: THREE.Vector2[] = [
-      new THREE.Vector2(0.84, 0.0),
-      new THREE.Vector2(1.12, 0.0),
-      new THREE.Vector2(1.08, 0.24),
-      new THREE.Vector2(1.03, 0.29),
-      new THREE.Vector2(0.86, 0.29),
-      new THREE.Vector2(0.84, 0.22),
-    ];
-    _cachedTreeWellCurbGeo = markCachedGeo(new THREE.LatheGeometry(curbPts, 24));
-  }
-  return _cachedTreeWellCurbGeo;
-}
+/**
+ * Photorealistic Hierarchical Quad Corner Specimen Tree (Crimson Japanese Maple or Emerald Peepal):
+ * - Profiled chamfered sandstone tree-well curb with humus mulch, moss boulders, radial ferns & fallen leaves
+ * - Flared-root furrowed bark trunk + 5 ground-hugging surface roots
+ * - True 4-tier connected skeleton: 5 curved primary boughs + 2 crown leaders -> 14 secondary forked
+ *   branches -> ~50 tertiary shoots -> ~150 fine crooked terminal twigs + inner shaded shootlets
+ * - ~360 InstancedMesh 3D cupped branch-rooted foliage bouquets physically seated into woody twigs
+ *   with synchronized GPU macro branch flex + petiole-locked leaf flutter
+ */
+export function addDetailedQuadCornerTree(
+  parent: THREE.Group,
+  x: number,
+  y: number,
+  z: number,
+  species: 'crimson' | 'green',
+  sandstoneMat: THREE.Material,
+  mats: BotanicalMaterialBundle,
+  seed: number,
+): void {
+  const rand = mulberry32(seed);
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
 
-function getCachedTreeWellSoilBedGeometry(): THREE.BufferGeometry {
-  if (!_cachedTreeWellSoilGeo) {
-    _cachedTreeWellSoilGeo = markCachedGeo(new THREE.CylinderGeometry(0.83, 0.85, 0.18, 20));
-  }
-  return _cachedTreeWellSoilGeo;
-}
+  // 1. Profiled sandstone tree-well curb ring (LatheGeometry, open inner soil well)
+  const curbPts: THREE.Vector2[] = [
+    new THREE.Vector2(0.84, 0.0),
+    new THREE.Vector2(1.12, 0.0),
+    new THREE.Vector2(1.08, 0.24),
+    new THREE.Vector2(1.03, 0.29),
+    new THREE.Vector2(0.86, 0.29),
+    new THREE.Vector2(0.84, 0.22),
+  ];
+  const curbMesh = new THREE.Mesh(new THREE.LatheGeometry(curbPts, 24), sandstoneMat);
+  curbMesh.castShadow = true;
+  curbMesh.receiveShadow = true;
+  g.add(curbMesh);
 
-interface QuadCornerTreePrototype {
-  rocksGeo: THREE.BufferGeometry;
-  fernsGeo: THREE.BufferGeometry;
-  fallenGeo: THREE.BufferGeometry;
-  coreWoodGeo: THREE.BufferGeometry;
-  outerWoodGeo: THREE.BufferGeometry;
-  leafMatrices: Float32Array;
-  leafColors: Float32Array;
-  leafCount: number;
-}
-
-const _quadCornerTreeProtoCache = new Map<string, QuadCornerTreePrototype>();
-
-function getQuadCornerTreePrototype(species: 'crimson' | 'green', variantIdx: number): QuadCornerTreePrototype {
-  const v = ((variantIdx % 2) + 2) % 2;
-  const key = `${species}_${v}`;
-  const existing = _quadCornerTreeProtoCache.get(key);
-  if (existing) return existing;
-
-  const protoSeed = (species === 'crimson' ? 1103 : 2207) + v * 409;
-  const rand = mulberry32(protoSeed);
+  // Dark textured soil/mulch bed inside tree-well
+  const soilBed = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.83, 0.85, 0.18, 20),
+    mats.soilMulchMat,
+  );
+  soilBed.position.y = 0.11;
+  soilBed.receiveShadow = true;
+  g.add(soilBed);
 
   // Mossy accent stones & 10 radial understory fern fronds around root flare
-  const rockParts: THREE.BufferGeometry[] = [];
   for (let r = 0; r < 4; r++) {
     const a = (r / 4) * Math.PI * 2 + rand() * 0.6;
     const dist = 0.58 + rand() * 0.15;
-    const rk = toCleanNonIndexed(new THREE.DodecahedronGeometry(0.13 + rand() * 0.05, 1));
-    rk.scale(1.25, 0.62, 1.0);
-    rk.rotateY(rand() * Math.PI);
-    rk.translate(Math.cos(a) * dist, 0.2, Math.sin(a) * dist);
-    rockParts.push(rk);
+    const rock = new THREE.Mesh(
+      new THREE.DodecahedronGeometry(0.13 + rand() * 0.05, 1),
+      mats.mossStoneMat,
+    );
+    rock.position.set(Math.cos(a) * dist, 0.2, Math.sin(a) * dist);
+    rock.scale.set(1.25, 0.62, 1.0);
+    rock.rotation.y = rand() * Math.PI;
+    rock.castShadow = true;
+    rock.userData.nonCollidable = true;
+    g.add(rock);
   }
-  const rocksGeo = mergeGeosAndDispose(rockParts)!;
-
-  const fernParts: THREE.BufferGeometry[] = [];
   for (let f = 0; f < 10; f++) {
     const a = (f / 10) * Math.PI * 2 + rand() * 0.28;
     const len = 0.42 + rand() * 0.18;
-    const fern = toCleanNonIndexed(buildArchedFernFrondGeometry(len * 0.54, len, 0.34));
-    fern.rotateX(0.2 + rand() * 0.16);
-    fern.rotateY(-a + Math.PI / 2);
-    fern.translate(Math.cos(a) * 0.32, 0.22, Math.sin(a) * 0.32);
-    fernParts.push(fern);
+    const fern = new THREE.Mesh(
+      buildArchedFernFrondGeometry(len * 0.54, len, 0.34),
+      mats.fernMat,
+    );
+    fern.position.set(Math.cos(a) * 0.32, 0.22, Math.sin(a) * 0.32);
+    fern.rotation.y = -a + Math.PI / 2;
+    fern.rotation.x = 0.2 + rand() * 0.16;
+    fern.userData.nonCollidable = true;
+    g.add(fern);
   }
-  const fernsGeo = mergeGeosAndDispose(fernParts)!;
 
   // Scattered fallen autumn/garden leaves resting on mulch bed and stone curb rim
   const fallenGeos: THREE.BufferGeometry[] = [];
@@ -3335,7 +2967,15 @@ function getQuadCornerTreePrototype(species: 'crimson' | 'green', variantIdx: nu
     leafGeo.translate(Math.cos(fa) * fr, fy, Math.sin(fa) * fr);
     fallenGeos.push(leafGeo);
   }
-  const fallenGeo = mergeGeosAndDispose(fallenGeos)!;
+  const mergedFallen = mergeGeometries(fallenGeos, false)!;
+  for (const fg of fallenGeos) fg.dispose();
+  const fallenMesh = new THREE.Mesh(
+    mergedFallen,
+    species === 'crimson' ? mats.fallenMapleLeafMat : mats.fallenPeepalLeafMat,
+  );
+  fallenMesh.receiveShadow = true;
+  fallenMesh.userData.nonCollidable = true;
+  g.add(fallenMesh);
 
   // 2. Hierarchical 4-Tier Tree Skeleton
   const collidableWood: THREE.BufferGeometry[] = [];
@@ -3483,7 +3123,7 @@ function getQuadCornerTreePrototype(species: 'crimson' | 'green', variantIdx: nu
 
   // Level 1 (Upper Central Leaders: 2 asymmetric sinuous crown leaders)
   for (let l = 0; l < 2; l++) {
-    const la = l * Math.PI * 0.92 + (protoSeed % 5) * 0.35 + (rand() - 0.5) * 0.3;
+    const la = l * Math.PI * 0.92 + (seed % 5) * 0.35 + (rand() - 0.5) * 0.3;
     const lReach = 0.58 + l * 0.14;
     const l0 = new THREE.Vector3(leanX * 0.92, 1.94 + l * 0.08, leanZ * 0.92);
     const l1 = new THREE.Vector3(
@@ -3539,7 +3179,7 @@ function getQuadCornerTreePrototype(species: 'crimson' | 'green', variantIdx: nu
   // Level 1 (5 Spreading Sinuous Primary Boughs) -> Secondary -> Tertiary -> Terminal Twigs
   const boughCount = 5;
   for (let b = 0; b < boughCount; b++) {
-    const a = (b / boughCount) * Math.PI * 2 + (protoSeed % 3) * 0.42 + (rand() - 0.5) * 0.24;
+    const a = (b / boughCount) * Math.PI * 2 + (seed % 3) * 0.42 + (rand() - 0.5) * 0.24;
     const isLower = b % 2 === 0;
     const startY = 1.76 + (isLower ? 0.0 : 0.18) + rand() * 0.08;
     const reach = (isLower ? 1.56 : 1.38) + rand() * 0.22;
@@ -3602,13 +3242,33 @@ function getQuadCornerTreePrototype(species: 'crimson' | 'green', variantIdx: nu
     }
   }
 
-  const coreWoodGeo = mergeGeosAndDispose(collidableWood)!;
-  const outerWoodGeo = mergeGeosAndDispose(windTwigsWood)!;
+  // Merge collidable core wood (trunk + roots + primary boughs) & wind-flexed outer branches/twigs
+  const mergedCoreWood = mergeGeometries(collidableWood, false)!;
+  for (const w of collidableWood) w.dispose();
+  const coreWoodMesh = new THREE.Mesh(mergedCoreWood, mats.barkMat);
+  coreWoodMesh.castShadow = true;
+  coreWoodMesh.receiveShadow = true;
+  g.add(coreWoodMesh);
 
-  // Bake per-node instanced leaf canopy matrices & colors for this tree variant
-  const leafCount = leafNodes.length;
-  const leafMatrices = new Float32Array(leafCount * 16);
-  const leafColors = new Float32Array(leafCount * 3);
+  const mergedOuterWood = mergeGeometries(windTwigsWood, false)!;
+  for (const w of windTwigsWood) w.dispose();
+  const outerWoodMesh = new THREE.Mesh(mergedOuterWood, mats.twigWindBarkMat);
+  outerWoodMesh.castShadow = true;
+  outerWoodMesh.receiveShadow = true;
+  outerWoodMesh.userData.nonCollidable = true;
+  g.add(outerWoodMesh);
+
+  // 3. Branch-Anchored Instanced Foliage Canopy (ZERO floating clusters, 1 draw call per tree)
+  const sprigGeo = getCornerTreeSprayGeo();
+  const branchSprayMat =
+    species === 'crimson' ? mats.mapleBranchSprayMat : mats.peepalBranchSprayMat;
+  const leafInst = new THREE.InstancedMesh(sprigGeo, branchSprayMat, leafNodes.length);
+  leafInst.name = `QuadCornerTreeLeaves_${species}_${seed}`;
+  leafInst.userData.noMerge = true;
+  leafInst.userData.nonCollidable = true;
+  leafInst.castShadow = true;
+  leafInst.receiveShadow = true;
+  leafInst.frustumCulled = false;
 
   const upVec = new THREE.Vector3(0, 1, 0);
   const twigOrthoA = new THREE.Vector3();
@@ -3620,7 +3280,7 @@ function getQuadCornerTreePrototype(species: 'crimson' | 'green', variantIdx: nu
   const dummy = new THREE.Object3D();
   const colorTmp = new THREE.Color();
 
-  for (let i = 0; i < leafCount; i++) {
+  for (let i = 0; i < leafNodes.length; i++) {
     const node = leafNodes[i];
     twigOrthoA.crossVectors(node.dir, upVec);
     if (twigOrthoA.lengthSq() < 1e-4) twigOrthoA.set(1, 0, 0);
@@ -3642,6 +3302,7 @@ function getQuadCornerTreePrototype(species: 'crimson' | 'green', variantIdx: nu
       .addScaledVector(upVec, 0.14 - rand() * 0.22)
       .normalize();
 
+    // Seat the painted woody twig stem 2.8cm INSIDE the real 3D bark twig so zero gap ever shows
     dummy.position.copy(node.pos).addScaledVector(shootDir, -0.028);
     qAlign.setFromUnitVectors(upVec, shootDir);
     qRoll.setFromAxisAngle(shootDir, (rand() - 0.5) * 2.1);
@@ -3650,8 +3311,9 @@ function getQuadCornerTreePrototype(species: 'crimson' | 'green', variantIdx: nu
     const sc = (node.isInner ? 0.78 : 0.86) + rand() * 0.32 * node.tierWeight;
     dummy.scale.set(sc, sc * (0.94 + rand() * 0.18), sc);
     dummy.updateMatrix();
-    dummy.matrix.toArray(leafMatrices, i * 16);
+    leafInst.setMatrixAt(i, dummy.matrix);
 
+    // Sun-exposure shading from shadowed core wine-burgundy/forest up to sunlit scarlet/lime outer dome
     const heightSun = THREE.MathUtils.clamp((node.pos.y - 2.15) / 2.25, 0, 1);
     const outerDist = THREE.MathUtils.clamp(
       Math.hypot(node.pos.x - crownCenter.x, node.pos.z - crownCenter.z) / 2.1,
@@ -3675,122 +3337,12 @@ function getQuadCornerTreePrototype(species: 'crimson' | 'green', variantIdx: nu
         0.66 + sunExposure * 0.33,
       );
     }
-    leafColors[i * 3] = colorTmp.r;
-    leafColors[i * 3 + 1] = colorTmp.g;
-    leafColors[i * 3 + 2] = colorTmp.b;
-  }
-
-  const proto: QuadCornerTreePrototype = {
-    rocksGeo,
-    fernsGeo,
-    fallenGeo,
-    coreWoodGeo,
-    outerWoodGeo,
-    leafMatrices,
-    leafColors,
-    leafCount,
-  };
-  _quadCornerTreeProtoCache.set(key, proto);
-  return proto;
-}
-
-/**
- * Photorealistic Hierarchical Quad Corner Specimen Tree (Crimson Japanese Maple or Emerald Peepal):
- * - Profiled chamfered sandstone tree-well curb with humus mulch, moss boulders, radial ferns & fallen leaves
- * - Flared-root furrowed bark trunk + 5 ground-hugging surface roots
- * - True 4-tier connected skeleton: 5 curved primary boughs + 2 crown leaders -> 14 secondary forked
- *   branches -> ~50 tertiary shoots -> ~150 fine crooked terminal twigs + inner shaded shootlets
- * - ~360 InstancedMesh 3D cupped branch-rooted foliage bouquets physically seated into woody twigs
- *   with synchronized GPU macro branch flex + petiole-locked leaf flutter
- */
-export function addDetailedQuadCornerTree(
-  parent: THREE.Group,
-  x: number,
-  y: number,
-  z: number,
-  species: 'crimson' | 'green',
-  sandstoneMat: THREE.Material,
-  mats: BotanicalMaterialBundle,
-  seed: number,
-): void {
-  const proto = getQuadCornerTreePrototype(species, seed);
-  const g = new THREE.Group();
-  g.position.set(x, y, z);
-
-  // 1. Profiled sandstone tree-well curb ring (shared cached LatheGeometry)
-  const curbMesh = new THREE.Mesh(getCachedTreeWellCurbGeometry(), sandstoneMat);
-  curbMesh.castShadow = true;
-  curbMesh.receiveShadow = true;
-  g.add(curbMesh);
-
-  // Dark textured soil/mulch bed inside tree-well
-  const soilBed = new THREE.Mesh(getCachedTreeWellSoilBedGeometry(), mats.soilMulchMat);
-  soilBed.position.y = 0.11;
-  soilBed.receiveShadow = true;
-  g.add(soilBed);
-
-  // Rotate tree canopy + surface detail organically per placement while sharing prototype geometry
-  const treeRotGroup = new THREE.Group();
-  treeRotGroup.rotation.y = (((Math.abs(seed) * 0.6180339887) % 1) * Math.PI * 2);
-
-  const rocksMesh = new THREE.Mesh(proto.rocksGeo, mats.mossStoneMat);
-  rocksMesh.castShadow = true;
-  rocksMesh.userData.nonCollidable = true;
-  treeRotGroup.add(rocksMesh);
-
-  const fernsMesh = new THREE.Mesh(proto.fernsGeo, mats.fernMat);
-  fernsMesh.userData.nonCollidable = true;
-  treeRotGroup.add(fernsMesh);
-
-  const fallenMesh = new THREE.Mesh(
-    proto.fallenGeo,
-    species === 'crimson' ? mats.fallenMapleLeafMat : mats.fallenPeepalLeafMat,
-  );
-  fallenMesh.receiveShadow = true;
-  fallenMesh.userData.nonCollidable = true;
-  treeRotGroup.add(fallenMesh);
-
-  const coreWoodMesh = new THREE.Mesh(proto.coreWoodGeo, mats.barkMat);
-  coreWoodMesh.castShadow = true;
-  coreWoodMesh.receiveShadow = true;
-  treeRotGroup.add(coreWoodMesh);
-
-  const outerWoodMesh = new THREE.Mesh(proto.outerWoodGeo, mats.twigWindBarkMat);
-  outerWoodMesh.castShadow = true;
-  outerWoodMesh.receiveShadow = true;
-  outerWoodMesh.userData.nonCollidable = true;
-  treeRotGroup.add(outerWoodMesh);
-
-  // 3. Branch-Anchored Instanced Foliage Canopy (frustum culled with tight bounding box/sphere)
-  const sprigGeo = getCornerTreeSprayGeo();
-  const branchSprayMat =
-    species === 'crimson' ? mats.mapleBranchSprayMat : mats.peepalBranchSprayMat;
-  const leafInst = new THREE.InstancedMesh(sprigGeo, branchSprayMat, proto.leafCount);
-  leafInst.name = `QuadCornerTreeLeaves_${species}_${seed}`;
-  leafInst.userData.noMerge = true;
-  leafInst.userData.nonCollidable = true;
-  leafInst.castShadow = true;
-  leafInst.receiveShadow = true;
-  leafInst.frustumCulled = true;
-
-  leafInst.instanceMatrix.array.set(proto.leafMatrices);
-  leafInst.instanceMatrix.needsUpdate = true;
-
-  // Ensure instanceColor buffer exists cleanly before copying baked sun-exposure colors
-  const colorTmp = new THREE.Color();
-  for (let i = 0; i < proto.leafCount; i++) {
-    colorTmp.setRGB(
-      proto.leafColors[i * 3],
-      proto.leafColors[i * 3 + 1],
-      proto.leafColors[i * 3 + 2],
-    );
     leafInst.setColorAt(i, colorTmp);
   }
+  leafInst.instanceMatrix.needsUpdate = true;
   if (leafInst.instanceColor) leafInst.instanceColor.needsUpdate = true;
-  leafInst.computeBoundingBox();
   leafInst.computeBoundingSphere();
-  treeRotGroup.add(leafInst);
+  g.add(leafInst);
 
-  g.add(treeRotGroup);
   parent.add(g);
 }

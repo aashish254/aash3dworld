@@ -1,4 +1,6 @@
+import { hash2 } from './mathCraft';
 import * as THREE from 'three';
+import { applyCavityGradient as paintCavityGradient, createAnatomicalLoftGeo as paintAnatomicalLoft } from './sculptureCraft';
 import {
   createCarvedLotusPetalGeometry,
   createTaperedLimbGeometry,
@@ -16,11 +18,6 @@ const DEER_GOLD_BRIGHT = new THREE.Color(0xf8ce5c);
 const DEER_PATINA_DARK = new THREE.Color(0x1f1408);
 const DEER_PATINA_MID = new THREE.Color(0x4b3116);
 const DEER_PATINA_CREST = new THREE.Color(0x7e5727);
-
-function hash2(x: number, y: number, seed = 31): number {
-  const n = Math.sin(x * 127.1 + y * 311.7 + seed * 74.7) * 43758.5453123;
-  return n - Math.floor(n);
-}
 
 /**
  * Generates seamless procedural normal & roughness DataTextures simulating
@@ -109,21 +106,7 @@ function applyCavityGradient(
   midC = DEER_GOLD_MID,
   brightC = DEER_GOLD_BRIGHT,
 ): THREE.BufferGeometry {
-  const pos = geo.getAttribute('position') as THREE.BufferAttribute;
-  const colors = new Float32Array(pos.count * 3);
-  for (let i = 0; i < pos.count; i++) {
-    const cav = THREE.MathUtils.clamp(cavityAt(i, pos), 0, 1);
-    if (cav > 0.5) {
-      _cTmp.lerpColors(midC, darkC, (cav - 0.5) * 2.0);
-    } else {
-      _cTmp.lerpColors(brightC, midC, cav * 2.0);
-    }
-    colors[i * 3] = _cTmp.r;
-    colors[i * 3 + 1] = _cTmp.g;
-    colors[i * 3 + 2] = _cTmp.b;
-  }
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  return geo;
+  return paintCavityGradient(geo, cavityAt, darkC, midC, brightC);
 }
 
 /**
@@ -141,93 +124,7 @@ function createAnatomicalLoftGeo(
     cavity?: number;
   },
 ): THREE.BufferGeometry {
-  const pts = curve.getSpacedPoints(uSteps);
-  const rightRef = new THREE.Vector3(0, 0, 1);
-
-  const positions: number[] = [];
-  const uvs: number[] = [];
-  const colors: number[] = [];
-  const indices: number[] = [];
-
-  for (let i = 0; i <= uSteps; i++) {
-    const u = i / uSteps;
-    const p = pts[i];
-    const tangent = curve.getTangentAt(u).normalize();
-    const dorsal = _vA.crossVectors(rightRef, tangent).normalize();
-    const right = _vB.crossVectors(tangent, dorsal).normalize();
-
-    for (let j = 0; j <= vSteps; j++) {
-      const v = j / vSteps;
-      const theta = v * Math.PI * 2;
-      const cosT = Math.cos(theta);
-      const sinT = Math.sin(theta);
-
-      const sec = sampleSection(u, theta);
-      const dOff = sec.dorsalShift ?? 0;
-      const dCoord = cosT * sec.dorsalR + dOff;
-      const rCoord = sinT * sec.lateralR;
-
-      _vC
-        .copy(p)
-        .addScaledVector(dorsal, dCoord)
-        .addScaledVector(right, rCoord);
-      positions.push(_vC.x, _vC.y, _vC.z);
-      uvs.push(v, u);
-
-      const cav = THREE.MathUtils.clamp(sec.cavity ?? 0.35, 0, 1);
-      if (cav > 0.5) {
-        _cTmp.lerpColors(DEER_GOLD_MID, DEER_GOLD_DARK, (cav - 0.5) * 2.0);
-      } else {
-        _cTmp.lerpColors(DEER_GOLD_BRIGHT, DEER_GOLD_MID, cav * 2.0);
-      }
-      colors.push(_cTmp.r, _cTmp.g, _cTmp.b);
-    }
-  }
-
-  const stride = vSteps + 1;
-  for (let i = 0; i < uSteps; i++) {
-    for (let j = 0; j < vSteps; j++) {
-      const a = i * stride + j;
-      const b = (i + 1) * stride + j;
-      const c = (i + 1) * stride + (j + 1);
-      const d = i * stride + (j + 1);
-      indices.push(a, d, b, b, d, c);
-    }
-  }
-
-  const startCenterIdx = positions.length / 3;
-  const p0 = pts[0];
-  const s0 = sampleSection(0, 0);
-  const t0 = curve.getTangentAt(0).normalize();
-  const d0 = _vA.crossVectors(rightRef, t0).normalize();
-  _vC.copy(p0).addScaledVector(d0, s0.dorsalShift ?? 0);
-  positions.push(_vC.x, _vC.y, _vC.z);
-  uvs.push(0.5, 0);
-  colors.push(DEER_GOLD_DARK.r, DEER_GOLD_DARK.g, DEER_GOLD_DARK.b);
-
-  const endCenterIdx = positions.length / 3;
-  const pN = pts[uSteps];
-  const sN = sampleSection(1, 0);
-  const tN = curve.getTangentAt(1).normalize();
-  const dN = _vA.crossVectors(rightRef, tN).normalize();
-  _vC.copy(pN).addScaledVector(dN, sN.dorsalShift ?? 0);
-  positions.push(_vC.x, _vC.y, _vC.z);
-  uvs.push(0.5, 1);
-  colors.push(DEER_GOLD_MID.r, DEER_GOLD_MID.g, DEER_GOLD_MID.b);
-
-  for (let j = 0; j < vSteps; j++) {
-    indices.push(startCenterIdx, j + 1, j);
-    const base = uSteps * stride;
-    indices.push(endCenterIdx, base + j, base + j + 1);
-  }
-
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  geo.setIndex(indices);
-  geo.computeVertexNormals();
-  return geo;
+  return paintAnatomicalLoft(curve, uSteps, vSteps, sampleSection, DEER_GOLD_DARK, DEER_GOLD_MID, DEER_GOLD_BRIGHT);
 }
 
 /**

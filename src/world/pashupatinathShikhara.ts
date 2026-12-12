@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { heightCanvasToNormalSimple, makeHeadlessSafeCanvas as createCanvas2D } from './canvasCraft';
 import { PashupatinathPbrMaterials } from './pashupatinathTextures';
 import { createRealisticDiyoFireRig } from './janakiMandirCraft';
 
@@ -10,54 +11,6 @@ interface ShikharaStoneMaterialPack {
 }
 
 const stonePackCache = new WeakMap<PashupatinathPbrMaterials, ShikharaStoneMaterialPack>();
-
-function createCanvas2D(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] | null {
-  if (typeof document === 'undefined') return null;
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  const ctx = c.getContext('2d');
-  if (!ctx) return null;
-  return [c, ctx];
-}
-
-function heightCanvasToNormalCanvas(heightCanvas: HTMLCanvasElement, strength = 1.8): HTMLCanvasElement {
-  const w = heightCanvas.width;
-  const h = heightCanvas.height;
-  const srcCtx = heightCanvas.getContext('2d')!;
-  const src = srcCtx.getImageData(0, 0, w, h).data;
-
-  const out = document.createElement('canvas');
-  out.width = w;
-  out.height = h;
-  const outCtx = out.getContext('2d')!;
-  const dstImg = outCtx.createImageData(w, h);
-  const dst = dstImg.data;
-
-  const sample = (x: number, y: number): number => {
-    const wx = ((x % w) + w) % w;
-    const wy = ((y % h) + h) % h;
-    return src[(wy * w + wx) * 4] / 255;
-  };
-
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const dx = (sample(x + 1, y) - sample(x - 1, y)) * strength;
-      const dy = (sample(x, y + 1) - sample(x, y - 1)) * strength;
-      const nx = -dx;
-      const ny = -dy;
-      const nz = 1.0;
-      const inv = 1 / Math.hypot(nx, ny, nz);
-      const i = (y * w + x) * 4;
-      dst[i] = Math.round((nx * inv * 0.5 + 0.5) * 255);
-      dst[i + 1] = Math.round((ny * inv * 0.5 + 0.5) * 255);
-      dst[i + 2] = Math.round((nz * inv * 0.5 + 0.5) * 255);
-      dst[i + 3] = 255;
-    }
-  }
-  outCtx.putImageData(dstImg, 0, 0);
-  return out;
-}
 
 function seededNoise(seed: number): () => number {
   let s = seed | 0;
@@ -174,7 +127,7 @@ function getShikharaMaterials(mats: PashupatinathPbrMaterials): ShikharaStoneMat
   sandColorTex.wrapS = THREE.RepeatWrapping;
   sandColorTex.wrapT = THREE.RepeatWrapping;
 
-  const sandNormalTex = new THREE.CanvasTexture(heightCanvasToNormalCanvas(sandHeightPair[0], 1.7));
+  const sandNormalTex = new THREE.CanvasTexture(heightCanvasToNormalSimple(sandHeightPair[0], 1.7));
   sandNormalTex.wrapS = THREE.RepeatWrapping;
   sandNormalTex.wrapT = THREE.RepeatWrapping;
 
@@ -265,7 +218,7 @@ function getShikharaMaterials(mats: PashupatinathPbrMaterials): ShikharaStoneMat
   carvedColorTex.wrapS = THREE.RepeatWrapping;
   carvedColorTex.wrapT = THREE.RepeatWrapping;
 
-  const carvedNormalTex = new THREE.CanvasTexture(heightCanvasToNormalCanvas(carvedHeightPair[0], 1.45));
+  const carvedNormalTex = new THREE.CanvasTexture(heightCanvasToNormalSimple(carvedHeightPair[0], 1.45));
   carvedNormalTex.wrapS = THREE.RepeatWrapping;
   carvedNormalTex.wrapT = THREE.RepeatWrapping;
 
@@ -320,7 +273,7 @@ function getShikharaMaterials(mats: PashupatinathPbrMaterials): ShikharaStoneMat
   granColorTex.wrapS = THREE.RepeatWrapping;
   granColorTex.wrapT = THREE.RepeatWrapping;
 
-  const granNormalTex = new THREE.CanvasTexture(heightCanvasToNormalCanvas(granHeightPair[0], 1.55));
+  const granNormalTex = new THREE.CanvasTexture(heightCanvasToNormalSimple(granHeightPair[0], 1.55));
   granNormalTex.wrapS = THREE.RepeatWrapping;
   granNormalTex.wrapT = THREE.RepeatWrapping;
 

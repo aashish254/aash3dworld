@@ -1,3 +1,5 @@
+import { mulberry32 } from './mathCraft';
+import { makeHeadlessSafeCanvas as makeCanvas } from './canvasCraft';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { getCachedMaterial, getCachedTexture } from './meshOptimization';
@@ -13,83 +15,9 @@ import {
   toCleanNonIndexed,
 } from './botanicalCraft';
 
-function mulberry32(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 /**
  * Headless-safe canvas factory so worldLogic.test.ts runs cleanly under Node without DOM.
  */
-function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
-  if (typeof document === 'undefined') {
-    const noop = () => {};
-    let lazyData: { data: Uint8ClampedArray } | null = null;
-    const getLazyData = () => {
-      if (!lazyData) lazyData = { data: new Uint8ClampedArray(w * h * 4) };
-      return lazyData;
-    };
-    const fakeGrad = { addColorStop: noop };
-    const fakeCtx = {
-      fillStyle: '',
-      strokeStyle: '',
-      lineWidth: 1,
-      lineCap: 'butt',
-      lineJoin: 'miter',
-      globalAlpha: 1,
-      shadowColor: 'transparent',
-      shadowBlur: 0,
-      shadowOffsetX: 0,
-      shadowOffsetY: 0,
-      font: '',
-      textAlign: 'left',
-      textBaseline: 'alphabetic',
-      fillRect: noop,
-      clearRect: noop,
-      strokeRect: noop,
-      fillText: noop,
-      strokeText: noop,
-      measureText: (txt: string) => ({ width: txt.length * 14 }),
-      setLineDash: noop,
-      beginPath: noop,
-      arc: noop,
-      ellipse: noop,
-      moveTo: noop,
-      lineTo: noop,
-      quadraticCurveTo: noop,
-      bezierCurveTo: noop,
-      closePath: noop,
-      clip: noop,
-      fill: noop,
-      stroke: noop,
-      save: noop,
-      restore: noop,
-      translate: noop,
-      rotate: noop,
-      scale: noop,
-      createLinearGradient: () => fakeGrad,
-      createRadialGradient: () => fakeGrad,
-      getImageData: getLazyData,
-      createImageData: getLazyData,
-      putImageData: noop,
-    } as unknown as CanvasRenderingContext2D;
-    return [
-      { width: w, height: h, getContext: () => fakeCtx } as unknown as HTMLCanvasElement,
-      fakeCtx,
-    ];
-  }
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  return [c, c.getContext('2d', { willReadFrequently: true })!];
-}
-
 /**
  * Paints fine photographic pale salt-and-pepper Vellore granite grain
  * without chunky/polka-dot spotting up close.

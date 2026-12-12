@@ -2,7 +2,13 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createRealisticDiyoFireRig, weldLatheSeamNormals } from './janakiMandirCraft';
 import { getFloralBlossomGeos } from './pashupatinathBagmatiBridgeCraft';
-import { getPlanterBotanyMaterials } from './pashupatinathPlanterBotany';
+import {
+  createArchedFernBladeGeo,
+  createFivePetalCuppedBlossomGeo,
+  createMultiShoot3DBoughGeo,
+  createTaperedWoodyBranchGeo,
+  getPlanterBotanyMaterials,
+} from './pashupatinathPlanterBotany';
 import { createUvScaledBox } from './pashupatinathFenceCraft';
 import { getCachedMaterial, getCachedTexture, mergeStaticMeshesByMaterial } from './meshOptimization';
 import {
@@ -92,191 +98,6 @@ function createMiniKalashFinialGeo(radius: number, height: number): THREE.Buffer
   const geo = new THREE.LatheGeometry(pts, 14);
   weldLatheSeamNormals(geo, 14);
   return prepGeo(geo);
-}
-
-function createTaperedWoodyBranchGeo(
-  points: THREE.Vector3[],
-  rStart: number,
-  rEnd: number,
-  tubSegs = 8,
-  radSegs = 6,
-): THREE.BufferGeometry {
-  const curve = new THREE.CatmullRomCurve3(points);
-  const positions: number[] = [];
-  const uvs: number[] = [];
-  const indices: number[] = [];
-
-  const P = new THREE.Vector3();
-  const N = new THREE.Vector3();
-  const v = new THREE.Vector3();
-  const prevTan = curve.getTangentAt(0).normalize();
-  const refAxis = Math.abs(prevTan.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
-  const nVec = new THREE.Vector3().crossVectors(prevTan, refAxis).normalize();
-  const bVec = new THREE.Vector3().crossVectors(prevTan, nVec).normalize();
-  const tan = new THREE.Vector3();
-  const q = new THREE.Quaternion();
-
-  for (let i = 0; i <= tubSegs; i++) {
-    const t = i / tubSegs;
-    curve.getPointAt(t, P);
-    if (i > 0) {
-      curve.getTangentAt(t, tan).normalize();
-      q.setFromUnitVectors(prevTan, tan);
-      nVec.applyQuaternion(q).normalize();
-      bVec.crossVectors(tan, nVec).normalize();
-      prevTan.copy(tan);
-    }
-    const r = THREE.MathUtils.lerp(rStart, rEnd, Math.pow(t, 0.85));
-    for (let j = 0; j <= radSegs; j++) {
-      const ang = (j / radSegs) * Math.PI * 2;
-      const cos = Math.cos(ang);
-      const sin = Math.sin(ang);
-      const knot = 1.0 + 0.08 * Math.sin(ang * 3 + t * 7.0);
-      N.set(
-        cos * nVec.x + sin * bVec.x,
-        cos * nVec.y + sin * bVec.y,
-        cos * nVec.z + sin * bVec.z,
-      ).normalize();
-      v.copy(P).addScaledVector(N, r * knot);
-      positions.push(v.x, v.y, v.z);
-      uvs.push(j / radSegs, t * 2.0);
-    }
-  }
-
-  for (let i = 0; i < tubSegs; i++) {
-    for (let j = 0; j < radSegs; j++) {
-      const a = (radSegs + 1) * i + j;
-      const b = (radSegs + 1) * (i + 1) + j;
-      const c = (radSegs + 1) * (i + 1) + (j + 1);
-      const d = (radSegs + 1) * i + (j + 1);
-      indices.push(a, d, b, b, d, c);
-    }
-  }
-
-  const endTan = curve.getTangentAt(1).normalize();
-  const apex = points[points.length - 1].clone().addScaledVector(endTan, Math.max(0.008, rEnd * 1.4));
-  const apexIdx = positions.length / 3;
-  positions.push(apex.x, apex.y, apex.z);
-  uvs.push(0.5, 2.1);
-  const lastRing = (radSegs + 1) * tubSegs;
-  for (let j = 0; j < radSegs; j++) {
-    indices.push(lastRing + j, lastRing + j + 1, apexIdx);
-  }
-
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  geo.setIndex(indices);
-  const nonIdx = geo.toNonIndexed();
-  geo.dispose();
-  nonIdx.computeVertexNormals();
-  return nonIdx;
-}
-
-function createMultiShoot3DBoughGeo(
-  width: number,
-  height: number,
-  arch = 0.24,
-  cup = 0.08,
-): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [];
-  const shoots: Array<{ yaw: number; pitch: number; scale: number }> = [
-    { yaw: 0, pitch: 0.16, scale: 1.0 },
-    { yaw: (Math.PI * 2) / 3 + 0.12, pitch: 0.28, scale: 0.92 },
-    { yaw: (Math.PI * 4) / 3 - 0.10, pitch: 0.22, scale: 0.90 },
-  ];
-
-  for (const sh of shoots) {
-    const plane = new THREE.PlaneGeometry(width * sh.scale, height * sh.scale, 4, 5);
-    plane.translate(0, height * sh.scale * 0.5, 0);
-    const pos = plane.attributes.position;
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i);
-      const y = pos.getY(i);
-      const v = Math.max(0, Math.min(1, y / (height * sh.scale)));
-      const uNorm = x / (width * sh.scale * 0.5);
-      const droopY = -Math.pow(v, 2.05) * (arch * 0.34);
-      const bendZ = Math.pow(v, 1.45) * arch - uNorm * uNorm * cup * (0.35 + 0.65 * v);
-      pos.setY(i, y + droopY);
-      pos.setZ(i, pos.getZ(i) + bendZ);
-    }
-    plane.rotateX(sh.pitch);
-    plane.rotateY(sh.yaw);
-    plane.computeVertexNormals();
-    parts.push(prepGeo(plane));
-    plane.dispose();
-  }
-
-  const merged = mergeGeometries(parts, false)!;
-  parts.forEach((p) => p.dispose());
-  merged.computeVertexNormals();
-  return merged;
-}
-
-function createArchedFernBladeGeo(
-  width: number,
-  length: number,
-  archDrop: number,
-): THREE.BufferGeometry {
-  const geo = new THREE.PlaneGeometry(width, length, 3, 7);
-  geo.translate(0, length * 0.5, 0);
-  const pos = geo.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
-    const y = pos.getY(i);
-    const v = Math.max(0, Math.min(1, y / length));
-    const uNorm = x / (width * 0.5);
-    const zOut = Math.pow(v, 1.15) * length * 0.72;
-    const yArch =
-      Math.sin(v * Math.PI * 0.85) * length * 0.24 -
-      Math.pow(v, 2.3) * archDrop -
-      uNorm * uNorm * 0.032;
-    pos.setY(i, y * 0.42 + yArch);
-    pos.setZ(i, pos.getZ(i) + zOut);
-  }
-  geo.computeVertexNormals();
-  return prepGeo(geo);
-}
-
-function createFivePetalCuppedBlossomGeo(radius = 0.036): THREE.BufferGeometry {
-  const pShape = new THREE.Shape();
-  pShape.moveTo(0, 0);
-  pShape.bezierCurveTo(radius * 0.48, radius * 0.28, radius * 0.52, radius * 0.85, 0, radius);
-  pShape.bezierCurveTo(-radius * 0.52, radius * 0.85, -radius * 0.48, radius * 0.28, 0, 0);
-  const singlePetal = new THREE.ExtrudeGeometry(pShape, {
-    depth: 0.0025,
-    bevelEnabled: false,
-    curveSegments: 5,
-  });
-  singlePetal.translate(0, 0, -0.00125);
-
-  const parts: THREE.BufferGeometry[] = [];
-  const m = new THREE.Matrix4();
-  const q = new THREE.Quaternion();
-  const e = new THREE.Euler(0, 0, 0, 'YXZ');
-  const pos = new THREE.Vector3();
-  const sc = new THREE.Vector3(1, 1, 1);
-
-  for (let p = 0; p < 5; p++) {
-    const ang = (p / 5) * Math.PI * 2;
-    const pg = prepGeo(singlePetal);
-    e.set(1.06, ang, 0);
-    q.setFromEuler(e);
-    pos.set(Math.sin(ang) * radius * 0.16, 0.002, Math.cos(ang) * radius * 0.16);
-    m.compose(pos, q, sc);
-    pg.applyMatrix4(m);
-    parts.push(pg);
-  }
-  singlePetal.dispose();
-
-  const centerBud = prepGeo(new THREE.IcosahedronGeometry(radius * 0.22, 0));
-  centerBud.translate(0, 0.007, 0);
-  parts.push(centerBud);
-
-  const merged = mergeGeometries(parts, false)!;
-  parts.forEach((p) => p.dispose());
-  merged.computeVertexNormals();
-  return merged;
 }
 
 function createContouredRootMoundGeo(radius: number, height: number): THREE.BufferGeometry {

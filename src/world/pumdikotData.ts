@@ -1,3 +1,4 @@
+import { smoothstep } from './mathCraft';
 import { LandmarkData } from '../data/portfolioData';
 
 /**
@@ -199,11 +200,6 @@ export function getPumdikot108LingamPlacements(): PumdikotLingamPlacement[] {
 
   cached108Lingams = out;
   return out;
-}
-
-function smoothstep(edge0: number, edge1: number, x: number): number {
-  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
-  return t * t * (3 - 2 * t);
 }
 
 export function isInPumdikotPrecinct(x: number, z: number, pad = 0): boolean {

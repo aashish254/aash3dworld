@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { hash2d } from './mathCraft';
+import { heightCanvasToNormalSimple, makeHeadlessSafeCanvas as makeCanvas } from './canvasCraft';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { weldLatheSeamNormals } from './janakiMandirCraft';
 import { getCachedMaterial, getCachedTexture, mergeStaticMeshesByMaterial } from './meshOptimization';
@@ -13,65 +15,10 @@ export interface PumdikotShivaSculptBuild {
 // 1. DETERMINISTIC PROCEDURAL TEXTURES & GEOMETRY UTILITIES
 // ---------------------------------------------------------------------------
 
-function hash2d(x: number, y: number, seed = 41): number {
-  const s = Math.sin(x * 127.1 + y * 311.7 + seed * 74.7) * 43758.5453123;
-  return s - Math.floor(s);
-}
-
-function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] | null {
-  if (typeof document === 'undefined') return null;
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  const ctx = c.getContext('2d');
-  if (!ctx) return null;
-  return [c, ctx];
-}
-
 function fallbackTexture(colorSpace: THREE.ColorSpace = THREE.NoColorSpace): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture({ width: 64, height: 64 } as unknown as HTMLCanvasElement);
   tex.colorSpace = colorSpace;
   return tex;
-}
-
-function heightCanvasToNormalCanvas(src: HTMLCanvasElement, strength = 1.6): HTMLCanvasElement {
-  const w = src.width;
-  const h = src.height;
-  const sCtx = src.getContext('2d')!;
-  const srcData = sCtx.getImageData(0, 0, w, h).data;
-  const out = document.createElement('canvas');
-  out.width = w;
-  out.height = h;
-  const oCtx = out.getContext('2d')!;
-  const outImg = oCtx.createImageData(w, h);
-  const dst = outImg.data;
-
-  const sample = (x: number, y: number): number => {
-    const wx = ((x % w) + w) % w;
-    const wy = ((y % h) + h) % h;
-    return srcData[(wy * w + wx) * 4] / 255;
-  };
-
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const dx = (sample(x + 1, y) - sample(x - 1, y)) * strength;
-      const dy = (sample(x, y + 1) - sample(x, y - 1)) * strength;
-      let nx = -dx;
-      let ny = -dy;
-      let nz = 1.0;
-      const inv = 1 / Math.hypot(nx, ny, nz);
-      nx *= inv;
-      ny *= inv;
-      nz *= inv;
-      const idx = (y * w + x) * 4;
-      dst[idx] = Math.round((nx * 0.5 + 0.5) * 255);
-      dst[idx + 1] = Math.round((ny * 0.5 + 0.5) * 255);
-      dst[idx + 2] = Math.round((nz * 0.5 + 0.5) * 255);
-      dst[idx + 3] = 255;
-    }
-  }
-  oCtx.putImageData(outImg, 0, 0);
-  return out;
 }
 
 /**
@@ -165,7 +112,7 @@ function buildShivaBodySkinTextures(): { map: THREE.CanvasTexture; normal: THREE
       hCtx.fillStyle = `rgb(${v},${v},${v})`;
       hCtx.fillRect(sx, sy, 2, 2);
     }
-    const tex = new THREE.CanvasTexture(heightCanvasToNormalCanvas(hc, 0.42));
+    const tex = new THREE.CanvasTexture(heightCanvasToNormalSimple(hc, 0.42));
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
     return tex;
   });
@@ -650,7 +597,7 @@ function buildShivaFaceTextures(): {
       hCtx.stroke();
     }
 
-    const tex = new THREE.CanvasTexture(heightCanvasToNormalCanvas(hc, 1.25));
+    const tex = new THREE.CanvasTexture(heightCanvasToNormalSimple(hc, 1.25));
     tex.anisotropy = 8;
     return tex;
   });
@@ -939,7 +886,7 @@ function buildAbhayaPalmTextures(): {
     hCtx.fillStyle = '#b4b4b4';
     hCtx.fillText('ॐ', W * 0.50, H * 0.45);
 
-    const tex = new THREE.CanvasTexture(heightCanvasToNormalCanvas(hc, 1.35));
+    const tex = new THREE.CanvasTexture(heightCanvasToNormalSimple(hc, 1.35));
     tex.anisotropy = 8;
     return tex;
   });
@@ -1037,7 +984,7 @@ function buildRudrakshaTextures(): { map: THREE.CanvasTexture; normal: THREE.Can
       hCtx.fill();
     }
 
-    const tex = new THREE.CanvasTexture(heightCanvasToNormalCanvas(hc, 2.8));
+    const tex = new THREE.CanvasTexture(heightCanvasToNormalSimple(hc, 2.8));
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
     tex.anisotropy = 4;
@@ -1158,7 +1105,7 @@ function buildTigerFurTextures(): {
       hCtx.quadraticCurveTo(fx + sway * 0.5, fy + len * 0.5, fx + sway, fy + len);
       hCtx.stroke();
     }
-    const tex = new THREE.CanvasTexture(heightCanvasToNormalCanvas(hc, 3.4));
+    const tex = new THREE.CanvasTexture(heightCanvasToNormalSimple(hc, 3.4));
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(2.4, 2.0);
     tex.anisotropy = 8;
@@ -1302,7 +1249,7 @@ function buildJataHairTextures(): {
       hCtx.stroke();
     }
 
-    const tex = new THREE.CanvasTexture(heightCanvasToNormalCanvas(hc, 2.8));
+    const tex = new THREE.CanvasTexture(heightCanvasToNormalSimple(hc, 2.8));
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(2, 1.5);
     tex.anisotropy = 8;
@@ -1532,7 +1479,7 @@ function buildVasukiCobraTextures(): {
       }
     }
 
-    const tex = new THREE.CanvasTexture(heightCanvasToNormalCanvas(hc, 2.5));
+    const tex = new THREE.CanvasTexture(heightCanvasToNormalSimple(hc, 2.5));
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(1, 7);
     tex.anisotropy = 8;
@@ -1779,7 +1726,7 @@ function buildVasukiHoodTextures(): {
       }
     }
 
-    const tex = new THREE.CanvasTexture(heightCanvasToNormalCanvas(hc, 2.2));
+    const tex = new THREE.CanvasTexture(heightCanvasToNormalSimple(hc, 2.2));
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.ClampToEdgeWrapping;
     tex.anisotropy = 8;
@@ -1929,7 +1876,7 @@ function buildRockPlinthTextures(): { map: THREE.CanvasTexture; normal: THREE.Ca
       hCtx.stroke();
     }
 
-    const tex = new THREE.CanvasTexture(heightCanvasToNormalCanvas(hc, 2.2));
+    const tex = new THREE.CanvasTexture(heightCanvasToNormalSimple(hc, 2.2));
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(3, 2);
     return tex;

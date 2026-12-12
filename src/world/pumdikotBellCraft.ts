@@ -1,3 +1,5 @@
+import { hash2d } from './mathCraft';
+import { makeHeadlessSafeCanvas as makeCanvas } from './canvasCraft';
 import * as THREE from 'three';
 import { createDetailedGajurSpire, createRealisticDiyoFireRig, weldLatheSeamNormals } from './janakiMandirCraft';
 import { createMarigoldFloretGeometry } from './mayaDeviSculptureGeo';
@@ -19,21 +21,6 @@ interface BellCraftMaterials {
   saffronMarigoldMat: THREE.MeshStandardMaterial;
   yellowMarigoldMat: THREE.MeshStandardMaterial;
   mangoLeafMat: THREE.MeshStandardMaterial;
-}
-
-function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] | null {
-  if (typeof document === 'undefined') return null;
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  const ctx = c.getContext('2d', { willReadFrequently: true });
-  if (!ctx) return null;
-  return [c, ctx];
-}
-
-function hash2d(x: number, y: number, seed = 61): number {
-  const n = Math.sin(x * 127.1 + y * 311.7 + seed * 74.7) * 43758.5453123;
-  return n - Math.floor(n);
 }
 
 function heightCanvasToNormal(heightCanvas: HTMLCanvasElement, strength = 2.2): HTMLCanvasElement | null {

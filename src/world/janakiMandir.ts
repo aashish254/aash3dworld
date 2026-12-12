@@ -7,9 +7,13 @@ import { createJanakiCourtyardLanterns } from './janakiMandirLanterns';
 import { createJanakiCourtyardBirds } from './janakiMandirBirds';
 import { createJanakiMandirExterior } from './janakiMandirExterior';
 import { applyRealisticWaterShader } from './waterShader';
+import { isInsideOccluderSubtree } from './meshOptimization';
 import {
   createChowkChautaraTree,
   createChowkHitiFountain,
+  createCuspedArchSpandrelGeo,
+  createCurvedBracketGeometry,
+  createOnionDomeGeometry,
   createChowkMonumentalDeepastambha,
   createChowkPujaStall,
   createChowkStoneBench,
@@ -35,95 +39,6 @@ const _v3 = new THREE.Vector3();
 const _q = new THREE.Quaternion();
 const _s = new THREE.Vector3();
 const _e = new THREE.Euler();
-
-/**
- * Generates an extruded wall pier/spandrel framing an authentic multi-foil cusped Mughal-Rajput archway.
- */
-function createCuspedArchSpandrelGeo(
-  width: number,
-  height: number,
-  archWidth: number,
-  archHeight: number,
-  depth: number,
-): THREE.ExtrudeGeometry {
-  const hw = width * 0.5;
-  const haw = archWidth * 0.5;
-  const springY = archHeight * 0.54;
-
-  const shape = new THREE.Shape();
-  shape.moveTo(-hw, 0);
-  shape.lineTo(-haw, 0);
-  shape.lineTo(-haw, springY);
-  // Multi-foil 5-lobe cusped Rajput-Mughal arch contour
-  shape.quadraticCurveTo(-haw * 0.96, archHeight * 0.68, -haw * 0.72, archHeight * 0.74);
-  shape.quadraticCurveTo(-haw * 0.58, archHeight * 0.86, -haw * 0.34, archHeight * 0.88);
-  shape.quadraticCurveTo(-haw * 0.18, archHeight * 0.97, 0, archHeight);
-  shape.quadraticCurveTo(haw * 0.18, archHeight * 0.97, haw * 0.34, archHeight * 0.88);
-  shape.quadraticCurveTo(haw * 0.58, archHeight * 0.86, haw * 0.72, archHeight * 0.74);
-  shape.quadraticCurveTo(haw * 0.96, archHeight * 0.68, haw, springY);
-  shape.lineTo(haw, 0);
-  shape.lineTo(hw, 0);
-  shape.lineTo(hw, height);
-  shape.lineTo(-hw, height);
-  shape.closePath();
-
-  const geo = new THREE.ExtrudeGeometry(shape, {
-    depth,
-    bevelEnabled: false,
-    curveSegments: 12,
-  });
-  geo.translate(0, 0, -depth * 0.5);
-  geo.computeVertexNormals();
-  return geo;
-}
-
-/**
- * Generates an authentic Mithila-Mughal bulbous ribbed onion dome profile via LatheGeometry.
- */
-function createOnionDomeGeometry(radius: number, height: number): THREE.LatheGeometry {
-  const pts: THREE.Vector2[] = [
-    new THREE.Vector2(radius * 0.8, 0),
-    new THREE.Vector2(radius * 0.98, height * 0.14),
-    new THREE.Vector2(radius * 1.0, height * 0.34),
-    new THREE.Vector2(radius * 0.84, height * 0.56),
-    new THREE.Vector2(radius * 0.54, height * 0.76),
-    new THREE.Vector2(radius * 0.22, height * 0.92),
-    new THREE.Vector2(0.02, height),
-  ];
-  return new THREE.LatheGeometry(pts, 24);
-}
-
-/**
- * Generates an extruded S-curve Rajput-Mughal madal corbel bracket centered at origin.
- */
-function createCurvedBracketGeometry(
-  thickness: number,
-  height: number,
-  projection: number,
-): THREE.BufferGeometry {
-  const shape = new THREE.Shape();
-  const hh = height * 0.5;
-  const hp = projection * 0.5;
-  // Profile in XY (X = projection depth, Y = vertical) then rotated to YZ plane
-  shape.moveTo(-hp, hh);
-  shape.lineTo(hp, hh);
-  shape.lineTo(hp, hh * 0.52);
-  shape.bezierCurveTo(hp * 0.55, hh * 0.32, hp * 0.35, -hh * 0.15, -hp * 0.22, -hh * 0.38);
-  shape.quadraticCurveTo(-hp * 0.58, -hh * 0.55, -hp * 0.62, -hh);
-  shape.lineTo(-hp, -hh);
-  shape.closePath();
-
-  const geo = new THREE.ExtrudeGeometry(shape, {
-    depth: thickness,
-    bevelEnabled: false,
-    curveSegments: 10,
-  });
-  geo.translate(0, 0, -thickness * 0.5);
-  // Rotate so profile X aligns with +Z outward eave direction and thickness aligns with X
-  geo.rotateY(-Math.PI / 2);
-  geo.computeVertexNormals();
-  return geo;
-}
 
 // Detailed Guardian Lion & Temple Bell builders live in ./janakiMandirCraft.ts
 
@@ -3040,15 +2955,6 @@ function applyWorldBoxUVs(geo: THREE.BufferGeometry, tileMeters: number): void {
   }
   uv.needsUpdate = true;
   geo.setAttribute('uv1', uv.clone());
-}
-
-function isInsideOccluderSubtree(obj: THREE.Object3D): boolean {
-  let cur: THREE.Object3D | null = obj;
-  while (cur) {
-    if (cur.userData.isOccluder) return true;
-    cur = cur.parent;
-  }
-  return false;
 }
 
 function isInsideNoMergeSubtree(obj: THREE.Object3D): boolean {

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { makeHeadlessSafeCanvas as makeCanvas } from './canvasCraft';
 
 export interface LumbiniTextureSet {
   mauryaBrickMap: THREE.CanvasTexture;
@@ -75,55 +76,6 @@ export interface LumbiniTextureSet {
   moonstoneNormal: THREE.CanvasTexture;
   moonstoneRough: THREE.CanvasTexture;
   dispose: () => void;
-}
-
-function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
-  if (typeof document === 'undefined') {
-    const noop = () => {};
-    const fakeData = { data: new Uint8ClampedArray(w * h * 4) };
-    const fakeGrad = { addColorStop: noop };
-    const fakeCtx = {
-      fillStyle: '',
-      strokeStyle: '',
-      lineWidth: 1,
-      lineCap: 'butt',
-      lineJoin: 'miter',
-      globalAlpha: 1,
-      font: '',
-      textAlign: 'left',
-      textBaseline: 'alphabetic',
-      fillRect: noop,
-      clearRect: noop,
-      strokeRect: noop,
-      fillText: noop,
-      beginPath: noop,
-      arc: noop,
-      ellipse: noop,
-      moveTo: noop,
-      lineTo: noop,
-      quadraticCurveTo: noop,
-      bezierCurveTo: noop,
-      closePath: noop,
-      clip: noop,
-      fill: noop,
-      stroke: noop,
-      save: noop,
-      restore: noop,
-      translate: noop,
-      rotate: noop,
-      scale: noop,
-      createLinearGradient: () => fakeGrad,
-      createRadialGradient: () => fakeGrad,
-      getImageData: () => fakeData,
-      createImageData: () => fakeData,
-      putImageData: noop,
-    } as unknown as CanvasRenderingContext2D;
-    return [{ width: w, height: h, getContext: () => fakeCtx } as unknown as HTMLCanvasElement, fakeCtx];
-  }
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  return [c, c.getContext('2d', { willReadFrequently: true })!];
 }
 
 function seededNoise(x: number, y: number, seed = 17): number {

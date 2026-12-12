@@ -23,7 +23,6 @@ import {
   TimeLightingState,
   TimePreset,
   TreeSpecies,
-  TreeSpot,
   WeatherKind,
   clampCameraPitch,
   clampToWalkable,
@@ -44,7 +43,6 @@ import {
   findFirstUnexploredLandmarkApproach,
   findNearestLandmark,
   findWaterEdgeRippleOrigin,
-  forEachNearbyTreeSpot,
   getFootstepSurfaceKind,
   getGraphicsQualityConfig,
   getMeadowZoneAt,
@@ -166,9 +164,6 @@ import {
   raySegmentHitsSphere,
   selectClosestIndicesZeroAlloc,
   shouldUpdateShadowMap,
-  stepSmoothCameraOcclusionDistance,
-  stepSmoothElevation,
-  stepSmoothHorizontalVelocity,
   writeDirtyDatasetAttr,
 } from './perfLogic';
 
@@ -375,6 +370,7 @@ export class WorldEngine {
   private grassController!: AnimatedGrassController;
   private foliageController!: AnimatedFoliageController;
   private cloudController!: MountainCloudController;
+  private treeSpots = getWorldTreeSpots();
   private treeBumpPos = new THREE.Vector3(0, -999, 0);
   private treeBumpStrength = 0;
   private lastTreeShakeAt = -10;
@@ -547,13 +543,6 @@ export class WorldEngine {
   private targetCameraDistance = 13.8;
   private currentCamPos = new THREE.Vector3(0, 7.5, 16.5);
   private currentLookAt = new THREE.Vector3(0, 1.8, 0);
-  private smoothVelX = 0;
-  private smoothVelZ = 0;
-  private smoothCamOcclusionDist = -1;
-  private camFloorQueryRefY = 0;
-  private camSampleFloorBound = (sx: number, sz: number) =>
-    this.sampleCameraFloorHeight(sx, sz, this.camFloorQueryRefY);
-  private incenseSmokeTemplateMat: THREE.ShaderMaterial | null = null;
 
   private keysPressed = new Set<string>();
   private joystickVec = { x: 0, y: 0 };
@@ -1514,13 +1503,7 @@ export class WorldEngine {
         lm.id === 'boudhanath-stupa' ||
         lm.id === 'pumdikot-shiva' ||
         lm.id === 'janaki-mandir' ||
-        lm.id === 'lumbini-buddha' ||
-        lm.id === 'vit-vellore-tower' ||
-        lm.id === 'aniflow-studio' ||
-        lm.id === 'breath-sensor-lab' ||
-        lm.id === 'agent-infra-monolith' ||
-        lm.id === 'nova-experience-campus' ||
-        lm.id === 'recruiter-beacon'
+        lm.id === 'lumbini-buddha'
       ) {
         this.registerComplexMicroDetails(built.group, lm.position.x, lm.position.z);
       }
@@ -2041,72 +2024,65 @@ export class WorldEngine {
         const smokeGeo = new THREE.BufferGeometry();
         smokeGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
         smokeGeo.setAttribute('aSmoke', new THREE.BufferAttribute(sAttr, 4));
-        if (!this.incenseSmokeTemplateMat) {
-          this.incenseSmokeTemplateMat = new THREE.ShaderMaterial({
-            transparent: true,
-            depthWrite: false,
-            blending: THREE.NormalBlending,
-            uniforms: {
-              uTime: { value: 0 },
-              uSkyColor: { value: new THREE.Color('#eef2f6') },
-            },
-            vertexShader: /* glsl */ `
-              attribute vec4 aSmoke;
-              uniform float uTime;
-              varying float vAlpha;
-              varying float vAge;
-              varying float vRot;
-              void main() {
-                float t = fract(uTime * aSmoke.y + aSmoke.x);
-                vAge = t;
-                vRot = aSmoke.x * 6.2831 + t * 2.4;
-                float sway = 0.015 + pow(t, 1.15) * aSmoke.w;
-                float phase = uTime * 1.45 + aSmoke.x * 6.2831 + t * 7.2;
-                vec3 p = position;
-                p.x += sin(phase) * sway + pow(t, 1.35) * 0.14;
-                p.z += cos(phase * 0.88 + 0.6) * sway + pow(t, 1.35) * 0.06;
-                p.y += pow(t, 0.86) * aSmoke.z;
-                vec4 mv = modelViewMatrix * vec4(p, 1.0);
-                float dist = max(1.0, -mv.z);
-                float fadeIn = smoothstep(0.0, 0.10, t);
-                float fadeOut = pow(1.0 - smoothstep(0.22, 1.0, t), 1.35);
-                float farFade = 1.0 - smoothstep(28.0, 62.0, dist);
-                vAlpha = fadeIn * fadeOut * farFade * 0.42;
-                gl_PointSize = clamp(mix(22.0, 88.0, pow(t, 0.72)) / dist, 2.0, 34.0);
-                gl_Position = projectionMatrix * mv;
-              }
-            `,
-            fragmentShader: /* glsl */ `
-              uniform vec3 uSkyColor;
-              varying float vAlpha;
-              varying float vAge;
-              varying float vRot;
-              void main() {
-                if (vAlpha <= 0.004) discard;
-                vec2 uv = gl_PointCoord - vec2(0.5);
-                float c = cos(vRot);
-                float s = sin(vRot);
-                vec2 r = vec2(uv.x * c - uv.y * s, uv.x * s + uv.y * c);
-                vec2 q = vec2(r.x * 1.5, r.y * 0.78);
-                q += 0.11 * vec2(sin(q.y * 9.0 + vAge * 6.0), cos(q.x * 8.0 - vAge * 5.0));
-                float d = length(q) * 2.0;
-                if (d > 0.94) discard;
-                float radial = pow(smoothstep(0.92, 0.06, d), 1.45);
-                float wisp = 0.62 + 0.38 * sin(q.x * 11.0 + q.y * 7.5 + vAge * 5.2);
-                vec3 smokeCol = mix(vec3(0.84, 0.86, 0.90), uSkyColor, 0.35);
-                float a = clamp(radial * wisp * vAlpha, 0.0, 0.38);
-                if (a < 0.004) discard;
-                gl_FragColor = vec4(smokeCol, a);
-              }
-            `,
-          });
-          this.incenseSmokeTemplateMat.customProgramCacheKey = () => 'incense-smoke-v1';
-        }
-        const smokeMat = this.incenseSmokeTemplateMat.clone();
-        smokeMat.uniforms = {
+        const smokeUniforms = {
           uTime: { value: 0 },
           uSkyColor: { value: new THREE.Color('#eef2f6') },
         };
+        const smokeMat = new THREE.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          blending: THREE.NormalBlending,
+          uniforms: smokeUniforms,
+          vertexShader: /* glsl */ `
+            attribute vec4 aSmoke;
+            uniform float uTime;
+            varying float vAlpha;
+            varying float vAge;
+            varying float vRot;
+            void main() {
+              float t = fract(uTime * aSmoke.y + aSmoke.x);
+              vAge = t;
+              vRot = aSmoke.x * 6.2831 + t * 2.4;
+              float sway = 0.015 + pow(t, 1.15) * aSmoke.w;
+              float phase = uTime * 1.45 + aSmoke.x * 6.2831 + t * 7.2;
+              vec3 p = position;
+              p.x += sin(phase) * sway + pow(t, 1.35) * 0.14;
+              p.z += cos(phase * 0.88 + 0.6) * sway + pow(t, 1.35) * 0.06;
+              p.y += pow(t, 0.86) * aSmoke.z;
+              vec4 mv = modelViewMatrix * vec4(p, 1.0);
+              float dist = max(1.0, -mv.z);
+              float fadeIn = smoothstep(0.0, 0.10, t);
+              float fadeOut = pow(1.0 - smoothstep(0.22, 1.0, t), 1.35);
+              float farFade = 1.0 - smoothstep(28.0, 62.0, dist);
+              vAlpha = fadeIn * fadeOut * farFade * 0.42;
+              gl_PointSize = clamp(mix(22.0, 88.0, pow(t, 0.72)) / dist, 2.0, 34.0);
+              gl_Position = projectionMatrix * mv;
+            }
+          `,
+          fragmentShader: /* glsl */ `
+            uniform vec3 uSkyColor;
+            varying float vAlpha;
+            varying float vAge;
+            varying float vRot;
+            void main() {
+              if (vAlpha <= 0.004) discard;
+              vec2 uv = gl_PointCoord - vec2(0.5);
+              float c = cos(vRot);
+              float s = sin(vRot);
+              vec2 r = vec2(uv.x * c - uv.y * s, uv.x * s + uv.y * c);
+              vec2 q = vec2(r.x * 1.5, r.y * 0.78);
+              q += 0.11 * vec2(sin(q.y * 9.0 + vAge * 6.0), cos(q.x * 8.0 - vAge * 5.0));
+              float d = length(q) * 2.0;
+              if (d > 0.94) discard;
+              float radial = pow(smoothstep(0.92, 0.06, d), 1.45);
+              float wisp = 0.62 + 0.38 * sin(q.x * 11.0 + q.y * 7.5 + vAge * 5.2);
+              vec3 smokeCol = mix(vec3(0.84, 0.86, 0.90), uSkyColor, 0.35);
+              float a = clamp(radial * wisp * vAlpha, 0.0, 0.38);
+              if (a < 0.004) discard;
+              gl_FragColor = vec4(smokeCol, a);
+            }
+          `,
+        });
         const smokePoints = new THREE.Points(smokeGeo, smokeMat);
         smokePoints.frustumCulled = false;
         smokePoints.renderOrder = 4;
@@ -2119,8 +2095,8 @@ export class WorldEngine {
           elapsed: number;
           skyColorHex: string;
         }) => {
-          smokeMat.uniforms.uTime.value = env.elapsed;
-          smokeMat.uniforms.uSkyColor.value.set(env.skyColorHex);
+          smokeUniforms.uTime.value = env.elapsed;
+          smokeUniforms.uSkyColor.value.set(env.skyColorHex);
         };
         this.animatedLandmarkNodes.push(artifact);
         this.animatedNodeAnchors.push({ isGlobal: false, x: spot.x, z: spot.z });
@@ -4010,20 +3986,18 @@ export class WorldEngine {
           }
           this.kickProp(bestPropIdx, dx, dz, 1.15);
         } else {
-          let bestTree: TreeSpot | null = null;
-          let bestTreeDistSq = 4.2 * 4.2;
-          forEachNearbyTreeSpot(this.playerPos.x, this.playerPos.z, 4.2, (tr) => {
-            const dx = tr.x - this.playerPos.x;
-            const dz = tr.z - this.playerPos.z;
-            const dSq = dx * dx + dz * dz;
-            if (dSq < bestTreeDistSq) {
-              bestTreeDistSq = dSq;
+          let bestTree: (typeof this.treeSpots)[number] | null = null;
+          let bestTreeDist = 4.2;
+          for (let i = 0; i < this.treeSpots.length; i++) {
+            const tr = this.treeSpots[i];
+            const d = Math.hypot(tr.x - this.playerPos.x, tr.z - this.playerPos.z);
+            if (d < bestTreeDist) {
+              bestTreeDist = d;
               bestTree = tr;
             }
-          });
+          }
           if (bestTree) {
-            const tr = bestTree as TreeSpot;
-            this.shakeTreeAt(tr.x, groundHeightAt(tr.x, tr.z), tr.z, tr.type, elapsed);
+            this.shakeTreeAt(bestTree.x, groundHeightAt(bestTree.x, bestTree.z), bestTree.z, bestTree.type, elapsed);
           }
         }
       }
@@ -4093,17 +4067,15 @@ export class WorldEngine {
       if (this.gameState !== 'playing') return;
       e.preventDefault();
       // Pinch zoom (ctrlKey) or coarse vertical scroll-wheel adjusts zoom; two-finger trackpad pan rotates free-look
-      const clampedDeltaX = Math.max(-180, Math.min(180, e.deltaX));
-      const clampedDeltaY = Math.max(-180, Math.min(180, e.deltaY));
       const isPinchZoom = e.ctrlKey;
       const isMouseWheelZoom =
-        !isPinchZoom && Math.abs(clampedDeltaX) < 1.2 && (e.deltaMode !== 0 || Math.abs(clampedDeltaY) >= 60);
+        !isPinchZoom && Math.abs(e.deltaX) < 1.2 && (e.deltaMode !== 0 || Math.abs(e.deltaY) >= 60);
       if (isPinchZoom || isMouseWheelZoom) {
-        const zoomStep = isPinchZoom ? clampedDeltaY * 0.045 : clampedDeltaY * 0.015;
+        const zoomStep = isPinchZoom ? e.deltaY * 0.045 : e.deltaY * 0.015;
         this.targetCameraDistance = Math.max(4.6, Math.min(68, this.targetCameraDistance + zoomStep));
       } else {
-        this.targetCameraYaw -= clampedDeltaX * 0.0042;
-        this.targetCameraPitch = clampCameraPitch(this.targetCameraPitch - clampedDeltaY * 0.0038);
+        this.targetCameraYaw -= e.deltaX * 0.0042;
+        this.targetCameraPitch = clampCameraPitch(this.targetCameraPitch - e.deltaY * 0.0038);
       }
     };
 
@@ -4526,7 +4498,6 @@ export class WorldEngine {
 
   public setCameraMode(mode: CameraViewMode): void {
     this.cameraMode = mode;
-    this.smoothCamOcclusionDist = -1;
     if (this.character?.root) {
       this.character.root.visible = Boolean(this.focusedLandmark) || mode !== 'first-person';
     }
@@ -5086,7 +5057,6 @@ export class WorldEngine {
 
   public setFocusedLandmark(lm: LandmarkData | null): void {
     this.focusedLandmark = lm;
-    this.smoothCamOcclusionDist = -1;
     if (this.character?.root) {
       this.character.root.visible = Boolean(lm) || this.cameraMode !== 'first-person';
     }
@@ -5129,7 +5099,7 @@ export class WorldEngine {
     return bvhY !== null ? Math.max(surfaceY, bvhY) : surfaceY;
   }
 
-  private applyCameraOcclusion(lookAt: THREE.Vector3, camPos: THREE.Vector3, dt = 0): void {
+  private applyCameraOcclusion(lookAt: THREE.Vector3, camPos: THREE.Vector3): void {
     if (this.cameraOccluders.length > 0) {
       _camRayDir.subVectors(camPos, lookAt);
       const desiredDist = _camRayDir.length();
@@ -5157,7 +5127,6 @@ export class WorldEngine {
             this.filteredOccludersScratch.push(this.cameraOccluders[s.objIndex]);
           }
         }
-        let hitSafeDist: number | null = null;
         if (this.filteredOccludersScratch.length > 0) {
           this.raycaster.layers.set(0);
           this.raycaster.near = 0.12;
@@ -5168,18 +5137,9 @@ export class WorldEngine {
           this.raycaster.far = Infinity;
           if (hits.length > 0) {
             const hitDist = hits[0].distance;
-            hitSafeDist = Math.min(Math.max(0.28, hitDist - 0.34), Math.max(0.16, hitDist - 0.16));
+            const safeDist = Math.min(Math.max(0.28, hitDist - 0.34), Math.max(0.16, hitDist - 0.16));
+            camPos.copy(lookAt).addScaledVector(_camRayDir, safeDist);
           }
-        }
-        const finalRayDist = stepSmoothCameraOcclusionDistance(
-          this.smoothCamOcclusionDist,
-          desiredDist,
-          hitSafeDist,
-          dt,
-        );
-        this.smoothCamOcclusionDist = finalRayDist;
-        if (finalRayDist < desiredDist - 0.001) {
-          camPos.copy(lookAt).addScaledVector(_camRayDir, finalRayDist);
         }
       }
     }
@@ -5196,7 +5156,6 @@ export class WorldEngine {
       camPos.z = bodhiCenterZ + bodhiDz * pushScale;
     }
 
-    this.camFloorQueryRefY = lookAt.y + 0.6;
     const cleared = resolveThirdPersonCameraFloorClearance(
       lookAt.x,
       lookAt.y,
@@ -5206,7 +5165,7 @@ export class WorldEngine {
       camPos.z,
       0.65,
       0.24,
-      this.camSampleFloorBound,
+      (sx, sz) => this.sampleCameraFloorHeight(sx, sz, lookAt.y + 0.6),
     );
     camPos.set(cleared.x, cleared.y, cleared.z);
 
@@ -5255,9 +5214,6 @@ export class WorldEngine {
     this.shadowForceDirty = true;
     this.playerPos.y = getSurfaceHeightAt(safe.x, safe.z, jumpRefY);
     this.playerVelY = 0;
-    this.smoothVelX = 0;
-    this.smoothVelZ = 0;
-    this.smoothCamOcclusionDist = -1;
     this.isGrounded = true;
     this.walkTarget = null;
     this.walkMarkerMesh.visible = false;
@@ -5401,9 +5357,6 @@ export class WorldEngine {
   public teleportToPoint3D(x: number, y: number, z: number, yaw = Math.PI): void {
     this.playerPos.set(x, y, z);
     this.playerVelY = 0;
-    this.smoothVelX = 0;
-    this.smoothVelZ = 0;
-    this.smoothCamOcclusionDist = -1;
     this.isGrounded = true;
     this.walkTarget = null;
     this.walkMarkerMesh.visible = false;
@@ -5435,22 +5388,6 @@ export class WorldEngine {
     this.targetCameraYaw = 0;
     this.cameraPitch = 0.45;
     this.targetCameraPitch = 0.45;
-  }
-
-  public getPlayerPose(): {
-    x: number;
-    y: number;
-    z: number;
-    yaw: number;
-    cameraYaw: number;
-  } {
-    return {
-      x: this.playerPos.x,
-      y: this.playerPos.y,
-      z: this.playerPos.z,
-      yaw: this.playerYaw,
-      cameraYaw: this.cameraYaw,
-    };
   }
 
   public setInitialDistanceWalked(meters: number): void {
@@ -6714,7 +6651,8 @@ export class WorldEngine {
 
         // Prop-vs-tree trunk bounce & foliage shake
         if (propSpeed > 0.25) {
-          forEachNearbyTreeSpot(prop.x, prop.z, prop.radius + 2.2, (tr) => {
+          for (let tIdx = 0; tIdx < this.treeSpots.length; tIdx++) {
+            const tr = this.treeSpots[tIdx];
             const tdx = prop.x - tr.x;
             const tdz = prop.z - tr.z;
             const minTr = prop.radius + 0.56 * tr.scale;
@@ -6732,9 +6670,9 @@ export class WorldEngine {
               if (propSpeed > 1.7 && elapsed - this.lastTreeShakeAt > 0.35) {
                 this.shakeTreeAt(tr.x, groundHeightAt(tr.x, tr.z), tr.z, tr.type, elapsed);
               }
-              return false;
+              break;
             }
-          });
+          }
         }
 
         // Water buoyancy, ripples, splashes & river current
@@ -6935,8 +6873,8 @@ export class WorldEngine {
     const wadingSpeedMul = surfaceKind === 'water' ? 0.78 : 1.0;
     const moveSpeed = (isSprinting ? 18.5 : 9.4) * wadingSpeedMul;
 
-    let targetVx = 0;
-    let targetVz = 0;
+    let stepDx = 0;
+    let stepDz = 0;
 
     if (hasManualInput) {
       _vec3.set(moveX, 0, moveZ).normalize();
@@ -6944,8 +6882,8 @@ export class WorldEngine {
       const cosY = Math.cos(this.cameraYaw);
       const worldX = _vec3.x * cosY + _vec3.z * sinY;
       const worldZ = -_vec3.x * sinY + _vec3.z * cosY;
-      targetVx = worldX * moveSpeed;
-      targetVz = worldZ * moveSpeed;
+      stepDx = worldX * moveSpeed * dt;
+      stepDz = worldZ * moveSpeed * dt;
     } else if (this.walkTarget) {
       const dx = this.walkTarget.x - this.playerPos.x;
       const dz = this.walkTarget.z - this.playerPos.z;
@@ -6954,22 +6892,10 @@ export class WorldEngine {
         this.walkTarget = null;
         this.walkMarkerMesh.visible = false;
       } else {
-        targetVx = (dx / dist) * moveSpeed;
-        targetVz = (dz / dist) * moveSpeed;
+        stepDx = (dx / dist) * moveSpeed * dt;
+        stepDz = (dz / dist) * moveSpeed * dt;
       }
     }
-
-    const smoothedVel = stepSmoothHorizontalVelocity(
-      this.smoothVelX,
-      this.smoothVelZ,
-      targetVx,
-      targetVz,
-      dt,
-    );
-    this.smoothVelX = smoothedVel.vx;
-    this.smoothVelZ = smoothedVel.vz;
-    const stepDx = smoothedVel.vx * dt;
-    const stepDz = smoothedVel.vz * dt;
 
     const movedDist = Math.hypot(stepDx, stepDz);
     const prevPlayerX = this.playerPos.x;
@@ -7046,15 +6972,16 @@ export class WorldEngine {
 
     // Bump nearest tree trunk if player walks/sprints right up against it
     if (movedDist > 0.002 && elapsed - this.lastTreeShakeAt > 0.42) {
-      forEachNearbyTreeSpot(this.playerPos.x, this.playerPos.z, 2.5, (tr) => {
+      for (let tIdx = 0; tIdx < this.treeSpots.length; tIdx++) {
+        const tr = this.treeSpots[tIdx];
         const hitR = 0.85 * tr.scale + 0.34;
         const tdx = this.playerPos.x - tr.x;
         const tdz = this.playerPos.z - tr.z;
         if (tdx * tdx + tdz * tdz < hitR * hitR) {
           this.shakeTreeAt(tr.x, groundHeightAt(tr.x, tr.z), tr.z, tr.type, elapsed);
-          return false;
+          break;
         }
-      });
+      }
     }
 
     const baseSurfaceY = getSurfaceHeightAt(
@@ -7089,7 +7016,7 @@ export class WorldEngine {
         }
       }
     } else {
-      this.playerPos.y = stepSmoothElevation(this.playerPos.y, floorY, dt);
+      this.playerPos.y = floorY;
       // Gentle shoreline water ripples when wading along water edges
       if (movedDist > 0.01 && elapsed - this.lastPlayerRippleAt > 0.28) {
         const pWater = this.getWaterSurfaceAt(this.playerPos.x, this.playerPos.z);
@@ -7220,7 +7147,7 @@ export class WorldEngine {
     this.currentCamPos.lerp(_camTargetPos, camDamp);
     this.currentLookAt.lerp(_camLookTarget, camDamp);
     if (!this.focusedLandmark && this.cameraMode !== 'first-person') {
-      this.applyCameraOcclusion(this.currentLookAt, this.currentCamPos, dt);
+      this.applyCameraOcclusion(this.currentLookAt, this.currentCamPos);
     }
     this.camera.position.copy(this.currentCamPos);
     this.camera.lookAt(this.currentLookAt);
@@ -7322,9 +7249,7 @@ export class WorldEngine {
       }
       if ((obj as THREE.Mesh).isMesh || (obj as THREE.Points).isPoints) {
         const renderable = obj as THREE.Mesh | THREE.Points;
-        if (!renderable.geometry?.userData?.__cachedSingleton) {
-          renderable.geometry?.dispose();
-        }
+        renderable.geometry?.dispose();
         if (Array.isArray(renderable.material)) {
           renderable.material.forEach((m) => {
             if (!m.userData?.__cachedSingleton) m.dispose();

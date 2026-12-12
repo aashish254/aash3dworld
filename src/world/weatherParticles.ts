@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { seededUnit as sharedSeededUnit } from './mathCraft';
 import {
   type WeatherKind,
   type WeatherParticleMode,
@@ -27,10 +28,8 @@ function modeToShaderIndex(mode: WeatherParticleMode): number {
 }
 
 function seededUnit(i: number, salt: number): number {
-  const x = Math.sin((i + 1) * 12.9898 + salt * 78.233) * 43758.5453;
-  return x - Math.floor(x);
+  return sharedSeededUnit(i + 1, salt);
 }
-
 export class WeatherParticleSystem {
   public readonly points: THREE.Points;
   public readonly material: THREE.ShaderMaterial;

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { heightCanvasToNormal } from './canvasCraft';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   BagmatiPrecinctMaterials,
@@ -25,49 +26,6 @@ function makeBotanyCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRende
   const ctx = c.getContext('2d', { willReadFrequently: true });
   if (!ctx) return null;
   return [c, ctx];
-}
-
-function heightToNormalCanvas(heightCanvas: HTMLCanvasElement, strength = 2.2): HTMLCanvasElement {
-  const w = heightCanvas.width;
-  const h = heightCanvas.height;
-  const srcCtx = heightCanvas.getContext('2d', { willReadFrequently: true })!;
-  const src = srcCtx.getImageData(0, 0, w, h).data;
-  const [out, dstCtx] = makeBotanyCanvas(w, h)!;
-  const img = dstCtx.createImageData(w, h);
-  const dst = img.data;
-  const sample = (x: number, y: number): number => {
-    const wx = ((x % w) + w) % w;
-    const wy = ((y % h) + h) % h;
-    return src[(wy * w + wx) * 4] / 255;
-  };
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const tl = sample(x - 1, y - 1);
-      const t = sample(x, y - 1);
-      const tr = sample(x + 1, y - 1);
-      const l = sample(x - 1, y);
-      const r = sample(x + 1, y);
-      const bl = sample(x - 1, y + 1);
-      const b = sample(x, y + 1);
-      const br = sample(x + 1, y + 1);
-      const dx = tr + 2 * r + br - (tl + 2 * l + bl);
-      const dy = bl + 2 * b + br - (tl + 2 * t + tr);
-      let nx = -dx * strength;
-      let ny = -dy * strength;
-      let nz = 1.0;
-      const inv = 1 / Math.hypot(nx, ny, nz);
-      nx *= inv;
-      ny *= inv;
-      nz *= inv;
-      const idx = (y * w + x) * 4;
-      dst[idx] = Math.round((nx * 0.5 + 0.5) * 255);
-      dst[idx + 1] = Math.round((ny * 0.5 + 0.5) * 255);
-      dst[idx + 2] = Math.round((nz * 0.5 + 0.5) * 255);
-      dst[idx + 3] = 255;
-    }
-  }
-  dstCtx.putImageData(img, 0, 0);
-  return out;
 }
 
 const _texCache = new Map<string, THREE.CanvasTexture>();
@@ -302,7 +260,7 @@ export function getPlanterBotanyMaterials(): PlanterBotanyMaterials {
     }
 
     soilMap = makeCachedTex('pashupati-planter-soil-albedo', sC, true, false, 2, 1.5);
-    soilNormal = makeCachedTex('pashupati-planter-soil-normal', heightToNormalCanvas(shC, 2.4), false, false, 2, 1.5);
+    soilNormal = makeCachedTex('pashupati-planter-soil-normal', heightCanvasToNormal(shC, 2.4), false, false, 2, 1.5);
   }
   const soilMat = new THREE.MeshStandardMaterial({
     map: soilMap,
@@ -344,7 +302,7 @@ export function getPlanterBotanyMaterials(): PlanterBotanyMaterials {
       bhCtx.stroke();
     }
     barkMap = makeCachedTex('pashupati-shrub-bark-albedo', bC, true, false, 2, 2);
-    barkNormal = makeCachedTex('pashupati-shrub-bark-normal', heightToNormalCanvas(bhC, 2.0), false, false, 2, 2);
+    barkNormal = makeCachedTex('pashupati-shrub-bark-normal', heightCanvasToNormal(bhC, 2.0), false, false, 2, 2);
   }
   const barkMat = new THREE.MeshStandardMaterial({
     map: barkMap,
@@ -430,7 +388,7 @@ export function getPlanterBotanyMaterials(): PlanterBotanyMaterials {
     }
 
     sprigMap = makeCachedTex('pashupati-shrub-sprig-albedo-v1', c, true, true);
-    sprigNormal = makeCachedTex('pashupati-shrub-sprig-normal-v1', heightToNormalCanvas(hc, 2.3), false, true);
+    sprigNormal = makeCachedTex('pashupati-shrub-sprig-normal-v1', heightCanvasToNormal(hc, 2.3), false, true);
   }
 
   const shrubSprigMat = new THREE.MeshStandardMaterial({
@@ -511,7 +469,7 @@ export function getPlanterBotanyMaterials(): PlanterBotanyMaterials {
     );
 
     fernMap = makeCachedTex('pashupati-fern-frond-albedo-v1', fc, true, true);
-    fernNormal = makeCachedTex('pashupati-fern-frond-normal-v1', heightToNormalCanvas(fhc, 2.2), false, true);
+    fernNormal = makeCachedTex('pashupati-fern-frond-normal-v1', heightCanvasToNormal(fhc, 2.2), false, true);
   }
   const fernFrondMat = new THREE.MeshStandardMaterial({
     map: fernMap,
@@ -584,7 +542,7 @@ export function getPlanterBotanyMaterials(): PlanterBotanyMaterials {
       }
     }
     mgMap = makeCachedTex('pashupati-marigold-leaf-albedo-v1', mc, true, true);
-    mgNormal = makeCachedTex('pashupati-marigold-leaf-normal-v1', heightToNormalCanvas(mhc, 2.0), false, true);
+    mgNormal = makeCachedTex('pashupati-marigold-leaf-normal-v1', heightCanvasToNormal(mhc, 2.0), false, true);
   }
   const marigoldSprigMat = new THREE.MeshStandardMaterial({
     map: mgMap,

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { clamp01, smoothstep } from './mathCraft';
 import { ProceduralTextureSet } from './proceduralTextures';
 import { WORLD_HAZE_UNIFORMS } from './mountainAndTerrain';
 
@@ -380,15 +381,6 @@ export function applyHimalayanTerrainShader(
         }`,
       );
   };
-}
-
-function clamp01(v: number): number {
-  return v < 0 ? 0 : v > 1 ? 1 : v;
-}
-
-function smoothstep(edge0: number, edge1: number, x: number): number {
-  const t = clamp01((x - edge0) / (edge1 - edge0));
-  return t * t * (3 - 2 * t);
 }
 
 // Fast deterministic 2D value noise for amphitheater sculpting

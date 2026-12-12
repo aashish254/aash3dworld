@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { makeHeadlessSafeCanvas as makeCanvas, heightToNormalCanvas, heightToAoCanvas } from './canvasCraft';
 import { JanakiMandirTextures, createJanakiMandirTextures } from './janakiMandirTextures';
 
 export interface ProceduralTextureSet {
@@ -96,14 +97,6 @@ export interface ProceduralTextureSet {
   dispose: () => void;
 }
 
-function makeCanvas(width: number, height: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
-  return [canvas, ctx];
-}
-
 function makeSeedRand(s: number): () => number {
   let state = s >>> 0;
   return () => {
@@ -116,119 +109,10 @@ function makeSeedRand(s: number): () => number {
  * Converts a grayscale height canvas into a tileable tangent-space normal map canvas
  * using a Sobel filter so stone joints, brick recesses, wood grain, and rock catch real light.
  */
-function heightToNormalCanvas(heightCanvas: HTMLCanvasElement, strength = 2.4): HTMLCanvasElement {
-  const w = heightCanvas.width;
-  const h = heightCanvas.height;
-  const hCtx = heightCanvas.getContext('2d', { willReadFrequently: true })!;
-  const src = hCtx.getImageData(0, 0, w, h).data;
-
-  const [outCanvas, outCtx] = makeCanvas(w, h);
-  const outImg = outCtx.createImageData(w, h);
-  const dst = outImg.data;
-
-  const sample = (x: number, y: number): number => {
-    const wx = ((x % w) + w) % w;
-    const wy = ((y % h) + h) % h;
-    return src[(wy * w + wx) * 4] / 255;
-  };
-
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const tl = sample(x - 1, y - 1);
-      const t = sample(x, y - 1);
-      const tr = sample(x + 1, y - 1);
-      const l = sample(x - 1, y);
-      const r = sample(x + 1, y);
-      const bl = sample(x - 1, y + 1);
-      const b = sample(x, y + 1);
-      const br = sample(x + 1, y + 1);
-
-      const dX = tr + 2 * r + br - (tl + 2 * l + bl);
-      const dY = bl + 2 * b + br - (tl + 2 * t + tr);
-
-      let nx = -dX * strength;
-      let ny = -dY * strength;
-      let nz = 1.0;
-      const invLen = 1 / Math.hypot(nx, ny, nz);
-      nx *= invLen;
-      ny *= invLen;
-      nz *= invLen;
-
-      const idx = (y * w + x) * 4;
-      dst[idx] = Math.round((nx * 0.5 + 0.5) * 255);
-      dst[idx + 1] = Math.round((ny * 0.5 + 0.5) * 255);
-      dst[idx + 2] = Math.round((nz * 0.5 + 0.5) * 255);
-      dst[idx + 3] = 255;
-    }
-  }
-
-  outCtx.putImageData(outImg, 0, 0);
-  return outCanvas;
-}
-
 /**
  * Computes crevice ambient occlusion from a grayscale heightmap canvas so mortar joints,
  * stone cobble seams, and rock fissures shade realistically under indirect illumination.
  */
-function heightToAoCanvas(
-  heightCanvas: HTMLCanvasElement,
-  radius = 3,
-  strength = 1.65,
-  floorMin = 84,
-): HTMLCanvasElement {
-  const w = heightCanvas.width;
-  const h = heightCanvas.height;
-  const hCtx = heightCanvas.getContext('2d', { willReadFrequently: true })!;
-  const src = hCtx.getImageData(0, 0, w, h).data;
-
-  const [outCanvas, outCtx] = makeCanvas(w, h);
-  const outImg = outCtx.createImageData(w, h);
-  const dst = outImg.data;
-
-  const r1 = Math.max(1, Math.round(radius));
-  const r2 = Math.max(2, Math.round(radius * 2));
-  const dirs = [
-    [r1, 0],
-    [-r1, 0],
-    [0, r1],
-    [0, -r1],
-    [r1, r1],
-    [-r1, r1],
-    [r1, -r1],
-    [-r1, -r1],
-    [r2, 0],
-    [-r2, 0],
-    [0, r2],
-    [0, -r2],
-  ];
-
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const center = src[(y * w + x) * 4] / 255;
-      let occ = 0;
-      for (let d = 0; d < dirs.length; d++) {
-        const sx = (((x + dirs[d][0]) % w) + w) % w;
-        const sy = (((y + dirs[d][1]) % h) + h) % h;
-        const neighbor = src[(sy * w + sx) * 4] / 255;
-        if (neighbor > center) {
-          occ += (neighbor - center) * (d < 8 ? 1.0 : 0.55);
-        }
-      }
-      const cavityBoost = center < 0.42 ? (0.42 - center) * 0.48 : 0;
-      const ao = Math.max(floorMin / 255, Math.min(1, 1 - (occ / 6.2) * strength - cavityBoost));
-      const v = Math.round(ao * 255);
-      const idx = (y * w + x) * 4;
-      dst[idx] = v;
-      dst[idx + 1] = v;
-      dst[idx + 2] = v;
-      dst[idx + 3] = 255;
-    }
-  }
-
-  outCtx.putImageData(outImg, 0, 0);
-  return outCanvas;
-}
-
 export function createProceduralTextures(maxAnisotropy: number): ProceduralTextureSet {
   const janaki = createJanakiMandirTextures(maxAnisotropy);
   const textures: THREE.Texture[] = [];

@@ -1,3 +1,5 @@
+import { hash2d } from './mathCraft';
+import { makeHeadlessSafeCanvas as makeCanvas } from './canvasCraft';
 import * as THREE from 'three';
 import { getCachedMaterial, getCachedTexture } from './meshOptimization';
 import { ProceduralTextureSet } from './proceduralTextures';
@@ -48,62 +50,6 @@ export interface PumdikotPbrMaterials {
   warmSandstoneTrimMat: THREE.MeshStandardMaterial;
   terracePavingMat: THREE.MeshStandardMaterial;
   stainedWindowMat: THREE.MeshStandardMaterial;
-}
-
-function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
-  if (typeof document === 'undefined') {
-    const noop = () => {};
-    const fakeData = { data: new Uint8ClampedArray(w * h * 4) };
-    const fakeGrad = { addColorStop: noop };
-    const fakeCtx = {
-      fillStyle: '',
-      strokeStyle: '',
-      lineWidth: 1,
-      lineCap: 'butt',
-      lineJoin: 'miter',
-      globalAlpha: 1,
-      font: '',
-      textAlign: 'left',
-      textBaseline: 'alphabetic',
-      fillRect: noop,
-      clearRect: noop,
-      strokeRect: noop,
-      fillText: noop,
-      strokeText: noop,
-      setLineDash: noop,
-      beginPath: noop,
-      arc: noop,
-      ellipse: noop,
-      moveTo: noop,
-      lineTo: noop,
-      quadraticCurveTo: noop,
-      bezierCurveTo: noop,
-      closePath: noop,
-      clip: noop,
-      fill: noop,
-      stroke: noop,
-      save: noop,
-      restore: noop,
-      translate: noop,
-      rotate: noop,
-      scale: noop,
-      createLinearGradient: () => fakeGrad,
-      createRadialGradient: () => fakeGrad,
-      getImageData: () => fakeData,
-      createImageData: () => fakeData,
-      putImageData: noop,
-    } as unknown as CanvasRenderingContext2D;
-    return [{ width: w, height: h, getContext: () => fakeCtx } as unknown as HTMLCanvasElement, fakeCtx];
-  }
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  return [c, c.getContext('2d', { willReadFrequently: true })!];
-}
-
-function hash2d(x: number, y: number, seed = 73): number {
-  const n = Math.sin(x * 127.1 + y * 311.7 + seed * 74.7) * 43758.5453123;
-  return n - Math.floor(n);
 }
 
 function heightCanvasToNormal(heightCanvas: HTMLCanvasElement, strength = 2.4): HTMLCanvasElement {

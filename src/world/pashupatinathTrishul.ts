@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { makeHeadlessSafeCanvas as createCanvas2D } from './canvasCraft';
 import { createRealisticDiyoFireRig, weldLatheSeamNormals } from './janakiMandirCraft';
 import { createMarigoldFloretGeometry } from './mayaDeviSculptureGeo';
 import { PashupatinathPbrMaterials } from './pashupatinathTextures';
@@ -32,16 +33,6 @@ interface TrishulMaterialPack {
 }
 
 const matPackCache = new WeakMap<PashupatinathPbrMaterials, TrishulMaterialPack>();
-
-function createCanvas2D(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] | null {
-  if (typeof document === 'undefined') return null;
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  const ctx = c.getContext('2d');
-  if (!ctx) return null;
-  return [c, ctx];
-}
 
 function getTrishulMaterials(mats: PashupatinathPbrMaterials): TrishulMaterialPack {
   const existing = matPackCache.get(mats);

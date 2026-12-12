@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { weldLatheSeamNormals } from './janakiMandirCraft';
+import { createUvScaledBox } from './pashupatinathFenceCraft';
 import { PASHUPATI_COMPLEX } from './pashupatinathData';
 import { PashupatinathPbrMaterials } from './pashupatinathTextures';
 import {
@@ -18,47 +19,6 @@ import {
   buildDetailedHangingTempleLantern,
   buildSculptedPadmaDiyoLamp,
 } from './pashupatinathTempleDetails';
-
-/**
- * Scales BoxGeometry UVs per face according to world dimensions (in meters)
- * so RepeatWrapping textures (Dachi Appa brick, white plaster, granite flagstones,
- * Jhingati tiles, Sal wood) render at true life-size physical scale instead of stretching.
- */
-function createUvScaledBox(
-  w: number,
-  h: number,
-  d: number,
-  tileU = 1.2,
-  tileV = 1.2,
-): THREE.BoxGeometry {
-  const geo = new THREE.BoxGeometry(w, h, d);
-  const uv = geo.getAttribute('uv');
-  const norm = geo.getAttribute('normal');
-  if (!uv || !norm) return geo;
-
-  for (let i = 0; i < uv.count; i++) {
-    const nx = Math.abs(norm.getX(i));
-    const ny = Math.abs(norm.getY(i));
-    let su = 1;
-    let sv = 1;
-    if (nx > 0.5) {
-      // ±X faces: span Z (d) by Y (h)
-      su = d / tileU;
-      sv = h / tileV;
-    } else if (ny > 0.5) {
-      // ±Y faces: span X (w) by Z (d)
-      su = w / tileU;
-      sv = d / tileV;
-    } else {
-      // ±Z faces: span X (w) by Y (h)
-      su = w / tileU;
-      sv = h / tileV;
-    }
-    uv.setXY(i, uv.getX(i) * su, uv.getY(i) * sv);
-  }
-  uv.needsUpdate = true;
-  return geo;
-}
 
 interface PatiSharedGeos {
   colShaftGeo: THREE.BufferGeometry;

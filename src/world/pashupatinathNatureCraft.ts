@@ -1,3 +1,5 @@
+import { hash2 } from './mathCraft';
+import { makeHeadlessSafeCanvas as makeCanvas } from './canvasCraft';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { BirdEnvironmentState } from './janakiMandirBirds';
@@ -176,21 +178,6 @@ const _mScratchA = new THREE.Vector3();
 const _mScratchB = new THREE.Vector3();
 const _mScratchFwd = new THREE.Vector3();
 const _mScratchRight = new THREE.Vector3();
-
-function hash2(x: number, y: number, seed = 17): number {
-  const n = Math.sin(x * 127.1 + y * 311.7 + seed * 74.7) * 43758.5453123;
-  return n - Math.floor(n);
-}
-
-function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] | null {
-  if (typeof document === 'undefined') return null;
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  const ctx = c.getContext('2d');
-  if (!ctx) return null;
-  return [c, ctx];
-}
 
 function heightCanvasToNormal(heightCanvas: HTMLCanvasElement, strength = 2.0): HTMLCanvasElement {
   const w = heightCanvas.width;

@@ -1,3 +1,6 @@
+import { lerp, seededUnit } from './mathCraft';
+export { lerp };
+
 export const PIGEON_PROXIMITY_COO_RADIUS = 6.0;
 export const PIGEON_FLUSH_RADIUS = 3.0;
 export const PIGEON_FLOCK_STARTLE_RADIUS = 5.5;
@@ -56,15 +59,6 @@ export interface PigeonSpatialWingFlapTrigger {
 export interface PigeonSpatialSoundCallbacks {
   onCoo?: (evt: PigeonSpatialCooTrigger) => void;
   onWingFlap?: (evt: PigeonSpatialWingFlapTrigger) => void;
-}
-
-export function lerp(a: number, b: number, t: number): number {
-  return a + (b - a) * t;
-}
-
-function seededUnit(seed: number, salt: number): number {
-  const s = Math.sin(seed * 12.9898 + salt * 78.233) * 43758.5453;
-  return s - Math.floor(s);
 }
 
 /**

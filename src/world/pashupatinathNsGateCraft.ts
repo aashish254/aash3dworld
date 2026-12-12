@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { weldLatheSeamNormals } from './janakiMandirCraft';
+import { createUvScaledBox } from './pashupatinathFenceCraft';
 import { PashupatinathPbrMaterials } from './pashupatinathTextures';
 import { buildCarvedTundalStrut } from './pashupatinathTempleCraft';
 import {
@@ -14,39 +15,6 @@ import {
   buildDetailedGoldenGajur,
   buildOrnateCarvedTorana,
 } from './pashupatinathWestGate';
-
-function createUvScaledBox(
-  w: number,
-  h: number,
-  d: number,
-  tileU = 1.2,
-  tileV = 1.2,
-): THREE.BoxGeometry {
-  const geo = new THREE.BoxGeometry(w, h, d);
-  const uv = geo.getAttribute('uv');
-  const norm = geo.getAttribute('normal');
-  if (!uv || !norm) return geo;
-
-  for (let i = 0; i < uv.count; i++) {
-    const nx = Math.abs(norm.getX(i));
-    const ny = Math.abs(norm.getY(i));
-    let su = 1;
-    let sv = 1;
-    if (nx > 0.5) {
-      su = d / tileU;
-      sv = h / tileV;
-    } else if (ny > 0.5) {
-      su = w / tileU;
-      sv = d / tileV;
-    } else {
-      su = w / tileU;
-      sv = h / tileV;
-    }
-    uv.setXY(i, uv.getX(i) * su, uv.getY(i) * sv);
-  }
-  uv.needsUpdate = true;
-  return geo;
-}
 
 interface RectPagodaRoofSpec {
   outerHalfX: number;

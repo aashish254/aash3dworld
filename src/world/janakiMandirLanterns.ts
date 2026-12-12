@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTF, GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { JanakiMandirTextures } from './janakiMandirTextures';
+import { seededUnit } from './mathCraft';
 import {
   computeIncenseSmokeProfile,
   computeIncenseVentOffsets,
@@ -48,11 +49,6 @@ interface LanternAnchorSpec {
   phaseIdx: number;
   hasPointLight: boolean;
   lightDistance?: number;
-}
-
-function seededUnit(i: number, salt: number): number {
-  const x = Math.sin(i * 12.9898 + salt * 78.233) * 43758.5453;
-  return x - Math.floor(x);
 }
 
 function createCourtyardIncenseSmoke(anchors: LanternAnchorSpec[]): {

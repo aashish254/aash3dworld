@@ -1,3 +1,4 @@
+import { smoothstep } from './mathCraft';
 export type EastPrecinctId =
   | 'vit-vellore-tower'
   | 'aniflow-studio'
@@ -359,11 +360,6 @@ export const EAST_PORTFOLIO_PRECINCTS: Record<EastPrecinctId, EastPortfolioPreci
 
 export const EAST_PORTFOLIO_PRECINCT_LIST: ReadonlyArray<EastPortfolioPrecinctSpec> =
   Object.values(EAST_PORTFOLIO_PRECINCTS);
-
-function smoothstep(edge0: number, edge1: number, x: number): number {
-  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
-  return t * t * (3 - 2 * t);
-}
 
 /**
  * Returns the matching East portfolio precinct when (x, z) falls inside its

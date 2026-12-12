@@ -719,9 +719,6 @@ export default function App() {
               onCloseHighlight={() => setActiveHighlight(null)}
               onJoystickMove={(x, y) => engineRef.current?.setJoystickInput(x, y)}
               onJump={() => engineRef.current?.triggerJump()}
-              getPlayerPose={() => engineRef.current?.getPlayerPose() ?? null}
-              discoveredIds={persisted.discoveredIds}
-              customWaypoints={persisted.customWaypoints}
             />
 
             <ControlDock
@@ -775,20 +772,11 @@ export default function App() {
         open={atlasOpen}
         discoveredIds={persisted.discoveredIds}
         customWaypoints={persisted.customWaypoints}
-        getPlayerPose={() => engineRef.current?.getPlayerPose() ?? null}
         onClose={() => setAtlasOpen(false)}
         onTeleportLandmark={handleTeleportLandmark}
         onTeleportWaypoint={(wp) => {
           engineRef.current?.teleportTo(wp.x, wp.z);
           setAtlasOpen(false);
-        }}
-        onTeleportCoords={(x, z) => {
-          engineRef.current?.teleportTo(x, z);
-          setAtlasOpen(false);
-        }}
-        onCreateWaypointAt={(x, z) => {
-          setAtlasOpen(false);
-          setPendingWaypointCoords({ x, z });
         }}
         onDeleteWaypoint={(id) =>
           setPersisted((prev) => ({

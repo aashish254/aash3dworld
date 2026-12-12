@@ -61,7 +61,7 @@ export function isInsideNoMergeSubtree(obj: THREE.Object3D): boolean {
   return false;
 }
 
-function isInsideOccluderSubtree(
+export function isInsideOccluderSubtree(
   obj: THREE.Object3D,
   extraOccluders?: Set<THREE.Object3D>,
 ): boolean {
@@ -324,7 +324,7 @@ export function mergeStaticMeshesByMaterial(
     }
   });
   geosToMergeFrom.forEach((g) => {
-    if (!g.userData?.__cachedSingleton && !stillReferenced.has(g)) g.dispose();
+    if (!stillReferenced.has(g)) g.dispose();
   });
 
   if (options.cameraOccludersOut) {

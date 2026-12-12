@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { hash2d } from './mathCraft';
+import { heightCanvasToNormalSimple } from './canvasCraft';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   createRealisticCauldronFireRig,
@@ -52,46 +54,6 @@ function makeProceduralCanvas(w: number, h: number): [HTMLCanvasElement, CanvasR
   const ctx = c.getContext('2d', { willReadFrequently: true });
   if (!ctx) return null;
   return [c, ctx];
-}
-
-function heightCanvasToNormalCanvas(heightCanvas: HTMLCanvasElement, strength = 1.9): HTMLCanvasElement {
-  const w = heightCanvas.width;
-  const h = heightCanvas.height;
-  const srcCtx = heightCanvas.getContext('2d', { willReadFrequently: true })!;
-  const src = srcCtx.getImageData(0, 0, w, h).data;
-  const out = document.createElement('canvas');
-  out.width = w;
-  out.height = h;
-  const dstCtx = out.getContext('2d')!;
-  const dstImg = dstCtx.createImageData(w, h);
-  const dst = dstImg.data;
-  const sample = (x: number, y: number): number => {
-    const wx = ((x % w) + w) % w;
-    const wy = ((y % h) + h) % h;
-    return src[(wy * w + wx) * 4] / 255;
-  };
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const dx = (sample(x + 1, y) - sample(x - 1, y)) * strength;
-      const dy = (sample(x, y + 1) - sample(x, y - 1)) * strength;
-      const nx = -dx;
-      const ny = -dy;
-      const nz = 1.0;
-      const inv = 1 / Math.hypot(nx, ny, nz);
-      const i = (y * w + x) * 4;
-      dst[i] = Math.round((nx * inv * 0.5 + 0.5) * 255);
-      dst[i + 1] = Math.round((ny * inv * 0.5 + 0.5) * 255);
-      dst[i + 2] = Math.round((nz * inv * 0.5 + 0.5) * 255);
-      dst[i + 3] = 255;
-    }
-  }
-  dstCtx.putImageData(dstImg, 0, 0);
-  return out;
-}
-
-function hash2d(a: number, b: number, seed = 31): number {
-  const n = Math.sin(a * 127.1 + b * 311.7 + seed * 74.7) * 43758.5453123;
-  return n - Math.floor(n);
 }
 
 function makeTex(
@@ -264,7 +226,7 @@ export function getBagmatiPrecinctMaterials(
   }
   const carvedStoneWarmMat = new THREE.MeshStandardMaterial({
     map: makeTex(warmStoneA[0], true, 1.5, 1.5),
-    normalMap: makeTex(heightCanvasToNormalCanvas(warmStoneH[0], 1.75), false, 1.5, 1.5),
+    normalMap: makeTex(heightCanvasToNormalSimple(warmStoneH[0], 1.75), false, 1.5, 1.5),
     normalScale: new THREE.Vector2(0.75, 0.75),
     roughnessMap: makeTex(warmStoneR[0], false, 1.5, 1.5),
     roughness: 0.86,
@@ -338,7 +300,7 @@ export function getBagmatiPrecinctMaterials(
       dh.stroke();
     }
   }
-  const darkGranNormal = makeTex(heightCanvasToNormalCanvas(darkGranH[0], 1.85), false, 1.5, 1.5);
+  const darkGranNormal = makeTex(heightCanvasToNormalSimple(darkGranH[0], 1.85), false, 1.5, 1.5);
   const weatheredGraniteDarkMat = new THREE.MeshStandardMaterial({
     map: makeTex(darkGranA[0], true, 1.5, 1.5),
     normalMap: darkGranNormal,
@@ -400,7 +362,7 @@ export function getBagmatiPrecinctMaterials(
   }
   const shivalayaStoneLightMat = new THREE.MeshStandardMaterial({
     map: makeTex(shivA[0], true, 1.35, 1.35),
-    normalMap: makeTex(heightCanvasToNormalCanvas(shivH[0], 1.15), false, 1.35, 1.35),
+    normalMap: makeTex(heightCanvasToNormalSimple(shivH[0], 1.15), false, 1.35, 1.35),
     normalScale: new THREE.Vector2(0.42, 0.42),
     roughnessMap: makeTex(shivR[0], false, 1.35, 1.35),
     roughness: 0.78,
@@ -409,7 +371,7 @@ export function getBagmatiPrecinctMaterials(
 
   const shivalayaCarvedTrimMat = new THREE.MeshStandardMaterial({
     map: makeTex(warmStoneA[0], true, 1.85, 1.85),
-    normalMap: makeTex(heightCanvasToNormalCanvas(warmStoneH[0], 1.85), false, 1.85, 1.85),
+    normalMap: makeTex(heightCanvasToNormalSimple(warmStoneH[0], 1.85), false, 1.85, 1.85),
     normalScale: new THREE.Vector2(0.75, 0.75),
     color: 0xa69780,
     roughness: 0.84,
@@ -469,7 +431,7 @@ export function getBagmatiPrecinctMaterials(
   }
   const sleshmantakBarkMat = new THREE.MeshStandardMaterial({
     map: makeTex(barkA[0], true, 2, 2),
-    normalMap: makeTex(heightCanvasToNormalCanvas(barkH[0], 2.0), false, 2, 2),
+    normalMap: makeTex(heightCanvasToNormalSimple(barkH[0], 2.0), false, 2, 2),
     normalScale: new THREE.Vector2(0.95, 0.95),
     roughness: 0.94,
     metalness: 0.02,
@@ -513,14 +475,14 @@ export function getBagmatiPrecinctMaterials(
   }
   const sleshmantakCanopyMat = new THREE.MeshStandardMaterial({
     map: makeTex(leafA[0], true, 2, 2),
-    normalMap: makeTex(heightCanvasToNormalCanvas(leafH[0], 1.6), false, 2, 2),
+    normalMap: makeTex(heightCanvasToNormalSimple(leafH[0], 1.6), false, 2, 2),
     normalScale: new THREE.Vector2(0.85, 0.85),
     roughness: 0.84,
     metalness: 0.02,
   });
   const sleshmantakUnderstoryMat = new THREE.MeshStandardMaterial({
     map: makeTex(leafA[0], true, 1.5, 1.5),
-    normalMap: makeTex(heightCanvasToNormalCanvas(leafH[0], 1.6), false, 1.5, 1.5),
+    normalMap: makeTex(heightCanvasToNormalSimple(leafH[0], 1.6), false, 1.5, 1.5),
     normalScale: new THREE.Vector2(0.75, 0.75),
     color: 0xc2d8a8,
     roughness: 0.86,
@@ -553,7 +515,7 @@ export function getBagmatiPrecinctMaterials(
   }
   const polishedShaligramMat = new THREE.MeshStandardMaterial({
     map: makeTex(shalA[0], true, 1.4, 1.4),
-    normalMap: makeTex(heightCanvasToNormalCanvas(shalH[0], 0.9), false, 1.4, 1.4),
+    normalMap: makeTex(heightCanvasToNormalSimple(shalH[0], 0.9), false, 1.4, 1.4),
     normalScale: new THREE.Vector2(0.32, 0.32),
     roughness: 0.24,
     metalness: 0.08,
@@ -588,7 +550,7 @@ export function getBagmatiPrecinctMaterials(
     pa.globalAlpha = 1;
     return new THREE.MeshStandardMaterial({
       map: makeTex(pA[0], true, 1, 1),
-      normalMap: makeTex(heightCanvasToNormalCanvas(pH[0], 1.5), false, 1, 1),
+      normalMap: makeTex(heightCanvasToNormalSimple(pH[0], 1.5), false, 1, 1),
       normalScale: new THREE.Vector2(0.55, 0.55),
       roughness: rough,
       metalness: 0.02,
