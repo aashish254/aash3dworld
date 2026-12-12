@@ -10,6 +10,7 @@ import {
   isPashupatinathWalkable,
 } from './pashupatinathData';
 import {
+  BOUDHA_COMPLEX,
   BOUDHA_INTERACTIVE_SPOTS,
   carveBoudhanathGround,
   getBoudha108PrayerWheelPlacements,
@@ -33,7 +34,6 @@ import {
   isInEastPortfolioHardSurface,
   isInEastPortfolioPrecinct,
 } from './portfolioCampusData';
-import { lerp, smoothstep } from './mathCraft';
 
 export type WeatherKind = 'clear' | 'mist' | 'foggy' | 'rain' | 'snow';
 export type TimePreset = 'live' | 'dawn' | 'noon' | 'dusk' | 'night';
@@ -1829,6 +1829,36 @@ function getTreeSpotGrid(): SpatialPointBucket {
     cachedTreeSpotGrid = buildSpatialBuckets(getWorldTreeSpots(), 8);
   }
   return cachedTreeSpotGrid;
+}
+
+export function forEachNearbyTreeSpot(
+  x: number,
+  z: number,
+  radius: number,
+  cb: (spot: TreeSpot) => boolean | void,
+): void {
+  const spots = getWorldTreeSpots();
+  const grid = getTreeSpotGrid();
+  const cs = grid.cellSize;
+  const gx0 = Math.floor((x - radius) / cs);
+  const gx1 = Math.floor((x + radius) / cs);
+  const gz0 = Math.floor((z - radius) / cs);
+  const gz1 = Math.floor((z + radius) / cs);
+  const rSq = radius * radius;
+  for (let gx = gx0; gx <= gx1; gx++) {
+    for (let gz = gz0; gz <= gz1; gz++) {
+      const bucket = grid.buckets.get((gx + 4096) * 8192 + (gz + 4096));
+      if (!bucket) continue;
+      for (let i = 0; i < bucket.length; i++) {
+        const spot = spots[bucket[i]];
+        const dx = spot.x - x;
+        const dz = spot.z - z;
+        if (dx * dx + dz * dz <= rSq) {
+          if (cb(spot) === false) return;
+        }
+      }
+    }
+  }
 }
 
 function getBoulderSpotGrid(): SpatialPointBucket {
@@ -4431,6 +4461,15 @@ export function computeLumbiniSpatialAudioState(
   };
 }
 
+function lerp(a: number, b: number, t: number): number {
+  return a + (b - a) * t;
+}
+
+function smoothstep(edge0: number, edge1: number, x: number): number {
+  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+
 function lerpHexColor(hexA: string, hexB: string, t: number): string {
   const a = parseInt(hexA.slice(1), 16);
   const b = parseInt(hexB.slice(1), 16);
@@ -5859,24 +5898,29 @@ export function computeContextualWorldAction(
       targetZ: gompaBowl.z,
     };
   }
-  const boudhaWheels = getBoudha108PrayerWheelPlacements();
-  let bestKoraIdx = -1;
-  let bestKoraDist = 2.95;
-  for (let i = 0; i < boudhaWheels.length; i++) {
-    const d = Math.hypot(playerX - boudhaWheels[i].worldX, playerZ - boudhaWheels[i].worldZ);
-    if (d < bestKoraDist) {
-      bestKoraDist = d;
-      bestKoraIdx = i;
+  if (
+    Math.abs(playerX - BOUDHA_COMPLEX.centerX) <= 72 &&
+    Math.abs(playerZ - BOUDHA_COMPLEX.centerZ) <= 72
+  ) {
+    const boudhaWheels = getBoudha108PrayerWheelPlacements();
+    let bestKoraIdx = -1;
+    let bestKoraDist = 2.95;
+    for (let i = 0; i < boudhaWheels.length; i++) {
+      const d = Math.hypot(playerX - boudhaWheels[i].worldX, playerZ - boudhaWheels[i].worldZ);
+      if (d < bestKoraDist) {
+        bestKoraDist = d;
+        bestKoraIdx = i;
+      }
     }
-  }
-  if (bestKoraIdx >= 0) {
-    return {
-      kind: 'spin-boudha-kora-wheels',
-      label: 'Spin 108 Kora Brass Prayer Wheels',
-      targetX: boudhaWheels[bestKoraIdx].worldX,
-      targetZ: boudhaWheels[bestKoraIdx].worldZ,
-      index: bestKoraIdx,
-    };
+    if (bestKoraIdx >= 0) {
+      return {
+        kind: 'spin-boudha-kora-wheels',
+        label: 'Spin 108 Kora Brass Prayer Wheels',
+        targetX: boudhaWheels[bestKoraIdx].worldX,
+        targetZ: boudhaWheels[bestKoraIdx].worldZ,
+        index: bestKoraIdx,
+      };
+    }
   }
 
   // 0b. Pumdikot Mahadev Interactive Rituals, Inner Sanctum & Upper 108-Lingam Terrace
