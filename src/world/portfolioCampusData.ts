@@ -216,7 +216,6 @@ export const EAST_PORTFOLIO_PRECINCTS: Record<EastPrecinctId, EastPortfolioPreci
     plazaY: 0.3,
     gateHalfW: 3.8,
     connectedSides: ['west', 'east', 'north', 'south'],
-    openPerimeter: true,
     rects: [
       { id: 'vit-clock-tower-plinth', lx: 0, lz: 0, halfX: 4.5, halfZ: 4.5 },
       { id: 'vit-gate-main-monolith', lx: -13.9, lz: -15.8, halfX: 3.4, halfZ: 2.0 },

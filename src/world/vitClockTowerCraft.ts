@@ -32,7 +32,7 @@ function makeTowerTex(
 /**
  * Cool Silver-Pearl Himalayan Limestone ashlar material (replaces beige sandstone!).
  */
-function createSilverLimestoneMaterial(textures: ProceduralTextureSet): THREE.MeshStandardMaterial {
+export function createSilverLimestoneMaterial(textures: ProceduralTextureSet): THREE.MeshStandardMaterial {
   const map = makeTowerTex('vit-tower-silver-limestone-map-v3', 512, 512, (ctx, w, h) => {
     const rand = mulberry32(8421);
     const g = ctx.createLinearGradient(0, 0, 0, h);
@@ -105,7 +105,7 @@ function createSilverLimestoneMaterial(textures: ProceduralTextureSet): THREE.Me
 /**
  * Deep Midnight Charcoal-Slate accent stone for water-table plinth, frieze, and consoles.
  */
-function createMidnightSlateMaterial(textures: ProceduralTextureSet): THREE.MeshStandardMaterial {
+export function createMidnightSlateMaterial(textures: ProceduralTextureSet): THREE.MeshStandardMaterial {
   return getCachedMaterial(textures, 'vit-tower-midnight-slate-mat-v3', () =>
     new THREE.MeshStandardMaterial({
       map: textures.cobbleMap,
@@ -122,7 +122,7 @@ function createMidnightSlateMaterial(textures: ProceduralTextureSet): THREE.Mesh
 /**
  * Rich Heritage Claret-Terracotta Masonry Brick for the tower shaft & portico bays.
  */
-function createClaretBrickMaterial(textures: ProceduralTextureSet): THREE.MeshStandardMaterial {
+export function createClaretBrickMaterial(textures: ProceduralTextureSet): THREE.MeshStandardMaterial {
   return getCachedMaterial(textures, 'vit-tower-claret-brick-mat-v3', () =>
     new THREE.MeshStandardMaterial({
       map: textures.brickMap,
@@ -141,7 +141,7 @@ function createClaretBrickMaterial(textures: ProceduralTextureSet): THREE.MeshSt
 /**
  * Rich Oxidized Verdigris-Teal Patina Copper for ribbed cupolas.
  */
-function createVerdigrisCopperMaterial(textures: ProceduralTextureSet): THREE.MeshStandardMaterial {
+export function createVerdigrisCopperMaterial(textures: ProceduralTextureSet): THREE.MeshStandardMaterial {
   return getCachedMaterial(textures, 'vit-tower-verdigris-copper-mat-v3', () =>
     new THREE.MeshStandardMaterial({
       color: 0x27776b,

@@ -20,6 +20,10 @@ import {
 } from './portfolioCampusTextures';
 import { buildVitMainGateMonument } from './vitGateMonumentCraft';
 import { buildVitClockTower } from './vitClockTowerCraft';
+import {
+  buildDetailedHeritageStreetLamp,
+  buildEducationPerimeterFence,
+} from './educationFenceCraft';
 import { buildKmcStoneStatue } from './kmcStoneStatueCraft';
 import {
   buildBsafeBreathPatentStoneStatue,
@@ -140,19 +144,7 @@ function addLampBollard(
   mats: PortfolioCampusMaterials,
   accentMat?: THREE.Material,
 ): void {
-  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 2.35, 10), mats.wroughtIronMat);
-  post.position.set(x, y + 1.18, z);
-  post.castShadow = true;
-  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.12, 0.14, 10), mats.brassMat);
-  collar.position.set(x, y + 2.36, z);
-  const globe = new THREE.Mesh(
-    new THREE.SphereGeometry(0.16, 12, 10),
-    accentMat ?? mats.warmLampMat,
-  );
-  globe.position.set(x, y + 2.54, z);
-  const cap = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.16, 10), mats.wroughtIronMat);
-  cap.position.set(x, y + 2.74, z);
-  parent.add(post, collar, globe, cap);
+  buildDetailedHeritageStreetLamp(parent, x, y, z, undefined, mats, accentMat);
 }
 
 function addCourtyardPlanter(
@@ -411,21 +403,52 @@ function buildPrecinctShell(
         gateGroup.add(stepMesh);
       }
 
-      // Flanking stone edge bollards on apron curbs
+      // Flanking multi-tiered stone & brass edge bollards on apron curbs
       for (const bx of [-spec.gateHalfW - 0.35, spec.gateHalfW + 0.35]) {
         for (const dist of [1.8, 4.2]) {
-          const bollard = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.18, 0.22, 0.72, 10),
-            mats.sandstoneMat,
-          );
-          bollard.position.set(bx, 0.36, localOutSign * dist);
-          bollard.castShadow = true;
-          const bTip = new THREE.Mesh(
-            new THREE.SphereGeometry(0.15, 8, 6),
-            options.archAccentMat,
-          );
-          bTip.position.set(bx, 0.78, localOutSign * dist);
-          gateGroup.add(bollard, bTip);
+          if (isOpenGarden) {
+            const bBase = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.24, 0.27, 0.14, 8),
+              mats.obsidianSteelMat,
+            );
+            bBase.position.set(bx, 0.07, localOutSign * dist);
+            const bollard = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.15, 0.19, 0.56, 12),
+              mats.whitePlasterMat,
+            );
+            bollard.position.set(bx, 0.41, localOutSign * dist);
+            bollard.castShadow = true;
+            const neckRing = new THREE.Mesh(
+              new THREE.TorusGeometry(0.155, 0.02, 5, 12),
+              mats.brassMat,
+            );
+            neckRing.rotation.x = Math.PI / 2;
+            neckRing.position.set(bx, 0.68, localOutSign * dist);
+            const capDome = new THREE.Mesh(
+              new THREE.SphereGeometry(0.15, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55),
+              mats.obsidianSteelMat,
+            );
+            capDome.position.set(bx, 0.69, localOutSign * dist);
+            const finial = new THREE.Mesh(
+              new THREE.ConeGeometry(0.055, 0.14, 6),
+              mats.brassMat,
+            );
+            finial.position.set(bx, 0.89, localOutSign * dist);
+            gateGroup.add(bBase, bollard, neckRing, capDome, finial);
+          } else {
+            const bollard = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.18, 0.22, 0.72, 10),
+              mats.sandstoneMat,
+            );
+            bollard.position.set(bx, 0.36, localOutSign * dist);
+            bollard.castShadow = true;
+            const bTip = new THREE.Mesh(
+              new THREE.SphereGeometry(0.15, 8, 6),
+              options.archAccentMat,
+            );
+            bTip.position.set(bx, 0.78, localOutSign * dist);
+            gateGroup.add(bollard, bTip);
+          }
         }
       }
     } else if (!isOpenGarden) {
@@ -1101,6 +1124,9 @@ export function createEducationCampus(textures: ProceduralTextureSet): LandmarkB
     gateTitle: 'VIT VELLORE · KMSS EDUCATION',
     openGardenPerimeter: true,
   });
+
+  // Hyper-detailed Heritage University Limestone, Claret-Brick & Wrought-Iron Perimeter Fence
+  group.add(buildEducationPerimeterFence(textures, mats, spec));
 
   // ---------------------------------------------------------------------------
   // 4 Manicured Green Campus Quad Lawns (open & unfenced, flush with courtyard)
