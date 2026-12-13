@@ -844,11 +844,7 @@ export const ROAD_PATHS: Array<Array<[number, number]>> = [
   [[37.5, -24.0], [45.0, -25.4], [62.0, -28.0], [68.5, -28.0], [74.2, -28.0]],
   // [5] Education Precinct East Gate Apron (141.8, -28) -> Projects Foundry (8 Builds) West Gate Apron (228.2, -72)
   [[141.8, -28.0], [150.0, -28.0], [184.0, -48.0], [216.0, -72.0], [228.2, -72.0]],
-  // [6] Projects Foundry North Gate Apron (268, -109.8) -> Research & Patents South Gate Apron (242, -187.2)
-  [[268.0, -109.8], [268.0, -120.0], [254.0, -154.0], [242.0, -178.0], [242.0, -187.2]],
-  // [7] Research & Patents West Gate Apron (206.2, -222) -> Education Precinct North Gate Apron (108, -61.8)
-  [[206.2, -222.0], [196.0, -222.0], [156.0, -178.0], [118.0, -112.0], [108.0, -74.0], [108.0, -61.8]],
-  // [8] Education Precinct South Gate Apron (108, 5.8) -> Mid-Valley Y-Junction (58, 115)
+  // [6] Education Precinct South Gate Apron (108, 5.8) -> Mid-Valley Y-Junction (58, 115)
   [[108.0, 5.8], [108.0, 18.0], [100.0, 64.0], [82.0, 96.0], [58.0, 115.0]],
   // [9] Smooth continuous boulevard from Spawn passing Janaki Approach -> Janaki Chowk East Gate (-53.9, 128.5)
   [[0, 6], [-14, 24], [-23.5, 42.0], [-32, 62], [-38, 94], [-42, 122], [-46.5, 128.5], [-50.5, 128.5], [-53.9, 128.5]],
@@ -5062,16 +5058,6 @@ export const LANDMARK_APPROACH_CUE_SPECS: Record<string, LandmarkApproachCueSpec
     noteDurSec: 0.78,
     shimmerRatio: 3.0,
     baseGain: 0.029,
-  },
-  'breath-sensor-lab': {
-    landmarkId: 'breath-sensor-lab',
-    motifName: 'Observatory Crystalline Resonance',
-    notesHz: [466.16, 698.46, 932.33],
-    waveType: 'sine',
-    stepSec: 0.16,
-    noteDurSec: 0.92,
-    shimmerRatio: 2.5,
-    baseGain: 0.028,
   },
   'nova-experience-campus': {
     landmarkId: 'nova-experience-campus',

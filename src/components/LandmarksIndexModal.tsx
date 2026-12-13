@@ -79,7 +79,6 @@ const SHORT_LABELS: Record<string, string> = {
   'lumbini-buddha': 'Lumbini',
   'vit-vellore-tower': 'VIT & KMSS',
   'aniflow-studio': '8 Builds Foundry',
-  'breath-sensor-lab': 'Research & Patents',
   'agent-infra-monolith': 'Open Source (380+)',
   'nova-experience-campus': 'Experience & Certs',
   'recruiter-beacon': 'Signal Hub',

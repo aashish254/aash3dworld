@@ -1278,12 +1278,11 @@ function buildBlueprintsCanvas(w: number, h: number): HTMLCanvasElement {
   }
 
   // -------------------------------------------------------------------------
-  // 6. ALL 6 EAST-BANK PORTFOLIO CAMPUSES (Full Precincts, Gates & Buildings)
+  // 6. ALL 5 EAST-BANK PORTFOLIO CAMPUSES (Full Precincts, Gates & Buildings)
   // -------------------------------------------------------------------------
   const precinctAccents: Record<string, string> = {
     'vit-vellore-tower': '#e05d44',
     'aniflow-studio': '#38bdf8',
-    'breath-sensor-lab': '#a78bfa',
     'agent-infra-monolith': '#10b981',
     'nova-experience-campus': '#06b6d4',
     'recruiter-beacon': '#f59e0b',

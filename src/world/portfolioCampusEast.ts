@@ -30,6 +30,13 @@ import {
   buildOriginLayerForensicPatentStoneStatue,
 } from './patentStoneStatuesCraft';
 import {
+  buildNepalTelecomComplex,
+  buildNepalTelecomLogoStoneStatue,
+} from './nepalTelecomCraft';
+import { buildCareerCompassObelisk } from './careerCompassObeliskCraft';
+import { buildNovaSoftwarePavilion } from './novaSoftwareCraft';
+import { buildCredentialsOrreryMonument } from './credentialsOrreryCraft';
+import {
   addDetailedQuadCornerTree,
   addDetailedTerracottaPlanter,
   updateBotanicalCraftTime,
@@ -1659,180 +1666,7 @@ export function createProjectsFoundryCampus(textures: ProceduralTextureSet): Lan
 }
 
 /**
- * 3. RESEARCH & PATENTS COMPLEX (60m x 58m) — B-SAFE.AI Bio-Sensor Dome
- *    + OriginLayer Forensic Hall + Overhead Skybridge + Twin Patent Rotunda
- */
-export function createResearchPatentComplex(textures: ProceduralTextureSet): LandmarkBuildResult {
-  const spec = EAST_PORTFOLIO_PRECINCTS['breath-sensor-lab'];
-  const mats = createPortfolioCampusMaterials(textures);
-  const group = new THREE.Group();
-  const beaconLights: THREE.PointLight[] = [];
-  const animatedNodes: THREE.Object3D[] = [];
-
-  buildPrecinctShell(group, spec, mats, {
-    plazaMat: mats.granitePlazaMat,
-    trimMat: mats.obsidianSteelMat,
-    archAccentMat: mats.violetAccentMat,
-    gateTitle: 'RESEARCH & PATENTS SANCTUARY',
-  });
-
-  // Central Twin-Patent Seal Rotunda (0, 0, r = 4.2m)
-  const rotunda = new THREE.Group();
-  rotunda.position.y = 0.1;
-  const rPlinth = new THREE.Mesh(new THREE.CylinderGeometry(4.0, 4.3, 0.65, 24), mats.sandstoneMat);
-  rPlinth.position.y = 0.325;
-  rPlinth.castShadow = true;
-  rPlinth.receiveShadow = true;
-  rotunda.add(rPlinth);
-
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
-    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 4.6, 12), mats.brushedAluminumMat);
-    col.position.set(Math.cos(a) * 3.4, 2.95, Math.sin(a) * 3.4);
-    col.castShadow = true;
-    rotunda.add(col);
-  }
-  const rRingTop = new THREE.Mesh(new THREE.TorusGeometry(3.4, 0.24, 10, 32), mats.obsidianSteelMat);
-  rRingTop.rotation.x = Math.PI / 2;
-  rRingTop.position.y = 5.35;
-  rotunda.add(rRingTop);
-
-  const orbitalSeal = new THREE.Mesh(new THREE.OctahedronGeometry(1.15, 1), mats.violetAccentMat);
-  orbitalSeal.position.y = 3.2;
-  const orbitalRing = new THREE.Mesh(new THREE.TorusGeometry(1.85, 0.075, 8, 32), mats.cyanAccentMat);
-  orbitalRing.position.y = 3.2;
-  orbitalRing.rotation.x = Math.PI / 3;
-  rotunda.add(orbitalSeal, orbitalRing);
-  animatedNodes.push(orbitalSeal, orbitalRing);
-  group.add(rotunda);
-
-  // West Wing (-17.5, -1.5): B-SAFE.AI Geodesic Bio-Sensor Dome (r = 7.6m)
-  const bsafeWing = new THREE.Group();
-  bsafeWing.position.set(-17.5, 0.1, -1.5);
-  const bBase = new THREE.Mesh(new THREE.CylinderGeometry(7.3, 7.6, 0.72, 24), mats.whitePlasterMat);
-  bBase.position.y = 0.36;
-  bBase.castShadow = true;
-  bBase.receiveShadow = true;
-  const bGlass = new THREE.Mesh(
-    new THREE.SphereGeometry(6.2, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.54),
-    mats.cleanGlassMat,
-  );
-  bGlass.position.y = 0.72;
-  bGlass.renderOrder = 2;
-  const bWire = new THREE.Mesh(
-    new THREE.IcosahedronGeometry(6.28, 1),
-    new THREE.MeshStandardMaterial({
-      color: 0x4b5563,
-      wireframe: true,
-      roughness: 0.35,
-      metalness: 0.85,
-    }),
-  );
-  bWire.position.y = 2.8;
-
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2;
-    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, 3.6, 12), mats.brushedAluminumMat);
-    col.position.set(Math.cos(a) * 3.8, 2.5, Math.sin(a) * 3.8);
-    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10), mats.violetAccentMat);
-    tip.position.set(Math.cos(a) * 3.8, 4.45, Math.sin(a) * 3.8);
-    bsafeWing.add(col, tip);
-  }
-  const genCore = new THREE.Mesh(new THREE.IcosahedronGeometry(1.4, 0), mats.violetAccentMat);
-  genCore.position.y = 3.8;
-  bsafeWing.add(bBase, bGlass, bWire, genCore);
-  animatedNodes.push(genCore);
-  addFramedBoard(bsafeWing, 6.2, 3.8, mats.bsafePatentMat, mats.obsidianSteelMat, 5.2, 2.8, 5.5, 0.45, true);
-  group.add(bsafeWing);
-
-  // East Wing (17.5, -1.5): OriginLayer Optical Forensics & Paper Hall
-  const origWing = new THREE.Group();
-  origWing.position.set(17.5, 0.1, -1.5);
-  const oBase = new THREE.Mesh(new THREE.BoxGeometry(14.2, 0.72, 17.0), mats.sandstoneMat);
-  oBase.position.y = 0.36;
-  oBase.castShadow = true;
-  oBase.receiveShadow = true;
-  const oHall = new THREE.Mesh(new THREE.BoxGeometry(12.6, 5.8, 15.2), mats.obsidianSteelMat);
-  oHall.position.y = 3.6;
-  oHall.castShadow = true;
-  const oCrown = new THREE.Mesh(new THREE.BoxGeometry(13.8, 0.55, 16.4), mats.brushedAluminumMat);
-  oCrown.position.y = 6.75;
-  oCrown.castShadow = true;
-  const oRoofPrism = new THREE.Mesh(new THREE.ConeGeometry(4.2, 2.4, 4), mats.cleanGlassMat);
-  oRoofPrism.rotation.y = Math.PI / 4;
-  oRoofPrism.position.y = 8.15;
-  origWing.add(oBase, oHall, oCrown, oRoofPrism);
-  addFramedBoard(origWing, 6.6, 4.1, mats.originPatentMat, mats.brushedAluminumMat, -6.42, 3.4, 0, -Math.PI / 2, false);
-  group.add(origWing);
-
-  // Elevated Glass Skybridge (spans at y = 6.2m safely clear of players walking below)
-  const skybridgeDeck = new THREE.Mesh(new THREE.BoxGeometry(22.5, 0.36, 3.2), mats.brushedAluminumMat);
-  skybridgeDeck.position.set(0, 6.3, -1.5);
-  skybridgeDeck.castShadow = true;
-  const skybridgeGlass = new THREE.Mesh(new THREE.BoxGeometry(22.2, 2.2, 2.8), mats.cleanGlassMat);
-  skybridgeGlass.position.set(0, 7.6, -1.5);
-  const skybridgeRoof = new THREE.Mesh(new THREE.BoxGeometry(22.6, 0.24, 3.3), mats.obsidianSteelMat);
-  skybridgeRoof.position.set(0, 8.85, -1.5);
-  group.add(skybridgeDeck, skybridgeGlass, skybridgeRoof);
-
-  // North Reading Cloister Stele Pavilions (±10.5, -18.5)
-  const paperStele = new THREE.Group();
-  paperStele.position.set(-10.5, 0.1, -18.5);
-  const psBase = new THREE.Mesh(new THREE.BoxGeometry(7.0, 0.52, 4.8), mats.sandstoneMat);
-  psBase.position.y = 0.26;
-  const psMon = new THREE.Mesh(new THREE.BoxGeometry(6.2, 4.1, 0.65), mats.obsidianSteelMat);
-  psMon.position.y = 2.55;
-  psMon.castShadow = true;
-  paperStele.add(psBase, psMon);
-  addFramedBoard(paperStele, 5.8, 3.6, mats.researchPaperMat, mats.amberAccentMat, 0, 2.55, 0.36, 0, true);
-  group.add(paperStele);
-
-  const patStele = new THREE.Group();
-  patStele.position.set(10.5, 0.1, -18.5);
-  const ptBase = new THREE.Mesh(new THREE.BoxGeometry(7.0, 0.52, 4.8), mats.sandstoneMat);
-  ptBase.position.y = 0.26;
-  const ptMon = new THREE.Mesh(new THREE.BoxGeometry(6.2, 4.1, 0.65), mats.obsidianSteelMat);
-  ptMon.position.y = 2.55;
-  ptMon.castShadow = true;
-  patStele.add(ptBase, ptMon);
-  addFramedBoard(patStele, 5.8, 3.6, mats.bsafePatentMat, mats.violetAccentMat, 0, 2.55, 0.36, 0, true);
-  group.add(patStele);
-
-  addEntranceStele(
-    group,
-    -6.0,
-    25.0,
-    'RESEARCH & PATENTS',
-    '',
-    '#a78bfa',
-    textures,
-    mats,
-  );
-
-  const light = new THREE.PointLight(0xa78bfa, 1.9, 32, 1.5);
-  light.position.set(0, 6.4, -1.5);
-  group.add(light);
-  beaconLights.push(light);
-
-  group.add(makeContactShadowDisc(7.5, textures.contactShadowMap));
-
-  const hitMesh = new THREE.Mesh(
-    new THREE.BoxGeometry(60, 14, 58),
-    new THREE.MeshBasicMaterial({ visible: false }),
-  );
-  hitMesh.position.y = 6.5;
-  hitMesh.layers.set(1);
-  hitMesh.userData.noMerge = true;
-  group.add(hitMesh);
-
-  for (const node of animatedNodes) node.userData.noMerge = true;
-  mergeStaticMeshesByMaterial(group, { preserveCustomShaderMaterials: true });
-
-  return { group, hitMesh, beaconLights, animatedNodes };
-}
-
-/**
- * 4. OPEN SOURCE COMMONS (66m x 62m) — Commit-DAG Citadel Spire
+ * 3. OPEN SOURCE COMMONS (66m x 62m) — Commit-DAG Citadel Spire
  *    + NandhaKishorM/laya 320-PR Pavilion + code-charity Guild Hall + 16 Org Steles
  */
 export function createOpenSourceCommons(textures: ProceduralTextureSet): LandmarkBuildResult {
@@ -1987,7 +1821,7 @@ export function createOpenSourceCommons(textures: ProceduralTextureSet): Landmar
 }
 
 /**
- * 5. EXPERIENCE & CREDENTIALS HALL (54m x 52m) — Nova Software Company
+ * 4. EXPERIENCE & CREDENTIALS HALL (54m x 52m) — Nova Software Company
  *    + Nepal Telecom FTTH/ODN Microwave Relay + 6 Verified Certifications
  */
 export function createExperienceCertsComplex(textures: ProceduralTextureSet): LandmarkBuildResult {
@@ -2004,143 +1838,56 @@ export function createExperienceCertsComplex(textures: ProceduralTextureSet): La
     gateTitle: 'CAREER & CERTIFICATIONS HALL',
   });
 
-  // Central Career Timeline Compass Obelisk (0, 0, r = 3.3m)
-  const obelisk = new THREE.Group();
-  obelisk.position.y = 0.1;
-  const oBase = new THREE.Mesh(new THREE.CylinderGeometry(3.1, 3.3, 0.56, 16), mats.sandstoneMat);
-  oBase.position.y = 0.28;
-  oBase.castShadow = true;
-  oBase.receiveShadow = true;
-  const oShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 1.05, 7.6, 8), mats.obsidianSteelMat);
-  oShaft.position.y = 4.35;
-  oShaft.castShadow = true;
-  const oTip = new THREE.Mesh(new THREE.ConeGeometry(0.62, 1.4, 8), mats.brassMat);
-  oTip.position.y = 8.85;
-  const oHalo = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.06, 8, 28), mats.cyanAccentMat);
-  oHalo.position.y = 8.2;
-  oHalo.rotation.x = Math.PI / 3;
-  obelisk.add(oBase, oShaft, oTip, oHalo);
-  animatedNodes.push(oHalo);
-  group.add(obelisk);
+  // Central Career Timeline Compass Obelisk (0, 0, r <= 3.26m)
+  const obeliskBuilt = buildCareerCompassObelisk(textures, mats);
+  group.add(obeliskBuilt.group);
+  animatedNodes.push(...obeliskBuilt.animatedNodes);
 
-  // NW (-14.5, -12.5): Nova Software Company Pvt. Ltd. Studio
-  const nova = new THREE.Group();
-  nova.position.set(-14.5, 0.1, -12.5);
-  const nBase = new THREE.Mesh(new THREE.BoxGeometry(12.2, 0.65, 9.8), mats.sandstoneMat);
-  nBase.position.y = 0.325;
-  nBase.castShadow = true;
-  nBase.receiveShadow = true;
-  const nBody = new THREE.Mesh(new THREE.BoxGeometry(11.0, 5.2, 8.4), mats.obsidianSteelMat);
-  nBody.position.y = 3.25;
-  nBody.castShadow = true;
-  const nGlass = new THREE.Mesh(new THREE.PlaneGeometry(9.6, 3.8), mats.windowBayMat);
-  nGlass.position.set(0, 3.4, -4.22);
-  nGlass.rotation.y = Math.PI;
-  const nRoof = new THREE.Mesh(new THREE.BoxGeometry(12.2, 0.36, 9.6), mats.brushedAluminumMat);
-  nRoof.position.y = 6.0;
-  nRoof.castShadow = true;
-  nova.add(nBase, nBody, nGlass, nRoof);
-  addFramedBoard(nova, 7.6, 3.8, mats.novaStudioMat, mats.brushedAluminumMat, 0, 3.2, 4.28, 0, false);
-  group.add(nova);
+  // NW (-14.5, -12.5): Creative Nova Software Company Pvt. Ltd. Kinetic Atelier & Conservatory
+  const novaBuilt = buildNovaSoftwarePavilion(textures, mats, -14.5, -12.5);
+  group.add(novaBuilt.group);
+  animatedNodes.push(...novaBuilt.animatedNodes);
 
-  // NE (14.5, -12.5): Nepal Telecom Wire Line Directorate & 14m Microwave Relay Tower
-  const telecom = new THREE.Group();
-  telecom.position.set(14.5, 0.1, -12.5);
-  const tBase = new THREE.Mesh(new THREE.BoxGeometry(12.2, 0.65, 9.8), mats.sandstoneMat);
-  tBase.position.y = 0.325;
-  tBase.castShadow = true;
-  tBase.receiveShadow = true;
-  const tShelter = new THREE.Mesh(new THREE.BoxGeometry(10.6, 4.2, 7.8), mats.whitePlasterMat);
-  tShelter.position.y = 2.75;
-  tShelter.castShadow = true;
-  const tTrim = new THREE.Mesh(new THREE.BoxGeometry(11.0, 0.28, 8.2), mats.cyanAccentMat);
-  tTrim.position.y = 4.95;
+  // NE (14.5, -12.5): Ultra-Detailed Nepal Telecom Wire Line Directorate, FTTH Yard & 18m Lattice Cell/Microwave Tower
+  const ntcBuilt = buildNepalTelecomComplex(textures, mats, 14.5, -12.5);
+  group.add(ntcBuilt.group);
+  animatedNodes.push(...ntcBuilt.animatedNodes);
 
-  // 4-legged Tapered Steel Microwave Lattice Mast atop Telecom Hall (rising to 14.2m)
-  for (const lx of [-1.25, 1.25]) {
-    for (const lz of [-1.25, 1.25]) {
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.15, 8.4, 8), mats.brushedAluminumMat);
-      leg.position.set(lx * 0.72, 9.2, lz * 0.72);
-      leg.rotation.z = lx * 0.06;
-      leg.rotation.x = -lz * 0.06;
-      leg.castShadow = true;
-      telecom.add(leg);
-    }
-  }
-  for (const cy of [6.8, 9.2, 11.6]) {
-    const ring = new THREE.Mesh(new THREE.BoxGeometry(2.2 - (cy - 6.8) * 0.15, 0.12, 2.2 - (cy - 6.8) * 0.15), mats.obsidianSteelMat);
-    ring.position.y = cy;
-    telecom.add(ring);
-  }
-  const dishGroup = new THREE.Group();
-  dishGroup.position.set(0, 12.6, 0);
-  const dish = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 0.35, 0.45, 20), mats.whitePlasterMat);
-  dish.rotation.x = Math.PI / 2.4;
-  dish.position.z = 0.45;
-  const beaconCap = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), mats.amberAccentMat);
-  beaconCap.position.y = 1.25;
-  dishGroup.add(dish, beaconCap);
-  telecom.add(dishGroup);
-  animatedNodes.push(dishGroup);
+  // Foreground Courtyard Monument (5.95, -11.4): Carved Granite & Brushed-Gold Nepal Telecom Logo Stone Statue
+  const ntcStatueBuilt = buildNepalTelecomLogoStoneStatue(textures, mats, 5.95, -11.4, -0.22);
+  group.add(ntcStatueBuilt.root);
+  animatedNodes.push(...ntcStatueBuilt.animatedNodes);
 
-  // Colored FTTH Fiber Optic Cable Spools beside Telecom Yard
-  for (let si = 0; si < 3; si++) {
-    const spool = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.7, 14), mats.brassMat);
-    spool.rotation.z = Math.PI / 2;
-    spool.position.set(-4.2 + si * 1.4, 1.05, -4.4);
-    telecom.add(spool);
-  }
-  telecom.add(tBase, tShelter, tTrim);
-  addFramedBoard(telecom, 7.6, 3.8, mats.nepalTelecomMat, mats.obsidianSteelMat, 0, 2.9, 3.96, 0, false);
-  group.add(telecom);
+  // SW & SE (±14.5, 12.5): Twin Kinetic Horological Credential Orrery & Glass-Vitrine Monuments
+  const westOrreryBuilt = buildCredentialsOrreryMonument(textures, mats, -14.5, 12.5, -0.42, {
+    triadLabel: 'AI, Cloud & Systems Triad',
+    triadSubtitle: 'Verified Technical Credentials',
+    primaryAccentHex: '#38bdf8',
+    secondaryAccentHex: '#34d399',
+    seed: 701,
+    certs: [
+      { id: 'ibm', title: 'GEN AI Using IBM Watsonx', issuer: 'AdroitProLearn', date: 'Jun 2025', accent: '#38bdf8' },
+      { id: 'ms', title: 'System Administration', issuer: 'Microsoft & LinkedIn', date: 'Sep 2024', accent: '#60a5fa' },
+      { id: 'tata', title: 'GenAI Data Analytics', issuer: 'Tata Forage', date: 'Oct 2025', accent: '#34d399' },
+    ],
+  });
+  group.add(westOrreryBuilt.group);
+  animatedNodes.push(...westOrreryBuilt.animatedNodes);
 
-  // SW & SE (±14.5, 12.5): Twin Hall of Credentials (3 Illuminated Certs per Wing = 6 Total)
-  const certsLeft: Array<[string, string, string, string, string]> = [
-    ['ibm', 'GEN AI Using IBM Watsonx', 'AdroitProLearn', 'Jun 2025', '#38bdf8'],
-    ['ms', 'System Administration', 'Microsoft & LinkedIn', 'Sep 2024', '#60a5fa'],
-    ['tata', 'GenAI Data Analytics', 'Tata Forage', 'Oct 2025', '#34d399'],
-  ];
-  const certsRight: Array<[string, string, string, string, string]> = [
-    ['deloitte-da', 'Data Analytics', 'Deloitte Australia', 'Oct 2025', '#10b981'],
-    ['deloitte-tech', 'Technology Consulting', 'Deloitte Australia', 'Oct 2025', '#22d3ee'],
-    ['deloitte-cyber', 'Cyber Security', 'Deloitte Australia', 'Oct 2025', '#a78bfa'],
-  ];
-
-  const buildCertPavilion = (
-    lx: number,
-    lz: number,
-    certs: Array<[string, string, string, string, string]>,
-  ) => {
-    const cg = new THREE.Group();
-    cg.position.set(lx, 0.1, lz);
-    const cBase = new THREE.Mesh(new THREE.BoxGeometry(12.2, 0.62, 9.4), mats.sandstoneMat);
-    cBase.position.y = 0.31;
-    cBase.castShadow = true;
-    cBase.receiveShadow = true;
-    const cWall = new THREE.Mesh(new THREE.BoxGeometry(11.4, 4.4, 1.2), mats.obsidianSteelMat);
-    cWall.position.set(0, 2.8, 3.2);
-    cWall.castShadow = true;
-    const cRoof = new THREE.Mesh(new THREE.BoxGeometry(12.0, 0.38, 9.2), mats.sandstoneMat);
-    cRoof.position.y = 5.2;
-    cRoof.castShadow = true;
-    for (const cx of [-5.2, -1.75, 1.75, 5.2]) {
-      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 4.4, 12), mats.sandstoneMat);
-      col.position.set(cx, 2.8, -3.8);
-      col.castShadow = true;
-      cg.add(col);
-    }
-    cg.add(cBase, cWall, cRoof);
-
-    certs.forEach(([id, title, issuer, date, accent], idx) => {
-      const bx = (idx - 1) * 3.55;
-      const certMat = mats.getCertPlaqueMat(id, title, issuer, date, accent);
-      addFramedBoard(cg, 3.15, 1.9, certMat, mats.brassMat, bx, 2.75, 2.52, Math.PI, false);
-    });
-    group.add(cg);
-  };
-
-  buildCertPavilion(-14.5, 12.5, certsLeft);
-  buildCertPavilion(14.5, 12.5, certsRight);
+  const eastOrreryBuilt = buildCredentialsOrreryMonument(textures, mats, 14.5, 12.5, 0.42, {
+    triadLabel: 'Deloitte Australia Triad',
+    triadSubtitle: 'Virtual Experience Credentials',
+    primaryAccentHex: '#22d3ee',
+    secondaryAccentHex: '#a78bfa',
+    seed: 809,
+    certs: [
+      { id: 'deloitte-da', title: 'Data Analytics', issuer: 'Deloitte Australia', date: 'Oct 2025', accent: '#10b981' },
+      { id: 'deloitte-tech', title: 'Technology Consulting', issuer: 'Deloitte Australia', date: 'Oct 2025', accent: '#22d3ee' },
+      { id: 'deloitte-cyber', title: 'Cyber Security', issuer: 'Deloitte Australia', date: 'Oct 2025', accent: '#a78bfa' },
+    ],
+  });
+  group.add(eastOrreryBuilt.group);
+  animatedNodes.push(...eastOrreryBuilt.animatedNodes);
 
   addEntranceStele(
     group,
@@ -2161,10 +1908,10 @@ export function createExperienceCertsComplex(textures: ProceduralTextureSet): La
   group.add(makeContactShadowDisc(6.8, textures.contactShadowMap));
 
   const hitMesh = new THREE.Mesh(
-    new THREE.BoxGeometry(54, 16, 52),
+    new THREE.BoxGeometry(54, 25, 52),
     new THREE.MeshBasicMaterial({ visible: false }),
   );
-  hitMesh.position.y = 7.5;
+  hitMesh.position.y = 12.0;
   hitMesh.layers.set(1);
   hitMesh.userData.noMerge = true;
   group.add(hitMesh);
@@ -2176,7 +1923,7 @@ export function createExperienceCertsComplex(textures: ProceduralTextureSet): La
 }
 
 /**
- * 6. KATHMANDU SIGNAL HUB (50m x 50m at (142, 296)) — Contact Plaza
+ * 5. KATHMANDU SIGNAL HUB (50m x 50m at (142, 296)) — Contact Plaza
  *    + UTC+05:45 Observatory + Diplomatic Postbox Portico + 6 Channel Pylons
  */
 export function createRecruiterEmbassy(textures: ProceduralTextureSet): LandmarkBuildResult {

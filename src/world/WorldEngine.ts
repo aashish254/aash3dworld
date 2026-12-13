@@ -139,7 +139,6 @@ import {
   createOpenSourceCommons,
   createProjectsFoundryCampus,
   createRecruiterEmbassy,
-  createResearchPatentComplex,
 } from './portfolioCampusEast';
 import { soundEngine } from './soundEngine';
 import { BirdEnvironmentState, createAmbientWorldBirds } from './janakiMandirBirds';
@@ -1258,7 +1257,6 @@ export class WorldEngine {
       'lumbini-buddha': () => createLumbiniBuddha(this.textures, this.isSoftwareGl),
       'vit-vellore-tower': () => createEducationCampus(this.textures),
       'aniflow-studio': () => createProjectsFoundryCampus(this.textures),
-      'breath-sensor-lab': () => createResearchPatentComplex(this.textures),
       'agent-infra-monolith': () => createOpenSourceCommons(this.textures),
       'nova-experience-campus': () => createExperienceCertsComplex(this.textures),
       'recruiter-beacon': () => createRecruiterEmbassy(this.textures),
@@ -1564,7 +1562,6 @@ export class WorldEngine {
         lm.id === 'lumbini-buddha' ||
         lm.id === 'vit-vellore-tower' ||
         lm.id === 'aniflow-studio' ||
-        lm.id === 'breath-sensor-lab' ||
         lm.id === 'agent-infra-monolith' ||
         lm.id === 'nova-experience-campus' ||
         lm.id === 'recruiter-beacon'
@@ -4948,7 +4945,6 @@ export class WorldEngine {
     const id = lm.id;
     const isTallTower = id === 'vit-vellore-tower';
     const isProjects = id === 'aniflow-studio';
-    const isResearch = id === 'breath-sensor-lab';
     const isOpenSource = id === 'agent-infra-monolith';
     const isExperience = id === 'nova-experience-campus';
     const isContact = id === 'recruiter-beacon';
@@ -4971,7 +4967,7 @@ export class WorldEngine {
                 ? 9.0
                 : isOpenSource
                   ? 9.5
-                  : isResearch || isContact
+                  : isContact
                     ? 8.5
                     : isProjects
                       ? 8.2
@@ -4992,10 +4988,8 @@ export class WorldEngine {
                 ? 60.0
                 : isOpenSource
                   ? 58.0
-                  : isResearch
-                    ? 56.0
-                    : isTallTower
-                      ? 54.0
+                  : isTallTower
+                    ? 54.0
                       : isExperience
                         ? 52.0
                         : isContact
@@ -5013,10 +5007,8 @@ export class WorldEngine {
               ? 10.5
               : isOpenSource
                 ? 10.0
-                : isResearch
-                  ? 9.5
-                  : isTallTower
-                    ? 9.2
+                : isTallTower
+                  ? 9.2
                     : isExperience || isContact
                       ? 8.8
                       : 4.5;

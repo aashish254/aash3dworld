@@ -872,10 +872,8 @@ export function createDioramaTerrain(textures: ProceduralTextureSet): THREE.Mesh
                   ? 50
                   : lm.id === 'agent-infra-monolith'
                     ? 48
-                    : lm.id === 'breath-sensor-lab'
-                      ? 44
-                      : lm.id === 'vit-vellore-tower'
-                        ? 42
+                    : lm.id === 'vit-vellore-tower'
+                      ? 42
                         : lm.id === 'nova-experience-campus'
                           ? 40
                           : lm.id === 'recruiter-beacon'

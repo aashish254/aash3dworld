@@ -41,7 +41,6 @@ export const ENGINEERING_GROUP_IDS = [
   'vit-vellore-tower',
   'aniflow-studio',
   'agent-infra-monolith',
-  'breath-sensor-lab',
   'nova-experience-campus',
 ];
 
@@ -103,7 +102,7 @@ export const ACHIEVEMENTS: AchievementDefinition[] = [
   {
     id: 'builder-circuit',
     title: 'Systems & Research Trail',
-    description: 'Explore Education, Flagship Projects, Open Source Commons, Research & Patents, and Career Experience.',
+    description: 'Explore Education, Flagship Projects, Open Source Commons, and Career Experience.',
     category: 'engineering',
     requiredLandmarkIds: ENGINEERING_GROUP_IDS,
     evaluate: ({ discoveredIds }) => evaluateLandmarkGroup(discoveredIds, ENGINEERING_GROUP_IDS),

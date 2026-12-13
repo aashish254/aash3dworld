@@ -202,30 +202,6 @@ export const LANDMARKS: LandmarkData[] = [
     ],
   },
   {
-    id: 'breath-sensor-lab',
-    title: 'Research & Patents Complex · B-SAFE.AI & OriginLayer',
-    subtitle: 'Patents IN202641010439 A1 & IN202641117426 A1 · Forensic Paper',
-    era: 'Indian Patent Office · Dual Applications 2026',
-    category: 'research',
-    zoneName: 'Research & Patents Sanctuary',
-    position: { x: 242, z: -222 },
-    approachOffset: { x: 0, z: 33 },
-    interactRadius: 48,
-    accentColor: '#a78bfa',
-    summary:
-      'Twin-wing 60m × 58m research sanctuary joined by an elevated glass skybridge and central Patent Seal Rotunda: the West Bio-Medical Geodesic Dome houses B-SAFE.AI (Indian Patent App No. 202641010439 / IN202641010439 A1, filed Feb 2026 with VIT & Dr. Yokesh Babu Sundaresan — secured breath sensor array + GenAI disease diagnosis), while the East Optical Forensics Hall houses the OriginLayer Patent (IN202641117426 A1, published Oct 2026 with Dr. E S Madhan) and the co-authored research paper with Rahul Yadav and Bibek Gami.',
-    highlights: [
-      'B-SAFE.AI (IN202641010439 A1): Secured breath sensor array & GenAI non-invasive diagnosis (Under examination)',
-      'OriginLayer Patent (IN202641117426 A1): Forensic localization & source attribution of AI-generated/manipulated media',
-      'Co-authored research paper on dynamic reliability-weighted fusion & disagreement-aware calibration (w/ Rahul Yadav & Bibek Gami)',
-    ],
-    stack: ['IN202641010439 A1', 'IN202641117426 A1', 'Sensor Arrays', 'DCT Forensics', 'Calibration'],
-    links: [
-      { label: 'Research Overview', url: 'https://www.aashishkumarmahato.com.np/research' },
-      { label: 'Patents Record', url: 'https://www.aashishkumarmahato.com.np/patents' },
-    ],
-  },
-  {
     id: 'agent-infra-monolith',
     title: 'Open Source Commons · 380+ Merged PRs',
     subtitle: '28 Repositories · 21 Owners · Laya, Apple, Meta, Microsoft & MDN',

@@ -63,7 +63,10 @@ function loadPersistedState(): PersistedState {
       const parsed = JSON.parse(raw) as Partial<PersistedState>;
       if (Array.isArray(parsed.discoveredIds)) {
         discoveredIds = parsed.discoveredIds.filter(
-          (id) => typeof id === 'string' && id !== 'orbital-astrolabe',
+          (id) =>
+            typeof id === 'string' &&
+            id !== 'orbital-astrolabe' &&
+            id !== 'breath-sensor-lab',
         );
       }
       if (Array.isArray(parsed.customWaypoints)) {
@@ -75,6 +78,7 @@ function loadPersistedState(): PersistedState {
             Boolean(entry) &&
             typeof entry.id === 'string' &&
             entry.id !== 'orbital-astrolabe' &&
+            entry.id !== 'breath-sensor-lab' &&
             typeof entry.visitedAt === 'number' &&
             Number.isFinite(entry.visitedAt),
         );

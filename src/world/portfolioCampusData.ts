@@ -2,7 +2,6 @@ import { smoothstep } from './mathCraft';
 export type EastPrecinctId =
   | 'vit-vellore-tower'
   | 'aniflow-studio'
-  | 'breath-sensor-lab'
   | 'agent-infra-monolith'
   | 'nova-experience-campus'
   | 'recruiter-beacon';
@@ -215,7 +214,7 @@ export const EAST_PORTFOLIO_PRECINCTS: Record<EastPrecinctId, EastPortfolioPreci
     groundY: 0.2,
     plazaY: 0.3,
     gateHalfW: 3.8,
-    connectedSides: ['west', 'east', 'north', 'south'],
+    connectedSides: ['west', 'east', 'south'],
     rects: [
       { id: 'vit-clock-tower-plinth', lx: 0, lz: 0, halfX: 4.5, halfZ: 4.5 },
       { id: 'vit-gate-main-monolith', lx: -13.9, lz: -15.8, halfX: 3.4, halfZ: 2.0 },
@@ -248,7 +247,7 @@ export const EAST_PORTFOLIO_PRECINCTS: Record<EastPrecinctId, EastPortfolioPreci
     groundY: 0.2,
     plazaY: 0.3,
     gateHalfW: 4.0,
-    connectedSides: ['west', 'north', 'south'],
+    connectedSides: ['west', 'south'],
     rects: [
       { id: 'systems-foundry-atrium', lx: 0, lz: 0, halfX: 4.6, halfZ: 4.6 },
       ...PROJECTS_FOUNDRY_PAVILIONS.map((p) => ({
@@ -265,28 +264,6 @@ export const EAST_PORTFOLIO_PRECINCTS: Record<EastPrecinctId, EastPortfolioPreci
       { id: 'compute-rack-ne', lx: 6.8, lz: -6.8, radius: 1.15 },
       { id: 'compute-rack-sw', lx: -6.8, lz: 6.8, radius: 1.15 },
       { id: 'compute-rack-se', lx: 6.8, lz: 6.8, radius: 1.15 },
-    ],
-  },
-
-  'breath-sensor-lab': {
-    id: 'breath-sensor-lab',
-    centerX: 242,
-    centerZ: -222,
-    halfX: 30,
-    halfZ: 29,
-    groundY: 0.2,
-    plazaY: 0.3,
-    gateHalfW: 4.0,
-    connectedSides: ['south', 'west'],
-    rects: [
-      { id: 'originlayer-forensic-hall', lx: 17.5, lz: -1.5, halfX: 7.2, halfZ: 8.6 },
-      { id: 'forensic-paper-stele', lx: -10.5, lz: -18.5, halfX: 3.6, halfZ: 2.6 },
-      { id: 'patent-prosecution-stele', lx: 10.5, lz: -18.5, halfX: 3.6, halfZ: 2.6 },
-      { id: 'research-entrance-stele', lx: -6.0, lz: 25.0, halfX: 1.5, halfZ: 0.9 },
-    ],
-    circles: [
-      { id: 'patent-seal-rotunda', lx: 0, lz: 0, radius: 4.2 },
-      { id: 'bsafe-geodesic-dome', lx: -17.5, lz: -1.5, radius: 7.6 },
     ],
   },
 
@@ -329,6 +306,7 @@ export const EAST_PORTFOLIO_PRECINCTS: Record<EastPrecinctId, EastPortfolioPreci
     rects: [
       { id: 'nova-software-studio', lx: -14.5, lz: -12.5, halfX: 6.2, halfZ: 5.0 },
       { id: 'nepal-telecom-yard', lx: 14.5, lz: -12.5, halfX: 6.2, halfZ: 5.0 },
+      { id: 'nepal-telecom-logo-statue', lx: 5.95, lz: -11.4, halfX: 1.65, halfZ: 1.35 },
       { id: 'ibm-ms-tata-certs-hall', lx: -14.5, lz: 12.5, halfX: 6.2, halfZ: 4.8 },
       { id: 'deloitte-triad-hall', lx: 14.5, lz: 12.5, halfX: 6.2, halfZ: 4.8 },
       { id: 'experience-entrance-stele', lx: -23.2, lz: -5.2, halfX: 1.5, halfZ: 0.9 },
@@ -472,8 +450,8 @@ export function isInEastPortfolioHardSurface(x: number, z: number): boolean {
 }
 
 /**
- * Exact architectural & perimeter fence collision checks for all 6 scaled-up
- * East portfolio campuses. All 4 cardinal gate gaps remain open so roads and
+ * Exact architectural & perimeter fence collision checks for all 5 scaled-up
+ * East portfolio campuses. Connected gate gaps remain open so roads and
  * interior cardinal cross-boulevards stay smoothly walkable.
  */
 export function isEastPortfolioWalkable(x: number, z: number): boolean {

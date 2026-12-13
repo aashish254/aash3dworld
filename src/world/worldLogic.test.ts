@@ -68,7 +68,7 @@ test('spawn and all landmark plazas sit on walkable terrain above water', () => 
   assert.equal(WORLD_RADIUS, 560);
   assert.equal(isWalkablePosition(SPAWN_POSITION.x, SPAWN_POSITION.z), true);
   assert.ok(groundHeightAt(SPAWN_POSITION.x, SPAWN_POSITION.z) > -0.2);
-  assert.equal(LANDMARKS.length, 11);
+  assert.equal(LANDMARKS.length, 10);
 
   for (const lm of LANDMARKS) {
     assert.ok(
@@ -86,9 +86,11 @@ test('spawn and all landmark plazas sit on walkable terrain above water', () => 
     assert.equal(nearest.landmark.id, lm.id);
   }
 
-  // Discarded Phewa Lake site (-132, -120) is now dry walkable plain meadow ground above water
+  // Discarded Phewa Lake site (-132, -120) and removed Research & Patents site (242, -222) are dry walkable meadow ground
   assert.equal(isWalkablePosition(-132, -120), true);
   assert.ok(groundHeightAt(-132, -120) > -0.2);
+  assert.equal(isWalkablePosition(242, -222), true);
+  assert.ok(groundHeightAt(242, -222) > -0.2);
 });
 
 test('Janaki Mandir front staircase, Simha Dwar gateway arch, and inner Prangan courtyard are walkable while walls & shrines block passage', () => {
@@ -2618,8 +2620,8 @@ test('Unified Lumbini complex perimeter fence encloses Temple + Sacred Lake + Pe
   assert.equal(isWalkablePosition(lx + 20.0, lz - 43.0), true, 'Inner north island edge stays open');
   assert.equal(isWalkablePosition(lx + 20.0, lz - 58.0), true, 'Expanded outer north lawn stays open between pond and fence');
 
-  // Cobblestone perimeter roads (Chains 10 & 11) stay cleanly >= 8m outside Lumbini perimeter fence
-  for (const chain of [ROAD_PATHS[10], ROAD_PATHS[11]]) {
+  // Cobblestone perimeter roads (Chains 8 & 9) stay cleanly >= 8m outside Lumbini perimeter fence
+  for (const chain of [ROAD_PATHS[8], ROAD_PATHS[9]]) {
     for (const [rx, rz] of chain) {
       const distOutX = Math.max(0, fb.minX - rx, rx - fb.maxX);
       const distOutZ = Math.max(0, fb.minZ - rz, rz - fb.maxZ);
@@ -2633,7 +2635,7 @@ test('Unified Lumbini complex perimeter fence encloses Temple + Sacred Lake + Pe
 
   // Wide green valley separation (>= 50m) between Lumbini East Road (x = -205) and Janaki Mandir West Wall (x = -148.5)
   const janakiWestWallX = janaki.position.x - 56.5;
-  const lumbiniEastRoadX = ROAD_PATHS[11][0][0];
+  const lumbiniEastRoadX = ROAD_PATHS[9][0][0];
   assert.ok(
     janakiWestWallX - lumbiniEastRoadX >= 50.0,
     `Expected >= 50m open valley between Lumbini East Road (${lumbiniEastRoadX}) and Janaki West Wall (${janakiWestWallX})`,
@@ -4133,14 +4135,13 @@ test('East-bank scaled portfolio campuses separate cleanly, walk through gates, 
     createOpenSourceCommons,
     createProjectsFoundryCampus,
     createRecruiterEmbassy,
-    createResearchPatentComplex,
   } = await import('./portfolioCampusEast');
   const { StaticPhysicsWorld } = await import('./physicsBvh');
   const { createInstancedGrassField, createInstancedFoliage, createDioramaTerrain } = await import('./mountainAndTerrain');
   const { getWorldTreeSpots, getWorldBoulderSpots } = await import('./worldLogic');
 
-  // 1. All 6 East precincts sit strictly East of Bagmati River & well-separated (>= 135m)
-  assert.equal(EAST_PORTFOLIO_PRECINCT_LIST.length, 6);
+  // 1. All 5 East precincts sit strictly East of Bagmati River & well-separated (>= 135m)
+  assert.equal(EAST_PORTFOLIO_PRECINCT_LIST.length, 5);
   assert.equal(PROJECTS_FOUNDRY_PAVILIONS.length, 8);
   assert.equal(OPEN_SOURCE_ORG_STELES.length, 16);
 
@@ -4230,6 +4231,16 @@ test('East-bank scaled portfolio campuses separate cleanly, walk through gates, 
     true,
     'Education Quad plaza in front of Patent II (OriginLayer) Stone Statue must be walkable',
   );
+  assert.equal(
+    isWalkablePosition(132 + 5.95, 146 - 11.4),
+    false,
+    'Experience Hall Nepal Telecom Logo Stone Statue must block pass-through',
+  );
+  assert.equal(
+    isWalkablePosition(132 + 5.95, 146 - 8.5),
+    true,
+    'Experience Hall plaza in front of Nepal Telecom Logo Stone Statue must be walkable',
+  );
 
   // 4. Flora, grass, trees, and boulders exclude every scaled East portfolio compound
   for (const t of getWorldTreeSpots()) {
@@ -4267,11 +4278,10 @@ test('East-bank scaled portfolio campuses separate cleanly, walk through gates, 
   const grass = createInstancedGrassField(terrain);
   assert.ok(grass.group.children.length === 1);
 
-  // 5. All 6 East 3D complexes construct cleanly, include hitMesh + single beaconLight, and build valid BVH colliders
+  // 5. All 5 East 3D complexes construct cleanly, include hitMesh + single beaconLight, and build valid BVH colliders
   const builders = [
     { id: 'vit-vellore-tower', build: () => createEducationCampus(mockTextures) },
     { id: 'aniflow-studio', build: () => createProjectsFoundryCampus(mockTextures) },
-    { id: 'breath-sensor-lab', build: () => createResearchPatentComplex(mockTextures) },
     { id: 'agent-infra-monolith', build: () => createOpenSourceCommons(mockTextures) },
     { id: 'nova-experience-campus', build: () => createExperienceCertsComplex(mockTextures) },
     { id: 'recruiter-beacon', build: () => createRecruiterEmbassy(mockTextures) },
@@ -4285,6 +4295,14 @@ test('East-bank scaled portfolio campuses separate cleanly, walk through gates, 
     assert.ok(built.hitMesh, `${entry.id} missing hitMesh`);
     assert.equal(built.beaconLights.length, 1, `${entry.id} should keep budget-friendly 1 beaconLight`);
     assert.ok(built.group.children.length >= 6, `${entry.id} should compose rich multi-mesh architecture`);
+    if (entry.id === 'nova-experience-campus') {
+      assert.ok(
+        built.animatedNodes.length >= 3,
+        'Experience complex should animate obelisk halo, tower NTC logo crown, and aviation strobe beacons',
+      );
+      const box = new THREE.Box3().setFromObject(built.group);
+      assert.ok(box.max.y >= 19.5, `Expected detailed Nepal Telecom tower apex >= 19.5m, got ${box.max.y.toFixed(2)}`);
+    }
     physicsScene.add(built.group);
   }
   const physics = new StaticPhysicsWorld();

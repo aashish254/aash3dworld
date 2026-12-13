@@ -26,7 +26,7 @@ import {
   isWalkablePosition,
 } from './worldLogic';
 
-test('River separation keeps all 5 Nepal heritage complexes West and all 6 portfolio campuses East', () => {
+test('River separation keeps all 5 Nepal heritage complexes West and all 5 portfolio campuses East', () => {
   const westHeritageIds = [
     'kathmandu-stupa',
     'boudhanath-stupa',
@@ -37,7 +37,6 @@ test('River separation keeps all 5 Nepal heritage complexes West and all 6 portf
   const eastPortfolioIds = [
     'vit-vellore-tower',
     'aniflow-studio',
-    'breath-sensor-lab',
     'agent-infra-monolith',
     'nova-experience-campus',
     'recruiter-beacon',

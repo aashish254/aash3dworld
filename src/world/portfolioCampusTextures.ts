@@ -4,6 +4,8 @@ import { getCachedMaterial, getCachedTexture } from './meshOptimization';
 import { ProceduralTextureSet } from './proceduralTextures';
 import { OpenSourceOrgSteleMeta, ProjectPavilionSpec } from './portfolioCampusData';
 import { BotanicalMaterialBundle, getBotanicalMaterialBundle } from './botanicalCraft';
+import { drawNepalTelecomLogo2D } from './nepalTelecomCraft';
+import { drawNovaSoftwareLogo2D } from './novaSoftwareCraft';
 
 function makePlaqueTex(
   _textures: ProceduralTextureSet,
@@ -101,9 +103,6 @@ export interface PortfolioCampusMaterials {
   eduBsafePatentMat: THREE.MeshStandardMaterial;
   eduOriginPatentMat: THREE.MeshStandardMaterial;
   foundryHubMat: THREE.MeshStandardMaterial;
-  bsafePatentMat: THREE.MeshStandardMaterial;
-  originPatentMat: THREE.MeshStandardMaterial;
-  researchPaperMat: THREE.MeshStandardMaterial;
   ossMasterBannerMat: THREE.MeshStandardMaterial;
   layaPavilionMat: THREE.MeshStandardMaterial;
   codeCharityMat: THREE.MeshStandardMaterial;
@@ -584,85 +583,6 @@ export function createPortfolioCampusMaterials(
     0xffffff,
   );
 
-  const bsafePatentMat = makeBoardMat(
-    'east-bsafe-patent',
-    1024,
-    640,
-    (ctx, w, h) => {
-      drawRoundedFrame(ctx, w, h, '#1a1230', '#0c081a', '#a78bfa');
-      ctx.fillStyle = '#c4b5fd';
-      ctx.font = 'bold 30px monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText('INDIAN PATENT APPLICATION · UNDER EXAMINATION', w / 2, 96);
-      ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 60px Georgia, serif';
-      ctx.fillText('B-SAFE.AI', w / 2, 195);
-      ctx.fillStyle = '#fde68a';
-      ctx.font = 'bold 38px monospace';
-      ctx.fillText('IN202641010439 A1  ·  App 202641010439', w / 2, 275);
-      ctx.fillStyle = '#e2e8f0';
-      ctx.font = '28px sans-serif';
-      ctx.fillText('Filed: 1 Feb 2026  ·  Published: 13 Feb 2026', w / 2, 355);
-      ctx.fillText('VIT Vellore  ·  Advisor: Dr. Yokesh Babu Sundaresan', w / 2, 415);
-      ctx.fillStyle = '#93c5fd';
-      ctx.font = '26px sans-serif';
-      ctx.fillText('Secured Breath Sensor Array + GenAI Non-Invasive Diagnosis', w / 2, 505);
-    },
-    0xffffff,
-  );
-
-  const originPatentMat = makeBoardMat(
-    'east-origin-patent',
-    1024,
-    640,
-    (ctx, w, h) => {
-      drawRoundedFrame(ctx, w, h, '#102235', '#07101b', '#38bdf8');
-      ctx.fillStyle = '#7dd3fc';
-      ctx.font = 'bold 30px monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText('INDIAN PATENT APPLICATION · PUBLISHED', w / 2, 96);
-      ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 60px Georgia, serif';
-      ctx.fillText('OriginLayer', w / 2, 195);
-      ctx.fillStyle = '#fde68a';
-      ctx.font = 'bold 38px monospace';
-      ctx.fillText('IN202641117426 A1  ·  App 202641117426', w / 2, 275);
-      ctx.fillStyle = '#e2e8f0';
-      ctx.font = '28px sans-serif';
-      ctx.fillText('Filed: 30 Sep 2026  ·  Published: 9 Oct 2026', w / 2, 355);
-      ctx.fillText('VIT Vellore  ·  Mentor: Dr. E S Madhan', w / 2, 415);
-      ctx.fillStyle = '#a5f3fc';
-      ctx.font = '26px sans-serif';
-      ctx.fillText('Multi-Signal DCT Forensic Detection & Attribution', w / 2, 505);
-    },
-    0xffffff,
-  );
-
-  const researchPaperMat = makeBoardMat(
-    'east-research-paper',
-    1024,
-    640,
-    (ctx, w, h) => {
-      drawRoundedFrame(ctx, w, h, '#1c1917', '#0c0a09', '#f59e0b');
-      ctx.fillStyle = '#fbbf24';
-      ctx.font = 'bold 28px monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText('CO-AUTHORED RESEARCH PAPER · AI FORENSICS', w / 2, 86);
-      ctx.fillStyle = '#fef3c7';
-      ctx.font = 'bold 34px Georgia, serif';
-      ctx.fillText('Trustworthy Multi-Modal Forensic Detection of', w / 2, 172);
-      ctx.fillText('AI-Generated Images via Dynamic Reliability-Weighted', w / 2, 224);
-      ctx.fillText('Fusion & Disagreement-Aware Confidence Calibration', w / 2, 276);
-      ctx.fillStyle = '#e7e5e4';
-      ctx.font = '26px sans-serif';
-      ctx.fillText('Rahul Yadav · Bibek Gami · Aashish Kumar Mahato · Prof. Madhan E S', w / 2, 376);
-      ctx.fillStyle = '#fdba74';
-      ctx.font = '24px monospace';
-      ctx.fillText('7 Parallel Forensic Checks · Calibrated Abstention', w / 2, 466);
-    },
-    0xffffff,
-  );
-
   const ossMasterBannerMat = makeBoardMat(
     'east-oss-master',
     1024,
@@ -733,20 +653,34 @@ export function createPortfolioCampusMaterials(
     1024,
     512,
     (ctx, w, h) => {
-      drawRoundedFrame(ctx, w, h, '#0f2136', '#08121f', '#38bdf8');
-      ctx.fillStyle = '#7dd3fc';
-      ctx.font = 'bold 30px monospace';
+      drawRoundedFrame(ctx, w, h, '#0e192b', '#070e19', '#dc1e1e');
+
+      // Authentic Scarlet & White/Black Nova Software Company Pvt. Ltd. Crest Badge
+      ctx.fillStyle = 'rgba(220, 30, 30, 0.16)';
+      ctx.fillRect(42, 66, 210, 380);
+      ctx.strokeStyle = 'rgba(220, 30, 30, 0.65)';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(42, 66, 210, 380);
+      drawNovaSoftwareLogo2D(ctx, 147, 256, 168, '#dc1e1e');
+
+      ctx.fillStyle = 'rgba(186, 195, 207, 0.40)';
+      ctx.fillRect(272, 74, 3, h - 148);
+
+      const textCenterX = 626;
+      const maxTextW = 668;
       ctx.textAlign = 'center';
-      ctx.fillText('FULL-TIME ENGINEERING ROLE · 17 JULY 2026 – PRESENT', w / 2, 100);
+      ctx.fillStyle = '#7dd3fc';
+      ctx.font = 'bold 21px monospace';
+      ctx.fillText('FULL-TIME ENGINEERING ROLE · 17 JULY 2026 – PRESENT', textCenterX, 118, maxTextW);
       ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 52px Georgia, serif';
-      ctx.fillText('Nova Software Company Pvt. Ltd.', w / 2, 198);
-      ctx.fillStyle = '#fde68a';
-      ctx.font = 'bold 34px sans-serif';
-      ctx.fillText('Software Developer (Full-Time)', w / 2, 276);
+      ctx.font = 'bold 42px Georgia, serif';
+      ctx.fillText('Nova Software Company Pvt. Ltd.', textCenterX, 204, maxTextW);
+      ctx.fillStyle = '#f87171';
+      ctx.font = 'bold 29px sans-serif';
+      ctx.fillText('Software Developer (Full-Time)', textCenterX, 282, maxTextW);
       ctx.fillStyle = '#cbd5e1';
-      ctx.font = '27px sans-serif';
-      ctx.fillText('Shipping core features, production reviews & reliability security', w / 2, 366);
+      ctx.font = '23px sans-serif';
+      ctx.fillText('Shipping core features, production reviews & reliability security', textCenterX, 366, maxTextW);
     },
     0xffffff,
   );
@@ -757,19 +691,32 @@ export function createPortfolioCampusMaterials(
     512,
     (ctx, w, h) => {
       drawRoundedFrame(ctx, w, h, '#10242c', '#071419', '#06b6d4');
+
+      // Integrated Nepal Telecom Golden Emblem on authentic #003893 Nepal Telecom Blue crest
+      ctx.fillStyle = '#003893';
+      ctx.fillRect(46, 56, 168, 400);
+      ctx.strokeStyle = 'rgba(246, 200, 68, 0.72)';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(46, 56, 168, 400);
+      drawNepalTelecomLogo2D(ctx, 130, 348, 76, '#f6c844', '#003893');
+      ctx.fillStyle = 'rgba(219, 176, 74, 0.42)';
+      ctx.fillRect(228, 66, 3, h - 132);
+
+      const textCenterX = 604;
+      const maxTextW = 680;
       ctx.fillStyle = '#22d3ee';
-      ctx.font = 'bold 30px monospace';
+      ctx.font = 'bold 21px monospace';
       ctx.textAlign = 'center';
-      ctx.fillText('NEPAL TELECOM  ·  WIRE LINE DIRECTORATE, CHHAUNI', w / 2, 100);
+      ctx.fillText('NEPAL TELECOM · WIRE LINE DIRECTORATE, CHHAUNI', textCenterX, 114, maxTextW);
       ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 48px Georgia, serif';
-      ctx.fillText('Wire Line & Customer Service Intern', w / 2, 198);
+      ctx.font = 'bold 34px Georgia, serif';
+      ctx.fillText('Wire Line & Customer Service Intern', textCenterX, 206, maxTextW);
       ctx.fillStyle = '#fde68a';
-      ctx.font = 'bold 30px monospace';
-      ctx.fillText('20 May – 20 Jun 2025  ·  Kathmandu  ·  Ref No. 203', w / 2, 276);
+      ctx.font = 'bold 24px monospace';
+      ctx.fillText('20 May – 20 Jun 2025 · Kathmandu · Ref No. 203', textCenterX, 286, maxTextW);
       ctx.fillStyle = '#cbd5e1';
-      ctx.font = '27px sans-serif';
-      ctx.fillText('FTTH / ODN Fiber Splicing · Transmission Mux · DC/UPS Power', w / 2, 366);
+      ctx.font = '23px sans-serif';
+      ctx.fillText('FTTH / ODN Fiber Splicing · Transmission Mux · DC/UPS', textCenterX, 370, maxTextW);
     },
     0xffffff,
   );
@@ -873,23 +820,150 @@ export function createPortfolioCampusMaterials(
     accent: string,
   ): THREE.MeshStandardMaterial =>
     makeBoardMat(
-      `east-cert-plaque-${id}`,
+      `east-cert-plaque-${id}-v2`,
+      1024,
       640,
-      384,
       (ctx, w, h) => {
-        drawRoundedFrame(ctx, w, h, '#131d2e', '#0a101b', accent);
-        ctx.fillStyle = accent;
-        ctx.font = 'bold 24px monospace';
+        const bgGrad = ctx.createRadialGradient(w * 0.5, h * 0.45, 40, w * 0.5, h * 0.5, w * 0.72);
+        bgGrad.addColorStop(0, '#16243a');
+        bgGrad.addColorStop(0.65, '#0e1726');
+        bgGrad.addColorStop(1, '#080d17');
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, w, h);
+
+        // Guilloche rosette watermark pattern in center
+        ctx.save();
+        ctx.translate(w * 0.5, h * 0.52);
+        ctx.strokeStyle = `${accent}18`;
+        ctx.lineWidth = 1.5;
+        for (let r = 46; r <= 230; r += 26) {
+          ctx.beginPath();
+          for (let a = 0; a <= Math.PI * 2 + 0.05; a += 0.05) {
+            const wave = Math.sin(a * 12) * 8;
+            const px = Math.cos(a) * (r + wave);
+            const py = Math.sin(a) * (r + wave);
+            if (a === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // Outer metallic gold + inner accent double border with ornate corner clasps
+        ctx.strokeStyle = '#c89a4b';
+        ctx.lineWidth = 8;
+        ctx.strokeRect(20, 20, w - 40, h - 40);
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 3;
+        ctx.strokeRect(36, 36, w - 72, h - 72);
+
+        for (const [cx, cy] of [
+          [36, 36],
+          [w - 36, 36],
+          [36, h - 36],
+          [w - 36, h - 36],
+        ]) {
+          ctx.fillStyle = '#c89a4b';
+          ctx.beginPath();
+          ctx.arc(cx, cy, 10, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = accent;
+          ctx.beginPath();
+          ctx.arc(cx, cy, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Top Verified Credential Header Pill Bar (subtle painted ribbon)
+        ctx.fillStyle = `${accent}26`;
+        ctx.fillRect(w * 0.24, 62, w * 0.52, 42);
+        ctx.strokeStyle = `${accent}99`;
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(w * 0.24, 62, w * 0.52, 42);
+
         ctx.textAlign = 'center';
-        ctx.fillText(`CERTIFIED · ${date.toUpperCase()}`, w / 2, 78);
+        ctx.fillStyle = accent;
+        ctx.font = 'bold 22px monospace';
+        ctx.fillText(`VERIFIED CREDENTIAL  ·  ${date.toUpperCase()}`, w / 2, 91);
 
+        // Recipient Name Ribbon
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '18px Georgia, serif';
+        ctx.fillText('AWARDED TO  AASHISH KUMAR MAHATO', w / 2, 154);
+
+        // Main Certification Title
         ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 34px Georgia, serif';
-        ctx.fillText(title, w / 2, 178);
+        ctx.font = 'bold 52px Georgia, serif';
+        ctx.fillText(title, w / 2, 250, w - 140);
 
-        ctx.fillStyle = '#cbd5e1';
-        ctx.font = '26px sans-serif';
-        ctx.fillText(issuer, w / 2, 272);
+        // Decorative divider under title
+        ctx.strokeStyle = '#c89a4b';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(w * 0.26, 286);
+        ctx.lineTo(w * 0.74, 286);
+        ctx.stroke();
+
+        // Issuer Organization Line
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = 'bold 34px sans-serif';
+        ctx.fillText(issuer.toUpperCase(), w / 2, 348, w - 160);
+
+        // Bottom Left: Verification Hash & Signature Line
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#64748b';
+        ctx.font = '16px monospace';
+        ctx.fillText(`CERT ID: NVA-${id.toUpperCase()}-${date.replace(/\s+/g, '').toUpperCase()}`, 74, h - 108);
+        ctx.strokeStyle = '#475569';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(74, h - 78);
+        ctx.lineTo(290, h - 78);
+        ctx.stroke();
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = 'italic 16px Georgia, serif';
+        ctx.fillText('Authorized Digital Signatory', 74, h - 56);
+
+        // Bottom Center: Embossed Gold & Accent Seal Rosette
+        const sx = w * 0.5;
+        const sy = h - 104;
+        ctx.fillStyle = '#c89a4b';
+        ctx.beginPath();
+        for (let p = 0; p < 24; p++) {
+          const a = (p / 24) * Math.PI * 2;
+          const rad = p % 2 === 0 ? 48 : 40;
+          const px = sx + Math.cos(a) * rad;
+          const py = sy + Math.sin(a) * rad;
+          if (p === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(sx, sy, 31, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#fde68a';
+        ctx.font = 'bold 16px monospace';
+        ctx.fillText('CERT', sx, sy + 5);
+
+        // Bottom Right: Micro Verification Matrix Block
+        const qx = w - 166;
+        const qy = h - 154;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(qx - 6, qy - 6, 92, 92);
+        ctx.fillStyle = '#0f172a';
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            const finder = (r < 3 && c < 3) || (r < 3 && c > 4) || (r > 4 && c < 3);
+            if (finder || ((r * 7 + c * 11 + id.length) % 3 === 0)) {
+              ctx.fillRect(qx + c * 10, qy + r * 10, 8, 8);
+            }
+          }
+        }
       },
       0xffffff,
     );
@@ -957,9 +1031,6 @@ export function createPortfolioCampusMaterials(
     eduBsafePatentMat,
     eduOriginPatentMat,
     foundryHubMat,
-    bsafePatentMat,
-    originPatentMat,
-    researchPaperMat,
     ossMasterBannerMat,
     layaPavilionMat,
     codeCharityMat,
