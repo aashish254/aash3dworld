@@ -1879,21 +1879,21 @@ function buildDetailedCoconutClusterGeometry(
     const tangX = -sinY;
     const tangZ = cosY;
 
-    const axilPt = new THREE.Vector3(cosY * rTop * 0.72, -0.02 - (bi % 2) * 0.035, sinY * rTop * 0.72);
+    const axilPt = new THREE.Vector3(cosY * rTop * 0.78, -0.11 - (bi % 2) * 0.03, sinY * rTop * 0.78);
     const p1 = new THREE.Vector3(
-      axilPt.x + cosY * 0.11,
-      axilPt.y + 0.02,
-      axilPt.z + sinY * 0.11,
+      axilPt.x + cosY * 0.09,
+      axilPt.y - 0.035,
+      axilPt.z + sinY * 0.09,
     );
     const p2 = new THREE.Vector3(
-      axilPt.x + cosY * 0.21,
-      axilPt.y - 0.09,
-      axilPt.z + sinY * 0.21,
+      axilPt.x + cosY * 0.16,
+      axilPt.y - 0.145,
+      axilPt.z + sinY * 0.16,
     );
     const p3 = new THREE.Vector3(
-      axilPt.x + cosY * 0.25,
-      axilPt.y - 0.24,
-      axilPt.z + sinY * 0.25,
+      axilPt.x + cosY * 0.19,
+      axilPt.y - 0.29,
+      axilPt.z + sinY * 0.19,
     );
     const peduncleCurve = new THREE.CatmullRomCurve3([axilPt, p1, p2, p3]);
     const peduncleGeo = buildTaperedBranchGeometry(
@@ -1919,16 +1919,16 @@ function buildDetailedCoconutClusterGeometry(
       const tBranch = 0.45 + (ni / Math.max(1, nutCount - 1)) * 0.52;
       const brOrigin = peduncleCurve.getPointAt(tBranch);
       const latSign = ni === 0 ? -1 : ni === 1 ? 1 : ni === 2 ? -0.35 : 0.42;
-      const latDist = (ni < 2 ? 0.095 : 0.068) + rand() * 0.025;
-      const outExtra = 0.045 + rand() * 0.035;
-      const dropY = 0.08 + (ni / nutCount) * 0.12 + rand() * 0.03;
+      const latDist = (ni < 2 ? 0.088 : 0.062) + rand() * 0.022;
+      const outExtra = 0.04 + rand() * 0.03;
+      const dropY = 0.09 + (ni / nutCount) * 0.115 + rand() * 0.025;
 
       const nutCenter = new THREE.Vector3(
         brOrigin.x + cosY * outExtra + tangX * latSign * latDist,
         brOrigin.y - dropY,
         brOrigin.z + sinY * outExtra + tangZ * latSign * latDist,
       );
-      const nutR = 0.088 + rand() * 0.018;
+      const nutR = 0.086 + rand() * 0.016;
       const nutTop = new THREE.Vector3(nutCenter.x, nutCenter.y + nutR * 1.12, nutCenter.z);
 
       // Curved woody rachilla / fruiting spikelet from peduncle to nut top (+ short floral tip spike)
@@ -2127,36 +2127,36 @@ export function buildDetailedPalmAssetBundle(options: DetailedPalmAssetOptions):
 
     if (fi < 2) {
       // Tier 0: Steep young inner crown spear fronds
-      pitch = -0.68 + (rand() - 0.5) * 0.10;
+      pitch = -0.72 + (rand() - 0.5) * 0.10;
       len = 1.65 + rand() * 0.22;
       wid = 0.70;
       droop = 0.42;
-      archLift = 0.24;
-      collarY = 0.34;
+      archLift = 0.26;
+      collarY = 0.38;
     } else if (fi < 7) {
       // Tier 1: Upper sunlit arching fronds
-      pitch = -0.36 + (rand() - 0.5) * 0.14;
+      pitch = -0.42 + (rand() - 0.5) * 0.14;
       len = 2.18 + rand() * 0.26;
       wid = 0.94;
       droop = 0.78;
-      archLift = 0.42;
-      collarY = 0.28;
+      archLift = 0.44;
+      collarY = 0.32;
     } else if (fi < 14) {
       // Tier 2: Sweeping main canopy fronds
-      pitch = -0.02 + (rand() - 0.5) * 0.16;
+      pitch = -0.14 + (rand() - 0.5) * 0.14;
       len = 2.55 + rand() * 0.30;
       wid = 1.12;
-      droop = 1.06;
-      archLift = 0.48;
-      collarY = 0.20;
+      droop = 1.02;
+      archLift = 0.50;
+      collarY = 0.26;
     } else {
-      // Tier 3: Lower mature drooping outer fronds
-      pitch = 0.26 + rand() * 0.16;
-      len = 2.28 + rand() * 0.26;
+      // Tier 3: Lower mature outer fronds (arch cleanly out above fruiting zone before drooping wide)
+      pitch = -0.02 + rand() * 0.08;
+      len = 2.34 + rand() * 0.24;
       wid = 0.98;
-      droop = 1.34;
-      archLift = 0.34;
-      collarY = 0.13;
+      droop = 1.12;
+      archLift = 0.48;
+      collarY = 0.21;
     }
 
     euler.set(pitch, yaw, (rand() - 0.5) * 0.12, 'YXZ');
@@ -2224,13 +2224,15 @@ export function buildDetailedPalmAssetBundle(options: DetailedPalmAssetOptions):
       const cosT = Math.cos(twist);
       const sinT = Math.sin(twist);
 
+      const basalTaper = THREE.MathUtils.lerp(0.10, 1.0, THREE.MathUtils.smoothstep(t, 0.0, 0.26));
+
       for (let ix = 0; ix <= segW; ix++) {
         const u = ix / segW;
         const s = (u - 0.5) * 2.0; // -1 .. +1
         const absS = Math.abs(s);
-        const latX = s * wid * 0.5;
+        const latX = s * wid * 0.5 * basalTaper;
         // 3D chevron V-dihedral lift near rachis + gentle outer leaflet droop
-        const vChev = absS * wid * 0.115 - s * s * wid * 0.145 + 0.008;
+        const vChev = (absS * wid * 0.115 - s * s * wid * 0.145) * basalTaper + 0.008;
         const rx = latX * cosT - vChev * sinT;
         const ry = latX * sinT + vChev * cosT;
 
@@ -2541,22 +2543,7 @@ export function addGroundedLeafyShrub(
     }
   }
 
-  if (options?.withBorderFerns) {
-    const fernCount = 6;
-    for (let f = 0; f < fernCount; f++) {
-      const a = (f / fernCount) * Math.PI * 2 + rand() * 0.35;
-      const len = (0.34 + rand() * 0.14) * scale;
-      const frond = new THREE.Mesh(
-        buildArchedFernFrondGeometry(len * 0.56, len, 0.32),
-        mats.fernMat,
-      );
-      frond.position.set(Math.cos(a) * 0.16 * scale, 0.07 * scale, Math.sin(a) * 0.16 * scale);
-      frond.rotation.y = -a + Math.PI / 2;
-      frond.rotation.x = 0.18 + rand() * 0.16;
-      frond.userData.nonCollidable = true;
-      g.add(frond);
-    }
-  }
+  // Border ferns omitted so fronds never pierce sideways through the mulch mound rim.
 
   // Multi-forked crooked dark-bark woody stems whose attachment nodes drive the leaf sprays
   const stemAnchors: Array<{ pos: THREE.Vector3; dir: THREE.Vector3 }> = [];
@@ -2746,18 +2733,7 @@ export function addDetailedPalmTree(
   soilCollar.userData.nonCollidable = true;
   g.add(soilCollar);
 
-  for (let f = 0; f < 6; f++) {
-    const a = (f / 6) * Math.PI * 2 + rand() * 0.35;
-    const fern = new THREE.Mesh(
-      buildArchedFernFrondGeometry(0.22, 0.4, 0.3),
-      mats.fernMat,
-    );
-    fern.position.set(Math.cos(a) * 0.18, 0.06, Math.sin(a) * 0.18);
-    fern.rotation.y = -a + Math.PI / 2;
-    fern.rotation.x = 0.22;
-    fern.userData.nonCollidable = true;
-    g.add(fern);
-  }
+  // Soil collar kept clean without downward-clipping fronds around the root flare.
 
   const palmBundle = buildDetailedPalmAssetBundle({
     height,
@@ -2860,20 +2836,7 @@ export function addDetailedTerracottaPlanter(
     cardCount: 20,
   });
 
-  // 6 Graceful cascading trailing fern fronds draping slightly over the terracotta rim
-  for (let f = 0; f < 6; f++) {
-    const a = (f / 6) * Math.PI * 2 + rand() * 0.35;
-    const frond = new THREE.Mesh(
-      buildArchedFernFrondGeometry(0.28, 0.46, 0.62),
-      mats.fernMat,
-    );
-    frond.position.set(Math.cos(a) * 0.32, 0.55, Math.sin(a) * 0.32);
-    frond.rotation.y = -a + Math.PI / 2;
-    frond.rotation.x = 0.32 + rand() * 0.14;
-    frond.castShadow = true;
-    frond.userData.nonCollidable = true;
-    g.add(frond);
-  }
+  // Planter pot kept clean inside its rolled rim without ferns poking through the terracotta walls.
 
   parent.add(g);
 }
@@ -2939,34 +2902,31 @@ export function addDetailedQuadCornerTree(
     rock.userData.nonCollidable = true;
     g.add(rock);
   }
-  for (let f = 0; f < 10; f++) {
-    const a = (f / 10) * Math.PI * 2 + rand() * 0.28;
-    const len = 0.42 + rand() * 0.18;
-    const fern = new THREE.Mesh(
-      buildArchedFernFrondGeometry(len * 0.54, len, 0.34),
-      mats.fernMat,
-    );
-    fern.position.set(Math.cos(a) * 0.32, 0.22, Math.sin(a) * 0.32);
-    fern.rotation.y = -a + Math.PI / 2;
-    fern.rotation.x = 0.2 + rand() * 0.16;
-    fern.userData.nonCollidable = true;
-    g.add(fern);
-  }
+  // Scattered fallen leaf-shaped cutouts resting cleanly on mulch bed and stone curb rim
+  const leafShape = new THREE.Shape();
+  leafShape.moveTo(0, -0.5);
+  leafShape.quadraticCurveTo(0.42, -0.15, 0.28, 0.26);
+  leafShape.quadraticCurveTo(0.12, 0.44, 0, 0.54);
+  leafShape.quadraticCurveTo(-0.12, 0.44, -0.28, 0.26);
+  leafShape.quadraticCurveTo(-0.42, -0.15, 0, -0.5);
+  leafShape.closePath();
+  const baseFallenLeafGeo = new THREE.ShapeGeometry(leafShape, 4);
 
-  // Scattered fallen autumn/garden leaves resting on mulch bed and stone curb rim
   const fallenGeos: THREE.BufferGeometry[] = [];
-  for (let fl = 0; fl < 24; fl++) {
-    const onCurb = fl >= 19;
-    const fa = (fl / 24) * Math.PI * 2 + rand() * 0.5;
-    const fr = onCurb ? 0.91 + rand() * 0.1 : 0.24 + rand() * 0.52;
-    const fy = onCurb ? 0.296 : 0.205 + rand() * 0.012;
-    const sz = 0.055 + rand() * 0.032;
-    const leafGeo = toCleanNonIndexed(buildCuppedCardGeometry(sz, sz * 1.15, 0.16, 1, 2));
-    leafGeo.rotateX(-Math.PI / 2 + (rand() - 0.5) * 0.24);
+  for (let fl = 0; fl < 20; fl++) {
+    const onCurb = fl >= 15;
+    const fa = (fl / 20) * Math.PI * 2 + rand() * 0.5;
+    const fr = onCurb ? 0.91 + rand() * 0.08 : 0.28 + rand() * 0.46;
+    const fy = onCurb ? 0.296 : 0.206 + rand() * 0.008;
+    const sz = 0.055 + rand() * 0.028;
+    const leafGeo = toCleanNonIndexed(baseFallenLeafGeo.clone());
+    leafGeo.scale(sz, sz * 1.18, 1);
+    leafGeo.rotateX(-Math.PI / 2 + (rand() - 0.5) * 0.08);
     leafGeo.rotateY(rand() * Math.PI * 2);
     leafGeo.translate(Math.cos(fa) * fr, fy, Math.sin(fa) * fr);
     fallenGeos.push(leafGeo);
   }
+  baseFallenLeafGeo.dispose();
   const mergedFallen = mergeGeometries(fallenGeos, false)!;
   for (const fg of fallenGeos) fg.dispose();
   const fallenMesh = new THREE.Mesh(

@@ -14,6 +14,7 @@ import {
   getBotanicalMaterialBundle,
   toCleanNonIndexed,
 } from './botanicalCraft';
+import { attachVirtualBeaconLight } from './heritageLanternCraft';
 
 /**
  * Headless-safe canvas factory so worldLogic.test.ts runs cleanly under Node without DOM.
@@ -702,6 +703,14 @@ function addArchitecturalUplight(
 
   head.add(body, collar, cowl, lens);
   g.add(basePlate, yokeBar, head);
+  attachVirtualBeaconLight(g, 0, 0.38, -0.18, {
+    color: 0xffc06a,
+    distance: 13,
+    decay: 1.55,
+    intensityScale: 1.85,
+    warmFlicker: false,
+    flickerAmp: 0,
+  });
   parent.add(g);
 }
 
@@ -1010,55 +1019,7 @@ export function buildVitMainGateMonument(
   mulchBed.receiveShadow = true;
   root.add(mulchBed);
 
-  // 210+ Slender curved botanical turf blades across the contoured lawn strip (pre-merged for GPU wind sway)
-  const grassRand = mulberry32(9201);
-  const sunBladeGeos: THREE.BufferGeometry[] = [];
-  const deepBladeGeos: THREE.BufferGeometry[] = [];
-  const gEuler = new THREE.Euler();
-  const gQuat = new THREE.Quaternion();
-  const gPos = new THREE.Vector3();
   const gScale = new THREE.Vector3(1, 1, 1);
-  const gMat4 = new THREE.Matrix4();
-
-  for (let i = 0; i < 210; i++) {
-    const gx = THREE.MathUtils.lerp(-2.98, 2.98, grassRand());
-    const t = (gx + 3.0) / 6.0;
-    const frontLimit = THREE.MathUtils.lerp(1.22, 1.54, t);
-    const gz = THREE.MathUtils.lerp(0.95, frontLimit - 0.07, grassRand());
-    const h = 0.065 + grassRand() * 0.075;
-    const bladeGeo = new THREE.PlaneGeometry(0.018, h, 1, 3);
-    const bPos = bladeGeo.attributes.position;
-    for (let vi = 0; vi < bPos.count; vi++) {
-      const py = bPos.getY(vi) + h * 0.5;
-      const bt = py / h;
-      bPos.setX(vi, bPos.getX(vi) * (1 - bt * 0.88));
-      bPos.setY(vi, py);
-      bPos.setZ(vi, bt * bt * 0.026);
-    }
-    bladeGeo.computeVertexNormals();
-    const cleanBlade = toCleanNonIndexed(bladeGeo);
-    gEuler.set((grassRand() - 0.35) * 0.38, grassRand() * Math.PI * 2, 0, 'YXZ');
-    gQuat.setFromEuler(gEuler);
-    gPos.set(gx, 0.415, gz);
-    gMat4.compose(gPos, gQuat, gScale);
-    cleanBlade.applyMatrix4(gMat4);
-    if (i % 3 === 0) deepBladeGeos.push(cleanBlade);
-    else sunBladeGeos.push(cleanBlade);
-  }
-  if (deepBladeGeos.length > 0) {
-    const mergedDeepGrass = mergeGeometries(deepBladeGeos, false)!;
-    for (const bg of deepBladeGeos) bg.dispose();
-    const deepGrass = new THREE.Mesh(mergedDeepGrass, botMats.grassBladeDeepMat);
-    deepGrass.userData.nonCollidable = true;
-    root.add(deepGrass);
-  }
-  if (sunBladeGeos.length > 0) {
-    const mergedSunGrass = mergeGeometries(sunBladeGeos, false)!;
-    for (const sg of sunBladeGeos) sg.dispose();
-    const sunGrass = new THREE.Mesh(mergedSunGrass, botMats.grassBladeSunMat);
-    sunGrass.userData.nonCollidable = true;
-    root.add(sunGrass);
-  }
 
   // Hyper-detailed multi-layered borderless botanical flowering hedge (ZERO black outlines / hexagon blooms!)
   // Kept neatly low (y_top <= 0.86m) so "TECHNOLOGY" stays 100% clear & crisp above!

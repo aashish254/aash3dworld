@@ -111,6 +111,7 @@ export interface PortfolioCampusMaterials {
   nepalTelecomMat: THREE.MeshStandardMaterial;
   contactDispatchMat: THREE.MeshStandardMaterial;
   botanical: BotanicalMaterialBundle;
+  textures: ProceduralTextureSet;
   getProjectScreenMat: (spec: ProjectPavilionSpec) => THREE.MeshStandardMaterial;
   getOrgSteleMat: (stele: OpenSourceOrgSteleMeta) => THREE.MeshStandardMaterial;
   getCertPlaqueMat: (id: string, title: string, issuer: string, date: string, accent: string) => THREE.MeshStandardMaterial;
@@ -226,17 +227,17 @@ export function createPortfolioCampusMaterials(
       map: textures.agedBronzeMap,
       normalMap: textures.agedBronzeNormal,
       roughnessMap: textures.agedBronzeRough,
-      color: 0xd9a84a,
-      roughness: 0.28,
-      metalness: 0.88,
+      color: 0xe0b252,
+      roughness: 0.24,
+      metalness: 0.90,
     }),
   );
 
   const wroughtIronMat = getCachedMaterial(textures, 'east-iron-mat', () =>
     new THREE.MeshStandardMaterial({
-      color: 0x20262f,
-      roughness: 0.42,
-      metalness: 0.82,
+      color: 0x202731,
+      roughness: 0.36,
+      metalness: 0.85,
     }),
   );
 
@@ -286,10 +287,10 @@ export function createPortfolioCampusMaterials(
 
   const warmLampMat = getCachedMaterial(textures, 'east-warm-lamp-mat', () =>
     new THREE.MeshStandardMaterial({
-      color: 0xffefc2,
-      emissive: 0xffb347,
-      emissiveIntensity: 1.65,
-      roughness: 0.2,
+      color: 0xfff3cc,
+      emissive: 0xffb949,
+      emissiveIntensity: 1.88,
+      roughness: 0.16,
     }),
   );
 
@@ -966,6 +967,7 @@ export function createPortfolioCampusMaterials(
     nepalTelecomMat,
     contactDispatchMat,
     botanical: getBotanicalMaterialBundle(textures),
+    textures,
     getProjectScreenMat,
     getOrgSteleMat,
     getCertPlaqueMat,

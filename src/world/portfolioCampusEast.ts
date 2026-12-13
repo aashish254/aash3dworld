@@ -34,6 +34,19 @@ import {
   addDetailedTerracottaPlanter,
   updateBotanicalCraftTime,
 } from './botanicalCraft';
+import {
+  HeritageLanternMaterialSet,
+  buildDetailedHeritageStoneBollard,
+  buildDetailedHexLanternCage,
+  createCarvedSilverLimestoneMaterial,
+  createForgedWroughtIronMaterial,
+  createLanternGlassMaterial,
+} from './heritageLanternCraft';
+import {
+  ButterflySpeciesId,
+  DetailedButterflyRig,
+  createDetailedGardenButterfly,
+} from './butterflyCraft';
 
 function makeContactShadowDisc(radius: number, shadowTex: THREE.Texture): THREE.Mesh {
   const mat = new THREE.MeshBasicMaterial({
@@ -106,14 +119,25 @@ function addEntranceStele(
   stele.position.set(x, 0.1, z);
   stele.rotation.y = 0.28;
 
-  const plinth = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.34, 1.1), mats.sandstoneMat);
+  const darkOakWoodMat = getCachedMaterial(mats.textures, 'east-stele-dark-oak-v1', () =>
+    new THREE.MeshStandardMaterial({
+      map: mats.textures.woodMap,
+      normalMap: mats.textures.woodNormal,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      color: 0xd0a27e,
+      roughness: 0.64,
+      metalness: 0.04,
+    }),
+  );
+
+  const plinth = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.34, 1.1), darkOakWoodMat);
   plinth.position.y = 0.17;
   plinth.castShadow = true;
   plinth.receiveShadow = true;
   stele.add(plinth);
 
   for (const sx of [-1.05, 1.05]) {
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.95, 0.34), mats.sandstoneMat);
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.95, 0.34), darkOakWoodMat);
     post.position.set(sx, 1.15, 0);
     post.castShadow = true;
     const cap = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.14, 0.44), mats.brassMat);
@@ -144,7 +168,7 @@ function addLampBollard(
   mats: PortfolioCampusMaterials,
   accentMat?: THREE.Material,
 ): void {
-  buildDetailedHeritageStreetLamp(parent, x, y, z, undefined, mats, accentMat);
+  buildDetailedHeritageStreetLamp(parent, x, y, z, mats.textures, mats, accentMat);
 }
 
 function addCourtyardPlanter(
@@ -344,6 +368,17 @@ function buildPrecinctShell(
     );
     gateGroup.rotation.y = rotY;
 
+    const lanternMats: HeritageLanternMaterialSet = {
+      wroughtIron: createForgedWroughtIronMaterial(mats.textures),
+      brass: mats.brassMat,
+      verdigris: mats.copperDomeMat,
+      warmLamp: mats.warmLampMat,
+      lanternGlass: createLanternGlassMaterial(mats.textures),
+      carvedLimestone: createCarvedSilverLimestoneMaterial(mats.textures),
+      slate: mats.obsidianSteelMat,
+      textures: mats.textures,
+    };
+
     const gateSpan = spec.gateHalfW * 2 + 0.8;
     if (!isOpenGarden) {
       const pylonH = 4.4;
@@ -358,9 +393,20 @@ function buildPrecinctShell(
         const cap = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.26, 1.14), mats.sandstoneMat);
         cap.position.set(gx, pylonH + 0.1, 0);
         cap.castShadow = true;
-        const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), mats.warmLampMat);
-        lantern.position.set(gx, pylonH + 0.44, 0);
-        gateGroup.add(col, cap, lantern);
+        const pedGroup = new THREE.Group();
+        pedGroup.position.set(gx, pylonH + 0.23, 0);
+        const plinth = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.22, 0.26, 0.08, 16),
+          mats.obsidianSteelMat,
+        );
+        plinth.position.y = 0.04;
+        pedGroup.add(plinth);
+        buildDetailedHexLanternCage(pedGroup, 0.08, 0.17, 0.34, 6, lanternMats, {
+          hangingDrop: false,
+          lightIntensityScale: 2.25,
+          lightDistance: 17,
+        });
+        gateGroup.add(col, cap, pedGroup);
       }
     }
 
@@ -403,52 +449,17 @@ function buildPrecinctShell(
         gateGroup.add(stepMesh);
       }
 
-      // Flanking multi-tiered stone & brass edge bollards on apron curbs
+      // Flanking sculpted limestone, fluted & louvered bronze lantern bollards on apron curbs
       for (const bx of [-spec.gateHalfW - 0.35, spec.gateHalfW + 0.35]) {
         for (const dist of [1.8, 4.2]) {
-          if (isOpenGarden) {
-            const bBase = new THREE.Mesh(
-              new THREE.CylinderGeometry(0.24, 0.27, 0.14, 8),
-              mats.obsidianSteelMat,
-            );
-            bBase.position.set(bx, 0.07, localOutSign * dist);
-            const bollard = new THREE.Mesh(
-              new THREE.CylinderGeometry(0.15, 0.19, 0.56, 12),
-              mats.whitePlasterMat,
-            );
-            bollard.position.set(bx, 0.41, localOutSign * dist);
-            bollard.castShadow = true;
-            const neckRing = new THREE.Mesh(
-              new THREE.TorusGeometry(0.155, 0.02, 5, 12),
-              mats.brassMat,
-            );
-            neckRing.rotation.x = Math.PI / 2;
-            neckRing.position.set(bx, 0.68, localOutSign * dist);
-            const capDome = new THREE.Mesh(
-              new THREE.SphereGeometry(0.15, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55),
-              mats.obsidianSteelMat,
-            );
-            capDome.position.set(bx, 0.69, localOutSign * dist);
-            const finial = new THREE.Mesh(
-              new THREE.ConeGeometry(0.055, 0.14, 6),
-              mats.brassMat,
-            );
-            finial.position.set(bx, 0.89, localOutSign * dist);
-            gateGroup.add(bBase, bollard, neckRing, capDome, finial);
-          } else {
-            const bollard = new THREE.Mesh(
-              new THREE.CylinderGeometry(0.18, 0.22, 0.72, 10),
-              mats.sandstoneMat,
-            );
-            bollard.position.set(bx, 0.36, localOutSign * dist);
-            bollard.castShadow = true;
-            const bTip = new THREE.Mesh(
-              new THREE.SphereGeometry(0.15, 8, 6),
-              options.archAccentMat,
-            );
-            bTip.position.set(bx, 0.78, localOutSign * dist);
-            gateGroup.add(bollard, bTip);
-          }
+          buildDetailedHeritageStoneBollard(
+            gateGroup,
+            bx,
+            0,
+            localOutSign * dist,
+            lanternMats,
+            isOpenGarden || dist > 3.0,
+          );
         }
       }
     } else if (!isOpenGarden) {
@@ -498,7 +509,18 @@ function addAngledLectern(
   g.position.set(x, 0.1, z);
   g.rotation.y = rotY;
 
-  const base = new THREE.Mesh(new THREE.BoxGeometry(boardW + 0.45, 0.24, 1.05), mats.sandstoneMat);
+  const darkWoodBaseMat = getCachedMaterial(mats.textures, 'east-lectern-dark-walnut-v1', () =>
+    new THREE.MeshStandardMaterial({
+      map: mats.textures.woodMap,
+      normalMap: mats.textures.woodNormal,
+      normalScale: new THREE.Vector2(0.75, 0.75),
+      color: 0x351e11,
+      roughness: 0.56,
+      metalness: 0.06,
+    }),
+  );
+
+  const base = new THREE.Mesh(new THREE.BoxGeometry(boardW + 0.45, 0.24, 1.05), darkWoodBaseMat);
   base.position.y = 0.12;
   base.castShadow = true;
   base.receiveShadow = true;
@@ -1182,17 +1204,6 @@ export function createEducationCampus(textures: ProceduralTextureSet): LandmarkB
   group.add(originPatentMonument.root);
   animatedNodes.push(...originPatentMonument.animatedNodes);
 
-  // Sundial monument at NE quad entrance (7.2, -7.2)
-  const sundialPed = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.15, 1.1, 16), mats.sandstoneMat);
-  sundialPed.position.set(7.2, 0.65, -7.2);
-  sundialPed.castShadow = true;
-  const sundialPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.12, 20), mats.brassMat);
-  sundialPlate.position.set(7.2, 1.25, -7.2);
-  const gnomon = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.85, 4), mats.brassMat);
-  gnomon.position.set(7.2, 1.65, -7.2);
-  gnomon.rotation.x = 0.35;
-  group.add(sundialPed, sundialPlate, gnomon);
-
   addAngledLectern(group, 14.5, 9.8, 3.1, 1.55, -2.65, mats.eduOriginPatentMat, mats);
   addGardenBench(group, 20.2, 15.5, -Math.PI / 2, mats, textures);
 
@@ -1285,11 +1296,9 @@ export function createEducationCampus(textures: ProceduralTextureSet): LandmarkB
   fallingMapleLeaves.userData.nonCollidable = true;
   group.add(fallingMapleLeaves);
 
-  // 4 Animated Garden Butterflies orbiting the VIT Gate hibiscus hedge & both Patent Statue beds
+  // 4 Hyper-Detailed Anatomical 3D Garden Butterflies orbiting the VIT Gate hibiscus bed & Patent Statue gardens
   interface GardenButterflyRig {
-    root: THREE.Group;
-    wingL: THREE.Mesh;
-    wingR: THREE.Mesh;
+    rig: DetailedButterflyRig;
     anchorX: number;
     anchorY: number;
     anchorZ: number;
@@ -1297,20 +1306,9 @@ export function createEducationCampus(textures: ProceduralTextureSet): LandmarkB
     rz: number;
     speed: number;
     phase: number;
+    hoverLissajous: boolean;
   }
   const gardenButterflies: GardenButterflyRig[] = [];
-  const butterflyBodyGeo = new THREE.BoxGeometry(0.012, 0.012, 0.048);
-  const butterflyBodyMat = new THREE.MeshStandardMaterial({
-    color: 0x1e1815,
-    roughness: 0.7,
-    metalness: 0.05,
-  });
-  const wingGeoL = new THREE.PlaneGeometry(0.052, 0.046);
-  wingGeoL.rotateX(-Math.PI / 2);
-  wingGeoL.translate(-0.026, 0, 0);
-  const wingGeoR = new THREE.PlaneGeometry(0.052, 0.046);
-  wingGeoR.rotateX(-Math.PI / 2);
-  wingGeoR.translate(0.026, 0, 0);
 
   const butterflySpecs: Array<{
     ax: number;
@@ -1320,38 +1318,67 @@ export function createEducationCampus(textures: ProceduralTextureSet): LandmarkB
     rz: number;
     speed: number;
     phase: number;
-    hex: number;
+    species: ButterflySpeciesId;
+    scale: number;
+    hoverLissajous: boolean;
   }> = [
-    { ax: -14.2, ay: 1.38, az: -14.6, rx: 1.65, rz: 0.95, speed: 0.72, phase: 0.4, hex: 0xf59e0b },
-    { ax: -13.6, ay: 1.48, az: -15.1, rx: 1.35, rz: 0.85, speed: 0.88, phase: 2.1, hex: 0xfb7185 },
-    { ax: -14.5, ay: 1.36, az: 15.5, rx: 2.05, rz: 1.65, speed: 0.68, phase: 3.7, hex: 0x2dd4bf },
-    { ax: 14.5, ay: 1.38, az: 15.5, rx: 2.05, rz: 1.65, speed: 0.76, phase: 5.2, hex: 0xfbbf24 },
+    {
+      ax: -14.2,
+      ay: 1.38,
+      az: -14.1,
+      rx: 1.55,
+      rz: 0.55,
+      speed: 0.72,
+      phase: 0.4,
+      species: 'monarch',
+      scale: 1.32,
+      hoverLissajous: true,
+    },
+    {
+      ax: -13.6,
+      ay: 1.48,
+      az: -13.9,
+      rx: 1.25,
+      rz: 0.5,
+      speed: 0.88,
+      phase: 2.1,
+      species: 'rose-swallowtail',
+      scale: 1.36,
+      hoverLissajous: true,
+    },
+    {
+      ax: -14.5,
+      ay: 1.4,
+      az: 15.5,
+      rx: 2.35,
+      rz: 1.95,
+      speed: 0.68,
+      phase: 3.7,
+      species: 'blue-morpho',
+      scale: 1.38,
+      hoverLissajous: false,
+    },
+    {
+      ax: 14.5,
+      ay: 1.42,
+      az: 15.5,
+      rx: 2.35,
+      rz: 1.95,
+      speed: 0.76,
+      phase: 5.2,
+      species: 'golden-birdwing',
+      scale: 1.35,
+      hoverLissajous: false,
+    },
   ];
 
   for (const bSpec of butterflySpecs) {
-    const bRoot = new THREE.Group();
-    bRoot.position.set(bSpec.ax, bSpec.ay, bSpec.az);
-    bRoot.userData.noMerge = true;
-    bRoot.userData.nonCollidable = true;
-
-    const wingMat = new THREE.MeshStandardMaterial({
-      color: bSpec.hex,
-      emissive: bSpec.hex,
-      emissiveIntensity: 0.14,
-      roughness: 0.45,
-      metalness: 0.05,
-      side: THREE.DoubleSide,
-    });
-    const body = new THREE.Mesh(butterflyBodyGeo, butterflyBodyMat);
-    const wingL = new THREE.Mesh(wingGeoL, wingMat);
-    const wingR = new THREE.Mesh(wingGeoR, wingMat);
-    bRoot.add(body, wingL, wingR);
-    group.add(bRoot);
+    const rig = createDetailedGardenButterfly(textures, bSpec.species, bSpec.scale);
+    rig.root.position.set(bSpec.ax, bSpec.ay, bSpec.az);
+    group.add(rig.root);
 
     gardenButterflies.push({
-      root: bRoot,
-      wingL,
-      wingR,
+      rig,
       anchorX: bSpec.ax,
       anchorY: bSpec.ay,
       anchorZ: bSpec.az,
@@ -1359,6 +1386,7 @@ export function createEducationCampus(textures: ProceduralTextureSet): LandmarkB
       rz: bSpec.rz,
       speed: bSpec.speed,
       phase: bSpec.phase,
+      hoverLissajous: bSpec.hoverLissajous,
     });
   }
 
@@ -1383,18 +1411,32 @@ export function createEducationCampus(textures: ProceduralTextureSet): LandmarkB
 
     for (const bf of gardenButterflies) {
       const a = t * bf.speed + bf.phase;
-      const nx = bf.anchorX + Math.sin(a) * bf.rx + Math.sin(a * 2.1) * 0.28;
-      const nz = bf.anchorZ + Math.cos(a * 0.85) * bf.rz + Math.cos(a * 1.7) * 0.24;
-      const ny = bf.anchorY + Math.sin(t * 2.6 + bf.phase) * 0.16;
-      const dx = nx - bf.root.position.x;
-      const dz = nz - bf.root.position.z;
-      bf.root.position.set(nx, ny, nz);
+      const nx = bf.hoverLissajous
+        ? bf.anchorX + Math.sin(a) * bf.rx + Math.sin(a * 2.1) * 0.22
+        : bf.anchorX + Math.cos(a) * bf.rx + Math.sin(a * 2.0) * 0.16;
+      const nz = bf.hoverLissajous
+        ? bf.anchorZ + Math.cos(a * 0.85) * bf.rz + Math.cos(a * 1.7) * 0.14
+        : bf.anchorZ + Math.sin(a) * bf.rz + Math.cos(a * 3.0) * 0.14;
+      const wingRate = t * 15.5 + bf.phase * 3.0;
+      const ny =
+        bf.anchorY +
+        Math.sin(t * 2.4 + bf.phase) * 0.14 -
+        Math.sin(wingRate) * 0.014;
+      const dx = nx - bf.rig.root.position.x;
+      const dz = nz - bf.rig.root.position.z;
+      bf.rig.root.position.set(nx, ny, nz);
       if (dx * dx + dz * dz > 1e-7) {
-        bf.root.rotation.y = Math.atan2(dx, dz);
+        bf.rig.root.rotation.y = Math.atan2(dx, dz);
       }
-      const flap = Math.sin(t * 16.5 + bf.phase * 3.0) * 0.86;
-      bf.wingL.rotation.z = flap;
-      bf.wingR.rotation.z = -flap;
+      bf.rig.root.rotation.x = 0.14 + Math.cos(wingRate) * 0.05;
+      bf.rig.root.rotation.z = Math.sin(a * 1.5) * 0.09;
+
+      const flapFore = Math.sin(wingRate) * 0.82 + 0.14;
+      const flapHind = Math.sin(wingRate - 0.24) * 0.72 + 0.1;
+      bf.rig.forewingL.rotation.z = -flapFore;
+      bf.rig.forewingR.rotation.z = flapFore;
+      bf.rig.hindwingL.rotation.z = -flapHind;
+      bf.rig.hindwingR.rotation.z = flapHind;
     }
   };
   group.add(botanyWindDriver);
@@ -1405,7 +1447,7 @@ export function createEducationCampus(textures: ProceduralTextureSet): LandmarkB
     -24.2,
     -5.4,
     'EDUCATION QUAD',
-    'VIT B.Tech CSE · KMSS Kathmandu',
+    '',
     '#e05d44',
     textures,
     mats,
@@ -1588,7 +1630,7 @@ export function createProjectsFoundryCampus(textures: ProceduralTextureSet): Lan
     -30.2,
     -5.6,
     'PROJECTS FOUNDRY',
-    '8 Local-First AI & Security Builds',
+    '',
     '#38bdf8',
     textures,
     mats,
@@ -1761,7 +1803,7 @@ export function createResearchPatentComplex(textures: ProceduralTextureSet): Lan
     -6.0,
     25.0,
     'RESEARCH & PATENTS',
-    'IN202641010439 · IN202641117426',
+    '',
     '#a78bfa',
     textures,
     mats,
@@ -1916,7 +1958,7 @@ export function createOpenSourceCommons(textures: ProceduralTextureSet): Landmar
     -29.2,
     -5.6,
     'OPEN SOURCE COMMONS',
-    '380 PRs · 28 Repos · 21 Owners',
+    '',
     '#10b981',
     textures,
     mats,
@@ -2105,7 +2147,7 @@ export function createExperienceCertsComplex(textures: ProceduralTextureSet): La
     -23.2,
     -5.2,
     'EXPERIENCE & CERTS',
-    'Nova Software · Nepal Telecom · 6 Certs',
+    '',
     '#06b6d4',
     textures,
     mats,
@@ -2256,7 +2298,7 @@ export function createRecruiterEmbassy(textures: ProceduralTextureSet): Landmark
     -21.2,
     -5.2,
     'KATHMANDU SIGNAL HUB',
-    'UTC+05:45 · Direct Contact',
+    '',
     '#f59e0b',
     textures,
     mats,

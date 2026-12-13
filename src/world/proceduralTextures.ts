@@ -2486,20 +2486,28 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
 
     sctx.textAlign = 'center';
     sctx.fillStyle = '#f5ead6';
-    sctx.font = 'bold 34px Georgia, serif';
-    sctx.fillText(title.slice(0, 24), 256, 78);
+    const trimmedSubtitle = subtitle.trim();
+    if (!trimmedSubtitle) {
+      sctx.textBaseline = 'middle';
+      sctx.font = 'bold 38px Georgia, serif';
+      sctx.fillText(title.slice(0, 26), 256, 96, 444);
+      sctx.textBaseline = 'alphabetic';
+    } else {
+      sctx.font = 'bold 34px Georgia, serif';
+      sctx.fillText(title.slice(0, 24), 256, 78);
 
-    // Engraved divider flourish
-    sctx.strokeStyle = '#b98e46';
-    sctx.lineWidth = 2;
-    sctx.beginPath();
-    sctx.moveTo(96, 98);
-    sctx.lineTo(416, 98);
-    sctx.stroke();
+      // Engraved divider flourish
+      sctx.strokeStyle = '#b98e46';
+      sctx.lineWidth = 2;
+      sctx.beginPath();
+      sctx.moveTo(96, 98);
+      sctx.lineTo(416, 98);
+      sctx.stroke();
 
-    sctx.fillStyle = '#d3c8b4';
-    sctx.font = '20px Georgia, serif';
-    sctx.fillText(subtitle.slice(0, 34), 256, 134);
+      sctx.fillStyle = '#d3c8b4';
+      sctx.font = '20px Georgia, serif';
+      sctx.fillText(trimmedSubtitle.slice(0, 34), 256, 134);
+    }
     sctx.textAlign = 'left';
     return register(sc, true, 1, 1, true);
   };

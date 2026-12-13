@@ -95,6 +95,7 @@ import { createEverestMassif } from './himalayaEverestMassif';
 import { REFLECTIVE_WATER_ENV_UNIFORMS, triggerWaterRipple } from './waterShader';
 import { updateSacredFlameTime } from './janakiMandirCraft';
 import { updateBotanicalCraftTime } from './botanicalCraft';
+import { buildMeditationButterflyAssets } from './butterflyCraft';
 import { createPashupatinathComplex } from './pashupatinathComplex';
 import {
   PASHUPATI_COMPLEX,
@@ -694,7 +695,10 @@ export class WorldEngine {
         decay: light.decay ?? 1.6,
         flickerPhase: typeof light.userData.flickerPhase === 'number' ? light.userData.flickerPhase : 0,
         flickerAmp: typeof light.userData.flickerAmp === 'number' ? light.userData.flickerAmp : 0,
-        intensityScale: typeof light.userData.intensityScale === 'number' ? light.userData.intensityScale : 1,
+        intensityScale:
+          typeof light.userData.intensityScale === 'number'
+            ? light.userData.intensityScale
+            : Math.max(0.5, light.intensity || 1),
         warmFlicker: Boolean(light.userData.warmFlicker),
         interiorSanctum: Boolean(light.userData.interiorSanctum),
         sourceUserData: light.userData,
@@ -703,6 +707,39 @@ export class WorldEngine {
       light.dispose();
     }
     this.beaconLights = [];
+
+    // Also harvest lightweight virtualBeaconLight anchors placed inside heritage lanterns & fixtures
+    // without inflating per-landmark THREE.PointLight counts.
+    this.scene.traverse((obj) => {
+      const vbl = obj.userData?.virtualBeaconLight;
+      if (!vbl || typeof vbl !== 'object') return;
+      const worldPos = new THREE.Vector3();
+      obj.getWorldPosition(worldPos);
+      const spec = vbl as {
+        color?: number;
+        distance?: number;
+        decay?: number;
+        intensityScale?: number;
+        warmFlicker?: boolean;
+        flickerAmp?: number;
+        flickerPhase?: number;
+        interiorSanctum?: boolean;
+      };
+      this.beaconPoolDescs.push({
+        pos: worldPos,
+        color: new THREE.Color(spec.color ?? 0xffb85c),
+        distance: spec.distance ?? 18,
+        decay: spec.decay ?? 1.55,
+        flickerPhase:
+          spec.flickerPhase ??
+          (Math.abs(worldPos.x * 13.7 + worldPos.z * 29.3 + worldPos.y * 7.1) % 6.283),
+        flickerAmp: spec.flickerAmp ?? 0.03,
+        intensityScale: spec.intensityScale ?? 2.2,
+        warmFlicker: spec.warmFlicker ?? true,
+        interiorSanctum: Boolean(spec.interiorSanctum),
+        sourceUserData: obj.userData,
+      });
+    });
 
     const count = this.beaconPoolDescs.length;
     this.beaconPosX = new Float64Array(count);
@@ -713,7 +750,7 @@ export class WorldEngine {
       this.beaconPosZ[i] = this.beaconPoolDescs[i].pos.z;
     }
 
-    const poolSize = 14;
+    const poolSize = this.isSoftwareGl ? 18 : 26;
     this.beaconSelectedIdx = new Int32Array(poolSize);
     this.beaconSelectedDistSq = new Float64Array(poolSize);
     for (let i = 0; i < poolSize; i++) {
@@ -2783,138 +2820,24 @@ export class WorldEngine {
   }
 
   private buildMeditationButterflies(): void {
-    this.butterflyWingTex = getCachedTexture('butterfly-wing-tex', () => {
-      // Paint a detailed scalloped monarch/swallowtail wing alpha+vein CanvasTexture
-      const canvas = document.createElement('canvas');
-      canvas.width = 256;
-      canvas.height = 256;
-      const ctx = canvas.getContext('2d')!;
-      ctx.clearRect(0, 0, 256, 256);
+    const assets = buildMeditationButterflyAssets(getCachedTexture);
+    this.butterflyWingTex = assets.wingTexture;
+    this.butterflyWingGeo = assets.wingGeo;
 
-      // Forewing outer silhouette (hinge at x=0, tip toward x=244, y=34)
-      ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(4, 112);
-      ctx.bezierCurveTo(58, 44, 168, 12, 238, 30);
-      ctx.bezierCurveTo(250, 48, 240, 96, 210, 128);
-      ctx.bezierCurveTo(174, 146, 84, 138, 4, 128);
-      ctx.closePath();
-
-      // Hindwing scalloped silhouette (y=124..242)
-      ctx.moveTo(4, 124);
-      ctx.bezierCurveTo(86, 126, 178, 138, 198, 174);
-      ctx.bezierCurveTo(206, 200, 178, 232, 138, 240);
-      ctx.bezierCurveTo(122, 244, 112, 234, 96, 242);
-      ctx.bezierCurveTo(60, 234, 22, 196, 4, 142);
-      ctx.closePath();
-
-      const grad = ctx.createRadialGradient(34, 124, 12, 140, 124, 210);
-      grad.addColorStop(0, '#ffffff');
-      grad.addColorStop(0.55, '#f4f4f4');
-      grad.addColorStop(0.84, '#d8d8d8');
-      grad.addColorStop(1, '#262120');
-      ctx.fillStyle = grad;
-      ctx.fill();
-
-      ctx.clip();
-
-      // Dark scalloped wing margin & delicate cream marginal spots
-      ctx.strokeStyle = '#1c1816';
-      ctx.lineWidth = 22;
-      ctx.stroke();
-
-      ctx.fillStyle = '#fff9eb';
-      const spots: Array<[number, number, number]> = [
-        [226, 42, 4.5],
-        [228, 66, 4.0],
-        [218, 92, 4.0],
-        [204, 115, 3.8],
-        [186, 166, 3.6],
-        [176, 194, 4.0],
-        [154, 218, 4.2],
-        [126, 228, 3.8],
-        [94, 226, 3.6],
-      ];
-      for (const [sx, sy, sr] of spots) {
-        ctx.beginPath();
-        ctx.arc(sx, sy, sr, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      // Crisp organic wing veins radiating from thorax hinge
-      ctx.strokeStyle = 'rgba(26, 20, 18, 0.85)';
-      ctx.lineCap = 'round';
-      const foreVeins: Array<[number, number, number, number, number, number]> = [
-        [8, 116, 86, 82, 226, 38],
-        [8, 118, 96, 94, 222, 68],
-        [8, 120, 102, 108, 210, 98],
-        [8, 122, 92, 122, 192, 124],
-      ];
-      ctx.lineWidth = 3.2;
-      for (const [x0, y0, cx1, cy1, x1, y1] of foreVeins) {
-        ctx.beginPath();
-        ctx.moveTo(x0, y0);
-        ctx.quadraticCurveTo(cx1, cy1, x1, y1);
-        ctx.stroke();
-      }
-      const hindVeins: Array<[number, number, number, number, number, number]> = [
-        [8, 130, 88, 148, 188, 168],
-        [8, 133, 82, 166, 166, 204],
-        [8, 136, 62, 184, 128, 228],
-        [8, 140, 38, 188, 76, 224],
-      ];
-      ctx.lineWidth = 2.8;
-      for (const [x0, y0, cx1, cy1, x1, y1] of hindVeins) {
-        ctx.beginPath();
-        ctx.moveTo(x0, y0);
-        ctx.quadraticCurveTo(cx1, cy1, x1, y1);
-        ctx.stroke();
-      }
-      ctx.restore();
-
-      const tex = new THREE.CanvasTexture(canvas);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.needsUpdate = true;
-      return tex;
-    });
-
-    // Slightly cambered multi-quad wing mesh hinged at x=0 (positive +X wing; mirrored for left wing)
-    const wingPos = new Float32Array([
-      // Inner forewing + hindwing strip (x: 0 -> 0.085)
-      0.0, 0.0, 0.095,
-      0.085, 0.012, 0.125,
-      0.0, 0.0, -0.095,
-      0.085, 0.012, 0.125,
-      0.085, 0.008, -0.115,
-      0.0, 0.0, -0.095,
-      // Outer wing tip strip (x: 0.085 -> 0.175)
-      0.085, 0.012, 0.125,
-      0.175, 0.005, 0.145,
-      0.085, 0.008, -0.115,
-      0.175, 0.005, 0.145,
-      0.175, -0.002, -0.125,
-      0.085, 0.008, -0.115,
-    ]);
-    const wingUv = new Float32Array([
-      0.0, 1.0, 0.49, 1.0, 0.0, 0.0,
-      0.49, 1.0, 0.49, 0.0, 0.0, 0.0,
-      0.49, 1.0, 1.0, 1.0, 0.49, 0.0,
-      1.0, 1.0, 1.0, 0.0, 0.49, 0.0,
-    ]);
-    this.butterflyWingGeo = new THREE.BufferGeometry();
-    this.butterflyWingGeo.setAttribute('position', new THREE.BufferAttribute(wingPos, 3));
-    this.butterflyWingGeo.setAttribute('uv', new THREE.BufferAttribute(wingUv, 2));
-    this.butterflyWingGeo.computeVertexNormals();
-
-    this.butterflyWingMat = new THREE.MeshStandardMaterial({
+    this.butterflyWingMat = new THREE.MeshPhysicalMaterial({
       color: 0xffffff,
       map: this.butterflyWingTex,
-      alphaTest: 0.36,
-      transparent: false,
-      roughness: 0.48,
-      metalness: 0.06,
+      bumpMap: assets.wingBumpTexture,
+      bumpScale: 0.0024,
+      roughness: 0.44,
+      metalness: 0.08,
+      sheen: 0.48,
+      sheenRoughness: 0.42,
+      sheenColor: new THREE.Color(0xffffff),
+      iridescence: 0.45,
+      iridescenceIOR: 1.38,
       emissive: 0x1c1208,
-      emissiveIntensity: 0.16,
+      emissiveIntensity: 0.18,
       side: THREE.DoubleSide,
     });
 
@@ -2927,13 +2850,12 @@ export class WorldEngine {
     this.butterflyWingInst.frustumCulled = false;
     this.butterflyWingInst.userData.nonCollidable = true;
 
-    // Slender body (thorax + tapered abdomen)
-    this.butterflyBodyGeo = new THREE.CapsuleGeometry(0.008, 0.082, 4, 6);
-    this.butterflyBodyGeo.rotateX(Math.PI / 2);
+    // Anatomical sculpted body (3-lobe thorax, segmented abdomen, head, eyes, proboscis, clubbed antennae, folded legs)
+    this.butterflyBodyGeo = assets.bodyGeo;
     this.butterflyBodyMat = new THREE.MeshStandardMaterial({
-      color: 0x201a16,
-      roughness: 0.65,
-      metalness: 0.05,
+      color: 0x1e1814,
+      roughness: 0.68,
+      metalness: 0.08,
     });
     this.butterflyBodyInst = new THREE.InstancedMesh(
       this.butterflyBodyGeo,
@@ -2975,13 +2897,13 @@ export class WorldEngine {
       const flap = Math.sin(b.flapPhase) * 0.88 + 0.16;
       const bodyBob = -Math.sin(b.flapPhase) * 0.014;
       this.butterflyRootDummy.position.set(b.x, b.y + bodyBob, b.z);
-      this.butterflyRootDummy.rotation.set(0.12, b.yaw, 0);
+      this.butterflyRootDummy.rotation.set(0.14, b.yaw, 0);
       this.butterflyRootDummy.scale.setScalar(1);
       this.butterflyRootDummy.updateMatrix();
       this.butterflyBodyInst?.setMatrixAt(i, this.butterflyRootDummy.matrix);
 
       // Right wing (+X)
-      this.butterflyWingDummy.position.set(0.004, 0, 0);
+      this.butterflyWingDummy.position.set(0.007, 0.002, 0);
       this.butterflyWingDummy.rotation.set(0, 0, flap);
       this.butterflyWingDummy.scale.set(1, 1, 1);
       this.butterflyWingDummy.updateMatrix();
@@ -2992,7 +2914,7 @@ export class WorldEngine {
       this.butterflyWingInst.setMatrixAt(i * 2, this.butterflyMat4Tmp);
 
       // Left wing (-X mirrored)
-      this.butterflyWingDummy.position.set(-0.004, 0, 0);
+      this.butterflyWingDummy.position.set(-0.007, 0.002, 0);
       this.butterflyWingDummy.rotation.set(0, 0, -flap);
       this.butterflyWingDummy.scale.set(-1, 1, 1);
       this.butterflyWingDummy.updateMatrix();
@@ -5689,8 +5611,8 @@ export class WorldEngine {
             : desc.intensityScale;
         const effectiveLantern = desc.interiorSanctum
           ? Math.max(0.75, state.lanternIntensity)
-          : dynScale > 1.8
-            ? Math.max(0.85, state.lanternIntensity)
+          : dynScale >= 1.5
+            ? Math.max(0.65, state.lanternIntensity)
             : state.lanternIntensity;
         const baseInt = effectiveLantern * dynScale;
         if (desc.flickerAmp > 0) {

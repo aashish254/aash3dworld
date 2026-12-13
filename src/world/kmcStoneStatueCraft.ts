@@ -5,6 +5,7 @@ import { getCachedMaterial, getCachedTexture } from './meshOptimization';
 import { ProceduralTextureSet } from './proceduralTextures';
 import { PortfolioCampusMaterials } from './portfolioCampusTextures';
 import { addGroundedLeafyShrub } from './botanicalCraft';
+import { attachVirtualBeaconLight } from './heritageLanternCraft';
 
 function paintChiselledGranite(
   ctx: CanvasRenderingContext2D,
@@ -492,6 +493,14 @@ export function buildKmcStoneStatue(
     lens.position.set(ux, 0.41, 1.2);
     lens.rotation.x = -Math.PI / 2 - 0.35;
     root.add(can, lens);
+    attachVirtualBeaconLight(root, ux, 0.55, 1.12, {
+      color: 0xffc66e,
+      distance: 12,
+      decay: 1.55,
+      intensityScale: 1.9,
+      warmFlicker: false,
+      flickerAmp: 0,
+    });
   }
 
   // 3. Sculpted Dark-Granite Saddle Plinth & 3D Extruded KMC Emblem Sculpture

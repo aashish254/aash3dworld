@@ -5,6 +5,7 @@ import { getCachedMaterial, getCachedTexture } from './meshOptimization';
 import { ProceduralTextureSet } from './proceduralTextures';
 import { PortfolioCampusMaterials } from './portfolioCampusTextures';
 import { addGroundedLeafyShrub } from './botanicalCraft';
+import { attachVirtualBeaconLight } from './heritageLanternCraft';
 
 function paintChiselledGranite(
   ctx: CanvasRenderingContext2D,
@@ -1641,11 +1642,11 @@ function buildPatentPedestalBase(
   upperPed.castShadow = true;
   upperPed.receiveShadow = true;
 
-  // Vertical corner granite pilasters slightly proud on X and Z (no coplanar Z-fighting)
+  // Vertical corner granite pilasters spanning full pedH height flush from stepCornice to pedCap
   for (const px of [-pedW * 0.5 + 0.06, pedW * 0.5 - 0.06]) {
     for (const pz of [-pedD * 0.5 + 0.04, pedD * 0.5 - 0.04]) {
       const pilaster = new THREE.Mesh(
-        new THREE.BoxGeometry(0.18, pedH - 0.04, 0.14),
+        new THREE.BoxGeometry(0.18, pedH, 0.14),
         pMats.darkGraniteMat,
       );
       pilaster.position.set(px, 0.63 + pedH * 0.5, -0.05 + pz);
@@ -1732,6 +1733,14 @@ function buildPatentPedestalBase(
     lens.position.set(ux, 0.415, 1.3);
     lens.rotation.x = -Math.PI / 2 - 0.35;
     root.add(can, lens);
+    attachVirtualBeaconLight(root, ux, 0.56, 1.22, {
+      color: 0xffc66e,
+      distance: 12,
+      decay: 1.55,
+      intensityScale: 1.9,
+      warmFlicker: false,
+      flickerAmp: 0,
+    });
   }
 
   const saddleBaseY = 0.63 + pedH + 0.12;

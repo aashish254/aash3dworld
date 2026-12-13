@@ -18,8 +18,6 @@ import {
   TreeSpot,
   WeatherKind,
   evaluateGlacialMeltwaterField,
-  getGraphicsQualityConfig,
-  getMeadowZoneAt,
   getRiverCenterX,
   getRiverHalfWidthAt,
   getSculptedRiverBedY,
@@ -1369,69 +1367,6 @@ export function createInstancedGrassField(terrainMesh?: THREE.Mesh): AnimatedGra
     })),
   ];
 
-  // Rich 16-blade gracefully arched meadow & basal clover turf cluster (smooth quadratic bend + multi-height volume)
-  const tuftPositions: number[] = [];
-  const tuftNormals: number[] = [];
-  const tuftTips: number[] = [];
-  const tuftIndices: number[] = [];
-  const blades = [
-    // 6 tall primary swaying meadow blades
-    { ox: 0.0, oz: 0.0, rot: 0.18, tiltX: 0.26, h: 0.72, w: 0.034 },
-    { ox: -0.14, oz: 0.10, rot: 1.12, tiltX: 0.30, h: 0.64, w: 0.032 },
-    { ox: 0.14, oz: -0.09, rot: 2.08, tiltX: 0.28, h: 0.67, w: 0.033 },
-    { ox: -0.10, oz: -0.14, rot: 3.16, tiltX: 0.29, h: 0.59, w: 0.030 },
-    { ox: 0.11, oz: 0.13, rot: 4.22, tiltX: 0.31, h: 0.62, w: 0.031 },
-    { ox: -0.03, oz: 0.17, rot: 5.18, tiltX: 0.25, h: 0.54, w: 0.029 },
-    // 6 lush mid-canopy spreading blades filling visual density
-    { ox: 0.08, oz: -0.17, rot: 5.88, tiltX: 0.28, h: 0.48, w: 0.033 },
-    { ox: -0.21, oz: -0.04, rot: 0.68, tiltX: 0.32, h: 0.46, w: 0.035 },
-    { ox: 0.22, oz: 0.04, rot: 2.58, tiltX: 0.30, h: 0.50, w: 0.034 },
-    { ox: 0.02, oz: -0.22, rot: 3.68, tiltX: 0.28, h: 0.44, w: 0.031 },
-    { ox: -0.17, oz: 0.18, rot: 4.72, tiltX: 0.31, h: 0.42, w: 0.031 },
-    { ox: 0.18, oz: -0.17, rot: 1.62, tiltX: 0.29, h: 0.43, w: 0.032 },
-    // 4 low basal cushion blades grounding contact seamlessly
-    { ox: -0.12, oz: 0.02, rot: 0.45, tiltX: 0.22, h: 0.25, w: 0.042 },
-    { ox: 0.12, oz: -0.02, rot: 2.25, tiltX: 0.22, h: 0.24, w: 0.040 },
-    { ox: 0.01, oz: 0.12, rot: 3.85, tiltX: 0.21, h: 0.22, w: 0.042 },
-    { ox: -0.02, oz: -0.12, rot: 5.45, tiltX: 0.23, h: 0.23, w: 0.040 },
-  ];
-  blades.forEach((b, bi) => {
-    const c = Math.cos(b.rot);
-    const s = Math.sin(b.rot);
-    const addVert = (lx: number, ly: number, lz: number, tip: number) => {
-      const wx = b.ox + lx * c - lz * s;
-      const wz = b.oz + lx * s + lz * c;
-      tuftPositions.push(wx, ly, wz);
-      const nx = wx * 0.48;
-      const ny = 1.05;
-      const nz = wz * 0.48;
-      const invLen = 1 / Math.hypot(nx, ny, nz);
-      tuftNormals.push(nx * invLen, ny * invLen, nz * invLen);
-      tuftTips.push(tip);
-    };
-    addVert(-b.w, -0.05, 0.0, 0.0);
-    addVert(b.w, -0.05, 0.0, 0.0);
-    addVert(-b.w * 0.78, b.h * 0.34, b.tiltX * 0.14, 0.34);
-    addVert(b.w * 0.78, b.h * 0.34, b.tiltX * 0.14, 0.34);
-    addVert(-b.w * 0.44, b.h * 0.70, b.tiltX * 0.52, 0.70);
-    addVert(b.w * 0.44, b.h * 0.70, b.tiltX * 0.52, 0.70);
-    addVert(0.0, b.h, b.tiltX, 1.0);
-    const base = bi * 7;
-    tuftIndices.push(
-      base, base + 1, base + 2,
-      base + 1, base + 3, base + 2,
-      base + 2, base + 3, base + 4,
-      base + 3, base + 5, base + 4,
-      base + 4, base + 5, base + 6,
-    );
-  });
-
-  const bladeGeo = new THREE.BufferGeometry();
-  bladeGeo.setAttribute('position', new THREE.Float32BufferAttribute(tuftPositions, 3));
-  bladeGeo.setAttribute('normal', new THREE.Float32BufferAttribute(tuftNormals, 3));
-  bladeGeo.setAttribute('aTip', new THREE.Float32BufferAttribute(tuftTips, 1));
-  bladeGeo.setIndex(tuftIndices);
-
   const GRASS_INTERACTOR_SLOTS = 6;
   const uTime = { value: 0 };
   const uPlayerPos = { value: new THREE.Vector3(0, -999, 0) };
@@ -1441,149 +1376,6 @@ export function createInstancedGrassField(terrainMesh?: THREE.Mesh): AnimatedGra
     value: Array.from({ length: GRASS_INTERACTOR_SLOTS }, () => new THREE.Vector4(0, -999, 0, 0)),
   };
 
-  const bladeMat = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    roughness: 0.82,
-    metalness: 0.01,
-    side: THREE.DoubleSide,
-  });
-
-  bladeMat.customProgramCacheKey = () => 'reactive-grass-v4';
-  bladeMat.onBeforeCompile = (shader) => {
-    shader.uniforms.uTime = uTime;
-    shader.uniforms.uPlayerPos = uPlayerPos;
-    shader.uniforms.uPlayerMove = uPlayerMove;
-    shader.uniforms.uMeadowActivity = uMeadowActivity;
-    shader.uniforms.uInteractors = uInteractors;
-
-    shader.vertexShader = shader.vertexShader
-      .replace(
-        '#include <common>',
-        `#include <common>
-         attribute float aTip;
-         attribute float aMeadow;
-         uniform float uTime;
-         uniform vec3 uPlayerPos;
-         uniform vec3 uPlayerMove;
-         uniform float uMeadowActivity;
-         uniform vec4 uInteractors[${GRASS_INTERACTOR_SLOTS}];
-         varying float vTip;
-         varying float vWindWave;
-         varying float vMeadowDisp;`,
-      )
-      .replace(
-        '#include <begin_vertex>',
-        `#include <begin_vertex>
-         vTip = aTip;
-         vec4 instOrigin = vec4(0.0, 0.0, 0.0, 1.0);
-         #ifdef USE_INSTANCING
-           instOrigin = instanceMatrix * instOrigin;
-         #endif
-         float hFactor = aTip * aTip;
-
-         // Rolling meadow gusts + fine blade flutter
-         float gust = sin(uTime * 1.65 + instOrigin.x * 0.14 + instOrigin.z * 0.11);
-         float swirl = cos(uTime * 2.85 + instOrigin.x * 0.42 - instOrigin.z * 0.31);
-         float wave = gust * 0.14 + swirl * 0.045;
-         vWindWave = clamp(gust * 0.5 + 0.5, 0.0, 1.0);
-         transformed.x += wave * hFactor;
-         transformed.z += (wave * 0.48 + sin(uTime * 2.2 + instOrigin.z * 0.25) * 0.04) * hFactor;
-
-         // Interactive radial parting, meadow-zone movement wake & moving props
-         vec2 bendTotal = vec2(0.0);
-         float pushDown = 0.0;
-         float meadowDispVis = 0.0;
-
-         vec2 dp = instOrigin.xz - uPlayerPos.xz;
-         float dPlayer = length(dp);
-         float dyPlayer = abs(instOrigin.y - uPlayerPos.y);
-         float meadowMask = clamp(aMeadow, 0.0, 1.0) * clamp(uMeadowActivity, 0.0, 1.35);
-         float wakeRadius = mix(1.35, 2.45, clamp(meadowMask, 0.0, 1.0));
-
-         if (dPlayer < wakeRadius && dyPlayer < 1.8) {
-           float pForce = smoothstep(wakeRadius, 0.18, dPlayer);
-           vec2 dir = dPlayer > 0.001 ? dp / dPlayer : vec2(1.0, 0.0);
-           bendTotal += dir * (pForce * (0.58 + meadowMask * 0.44));
-           pushDown = max(pushDown, pForce * (0.42 + meadowMask * 0.24));
-
-           // Directional wake & stride ripple when moving through designated 'meadow' zones
-           if (meadowMask > 0.01 && uPlayerMove.z > 0.05) {
-             vec2 moveDir = normalize(uPlayerMove.xy);
-             float strideRipple = sin(dPlayer * 5.4 - uTime * 10.5) * 0.16 * pForce * meadowMask;
-             bendTotal += (moveDir * (0.36 * pForce * meadowMask)) + dir * strideRipple;
-             meadowDispVis = pForce * clamp(meadowMask, 0.0, 1.0);
-           }
-         }
-         vMeadowDisp = meadowDispVis;
-
-         for (int k = 0; k < ${GRASS_INTERACTOR_SLOTS}; k++) {
-           vec4 inter = uInteractors[k];
-           if (inter.w > 0.01) {
-             vec2 di = instOrigin.xz - inter.xz;
-             float distI = length(di);
-             if (distI < inter.w && abs(instOrigin.y - inter.y) < 1.8) {
-               float f = smoothstep(inter.w, 0.12, distI);
-               vec2 dirI = distI > 0.001 ? di / distI : vec2(0.0, 1.0);
-               bendTotal += dirI * (f * 0.52);
-               pushDown = max(pushDown, f * 0.38);
-             }
-           }
-         }
-
-         transformed.xz += bendTotal * aTip;
-         transformed.y *= (1.0 - pushDown * aTip);
-         vec2 toCamGrass = instOrigin.xz - cameraPosition.xz;
-         float camDistGrass = length(toCamGrass);
-         float distTaper = 1.0 - smoothstep(200.0, 250.0, camDistGrass);
-         transformed *= distTaper;`,
-      )
-      .replace(
-        '#include <project_vertex>',
-        `#include <project_vertex>
-         if (camDistGrass > 250.0 || mvPosition.z > 2.5) {
-           gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-         }`,
-      );
-
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        '#include <common>',
-        `#include <common>
-         varying float vTip;
-         varying float vWindWave;
-         varying float vMeadowDisp;`,
-      )
-      .replace(
-        '#include <color_fragment>',
-        `#include <color_fragment>
-         vec3 rootTint = vec3(0.32, 0.48, 0.24);
-         vec3 tipTint = vec3(1.18, 1.18, 0.76);
-         diffuseColor.rgb *= mix(rootTint, tipTint, smoothstep(0.0, 1.0, vTip));
-         // Sun-kissed translucent subsurface wind crest shimmer + parted meadow highlight
-         diffuseColor.rgb += diffuseColor.rgb * (0.12 * vTip * vTip * vWindWave + 0.06 * vTip);
-         diffuseColor.rgb += vec3(0.08, 0.10, 0.03) * (vTip * vMeadowDisp);`,
-      );
-  };
-
-  interface GrassSpot {
-    x: number;
-    z: number;
-    scale: number;
-    rot: number;
-    east: boolean;
-    nearRiver: boolean;
-    meadowFactor: number;
-  }
-
-  const grassSpots: GrassSpot[] = [];
-  const flowerSpots: Array<{
-    x: number;
-    z: number;
-    scale: number;
-    rot: number;
-    east: boolean;
-    meadowFactor: number;
-  }> = [];
   const pebbleSpots: Array<{ x: number; z: number; scale: number; rot: number }> = [];
 
   const isExcludedFloraPoint = (px: number, pz: number, roadClearDist: number): { excluded: boolean; roadD: number; distRiver: number } => {
@@ -1608,9 +1400,9 @@ export function createInstancedGrassField(terrainMesh?: THREE.Mesh): AnimatedGra
       }
     }
     if (
-      px > BRIDGE_BOUNDS.minX - 4 &&
-      px < BRIDGE_BOUNDS.maxX + 4 &&
-      Math.abs(pz - BRIDGE_BOUNDS.centerZ) < 6.0
+      px > BRIDGE_BOUNDS.minX - 4.5 &&
+      px < BRIDGE_BOUNDS.maxX + 4.5 &&
+      Math.abs(pz - BRIDGE_BOUNDS.centerZ) < 7.6
     ) {
       return { excluded: true, roadD: 99, distRiver };
     }
@@ -1623,7 +1415,6 @@ export function createInstancedGrassField(terrainMesh?: THREE.Mesh): AnimatedGra
         return { excluded: true, roadD: 99, distRiver };
       }
     }
-    // Keep ENTIRE Janaki Mandir compound and entire expanded fenced Lumbini Sacred Garden + Peace Canal free of wild grass, flowers & pebbles
     if (px > -152 && px < -50 && pz > 54.5 && pz < 153) {
       return { excluded: true, roadD: 99, distRiver };
     }
@@ -1635,11 +1426,9 @@ export function createInstancedGrassField(terrainMesh?: THREE.Mesh): AnimatedGra
     ) {
       return { excluded: true, roadD: 99, distRiver };
     }
-    // Keep Pashupatinath courtyard, Western Plaza, Bagmati River, Pandra Shivalaya & East Bank fence clear while keeping Sleshmantak Forest grassy
     if (px >= -102.5 && px <= PASHUPATI_COMPLEX.eastBankMaxX + 1.5 && pz >= 230 && pz <= 370) {
       return { excluded: true, roadD: 99, distRiver };
     }
-    // Keep Boudhanath Kora & Pumdikot View Plazas (including outer fence plinths and gate aprons) free of wild grass
     const bLx = px - BOUDHA_COMPLEX.centerX;
     const bLz = pz - BOUDHA_COMPLEX.centerZ;
     const inBoudhaGateApron =
@@ -1678,69 +1467,26 @@ export function createInstancedGrassField(terrainMesh?: THREE.Mesh): AnimatedGra
   };
 
   const roadClearance = 2.78;
-  const tryPushFlora = (
-    x: number,
-    z: number,
-    seedIdx: number,
-    scaleBias = 1.0,
-    allowFlowers = true,
-  ) => {
+  const tryPushPebble = (x: number, z: number, seedIdx: number) => {
+    if (pebbleSpots.length >= 480 || seedIdx % 16 !== 0) return;
     const check = isExcludedFloraPoint(x, z, roadClearance);
     if (check.excluded) return;
-    const riverCenterX = getRiverCenterX(z);
     const nearVerge = check.roadD < 7.8;
     const nearRiver = check.distRiver < 12.2;
-    const meadowInfo = getMeadowZoneAt(x, z);
-
-    grassSpots.push({
-      x,
-      z,
-      scale:
-        ((nearRiver ? 1.32 : meadowInfo.inMeadow ? 1.14 : nearVerge ? 1.04 : 0.96) +
-          ((seedIdx * 19) % 42) / 100) *
-        scaleBias,
-      rot: ((seedIdx * 73) % 628) / 100,
-      east: x > riverCenterX,
-      nearRiver,
-      meadowFactor: meadowInfo.factor,
-    });
-
-    if (
-      allowFlowers &&
-      !nearRiver &&
-      (seedIdx % 8 === 0 || (meadowInfo.inMeadow && seedIdx % 5 === 0) || (nearVerge && seedIdx % 7 === 0)) &&
-      flowerSpots.length < 2600
-    ) {
-      const fx = x + 0.16 * Math.cos(seedIdx * 1.7);
-      const fz = z + 0.16 * Math.sin(seedIdx * 1.7);
-      if (!isExcludedFloraPoint(fx, fz, roadClearance).excluded) {
-        flowerSpots.push({
-          x: fx,
-          z: fz,
-          scale: 0.78 + ((seedIdx * 17) % 42) / 100,
-          rot: (seedIdx * 1.1) % (Math.PI * 2),
-          east: fx > getRiverCenterX(fz),
-          meadowFactor: meadowInfo.factor,
-        });
-      }
-    }
-
-    if ((nearVerge || nearRiver) && seedIdx % 16 === 0 && pebbleSpots.length < 480) {
-      const px = x - 0.15;
-      const pz = z + 0.15;
-      if (!isExcludedFloraPoint(px, pz, roadClearance).excluded) {
-        pebbleSpots.push({
-          x: px,
-          z: pz,
-          scale: 0.8 + ((seedIdx * 11) % 48) / 100,
-          rot: (seedIdx * 0.8) % (Math.PI * 2),
-        });
-      }
+    if (!nearVerge && !nearRiver) return;
+    const px = x - 0.15;
+    const pz = z + 0.15;
+    if (!isExcludedFloraPoint(px, pz, roadClearance).excluded) {
+      pebbleSpots.push({
+        x: px,
+        z: pz,
+        scale: 0.8 + ((seedIdx * 11) % 48) / 100,
+        rot: (seedIdx * 0.8) % (Math.PI * 2),
+      });
     }
   };
 
-  // Band 1: Continuous lush roadside borders along EVERY walkway/boulevard (guaranteed velvety edges)
-  for (let ri = 0; ri < roadSamples.length && grassSpots.length < 13500; ri += 2) {
+  for (let ri = 0; ri < roadSamples.length && pebbleSpots.length < 480; ri += 2) {
     const rs = roadSamples[ri];
     const next = roadSamples[Math.min(roadSamples.length - 1, ri + 1)];
     const tx = next.x - rs.x;
@@ -1755,26 +1501,24 @@ export function createInstancedGrassField(terrainMesh?: THREE.Mesh): AnimatedGra
         const along = (((idx * 53) % 100) / 100 - 0.5) * 1.4;
         const gx = rs.x + nx * lat + (tx / tLen) * along;
         const gz = rs.z + nz * lat + (tz / tLen) * along;
-        tryPushFlora(gx, gz, idx, tier === 0 ? 0.94 : 1.04, tier > 0);
+        tryPushPebble(gx, gz, idx);
       }
     }
   }
 
-  // Band 2: Dense Spawn & Hero Central Valley Meadow Carpets (r = 7.8..82m)
   const goldenAngle = 2.39996323;
   const heroAttempts = 12000;
-  for (let i = 0; i < heroAttempts && grassSpots.length < 20500; i++) {
+  for (let i = 0; i < heroAttempts && pebbleSpots.length < 480; i++) {
     const angle = i * goldenAngle + 0.31;
     const t = (i + 0.5) / heroAttempts;
     const radius = 7.8 + Math.sqrt(t) * 76.0;
     const jx = Math.sin(i * 19.31) * 0.65;
     const jz = Math.cos(i * 41.73) * 0.65;
-    tryPushFlora(Math.cos(angle) * radius + jx, Math.sin(angle) * radius + jz, i + 7000, 1.02, true);
+    tryPushPebble(Math.cos(angle) * radius + jx, Math.sin(angle) * radius + jz, i + 7000);
   }
 
-  // Band 3: Valley-wide Sleshmantak Forest, Riverbanks & Horizon Continuity (r = 12..485m)
   const valleyAttempts = 36000;
-  for (let i = 0; i < valleyAttempts && grassSpots.length < 34000; i++) {
+  for (let i = 0; i < valleyAttempts && pebbleSpots.length < 480; i++) {
     const angle = i * goldenAngle;
     const t = (i + 0.5) / valleyAttempts;
     const radius = 14.0 + Math.sqrt(t) * 475.0;
@@ -1782,219 +1526,7 @@ export function createInstancedGrassField(terrainMesh?: THREE.Mesh): AnimatedGra
     const jz = Math.cos(i * 78.233) * 1.45;
     const x = Math.cos(angle) * radius + jx;
     const z = Math.sin(angle) * radius + jz;
-    const meadowInfo = getMeadowZoneAt(x, z);
-    const inSleshmantak =
-      x > PASHUPATI_COMPLEX.eastBankMaxX + 2.0 &&
-      x <= PASHUPATI_COMPLEX.sleshmantakMaxX &&
-      z >= 255 &&
-      z <= 345;
-    if (!meadowInfo.inMeadow && !inSleshmantak && Math.hypot(x, z) > 150 && i % 2 !== 0) continue;
-    tryPushFlora(x, z, i + 25000, 1.0, true);
-  }
-
-  const grassMeadowAttr = new THREE.InstancedBufferAttribute(
-    new Float32Array(grassSpots.map((gs) => gs.meadowFactor)),
-    1,
-  );
-  bladeGeo.setAttribute('aMeadow', grassMeadowAttr);
-
-  const grassMesh = new THREE.InstancedMesh(bladeGeo, bladeMat, grassSpots.length);
-  grassMesh.castShadow = false;
-  grassMesh.receiveShadow = true;
-
-  const westPalette = [0x588236, 0x67943e, 0x74a144, 0x82ac4c, 0x4b732e];
-  const eastPalette = [0x99924b, 0xa89f54, 0x888c45, 0xb5aa5c];
-  const reedPalette = [0x5e7d36, 0x728a3f, 0x888e47];
-
-  grassSpots.forEach((gs, idx) => {
-    const y = sampleTerrainMeshHeight(terrainMesh, gs.x, gs.z);
-    _vec3.set(gs.x, y - 0.03, gs.z);
-    _quat.setFromEuler(_euler.set(0.05 * Math.sin(idx), gs.rot, 0.05 * Math.cos(idx)));
-    _scale.set(gs.scale * 1.05, gs.scale, gs.scale * 1.05);
-    _mat4.compose(_vec3, _quat, _scale);
-    grassMesh.setMatrixAt(idx, _mat4);
-
-    const pal = gs.nearRiver ? reedPalette : gs.east ? eastPalette : westPalette;
-    _color.setHex(pal[idx % pal.length]);
-    grassMesh.setColorAt(idx, _color);
-  });
-  grassMesh.instanceMatrix.needsUpdate = true;
-  if (grassMesh.instanceColor) grassMesh.instanceColor.needsUpdate = true;
-  grassMesh.computeBoundingSphere();
-  group.add(grassMesh);
-
-  let flowerMesh: THREE.InstancedMesh | null = null;
-  if (flowerSpots.length > 0) {
-    // Rooted sculpted meadow wildflower: curved stem + 2 arched ovate leaves + 5 cupped petals + golden stamen dome
-    const stemPart = new THREE.CylinderGeometry(0.011, 0.020, 0.40, 5, 3);
-    stemPart.translate(0, 0.15, 0);
-    const leafL = new THREE.ConeGeometry(0.032, 0.12, 4);
-    leafL.scale(1.0, 1.0, 0.18);
-    leafL.rotateZ(1.05);
-    leafL.translate(-0.055, 0.14, 0);
-    const leafR = new THREE.ConeGeometry(0.030, 0.11, 4);
-    leafR.scale(1.0, 1.0, 0.18);
-    leafR.rotateZ(-1.0);
-    leafR.translate(0.052, 0.18, 0.015);
-    const flowerPartsRaw: Array<{ geo: THREE.BufferGeometry; isBlossom: number }> = [
-      { geo: stemPart, isBlossom: 0.0 },
-      { geo: leafL, isBlossom: 0.0 },
-      { geo: leafR, isBlossom: 0.0 },
-    ];
-    for (let pt = 0; pt < 5; pt++) {
-      const ang = (pt / 5) * Math.PI * 2;
-      const pet = new THREE.CircleGeometry(0.048, 5);
-      pet.scale(0.82, 1.25, 1.0);
-      pet.rotateX(-Math.PI * 0.40);
-      pet.translate(0, 0.365, 0.052);
-      pet.rotateY(ang);
-      flowerPartsRaw.push({ geo: pet, isBlossom: 1.0 });
-    }
-    const stamenDome = new THREE.SphereGeometry(0.026, 6, 4);
-    stamenDome.scale(1, 0.65, 1);
-    stamenDome.translate(0, 0.366, 0);
-    flowerPartsRaw.push({ geo: stamenDome, isBlossom: 0.85 });
-
-    const flowerParts = flowerPartsRaw.map(({ geo: raw, isBlossom }) => ({
-      geo: raw.index ? raw.toNonIndexed() : raw,
-      isBlossom,
-    }));
-
-    const totalFlowerVerts = flowerParts.reduce((acc, p) => acc + p.geo.attributes.position.count, 0);
-    const fPosArr = new Float32Array(totalFlowerVerts * 3);
-    const fNormArr = new Float32Array(totalFlowerVerts * 3);
-    const fTipArr = new Float32Array(totalFlowerVerts);
-    const fBlossomArr = new Float32Array(totalFlowerVerts);
-    let fOff = 0;
-    for (const part of flowerParts) {
-      if (!part.geo.attributes.normal) part.geo.computeVertexNormals();
-      const gp = part.geo.attributes.position;
-      const gn = part.geo.attributes.normal;
-      for (let vi = 0; vi < gp.count; vi++) {
-        const vx = gp.getX(vi);
-        const vy = gp.getY(vi);
-        const vz = gp.getZ(vi);
-        fPosArr[(fOff + vi) * 3] = vx;
-        fPosArr[(fOff + vi) * 3 + 1] = vy;
-        fPosArr[(fOff + vi) * 3 + 2] = vz;
-        fNormArr[(fOff + vi) * 3] = gn.getX(vi);
-        fNormArr[(fOff + vi) * 3 + 1] = gn.getY(vi);
-        fNormArr[(fOff + vi) * 3 + 2] = gn.getZ(vi);
-        fTipArr[fOff + vi] = THREE.MathUtils.clamp((vy + 0.05) / 0.46, 0, 1);
-        fBlossomArr[fOff + vi] = part.isBlossom;
-      }
-      fOff += gp.count;
-    }
-
-    const flowerGeo = new THREE.BufferGeometry();
-    flowerGeo.setAttribute('position', new THREE.BufferAttribute(fPosArr, 3));
-    flowerGeo.setAttribute('normal', new THREE.BufferAttribute(fNormArr, 3));
-    flowerGeo.setAttribute('aTip', new THREE.BufferAttribute(fTipArr, 1));
-    flowerGeo.setAttribute('aIsBlossom', new THREE.BufferAttribute(fBlossomArr, 1));
-    flowerGeo.setAttribute(
-      'aMeadow',
-      new THREE.InstancedBufferAttribute(
-        new Float32Array(flowerSpots.map((fl) => fl.meadowFactor)),
-        1,
-      ),
-    );
-    const flowerMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      roughness: 0.64,
-      metalness: 0.02,
-      side: THREE.DoubleSide,
-    });
-    flowerMat.customProgramCacheKey = () => 'reactive-flower-v4';
-    flowerMat.onBeforeCompile = (shader) => {
-      shader.uniforms.uTime = uTime;
-      shader.uniforms.uPlayerPos = uPlayerPos;
-      shader.uniforms.uPlayerMove = uPlayerMove;
-      shader.uniforms.uMeadowActivity = uMeadowActivity;
-      shader.vertexShader = shader.vertexShader
-        .replace(
-          '#include <common>',
-          `#include <common>
-           attribute float aTip;
-           attribute float aIsBlossom;
-           attribute float aMeadow;
-           uniform float uTime;
-           uniform vec3 uPlayerPos;
-           uniform vec3 uPlayerMove;
-           uniform float uMeadowActivity;
-           varying float vTip;
-           varying float vIsBlossom;`,
-        )
-        .replace(
-          '#include <begin_vertex>',
-          `#include <begin_vertex>
-           vTip = aTip;
-           vIsBlossom = aIsBlossom;
-           vec4 instOrigin = vec4(0.0, 0.0, 0.0, 1.0);
-           #ifdef USE_INSTANCING
-             instOrigin = instanceMatrix * instOrigin;
-           #endif
-           float hFactor = aTip * aTip;
-           float gust = sin(uTime * 1.65 + instOrigin.x * 0.14 + instOrigin.z * 0.11) * 0.10;
-           transformed.x += gust * hFactor;
-           vec2 dp = instOrigin.xz - uPlayerPos.xz;
-           float dPlayer = length(dp);
-           float meadowMask = clamp(aMeadow, 0.0, 1.0) * clamp(uMeadowActivity, 0.0, 1.35);
-           float wakeRadius = mix(1.25, 2.25, clamp(meadowMask, 0.0, 1.0));
-           if (dPlayer < wakeRadius && abs(instOrigin.y - uPlayerPos.y) < 1.6) {
-             float pf = smoothstep(wakeRadius, 0.2, dPlayer);
-             vec2 dir = dp / max(dPlayer, 0.001);
-             vec2 wakePush = dir * (pf * (0.34 + meadowMask * 0.34));
-             if (meadowMask > 0.01 && uPlayerMove.z > 0.05) {
-               wakePush += normalize(uPlayerMove.xy) * (0.28 * pf * meadowMask);
-             }
-             transformed.xz += wakePush * aTip;
-             transformed.y *= (1.0 - pf * (0.32 + meadowMask * 0.18) * aTip);
-           }
-           vec2 toCamFlower = instOrigin.xz - cameraPosition.xz;
-           float camDistFlower = length(toCamFlower);
-           transformed *= (1.0 - smoothstep(190.0, 240.0, camDistFlower));`,
-        )
-        .replace(
-          '#include <project_vertex>',
-          `#include <project_vertex>
-           if (camDistFlower > 240.0 || mvPosition.z > 2.5) {
-             gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-           }`,
-        );
-
-      shader.fragmentShader = shader.fragmentShader
-        .replace(
-          '#include <common>',
-          `#include <common>
-           varying float vTip;
-           varying float vIsBlossom;`,
-        )
-        .replace(
-          '#include <color_fragment>',
-          `#include <color_fragment>
-           if (vIsBlossom < 0.5) {
-             diffuseColor.rgb = mix(vec3(0.20, 0.36, 0.14), vec3(0.36, 0.56, 0.22), clamp(vTip * 1.35, 0.0, 1.0));
-           } else if (vIsBlossom < 0.92) {
-             diffuseColor.rgb = vec3(0.96, 0.74, 0.16);
-           }`,
-        );
-    };
-    flowerMesh = new THREE.InstancedMesh(flowerGeo, flowerMat, flowerSpots.length);
-    const flowerPalette = [0xf7f1df, 0xf6c453, 0xf2a7c1, 0xebe6d6, 0xfa9c4b];
-    flowerSpots.forEach((fl, idx) => {
-      const y = sampleTerrainMeshHeight(terrainMesh, fl.x, fl.z);
-      _vec3.set(fl.x, y - 0.02, fl.z);
-      _quat.setFromEuler(_euler.set(0.06 * Math.sin(idx), fl.rot, 0.06 * Math.cos(idx)));
-      _scale.setScalar(fl.scale);
-      _mat4.compose(_vec3, _quat, _scale);
-      flowerMesh!.setMatrixAt(idx, _mat4);
-      _color.setHex(flowerPalette[idx % flowerPalette.length]);
-      flowerMesh!.setColorAt(idx, _color);
-    });
-    flowerMesh.instanceMatrix.needsUpdate = true;
-    if (flowerMesh.instanceColor) flowerMesh.instanceColor.needsUpdate = true;
-    flowerMesh.computeBoundingSphere();
-    group.add(flowerMesh);
+    tryPushPebble(x, z, i + 25000);
   }
 
   if (pebbleSpots.length > 0) {
@@ -2020,9 +1552,6 @@ export function createInstancedGrassField(terrainMesh?: THREE.Mesh): AnimatedGra
     group.add(pebMesh);
   }
 
-  const maxGrassCount = grassMesh.count;
-  const maxFlowerCount = flowerMesh ? flowerMesh.count : 0;
-
   return {
     group,
     getShaderUniforms: () => ({
@@ -2031,12 +1560,8 @@ export function createInstancedGrassField(terrainMesh?: THREE.Mesh): AnimatedGra
       uPlayerMove,
       uMeadowActivity,
     }),
-    setQuality: (preset: GraphicsQualityPreset) => {
-      const cfg = getGraphicsQualityConfig(preset);
-      grassMesh.count = Math.max(1, Math.round(maxGrassCount * cfg.grassRatio));
-      if (flowerMesh) {
-        flowerMesh.count = Math.max(1, Math.round(maxFlowerCount * cfg.grassRatio));
-      }
+    setQuality: (_preset: GraphicsQualityPreset) => {
+      // Grass tufts and wildflowers intentionally removed across the world.
     },
     update: (
       elapsed: number,

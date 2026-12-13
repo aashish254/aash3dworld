@@ -3486,7 +3486,7 @@ export function createDetailedRiverEcosystem(
   for (let i = 0; i < 640; i++) {
     const z = -402 + i * 1.62 + Math.sin(i * 4.7) * 0.58;
     if (z >= 224 && z <= 376) continue;
-    if (isNearAnyRiverCrossing(z, 6.2, 3.2)) continue;
+    if (isNearAnyRiverCrossing(z, 7.6, 3.2)) continue;
     const side: -1 | 1 = i % 2 === 0 ? 1 : -1;
     const hw = getRiverHalfWidthAt(z, side);
     let x = getRiverCenterX(z) + side * (hw - 0.05 + ((i * 11) % 8) * 0.19);

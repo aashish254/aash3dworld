@@ -4,6 +4,14 @@ import { mulberry32 } from './mathCraft';
 import { getCachedMaterial, getCachedTexture } from './meshOptimization';
 import { ProceduralTextureSet } from './proceduralTextures';
 import { PortfolioCampusMaterials } from './portfolioCampusTextures';
+import {
+  HeritageLanternMaterialSet,
+  attachVirtualBeaconLight,
+  buildDetailedHexLanternCage,
+  createCarvedSilverLimestoneMaterial,
+  createForgedWroughtIronMaterial,
+  createLanternGlassMaterial,
+} from './heritageLanternCraft';
 
 export interface VitClockTowerBuildResult {
   root: THREE.Group;
@@ -527,8 +535,8 @@ function createResearchConsolePlaqueMaterial(textures: ProceduralTextureSet): TH
 }
 
 /**
- * Builds a sculpted extruded stone arch bay with radial chamfered voussoirs,
- * carved keystone with brass boss, and molded architrave intrados lip.
+ * Builds a sculpted extruded stone arch bay with true radially-tapered beveled voussoir wedge stones,
+ * stepped carved keystone with 8-petal brass rosette boss, molded imposts, and brass-trimmed soffit.
  */
 function createStoneArchBay(
   spanWidth: number,
@@ -541,7 +549,7 @@ function createStoneArchBay(
 ): THREE.Group {
   const g = new THREE.Group();
   const halfSpan = spanWidth * 0.5;
-  const springY = bayHeight - archRadius - 0.34;
+  const springY = Math.max(0.12, bayHeight - archRadius - 0.34);
 
   const shape = new THREE.Shape();
   shape.moveTo(-halfSpan, springY);
@@ -555,10 +563,10 @@ function createStoneArchBay(
   const spandrelGeo = new THREE.ExtrudeGeometry(shape, {
     depth,
     bevelEnabled: true,
-    bevelThickness: 0.025,
-    bevelSize: 0.02,
+    bevelThickness: 0.022,
+    bevelSize: 0.018,
     bevelSegments: 2,
-    curveSegments: 24,
+    curveSegments: 32,
   });
   spandrelGeo.translate(0, 0, -depth * 0.5);
 
@@ -567,42 +575,104 @@ function createStoneArchBay(
   spandrelMesh.receiveShadow = true;
   g.add(spandrelMesh);
 
-  // Inner slate intrados soffit arch ring
-  const soffitRing = new THREE.Mesh(
-    new THREE.TorusGeometry(archRadius + 0.015, 0.045, 8, 22, Math.PI),
-    slateMat,
-  );
-  soffitRing.position.set(0, springY, depth * 0.5 + 0.01);
-  g.add(soffitRing);
-  const soffitRingBack = soffitRing.clone();
-  soffitRingBack.position.z = -depth * 0.5 - 0.01;
-  g.add(soffitRingBack);
+  // Molded springline impost blocks seated flush at y = 0.00..0.12 right atop column abacuses
+  for (const sx of [-1, 1] as const) {
+    const impW = halfSpan - archRadius;
+    const impX = sx * (archRadius + impW * 0.5);
+    const impBase = new THREE.Mesh(
+      new THREE.BoxGeometry(impW + 0.02, 0.06, depth + 0.07),
+      stoneMat,
+    );
+    impBase.position.set(impX, springY - 0.03, 0);
+    const impTrim = new THREE.Mesh(
+      new THREE.BoxGeometry(impW + 0.05, 0.06, depth + 0.10),
+      slateMat,
+    );
+    impTrim.position.set(impX, springY - 0.09, 0);
+    g.add(impBase, impTrim);
+  }
 
-  // Radial dressed voussoir stone arch ring (11 stones + projecting carved keystone)
-  const stoneCount = 11;
+  // Smooth 32-seg inner slate intrados soffit arch + thin brass inner archivolt bead
+  for (const zSign of [-1, 1] as const) {
+    const soffitRing = new THREE.Mesh(
+      new THREE.TorusGeometry(archRadius + 0.012, 0.042, 10, 32, Math.PI),
+      slateMat,
+    );
+    soffitRing.position.set(0, springY, zSign * (depth * 0.5 + 0.012));
+
+    const brassBead = new THREE.Mesh(
+      new THREE.TorusGeometry(archRadius + 0.056, 0.014, 8, 32, Math.PI),
+      brassMat,
+    );
+    brassBead.position.set(0, springY, zSign * (depth * 0.5 + 0.022));
+    g.add(soffitRing, brassBead);
+  }
+
+  // True Radial Trapezoidal Beveled Voussoir Wedge Stones (13 wedges + proud foliated keystone)
+  const stoneCount = 13;
+  const midIdx = Math.floor(stoneCount / 2);
+  const gapAngle = 0.012;
+  const stepAngle = Math.PI / stoneCount;
+  const rInner = archRadius + 0.045;
+
   for (let i = 0; i < stoneCount; i++) {
-    const t = (i + 0.5) / stoneCount;
-    const ang = Math.PI - t * Math.PI;
-    const isKeystone = i === Math.floor(stoneCount / 2);
-    const rMid = archRadius + (isKeystone ? 0.145 : 0.115);
-    const vW = isKeystone ? 0.25 : 0.19;
-    const vH = isKeystone ? 0.36 : 0.25;
-    const vD = depth + (isKeystone ? 0.16 : 0.08);
-    const voussoir = new THREE.Mesh(new THREE.BoxGeometry(vW, vH, vD), stoneMat);
-    voussoir.position.set(Math.cos(ang) * rMid, springY + Math.sin(ang) * rMid, 0);
-    voussoir.rotation.z = ang - Math.PI / 2;
+    const isKeystone = i === midIdx;
+    const rOuter = archRadius + (isKeystone ? 0.35 : 0.255);
+    const aCenter = Math.PI - (i + 0.5) * stepAngle;
+    const halfAng = stepAngle * 0.5 - gapAngle;
+
+    // Build wedge in local coordinates centered around aCenter = PI/2 (pointing straight up +Y),
+    // then rotate around (0, springY) so every stone's side edges radiate true from the arch center!
+    const wInnerHalf = Math.tan(halfAng) * rInner;
+    const wOuterHalf = Math.tan(halfAng) * rOuter;
+    const vShape = new THREE.Shape();
+    vShape.moveTo(-wInnerHalf, rInner);
+    vShape.lineTo(wInnerHalf, rInner);
+    vShape.lineTo(wOuterHalf, rOuter);
+    vShape.lineTo(-wOuterHalf, rOuter);
+    vShape.closePath();
+
+    const vDepth = depth + (isKeystone ? 0.14 : 0.075);
+    const vGeo = new THREE.ExtrudeGeometry(vShape, {
+      depth: vDepth,
+      bevelEnabled: true,
+      bevelThickness: 0.01,
+      bevelSize: 0.009,
+      bevelSegments: 2,
+    });
+    vGeo.translate(0, 0, -vDepth * 0.5);
+
+    const vPivot = new THREE.Group();
+    vPivot.position.set(0, springY, 0);
+    vPivot.rotation.z = aCenter - Math.PI / 2;
+
+    const voussoir = new THREE.Mesh(vGeo, stoneMat);
     voussoir.castShadow = true;
     voussoir.receiveShadow = true;
-    g.add(voussoir);
+    vPivot.add(voussoir);
 
     if (isKeystone) {
-      for (const sideSign of [-1, 1]) {
-        const boss = new THREE.Mesh(new THREE.OctahedronGeometry(0.07, 0), brassMat);
-        boss.position.set(0, springY + rMid, sideSign * (vD * 0.5 + 0.02));
-        boss.scale.set(0.85, 1.2, 0.55);
-        g.add(boss);
+      // Sculpted brass lotus rosette boss on front & back of the keystone
+      const rMid = (rInner + rOuter) * 0.5;
+      for (const sideSign of [-1, 1] as const) {
+        const bz = sideSign * (vDepth * 0.5 + 0.015);
+        const bossBase = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.068, 0.076, 0.024, 20),
+          brassMat,
+        );
+        bossBase.rotation.x = Math.PI / 2;
+        bossBase.position.set(0, rMid, bz);
+        const bossDome = new THREE.Mesh(
+          new THREE.SphereGeometry(0.042, 12, 10),
+          brassMat,
+        );
+        bossDome.scale.set(1, 1, 0.6);
+        bossDome.position.set(0, rMid, bz + sideSign * 0.01);
+        vPivot.add(bossBase, bossDome);
       }
     }
+
+    g.add(vPivot);
   }
 
   return g;
@@ -1076,10 +1146,22 @@ export function buildVitClockTower(
   const animatedNodes: THREE.Object3D[] = [];
 
   const stoneMat = createSilverLimestoneMaterial(textures);
+  const carvedStoneMat = createCarvedSilverLimestoneMaterial(textures);
   const slateMat = createMidnightSlateMaterial(textures);
   const brickMat = createClaretBrickMaterial(textures);
   const copperMat = createVerdigrisCopperMaterial(textures);
+  const forgedIronMat = createForgedWroughtIronMaterial(textures);
   const porcelainClockMat = createPorcelainClockDialMaterial(textures);
+  const lanternMats: HeritageLanternMaterialSet = {
+    wroughtIron: forgedIronMat,
+    brass: mats.brassMat,
+    verdigris: copperMat,
+    warmLamp: mats.warmLampMat,
+    lanternGlass: createLanternGlassMaterial(textures),
+    carvedLimestone: carvedStoneMat,
+    slate: slateMat,
+    textures,
+  };
 
   // ===========================================================================
   // TIER 1: Stepped Octagonal Terrace, Water-Table Plinth & Exterior Stairs (ZERO Z-FIGHTING)
@@ -1120,7 +1202,7 @@ export function buildVitClockTower(
   plinthCoping.receiveShadow = true;
   tower.add(plinthWaterTable, plinthBody, plinthCoping);
 
-  // 4 Corner Rusticated Buttress Dies (outer ±4.48 > coping ±4.44, strictly above y=0.38)
+  // 4 Corner Rusticated Buttress Dies + 4 Cardinal Middle Pier Dies (all flat top at y=1.02)
   for (const sx of [-3.77, 3.77]) {
     for (const sz of [-3.77, 3.77]) {
       const cornerDie = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.56, 1.42), stoneMat);
@@ -1130,6 +1212,18 @@ export function buildVitClockTower(
       cornerCap.position.set(sx, 0.98, sz);
       tower.add(cornerDie, cornerCap);
     }
+  }
+  for (const [mx, mz] of [
+    [0, 3.42],
+    [0, -3.42],
+    [-3.42, 0],
+    [3.42, 0],
+  ] as Array<[number, number]>) {
+    const midPierCap = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.08, 1.18), stoneMat);
+    midPierCap.position.set(mx, 0.98, mz);
+    midPierCap.castShadow = true;
+    midPierCap.receiveShadow = true;
+    tower.add(midPierCap);
   }
 
   // 4 Cardinal Exterior Staircases strictly OUTSIDE ±4.54 + Dado Slate Plaques + Stair Lanterns
@@ -1163,21 +1257,71 @@ export function buildVitClockTower(
       faceG.add(stepMesh);
     }
 
-    // Flanked stair cheek walls & brass-hooded newel bollard lanterns (x = ±1.82)
+    // Flanked stair cheek walls & museum-grade glazed newel bollard lanterns (x = ±1.82)
     for (const cx of [-1.82, 1.82]) {
       const cheek = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.64, 1.12), stoneMat);
       cheek.position.set(cx, 0.5, 5.14);
       cheek.castShadow = true;
+      const cheekCoping = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.06, 1.16), carvedStoneMat);
+      cheekCoping.position.set(cx, 0.84, 5.14);
 
-      const bollard = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.92, 0.36), stoneMat);
-      bollard.position.set(cx, 0.64, 5.76);
-      bollard.castShadow = true;
+      const newelG = new THREE.Group();
+      newelG.position.set(cx, 0.18, 5.76);
 
-      const bLamp = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.07, 0.16, 6), mats.warmLampMat);
-      bLamp.position.set(cx, 1.18, 5.76);
-      const bCap = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.12, 6), mats.brassMat);
-      bCap.position.set(cx, 1.31, 5.76);
-      faceG.add(cheek, bollard, bLamp, bCap);
+      const nPlinth = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.12, 0.46), slateMat);
+      nPlinth.position.y = 0.06;
+      nPlinth.receiveShadow = true;
+      const nShaft = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.72, 0.36), stoneMat);
+      nShaft.position.y = 0.48;
+      nShaft.castShadow = true;
+      nShaft.receiveShadow = true;
+
+      // Recessed slate dado panels + brass rosette studs on all 4 newel faces
+      const panelX = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.46, 0.22), slateMat);
+      panelX.position.y = 0.48;
+      const panelZ = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.46, 0.38), slateMat);
+      panelZ.position.y = 0.48;
+      const neckTrim = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.055, 0.42), slateMat);
+      neckTrim.position.y = 0.865;
+      const corniceCap = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.07, 0.48), carvedStoneMat);
+      corniceCap.position.y = 0.925;
+      corniceCap.castShadow = true;
+      const ironBasePlate = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.145, 0.175, 0.045, 16),
+        forgedIronMat,
+      );
+      ironBasePlate.position.y = 0.982;
+      const brassStem = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.052, 0.078, 0.085, 16),
+        mats.brassMat,
+      );
+      brassStem.position.y = 1.045;
+
+      newelG.add(nPlinth, nShaft, panelX, panelZ, neckTrim, corniceCap, ironBasePlate, brassStem);
+
+      // 4 diagonal forged claw scrolls gripping the lantern pedestal
+      for (let s = 0; s < 4; s++) {
+        const clawG = new THREE.Group();
+        clawG.rotation.y = (s / 4) * Math.PI * 2 + Math.PI / 4;
+        const claw = new THREE.Mesh(
+          new THREE.TorusGeometry(0.052, 0.011, 8, 16, Math.PI * 0.9),
+          forgedIronMat,
+        );
+        claw.position.set(0.10, 1.02, 0);
+        claw.rotation.z = -0.25;
+        claw.userData.nonCollidable = true;
+        clawG.add(claw);
+        newelG.add(clawG);
+      }
+
+      // Full glazed 6-sided heritage lantern replacing crude glowing hex cylinder!
+      buildDetailedHexLanternCage(newelG, 1.08, 0.135, 0.25, 6, lanternMats, {
+        hangingDrop: false,
+        lightIntensityScale: 1.95,
+        lightDistance: 14,
+      });
+
+      faceG.add(cheek, cheekCoping, newelG);
     }
 
     tower.add(faceG);
@@ -1186,8 +1330,8 @@ export function buildVitClockTower(
   // ===========================================================================
   // TIER 2: Ground Portico Colonnade, Voussoir Arches & Spandrel Medallions
   // ===========================================================================
-  const porticoCore = new THREE.Mesh(new THREE.BoxGeometry(5.6, 4.44, 5.6), brickMat);
-  porticoCore.position.y = 3.16;
+  const porticoCore = new THREE.Mesh(new THREE.BoxGeometry(5.6, 4.78, 5.6), brickMat);
+  porticoCore.position.y = 3.33;
   porticoCore.castShadow = true;
   porticoCore.receiveShadow = true;
 
@@ -1211,7 +1355,7 @@ export function buildVitClockTower(
     [2.82, -1.4, Math.PI / 2],
   ] as Array<[number, number, number]>) {
     const wg = new THREE.Group();
-    wg.position.set(wx, 3.06, wz);
+    wg.position.set(wx, 3.18, wz);
     wg.rotation.y = ry;
 
     const sill = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.14, 0.24), stoneMat);
@@ -1254,23 +1398,51 @@ export function buildVitClockTower(
     tower.add(wg);
   }
 
-  // 8 Classical Sculpted Portico Columns with 8-Petal Lotus Necking Collars & Bell Capitals
+  // 8 Classical Sculpted Portico Columns (Smooth carved limestone, tapered flutes, extruded acanthus petals & scroll volutes)
   const colBaseProfile = [
     new THREE.Vector2(0.43, 0.0),
     new THREE.Vector2(0.43, 0.09),
     new THREE.Vector2(0.36, 0.14),
     new THREE.Vector2(0.4, 0.19),
-    new THREE.Vector2(0.33, 0.26),
+    new THREE.Vector2(0.325, 0.26),
   ];
-  const colBaseGeo = new THREE.LatheGeometry(colBaseProfile, 16);
+  const colBaseGeo = new THREE.LatheGeometry(colBaseProfile, 28);
+  colBaseGeo.computeVertexNormals();
+
+  // Capital ends cleanly at y = 0.365 so abacus seats flush on top with zero z-fighting apex!
   const colCapProfile = [
-    new THREE.Vector2(0.27, 0.0),
-    new THREE.Vector2(0.32, 0.08),
-    new THREE.Vector2(0.29, 0.13),
-    new THREE.Vector2(0.4, 0.32),
-    new THREE.Vector2(0.44, 0.39),
+    new THREE.Vector2(0.265, 0.0),
+    new THREE.Vector2(0.315, 0.065),
+    new THREE.Vector2(0.285, 0.115),
+    new THREE.Vector2(0.38, 0.28),
+    new THREE.Vector2(0.425, 0.365),
   ];
-  const colCapGeo = new THREE.LatheGeometry(colCapProfile, 16);
+  const colCapGeo = new THREE.LatheGeometry(colCapProfile, 28);
+  colCapGeo.computeVertexNormals();
+
+  // Sculpted upright curved acanthus/lotus leaf profile for column capital collar
+  const leafShape = new THREE.Shape();
+  leafShape.moveTo(-0.042, 0.0);
+  leafShape.lineTo(0.042, 0.0);
+  leafShape.quadraticCurveTo(0.056, 0.09, 0.032, 0.175);
+  leafShape.quadraticCurveTo(0.012, 0.22, 0.0, 0.235);
+  leafShape.quadraticCurveTo(-0.012, 0.22, -0.032, 0.175);
+  leafShape.quadraticCurveTo(-0.056, 0.09, -0.042, 0.0);
+  leafShape.closePath();
+  const lotusLeafGeo = new THREE.ExtrudeGeometry(leafShape, {
+    depth: 0.024,
+    bevelEnabled: true,
+    bevelThickness: 0.008,
+    bevelSize: 0.007,
+    bevelSegments: 2,
+    curveSegments: 10,
+  });
+  lotusLeafGeo.translate(0, 0, -0.012);
+  lotusLeafGeo.computeVertexNormals();
+
+  const fluteSlope = Math.atan2(0.315 - 0.265, 2.02);
+  const fluteGeo = new THREE.CylinderGeometry(0.019, 0.026, 1.90, 10);
+  const voluteCurlGeo = new THREE.TorusGeometry(0.055, 0.016, 8, 20, Math.PI * 1.65);
 
   for (const [cx, cz] of [
     [-3.42, 3.42],
@@ -1283,55 +1455,118 @@ export function buildVitClockTower(
     [3.42, 0],
   ] as Array<[number, number]>) {
     const colG = new THREE.Group();
-    colG.position.set(cx, 0.94, cz);
+    colG.position.set(cx, 1.02, cz);
 
-    const ped = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.44, 0.86), stoneMat);
-    ped.position.y = 0.22;
+    const ped = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.36, 0.86), stoneMat);
+    ped.position.y = 0.18;
     ped.castShadow = true;
 
-    const pedTrim = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.08, 0.92), slateMat);
-    pedTrim.position.y = 0.48;
+    const pedTrim = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.075, 0.92), slateMat);
+    pedTrim.position.y = 0.3975;
 
-    const atticBase = new THREE.Mesh(colBaseGeo, stoneMat);
-    atticBase.position.y = 0.52;
+    const atticBase = new THREE.Mesh(colBaseGeo, carvedStoneMat);
+    atticBase.position.y = 0.435;
 
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.265, 0.315, 2.38, 16), stoneMat);
-    shaft.position.y = 1.97;
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.265, 0.315, 2.02, 28), carvedStoneMat);
+    shaft.position.y = 1.705;
     shaft.castShadow = true;
 
-    for (let f = 0; f < 12; f++) {
-      const a = (f / 12) * Math.PI * 2;
-      const flute = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.032, 2.28, 6), stoneMat);
-      flute.position.set(Math.cos(a) * 0.285, 1.97, Math.sin(a) * 0.285);
-      colG.add(flute);
+    // Lower stone astragal ring neatly capping the bottom of the flutes
+    const lowerAstragal = new THREE.Mesh(new THREE.TorusGeometry(0.312, 0.02, 10, 28), carvedStoneMat);
+    lowerAstragal.rotation.x = Math.PI / 2;
+    lowerAstragal.position.y = 0.74;
+
+    // 16 tapered vertical flutes sloped to match column entasis & bounded between astragal rings
+    for (let f = 0; f < 16; f++) {
+      const a = (f / 16) * Math.PI * 2;
+      const fluteGroup = new THREE.Group();
+      fluteGroup.position.set(Math.sin(a) * 0.285, 1.705, Math.cos(a) * 0.285);
+      fluteGroup.rotation.y = a;
+      const flute = new THREE.Mesh(fluteGeo, carvedStoneMat);
+      flute.rotation.x = -fluteSlope;
+      fluteGroup.add(flute);
+      colG.add(fluteGroup);
     }
 
-    const neckRing = new THREE.Mesh(new THREE.TorusGeometry(0.275, 0.026, 8, 18), mats.brassMat);
+    // Upper stone & brushed brass double necking astragal rings
+    const upperStoneRing = new THREE.Mesh(new THREE.TorusGeometry(0.272, 0.018, 10, 28), carvedStoneMat);
+    upperStoneRing.rotation.x = Math.PI / 2;
+    upperStoneRing.position.y = 2.665;
+
+    const neckRing = new THREE.Mesh(new THREE.TorusGeometry(0.278, 0.022, 10, 28), mats.brassMat);
     neckRing.rotation.x = Math.PI / 2;
-    neckRing.position.y = 3.14;
+    neckRing.position.y = 2.705;
 
-    // 8 sculpted lotus petals flaring around column neck
-    for (let p = 0; p < 8; p++) {
-      const a = (p / 8) * Math.PI * 2;
-      const petal = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 6), stoneMat);
-      petal.scale.set(0.75, 1.35, 0.45);
-      petal.position.set(Math.cos(a) * 0.3, 3.24, Math.sin(a) * 0.3);
-      petal.rotation.y = -a + Math.PI / 2;
-      colG.add(petal);
+    const capital = new THREE.Mesh(colCapGeo, carvedStoneMat);
+    capital.position.y = 2.715;
+
+    // 12 sculpted upright beveled lotus/acanthus petals hugging the bell capital curve
+    for (let p = 0; p < 12; p++) {
+      const a = (p / 12) * Math.PI * 2;
+      const leafG = new THREE.Group();
+      leafG.position.set(Math.sin(a) * 0.292, 2.72, Math.cos(a) * 0.292);
+      leafG.rotation.y = a;
+      const leaf = new THREE.Mesh(lotusLeafGeo, carvedStoneMat);
+      leaf.rotation.x = 0.34;
+      leafG.add(leaf);
+      colG.add(leafG);
     }
 
-    const capital = new THREE.Mesh(colCapGeo, stoneMat);
-    capital.position.y = 3.16;
+    // 4 Corner Indo-Saracenic Scroll Volutes supporting the abacus corners
+    for (let v = 0; v < 4; v++) {
+      const va = (v / 4) * Math.PI * 2 + Math.PI / 4;
+      const volG = new THREE.Group();
+      volG.position.set(Math.sin(va) * 0.39, 2.995, Math.cos(va) * 0.39);
+      volG.rotation.y = va + Math.PI / 2;
+      const vol = new THREE.Mesh(voluteCurlGeo, carvedStoneMat);
+      const volEye = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), mats.brassMat);
+      volEye.position.set(0, 0, 0);
+      volG.add(vol, volEye);
+      colG.add(volG);
+    }
 
-    const abacus = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.14, 0.86), stoneMat);
-    abacus.position.y = 3.6;
-    abacus.castShadow = true;
+    // Two-stepped beveled architectural abacus ending cleanly at local y = 3.225 (world y = 4.245)
+    const abacusLower = new THREE.Mesh(new THREE.BoxGeometry(0.80, 0.06, 0.80), carvedStoneMat);
+    abacusLower.position.y = 3.11;
+    const abacusUpper = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.085, 0.88), carvedStoneMat);
+    abacusUpper.position.y = 3.1825;
+    abacusUpper.castShadow = true;
 
-    colG.add(ped, pedTrim, atticBase, shaft, neckRing, capital, abacus);
+    colG.add(
+      ped,
+      pedTrim,
+      atticBase,
+      lowerAstragal,
+      shaft,
+      upperStoneRing,
+      neckRing,
+      capital,
+      abacusLower,
+      abacusUpper,
+    );
     tower.add(colG);
+
+    // Continuous Architectural Pier Spandrel & Molded Impost seated squarely ON TOP of abacusUpper (y = 4.245..5.685)
+    const isCornerCol = cx !== 0 && cz !== 0;
+    const pierW = isCornerCol ? 0.74 : cx === 0 ? 0.76 : 0.476;
+    const pierD = isCornerCol ? 0.74 : cz === 0 ? 0.76 : 0.476;
+    const bandTrimW = isCornerCol ? 0.80 : cx === 0 ? 0.76 : 0.54;
+    const bandTrimD = isCornerCol ? 0.80 : cz === 0 ? 0.76 : 0.54;
+    const bandBaseW = isCornerCol ? 0.77 : cx === 0 ? 0.76 : 0.51;
+    const bandBaseD = isCornerCol ? 0.77 : cz === 0 ? 0.76 : 0.51;
+
+    const pierImpostTrim = new THREE.Mesh(new THREE.BoxGeometry(bandTrimW, 0.06, bandTrimD), slateMat);
+    pierImpostTrim.position.set(cx, 4.275, cz);
+    const pierImpostBase = new THREE.Mesh(new THREE.BoxGeometry(bandBaseW, 0.06, bandBaseD), carvedStoneMat);
+    pierImpostBase.position.set(cx, 4.335, cz);
+    const pierSpandrel = new THREE.Mesh(new THREE.BoxGeometry(pierW, 1.32, pierD), carvedStoneMat);
+    pierSpandrel.position.set(cx, 5.025, cz);
+    pierSpandrel.castShadow = true;
+    pierSpandrel.receiveShadow = true;
+    tower.add(pierImpostTrim, pierImpostBase, pierSpandrel);
   }
 
-  // 8 True Extruded Stone Voussoir Archways + Hanging Portico Chandeliers
+  // 8 True Radial Extruded Stone Voussoir Archways seated flush at y = 4.245 + Glazed Portico Chandeliers
   for (const [ax, az, ry] of [
     [-1.71, 3.42, 0],
     [1.71, 3.42, 0],
@@ -1342,66 +1577,109 @@ export function buildVitClockTower(
     [3.42, -1.71, Math.PI / 2],
     [3.42, 1.71, Math.PI / 2],
   ] as Array<[number, number, number]>) {
-    const bay = createStoneArchBay(3.16, 1.85, 1.24, 0.44, stoneMat, slateMat, mats.brassMat);
-    bay.position.set(ax, 3.55, az);
+    const bay = createStoneArchBay(2.68, 1.44, 0.98, 0.44, carvedStoneMat, slateMat, mats.brassMat);
+    bay.position.set(ax, 4.245, az);
     bay.rotation.y = ry;
     tower.add(bay);
 
-    const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.56, 6), mats.wroughtIronMat);
-    chain.position.set(ax, 4.5, az);
-    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.14, 6), mats.wroughtIronMat);
-    cap.position.set(ax, 4.2, az);
-    const globe = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.085, 0.24, 6), mats.warmLampMat);
-    globe.position.set(ax, 4.04, az);
-    const lanternBottom = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.09, 6), mats.brassMat);
-    lanternBottom.rotation.x = Math.PI;
-    lanternBottom.position.set(ax, 3.88, az);
-    tower.add(chain, cap, globe, lanternBottom);
+    // Ornate Ceiling Rose flush under architrave, Chain Suspension & Glazed Hexagonal Heritage Chandelier
+    const chandG = new THREE.Group();
+    chandG.position.set(ax, 4.65, az);
+
+    const ceilingRose = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.085, 0.045, 0.045, 20),
+      mats.brassMat,
+    );
+    ceilingRose.position.y = 1.02;
+    const chainRod = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.013, 0.013, 0.36, 10),
+      forgedIronMat,
+    );
+    chainRod.position.y = 0.82;
+    chandG.add(ceilingRose, chainRod);
+
+    for (let lk = 0; lk < 5; lk++) {
+      const link = new THREE.Mesh(
+        new THREE.TorusGeometry(0.024, 0.007, 8, 16),
+        lk % 2 === 0 ? forgedIronMat : mats.brassMat,
+      );
+      link.position.y = 0.62 - lk * 0.036;
+      link.rotation.y = lk % 2 === 0 ? 0 : Math.PI / 2;
+      link.userData.nonCollidable = true;
+      chandG.add(link);
+    }
+
+    buildDetailedHexLanternCage(chandG, 0.02, 0.155, 0.29, 6, lanternMats, {
+      hangingDrop: true,
+      lightIntensityScale: 2.35,
+      lightDistance: 17,
+    });
+
+    tower.add(chandG);
   }
 
-  // Carved Spandrel Starburst Roundels over the 4 Mid-Piers (all 4 sides)
+  // Carved Spandrel Lotus Roundels over the 4 Mid-Piers (all 4 sides)
   for (const ry of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
     const spandrelG = new THREE.Group();
     spandrelG.rotation.y = ry;
-    const roundel = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.06, 16), slateMat);
+    const outerStoneRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.24, 0.032, 10, 28),
+      carvedStoneMat,
+    );
+    outerStoneRing.position.set(0, 5.26, 3.67);
+    const roundel = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.055, 28), slateMat);
     roundel.rotation.x = Math.PI / 2;
-    roundel.position.set(0, 5.05, 3.66);
-    const brassStar = new THREE.Mesh(new THREE.OctahedronGeometry(0.12, 0), mats.brassMat);
-    brassStar.position.set(0, 5.05, 3.7);
-    brassStar.scale.set(1, 1, 0.35);
-    spandrelG.add(roundel, brassStar);
+    roundel.position.set(0, 5.26, 3.67);
+    const brassRing = new THREE.Mesh(new THREE.TorusGeometry(0.155, 0.016, 8, 24), mats.brassMat);
+    brassRing.position.set(0, 5.26, 3.705);
+    const brassBoss = new THREE.Mesh(new THREE.SphereGeometry(0.048, 14, 10), mats.brassMat);
+    brassBoss.scale.set(1, 1, 0.6);
+    brassBoss.position.set(0, 5.26, 3.71);
+    spandrelG.add(outerStoneRing, roundel, brassRing, brassBoss);
+    for (let p = 0; p < 8; p++) {
+      const pa = (p / 8) * Math.PI * 2;
+      const pet = new THREE.Mesh(new THREE.SphereGeometry(0.028, 10, 8), mats.brassMat);
+      pet.scale.set(0.6, 1.45, 0.4);
+      pet.position.set(Math.cos(pa) * 0.095, 5.26 + Math.sin(pa) * 0.095, 3.706);
+      pet.rotation.z = pa - Math.PI / 2;
+      spandrelG.add(pet);
+    }
     tower.add(spandrelG);
   }
 
   // ===========================================================================
-  // TIER 3: Entablature with Brass Metopes, Turned Balustrade & 4 Grand Chhatris
+  // TIER 3: Entablature with Brass Rosette Metopes, Scroll Modillions & Turned Balustrade
   // ===========================================================================
-  const architrave = new THREE.Mesh(new THREE.BoxGeometry(7.76, 0.18, 7.76), stoneMat);
-  architrave.position.y = 5.44;
+  const architrave = new THREE.Mesh(new THREE.BoxGeometry(7.76, 0.18, 7.76), carvedStoneMat);
+  architrave.position.y = 5.78;
 
   const frieze = new THREE.Mesh(new THREE.BoxGeometry(7.88, 0.22, 7.88), slateMat);
-  frieze.position.y = 5.64;
+  frieze.position.y = 5.98;
 
-  const corniceDeck = new THREE.Mesh(new THREE.BoxGeometry(8.28, 0.2, 8.28), stoneMat);
-  corniceDeck.position.y = 5.85;
+  const corniceDeck = new THREE.Mesh(new THREE.BoxGeometry(8.28, 0.2, 8.28), carvedStoneMat);
+  corniceDeck.position.y = 6.19;
   corniceDeck.castShadow = true;
   corniceDeck.receiveShadow = true;
   tower.add(architrave, frieze, corniceDeck);
 
-  // Brass Metope Rosettes on Slate Frieze + 13 Scroll Modillion Brackets per Side
+  // Brass Metope Rosettes on Slate Frieze + 13 Stepped Scroll Modillion Brackets per Side
   for (const ry of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
     const trimG = new THREE.Group();
     trimG.rotation.y = ry;
     for (let i = -5; i <= 5; i++) {
-      const metope = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.04, 8), mats.brassMat);
-      metope.rotation.x = Math.PI / 2;
-      metope.position.set(i * 0.68, 5.64, 3.96);
-      trimG.add(metope);
+      const metopeRing = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.014, 8, 24), mats.brassMat);
+      metopeRing.position.set(i * 0.68, 5.98, 3.96);
+      const metopeBoss = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 8), mats.brassMat);
+      metopeBoss.scale.set(1, 1, 0.65);
+      metopeBoss.position.set(i * 0.68, 5.98, 3.965);
+      trimG.add(metopeRing, metopeBoss);
     }
     for (let i = -6; i <= 6; i++) {
-      const dentil = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.17, 0.24), stoneMat);
-      dentil.position.set(i * 0.6, 5.71, 4.02);
-      trimG.add(dentil);
+      const modBase = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.09, 0.20), carvedStoneMat);
+      modBase.position.set(i * 0.6, 6.01, 4.00);
+      const modCap = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.075, 0.27), carvedStoneMat);
+      modCap.position.set(i * 0.6, 6.08, 4.035);
+      trimG.add(modBase, modCap);
     }
     tower.add(trimG);
   }
@@ -1416,38 +1694,39 @@ export function buildVitClockTower(
     new THREE.Vector2(0.085, 0.48),
     new THREE.Vector2(0.085, 0.54),
   ];
-  const balusterGeo = new THREE.LatheGeometry(balusterProfile, 10);
+  const balusterGeo = new THREE.LatheGeometry(balusterProfile, 20);
+  balusterGeo.computeVertexNormals();
 
   for (const ry of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
     const railG = new THREE.Group();
     railG.rotation.y = ry;
 
     const botRail = new THREE.Mesh(new THREE.BoxGeometry(5.1, 0.1, 0.26), slateMat);
-    botRail.position.set(0, 6.0, 3.74);
-    const topRail = new THREE.Mesh(new THREE.BoxGeometry(5.1, 0.11, 0.3), stoneMat);
-    topRail.position.set(0, 6.58, 3.74);
+    botRail.position.set(0, 6.34, 3.74);
+    const topRail = new THREE.Mesh(new THREE.BoxGeometry(5.1, 0.11, 0.3), carvedStoneMat);
+    topRail.position.set(0, 6.92, 3.74);
     railG.add(botRail, topRail);
 
     for (const px of [-2.35, 0, 2.35]) {
-      const pier = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.68, 0.34), stoneMat);
-      pier.position.set(px, 6.29, 3.74);
-      const urn = new THREE.Mesh(new THREE.SphereGeometry(0.095, 10, 8), mats.brassMat);
-      urn.position.set(px, 6.72, 3.74);
+      const pier = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.68, 0.34), carvedStoneMat);
+      pier.position.set(px, 6.63, 3.74);
+      const urn = new THREE.Mesh(new THREE.SphereGeometry(0.095, 18, 12), mats.brassMat);
+      urn.position.set(px, 7.06, 3.74);
       railG.add(pier, urn);
     }
     for (const bx of [-1.85, -1.35, -0.85, -0.42, 0.42, 0.85, 1.35, 1.85]) {
-      const bal = new THREE.Mesh(balusterGeo, stoneMat);
-      bal.position.set(bx, 6.04, 3.74);
+      const bal = new THREE.Mesh(balusterGeo, carvedStoneMat);
+      bal.position.set(bx, 6.38, 3.74);
       railG.add(bal);
     }
     tower.add(railG);
   }
 
-  // 4 Grand Corner Chhatri Cupolas with Fluted Columns, Scalloped Chhajja & 12-Ribbed Copper Domes
+  // 4 Grand Corner Chhatri Cupolas with Smooth Carved Columns, Brass Neck Rings, Chhajja & Copper Domes
   for (const cx of [-3.22, 3.22]) {
     for (const cz of [-3.22, 3.22]) {
       const ch = new THREE.Group();
-      ch.position.set(cx, 5.95, cz);
+      ch.position.set(cx, 6.29, cz);
 
       const mPlinth = new THREE.Mesh(new THREE.BoxGeometry(1.44, 0.22, 1.44), stoneMat);
       mPlinth.position.y = 0.11;
@@ -1457,18 +1736,24 @@ export function buildVitClockTower(
 
       for (const px of [-0.44, 0.44]) {
         for (const pz of [-0.44, 0.44]) {
-          const pBase = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.12, 0.22), stoneMat);
-          pBase.position.set(px, 0.38, pz);
-          const pCol = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.092, 0.96, 10), stoneMat);
-          pCol.position.set(px, 0.92, pz);
+          const pBase = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.08, 0.22), carvedStoneMat);
+          pBase.position.set(px, 0.36, pz);
+          const pTorus = new THREE.Mesh(new THREE.TorusGeometry(0.092, 0.016, 8, 20), carvedStoneMat);
+          pTorus.rotation.x = Math.PI / 2;
+          pTorus.position.set(px, 0.42, pz);
+          const pCol = new THREE.Mesh(new THREE.CylinderGeometry(0.076, 0.092, 0.94, 20), carvedStoneMat);
+          pCol.position.set(px, 0.90, pz);
           pCol.castShadow = true;
-          const pCap = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.1, 0.24), stoneMat);
+          const pBrassNeck = new THREE.Mesh(new THREE.TorusGeometry(0.082, 0.013, 8, 20), mats.brassMat);
+          pBrassNeck.rotation.x = Math.PI / 2;
+          pBrassNeck.position.set(px, 1.35, pz);
+          const pCap = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.1, 0.24), carvedStoneMat);
           pCap.position.set(px, 1.44, pz);
-          ch.add(pBase, pCol, pCap);
+          ch.add(pBase, pTorus, pCol, pBrassNeck, pCap);
         }
       }
 
-      const chhajja = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 1.12, 0.14, 4), stoneMat);
+      const chhajja = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 1.12, 0.14, 4), carvedStoneMat);
       chhajja.rotation.y = Math.PI / 4;
       chhajja.position.y = 1.56;
       const chhajjaTrim = new THREE.Mesh(new THREE.CylinderGeometry(1.13, 1.15, 0.04, 4), slateMat);
@@ -1476,7 +1761,7 @@ export function buildVitClockTower(
       chhajjaTrim.position.y = 1.5;
       ch.add(chhajja, chhajjaTrim);
 
-      const chDome = buildIndoSaracenicDome(0.65, 0.78, 12, copperMat, mats.brassMat, stoneMat, slateMat);
+      const chDome = buildIndoSaracenicDome(0.65, 0.78, 12, copperMat, mats.brassMat, carvedStoneMat, slateMat);
       chDome.position.y = 1.62;
       ch.add(chDome);
 
@@ -1488,17 +1773,17 @@ export function buildVitClockTower(
   // TIER 4: Claret-Brick Tower Shaft, 20-Course Corner Quoins & Lancet Bays
   // ===========================================================================
   const shaftCollar = new THREE.Mesh(new THREE.BoxGeometry(4.68, 0.42, 4.68), stoneMat);
-  shaftCollar.position.y = 6.14;
+  shaftCollar.position.y = 6.48;
   const shaftSlate = new THREE.Mesh(new THREE.BoxGeometry(4.56, 0.12, 4.56), slateMat);
-  shaftSlate.position.y = 6.41;
+  shaftSlate.position.y = 6.75;
 
   const shaft = new THREE.Mesh(new THREE.BoxGeometry(4.14, 6.14, 4.14), brickMat);
-  shaft.position.y = 9.24;
+  shaft.position.y = 9.58;
   shaft.castShadow = true;
   shaft.receiveShadow = true;
   tower.add(shaftCollar, shaftSlate, shaft);
 
-  for (const bandY of [7.38, 10.98]) {
+  for (const bandY of [7.72, 11.32]) {
     const band = new THREE.Mesh(new THREE.BoxGeometry(4.38, 0.16, 4.38), stoneMat);
     band.position.y = bandY;
     band.castShadow = true;
@@ -1508,7 +1793,7 @@ export function buildVitClockTower(
   // 20 Tight Courses of Alternating Long-and-Short Beveled Limestone Corner Quoins
   const quoinH = 0.27;
   for (let row = 0; row < 20; row++) {
-    const qy = 6.56 + row * (quoinH + 0.022);
+    const qy = 6.90 + row * (quoinH + 0.022);
     const longAlongX = row % 2 === 0;
     const wx = longAlongX ? 0.62 : 0.38;
     const wz = longAlongX ? 0.38 : 0.62;
@@ -1530,7 +1815,7 @@ export function buildVitClockTower(
     [2.09, 0, Math.PI / 2],
   ] as Array<[number, number, number]>) {
     const lBay = new THREE.Group();
-    lBay.position.set(wx, 9.18, wz);
+    lBay.position.set(wx, 9.52, wz);
     lBay.rotation.y = ry;
 
     const lSill = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.16, 0.28), stoneMat);
@@ -1545,15 +1830,15 @@ export function buildVitClockTower(
     for (const jx of [-0.66, 0.66]) {
       const jamb = new THREE.Mesh(new THREE.BoxGeometry(0.22, 3.16, 0.18), stoneMat);
       jamb.position.set(jx, -0.04, 0.03);
-      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 2.38, 8), stoneMat);
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 2.38, 12), carvedStoneMat);
       col.position.set(jx * 0.8, -0.35, 0.08);
       // Flanking miniature spirelet finials above jambs
-      const miniSpire = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.42, 6), stoneMat);
+      const miniSpire = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.42, 8), carvedStoneMat);
       miniSpire.position.set(jx, 1.74, 0.05);
       lBay.add(jamb, col, miniSpire);
     }
 
-    const archHeader = new THREE.Mesh(new THREE.TorusGeometry(0.66, 0.14, 8, 18, Math.PI), stoneMat);
+    const archHeader = new THREE.Mesh(new THREE.TorusGeometry(0.66, 0.14, 10, 22, Math.PI), carvedStoneMat);
     archHeader.position.set(0, 0.96, 0.04);
     const lKeystone = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.34, 0.24), stoneMat);
     lKeystone.position.set(0, 1.66, 0.08);
@@ -1591,19 +1876,19 @@ export function buildVitClockTower(
   // TIER 5: Machicolation Corbel Clock Stage, Corner Spirelets & 4 Breguet Clocks
   // ===========================================================================
   const clockCorbelShelf = new THREE.Mesh(new THREE.BoxGeometry(4.86, 0.24, 4.86), stoneMat);
-  clockCorbelShelf.position.y = 12.38;
+  clockCorbelShelf.position.y = 12.72;
   clockCorbelShelf.castShadow = true;
 
   const clockHousing = new THREE.Mesh(new THREE.BoxGeometry(4.68, 2.5, 4.68), stoneMat);
-  clockHousing.position.y = 13.74;
+  clockHousing.position.y = 14.08;
   clockHousing.castShadow = true;
   clockHousing.receiveShadow = true;
 
   const clockUpperFrieze = new THREE.Mesh(new THREE.BoxGeometry(4.92, 0.18, 4.92), slateMat);
-  clockUpperFrieze.position.y = 14.99;
+  clockUpperFrieze.position.y = 15.33;
 
   const clockCrownCornice = new THREE.Mesh(new THREE.BoxGeometry(5.22, 0.24, 5.22), stoneMat);
-  clockCrownCornice.position.y = 15.19;
+  clockCrownCornice.position.y = 15.53;
   clockCrownCornice.castShadow = true;
   tower.add(clockCorbelShelf, clockHousing, clockUpperFrieze, clockCrownCornice);
 
@@ -1611,15 +1896,15 @@ export function buildVitClockTower(
   for (const sx of [-2.26, 2.26]) {
     for (const sz of [-2.26, 2.26]) {
       const cPilaster = new THREE.Mesh(new THREE.BoxGeometry(0.48, 2.54, 0.48), stoneMat);
-      cPilaster.position.set(sx, 13.74, sz);
+      cPilaster.position.set(sx, 14.08, sz);
       tower.add(cPilaster);
 
       const pinBase = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.24, 0.44), stoneMat);
-      pinBase.position.set(sx * 1.03, 15.43, sz * 1.03);
+      pinBase.position.set(sx * 1.03, 15.77, sz * 1.03);
       const pinShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.42, 8), slateMat);
-      pinShaft.position.set(sx * 1.03, 15.74, sz * 1.03);
+      pinShaft.position.set(sx * 1.03, 16.08, sz * 1.03);
       const pinSpire = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.46, 8), mats.brassMat);
-      pinSpire.position.set(sx * 1.03, 16.16, sz * 1.03);
+      pinSpire.position.set(sx * 1.03, 16.50, sz * 1.03);
       tower.add(pinBase, pinShaft, pinSpire);
     }
   }
@@ -1629,9 +1914,9 @@ export function buildVitClockTower(
     corbelRow.rotation.y = ry;
     for (let i = -4; i <= 4; i++) {
       const lowerCorb = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.28, 0.28), stoneMat);
-      lowerCorb.position.set(i * 0.5, 12.15, 2.27);
+      lowerCorb.position.set(i * 0.5, 12.49, 2.27);
       const upperDentil = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.22), stoneMat);
-      upperDentil.position.set(i * 0.55, 15.02, 2.51);
+      upperDentil.position.set(i * 0.55, 15.36, 2.51);
       corbelRow.add(lowerCorb, upperDentil);
     }
     tower.add(corbelRow);
@@ -1645,7 +1930,7 @@ export function buildVitClockTower(
     [2.36, 0, Math.PI / 2],
   ] as Array<[number, number, number]>) {
     const clockG = new THREE.Group();
-    clockG.position.set(dx, 13.74, dz);
+    clockG.position.set(dx, 14.08, dz);
     clockG.rotation.y = ry;
 
     const outerFrame = new THREE.Mesh(new THREE.BoxGeometry(2.44, 2.44, 0.1), slateMat);
@@ -1654,7 +1939,7 @@ export function buildVitClockTower(
 
     // Flanking engaged miniature colonnettes on clock frame
     for (const cx of [-1.14, 1.14]) {
-      const miniCol = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.24, 8), stoneMat);
+      const miniCol = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.24, 12), carvedStoneMat);
       miniCol.position.set(cx, 0, 0.09);
       clockG.add(miniCol);
     }
@@ -1668,7 +1953,7 @@ export function buildVitClockTower(
       }
     }
 
-    const stoneBezel = new THREE.Mesh(new THREE.TorusGeometry(1.07, 0.075, 10, 36), stoneMat);
+    const stoneBezel = new THREE.Mesh(new THREE.TorusGeometry(1.07, 0.075, 10, 36), carvedStoneMat);
     stoneBezel.position.z = 0.085;
     const brassOuterBezel = new THREE.Mesh(new THREE.TorusGeometry(0.99, 0.055, 10, 36), mats.brassMat);
     brassOuterBezel.position.z = 0.115;
@@ -1722,18 +2007,26 @@ export function buildVitClockTower(
   // ===========================================================================
   const drumBasePlinth = new THREE.Mesh(new THREE.CylinderGeometry(2.16, 2.28, 0.22, 8), stoneMat);
   drumBasePlinth.rotation.y = Math.PI / 8;
-  drumBasePlinth.position.y = 15.42;
+  drumBasePlinth.position.y = 15.76;
   tower.add(drumBasePlinth);
 
-  const lanternCore = new THREE.Mesh(new THREE.CylinderGeometry(1.48, 1.48, 0.88, 16), mats.warmLampMat);
-  lanternCore.position.y = 15.96;
+  const lanternCore = new THREE.Mesh(new THREE.CylinderGeometry(1.48, 1.48, 0.88, 24), mats.warmLampMat);
+  lanternCore.position.y = 16.30;
   tower.add(lanternCore);
+  attachVirtualBeaconLight(tower, 0, 16.30, 0, {
+    color: 0xffb85c,
+    distance: 32,
+    decay: 1.45,
+    intensityScale: 2.85,
+    warmFlicker: true,
+    flickerAmp: 0.03,
+  });
 
   // Suspended bronze chime bell hanging inside belfry core
   const bellCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 0.32, 16), mats.brassMat);
-  bellCrown.position.y = 16.05;
+  bellCrown.position.y = 16.39;
   const bellLip = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.38, 0.14, 16), mats.brassMat);
-  bellLip.position.y = 15.83;
+  bellLip.position.y = 16.17;
   tower.add(bellCrown, bellLip);
 
   const drumRadius = 1.95;
@@ -1742,16 +2035,16 @@ export function buildVitClockTower(
     const pierAng = faceAng + Math.PI / 8;
 
     const pier = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.0, 0.28), stoneMat);
-    pier.position.set(Math.sin(pierAng) * drumRadius, 15.98, Math.cos(pierAng) * drumRadius);
+    pier.position.set(Math.sin(pierAng) * drumRadius, 16.32, Math.cos(pierAng) * drumRadius);
     pier.rotation.y = pierAng;
     pier.castShadow = true;
     tower.add(pier);
 
     const faceBay = new THREE.Group();
-    faceBay.position.set(Math.sin(faceAng) * (drumRadius - 0.12), 15.98, Math.cos(faceAng) * (drumRadius - 0.12));
+    faceBay.position.set(Math.sin(faceAng) * (drumRadius - 0.12), 16.32, Math.cos(faceAng) * (drumRadius - 0.12));
     faceBay.rotation.y = faceAng;
 
-    const archTop = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.085, 8, 14, Math.PI), stoneMat);
+    const archTop = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.085, 8, 18, Math.PI), carvedStoneMat);
     archTop.position.set(0, 0.08, 0.02);
     const sill = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.12, 0.2), slateMat);
     sill.position.y = -0.42;
@@ -1766,14 +2059,14 @@ export function buildVitClockTower(
     tower.add(faceBay);
   }
 
-  const mainCupola = buildIndoSaracenicDome(1.94, 1.88, 16, copperMat, mats.brassMat, stoneMat, slateMat);
-  mainCupola.position.y = 16.46;
+  const mainCupola = buildIndoSaracenicDome(1.94, 1.88, 16, copperMat, mats.brassMat, carvedStoneMat, slateMat);
+  mainCupola.position.y = 16.80;
   tower.add(mainCupola);
 
   // ===========================================================================
-  // APEX CROWN: Hovering 3D Illuminated Open Book of Research & Education (y = 20.15)
+  // APEX CROWN: Hovering 3D Illuminated Open Book of Research & Education (y = 20.49)
   // ===========================================================================
-  const bookRoot = buildHoveringEducationBook(textures, mats, 20.15);
+  const bookRoot = buildHoveringEducationBook(textures, mats, 20.49);
   tower.add(bookRoot);
   animatedNodes.push(bookRoot);
 

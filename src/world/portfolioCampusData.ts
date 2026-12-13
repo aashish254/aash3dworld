@@ -231,7 +231,6 @@ export const EAST_PORTFOLIO_PRECINCTS: Record<EastPrecinctId, EastPortfolioPreci
       { id: 'vit-entrance-stele', lx: -24.2, lz: -5.4, halfX: 1.5, halfZ: 0.9 },
     ],
     circles: [
-      { id: 'quad-sundial-ne', lx: 7.2, lz: -7.2, radius: 1.3 },
       { id: 'research-hand-stone-pedestal', lx: -6.8, lz: 5.2, radius: 0.95 },
       { id: 'edu-tree-nw', lx: -22.8, lz: -22.8, radius: 0.85 },
       { id: 'edu-tree-ne', lx: 22.8, lz: -22.8, radius: 0.85 },

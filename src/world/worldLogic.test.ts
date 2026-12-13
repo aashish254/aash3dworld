@@ -694,32 +694,13 @@ test('wildflowers have rooted stems and foliage, grass, pebbles, and boulders si
       grassIms.push(o as import('three').InstancedMesh);
     }
   });
-  assert.equal(grassIms.length, 3);
-  const [grassIm, flowerIm, pebbleIm] = grassIms;
-
-  flowerIm.geometry.computeBoundingBox();
-  const flowerBb = flowerIm.geometry.boundingBox!;
-  assert.ok(flowerBb.min.y < 0, `Wildflower stem root must extend below y=0, got ${flowerBb.min.y}`);
-  assert.ok(flowerBb.max.y > 0.35, `Wildflower blossom must reach >0.35m, got ${flowerBb.max.y}`);
+  assert.equal(grassIms.length, 1, 'Expected only grounded pebble instanced mesh with grass & wildflowers removed');
+  const [pebbleIm] = grassIms;
 
   const mat = new THREE.Matrix4();
   const pos = new THREE.Vector3();
   const quat = new THREE.Quaternion();
   const scl = new THREE.Vector3();
-
-  for (let i = 0; i < grassIm.count; i++) {
-    grassIm.getMatrixAt(i, mat);
-    mat.decompose(pos, quat, scl);
-    const meshY = sampleTerrainMeshHeight(terrainMesh, pos.x, pos.z);
-    assert.ok(pos.y - 0.05 * scl.y <= meshY + 0.005, `Grass tuft #${i} floats above terrain`);
-  }
-
-  for (let i = 0; i < flowerIm.count; i++) {
-    flowerIm.getMatrixAt(i, mat);
-    mat.decompose(pos, quat, scl);
-    const meshY = sampleTerrainMeshHeight(terrainMesh, pos.x, pos.z);
-    assert.ok(pos.y + flowerBb.min.y * scl.y <= meshY + 0.005, `Flower #${i} floats above terrain`);
-  }
 
   for (let i = 0; i < pebbleIm.count; i++) {
     pebbleIm.getMatrixAt(i, mat);
@@ -789,29 +770,21 @@ test('Janaki compound excludes wild grass/flowers, depresses terrain under Ganga
       grassIms.push(o as import('three').InstancedMesh);
     }
   });
-  const [grassIm, flowerIm] = grassIms;
   const mat = new THREE.Matrix4();
   const pos = new THREE.Vector3();
   const quat = new THREE.Quaternion();
   const scl = new THREE.Vector3();
 
-  for (let i = 0; i < grassIm.count; i++) {
-    grassIm.getMatrixAt(i, mat);
-    mat.decompose(pos, quat, scl);
-    assert.equal(
-      pos.x > -152 && pos.x < -50 && pos.z > 54.5 && pos.z < 153,
-      false,
-      `Grass blade #${i} spawned inside Janaki compound at (${pos.x.toFixed(1)}, ${pos.z.toFixed(1)})`,
-    );
-  }
-  for (let i = 0; i < flowerIm.count; i++) {
-    flowerIm.getMatrixAt(i, mat);
-    mat.decompose(pos, quat, scl);
-    assert.equal(
-      pos.x > -152 && pos.x < -50 && pos.z > 54.5 && pos.z < 153,
-      false,
-      `Wildflower #${i} spawned inside Janaki compound at (${pos.x.toFixed(1)}, ${pos.z.toFixed(1)})`,
-    );
+  for (const im of grassIms) {
+    for (let i = 0; i < im.count; i++) {
+      im.getMatrixAt(i, mat);
+      mat.decompose(pos, quat, scl);
+      assert.equal(
+        pos.x > -152 && pos.x < -50 && pos.z > 54.5 && pos.z < 153,
+        false,
+        `Flora/pebble #${i} spawned inside Janaki compound at (${pos.x.toFixed(1)}, ${pos.z.toFixed(1)})`,
+      );
+    }
   }
 
   // Terrain under Ganga Sagar basin stays cleanly below pondBed (-0.33m world)
@@ -3617,11 +3590,10 @@ test('createInstancedGrassField excludes Pashupatinath East Bank promenade, fenc
   grassCtrl.group.traverse((obj) => {
     if (obj instanceof THREE.InstancedMesh) instMeshes.push(obj);
   });
-  assert.ok(instMeshes.length >= 2, 'Expected grass and flower instanced meshes');
+  assert.equal(instMeshes.length, 1, 'Expected only grounded verge pebbles with grass & wildflowers removed');
 
   const mat4 = new THREE.Matrix4();
   const pos = new THREE.Vector3();
-  let sleshmantakCount = 0;
 
   for (const im of instMeshes) {
     for (let i = 0; i < im.count; i++) {
@@ -3629,7 +3601,7 @@ test('createInstancedGrassField excludes Pashupatinath East Bank promenade, fenc
       pos.setFromMatrixPosition(mat4);
       const { x, z } = pos;
 
-      // 1. Pashupatinath courtyard, West Plaza, Bagmati & East Bank Pandra Shivalaya promenade/fence must be 100% free of flora
+      // 1. Pashupatinath courtyard, West Plaza, Bagmati & East Bank Pandra Shivalaya promenade/fence must be 100% free of verge pebbles
       const inPashuHardZone =
         x >= -102.5 &&
         x <= PASHUPATI_COMPLEX.eastBankMaxX + 1.5 &&
@@ -3638,28 +3610,19 @@ test('createInstancedGrassField excludes Pashupatinath East Bank promenade, fenc
       assert.equal(
         inPashuHardZone,
         false,
-        `Flora instance (${x.toFixed(2)}, ${z.toFixed(2)}) must not spawn on Pashupatinath / East Bank paved promenade or fence plinth`,
+        `Pebble instance (${x.toFixed(2)}, ${z.toFixed(2)}) must not spawn on Pashupatinath / East Bank paved promenade or fence plinth`,
       );
 
-      if (
-        x > PASHUPATI_COMPLEX.eastBankMaxX + 1.5 &&
-        x <= PASHUPATI_COMPLEX.sleshmantakMaxX &&
-        z >= 260 &&
-        z <= 340
-      ) {
-        sleshmantakCount++;
-      }
-
-      // 2. Boudhanath & Pumdikot precincts (+1.4m outer plinth clearance) and hard surfaces must be free of flora
+      // 2. Boudhanath & Pumdikot precincts (+1.4m outer plinth clearance) and hard surfaces must be free of verge pebbles
       assert.equal(
         isInBoudhaPrecinct(x, z, 1.4) || isInBoudhaHardSurface(x, z),
         false,
-        `Flora instance (${x.toFixed(2)}, ${z.toFixed(2)}) must not clip Boudhanath precinct or Kora plaza`,
+        `Pebble instance (${x.toFixed(2)}, ${z.toFixed(2)}) must not clip Boudhanath precinct or Kora plaza`,
       );
       assert.equal(
         isInPumdikotPrecinct(x, z, 1.4) || isInPumdikotHardSurface(x, z),
         false,
-        `Flora instance (${x.toFixed(2)}, ${z.toFixed(2)}) must not clip Pumdikot precinct or View plaza`,
+        `Pebble instance (${x.toFixed(2)}, ${z.toFixed(2)}) must not clip Pumdikot precinct or View plaza`,
       );
 
       // Boudhanath & Pumdikot constants remain referenced for outer gate apron checks
@@ -3668,21 +3631,21 @@ test('createInstancedGrassField excludes Pashupatinath East Bank promenade, fenc
       assert.equal(
         Math.abs(bLx) <= 5.8 && bLz >= BOUDHA_COMPLEX.halfSize && bLz <= BOUDHA_COMPLEX.halfSize + 7.6,
         false,
-        `Flora instance (${x.toFixed(2)}, ${z.toFixed(2)}) must not spawn on Boudhanath south gate apron`,
+        `Pebble instance (${x.toFixed(2)}, ${z.toFixed(2)}) must not spawn on Boudhanath south gate apron`,
       );
       assert.equal(
         Math.abs(x - PUMDIKOT_COMPLEX.centerX) <= 4.8 &&
           z >= PUMDIKOT_COMPLEX.centerZ &&
           z <= PUMDIKOT_COMPLEX.centerZ + PUMDIKOT_COMPLEX.halfZ + 7.2,
         false,
-        `Flora instance (${x.toFixed(2)}, ${z.toFixed(2)}) must not spawn on Pumdikot south gate apron`,
+        `Pebble instance (${x.toFixed(2)}, ${z.toFixed(2)}) must not spawn on Pumdikot south gate apron`,
       );
 
       // 3. Janaki Mandir & Lumbini fenced compounds must stay clear
       assert.equal(
         x > -152 && x < -50 && z > 54.5 && z < 153,
         false,
-        `Flora instance (${x.toFixed(2)}, ${z.toFixed(2)}) must not spawn inside Janaki Mandir compound`,
+        `Pebble instance (${x.toFixed(2)}, ${z.toFixed(2)}) must not spawn inside Janaki Mandir compound`,
       );
       assert.equal(
         x >= LUMBINI_FENCE_BOUNDS.minX - 2.5 &&
@@ -3690,19 +3653,17 @@ test('createInstancedGrassField excludes Pashupatinath East Bank promenade, fenc
           z >= LUMBINI_FENCE_BOUNDS.minZ - 2.5 &&
           z <= LUMBINI_FENCE_BOUNDS.maxZ + 2.5,
         false,
-        `Flora instance (${x.toFixed(2)}, ${z.toFixed(2)}) must not spawn inside Lumbini fenced garden`,
+        `Pebble instance (${x.toFixed(2)}, ${z.toFixed(2)}) must not spawn inside Lumbini fenced garden`,
       );
 
       // 4. VIT Vellore stone plaza apron stays clear
       const vit = LANDMARKS.find((l) => l.id === 'vit-vellore-tower')!;
       assert.ok(
         Math.hypot(x - vit.position.x, z - vit.position.z) >= 12.2,
-        `Flora instance (${x.toFixed(2)}, ${z.toFixed(2)}) must clear VIT Vellore stone plaza`,
+        `Pebble instance (${x.toFixed(2)}, ${z.toFixed(2)}) must clear VIT Vellore stone plaza`,
       );
     }
   }
-
-  assert.ok(sleshmantakCount >= 20, `Expected Sleshmantak Forest east of fence to remain grassy, got ${sleshmantakCount}`);
 });
 
 test('river water covers full valley (-168..640), banks stay above water, and rustic footbridges + stepping-stone fords cross cleanly', async () => {
@@ -4150,14 +4111,13 @@ test('exterior roadside craft stays clear of carriageways, botanical understory 
   const nonCollidableLayers = foliageIm.filter((im) => im.userData.nonCollidable === true);
   assert.ok(nonCollidableLayers.length >= 2, 'Expected non-collidable fern & flowering shrub understory layers');
 
-  // 4. Grass field exposes exactly 3 InstancedMeshes with >25k dense verge turf tufts
+  // 4. Grass tufts & wildflowers removed everywhere; grounded roadside pebbles remain
   const grass = createInstancedGrassField(terrain);
   const grassIm: THREE.InstancedMesh[] = [];
   grass.group.traverse((obj) => {
     if (obj instanceof THREE.InstancedMesh) grassIm.push(obj);
   });
-  assert.equal(grassIm.length, 3);
-  assert.ok(grassIm[0].count >= 25000, `Expected dense meadow grass count >= 25000, got ${grassIm[0].count}`);
+  assert.equal(grassIm.length, 1);
 });
 
 test('East-bank scaled portfolio campuses separate cleanly, walk through gates, block structures, and construct realistic 3D precincts', async () => {
@@ -4305,7 +4265,7 @@ test('East-bank scaled portfolio campuses separate cleanly, walk through gates, 
     }
   });
   const grass = createInstancedGrassField(terrain);
-  assert.ok(grass.group.children.length === 3);
+  assert.ok(grass.group.children.length === 1);
 
   // 5. All 6 East 3D complexes construct cleanly, include hitMesh + single beaconLight, and build valid BVH colliders
   const builders = [
