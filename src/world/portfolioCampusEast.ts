@@ -44,7 +44,6 @@ import {
 import {
   HeritageLanternMaterialSet,
   buildDetailedHeritageStoneBollard,
-  buildDetailedHexLanternCage,
   createCarvedSilverLimestoneMaterial,
   createForgedWroughtIronMaterial,
   createLanternGlassMaterial,
@@ -54,6 +53,11 @@ import {
   DetailedButterflyRig,
   createDetailedGardenButterfly,
 } from './butterflyCraft';
+import {
+  buildDetailedEntranceStele,
+  buildDetailedPrecinctPerimeter,
+  buildMonumentalPrecinctGate,
+} from './precinctGateCraft';
 
 function makeContactShadowDisc(radius: number, shadowTex: THREE.Texture): THREE.Mesh {
   const mat = new THREE.MeshBasicMaterial({
@@ -119,52 +123,20 @@ function addEntranceStele(
   title: string,
   subtitle: string,
   accentHex: string,
-  textures: ProceduralTextureSet,
+  _textures: ProceduralTextureSet,
   mats: PortfolioCampusMaterials,
 ): void {
-  const stele = new THREE.Group();
-  stele.position.set(x, 0.1, z);
-  stele.rotation.y = 0.28;
-
-  const darkOakWoodMat = getCachedMaterial(mats.textures, 'east-stele-dark-oak-v1', () =>
-    new THREE.MeshStandardMaterial({
-      map: mats.textures.woodMap,
-      normalMap: mats.textures.woodNormal,
-      normalScale: new THREE.Vector2(0.85, 0.85),
-      color: 0xd0a27e,
-      roughness: 0.64,
-      metalness: 0.04,
-    }),
-  );
-
-  const plinth = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.34, 1.1), darkOakWoodMat);
-  plinth.position.y = 0.17;
-  plinth.castShadow = true;
-  plinth.receiveShadow = true;
-  stele.add(plinth);
-
-  for (const sx of [-1.05, 1.05]) {
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.95, 0.34), darkOakWoodMat);
-    post.position.set(sx, 1.15, 0);
-    post.castShadow = true;
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.14, 0.44), mats.brassMat);
-    cap.position.set(sx, 2.18, 0);
-    stele.add(post, cap);
-  }
-
-  const roof = new THREE.Mesh(new THREE.BoxGeometry(2.85, 0.18, 0.72), mats.obsidianSteelMat);
-  roof.position.y = 2.34;
-  roof.castShadow = true;
-  stele.add(roof);
-
-  const plaqueTex = textures.createSignTexture(title, subtitle, accentHex);
-  const plaqueMat = new THREE.MeshStandardMaterial({
-    map: plaqueTex,
-    roughness: 0.45,
-    metalness: 0.08,
-  });
-  addFramedBoard(stele, 1.85, 0.92, plaqueMat, mats.obsidianSteelMat, 0, 1.48, 0, 0, true);
-  parent.add(stele);
+  const lanternMats: HeritageLanternMaterialSet = {
+    wroughtIron: createForgedWroughtIronMaterial(mats.textures),
+    brass: mats.brassMat,
+    verdigris: mats.copperDomeMat,
+    warmLamp: mats.warmLampMat,
+    lanternGlass: createLanternGlassMaterial(mats.textures),
+    carvedLimestone: createCarvedSilverLimestoneMaterial(mats.textures),
+    slate: mats.obsidianSteelMat,
+    textures: mats.textures,
+  };
+  buildDetailedEntranceStele(parent, x, z, title, subtitle, accentHex, mats, lanternMats);
 }
 
 function addLampBollard(
@@ -236,122 +208,27 @@ function buildPrecinctShell(
   ewWalk.receiveShadow = true;
   group.add(nsWalk, ewWalk);
 
-  // Outer perimeter low masonry wall + piers (low sandstone balustrade for openGardenPerimeter, tall wrought-iron fence otherwise)
-  const buildFenceWall = (
-    fixedAxis: 'x' | 'z',
-    fixedVal: number,
-    spanHalf: number,
-  ) => {
-    const segLen = spanHalf - spec.gateHalfW;
-    for (const sign of [-1, 1]) {
-      const centerAlong = sign * (spec.gateHalfW + segLen / 2);
-      const wallH = isOpenGarden ? 0.44 : 0.56;
-      const lowWallGeo =
-        fixedAxis === 'z'
-          ? new THREE.BoxGeometry(segLen, wallH, 0.44)
-          : new THREE.BoxGeometry(0.44, wallH, segLen);
-      const lowWall = new THREE.Mesh(lowWallGeo, mats.sandstoneMat);
-      lowWall.position.set(
-        fixedAxis === 'x' ? fixedVal : centerAlong,
-        plazaTopY + wallH * 0.46,
-        fixedAxis === 'z' ? fixedVal : centerAlong,
-      );
-      lowWall.castShadow = true;
-      lowWall.receiveShadow = true;
-      group.add(lowWall);
-
-      if (isOpenGarden) {
-        const copingGeo =
-          fixedAxis === 'z'
-            ? new THREE.BoxGeometry(segLen + 0.08, 0.1, 0.54)
-            : new THREE.BoxGeometry(0.54, 0.1, segLen + 0.08);
-        const coping = new THREE.Mesh(copingGeo, mats.sandstoneMat);
-        coping.position.set(
-          fixedAxis === 'x' ? fixedVal : centerAlong,
-          plazaTopY + wallH + 0.04,
-          fixedAxis === 'z' ? fixedVal : centerAlong,
-        );
-        coping.castShadow = true;
-        group.add(coping);
-      } else {
-        const topRailGeo =
-          fixedAxis === 'z'
-            ? new THREE.BoxGeometry(segLen, 0.08, 0.12)
-            : new THREE.BoxGeometry(0.12, 0.08, segLen);
-        const topRail = new THREE.Mesh(topRailGeo, mats.wroughtIronMat);
-        topRail.position.set(
-          fixedAxis === 'x' ? fixedVal : centerAlong,
-          plazaTopY + 1.32,
-          fixedAxis === 'z' ? fixedVal : centerAlong,
-        );
-        topRail.castShadow = true;
-
-        const midRail = new THREE.Mesh(topRailGeo, mats.wroughtIronMat);
-        midRail.position.set(
-          fixedAxis === 'x' ? fixedVal : centerAlong,
-          plazaTopY + 0.88,
-          fixedAxis === 'z' ? fixedVal : centerAlong,
-        );
-        group.add(topRail, midRail);
-      }
-
-      // Regular masonry piers along perimeter
-      const pierCount = Math.max(3, Math.round(segLen / (isOpenGarden ? 6.0 : 5.2)));
-      const pierH = isOpenGarden ? 0.82 : 1.56;
-      for (let i = 0; i <= pierCount; i++) {
-        const along =
-          sign * (spec.gateHalfW + (i / pierCount) * segLen);
-        const px = fixedAxis === 'x' ? fixedVal : along;
-        const pz = fixedAxis === 'z' ? fixedVal : along;
-        const pier = new THREE.Mesh(
-          new THREE.BoxGeometry(isOpenGarden ? 0.58 : 0.68, pierH, isOpenGarden ? 0.58 : 0.68),
-          isOpenGarden ? mats.sandstoneMat : options.trimMat,
-        );
-        pier.position.set(px, plazaTopY + pierH * 0.49, pz);
-        pier.castShadow = true;
-        pier.receiveShadow = true;
-        const pierCap = new THREE.Mesh(
-          new THREE.BoxGeometry(isOpenGarden ? 0.72 : 0.8, 0.14, isOpenGarden ? 0.72 : 0.8),
-          mats.sandstoneMat,
-        );
-        pierCap.position.set(px, plazaTopY + pierH + 0.03, pz);
-        pierCap.castShadow = true;
-        group.add(pier, pierCap);
-
-        if (i > 0 && i < pierCount && i % 2 === 1) {
-          const finial = new THREE.Mesh(
-            new THREE.SphereGeometry(isOpenGarden ? 0.16 : 0.14, 10, 8),
-            isOpenGarden ? mats.warmLampMat : options.archAccentMat,
-          );
-          finial.position.set(px, plazaTopY + pierH + 0.22, pz);
-          group.add(finial);
-        }
-      }
-
-      if (!isOpenGarden) {
-        // Wrought-iron vertical fence pickets
-        const picketStep = 0.85;
-        const numPickets = Math.floor(segLen / picketStep);
-        const picketGeo = new THREE.BoxGeometry(0.055, 0.82, 0.055);
-        for (let pi = 1; pi < numPickets; pi++) {
-          const along = sign * (spec.gateHalfW + pi * picketStep);
-          const picket = new THREE.Mesh(picketGeo, mats.wroughtIronMat);
-          picket.position.set(
-            fixedAxis === 'x' ? fixedVal : along,
-            plazaTopY + 0.94,
-            fixedAxis === 'z' ? fixedVal : along,
-          );
-          group.add(picket);
-        }
-      }
-    }
+  const lanternMats: HeritageLanternMaterialSet = {
+    wroughtIron: createForgedWroughtIronMaterial(mats.textures),
+    brass: mats.brassMat,
+    verdigris: mats.copperDomeMat,
+    warmLamp: mats.warmLampMat,
+    lanternGlass: createLanternGlassMaterial(mats.textures),
+    carvedLimestone: createCarvedSilverLimestoneMaterial(mats.textures),
+    slate: mats.obsidianSteelMat,
+    textures: mats.textures,
   };
 
+  // Ornate multi-course masonry dwarf walls, wrought-iron palisade grilles & glowing corner bastions
   if (!isOpenGarden) {
-    buildFenceWall('z', -spec.halfZ, spec.halfX);
-    buildFenceWall('z', spec.halfZ, spec.halfX);
-    buildFenceWall('x', -spec.halfX, spec.halfZ);
-    buildFenceWall('x', spec.halfX, spec.halfZ);
+    buildDetailedPrecinctPerimeter(
+      group,
+      spec,
+      plazaTopY,
+      mats,
+      options.archAccentMat,
+      lanternMats,
+    );
   }
 
   // Cardinal Gatehouse Portal Arches & Connected Stepped Gate Aprons
@@ -375,67 +252,23 @@ function buildPrecinctShell(
     );
     gateGroup.rotation.y = rotY;
 
-    const lanternMats: HeritageLanternMaterialSet = {
-      wroughtIron: createForgedWroughtIronMaterial(mats.textures),
-      brass: mats.brassMat,
-      verdigris: mats.copperDomeMat,
-      warmLamp: mats.warmLampMat,
-      lanternGlass: createLanternGlassMaterial(mats.textures),
-      carvedLimestone: createCarvedSilverLimestoneMaterial(mats.textures),
-      slate: mats.obsidianSteelMat,
-      textures: mats.textures,
-    };
-
-    const gateSpan = spec.gateHalfW * 2 + 0.8;
+    const localOutSign = s.sign;
     if (!isOpenGarden) {
-      const pylonH = 4.4;
-      for (const gx of [-spec.gateHalfW - 0.35, spec.gateHalfW + 0.35]) {
-        const col = new THREE.Mesh(
-          new THREE.BoxGeometry(0.88, pylonH, 0.88),
-          options.trimMat,
-        );
-        col.position.set(gx, pylonH * 0.5, 0);
-        col.castShadow = true;
-        col.receiveShadow = true;
-        const cap = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.26, 1.14), mats.sandstoneMat);
-        cap.position.set(gx, pylonH + 0.1, 0);
-        cap.castShadow = true;
-        const pedGroup = new THREE.Group();
-        pedGroup.position.set(gx, pylonH + 0.23, 0);
-        const plinth = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.22, 0.26, 0.08, 16),
-          mats.obsidianSteelMat,
-        );
-        plinth.position.y = 0.04;
-        pedGroup.add(plinth);
-        buildDetailedHexLanternCage(pedGroup, 0.08, 0.17, 0.34, 6, lanternMats, {
-          hangingDrop: false,
-          lightIntensityScale: 2.25,
-          lightDistance: 17,
-        });
-        gateGroup.add(col, cap, pedGroup);
-      }
+      buildMonumentalPrecinctGate(gateGroup, {
+        gateHalfW: spec.gateHalfW,
+        isConnected,
+        localOutSign,
+        gateTitle: options.gateTitle,
+        trimMat: options.trimMat,
+        archAccentMat: options.archAccentMat,
+        lanternMats,
+        mats,
+      });
     }
 
     if (isConnected) {
-      if (!isOpenGarden) {
-        const lintel = new THREE.Mesh(
-          new THREE.BoxGeometry(gateSpan + 0.6, 0.64, 1.05),
-          mats.obsidianSteelMat,
-        );
-        lintel.position.set(0, 4.35, 0);
-        lintel.castShadow = true;
-        const crestBand = new THREE.Mesh(
-          new THREE.BoxGeometry(gateSpan + 0.2, 0.14, 1.12),
-          options.archAccentMat,
-        );
-        crestBand.position.set(0, 4.72, 0);
-        gateGroup.add(lintel, crestBand);
-      }
-
       // Stepped stone entrance apron extending +6.4m out to meet road surface cleanly.
       // gateGroup.rotation.y = PI/2 maps local +Z to world +X, so localOutSign === s.sign on both axes.
-      const localOutSign = s.sign;
       const apronDeck = new THREE.Mesh(
         new THREE.BoxGeometry(spec.gateHalfW * 2 + 0.6, 0.24, 4.8),
         options.plazaMat,
@@ -465,18 +298,10 @@ function buildPrecinctShell(
             0,
             localOutSign * dist,
             lanternMats,
-            isOpenGarden || dist > 3.0,
+            true,
           );
         }
       }
-    } else if (!isOpenGarden) {
-      const minorBeam = new THREE.Mesh(
-        new THREE.BoxGeometry(gateSpan, 0.36, 0.75),
-        mats.sandstoneMat,
-      );
-      minorBeam.position.set(0, 4.2, 0);
-      minorBeam.castShadow = true;
-      gateGroup.add(minorBeam);
     }
 
     group.add(gateGroup);
@@ -1866,9 +1691,9 @@ export function createExperienceCertsComplex(textures: ProceduralTextureSet): La
     secondaryAccentHex: '#34d399',
     seed: 701,
     certs: [
-      { id: 'ibm', title: 'GEN AI Using IBM Watsonx', issuer: 'AdroitProLearn', date: 'Jun 2025', accent: '#38bdf8' },
-      { id: 'ms', title: 'System Administration', issuer: 'Microsoft & LinkedIn', date: 'Sep 2024', accent: '#60a5fa' },
-      { id: 'tata', title: 'GenAI Data Analytics', issuer: 'Tata Forage', date: 'Oct 2025', accent: '#34d399' },
+      { id: 'ibm', title: 'GEN AI Using IBM Watsonx', issuer: 'IBM Career Education · AdroitProLearn', date: 'Jun 13, 2025', accent: '#38bdf8' },
+      { id: 'ms', title: 'Career Essentials in System Administration', issuer: 'Microsoft & LinkedIn Learning', date: 'Sep 05, 2024', accent: '#60a5fa' },
+      { id: 'tata', title: 'GenAI Powered Data Analytics', issuer: 'TATA · Forage', date: 'Oct 18, 2025', accent: '#34d399' },
     ],
   });
   group.add(westOrreryBuilt.group);
@@ -1881,9 +1706,9 @@ export function createExperienceCertsComplex(textures: ProceduralTextureSet): La
     secondaryAccentHex: '#a78bfa',
     seed: 809,
     certs: [
-      { id: 'deloitte-da', title: 'Data Analytics', issuer: 'Deloitte Australia', date: 'Oct 2025', accent: '#10b981' },
-      { id: 'deloitte-tech', title: 'Technology Consulting', issuer: 'Deloitte Australia', date: 'Oct 2025', accent: '#22d3ee' },
-      { id: 'deloitte-cyber', title: 'Cyber Security', issuer: 'Deloitte Australia', date: 'Oct 2025', accent: '#a78bfa' },
+      { id: 'deloitte-da', title: 'Data Analytics Job Simulation', issuer: 'Deloitte · Forage', date: 'Oct 18, 2025', accent: '#10b981' },
+      { id: 'deloitte-tech', title: 'Technology Job Simulation', issuer: 'Deloitte · Forage', date: 'Oct 18, 2025', accent: '#22d3ee' },
+      { id: 'deloitte-cyber', title: 'Cyber Job Simulation', issuer: 'Deloitte · Forage', date: 'Oct 17, 2025', accent: '#a78bfa' },
     ],
   });
   group.add(eastOrreryBuilt.group);

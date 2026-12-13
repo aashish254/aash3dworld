@@ -12,6 +12,7 @@ export interface VirtualBeaconLightSpec {
   warmFlicker?: boolean;
   flickerAmp?: number;
   flickerPhase?: number;
+  interiorSanctum?: boolean;
 }
 
 export interface HeritageLanternMaterialSet {
@@ -44,6 +45,7 @@ export function attachVirtualBeaconLight(
     warmFlicker: spec.warmFlicker ?? true,
     flickerAmp: spec.flickerAmp ?? 0.035,
     flickerPhase: spec.flickerPhase,
+    interiorSanctum: spec.interiorSanctum ?? false,
   };
   parent.add(anchor);
   return anchor;
@@ -177,19 +179,19 @@ export function createForgedWroughtIronMaterial(
 export function createLanternGlassMaterial(
   textures?: ProceduralTextureSet,
 ): THREE.MeshPhysicalMaterial {
-  return getCachedMaterial(textures, 'edu-heritage-lantern-glass-mat-v2', () =>
+  return getCachedMaterial(textures, 'edu-heritage-lantern-glass-mat-v4', () =>
     new THREE.MeshPhysicalMaterial({
-      color: 0xfff3d4,
-      emissive: 0xffb84d,
-      emissiveIntensity: 0.42,
-      roughness: 0.06,
-      metalness: 0.08,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.05,
+      color: 0xffe8ba,
+      emissive: 0xffab3d,
+      emissiveIntensity: 0.46,
+      roughness: 0.16,
+      metalness: 0.04,
+      clearcoat: 0.35,
+      clearcoatRoughness: 0.18,
       transparent: true,
-      opacity: 0.24,
+      opacity: 0.34,
       depthWrite: false,
-      side: THREE.FrontSide,
+      side: THREE.DoubleSide,
     }),
   );
 }
@@ -197,17 +199,17 @@ export function createLanternGlassMaterial(
 function createLanternHurricaneChimneyMaterial(
   textures?: ProceduralTextureSet,
 ): THREE.MeshPhysicalMaterial {
-  return getCachedMaterial(textures, 'edu-heritage-hurricane-chimney-mat-v1', () =>
+  return getCachedMaterial(textures, 'edu-heritage-hurricane-chimney-mat-v3', () =>
     new THREE.MeshPhysicalMaterial({
-      color: 0xfff8e6,
-      emissive: 0xffc266,
-      emissiveIntensity: 0.28,
-      roughness: 0.06,
-      metalness: 0.04,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.04,
+      color: 0xfff3d6,
+      emissive: 0xffba4d,
+      emissiveIntensity: 0.54,
+      roughness: 0.16,
+      metalness: 0.02,
+      clearcoat: 0.32,
+      clearcoatRoughness: 0.16,
       transparent: true,
-      opacity: 0.16,
+      opacity: 0.28,
       depthWrite: false,
       side: THREE.DoubleSide,
     }),
@@ -217,12 +219,12 @@ function createLanternHurricaneChimneyMaterial(
 function createLanternGlowHaloMaterial(
   textures?: ProceduralTextureSet,
 ): THREE.MeshBasicMaterial {
-  const glowTex = getCachedTexture('heritage-lantern-radial-glow-v2', () => {
+  const glowTex = getCachedTexture('heritage-lantern-radial-glow-v3', () => {
     const [c, ctx] = makeCanvas(256, 256);
-    const g = ctx.createRadialGradient(128, 128, 4, 128, 128, 124);
-    g.addColorStop(0.0, 'rgba(255, 242, 200, 0.85)');
-    g.addColorStop(0.22, 'rgba(255, 198, 102, 0.44)');
-    g.addColorStop(0.55, 'rgba(255, 158, 52, 0.14)');
+    const g = ctx.createRadialGradient(128, 128, 8, 128, 128, 124);
+    g.addColorStop(0.0, 'rgba(255, 246, 212, 0.96)');
+    g.addColorStop(0.32, 'rgba(255, 204, 108, 0.68)');
+    g.addColorStop(0.66, 'rgba(255, 162, 54, 0.28)');
     g.addColorStop(1.0, 'rgba(255, 140, 35, 0.0)');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 256, 256);
@@ -232,12 +234,12 @@ function createLanternGlowHaloMaterial(
     return t;
   });
 
-  return getCachedMaterial(textures, 'heritage-lantern-glow-halo-mat-v2', () =>
+  return getCachedMaterial(textures, 'heritage-lantern-glow-halo-mat-v4', () =>
     new THREE.MeshBasicMaterial({
       map: glowTex,
-      color: 0xffd078,
+      color: 0xffd682,
       transparent: true,
-      opacity: 0.34,
+      opacity: 0.54,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       side: THREE.DoubleSide,
@@ -257,16 +259,47 @@ function createLanternPorcelainMaterial(
   );
 }
 
+function createBollardGroundGlowMaterial(
+  textures?: ProceduralTextureSet,
+): THREE.MeshBasicMaterial {
+  const poolTex = getCachedTexture('heritage-bollard-ground-glow-v1', () => {
+    const [c, ctx] = makeCanvas(256, 256);
+    const g = ctx.createRadialGradient(128, 128, 16, 128, 128, 124);
+    g.addColorStop(0.0, 'rgba(255, 224, 148, 0.55)');
+    g.addColorStop(0.32, 'rgba(255, 186, 84, 0.34)');
+    g.addColorStop(0.68, 'rgba(255, 148, 42, 0.11)');
+    g.addColorStop(1.0, 'rgba(255, 120, 20, 0.0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 256, 256);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.needsUpdate = true;
+    return t;
+  });
+
+  return getCachedMaterial(textures, 'heritage-bollard-ground-glow-mat-v2', () =>
+    new THREE.MeshBasicMaterial({
+      map: poolTex,
+      color: 0xe6ad5c,
+      transparent: true,
+      opacity: 0.14,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
+  );
+}
+
 function createHeritageLampBulbMaterial(
   textures?: ProceduralTextureSet,
 ): THREE.MeshStandardMaterial {
-  return getCachedMaterial(textures, 'heritage-lantern-filament-bulb-mat-v2', () =>
+  return getCachedMaterial(textures, 'heritage-lantern-filament-bulb-mat-v5', () =>
     new THREE.MeshStandardMaterial({
-      color: 0xfff0c2,
+      color: 0xfff0cc,
       emissive: 0xffb338,
-      emissiveIntensity: 2.55,
-      roughness: 0.12,
-      metalness: 0.04,
+      emissiveIntensity: 3.1,
+      roughness: 0.14,
+      metalness: 0.02,
     }),
   );
 }
@@ -637,10 +670,10 @@ export function buildDetailedHexLanternCage(
   spiderRing.position.y = filamentBaseY + filamentH;
 
   const filamentCore = new THREE.Mesh(
-    new THREE.SphereGeometry(radius * 0.095, 12, 10),
+    new THREE.SphereGeometry(radius * 0.145, 12, 10),
     bulbMat,
   );
-  filamentCore.scale.set(0.95, 1.35, 0.95);
+  filamentCore.scale.set(1.0, 1.42, 1.0);
   filamentCore.position.y = filamentBaseY + filamentH * 0.54;
 
   for (let fl = 0; fl < 6; fl++) {
@@ -678,14 +711,24 @@ export function buildDetailedHexLanternCage(
   chimneyRim.rotation.x = Math.PI / 2;
   chimneyRim.position.y = chimneyBaseY + chimneyH;
 
-  // Compact soft golden optical aura around the filament cage (never an opaque milky egg)
-  const haloSize = radius * 1.06;
-  const haloGeo = new THREE.PlaneGeometry(haloSize, haloSize * 1.15);
-  for (const ang of [0, Math.PI / 2]) {
+  // Warm golden optical aura & upper louver reflector rings inside glass chamber
+  for (const ly of [height * 0.28, height * 0.42, height * 0.56]) {
+    const louverRing = new THREE.Mesh(
+      new THREE.CylinderGeometry(radius * 0.56, radius * 0.64, 0.008, 18, 1, true),
+      mats.brass,
+    );
+    louverRing.position.y = ly;
+    markNonCollidable(louverRing);
+    cage.add(louverRing);
+  }
+
+  const haloSize = radius * 1.52;
+  const haloGeo = new THREE.PlaneGeometry(haloSize, height * 0.72);
+  for (const ang of [0, Math.PI / 3, (2 * Math.PI) / 3]) {
     const halo = new THREE.Mesh(haloGeo, haloMat);
     halo.position.y = filamentBaseY + filamentH * 0.52;
     halo.rotation.y = ang;
-    halo.renderOrder = 1;
+    halo.renderOrder = 3;
     markNonCollidable(halo);
     cage.add(halo);
   }
@@ -922,9 +965,9 @@ export function buildDetailedHexLanternCage(
   for (const m of [louverRim, upperHood, spire]) markNonCollidable(m);
   cage.add(louverRim, upperHood, spire);
 
-  // 6. Real Warm Virtual Point Light inside glass chamber
+  // 6. Real Warm Virtual Point Light centered in glass chamber
   if (opts.withLight !== false) {
-    attachVirtualBeaconLight(cage, 0, height * 0.46, 0, {
+    attachVirtualBeaconLight(cage, 0, height * 0.50, 0, {
       color: opts.lightColor ?? 0xffb65c,
       distance: opts.lightDistance ?? 18,
       decay: 1.55,
@@ -957,126 +1000,262 @@ export function buildDetailedHeritageStoneBollard(
   const chimneyMat = createLanternHurricaneChimneyMaterial(mats.textures);
   const porcelainMat = createLanternPorcelainMaterial(mats.textures);
   const bulbMat = createHeritageLampBulbMaterial(mats.textures);
+  const haloMat = createLanternGlowHaloMaterial(mats.textures);
+  const groundGlowMat = createBollardGroundGlowMaterial(mats.textures);
 
   const g = new THREE.Group();
   g.position.set(x, y, z);
 
-  // 1. Chamfered Octagonal Slate Plinth + 4 Brass Anchor Bolts
-  const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.275, 0.085, 16), slate);
-  plinth.position.y = 0.042;
-  plinth.castShadow = true;
-  plinth.receiveShadow = true;
-  g.add(plinth);
+  // 1. Two-Tier Chamfered Slate Plinth + 4 Cast Bronze Corner Clamp Lugs & Hex Anchor Bolts
+  const plinthLower = new THREE.Mesh(new THREE.CylinderGeometry(0.268, 0.285, 0.046, 16), slate);
+  plinthLower.position.y = 0.023;
+  plinthLower.castShadow = true;
+  plinthLower.receiveShadow = true;
+
+  const plinthUpper = new THREE.Mesh(new THREE.CylinderGeometry(0.246, 0.262, 0.042, 16), slate);
+  plinthUpper.position.y = 0.066;
+  plinthUpper.castShadow = true;
+  plinthUpper.receiveShadow = true;
+  g.add(plinthLower, plinthUpper);
 
   for (let b = 0; b < 4; b++) {
     const ba = (b / 4) * Math.PI * 2 + Math.PI / 4;
-    const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.022, 6), mats.brass);
-    bolt.position.set(Math.cos(ba) * 0.22, 0.088, Math.sin(ba) * 0.22);
+    const lug = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.024, 0.046), mats.brass);
+    lug.position.set(Math.cos(ba) * 0.228, 0.092, Math.sin(ba) * 0.228);
+    lug.rotation.y = -ba;
+    const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.020, 6), mats.brass);
+    bolt.position.set(Math.cos(ba) * 0.230, 0.106, Math.sin(ba) * 0.230);
+    markNonCollidable(lug);
     markNonCollidable(bolt);
-    g.add(bolt);
+    g.add(lug, bolt);
   }
 
-  // 2. Lathe-Turned Attic Base Molding
+  // 2. Lathe-Turned Attic Base Molding + Dual Brass Astragal Rings
   const atticBase = new THREE.Mesh(geos.bollardAtticBaseGeo, limestone);
-  atticBase.position.y = 0.082;
+  atticBase.position.y = 0.086;
   atticBase.castShadow = true;
   g.add(atticBase);
 
-  const baseBrassRing = new THREE.Mesh(new THREE.TorusGeometry(0.186, 0.011, 10, 24), mats.brass);
+  const baseBrassRing = new THREE.Mesh(new THREE.TorusGeometry(0.186, 0.012, 10, 28), mats.brass);
   baseBrassRing.rotation.x = Math.PI / 2;
-  baseBrassRing.position.y = 0.214;
+  baseBrassRing.position.y = 0.218;
   markNonCollidable(baseBrassRing);
   g.add(baseBrassRing);
 
-  // 3. Tapered 24-Segment Limestone Shaft with 12 Vertical Fluted Ribs
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.148, 0.182, 0.44, 24), limestone);
-  shaft.position.y = 0.434;
+  // 3. Turned Limestone Shaft with Carved Apophyge + Recessed Fluted Pilasters + Studded Bronze Band Collar
+  const shaftProfile = [
+    new THREE.Vector2(0.001, 0.218),
+    new THREE.Vector2(0.186, 0.218),
+    new THREE.Vector2(0.174, 0.244),
+    new THREE.Vector2(0.168, 0.340),
+    new THREE.Vector2(0.158, 0.440),
+    new THREE.Vector2(0.150, 0.560),
+    new THREE.Vector2(0.146, 0.625),
+    new THREE.Vector2(0.158, 0.652),
+    new THREE.Vector2(0.174, 0.678),
+    new THREE.Vector2(0.176, 0.706),
+    new THREE.Vector2(0.001, 0.706),
+  ];
+  const shaftGeo = new THREE.LatheGeometry(shaftProfile, 28);
+  shaftGeo.computeVertexNormals();
+  const shaft = new THREE.Mesh(shaftGeo, limestone);
   shaft.castShadow = true;
   shaft.receiveShadow = true;
   g.add(shaft);
 
-  const fluteSlope = Math.atan2(0.182 - 0.148, 0.44);
-  for (let f = 0; f < 12; f++) {
-    const fa = (f / 12) * Math.PI * 2;
-    const fluteGroup = new THREE.Group();
-    fluteGroup.position.set(Math.sin(fa) * 0.163, 0.434, Math.cos(fa) * 0.163);
-    fluteGroup.rotation.y = fa;
-    const flute = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.016, 0.39, 10), limestone);
-    flute.rotation.x = -fluteSlope;
-    markNonCollidable(flute);
-    fluteGroup.add(flute);
-    g.add(fluteGroup);
+  // Mid-shaft heritage bronze medallion belt + 12 micro brass rosette studs
+  const midBelt = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.165, 0.168, 0.036, 28),
+    mats.wroughtIron,
+  );
+  midBelt.position.y = 0.445;
+  const midBeltTopRim = new THREE.Mesh(new THREE.TorusGeometry(0.165, 0.007, 8, 28), mats.brass);
+  midBeltTopRim.rotation.x = Math.PI / 2;
+  midBeltTopRim.position.y = 0.464;
+  const midBeltBotRim = new THREE.Mesh(new THREE.TorusGeometry(0.168, 0.007, 8, 28), mats.brass);
+  midBeltBotRim.rotation.x = Math.PI / 2;
+  midBeltBotRim.position.y = 0.426;
+  markNonCollidable(midBelt);
+  markNonCollidable(midBeltTopRim);
+  markNonCollidable(midBeltBotRim);
+  g.add(midBelt, midBeltTopRim, midBeltBotRim);
+
+  for (let s = 0; s < 12; s++) {
+    const sa = (s / 12) * Math.PI * 2;
+    const stud = new THREE.Mesh(new THREE.SphereGeometry(0.0085, 8, 6), mats.brass);
+    stud.position.set(Math.sin(sa) * 0.167, 0.445, Math.cos(sa) * 0.167);
+    markNonCollidable(stud);
+    g.add(stud);
   }
 
-  // Upper Stone Capital Collar & Brass Neck Ring
-  const upperCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.172, 0.152, 0.055, 24), limestone);
-  upperCollar.position.y = 0.675;
-  const neckBrass = new THREE.Mesh(new THREE.TorusGeometry(0.172, 0.013, 10, 24), mats.brass);
+  // Sculpted tapered vertical limestone pilasters split cleanly above and below the bronze belt
+  const fluteSlopeLower = Math.atan2(0.175 - 0.163, 0.16);
+  const fluteSlopeUpper = Math.atan2(0.159 - 0.147, 0.15);
+  for (let f = 0; f < 12; f++) {
+    const fa = (f / 12) * Math.PI * 2;
+    const fLowerG = new THREE.Group();
+    fLowerG.position.set(Math.sin(fa) * 0.166, 0.33, Math.cos(fa) * 0.166);
+    fLowerG.rotation.y = fa;
+    const fLower = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.012, 0.155, 8), limestone);
+    fLower.rotation.x = -fluteSlopeLower;
+    markNonCollidable(fLower);
+    fLowerG.add(fLower);
+
+    const fUpperG = new THREE.Group();
+    fUpperG.position.set(Math.sin(fa) * 0.151, 0.548, Math.cos(fa) * 0.151);
+    fUpperG.rotation.y = fa;
+    const fUpper = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.011, 0.145, 8), limestone);
+    fUpper.rotation.x = -fluteSlopeUpper;
+    markNonCollidable(fUpper);
+    fUpperG.add(fUpper);
+
+    g.add(fLowerG, fUpperG);
+  }
+
+  // Capital Neck Brass Gallery Tray & Astragal Ring
+  const neckBrass = new THREE.Mesh(new THREE.TorusGeometry(0.176, 0.013, 10, 28), mats.brass);
   neckBrass.rotation.x = Math.PI / 2;
   neckBrass.position.y = 0.706;
-  g.add(upperCollar, neckBrass);
+  const galleryDeck = new THREE.Mesh(new THREE.CylinderGeometry(0.164, 0.172, 0.016, 24), slate);
+  galleryDeck.position.y = 0.708;
+  markNonCollidable(neckBrass);
+  markNonCollidable(galleryDeck);
+  g.add(neckBrass, galleryDeck);
 
-  // 4. Recessed Brass Socket, Porcelain Insulator, Tungsten Filament Cage & Clear Glass Lens Collar (y = 0.71 .. 0.83)
-  const bollardSocket = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.068, 0.022, 14), mats.brass);
-  bollardSocket.position.y = 0.722;
-  const bollardInsulator = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.048, 0.018, 12), porcelainMat);
-  bollardInsulator.position.y = 0.738;
-  const bollardFilamentCore = new THREE.Mesh(new THREE.SphereGeometry(0.028, 10, 8), bulbMat);
-  bollardFilamentCore.scale.set(0.95, 1.4, 0.95);
-  bollardFilamentCore.position.y = 0.772;
-  const bollardSpider = new THREE.Mesh(new THREE.TorusGeometry(0.048, 0.005, 6, 14), mats.brass);
+  // 4. Illuminated Lantern Gallery: Brass Socket, Porcelain Insulator, Edison Hairpins,
+  //    Stacked Brass Anti-Glare Louvers, Prismatic Glass Fresnel Sleeve & Additive Halo Aura
+  const bollardSocket = new THREE.Mesh(new THREE.CylinderGeometry(0.054, 0.068, 0.022, 16), mats.brass);
+  bollardSocket.position.y = 0.724;
+  const bollardInsulator = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.048, 0.018, 14), porcelainMat);
+  bollardInsulator.position.y = 0.740;
+  const bollardFilamentCore = new THREE.Mesh(new THREE.SphereGeometry(0.032, 12, 10), bulbMat);
+  bollardFilamentCore.scale.set(0.95, 1.38, 0.95);
+  bollardFilamentCore.position.y = 0.778;
+  const bollardSpider = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.0055, 8, 16), mats.brass);
   bollardSpider.rotation.x = Math.PI / 2;
-  bollardSpider.position.y = 0.806;
+  bollardSpider.position.y = 0.812;
 
   for (let bf = 0; bf < 6; bf++) {
     const ba = (bf / 6) * Math.PI * 2;
-    const fPost = new THREE.Mesh(new THREE.CylinderGeometry(0.0032, 0.0032, 0.062, 5), bulbMat);
-    fPost.position.set(Math.sin(ba) * 0.044, 0.774, Math.cos(ba) * 0.044);
-    markNonCollidable(fPost);
-    g.add(fPost);
+    const loop = new THREE.Mesh(geos.filamentHairpinGeo, bulbMat);
+    loop.position.y = 0.746;
+    loop.rotation.y = ba;
+    loop.scale.set(0.044, 0.064, 0.044);
+    markNonCollidable(loop);
+    g.add(loop);
   }
 
+  // 3 Stacked Precision Brass Anti-Glare Louver Rings channeling warm light outward
+  for (const ly of [0.746, 0.774, 0.802]) {
+    const louver = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.118, 0.132, 0.008, 24, 1, true),
+      mats.brass,
+    );
+    louver.position.y = ly;
+    markNonCollidable(louver);
+    g.add(louver);
+  }
+
+  // Clear fluted Fresnel glass sleeve + 12 prismatic glass refractor ribs
   const glowDiffuser = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.132, 0.132, 0.112, 20),
+    new THREE.CylinderGeometry(0.134, 0.134, 0.118, 24, 1, true),
     chimneyMat,
   );
-  glowDiffuser.position.y = 0.768;
-  glowDiffuser.renderOrder = 1;
+  glowDiffuser.position.y = 0.772;
+  glowDiffuser.renderOrder = 2;
+
+  for (let pr = 0; pr < 12; pr++) {
+    const pa = (pr / 12) * Math.PI * 2;
+    const prism = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.112, 6), chimneyMat);
+    prism.position.set(Math.sin(pa) * 0.134, 0.772, Math.cos(pa) * 0.134);
+    prism.renderOrder = 2;
+    markNonCollidable(prism);
+    g.add(prism);
+  }
+
+  // Luminous crossed additive optical halo inside chamber (always softly glowing!)
+  const haloGeo = new THREE.PlaneGeometry(0.24, 0.16);
+  for (const ang of [0, Math.PI / 2]) {
+    const halo = new THREE.Mesh(haloGeo, haloMat);
+    halo.position.y = 0.774;
+    halo.rotation.y = ang;
+    halo.renderOrder = 3;
+    markNonCollidable(halo);
+    g.add(halo);
+  }
 
   for (const m of [bollardSocket, bollardInsulator, bollardFilamentCore, bollardSpider, glowDiffuser]) {
     markNonCollidable(m);
   }
   g.add(bollardSocket, bollardInsulator, bollardFilamentCore, bollardSpider, glowDiffuser);
 
-  // 8 vertical cast-iron/bronze grille bars protecting the glowing collar
+  // 8 sculpted chamfered bronze & wrought-iron guard stanchions with brass base/top collars
   for (let m = 0; m < 8; m++) {
     const ma = (m / 8) * Math.PI * 2;
-    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.125, 8), mats.wroughtIron);
-    bar.position.set(Math.sin(ma) * 0.156, 0.768, Math.cos(ma) * 0.156);
+    const bx = Math.sin(ma) * 0.158;
+    const bz = Math.cos(ma) * 0.158;
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.012, 0.128, 8), mats.wroughtIron);
+    bar.position.set(bx, 0.772, bz);
+    const botCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.016, 0.014, 8), mats.brass);
+    botCollar.position.set(bx, 0.716, bz);
+    const topCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.015, 0.014, 8), mats.brass);
+    topCollar.position.set(bx, 0.828, bz);
     markNonCollidable(bar);
-    g.add(bar);
+    markNonCollidable(botCollar);
+    markNonCollidable(topCollar);
+    g.add(bar, botCollar, topCollar);
   }
 
-  // 5. Molded Bronze Dome Cap & 24-seg Turned Brass Acorn Finial
+  // 5. Ribbed Molded Bronze Dome Cap + Upper Reflector + 24-seg Turned Brass Acorn Finial
+  const domeReflector = new THREE.Mesh(geos.concaveReflectorGeo, mats.brass);
+  domeReflector.position.y = 0.832;
+  domeReflector.scale.set(0.145, 1, 0.145);
+  markNonCollidable(domeReflector);
+
   const domeCap = new THREE.Mesh(geos.bollardDomeGeo, slate);
-  domeCap.position.y = 0.822;
+  domeCap.position.y = 0.828;
   domeCap.castShadow = true;
-  const domeRim = new THREE.Mesh(new THREE.TorusGeometry(0.178, 0.011, 10, 24), mats.brass);
+
+  // 8 curved raised bronze standing-seam ribs sweeping up the cupola dome
+  const domeRibCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.178, 0.012, 0),
+    new THREE.Vector3(0.146, 0.068, 0),
+    new THREE.Vector3(0.092, 0.118, 0),
+    new THREE.Vector3(0.044, 0.146, 0),
+  ]);
+  const domeRibGeo = new THREE.TubeGeometry(domeRibCurve, 10, 0.0055, 6, false);
+  for (let dr = 0; dr < 8; dr++) {
+    const rib = new THREE.Mesh(domeRibGeo, mats.brass);
+    rib.position.y = 0.828;
+    rib.rotation.y = (dr / 8) * Math.PI * 2;
+    markNonCollidable(rib);
+    g.add(rib);
+  }
+
+  const domeRim = new THREE.Mesh(new THREE.TorusGeometry(0.180, 0.012, 10, 28), mats.brass);
   domeRim.rotation.x = Math.PI / 2;
-  domeRim.position.y = 0.826;
+  domeRim.position.y = 0.832;
   const finial = new THREE.Mesh(geos.bollardFinialGeo, mats.brass);
-  finial.position.y = 0.968;
-  finial.scale.setScalar(0.86);
+  finial.position.y = 0.972;
+  finial.scale.setScalar(0.88);
   markNonCollidable(domeRim);
   markNonCollidable(finial);
-  g.add(domeCap, domeRim, finial);
+  g.add(domeReflector, domeCap, domeRim, finial);
 
   if (withLight) {
+    // Soft golden radial light pool cast onto the stone apron around the bollard
+    const groundPool = new THREE.Mesh(new THREE.CircleGeometry(1.18, 28), groundGlowMat);
+    groundPool.rotation.x = -Math.PI / 2;
+    groundPool.position.y = 0.005;
+    groundPool.renderOrder = 2;
+    markNonCollidable(groundPool);
+    g.add(groundPool);
+
     attachVirtualBeaconLight(g, 0, 0.78, 0, {
-      color: 0xffb85c,
-      distance: 13,
-      decay: 1.55,
-      intensityScale: 1.95,
+      color: 0xffc675,
+      distance: 11.5,
+      decay: 1.65,
+      intensityScale: 0.95,
       warmFlicker: true,
       flickerAmp: 0.025,
     });

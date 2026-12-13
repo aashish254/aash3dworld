@@ -307,11 +307,13 @@ export const EAST_PORTFOLIO_PRECINCTS: Record<EastPrecinctId, EastPortfolioPreci
       { id: 'nova-software-studio', lx: -14.5, lz: -12.5, halfX: 6.2, halfZ: 5.0 },
       { id: 'nepal-telecom-yard', lx: 14.5, lz: -12.5, halfX: 6.2, halfZ: 5.0 },
       { id: 'nepal-telecom-logo-statue', lx: 5.95, lz: -11.4, halfX: 1.65, halfZ: 1.35 },
-      { id: 'ibm-ms-tata-certs-hall', lx: -14.5, lz: 12.5, halfX: 6.2, halfZ: 4.8 },
-      { id: 'deloitte-triad-hall', lx: 14.5, lz: 12.5, halfX: 6.2, halfZ: 4.8 },
       { id: 'experience-entrance-stele', lx: -23.2, lz: -5.2, halfX: 1.5, halfZ: 0.9 },
     ],
-    circles: [{ id: 'career-timeline-obelisk', lx: 0, lz: 0, radius: 3.3 }],
+    circles: [
+      { id: 'career-timeline-obelisk', lx: 0, lz: 0, radius: 3.3 },
+      { id: 'ibm-ms-tata-certs-orrery', lx: -14.5, lz: 12.5, radius: 3.68 },
+      { id: 'deloitte-triad-orrery', lx: 14.5, lz: 12.5, radius: 3.68 },
+    ],
   },
 
   'recruiter-beacon': {

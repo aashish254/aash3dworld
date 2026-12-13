@@ -226,9 +226,9 @@ export function createPortfolioCampusMaterials(
       map: textures.agedBronzeMap,
       normalMap: textures.agedBronzeNormal,
       roughnessMap: textures.agedBronzeRough,
-      color: 0xe0b252,
-      roughness: 0.24,
-      metalness: 0.90,
+      color: 0xc99c4a,
+      roughness: 0.38,
+      metalness: 0.78,
     }),
   );
 
@@ -812,161 +812,141 @@ export function createPortfolioCampusMaterials(
       0xffffff,
     );
 
+  const CERT_ORIGINAL_ASSET_URLS: Record<string, string> = {
+    ibm: '/assets/aistudio/gen-ai-ibm-watsonx-1400_812a41ee.webp',
+    ms: '/assets/aistudio/career-essentials-sysadmin-1400_1ccfe269.webp',
+    tata: '/assets/aistudio/tata-genai-data-analytics-1400_692e73aa.webp',
+    'deloitte-da': '/assets/aistudio/deloitte-data-analytics-1400_6cde30ba.webp',
+    'deloitte-tech': '/assets/aistudio/deloitte-technology-1400_f3be451c.webp',
+    'deloitte-cyber': '/assets/aistudio/deloitte-cyber-1400_239082aa.webp',
+  };
+
+  const drawMuseumCertBackdrop = (
+    ctx: CanvasRenderingContext2D,
+    w: number,
+    h: number,
+    accent: string,
+  ): void => {
+    const bgGrad = ctx.createRadialGradient(w * 0.5, h * 0.48, 60, w * 0.5, h * 0.5, w * 0.72);
+    bgGrad.addColorStop(0, '#18202c');
+    bgGrad.addColorStop(0.68, '#101620');
+    bgGrad.addColorStop(1, '#0a0e16');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtle matte bronze museum passe-partout outer fillet
+    ctx.strokeStyle = '#755e38';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(18, 18, w - 36, h - 36);
+    ctx.strokeStyle = `${accent}66`;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(28, 28, w - 56, h - 56);
+  };
+
   const getCertPlaqueMat = (
     id: string,
     title: string,
     issuer: string,
     date: string,
     accent: string,
-  ): THREE.MeshStandardMaterial =>
-    makeBoardMat(
-      `east-cert-plaque-${id}-v2`,
-      1024,
-      640,
-      (ctx, w, h) => {
-        const bgGrad = ctx.createRadialGradient(w * 0.5, h * 0.45, 40, w * 0.5, h * 0.5, w * 0.72);
-        bgGrad.addColorStop(0, '#16243a');
-        bgGrad.addColorStop(0.65, '#0e1726');
-        bgGrad.addColorStop(1, '#080d17');
-        ctx.fillStyle = bgGrad;
-        ctx.fillRect(0, 0, w, h);
+  ): THREE.MeshStandardMaterial => {
+    const key = `east-cert-plaque-${id}-v3`;
+    const tex = getCachedTexture(key, () => {
+      const w = 1600;
+      const h = 1044;
+      const [canvas, ctx] = makeCanvas(w, h);
 
-        // Guilloche rosette watermark pattern in center
-        ctx.save();
-        ctx.translate(w * 0.5, h * 0.52);
-        ctx.strokeStyle = `${accent}18`;
-        ctx.lineWidth = 1.5;
-        for (let r = 46; r <= 230; r += 26) {
-          ctx.beginPath();
-          for (let a = 0; a <= Math.PI * 2 + 0.05; a += 0.05) {
-            const wave = Math.sin(a * 12) * 8;
-            const px = Math.cos(a) * (r + wave);
-            const py = Math.sin(a) * (r + wave);
-            if (a === 0) ctx.moveTo(px, py);
-            else ctx.lineTo(px, py);
-          }
-          ctx.stroke();
-        }
-        ctx.restore();
+      drawMuseumCertBackdrop(ctx, w, h, accent);
 
-        // Outer metallic gold + inner accent double border with ornate corner clasps
-        ctx.strokeStyle = '#c89a4b';
-        ctx.lineWidth = 8;
-        ctx.strokeRect(20, 20, w - 40, h - 40);
-        ctx.strokeStyle = accent;
-        ctx.lineWidth = 3;
-        ctx.strokeRect(36, 36, w - 72, h - 72);
+      // Synchronous baseline paper layout (for headless tests & initial decode frame)
+      const paperX = 68;
+      const paperY = 62;
+      const paperW = w - paperX * 2;
+      const paperH = h - paperY * 2;
+      ctx.fillStyle = '#f8f7f3';
+      ctx.fillRect(paperX, paperY, paperW, paperH);
+      ctx.strokeStyle = '#755e38';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(paperX, paperY, paperW, paperH);
 
-        for (const [cx, cy] of [
-          [36, 36],
-          [w - 36, 36],
-          [36, h - 36],
-          [w - 36, h - 36],
-        ]) {
-          ctx.fillStyle = '#c89a4b';
-          ctx.beginPath();
-          ctx.arc(cx, cy, 10, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = accent;
-          ctx.beginPath();
-          ctx.arc(cx, cy, 4.5, 0, Math.PI * 2);
-          ctx.fill();
-        }
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#334155';
+      ctx.font = 'bold 28px monospace';
+      ctx.fillText(`${issuer.toUpperCase()}  ·  ${date.toUpperCase()}`, w / 2, paperY + 140, paperW - 120);
 
-        // Top Verified Credential Header Pill Bar (subtle painted ribbon)
-        ctx.fillStyle = `${accent}26`;
-        ctx.fillRect(w * 0.24, 62, w * 0.52, 42);
-        ctx.strokeStyle = `${accent}99`;
-        ctx.lineWidth = 1.5;
-        ctx.strokeRect(w * 0.24, 62, w * 0.52, 42);
+      ctx.fillStyle = '#0f172a';
+      drawFittedCenteredText(ctx, title, w / 2, paperY + 340, paperW - 140, 'Georgia, serif', 64, 'bold');
 
-        ctx.textAlign = 'center';
-        ctx.fillStyle = accent;
-        ctx.font = 'bold 22px monospace';
-        ctx.fillText(`VERIFIED CREDENTIAL  ·  ${date.toUpperCase()}`, w / 2, 91);
+      ctx.fillStyle = '#475569';
+      ctx.font = '32px Georgia, serif';
+      ctx.fillText('Awarded to Aashish Kumar Mahato', w / 2, paperY + 470, paperW - 140);
 
-        // Recipient Name Ribbon
-        ctx.fillStyle = '#94a3b8';
-        ctx.font = '18px Georgia, serif';
-        ctx.fillText('AWARDED TO  AASHISH KUMAR MAHATO', w / 2, 154);
+      ctx.fillStyle = '#64748b';
+      ctx.font = '24px sans-serif';
+      ctx.fillText('Certificate of Completion', w / 2, paperY + 560, paperW - 140);
 
-        // Main Certification Title
-        ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 52px Georgia, serif';
-        ctx.fillText(title, w / 2, 250, w - 140);
+      const t = new THREE.CanvasTexture(canvas);
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = 8;
+      t.minFilter = THREE.LinearMipmapLinearFilter;
+      t.magFilter = THREE.LinearFilter;
+      t.needsUpdate = true;
 
-        // Decorative divider under title
-        ctx.strokeStyle = '#c89a4b';
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.moveTo(w * 0.26, 286);
-        ctx.lineTo(w * 0.74, 286);
-        ctx.stroke();
+      const assetUrl = CERT_ORIGINAL_ASSET_URLS[id];
+      if (assetUrl && typeof Image !== 'undefined') {
+        const img = new Image();
+        img.onload = () => {
+          const iw = img.naturalWidth || img.width;
+          const ih = img.naturalHeight || img.height;
+          if (!iw || !ih) return;
 
-        // Issuer Organization Line
-        ctx.fillStyle = '#e2e8f0';
-        ctx.font = 'bold 34px sans-serif';
-        ctx.fillText(issuer.toUpperCase(), w / 2, 348, w - 160);
+          drawMuseumCertBackdrop(ctx, w, h, accent);
 
-        // Bottom Left: Verification Hash & Signature Line
-        ctx.textAlign = 'left';
-        ctx.fillStyle = '#64748b';
-        ctx.font = '16px monospace';
-        ctx.fillText(`CERT ID: NVA-${id.toUpperCase()}-${date.replace(/\s+/g, '').toUpperCase()}`, 74, h - 108);
-        ctx.strokeStyle = '#475569';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.moveTo(74, h - 78);
-        ctx.lineTo(290, h - 78);
-        ctx.stroke();
-        ctx.fillStyle = '#94a3b8';
-        ctx.font = 'italic 16px Georgia, serif';
-        ctx.fillText('Authorized Digital Signatory', 74, h - 56);
+          const padX = 52;
+          const padY = 46;
+          const maxW = w - padX * 2;
+          const maxH = h - padY * 2;
+          const scale = Math.min(maxW / iw, maxH / ih);
+          const dw = Math.round(iw * scale);
+          const dh = Math.round(ih * scale);
+          const dx = Math.round((w - dw) * 0.5);
+          const dy = Math.round((h - dh) * 0.5);
 
-        // Bottom Center: Embossed Gold & Accent Seal Rosette
-        const sx = w * 0.5;
-        const sy = h - 104;
-        ctx.fillStyle = '#c89a4b';
-        ctx.beginPath();
-        for (let p = 0; p < 24; p++) {
-          const a = (p / 24) * Math.PI * 2;
-          const rad = p % 2 === 0 ? 48 : 40;
-          const px = sx + Math.cos(a) * rad;
-          const py = sy + Math.sin(a) * rad;
-          if (p === 0) ctx.moveTo(px, py);
-          else ctx.lineTo(px, py);
-        }
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = '#0f172a';
-        ctx.beginPath();
-        ctx.arc(sx, sy, 31, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = accent;
-        ctx.lineWidth = 2.5;
-        ctx.stroke();
-        ctx.textAlign = 'center';
-        ctx.fillStyle = '#fde68a';
-        ctx.font = 'bold 16px monospace';
-        ctx.fillText('CERT', sx, sy + 5);
+          ctx.save();
+          ctx.shadowColor = 'rgba(0, 0, 0, 0.52)';
+          ctx.shadowBlur = 18;
+          ctx.shadowOffsetY = 6;
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(dx, dy, dw, dh);
+          ctx.restore();
 
-        // Bottom Right: Micro Verification Matrix Block
-        const qx = w - 166;
-        const qy = h - 154;
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(qx - 6, qy - 6, 92, 92);
-        ctx.fillStyle = '#0f172a';
-        for (let r = 0; r < 8; r++) {
-          for (let c = 0; c < 8; c++) {
-            const finder = (r < 3 && c < 3) || (r < 3 && c > 4) || (r > 4 && c < 3);
-            if (finder || ((r * 7 + c * 11 + id.length) % 3 === 0)) {
-              ctx.fillRect(qx + c * 10, qy + r * 10, 8, 8);
-            }
-          }
-        }
-      },
-      0xffffff,
+          ctx.drawImage(img, dx, dy, dw, dh);
+
+          ctx.strokeStyle = '#7b643b';
+          ctx.lineWidth = 3;
+          ctx.strokeRect(dx - 1.5, dy - 1.5, dw + 3, dh + 3);
+
+          t.needsUpdate = true;
+        };
+        img.src = assetUrl;
+      }
+
+      return t;
+    });
+
+    return getCachedMaterial(textures, `${key}-mat`, () =>
+      new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        map: tex,
+        emissiveMap: tex,
+        emissive: 0xfff8ef,
+        emissiveIntensity: 0.14,
+        roughness: 0.86,
+        metalness: 0.0,
+        envMapIntensity: 0.18,
+      }),
     );
+  };
 
   const getChannelPylonMat = (
     id: string,
