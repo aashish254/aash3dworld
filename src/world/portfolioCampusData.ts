@@ -1,4 +1,5 @@
 import { smoothstep } from './mathCraft';
+import { OPEN_SOURCE_MONUMENTS } from '../data/openSourceData';
 export type EastPrecinctId =
   | 'vit-vellore-tower'
   | 'aniflow-studio'
@@ -49,8 +50,8 @@ export interface EastPortfolioPrecinctSpec {
 }
 
 /**
- * Deterministic 16 open-source upstream organization steles arranged in quadrants
- * clear of the 4 cardinal axial avenues (|lx| >= 5.2, |lz| >= 5.2) around (262, 96).
+ * Deterministic 16 open-source upstream organization sections arranged in quadrants
+ * across the expanded far-east Open Source Sanctuary around (488, 96).
  */
 export interface OpenSourceOrgSteleMeta {
   id: string;
@@ -60,28 +61,55 @@ export interface OpenSourceOrgSteleMeta {
   accent: string;
   lx: number;
   lz: number;
+  courtHalfX: number;
+  courtHalfZ: number;
 }
 
-export const OPEN_SOURCE_ORG_STELES: ReadonlyArray<OpenSourceOrgSteleMeta> = [
-  // Inner cardinal-diagonal arc (radius ~11.8m, angled into the 4 quadrants)
-  { id: 'meta', owner: 'meta', repo: 'astryx', prs: 9, accent: '#3b82f6', lx: -8.6, lz: -8.2 },
-  { id: 'apple', owner: 'apple', repo: 'swift-collections · pkl', prs: 8, accent: '#e2e8f0', lx: 8.6, lz: -8.2 },
-  { id: 'freecodecamp', owner: 'freeCodeCamp', repo: 'freeCodeCamp', prs: 8, accent: '#38bdf8', lx: -8.6, lz: 8.2 },
-  { id: 'microsoft', owner: 'microsoft', repo: 'gen-ai · ai-agents', prs: 6, accent: '#22d3ee', lx: 8.6, lz: 8.2 },
-  // Outer flank arcs (clear of the 4 large corner guild/contribution pavilions at (±18.5, ±16.0))
-  { id: 'public-apis', owner: 'public-apis', repo: 'public-apis', prs: 5, accent: '#f59e0b', lx: -13.2, lz: -6.4 },
-  { id: 'mdn', owner: 'mdn', repo: 'content · bcd', prs: 4, accent: '#a855f7', lx: 13.2, lz: -6.4 },
-  { id: 'odysseus', owner: 'odysseus-dev', repo: 'core', prs: 3, accent: '#10b981', lx: -13.2, lz: 6.4 },
-  { id: 'stablyai', owner: 'stablyai', repo: 'orca', prs: 2, accent: '#f43f5e', lx: 13.2, lz: 6.4 },
-  { id: 'openclaw', owner: 'openclaw', repo: 'openclaw', prs: 1, accent: '#fb923c', lx: -6.6, lz: -13.8 },
-  { id: 'openworker', owner: 'andrewyng', repo: 'openworker', prs: 1, accent: '#14b8a6', lx: 6.6, lz: -13.8 },
-  { id: 'mempalace', owner: 'MemPalace', repo: 'mempalace', prs: 1, accent: '#818cf8', lx: -6.6, lz: 13.8 },
-  { id: 'headroom', owner: 'headroomlabs-ai', repo: 'headroom', prs: 1, accent: '#ec4899', lx: 6.6, lz: 13.8 },
-  { id: 'paperclipai', owner: 'paperclipai', repo: 'paperclip', prs: 1, accent: '#eab308', lx: -25.8, lz: -6.4 },
-  { id: 'pycqa', owner: 'PyCQA', repo: 'flake8-bugbear', prs: 1, accent: '#4ade80', lx: 25.8, lz: -6.4 },
-  { id: 'stellarcanary', owner: 'StellarCanary', repo: 'canary', prs: 1, accent: '#c084fc', lx: -25.8, lz: 6.4 },
-  { id: 'bureado', owner: 'bureado · chuckwondo', repo: 'oss', prs: 2, accent: '#60a5fa', lx: 25.8, lz: 6.4 },
-];
+export const OPEN_SOURCE_ORG_STELES: ReadonlyArray<OpenSourceOrgSteleMeta> = OPEN_SOURCE_MONUMENTS
+  .filter((m) => m.kind === 'org-stele')
+  .map((m) => ({
+    id: m.id,
+    owner: m.owner,
+    repo: m.repos.map((r) => r.shortName).join(' · '),
+    prs: m.mergedPRs,
+    accent: m.accent,
+    lx: m.lx,
+    lz: m.lz,
+    courtHalfX: m.courtHalfX,
+    courtHalfZ: m.courtHalfZ,
+  }));
+
+const OPEN_SOURCE_SECTION_WALL_RECTS: ReadonlyArray<PrecinctRectCollider> = (() => {
+  const rects: PrecinctRectCollider[] = [];
+  for (const m of OPEN_SOURCE_MONUMENTS) {
+    if (m.kind === 'github-hub') continue;
+    const doorHalfX = m.kind === 'org-stele' ? 2.8 : 3.6;
+    const doorHalfZ = m.kind === 'org-stele' ? 2.6 : 3.2;
+    const armHalfX = (m.courtHalfX - doorHalfX) * 0.5 + 0.12;
+    const armMidX = (doorHalfX + m.courtHalfX) * 0.5;
+    const armHalfZ = (m.courtHalfZ - doorHalfZ) * 0.5 + 0.12;
+    const armMidZ = (doorHalfZ + m.courtHalfZ) * 0.5;
+    for (const sx of [-1, 1] as const) {
+      for (const sz of [-1, 1] as const) {
+        rects.push({
+          id: `oss-court-curb-ns-${m.id}-${sx}-${sz}`,
+          lx: m.lx + sx * armMidX,
+          lz: m.lz + sz * m.courtHalfZ,
+          halfX: armHalfX,
+          halfZ: 0.36,
+        });
+        rects.push({
+          id: `oss-court-curb-ew-${m.id}-${sx}-${sz}`,
+          lx: m.lx + sx * m.courtHalfX,
+          lz: m.lz + sz * armMidZ,
+          halfX: 0.36,
+          halfZ: armHalfZ,
+        });
+      }
+    }
+  }
+  return rects;
+})();
 
 export interface ProjectPavilionSpec {
   id: string;
@@ -269,28 +297,44 @@ export const EAST_PORTFOLIO_PRECINCTS: Record<EastPrecinctId, EastPortfolioPreci
 
   'agent-infra-monolith': {
     id: 'agent-infra-monolith',
-    centerX: 262,
+    centerX: 488,
     centerZ: 96,
-    halfX: 33,
-    halfZ: 31,
+    halfX: 94,
+    halfZ: 78,
     groundY: 0.2,
     plazaY: 0.3,
-    gateHalfW: 4.0,
+    gateHalfW: 4.5,
     connectedSides: ['west', 'north'],
     rects: [
-      { id: 'commit-dag-citadel', lx: 0, lz: 0, halfX: 4.4, halfZ: 4.4 },
-      { id: 'laya-320pr-pavilion', lx: -19.0, lz: -17.5, halfX: 6.4, halfZ: 5.2 },
-      { id: 'code-charity-guild', lx: 19.0, lz: -17.5, halfX: 6.4, halfZ: 5.2 },
-      { id: 'apple-meta-colonnade', lx: -19.0, lz: 17.5, halfX: 6.4, halfZ: 5.2 },
-      { id: 'microsoft-mdn-colonnade', lx: 19.0, lz: 17.5, halfX: 6.4, halfZ: 5.2 },
-      { id: 'oss-entrance-stele', lx: -29.2, lz: -5.6, halfX: 1.5, halfZ: 0.9 },
+      { id: 'github-hub-altar', lx: 0, lz: 0, halfX: 4.6, halfZ: 4.6 },
+      { id: 'oss-entrance-stele', lx: -89.2, lz: -6.2, halfX: 1.5, halfZ: 0.9 },
+      ...OPEN_SOURCE_SECTION_WALL_RECTS,
     ],
-    circles: OPEN_SOURCE_ORG_STELES.map((s) => ({
-      id: `org-stele-${s.id}`,
-      lx: s.lx,
-      lz: s.lz,
-      radius: 1.05,
-    })),
+    circles: [
+      // 4 Grand Corner Sanctuary Wings (Joined Orgs: code-charity & locvel; Top Owners: NandhaKishorM & Meta)
+      ...OPEN_SOURCE_MONUMENTS
+        .filter((m) => m.kind === 'joined-org' || m.kind === 'hero-owner')
+        .map((m) => ({
+          id: `hero-monument-${m.id}`,
+          lx: m.lx,
+          lz: m.lz,
+          radius: 4.6,
+        })),
+      // 16 Individual Upstream Organization Monuments
+      ...OPEN_SOURCE_ORG_STELES.map((s) => ({
+        id: `org-stele-${s.id}`,
+        lx: s.lx,
+        lz: s.lz,
+        radius: 1.55,
+      })),
+      // 21 Interactive Fingerprint Verification Stone Pillars (1 Central GitHub + 4 Hero + 16 Org)
+      ...OPEN_SOURCE_MONUMENTS.map((m) => ({
+        id: `oss-fp-pillar-${m.id}`,
+        lx: m.pillarLx,
+        lz: m.pillarLz,
+        radius: m.kind === 'org-stele' ? 0.78 : 0.85,
+      })),
+    ],
   },
 
   'nova-experience-campus': {

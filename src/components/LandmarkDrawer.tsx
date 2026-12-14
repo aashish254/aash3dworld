@@ -6,6 +6,7 @@ import {
   Clock,
   ExternalLink,
   FileText,
+  Fingerprint,
   Mail,
   Navigation,
   X,
@@ -29,6 +30,7 @@ interface LandmarkDrawerProps {
   onNavigateTo: (landmark: LandmarkData) => void;
   onSelectLandmark: (landmark: LandmarkData) => void;
   onOpenContact: () => void;
+  onOpenOpenSourceExplorer?: () => void;
 }
 
 function formatVisitTime(ts: number): string {
@@ -47,6 +49,7 @@ export const LandmarkDrawer: React.FC<LandmarkDrawerProps> = ({
   onNavigateTo,
   onSelectLandmark,
   onOpenContact,
+  onOpenOpenSourceExplorer,
 }) => {
   const [activeTab, setActiveTab] = useState<DrawerTab>('details');
 
@@ -189,6 +192,17 @@ export const LandmarkDrawer: React.FC<LandmarkDrawerProps> = ({
                 <Navigation className="w-4 h-4" aria-hidden="true" />
                 <span>Teleport Character Here</span>
               </button>
+
+              {landmark.id === 'agent-infra-monolith' && onOpenOpenSourceExplorer && (
+                <button
+                  type="button"
+                  onClick={onOpenOpenSourceExplorer}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <Fingerprint className="w-4 h-4" aria-hidden="true" />
+                  <span>Explore 434 PRs &amp; 21 Orgs</span>
+                </button>
+              )}
 
               {landmark.category === 'contact' ? (
                 <button

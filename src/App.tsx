@@ -39,6 +39,7 @@ import { PauseModal } from './components/PauseModal';
 import { WaypointPromptModal } from './components/WaypointPromptModal';
 import { PerfOverlay } from './components/PerfOverlay';
 import { ResearchHologramModal } from './components/ResearchHologramModal';
+import { OpenSourceInspectorModal } from './components/OpenSourceInspectorModal';
 
 const STORAGE_PROGRESS_KEY = 'aashish_3d_progress_v1';
 const DISTANCE_MILESTONES = [1000, 5000, 10000];
@@ -142,6 +143,7 @@ export default function App() {
   const [achievementsOpen, setAchievementsOpen] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
   const [researchHologramOpen, setResearchHologramOpen] = useState(false);
+  const [openSourceInspectorId, setOpenSourceInspectorId] = useState<string | null>(null);
   const [perfOverlayOpen, setPerfOverlayOpen] = useState(false);
 
   const latestDistanceRef = useRef<number>(persisted.totalDistanceWalked);
@@ -389,7 +391,18 @@ export default function App() {
       setAchievementsOpen(false);
       setContactOpen(false);
       setActiveHighlight(null);
+      setOpenSourceInspectorId(null);
       setResearchHologramOpen(true);
+    },
+    onOpenOpenSourceInspector: (monumentId: string) => {
+      setSelectedLandmark(null);
+      setAtlasOpen(false);
+      setAchievementsOpen(false);
+      setContactOpen(false);
+      setActiveHighlight(null);
+      setResearchHologramOpen(false);
+      setOpenSourceInspectorId(monumentId);
+      soundEngine.playBellChime();
     },
     onWebglError: (msg: string) => setWebglError(msg),
   });
@@ -408,6 +421,8 @@ export default function App() {
       onPlaceWaypointRequest: (x, z) => callbacksRef.current.onPlaceWaypointRequest(x, z),
       onInspectHighlight: (hl) => callbacksRef.current.onInspectHighlight(hl),
       onOpenResearchHologram: () => callbacksRef.current.onOpenResearchHologram(),
+      onOpenOpenSourceInspector: (monumentId) =>
+        callbacksRef.current.onOpenOpenSourceInspector(monumentId),
       onWebglError: (msg) => callbacksRef.current.onWebglError(msg),
     });
     engineRef.current = engine;
@@ -508,6 +523,11 @@ export default function App() {
       }
 
       if (e.code === 'KeyE' && gameState === 'playing') {
+        if (openSourceInspectorId) {
+          e.preventDefault();
+          setOpenSourceInspectorId(null);
+          return;
+        }
         if (researchHologramOpen) {
           e.preventDefault();
           setResearchHologramOpen(false);
@@ -551,6 +571,10 @@ export default function App() {
 
       if (e.code === 'Escape') {
         e.preventDefault();
+        if (openSourceInspectorId) {
+          setOpenSourceInspectorId(null);
+          return;
+        }
         if (researchHologramOpen) {
           setResearchHologramOpen(false);
           return;
@@ -606,6 +630,7 @@ export default function App() {
     hud.isMeditating,
     hud.nearestLandmark,
     openLandmark,
+    openSourceInspectorId,
     pendingWaypointCoords,
     placementMode,
     researchHologramOpen,
@@ -783,6 +808,10 @@ export default function App() {
         onNavigateTo={handleTeleportLandmark}
         onSelectLandmark={openLandmark}
         onOpenContact={() => setContactOpen(true)}
+        onOpenOpenSourceExplorer={() => {
+          setSelectedLandmark(null);
+          setOpenSourceInspectorId('github-hub');
+        }}
       />
 
       {/* Achievements & Milestones Modal */}
@@ -834,6 +863,13 @@ export default function App() {
       <ResearchHologramModal
         open={researchHologramOpen}
         onClose={() => setResearchHologramOpen(false)}
+      />
+
+      {/* Open Source Commons Fingerprint Verification & PR Explorer Modal */}
+      <OpenSourceInspectorModal
+        activeMonumentId={openSourceInspectorId}
+        onSelectMonument={setOpenSourceInspectorId}
+        onClose={() => setOpenSourceInspectorId(null)}
       />
 
       {/* Pause Modal */}

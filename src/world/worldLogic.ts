@@ -35,6 +35,7 @@ import {
   isInEastPortfolioHardSurface,
   isInEastPortfolioPrecinct,
 } from './portfolioCampusData';
+import { OPEN_SOURCE_INSPECT_SPOTS } from '../data/openSourceData';
 
 export type WeatherKind = 'clear' | 'mist' | 'foggy' | 'rain' | 'snow';
 export type TimePreset = 'live' | 'dawn' | 'noon' | 'dusk' | 'night';
@@ -419,12 +420,16 @@ export const GLACIAL_MORAINE_ROCK_SPECS: GlacialMoraineRockSpec[] = [
 
 export function isWithinExplorableBounds(x: number, z: number): boolean {
   if (Math.hypot(x, z) <= WORLD_RADIUS - 3.0) return true;
-  return (
+  if (
     x >= GLACIAL_SHARD_SOURCE_BOUNDS.minX - 6 &&
     x <= GLACIAL_SHARD_SOURCE_BOUNDS.maxX + 6 &&
     z >= GLACIAL_SHARD_SOURCE_BOUNDS.minZ + 6 &&
     z <= -540
-  );
+  ) {
+    return true;
+  }
+  // Far-East Open Source Sanctuary Parkland Corridor
+  return x >= 376 && x <= 604 && z >= -10 && z <= 196;
 }
 
 /**
@@ -862,10 +867,10 @@ export const ROAD_PATHS: Array<Array<[number, number]>> = [
   [[-308.0, 178.5], [-308.0, 206.0], [-308.0, 230.0]],
   // [16] Boudhanath South Gate Avenue
   [[-212.0, 301.0], [-228.0, 335.0], [-244.0, 374.0], [-276.0, 384.0], [-302.0, 382.0], [-308.0, 379.0], [-308.0, 375.0]],
-  // [17] Experience & Credentials East Gate Apron (164.8, 146) -> Open Source Commons West Gate Apron (223.2, 96)
-  [[164.8, 146.0], [174.0, 146.0], [198.0, 122.0], [214.0, 96.0], [223.2, 96.0]],
-  // [18] Open Source Commons North Gate Apron (262, 59.2) -> Projects Foundry South Gate Apron (268, -34.2)
-  [[262.0, 59.2], [262.0, 48.0], [266.0, 8.0], [268.0, -24.0], [268.0, -34.2]],
+  // [17] Experience & Credentials East Gate Apron (164.8, 146) -> Far-East Open Source Sanctuary West Gate Apron (388.2, 96)
+  [[164.8, 146.0], [190.0, 148.0], [240.0, 152.0], [326.0, 148.0], [364.0, 122.0], [382.0, 96.0], [388.2, 96.0]],
+  // [18] Far-East Open Source Sanctuary North Gate Apron (488, 12.2) -> Projects Foundry South Gate Apron (268, -34.2)
+  [[488.0, 12.2], [488.0, -4.0], [456.0, -24.0], [352.0, -28.0], [276.0, -28.0], [268.0, -34.2]],
   // [19] Experience & Credentials South Gate Apron (132, 177.8) -> Kathmandu Signal Hub North Gate Apron (142, 265.2)
   [[132.0, 177.8], [132.0, 192.0], [136.0, 224.0], [142.0, 254.0], [142.0, 265.2]],
   // [20] Pandra Shivalaya East Gate (64.2, 300) across Sleshmantak Forest -> Kathmandu Signal Hub West Gate Apron (111.2, 296)
@@ -1126,6 +1131,27 @@ export function getWorldTreeSpots(): TreeSpot[] {
       type,
     });
   }
+
+  // Dedicated scenic parkland grove framing the relocated far-east Open Source Sanctuary
+  let eastGroveCount = 0;
+  for (let i = 0; i < 240 && eastGroveCount < 64; i++) {
+    const angle = i * goldenAngle + 0.85;
+    const rad = 118 + Math.sqrt((i + 0.5) / 240) * 68;
+    const x = 488 + Math.cos(angle) * rad * 1.12;
+    const z = 96 + Math.sin(angle) * rad * 0.96;
+    if (!isWithinExplorableBounds(x, z)) continue;
+    if (isInEastPortfolioPrecinct(x, z, 5)) continue;
+    if (minDistToRoadSamples(x, z, roadSamples) < 5.0) continue;
+    const pool: TreeSpecies[] = ['sakura', 'jacaranda', 'gulmohar', 'cypress', 'peepal', 'palm'];
+    treeSpots.push({
+      x,
+      z,
+      scale: 1.08 + ((i * 19) % 44) / 100,
+      type: pool[i % pool.length],
+    });
+    eastGroveCount++;
+  }
+
   cachedTreeSpots = treeSpots;
   return treeSpots;
 }
@@ -3671,6 +3697,15 @@ export const MEADOW_ZONES: MeadowZone[] = [
     radiusZ: 22,
     falloff: 8,
   },
+  {
+    id: 'opensource-sanctuary-meadow',
+    name: 'Eastern Sanctuary Meadow',
+    x: 372,
+    z: 70,
+    radiusX: 24,
+    radiusZ: 26,
+    falloff: 9,
+  },
 ];
 
 export interface MeadowZoneQuery {
@@ -5811,6 +5846,7 @@ export type ContextualWorldActionKind =
   | 'offer-pumdikot-bel-diya'
   | 'inspect-pumdikot-shiva'
   | 'open-research-hologram'
+  | 'inspect-open-source-org'
   | 'light-butter-lamp'
   | 'spin-prayer-wheel'
   | 'ring-temple-bell'
@@ -5824,6 +5860,7 @@ export interface ContextualWorldAction {
   targetX: number;
   targetZ: number;
   index?: number;
+  ossMonumentId?: string;
   litCount?: number;
   totalCount?: number;
   landmark?: (typeof LANDMARKS)[number];
@@ -6043,6 +6080,27 @@ export function computeContextualWorldAction(
       label: 'Open Research Tower WIP Hologram',
       targetX: RESEARCH_HAND_STONE_WORLD.x,
       targetZ: RESEARCH_HAND_STONE_WORLD.z,
+    };
+  }
+
+  // 1c. Open Source Commons Fingerprint Stone Pillars & Organization Sculptures
+  let bestOssSpot: (typeof OPEN_SOURCE_INSPECT_SPOTS)[number] | null = null;
+  let bestOssDist = Infinity;
+  for (let i = 0; i < OPEN_SOURCE_INSPECT_SPOTS.length; i++) {
+    const spot = OPEN_SOURCE_INSPECT_SPOTS[i];
+    const d = Math.hypot(playerX - spot.worldX, playerZ - spot.worldZ);
+    if (d <= spot.maxDist && d < bestOssDist) {
+      bestOssDist = d;
+      bestOssSpot = spot;
+    }
+  }
+  if (bestOssSpot) {
+    return {
+      kind: 'inspect-open-source-org',
+      label: bestOssSpot.label,
+      targetX: bestOssSpot.worldX,
+      targetZ: bestOssSpot.worldZ,
+      ossMonumentId: bestOssSpot.id,
     };
   }
 

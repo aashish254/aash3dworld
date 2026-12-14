@@ -2,6 +2,7 @@ import { LANDMARKS } from '../data/portfolioData';
 import { BOUDHA_COMPLEX, isInsideBoudhaMandalaTier } from './boudhanathData';
 import { PASHUPATI_COMPLEX, PASHUPATI_SHIKHARA_POSITIONS } from './pashupatinathData';
 import { EAST_PORTFOLIO_PRECINCT_LIST, OPEN_SOURCE_ORG_STELES } from './portfolioCampusData';
+import { OPEN_SOURCE_MONUMENTS } from '../data/openSourceData';
 import { PUMDIKOT_COMPLEX } from './pumdikotData';
 import {
   BRIDGE_BOUNDS,
@@ -26,19 +27,19 @@ import {
 
 export const WORLD_MAP_BOUNDS = {
   minX: -510,
-  maxX: 460,
+  maxX: 640,
   minZ: -770,
   maxZ: 520,
 } as const;
 
-export const MAP_SPAN_X = WORLD_MAP_BOUNDS.maxX - WORLD_MAP_BOUNDS.minX; // 970m
+export const MAP_SPAN_X = WORLD_MAP_BOUNDS.maxX - WORLD_MAP_BOUNDS.minX; // 1150m
 export const MAP_SPAN_Z = WORLD_MAP_BOUNDS.maxZ - WORLD_MAP_BOUNDS.minZ; // 1290m
 
 export const ATLAS_TEX_W = 1536;
-export const ATLAS_TEX_H = Math.round((ATLAS_TEX_W * MAP_SPAN_Z) / MAP_SPAN_X); // 2043
+export const ATLAS_TEX_H = Math.round((ATLAS_TEX_W * MAP_SPAN_Z) / MAP_SPAN_X); // 1723
 
-const DEM_COLS = 320;
-const DEM_ROWS = 426;
+const DEM_COLS = 383;
+const DEM_ROWS = 430;
 
 export const CONTOUR_LEVELS: ReadonlyArray<{ level: number; major: boolean }> = [
   { level: 1, major: false },
@@ -1333,17 +1334,48 @@ function buildBlueprintsCanvas(w: number, h: number): HTMLCanvasElement {
       drawWorldCircle(p.centerX + c.lx, p.centerZ + c.lz, c.radius, accent, '#f8fafc', 1.1);
     }
 
-    // Extra detail: Open Source 16 upstream org steles
+    // Extra detail: Open Source Sanctuary 21 individual sections + gallery walkways
     if (p.id === 'agent-infra-monolith') {
+      // Secondary internal gallery walkways
+      ctx.strokeStyle = 'rgba(226, 232, 240, 0.18)';
+      ctx.lineWidth = Math.max(1.4, 2.4 * pxPerM);
+      for (const gx of [-35.0, 35.0, -58.5, 58.5]) {
+        const a = worldToMapPixel(p.centerX + gx, p.centerZ - p.halfZ + 2, w, h);
+        const b = worldToMapPixel(p.centerX + gx, p.centerZ + p.halfZ - 2, w, h);
+        ctx.beginPath();
+        ctx.moveTo(a.px, a.py);
+        ctx.lineTo(b.px, b.py);
+        ctx.stroke();
+      }
+      for (const gz of [-30.5, 30.5, -51.5, 51.5]) {
+        const a = worldToMapPixel(p.centerX - p.halfX + 2, p.centerZ + gz, w, h);
+        const b = worldToMapPixel(p.centerX + p.halfX - 2, p.centerZ + gz, w, h);
+        ctx.beginPath();
+        ctx.moveTo(a.px, a.py);
+        ctx.lineTo(b.px, b.py);
+        ctx.stroke();
+      }
+      // All 21 individual bordered organization section courts
+      for (const m of OPEN_SOURCE_MONUMENTS) {
+        drawWorldRect(
+          p.centerX + m.lx - m.courtHalfX,
+          p.centerX + m.lx + m.courtHalfX,
+          p.centerZ + m.lz - m.courtHalfZ,
+          p.centerZ + m.lz + m.courtHalfZ,
+          'rgba(15, 23, 42, 0.45)',
+          m.accent,
+          1.1,
+        );
+      }
       for (const stele of OPEN_SOURCE_ORG_STELES) {
         drawWorldRect(
-          p.centerX + stele.lx - 0.9,
-          p.centerX + stele.lx + 0.9,
-          p.centerZ + stele.lz - 0.9,
-          p.centerZ + stele.lz + 0.9,
+          p.centerX + stele.lx - 1.3,
+          p.centerX + stele.lx + 1.3,
+          p.centerZ + stele.lz - 1.3,
+          p.centerZ + stele.lz + 1.3,
           stele.accent,
           '#0f172a',
-          0.7,
+          0.8,
         );
       }
     }
@@ -1362,7 +1394,7 @@ function buildGridAndLabelsCanvas(w: number, h: number): HTMLCanvasElement {
   ctx.font = '500 10px "JetBrains Mono", monospace';
   ctx.fillStyle = 'rgba(203, 213, 225, 0.55)';
 
-  for (let gx = -500; gx <= 400; gx += 100) {
+  for (let gx = -500; gx <= 600; gx += 100) {
     const p0 = worldToMapPixel(gx, WORLD_MAP_BOUNDS.minZ, w, h);
     const p1 = worldToMapPixel(gx, WORLD_MAP_BOUNDS.maxZ, w, h);
     ctx.beginPath();

@@ -1566,57 +1566,118 @@ export function buildNovaSoftwarePavilion(
 
   nova.add(lowerDeck, upperDeck, trimBand, bronzeReveal);
 
-  // 4-Step Front Ceremonial Staircase with Brushed-Bronze Nosing & Subtle Warm Step Lights
-  for (let si = 0; si < 4; si++) {
-    const treadDepth = 0.28;
-    const treadZ = 4.54 - si * treadDepth;
-    const treadY = 0.28 + si * 0.095;
+  // 3-Step Front Ceremonial Staircase + Flush Bronze Threshold Nosing onto trimBand (y = 0.640)
+  // trimBand front edge (including 0.022 bevel) is z = 3.732; bronzeReveal front edge is z = 3.752.
+  const stairW = 3.24; // spans x in [-1.62, +1.62] meeting inner cheek faces cleanly
+  const capThick = 0.022;
+  const treadDepth = 0.28;
+  for (let si = 0; si < 3; si++) {
+    const treadZ = 4.46 - si * treadDepth; // 4.46, 4.18, 3.90 -> Step 2 back edge at 3.760 (strictly clear of bronzeReveal 3.752)
+    const treadTopY = 0.34 + si * 0.10; // 0.34, 0.44, 0.54 (leading cleanly to trimBand top 0.64)
+    const coreTopY = treadTopY - capThick; // 0.318, 0.418, 0.518 — strictly BELOW treadStoneCap!
+    const coreH = coreTopY - 0.24; // rests solidly on lowerDeck top (y = 0.24)
+    const isTopStep = si === 2;
+
+    // For Step 2 (coreTopY = 0.518 < bronzeReveal 0.525), extend dark basalt core back to upperDeck (z = 3.672)
+    // so there is zero under-lip gap beneath bronzeReveal while staying strictly below it!
+    const coreBackZ = isTopStep ? 3.674 : treadZ - treadDepth * 0.5;
+    const coreFrontZ = treadZ + treadDepth * 0.5;
+    const coreDepth = coreFrontZ - coreBackZ;
+    const coreCenterZ = (coreBackZ + coreFrontZ) * 0.5;
+
     const tread = new THREE.Mesh(
-      new THREE.BoxGeometry(3.22, 0.095, treadDepth + 0.03),
+      new THREE.BoxGeometry(stairW, coreH, coreDepth),
       nMats.darkBasaltMat,
     );
-    tread.position.set(0, treadY - 0.0475, treadZ);
+    tread.position.set(0, 0.24 + coreH * 0.5, coreCenterZ);
     tread.castShadow = true;
     tread.receiveShadow = true;
-    const bronzeNose = new THREE.Mesh(
-      new THREE.BoxGeometry(3.18, 0.015, 0.024),
-      nMats.warmBronzeMat,
-    );
-    bronzeNose.position.set(0, treadY - 0.008, treadZ + treadDepth * 0.5 + 0.008);
-    const warmUnderStep = new THREE.Mesh(
-      new THREE.BoxGeometry(2.85, 0.012, 0.018),
-      nMats.warmSoffitStripMat,
-    );
-    warmUnderStep.position.set(0, treadY - 0.028, treadZ + treadDepth * 0.5 + 0.015);
-    nova.add(tread, bronzeNose, warmUnderStep);
-  }
 
-  for (const sx of [-1.70, 1.70]) {
-    const cheek = new THREE.Mesh(
-      new THREE.BoxGeometry(0.16, 0.42, 1.18),
+    const capDepth = treadDepth;
+    const capCenterZ = treadZ + 0.004; // strictly clear of next riser and bronzeReveal!
+    const treadStoneCap = new THREE.Mesh(
+      new THREE.BoxGeometry(stairW, capThick, capDepth),
       nMats.archLimestoneMat,
     );
-    cheek.position.set(sx, 0.43, 4.10);
-    cheek.castShadow = true;
-    nova.add(cheek);
+    treadStoneCap.position.set(0, coreTopY + capThick * 0.5, capCenterZ);
+    treadStoneCap.receiveShadow = true;
 
-    const pLow = new THREE.Vector3(sx, 0.92, 4.58);
-    const pHigh = new THREE.Vector3(sx, 1.38, 3.60);
+    const bronzeNose = new THREE.Mesh(
+      new THREE.BoxGeometry(stairW - 0.02, 0.016, 0.020),
+      nMats.warmBronzeMat,
+    );
+    bronzeNose.position.set(0, treadTopY - 0.010, capCenterZ + capDepth * 0.5 + 0.011);
+
+    const warmUnderStep = new THREE.Mesh(
+      new THREE.BoxGeometry(stairW - 0.36, 0.012, 0.014),
+      nMats.warmSoffitStripMat,
+    );
+    warmUnderStep.position.set(0, treadTopY - 0.030, coreFrontZ + 0.008);
+    nova.add(tread, treadStoneCap, bronzeNose, warmUnderStep);
+  }
+
+  // Top Threshold Bronze Nosing + Warm Step Light on trimBand front lip (z = 3.732, y = 0.640)
+  const topBronzeNose = new THREE.Mesh(
+    new THREE.BoxGeometry(stairW - 0.02, 0.016, 0.020),
+    nMats.warmBronzeMat,
+  );
+  topBronzeNose.position.set(0, 0.630, 3.742);
+  const topWarmStep = new THREE.Mesh(
+    new THREE.BoxGeometry(stairW - 0.36, 0.012, 0.014),
+    nMats.warmSoffitStripMat,
+  );
+  topWarmStep.position.set(0, 0.606, 3.740);
+  nova.add(topBronzeNose, topWarmStep);
+
+  // Articulated Cheek Curbs (z in [3.76, 4.62], strictly in front of bronzeReveal 3.752 & trimBand 3.732!)
+  for (const sx of [-1.70, 1.70]) {
+    // Recessed dark basalt rear cheek plinth bridging z in [3.672, 3.760] cleanly below bronzeReveal (y = 0.525)
+    const rearCheekBridge = new THREE.Mesh(
+      new THREE.BoxGeometry(0.15, 0.28, 0.088),
+      nMats.darkBasaltMat,
+    );
+    rearCheekBridge.position.set(sx, 0.38, 3.716);
+    nova.add(rearCheekBridge);
+
+    const cheek = new THREE.Mesh(
+      new THREE.BoxGeometry(0.16, 0.42, 0.86),
+      nMats.archLimestoneMat,
+    );
+    cheek.position.set(sx, 0.45, 4.19); // spans y in [0.24, 0.66], z in [3.76, 4.62]
+    cheek.castShadow = true;
+    cheek.receiveShadow = true;
+
+    const cheekCap = new THREE.Mesh(
+      new THREE.BoxGeometry(0.19, 0.036, 0.87),
+      nMats.darkAnodizedSteelMat,
+    );
+    cheekCap.position.set(sx, 0.678, 4.19); // proud cap y in [0.660, 0.696], z in [3.755, 4.625]
+    cheekCap.castShadow = true;
+    nova.add(cheek, cheekCap);
+
+    const pLow = new THREE.Vector3(sx, 0.96, 4.54);
+    const pHigh = new THREE.Vector3(sx, 1.38, 3.54);
     addStrutBetween(nova, pLow, pHigh, 0.024, 0.024, nMats.brushedTitaniumMat, 8, false);
-    for (const [py, pz] of [
-      [0.44, 4.58],
-      [0.54, 4.09],
-      [0.64, 3.60],
+    for (const [baseY, pz, topY] of [
+      [0.696, 4.54, 0.96],
+      [0.696, 4.16, 1.15],
+      [0.640, 3.54, 1.38], // Rear post seated cleanly on trimBand (y = 0.640, z = 3.54)
     ]) {
-      const topY = pz === 4.58 ? 0.92 : pz === 4.09 ? 1.15 : 1.38;
+      const flange = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.036, 0.040, 0.018, 10),
+        nMats.warmBronzeMat,
+      );
+      flange.position.set(sx, baseY + 0.009, pz);
+      nova.add(flange);
+
       addStrutBetween(
         nova,
-        new THREE.Vector3(sx, py, pz),
+        new THREE.Vector3(sx, baseY + 0.016, pz),
         new THREE.Vector3(sx, topY, pz),
         0.016,
         0.020,
         nMats.darkAnodizedSteelMat,
-        6,
+        8,
         false,
       );
       const cap = new THREE.Mesh(

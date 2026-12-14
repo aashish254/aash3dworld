@@ -1,0 +1,805 @@
+{
+  "snapshot": "2026-12-13",
+  "login": "aashish254",
+  "totals": {
+    "authored": 552,
+    "merged": 434,
+    "externalMerged": 400,
+    "ownMerged": 34,
+    "repos": 32,
+    "owners": 21,
+    "reviewedPRs": 31,
+    "commentedPRs": 183,
+    "linesAdded": 57873,
+    "linesDeleted": 4536,
+    "filesTouched": 1321,
+    "byMonth": {
+      "2026-09": 97,
+      "2026-10": 265,
+      "2026-11": 66,
+      "2026-12": 6
+    }
+  },
+  "organizations": [
+    {
+      "login": "code-charity",
+      "name": "Code Charity",
+      "role": "member",
+      "membership": "public",
+      "created": "2021-02-12",
+      "description": "Thinkers & friends - Pick a Global To-Do or help us fulfill wishes for 850k users.",
+      "mergedInOrgRepos": 1,
+      "repos": [
+        "code-charity/youtube"
+      ]
+    },
+    {
+      "login": "locvel",
+      "name": "Locvel",
+      "role": "admin",
+      "membership": "private",
+      "created": "2026-11-15",
+      "description": "Open source, privacy-first, local-first software.",
+      "mergedInOrgRepos": 7,
+      "repos": [
+        "locvel/voite",
+        "locvel/.github"
+      ]
+    }
+  ],
+  "owners": [
+    {
+      "owner": "NandhaKishorM",
+      "role": "individual",
+      "merged": 323,
+      "repos": [
+        {
+          "fullName": "NandhaKishorM/laya",
+          "merged": 322,
+          "commits": 532,
+          "theme": "Lead outside contributor (532 of ~3,188 commits) — hardening model decisions so malformed input fails closed, with work across evals, hooks, TypeScript batch parity, MCP, calibration and video evidence.",
+          "samplePRs": [
+            {
+              "n": 339,
+              "title": "feat(ts): port structured decisions (decide) to laya-ts",
+              "url": "https://github.com/NandhaKishorM/laya/pull/339"
+            },
+            {
+              "n": 513,
+              "title": "feat(mcp): add laya_predict_batch and laya_route_batch tools",
+              "url": "https://github.com/NandhaKishorM/laya/pull/513"
+            },
+            {
+              "n": 497,
+              "title": "feat(router): predict_long — route, then scan the whole state in windows",
+              "url": "https://github.com/NandhaKishorM/laya/pull/497"
+            },
+            {
+              "n": 520,
+              "title": "feat(structured): add decide_batch, the throughput form of decide",
+              "url": "https://github.com/NandhaKishorM/laya/pull/520"
+            },
+            {
+              "n": 1476,
+              "title": "fix(vega): refuse a malformed question by name, through laya's own question check",
+              "url": "https://github.com/NandhaKishorM/laya/pull/1476"
+            },
+            {
+              "n": 1519,
+              "title": "fix(vega): translate engine's string-keyed choice labels back to caller's labels",
+              "url": "https://github.com/NandhaKishorM/laya/pull/1519"
+            }
+          ]
+        },
+        {
+          "fullName": "NandhaKishorM/vegaml",
+          "merged": 1,
+          "commits": 1,
+          "theme": "CLI parsing — '=' inside question instructions is prose, not a separator.",
+          "samplePRs": [
+            {
+              "n": 41,
+              "title": "fix(cli): an `=` inside a question's instructions is prose, not a separator",
+              "url": "https://github.com/NandhaKishorM/vegaml/pull/41"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "owner": "meta",
+      "role": "organization",
+      "merged": 18,
+      "repos": [
+        {
+          "fullName": "meta/astryx",
+          "merged": 13,
+          "commits": 13,
+          "theme": "Recurring bug-fix contributor to Meta's design system — core parsing/clamping correctness (parseColor, date/time bounds), accessibility (Toast announcements, keyboard-reachable disabled actions) and CLI/test coverage.",
+          "samplePRs": [
+            {
+              "n": 10468,
+              "title": "fix(core): parseColor answers null for names the prototype chain supplies",
+              "url": "https://github.com/meta/astryx/pull/10468"
+            },
+            {
+              "n": 10159,
+              "title": "fix(core): a time clamp with no whole minute inside the range keeps the bound",
+              "url": "https://github.com/meta/astryx/pull/10159"
+            },
+            {
+              "n": 11175,
+              "title": "fix(Toast): announce rendered message text",
+              "url": "https://github.com/meta/astryx/pull/11175"
+            },
+            {
+              "n": 11169,
+              "title": "fix(Item): keep disabled actions keyboard-reachable",
+              "url": "https://github.com/meta/astryx/pull/11169"
+            },
+            {
+              "n": 11520,
+              "title": "test(cli): cover fresh gather fallback on minimum Node",
+              "url": "https://github.com/meta/astryx/pull/11520"
+            }
+          ]
+        },
+        {
+          "fullName": "meta/lexical",
+          "merged": 3,
+          "commits": 3,
+          "theme": "Editor accessibility and playground correctness — roving-focus matching, read-only toggle via setEditable, percent-decoded checkout paths.",
+          "samplePRs": [
+            {
+              "n": 9416,
+              "title": "[lexical-a11y] Bug Fix: Match a roving item by its composed focus target",
+              "url": "https://github.com/meta/lexical/pull/9416"
+            },
+            {
+              "n": 9417,
+              "title": "[lexical-react] Bug Fix: Route the time-travel read-only toggle through setEditable",
+              "url": "https://github.com/meta/lexical/pull/9417"
+            },
+            {
+              "n": 9415,
+              "title": "[lexical-playground][*] Bug Fix: Build the playground from a checkout whose path needs percent-decoding",
+              "url": "https://github.com/meta/lexical/pull/9415"
+            }
+          ]
+        },
+        {
+          "fullName": "meta/jscodeshift",
+          "merged": 1,
+          "commits": 2,
+          "theme": "AST matching — handling JSX attributes whose value is an expression in hasAttributes.",
+          "samplePRs": [
+            {
+              "n": 755,
+              "title": "match JSX attributes whose value is an expression in hasAttributes",
+              "url": "https://github.com/meta/jscodeshift/pull/755"
+            }
+          ]
+        },
+        {
+          "fullName": "meta/prophet",
+          "merged": 1,
+          "commits": 1,
+          "theme": "Input sanitization — accepting partial and list-valued init dicts in sanitize_custom_inits.",
+          "samplePRs": [
+            {
+              "n": 2762,
+              "title": "fix: accept partial and list-valued init dicts in sanitize_custom_inits",
+              "url": "https://github.com/meta/prophet/pull/2762"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "owner": "apple",
+      "role": "organization",
+      "merged": 9,
+      "repos": [
+        {
+          "fullName": "apple/swift-collections",
+          "merged": 7,
+          "commits": 7,
+          "theme": "Correctness fixes across Deque, BitCollections and BasicContainers — stale bits, non-terminating batch insertion, subrange/iterator bounds, plus doc-example and CMake list fixes.",
+          "samplePRs": [
+            {
+              "n": 782,
+              "title": "[BasicContainers] Fix RigidSet/UniqueSet batch insertion never terminating without the preview trait",
+              "url": "https://github.com/apple/swift-collections/pull/782"
+            },
+            {
+              "n": 798,
+              "title": "[BitCollections] Fix BitArray.resizingShiftRight leaving stale bits",
+              "url": "https://github.com/apple/swift-collections/pull/798"
+            },
+            {
+              "n": 845,
+              "title": "Fix ContainerIterator skip bounds",
+              "url": "https://github.com/apple/swift-collections/pull/845"
+            },
+            {
+              "n": 781,
+              "title": "[BasicContainers] Fix returned range of replaceSubrange(_:addingCount:initializingWith:)",
+              "url": "https://github.com/apple/swift-collections/pull/781"
+            },
+            {
+              "n": 797,
+              "title": "[ContainersPreview] Add missing RigidSet+Extras.swift to CMake source list",
+              "url": "https://github.com/apple/swift-collections/pull/797"
+            }
+          ]
+        },
+        {
+          "fullName": "apple/pkl",
+          "merged": 2,
+          "commits": 3,
+          "theme": "Numeric edge cases — Duration/DataSize toString saturation and hashCode/equals consistency for negative zero.",
+          "samplePRs": [
+            {
+              "n": 1935,
+              "title": "Fix toString/.value saturation for Duration and DataSize values too large for a long",
+              "url": "https://github.com/apple/pkl/pull/1935"
+            },
+            {
+              "n": 1932,
+              "title": "Fix hashCode/equals inconsistency for negative zero in Duration and DataSize",
+              "url": "https://github.com/apple/pkl/pull/1932"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "owner": "microsoft",
+      "role": "organization",
+      "merged": 9,
+      "repos": [
+        {
+          "fullName": "microsoft/generative-ai-for-beginners",
+          "merged": 3,
+          "commits": 4,
+          "theme": "Shared-helper hardening — prompt sanitization preserving whitespace, URL validation with ports, retry-once request guarantees.",
+          "samplePRs": [
+            {
+              "n": 1402,
+              "title": "fix(shared): sanitize_prompt_input no longer flattens newlines/tabs",
+              "url": "https://github.com/microsoft/generative-ai-for-beginners/pull/1402"
+            },
+            {
+              "n": 1403,
+              "title": "fix(shared): validate_url accepts URLs with a port (local model servers)",
+              "url": "https://github.com/microsoft/generative-ai-for-beginners/pull/1403"
+            },
+            {
+              "n": 1405,
+              "title": "fix(shared): make_safe_request always attempts at least once",
+              "url": "https://github.com/microsoft/generative-ai-for-beginners/pull/1405"
+            }
+          ]
+        },
+        {
+          "fullName": "microsoft/ML-For-Beginners",
+          "merged": 2,
+          "commits": 2,
+          "theme": "Link maintenance — pointing retired/redirected lesson links at current pages.",
+          "samplePRs": [
+            {
+              "n": 1047,
+              "title": "Point the STAT 501 Polynomial Regression Examples link at the current page",
+              "url": "https://github.com/microsoft/ML-For-Beginners/pull/1047"
+            },
+            {
+              "n": 1046,
+              "title": "[Fairness] Replace retired Microsoft Responsible AI link",
+              "url": "https://github.com/microsoft/ML-For-Beginners/pull/1046"
+            }
+          ]
+        },
+        {
+          "fullName": "microsoft/ai-agents-for-beginners",
+          "merged": 2,
+          "commits": 3,
+          "theme": "MCP agent stream-resumption correctness — recording resumption tokens, resuming with no later events.",
+          "samplePRs": [
+            {
+              "n": 786,
+              "title": "fix(mcp-agents): keep recording resumption tokens while a request is resumed",
+              "url": "https://github.com/microsoft/ai-agents-for-beginners/pull/786"
+            },
+            {
+              "n": 782,
+              "title": "fix(mcp-agents): PersistentEventStore resumes stream when no later events exist",
+              "url": "https://github.com/microsoft/ai-agents-for-beginners/pull/782"
+            }
+          ]
+        },
+        {
+          "fullName": "microsoft/AI-For-Beginners",
+          "merged": 1,
+          "commits": 1,
+          "theme": "README link and core-contributor credit repair.",
+          "samplePRs": [
+            {
+              "n": 758,
+              "title": "fix: repair the AI Business School link and the core-contributor credit in README",
+              "url": "https://github.com/microsoft/AI-For-Beginners/pull/758"
+            }
+          ]
+        },
+        {
+          "fullName": "microsoft/Web-Dev-For-Beginners",
+          "merged": 1,
+          "commits": 1,
+          "theme": "Docs — CodePen URL typo fix in the bank-project assignment.",
+          "samplePRs": [
+            {
+              "n": 1931,
+              "title": "docs: fix the CodePen URL typo (codepen.com -> codepen.io) in the bank-project assignment",
+              "url": "https://github.com/microsoft/Web-Dev-For-Beginners/pull/1931"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "owner": "freeCodeCamp",
+      "role": "organization",
+      "merged": 8,
+      "repos": [
+        {
+          "fullName": "freeCodeCamp/freeCodeCamp",
+          "merged": 8,
+          "commits": 8,
+          "theme": "Curriculum correctness — aligning challenge hint prose with what the tests actually assert across Python and JS blocks.",
+          "samplePRs": [
+            {
+              "n": 70442,
+              "title": "fix(curriculum): match hint prose to its assertion in Curling",
+              "url": "https://github.com/freeCodeCamp/freeCodeCamp/pull/70442"
+            },
+            {
+              "n": 70444,
+              "title": "fix(curriculum): align Reverse Sentence hint prose with its assertion",
+              "url": "https://github.com/freeCodeCamp/freeCodeCamp/pull/70444"
+            },
+            {
+              "n": 70447,
+              "title": "fix(curriculum): make Python Vowels and Consonants hints test their own cases",
+              "url": "https://github.com/freeCodeCamp/freeCodeCamp/pull/70447"
+            },
+            {
+              "n": 70440,
+              "title": "fix(curriculum): clarify medication tuple description",
+              "url": "https://github.com/freeCodeCamp/freeCodeCamp/pull/70440"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "owner": "locvel",
+      "role": "organization",
+      "merged": 7,
+      "repos": [
+        {
+          "fullName": "locvel/voite",
+          "merged": 4,
+          "commits": 26,
+          "theme": "Org-maintainer work on a local-first app — screenshot/asset fixes, asset and doc cleanup, AI-usage policy.",
+          "samplePRs": [
+            {
+              "n": 5,
+              "title": "Update AI policy: welcome AI assistance with responsible use",
+              "url": "https://github.com/locvel/voite/pull/5"
+            },
+            {
+              "n": 6,
+              "title": "Clean up unused assets and documentation",
+              "url": "https://github.com/locvel/voite/pull/6"
+            },
+            {
+              "n": 7,
+              "title": "Fix missing iphone-home.png screenshot",
+              "url": "https://github.com/locvel/voite/pull/7"
+            },
+            {
+              "n": 8,
+              "title": "Fix: Use actual iPhone home screenshot (not iPad version)",
+              "url": "https://github.com/locvel/voite/pull/8"
+            }
+          ]
+        },
+        {
+          "fullName": "locvel/.github",
+          "merged": 3,
+          "commits": 8,
+          "theme": "Org governance — role ladder, backup-owner seat and AI-usage policy in the org-wide repo.",
+          "samplePRs": [
+            {
+              "n": 1,
+              "title": "Update AI policy: welcome AI assistance with responsible use",
+              "url": "https://github.com/locvel/.github/pull/1"
+            },
+            {
+              "n": 2,
+              "title": "Add role ladder docs",
+              "url": "https://github.com/locvel/.github/pull/2"
+            },
+            {
+              "n": 3,
+              "title": "Document backup-owner seat in ROLES.md and GOVERNANCE.md",
+              "url": "https://github.com/locvel/.github/pull/3"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "owner": "public-apis",
+      "role": "organization",
+      "merged": 5,
+      "repos": [
+        {
+          "fullName": "public-apis/public-apis",
+          "merged": 5,
+          "commits": 5,
+          "theme": "README hygiene — removing dead API links, fixing broken tables and normalizing Auth/HTTPS cell values.",
+          "samplePRs": [
+            {
+              "n": 7551,
+              "title": "docs(readme): remove dead API links (18F, UK FSA, Numbers)",
+              "url": "https://github.com/public-apis/public-apis/pull/7551"
+            },
+            {
+              "n": 7552,
+              "title": "fix(README): drop the trailing empty cell that breaks the Animals table",
+              "url": "https://github.com/public-apis/public-apis/pull/7552"
+            },
+            {
+              "n": 7556,
+              "title": "fix(README): normalize Auth/HTTPS cell values to the documented vocabulary",
+              "url": "https://github.com/public-apis/public-apis/pull/7556"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "owner": "mdn",
+      "role": "organization",
+      "merged": 4,
+      "repos": [
+        {
+          "fullName": "mdn/content",
+          "merged": 3,
+          "commits": 3,
+          "theme": "Documentation typo fixes in HTML and CSS reference examples.",
+          "samplePRs": [
+            {
+              "n": 45816,
+              "title": "Fix getElementByID typos in HTMLAreaElement/HTMLAnchorElement examples",
+              "url": "https://github.com/mdn/content/pull/45816"
+            },
+            {
+              "n": 45786,
+              "title": "Fix typos in CSS animation shorthand reference",
+              "url": "https://github.com/mdn/content/pull/45786"
+            },
+            {
+              "n": 45778,
+              "title": "Fix typo setAttributes() → setAttribute()",
+              "url": "https://github.com/mdn/content/pull/45778"
+            }
+          ]
+        },
+        {
+          "fullName": "mdn/browser-compat-data",
+          "merged": 1,
+          "commits": 1,
+          "theme": "Browser-compat data — Safari 27 sizes=\"auto\" support for <img>.",
+          "samplePRs": [
+            {
+              "n": 30629,
+              "title": "Safari 27 supports sizes=\"auto\" for <img>",
+              "url": "https://github.com/mdn/browser-compat-data/pull/30629"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "owner": "odysseus-dev",
+      "role": "organization",
+      "merged": 3,
+      "repos": [
+        {
+          "fullName": "odysseus-dev/odysseus",
+          "merged": 3,
+          "commits": 3,
+          "theme": "Fail-closed input validation — refusing empty write_file bodies and blank memory ids; cookbook NameError fix.",
+          "samplePRs": [
+            {
+              "n": 6369,
+              "title": "fix(cookbook): resolve NameError in hf-gguf-files exception handler",
+              "url": "https://github.com/odysseus-dev/odysseus/pull/6369"
+            },
+            {
+              "n": 6415,
+              "title": "fix(tools): refuse an empty write_file body that would truncate a file",
+              "url": "https://github.com/odysseus-dev/odysseus/pull/6415"
+            },
+            {
+              "n": 6370,
+              "title": "fix(memory): reject blank memory_id on edit and delete",
+              "url": "https://github.com/odysseus-dev/odysseus/pull/6370"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "owner": "stablyai",
+      "role": "organization",
+      "merged": 3,
+      "repos": [
+        {
+          "fullName": "stablyai/orca",
+          "merged": 3,
+          "commits": 3,
+          "theme": "Terminal/launch robustness — packaged-launch env seeding, macOS '??' tty handling, recovering PATH-shadowed forge CLIs.",
+          "samplePRs": [
+            {
+              "n": 23285,
+              "title": "fix(preflight): seed HOME and the distro bins into a packaged launch's env",
+              "url": "https://github.com/stablyai/orca/pull/23285"
+            },
+            {
+              "n": 23251,
+              "title": "fix(terminal): treat macOS '??' tty as no terminal in spawn-file and tmux readers",
+              "url": "https://github.com/stablyai/orca/pull/23251"
+            },
+            {
+              "n": 23275,
+              "title": "fix: recover local forge CLIs shadowed by broken PATH shims",
+              "url": "https://github.com/stablyai/orca/pull/23275"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "owner": "MemPalace",
+      "role": "organization",
+      "merged": 1,
+      "repos": [
+        {
+          "fullName": "MemPalace/mempalace",
+          "merged": 1,
+          "commits": 1,
+          "theme": "Knowledge-graph idempotency — dedupe identical closed-interval add_triple replays.",
+          "samplePRs": [
+            {
+              "n": 2605,
+              "title": "fix(kg): dedupe identical closed-interval add_triple replays (#2598)",
+              "url": "https://github.com/MemPalace/mempalace/pull/2605"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "owner": "PyCQA",
+      "role": "organization",
+      "merged": 1,
+      "repos": [
+        {
+          "fullName": "PyCQA/flake8-bugbear",
+          "merged": 1,
+          "commits": 1,
+          "theme": "Lint false positive — B020 no longer flags names bound in nested destructuring patterns.",
+          "samplePRs": [
+            {
+              "n": 581,
+              "title": "B020: don't flag names bound in nested destructuring patterns (#521)",
+              "url": "https://github.com/PyCQA/flake8-bugbear/pull/581"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "owner": "StellarCanary",
+      "role": "organization",
+      "merged": 1,
+      "repos": [
+        {
+          "fullName": "StellarCanary/ProtocolCanary-Fixtures",
+          "merged": 1,
+          "commits": 1,
+          "theme": "Test coverage — recursive fixture discovery in nested directories.",
+          "samplePRs": [
+            {
+              "n": 90,
+              "title": "test(validate): cover recursive fixture discovery in nested directories",
+              "url": "https://github.com/StellarCanary/ProtocolCanary-Fixtures/pull/90"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "owner": "andrewyng",
+      "role": "individual",
+      "merged": 1,
+      "repos": [
+        {
+          "fullName": "andrewyng/openworker",
+          "merged": 1,
+          "commits": 1,
+          "theme": "Crash fix — KeyError on unlisted model ids in effort mapping.",
+          "samplePRs": [
+            {
+              "n": 677,
+              "title": "Fix KeyError 'none' crash in openai_compat_effort for unlisted model ids",
+              "url": "https://github.com/andrewyng/openworker/pull/677"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "owner": "bureado",
+      "role": "individual",
+      "merged": 1,
+      "repos": [
+        {
+          "fullName": "bureado/awesome-agent-runtime-security",
+          "merged": 1,
+          "commits": 1,
+          "theme": "Ecosystem listing — added AgentVault (sandboxing & isolation).",
+          "samplePRs": [
+            {
+              "n": 44,
+              "title": "Add AgentVault (Sandboxing & Isolation)",
+              "url": "https://github.com/bureado/awesome-agent-runtime-security/pull/44"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "owner": "chuckwondo",
+      "role": "individual",
+      "merged": 1,
+      "repos": [
+        {
+          "fullName": "chuckwondo/covjson-msgspec",
+          "merged": 1,
+          "commits": 1,
+          "theme": "Test refactor — self-documenting assertions replacing assert all()/any().",
+          "samplePRs": [
+            {
+              "n": 248,
+              "title": "refactor(tests): replace assert all()/any() with self-documenting assertions",
+              "url": "https://github.com/chuckwondo/covjson-msgspec/pull/248"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "owner": "code-charity",
+      "role": "organization",
+      "merged": 1,
+      "repos": [
+        {
+          "fullName": "code-charity/youtube",
+          "merged": 1,
+          "commits": 1,
+          "theme": "Feature contribution — option to block the OPUS audio codec.",
+          "samplePRs": [
+            {
+              "n": 4364,
+              "title": "feat(player): add option to block the OPUS audio codec (#4363)",
+              "url": "https://github.com/code-charity/youtube/pull/4364"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "owner": "headroomlabs-ai",
+      "role": "organization",
+      "merged": 1,
+      "repos": [
+        {
+          "fullName": "headroomlabs-ai/headroom",
+          "merged": 1,
+          "commits": 1,
+          "theme": "Reporting honesty — price the savings tile instead of fabricating $0.00.",
+          "samplePRs": [
+            {
+              "n": 3821,
+              "title": "fix(reporting): price the savings tile instead of fabricating $0.00",
+              "url": "https://github.com/headroomlabs-ai/headroom/pull/3821"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "owner": "openclaw",
+      "role": "organization",
+      "merged": 1,
+      "repos": [
+        {
+          "fullName": "openclaw/openclaw",
+          "merged": 1,
+          "commits": 1,
+          "theme": "Renderer correctness — tool text as inline code keeping meaningful edge spaces.",
+          "samplePRs": [
+            {
+              "n": 158523,
+              "title": "fix: tool text rendered as inline code loses meaningful edge spaces",
+              "url": "https://github.com/openclaw/openclaw/pull/158523"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "owner": "paperclipai",
+      "role": "organization",
+      "merged": 1,
+      "repos": [
+        {
+          "fullName": "paperclipai/paperclip",
+          "merged": 1,
+          "commits": 1,
+          "theme": "Correct error messaging for connection-request expiry on reassignment.",
+          "samplePRs": [
+            {
+              "n": 14067,
+              "title": "fix: name the real reason a connection request expires on reassignment",
+              "url": "https://github.com/paperclipai/paperclip/pull/14067"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "owner": "tt-a1i",
+      "role": "individual",
+      "merged": 1,
+      "repos": [
+        {
+          "fullName": "tt-a1i/archify",
+          "merged": 1,
+          "commits": 2,
+          "theme": "Geometry — clearing float rounding at the solver's exact node minimum.",
+          "samplePRs": [
+            {
+              "n": 591,
+              "title": "fix(geometry): clear float rounding at the solver's exact node minimum",
+              "url": "https://github.com/tt-a1i/archify/pull/591"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "method": {
+    "queries": [
+      "search/issues?q=author:aashish254+type:pr+is:merged",
+      "user/orgs",
+      "repos/<r>/contributors",
+      "repos/<r>/pulls/<n>",
+      "repos/<r>/commits?author=aashish254"
+    ],
+    "source": "GitHub REST API"
+  }
+}

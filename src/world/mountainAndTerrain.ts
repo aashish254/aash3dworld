@@ -871,7 +871,7 @@ export function createDioramaTerrain(textures: ProceduralTextureSet): THREE.Mesh
                 : lm.id === 'aniflow-studio'
                   ? 50
                   : lm.id === 'agent-infra-monolith'
-                    ? 48
+                    ? 130
                     : lm.id === 'vit-vellore-tower'
                       ? 42
                         : lm.id === 'nova-experience-campus'
@@ -950,7 +950,7 @@ export function createDioramaTerrain(textures: ProceduralTextureSet): THREE.Mesh
       Math.abs(z - LUMBINI_PEACE_CANAL.bridgeCenterZ) <= 3.1;
 
     const roadDist =
-      x > -470 && x < 340 && z > -340 && z < 465 ? minDistanceToRoadsFast(x, z, roadGrid) : 99;
+      x > -470 && x < 640 && z > -340 && z < 465 ? minDistanceToRoadsFast(x, z, roadGrid) : 99;
     roadDistCache[i] = roadDist;
 
     const underPashupatiAryaghat =
@@ -2577,7 +2577,13 @@ export function createCurbedRoads(
       x: 78.0,
       z: 120.5,
       rotY: 0.35,
-      lines: ['EXPERIENCE HALL ->', 'OPEN SOURCE ^', 'v CONTACT HUB'],
+      lines: ['EXPERIENCE HALL ->', 'OPEN SOURCE ->', 'v CONTACT HUB'],
+    },
+    {
+      x: 356.0,
+      z: 120.5,
+      rotY: 0.55,
+      lines: ['<- EXPERIENCE HALL', 'OPEN SOURCE ->', 'SANCTUARY PARK'],
     },
   ];
   for (const mp of milepostSpecs) {

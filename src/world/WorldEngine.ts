@@ -220,6 +220,7 @@ export interface WorldEngineCallbacks {
   onPlaceWaypointRequest: (x: number, z: number) => void;
   onInspectHighlight?: (highlight: { title: string; subtitle: string; description: string }) => void;
   onOpenResearchHologram?: () => void;
+  onOpenOpenSourceInspector?: (monumentId: string) => void;
   onBellRing?: () => void;
   onWebglError?: (message: string) => void;
 }
@@ -442,6 +443,7 @@ export class WorldEngine {
   private pumdikotInnerLingamHitTarget: THREE.Mesh | null = null;
   private pumdikotDomeShivaHitTarget: THREE.Mesh | null = null;
   private researchHandStoneHitTarget: THREE.Mesh | null = null;
+  private ossHitTargets: THREE.Mesh[] = [];
   private pumdikotTriggerInnerOfferingFn: (() => void) | null = null;
   private pumdikotBellIndex = -1;
   private activeTossedPebbles: TossedPebbleEntry[] = [];
@@ -1298,6 +1300,16 @@ export class WorldEngine {
           handTarget.layers.set(2);
           handTarget.userData.nonCollidable = true;
           this.researchHandStoneHitTarget = handTarget;
+        }
+      }
+      if (lm.id === 'agent-infra-monolith') {
+        const ossTargets = built.group.userData.ossHitTargets as THREE.Mesh[] | undefined;
+        if (Array.isArray(ossTargets)) {
+          for (const target of ossTargets) {
+            target.layers.set(2);
+            target.userData.nonCollidable = true;
+            this.ossHitTargets.push(target);
+          }
         }
       }
       if (lm.id === 'kathmandu-stupa') {
@@ -4140,10 +4152,22 @@ export class WorldEngine {
       this.pumdikotPorticoHitTarget !== null ||
       this.pumdikotInnerLingamHitTarget !== null ||
       this.pumdikotDomeShivaHitTarget !== null ||
-      this.researchHandStoneHitTarget !== null
+      this.researchHandStoneHitTarget !== null ||
+      this.ossHitTargets.length > 0
     ) {
       this.raycaster.layers.set(2);
       this.raycaster.setFromCamera(_pointer, this.camera);
+      if (this.ossHitTargets.length > 0) {
+        const ossHits = this.raycaster.intersectObjects(this.ossHitTargets, false);
+        if (ossHits.length > 0) {
+          const monumentId = ossHits[0].object.userData.ossInspectId as string | undefined;
+          if (monumentId) {
+            soundEngine.playBellChime();
+            this.callbacks.onOpenOpenSourceInspector?.(monumentId);
+            return;
+          }
+        }
+      }
       if (this.researchHandStoneHitTarget) {
         if (this.raycaster.intersectObject(this.researchHandStoneHitTarget, false).length > 0) {
           soundEngine.playBellChime();
@@ -4858,6 +4882,11 @@ export class WorldEngine {
       this.callbacks.onOpenResearchHologram?.();
       return;
     }
+    if (action.kind === 'inspect-open-source-org' && action.ossMonumentId) {
+      soundEngine.playBellChime();
+      this.callbacks.onOpenOpenSourceInspector?.(action.ossMonumentId);
+      return;
+    }
     if (action.kind === 'spin-boudha-kora-wheels') {
       this.triggerBoudhaKoraWheelWave(action.index ?? 0);
       return;
@@ -4966,7 +4995,7 @@ export class WorldEngine {
               : isTallTower
                 ? 9.0
                 : isOpenSource
-                  ? 9.5
+                  ? 14.0
                   : isContact
                     ? 8.5
                     : isProjects
@@ -4987,7 +5016,7 @@ export class WorldEngine {
               : isProjects
                 ? 60.0
                 : isOpenSource
-                  ? 58.0
+                  ? 118.0
                   : isTallTower
                     ? 54.0
                       : isExperience
@@ -5006,7 +5035,7 @@ export class WorldEngine {
             : isProjects
               ? 10.5
               : isOpenSource
-                ? 10.0
+                ? 24.0
                 : isTallTower
                   ? 9.2
                     : isExperience || isContact

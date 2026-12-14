@@ -592,16 +592,16 @@ export function createPortfolioCampusMaterials(
       ctx.fillStyle = '#34d399';
       ctx.font = 'bold 30px monospace';
       ctx.textAlign = 'center';
-      ctx.fillText('UPSTREAM OPEN SOURCE LEDGER · AS OF 9 NOV 2026', w / 2, 92);
+      ctx.fillText('GITHUB OPEN SOURCE RECORD · 13 DEC 2026', w / 2, 92);
       ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 62px Georgia, serif';
-      ctx.fillText('380 Merged PRs · 28 Repos · 21 Owners', w / 2, 195);
+      ctx.font = 'bold 58px Georgia, serif';
+      ctx.fillText('400 External PRs · 32 Repos · 21 Owners', w / 2, 195);
       ctx.fillStyle = '#a7f3d0';
-      ctx.font = 'bold 32px monospace';
-      ctx.fillText('code-charity Member  ·  NandhaKishorM/laya (320 PRs)', w / 2, 286);
+      ctx.font = 'bold 30px monospace';
+      ctx.fillText('434 Total Merged  ·  code-charity Member  ·  locvel Admin', w / 2, 286);
       ctx.fillStyle = '#d1fae5';
-      ctx.font = '26px sans-serif';
-      ctx.fillText('Apple · Meta · Microsoft · freeCodeCamp · MDN · OpenClaw · StablyAI', w / 2, 372);
+      ctx.font = '25px sans-serif';
+      ctx.fillText('NandhaKishorM/laya (322) · Meta (18) · Apple (9) · Microsoft (9) · freeCodeCamp (8)', w / 2, 372);
     },
     0xffffff,
   );
@@ -618,11 +618,11 @@ export function createPortfolioCampusMaterials(
       ctx.fillText('NandhaKishorM / laya  ·  NandhaKishorM / vegaml', w / 2, 102);
       ctx.fillStyle = '#ffffff';
       ctx.font = 'bold 64px Georgia, serif';
-      ctx.fillText('321 Merged PRs', w / 2, 208);
+      ctx.fillText('323 Merged PRs · 533 Commits', w / 2, 208);
       ctx.fillStyle = '#d1fae5';
       ctx.font = '28px sans-serif';
-      ctx.fillText('Fail-Closed Abstention · SHA-256 Map Pin Checks', w / 2, 300);
-      ctx.fillText('TypeScript Batch Routing & Engine Parity', w / 2, 355);
+      ctx.fillText('Lead Outside Contributor · Fail-Closed Abstention & Evals', w / 2, 300);
+      ctx.fillText('TypeScript Batch Routing, MCP Tools & Engine Parity', w / 2, 355);
     },
     0xffffff,
   );
@@ -636,14 +636,14 @@ export function createPortfolioCampusMaterials(
       ctx.fillStyle = '#67e8f9';
       ctx.font = 'bold 34px monospace';
       ctx.textAlign = 'center';
-      ctx.fillText('code-charity GUILD  &  AI AGENT ECOSYSTEM', w / 2, 102);
+      ctx.fillText('JOINED ORGS · code-charity & locvel', w / 2, 102);
       ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 46px Georgia, serif';
-      ctx.fillText('code-charity Member · 21 Upstream Owners', w / 2, 198);
+      ctx.font = 'bold 44px Georgia, serif';
+      ctx.fillText('code-charity Member · locvel Admin', w / 2, 198);
       ctx.fillStyle = '#cbd5e1';
       ctx.font = '27px monospace';
-      ctx.fillText('openclaw · andrewyng/openworker · MemPalace', w / 2, 294);
-      ctx.fillText('headroomlabs-ai · paperclipai · stablyai/orca', w / 2, 348);
+      ctx.fillText('code-charity/youtube (#4364) · locvel/voite (4 PRs)', w / 2, 294);
+      ctx.fillText('locvel/.github (3 PRs) · 21 Upstream Owners', w / 2, 348);
     },
     0xffffff,
   );

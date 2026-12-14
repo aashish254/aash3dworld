@@ -58,6 +58,7 @@ import {
   buildDetailedPrecinctPerimeter,
   buildMonumentalPrecinctGate,
 } from './precinctGateCraft';
+import { buildOpenSourceCommonsMonuments } from './openSourceMonumentsCraft';
 
 function makeContactShadowDisc(radius: number, shadowTex: THREE.Texture): THREE.Mesh {
   const mat = new THREE.MeshBasicMaterial({
@@ -160,6 +161,129 @@ function addCourtyardPlanter(
   addDetailedTerracottaPlanter(parent, x, 0.1, z, mats.terracottaMat, mats.botanical, seed);
 }
 
+function applyWorldBoxPlankUvs(
+  geo: THREE.BoxGeometry,
+  w: number,
+  h: number,
+  d: number,
+  tileMeters = 2.4,
+  runAlongZ = false,
+): void {
+  const uv = geo.getAttribute('uv');
+  if (!uv) return;
+  for (let i = 0; i < uv.count; i++) {
+    const u = uv.getX(i);
+    const v = uv.getY(i);
+    if (i >= 8 && i < 16) {
+      // +y / -y top & bottom faces
+      if (runAlongZ) {
+        uv.setXY(i, v * (d / tileMeters), u * (w / tileMeters));
+      } else {
+        uv.setXY(i, u * (w / tileMeters), v * (d / tileMeters));
+      }
+    } else if (i < 8) {
+      // +x / -x side faces
+      uv.setXY(i, u * (d / tileMeters), v * (h / tileMeters));
+    } else {
+      // +z / -z side faces
+      uv.setXY(i, u * (w / tileMeters), v * (h / tileMeters));
+    }
+  }
+  uv.needsUpdate = true;
+}
+
+function createExperienceDarkOakMaterial(
+  textures: ProceduralTextureSet,
+): THREE.MeshStandardMaterial {
+  const oakTex = getCachedTexture('east-experience-dark-oak-map-v1', () => {
+    const [c, ctx] = makeCanvas(512, 512);
+    // Rich dark smoked oak base
+    ctx.fillStyle = '#4f2f1b';
+    ctx.fillRect(0, 0, 512, 512);
+
+    const rows = 8;
+    const plankH = 512 / rows;
+    for (let r = 0; r < rows; r++) {
+      const y0 = r * plankH;
+      const hash = ((r * 73 + 19) % 21) - 10;
+      const baseR = 84 + Math.round(hash * 0.9);
+      const baseG = 50 + Math.round(hash * 0.55);
+      const baseB = 29 + Math.round(hash * 0.35);
+      ctx.fillStyle = `rgb(${baseR}, ${baseG}, ${baseB})`;
+      ctx.fillRect(0, y0 + 1, 512, plankH - 2);
+
+      // Longitudinal dark oak grain fibers
+      for (let fy = 2; fy < plankH - 2; fy += 2) {
+        const gWave = Math.sin((y0 + fy) * 0.24 + r * 1.3) * 0.5 + Math.cos((y0 + fy) * 0.08) * 0.5;
+        ctx.fillStyle =
+          gWave > 0.2
+            ? 'rgba(34, 18, 9, 0.22)'
+            : gWave < -0.25
+              ? 'rgba(132, 84, 48, 0.14)'
+              : 'rgba(54, 30, 15, 0.10)';
+        ctx.fillRect(0, y0 + fy, 512, 1.5);
+      }
+
+      // Subtle cathedral grain curves
+      ctx.strokeStyle = 'rgba(30, 15, 7, 0.22)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      const midY = y0 + plankH * 0.5;
+      ctx.moveTo(0, midY);
+      ctx.bezierCurveTo(160, midY + ((r % 2 === 0 ? 1 : -1) * 10), 350, midY - ((r % 2 === 0 ? 1 : -1) * 10), 512, midY);
+      ctx.stroke();
+
+      // Crisp plank seam & staggered butt joint
+      ctx.fillStyle = 'rgba(20, 10, 4, 0.55)';
+      ctx.fillRect(0, y0, 512, 2);
+      const jointX = ((r * 197 + 84) % 440) + 36;
+      ctx.fillRect(jointX, y0, 2, plankH);
+    }
+
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = THREE.RepeatWrapping;
+    t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = 8;
+    t.needsUpdate = true;
+    return t;
+  });
+
+  const oakBump = getCachedTexture('east-experience-dark-oak-bump-v1', () => {
+    const [c, ctx] = makeCanvas(256, 256);
+    ctx.fillStyle = '#888888';
+    ctx.fillRect(0, 0, 256, 256);
+    const plankH = 256 / 8;
+    for (let r = 0; r < 8; r++) {
+      const y0 = r * plankH;
+      for (let fy = 2; fy < plankH - 2; fy += 2) {
+        const v = 126 + Math.round(Math.sin((y0 + fy) * 0.35 + r) * 18);
+        ctx.fillStyle = `rgb(${v},${v},${v})`;
+        ctx.fillRect(0, y0 + fy, 256, 1.5);
+      }
+      ctx.fillStyle = '#2a2a2a';
+      ctx.fillRect(0, y0, 256, 2);
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = THREE.RepeatWrapping;
+    t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = 4;
+    t.needsUpdate = true;
+    return t;
+  });
+
+  return getCachedMaterial(textures, 'east-experience-dark-oak-mat-v1', () =>
+    new THREE.MeshStandardMaterial({
+      map: oakTex,
+      bumpMap: oakBump,
+      bumpScale: 0.012,
+      color: 0xffffff,
+      roughness: 0.48,
+      metalness: 0.04,
+    }),
+  );
+}
+
 /**
  * Shared monumental perimeter compound shell:
  * - Level paved courtyard slab with recessed border & cardinal axial crossways
@@ -177,6 +301,7 @@ function buildPrecinctShell(
     archAccentMat: THREE.Material;
     gateTitle: string;
     openGardenPerimeter?: boolean;
+    tileAxialWalkUvs?: boolean;
   },
 ): void {
   const plazaH = 0.24;
@@ -192,18 +317,24 @@ function buildPrecinctShell(
   slab.receiveShadow = true;
   group.add(slab);
 
-  // Cardinal sandstone axial cross-avenues leading cleanly to each open gate
-  const nsWalk = new THREE.Mesh(
-    new THREE.BoxGeometry(spec.gateHalfW * 2, 0.025, spec.halfZ * 2 - 0.6),
-    mats.sandstoneMat,
-  );
+  // Cardinal axial cross-avenues leading cleanly to each open gate
+  const nsW = spec.gateHalfW * 2;
+  const nsD = spec.halfZ * 2 - 0.6;
+  const nsGeo = new THREE.BoxGeometry(nsW, 0.025, nsD);
+  if (options.tileAxialWalkUvs) {
+    applyWorldBoxPlankUvs(nsGeo, nsW, 0.025, nsD, 2.4, true);
+  }
+  const nsWalk = new THREE.Mesh(nsGeo, mats.sandstoneMat);
   nsWalk.position.y = plazaTopY + 0.008;
   nsWalk.receiveShadow = true;
 
-  const ewWalk = new THREE.Mesh(
-    new THREE.BoxGeometry(spec.halfX * 2 - 0.6, 0.025, spec.gateHalfW * 2),
-    mats.sandstoneMat,
-  );
+  const ewW = spec.halfX * 2 - 0.6;
+  const ewD = spec.gateHalfW * 2;
+  const ewGeo = new THREE.BoxGeometry(ewW, 0.025, ewD);
+  if (options.tileAxialWalkUvs) {
+    applyWorldBoxPlankUvs(ewGeo, ewW, 0.025, ewD, 2.4, false);
+  }
+  const ewWalk = new THREE.Mesh(ewGeo, mats.sandstoneMat);
   ewWalk.position.y = plazaTopY + 0.01;
   ewWalk.receiveShadow = true;
   group.add(nsWalk, ewWalk);
@@ -280,10 +411,12 @@ function buildPrecinctShell(
       for (let st = 0; st < 3; st++) {
         const stepZ = localOutSign * (5.05 + st * 0.52);
         const stepY = -0.025 - st * 0.032;
-        const stepMesh = new THREE.Mesh(
-          new THREE.BoxGeometry(spec.gateHalfW * 2 + 0.6, 0.12, 0.56),
-          mats.sandstoneMat,
-        );
+        const stepW = spec.gateHalfW * 2 + 0.6;
+        const stepGeo = new THREE.BoxGeometry(stepW, 0.12, 0.56);
+        if (options.tileAxialWalkUvs) {
+          applyWorldBoxPlankUvs(stepGeo, stepW, 0.12, 0.56, 2.4, false);
+        }
+        const stepMesh = new THREE.Mesh(stepGeo, mats.sandstoneMat);
         stepMesh.position.set(0, stepY - 0.05, stepZ);
         stepMesh.receiveShadow = true;
         gateGroup.add(stepMesh);
@@ -1279,7 +1412,7 @@ export function createEducationCampus(textures: ProceduralTextureSet): LandmarkB
     -24.2,
     -5.4,
     'EDUCATION QUAD',
-    '',
+    'VIT Vellore · Kathmandu Model College · Patents',
     '#e05d44',
     textures,
     mats,
@@ -1462,7 +1595,7 @@ export function createProjectsFoundryCampus(textures: ProceduralTextureSet): Lan
     -30.2,
     -5.6,
     'PROJECTS FOUNDRY',
-    '',
+    'Local-First AI · Rust · TypeScript Systems',
     '#38bdf8',
     textures,
     mats,
@@ -1491,8 +1624,9 @@ export function createProjectsFoundryCampus(textures: ProceduralTextureSet): Lan
 }
 
 /**
- * 3. OPEN SOURCE COMMONS (66m x 62m) — Commit-DAG Citadel Spire
- *    + NandhaKishorM/laya 320-PR Pavilion + code-charity Guild Hall + 16 Org Steles
+ * 3. OPEN SOURCE SANCTUARY PARK (188m x 156m) — Relocated & Expanded 21-Section Campus
+ *    + Central GitHub Sovereign Rotunda + 4 Corner Hero Sanctuary Courts (`code-charity`, `locvel`, `laya`, `meta`)
+ *    + 16 Individual Organization Courts with Gateway Arches, Custom Sculptures & Fingerprint Verification Pillars
  */
 export function createOpenSourceCommons(textures: ProceduralTextureSet): LandmarkBuildResult {
   const spec = EAST_PORTFOLIO_PRECINCTS['agent-infra-monolith'];
@@ -1505,136 +1639,65 @@ export function createOpenSourceCommons(textures: ProceduralTextureSet): Landmar
     plazaMat: mats.slatePlazaMat,
     trimMat: mats.obsidianSteelMat,
     archAccentMat: mats.emeraldAccentMat,
-    gateTitle: 'OPEN SOURCE COMMONS · 380+ PRs',
+    gateTitle: 'OPEN SOURCE SANCTUARY · 21 SECTIONS · 434 PRs',
+    tileAxialWalkUvs: true,
   });
 
-  // Central Commit-DAG Citadel Spire (0, 0) — 15m tall stepped basalt/emerald spire
-  const spire = new THREE.Group();
-  spire.position.y = 0.1;
-  const sPlinth = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.72, 8.6), mats.obsidianSteelMat);
-  sPlinth.position.y = 0.36;
-  sPlinth.castShadow = true;
-  sPlinth.receiveShadow = true;
-  spire.add(sPlinth);
+  const ossBuilt = buildOpenSourceCommonsMonuments(textures, mats);
+  group.add(ossBuilt.group);
+  animatedNodes.push(...ossBuilt.animatedNodes);
+  group.userData.ossHitTargets = ossBuilt.hitTargets;
 
-  for (const [px, pz, h] of [
-    [-2.4, -2.4, 9.5],
-    [2.4, -2.4, 9.5],
-    [-2.4, 2.4, 8.2],
-    [2.4, 2.4, 8.2],
-    [0, 0, 13.8],
+  // Additional outer park planters & heritage street lamps framing the long cardinal promenades & outer gallery wings
+  for (const [lx, lz] of [
+    [-58.5, -(spec.gateHalfW + 1.1)],
+    [-58.5, spec.gateHalfW + 1.1],
+    [58.5, -(spec.gateHalfW + 1.1)],
+    [58.5, spec.gateHalfW + 1.1],
+    [-(spec.gateHalfW + 1.1), -51.5],
+    [spec.gateHalfW + 1.1, -51.5],
+    [-(spec.gateHalfW + 1.1), 51.5],
+    [spec.gateHalfW + 1.1, 51.5],
+  ] as Array<[number, number]>) {
+    addLampBollard(group, lx, 0.1, lz, mats);
+  }
+
+  for (const [px, pz, seed] of [
+    [-74.5, -19.5, 4101],
+    [-74.5, 19.5, 4109],
+    [-74.5, -41.0, 4117],
+    [-74.5, 41.0, 4123],
+    [74.5, -19.5, 4129],
+    [74.5, 19.5, 4139],
+    [74.5, -41.0, 4153],
+    [74.5, 41.0, 4159],
   ] as Array<[number, number, number]>) {
-    const w = px === 0 ? 2.4 : 1.35;
-    const col = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), mats.obsidianSteelMat);
-    col.position.set(px, 0.72 + h / 2, pz);
-    col.castShadow = true;
-    const eBand = new THREE.Mesh(new THREE.BoxGeometry(w + 0.14, 0.24, w + 0.14), mats.emeraldAccentMat);
-    eBand.position.set(px, 0.72 + h * 0.76, pz);
-    const sBand = new THREE.Mesh(new THREE.BoxGeometry(w + 0.12, 0.18, w + 0.12), mats.brushedAluminumMat);
-    sBand.position.set(px, 0.72 + h * 0.44, pz);
-    spire.add(col, eBand, sBand);
-  }
-
-  const shieldCore = new THREE.Mesh(new THREE.OctahedronGeometry(1.45, 0), mats.brushedAluminumMat);
-  shieldCore.position.y = 15.8;
-  const shieldRing = new THREE.Mesh(new THREE.TorusGeometry(2.35, 0.085, 8, 32), mats.emeraldAccentMat);
-  shieldRing.position.y = 15.8;
-  shieldRing.rotation.x = Math.PI / 3;
-  spire.add(shieldCore, shieldRing);
-  animatedNodes.push(shieldCore, shieldRing);
-
-  addFramedBoard(spire, 6.8, 3.4, mats.ossMasterBannerMat, mats.emeraldAccentMat, 0, 3.2, 4.1, 0, false);
-  addFramedBoard(spire, 6.8, 3.4, mats.ossMasterBannerMat, mats.emeraldAccentMat, -4.1, 3.2, 0, -Math.PI / 2, false);
-  group.add(spire);
-
-  // 4 Corner Contribution Guild Halls (±19, ±17.5)
-  const corners: Array<{
-    lx: number;
-    lz: number;
-    boardMat: THREE.MeshStandardMaterial;
-    accentMat: THREE.Material;
-    rotY: number;
-  }> = [
-    { lx: -19, lz: -17.5, boardMat: mats.layaPavilionMat, accentMat: mats.emeraldAccentMat, rotY: 0 },
-    { lx: 19, lz: -17.5, boardMat: mats.codeCharityMat, accentMat: mats.cyanAccentMat, rotY: 0 },
-    { lx: -19, lz: 17.5, boardMat: mats.ossMasterBannerMat, accentMat: mats.amberAccentMat, rotY: Math.PI },
-    { lx: 19, lz: 17.5, boardMat: mats.codeCharityMat, accentMat: mats.violetAccentMat, rotY: Math.PI },
-  ];
-
-  for (const c of corners) {
-    const hall = new THREE.Group();
-    hall.position.set(c.lx, 0.1, c.lz);
-    const hBase = new THREE.Mesh(new THREE.BoxGeometry(12.6, 0.65, 10.2), mats.sandstoneMat);
-    hBase.position.y = 0.325;
-    hBase.castShadow = true;
-    hBase.receiveShadow = true;
-    const hBody = new THREE.Mesh(new THREE.BoxGeometry(11.4, 4.6, 8.8), mats.obsidianSteelMat);
-    hBody.position.y = 2.95;
-    hBody.castShadow = true;
-    const hRoof = new THREE.Mesh(new THREE.BoxGeometry(12.4, 0.42, 9.8), mats.brushedAluminumMat);
-    hRoof.position.y = 5.45;
-    hRoof.castShadow = true;
-    const hStrip = new THREE.Mesh(new THREE.BoxGeometry(12.5, 0.12, 9.9), c.accentMat);
-    hStrip.position.y = 5.72;
-    hall.add(hBase, hBody, hRoof, hStrip);
-
-    const zFace = c.rotY === 0 ? 4.46 : -4.46;
-    addFramedBoard(hall, 7.6, 3.8, c.boardMat, mats.brushedAluminumMat, 0, 3.0, zFace, c.rotY, false);
-    group.add(hall);
-  }
-
-  // 16 Sculpted Upstream Org Steles at exact OPEN_SOURCE_ORG_STELES coordinates
-  for (const st of OPEN_SOURCE_ORG_STELES) {
-    const sg = new THREE.Group();
-    sg.position.set(st.lx, 0.1, st.lz);
-    sg.rotation.y = Math.atan2(-st.lx, -st.lz);
-
-    const sBase = new THREE.Mesh(new THREE.CylinderGeometry(0.88, 1.02, 0.42, 8), mats.sandstoneMat);
-    sBase.position.y = 0.21;
-    sBase.castShadow = true;
-    const shaft = new THREE.Mesh(new THREE.BoxGeometry(1.32, 3.2, 0.56), mats.obsidianSteelMat);
-    shaft.position.y = 2.02;
-    shaft.castShadow = true;
-    const crystal = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.32, 0),
-      new THREE.MeshStandardMaterial({
-        color: st.accent,
-        emissive: st.accent,
-        emissiveIntensity: 0.95,
-        roughness: 0.2,
-      }),
-    );
-    crystal.position.y = 3.98;
-
-    const pMat = mats.getOrgSteleMat(st);
-    addFramedBoard(sg, 1.24, 1.24, pMat, mats.brushedAluminumMat, 0, 2.35, 0.31, 0, false);
-    sg.add(sBase, shaft, crystal);
-    group.add(sg);
+    addCourtyardPlanter(group, px, pz, mats, seed);
   }
 
   addEntranceStele(
     group,
-    -29.2,
-    -5.6,
-    'OPEN SOURCE COMMONS',
-    '',
+    -89.2,
+    -6.2,
+    'OPEN SOURCE SANCTUARY',
+    '21 Individual Courts · 434 Merged PRs',
     '#10b981',
     textures,
     mats,
   );
 
-  const light = new THREE.PointLight(0x10b981, 1.9, 34, 1.5);
-  light.position.set(0, 8.0, 0);
+  const light = new THREE.PointLight(0x10b981, 2.4, 72, 1.4);
+  light.position.set(0, 10.5, 0);
   group.add(light);
   beaconLights.push(light);
 
-  group.add(makeContactShadowDisc(7.8, textures.contactShadowMap));
+  group.add(makeContactShadowDisc(10.5, textures.contactShadowMap));
 
   const hitMesh = new THREE.Mesh(
-    new THREE.BoxGeometry(66, 18, 62),
+    new THREE.BoxGeometry(spec.halfX * 2, 22, spec.halfZ * 2),
     new THREE.MeshBasicMaterial({ visible: false }),
   );
-  hitMesh.position.y = 8.5;
+  hitMesh.position.y = 10.5;
   hitMesh.layers.set(1);
   hitMesh.userData.noMerge = true;
   group.add(hitMesh);
@@ -1651,7 +1714,12 @@ export function createOpenSourceCommons(textures: ProceduralTextureSet): Landmar
  */
 export function createExperienceCertsComplex(textures: ProceduralTextureSet): LandmarkBuildResult {
   const spec = EAST_PORTFOLIO_PRECINCTS['nova-experience-campus'];
-  const mats = createPortfolioCampusMaterials(textures);
+  const baseMats = createPortfolioCampusMaterials(textures);
+  const darkOakMat = createExperienceDarkOakMaterial(textures);
+  const mats: PortfolioCampusMaterials = {
+    ...baseMats,
+    sandstoneMat: darkOakMat,
+  };
   const group = new THREE.Group();
   const beaconLights: THREE.PointLight[] = [];
   const animatedNodes: THREE.Object3D[] = [];
@@ -1661,6 +1729,7 @@ export function createExperienceCertsComplex(textures: ProceduralTextureSet): La
     trimMat: mats.obsidianSteelMat,
     archAccentMat: mats.cyanAccentMat,
     gateTitle: 'CAREER & CERTIFICATIONS HALL',
+    tileAxialWalkUvs: true,
   });
 
   // Central Career Timeline Compass Obelisk (0, 0, r <= 3.26m)
@@ -1718,8 +1787,8 @@ export function createExperienceCertsComplex(textures: ProceduralTextureSet): La
     group,
     -23.2,
     -5.2,
-    'EXPERIENCE & CERTS',
-    '',
+    'EXPERIENCE & CERTIFICATES',
+    'Nova Software · Nepal Telecom · 6 Credentials',
     '#06b6d4',
     textures,
     mats,
@@ -1836,7 +1905,7 @@ export function createRecruiterEmbassy(textures: ProceduralTextureSet): Landmark
 
   // 6 Interactive Channel Pylons matching exact circles in portfolioCampusData
   const channels: Array<[string, string, string, string, number, number]> = [
-    ['github', 'GitHub OSS', '@aashish254 · 380 PRs', '#10b981', -11.5, -10.5],
+    ['github', 'GitHub OSS', '@aashish254 · 434 PRs', '#10b981', -11.5, -10.5],
     ['linkedin', 'LinkedIn', 'Aashish Mahato', '#38bdf8', -5.8, -14.5],
     ['leetcode', 'LeetCode', '@aashish124', '#f59e0b', 5.8, -14.5],
     ['youtube', 'YouTube Channel', '@Altosity', '#ef4444', 11.5, -10.5],
@@ -1870,7 +1939,7 @@ export function createRecruiterEmbassy(textures: ProceduralTextureSet): Landmark
     -21.2,
     -5.2,
     'KATHMANDU SIGNAL HUB',
-    '',
+    'Direct Contact · Channels & Dispatch',
     '#f59e0b',
     textures,
     mats,

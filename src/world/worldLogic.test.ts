@@ -57,6 +57,7 @@ import {
   isOnLumbiniSacredBridge,
   isOnRiverFootbridge,
   isWalkablePosition,
+  isWithinExplorableBounds,
   mapWmoToWeather,
   sampleBirdFlightState,
   stepPrayerWheelSpin,
@@ -4303,12 +4304,68 @@ test('East-bank scaled portfolio campuses separate cleanly, walk through gates, 
       const box = new THREE.Box3().setFromObject(built.group);
       assert.ok(box.max.y >= 19.5, `Expected detailed Nepal Telecom tower apex >= 19.5m, got ${box.max.y.toFixed(2)}`);
     }
+    if (entry.id === 'agent-infra-monolith') {
+      assert.ok(
+        built.animatedNodes.length >= 25,
+        `Expected kinetic monument sculptures, rings, and fingerprint scan halos, got ${built.animatedNodes.length}`,
+      );
+      const ossTargets = built.group.userData.ossHitTargets as import('three').Mesh[] | undefined;
+      assert.ok(Array.isArray(ossTargets) && ossTargets.length === 42, `Expected 42 Open Source hit targets (21 monuments + 21 fingerprint pillars), got ${ossTargets?.length}`);
+      for (const hit of ossTargets) {
+        assert.equal(hit.userData.noMerge, true, 'OSS raycast target must stay unmerged');
+        assert.equal(typeof hit.userData.ossInspectId, 'string');
+      }
+    }
     physicsScene.add(built.group);
   }
   const physics = new StaticPhysicsWorld();
   physics.buildFromScene(physicsScene);
   const stats = physics.getStats();
   assert.ok(stats.wallTriangles > 0 && stats.floorTriangles > 0, 'Expected substantial East portfolio static BVH geometry');
+
+  // 6. Open Source Commons 21 monuments, 2026-12-13 snapshot integrity, axial walkability, and Fingerprint Stone proximity triggers
+  const {
+    OPEN_SOURCE_SNAPSHOT,
+    OPEN_SOURCE_MONUMENTS,
+    OPEN_SOURCE_INSPECT_SPOTS,
+  } = await import('../data/openSourceData');
+  assert.equal(OPEN_SOURCE_SNAPSHOT.totals.merged, 434);
+  assert.equal(OPEN_SOURCE_SNAPSHOT.totals.externalMerged, 400);
+  assert.equal(OPEN_SOURCE_SNAPSHOT.totals.ownMerged, 34);
+  assert.equal(OPEN_SOURCE_MONUMENTS.length, 21);
+  assert.equal(OPEN_SOURCE_INSPECT_SPOTS.length, 21);
+
+  const ossCx = 488;
+  const ossCz = 96;
+  assert.equal(isWalkablePosition(ossCx - 74.5, ossCz - 64.5), false, 'code-charity Mosaic Lightbulb plinth must block');
+  assert.equal(isWalkablePosition(ossCx - 74.5, ossCz + 64.5), false, 'locvel Heraldic Shield plinth must block');
+  assert.equal(isWalkablePosition(ossCx + 74.5, ossCz - 64.5), false, 'NandhaKishorM/laya Citadel plinth must block');
+  assert.equal(isWalkablePosition(ossCx + 74.5, ossCz + 64.5), false, 'Meta Infinity Ribbon plinth must block');
+  assert.equal(isWalkablePosition(ossCx - 14.0, ossCz), true, 'West axial avenue inside Open Source Commons must stay open');
+  assert.equal(isWalkablePosition(ossCx, ossCz - 14.0), true, 'North axial avenue inside Open Source Commons must stay open');
+  assert.equal(isWalkablePosition(ossCx - 35.0, ossCz - 20.0), true, 'Secondary gallery promenade must stay open');
+  assert.equal(getSurfaceHeightAt(ossCx - 35.0, ossCz - 20.0), 0.3, 'Open Source Commons gallery plaza surface must stay at 0.30m');
+  assert.ok(Math.abs(groundHeightAt(ossCx - 35.0, ossCz - 20.0) - 0.2) < 1e-6, 'Open Source Commons leveled base terrain must stay at 0.20m');
+
+  // Individual Apple section court: center monument blocks, front doorway opens cleanly, corner parapet wall blocks
+  assert.equal(isWalkablePosition(ossCx - 23.0, ossCz - 19.5), false, 'Apple individual court central monument must block');
+  assert.equal(isWalkablePosition(ossCx - 23.0, ossCz - 19.5 + 7.5), true, 'Apple individual court south portal doorway must stay open');
+  assert.equal(isWalkablePosition(ossCx - 23.0 - 6.0, ossCz - 19.5 + 7.5), false, 'Apple individual court corner parapet wall must block');
+
+  // Far-east sanctuary parkland and west approach road stay explorable and walkable
+  assert.equal(isWithinExplorableBounds(388, 96), true, 'Far-east Open Source West Gate approach road must be within explorable bounds');
+  assert.equal(isWalkablePosition(388, 96), true, 'Far-east Open Source West Gate approach road must be walkable');
+  assert.equal(isWithinExplorableBounds(ossCx + 94 + 8, ossCz), true, 'Far-east sanctuary outer parkland must remain explorable');
+
+  const appleSpot = OPEN_SOURCE_INSPECT_SPOTS.find((s) => s.id === 'apple')!;
+  const nearApple = computeContextualWorldAction(appleSpot.worldX + 1.0, appleSpot.worldZ, null, [], [], [], []);
+  assert.equal(nearApple?.kind, 'inspect-open-source-org');
+  assert.equal(nearApple?.ossMonumentId, 'apple');
+
+  const hubSpot = OPEN_SOURCE_INSPECT_SPOTS.find((s) => s.id === 'github-hub')!;
+  const nearHub = computeContextualWorldAction(hubSpot.worldX - 1.2, hubSpot.worldZ, null, [], [], [], []);
+  assert.equal(nearHub?.kind, 'inspect-open-source-org');
+  assert.equal(nearHub?.ossMonumentId, 'github-hub');
 });
 
 
