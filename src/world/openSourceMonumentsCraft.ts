@@ -187,51 +187,360 @@ function getHeroPlaqueMaterial(
   });
 }
 
+function drawPyCQALogo2D(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  size: number,
+): void {
+  const half = size * 0.5;
+  const x0 = cx - half;
+  const y0 = cy - half;
+  const cr = size * 0.125;
+
+  ctx.save();
+  // Crisp rounded-square pearl-white badge backdrop matching official PyCQA mark
+  ctx.beginPath();
+  ctx.moveTo(x0 + cr, y0);
+  ctx.lineTo(x0 + size - cr, y0);
+  ctx.quadraticCurveTo(x0 + size, y0, x0 + size, y0 + cr);
+  ctx.lineTo(x0 + size, y0 + size - cr);
+  ctx.quadraticCurveTo(x0 + size, y0 + size, x0 + size - cr, y0 + size);
+  ctx.lineTo(x0 + cr, y0 + size);
+  ctx.quadraticCurveTo(x0, y0 + size, x0, y0 + size - cr);
+  ctx.lineTo(x0, y0 + cr);
+  ctx.quadraticCurveTo(x0, y0, x0 + cr, y0);
+  ctx.closePath();
+  ctx.fillStyle = '#ffffff';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(15, 23, 42, 0.35)';
+  ctx.lineWidth = Math.max(1.5, size * 0.022);
+  ctx.stroke();
+
+  const qR = size * 0.195;
+  const qOffX = size * 0.215;
+  const qOffY = size * 0.21;
+
+  // Quadrant 1 (Top-Left): Bold Serif Italic "Py" with curled ball-terminal swash
+  const pyCx = cx - qOffX;
+  const pyCy = cy - qOffY;
+  const s = size * 0.0044;
+  ctx.save();
+  ctx.translate(pyCx, pyCy);
+  ctx.fillStyle = '#0b0d12';
+
+  // "P" outer + counter
+  ctx.beginPath();
+  ctx.moveTo(-42 * s, 26 * s);
+  ctx.lineTo(-15 * s, 26 * s);
+  ctx.lineTo(-14 * s, 21 * s);
+  ctx.lineTo(-22 * s, 19 * s);
+  ctx.lineTo(-17 * s, 1 * s);
+  ctx.lineTo(-7 * s, 1 * s);
+  ctx.bezierCurveTo(10 * s, 1 * s, 18 * s, -12 * s, 18 * s, -24 * s);
+  ctx.bezierCurveTo(18 * s, -35 * s, 9 * s, -41 * s, -4 * s, -41 * s);
+  ctx.lineTo(-34 * s, -41 * s);
+  ctx.lineTo(-35 * s, -36 * s);
+  ctx.lineTo(-26 * s, -34 * s);
+  ctx.lineTo(-35 * s, 19 * s);
+  ctx.lineTo(-43 * s, 21 * s);
+  ctx.closePath();
+  // Counter hole for P bowl
+  ctx.moveTo(-15 * s, -35 * s);
+  ctx.lineTo(-5 * s, -35 * s);
+  ctx.bezierCurveTo(3 * s, -35 * s, 6 * s, -28 * s, 5 * s, -19 * s);
+  ctx.bezierCurveTo(4 * s, -10 * s, -2 * s, -5 * s, -11 * s, -5 * s);
+  ctx.lineTo(-16 * s, -5 * s);
+  ctx.closePath();
+  ctx.fill('evenodd');
+
+  // "y" with curled swash descender tail
+  ctx.beginPath();
+  ctx.moveTo(11 * s, -12 * s);
+  ctx.bezierCurveTo(14 * s, -20 * s, 21 * s, -23 * s, 26 * s, -19 * s);
+  ctx.bezierCurveTo(28 * s, -16 * s, 28 * s, -9 * s, 27 * s, 1 * s);
+  ctx.bezierCurveTo(27 * s, 10 * s, 29 * s, 15 * s, 32 * s, 15 * s);
+  ctx.bezierCurveTo(37 * s, 15 * s, 43 * s, 2 * s, 46 * s, -19 * s);
+  ctx.lineTo(54 * s, -19 * s);
+  ctx.bezierCurveTo(50 * s, 14 * s, 42 * s, 32 * s, 29 * s, 40 * s);
+  ctx.bezierCurveTo(15 * s, 49 * s, -6 * s, 49 * s, -14 * s, 41 * s);
+  ctx.bezierCurveTo(-18 * s, 37 * s, -18 * s, 29 * s, -12 * s, 26 * s);
+  ctx.bezierCurveTo(-6 * s, 24 * s, -2 * s, 28 * s, -4 * s, 34 * s);
+  ctx.bezierCurveTo(-5 * s, 37 * s, -1 * s, 40 * s, 6 * s, 39 * s);
+  ctx.bezierCurveTo(16 * s, 38 * s, 25 * s, 29 * s, 29 * s, 19 * s);
+  ctx.bezierCurveTo(22 * s, 24 * s, 17 * s, 20 * s, 17 * s, 9 * s);
+  ctx.bezierCurveTo(17 * s, -1 * s, 19 * s, -10 * s, 16 * s, -12 * s);
+  ctx.bezierCurveTo(15 * s, -13 * s, 13 * s, -11 * s, 11 * s, -12 * s);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  // Quadrant 2 (Top-Right): Midnight-Indigo Circle with Lavender-Grey Diagonal Chord Slice
+  const q2x = cx + qOffX;
+  const q2y = cy - qOffY;
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(q2x, q2y, qR, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.fillStyle = '#262452';
+  ctx.fillRect(q2x - qR, q2y - qR, qR * 2, qR * 2);
+  ctx.fillStyle = '#d0cfdc';
+  ctx.beginPath();
+  ctx.moveTo(q2x - qR * 0.14, q2y - qR * 1.05);
+  ctx.lineTo(q2x + qR * 1.15, q2y - qR * 1.05);
+  ctx.lineTo(q2x + qR * 1.15, q2y + qR * 1.05);
+  ctx.lineTo(q2x + qR * 0.68, q2y + qR * 0.85);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  // Quadrant 3 (Bottom-Left): Turquoise Circle overlapped by Jade-Emerald Triangle ("Q")
+  const q3x = cx - qOffX;
+  const q3y = cy + qOffY;
+  ctx.fillStyle = '#1da4ab';
+  ctx.beginPath();
+  ctx.arc(q3x, q3y, qR, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(q3x, q3y, qR, 0, Math.PI * 2);
+  ctx.moveTo(q3x + qR * 0.42, q3y + qR * 0.04);
+  ctx.lineTo(q3x + qR * 1.02, q3y + qR * 1.0);
+  ctx.lineTo(q3x - qR * 0.08, q3y + qR * 1.0);
+  ctx.closePath();
+  ctx.fillStyle = '#069d7c';
+  ctx.fill();
+  // Crisp outer lower-right emerald Q-tail protrusion outside circle rim
+  ctx.beginPath();
+  ctx.moveTo(q3x + qR * 0.42, q3y + qR * 0.04);
+  ctx.lineTo(q3x + qR * 1.02, q3y + qR * 1.0);
+  ctx.lineTo(q3x + qR * 0.25, q3y + qR * 1.0);
+  ctx.closePath();
+  ctx.fillStyle = '#0bb88f';
+  ctx.fill();
+  ctx.restore();
+
+  // Quadrant 4 (Bottom-Right): Scarlet-Crimson Triangle pierced by Black Bar + Mint Orb ("A")
+  const q4x = cx + qOffX;
+  const q4y = cy + qOffY;
+  const triW = qR * 1.06;
+  ctx.fillStyle = '#ea1d19';
+  ctx.beginPath();
+  ctx.moveTo(q4x, q4y - qR);
+  ctx.lineTo(q4x + triW, q4y + qR);
+  ctx.lineTo(q4x - triW, q4y + qR);
+  ctx.closePath();
+  ctx.fill();
+
+  // Black horizontal piercing bar
+  const barH = qR * 0.22;
+  ctx.fillStyle = '#0b0c10';
+  ctx.fillRect(q4x - qR * 0.04, q4y - barH * 0.5, qR * 0.88, barH);
+
+  // Mint-green terminal circle on right tip of black bar
+  ctx.fillStyle = '#14c38e';
+  ctx.beginPath();
+  ctx.arc(q4x + qR * 0.88, q4y, qR * 0.23, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+/**
+ * Draws the exact official MDN Web Docs Rounded-Square Charcoal Badge with White `/|/| ` M Monogram (`image_77f697fb.png`)
+ */
+function drawMDNLogo2D(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  size: number,
+): void {
+  const x0 = cx - size * 0.5;
+  const y0 = cy - size * 0.5;
+  const cr = size * 0.14;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(x0 + cr, y0);
+  ctx.lineTo(x0 + size - cr, y0);
+  ctx.quadraticCurveTo(x0 + size, y0, x0 + size, y0 + cr);
+  ctx.lineTo(x0 + size, y0 + size - cr);
+  ctx.quadraticCurveTo(x0 + size, y0 + size, x0 + size - cr, y0 + size);
+  ctx.lineTo(x0 + cr, y0 + size);
+  ctx.quadraticCurveTo(x0, y0 + size, x0, y0 + size - cr);
+  ctx.lineTo(x0, y0 + cr);
+  ctx.quadraticCurveTo(x0, y0, x0 + cr, y0);
+  ctx.closePath();
+  ctx.fillStyle = '#191a1f';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(226, 232, 240, 0.28)';
+  ctx.lineWidth = Math.max(1.5, size * 0.022);
+  ctx.stroke();
+
+  const h = size * 0.56;
+  const yTop = cy - h * 0.5;
+  const yBot = cy + h * 0.5;
+  const drawQuad = (bx0: number, bx1: number, tx0: number, tx1: number) => {
+    ctx.beginPath();
+    ctx.moveTo(cx + bx0 * h, yBot);
+    ctx.lineTo(cx + bx1 * h, yBot);
+    ctx.lineTo(cx + tx1 * h, yTop);
+    ctx.lineTo(cx + tx0 * h, yTop);
+    ctx.closePath();
+    ctx.fill();
+  };
+
+  ctx.fillStyle = '#ffffff';
+  drawQuad(-0.545, -0.409, -0.300, -0.164); // Bar 1: slanted /
+  drawQuad(-0.140, -0.012, -0.140, -0.012); // Bar 2: vertical |
+  drawQuad(0.012, 0.148, 0.257, 0.393);    // Bar 3: slanted /
+  drawQuad(0.417, 0.545, 0.417, 0.545);    // Bar 4: vertical |
+  ctx.restore();
+}
+
+/**
+ * Draws the exact official StablyAI Rounded-Square Pitch-Black Badge with Luminous White
+ * Central Nucleus, Broken Orbital C-Arc, and Top-Left Satellite Orb (`image_06445309.png`)
+ */
+function drawStablyAILogo2D(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  size: number,
+): void {
+  const x0 = cx - size * 0.5;
+  const y0 = cy - size * 0.5;
+  const cr = size * 0.14;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(x0 + cr, y0);
+  ctx.lineTo(x0 + size - cr, y0);
+  ctx.quadraticCurveTo(x0 + size, y0, x0 + size, y0 + cr);
+  ctx.lineTo(x0 + size, y0 + size - cr);
+  ctx.quadraticCurveTo(x0 + size, y0 + size, x0 + size - cr, y0 + size);
+  ctx.lineTo(x0 + cr, y0 + size);
+  ctx.quadraticCurveTo(x0, y0 + size, x0, y0 + size - cr);
+  ctx.lineTo(x0, y0 + cr);
+  ctx.quadraticCurveTo(x0, y0, x0 + cr, y0);
+  ctx.closePath();
+  ctx.fillStyle = '#050608';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(226, 232, 240, 0.28)';
+  ctx.lineWidth = Math.max(1.5, size * 0.022);
+  ctx.stroke();
+
+  // Central luminous white core orb
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(cx, cy, size * 0.232, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Broken white orbital C-arc leaving a clean top-left notch centered at -135 deg
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = size * 0.078;
+  ctx.lineCap = 'butt';
+  ctx.beginPath();
+  ctx.arc(cx, cy, size * 0.415, -1.798, Math.PI * 2 - 2.915, false);
+  ctx.stroke();
+
+  // Top-left satellite orb nestled cleanly in the gap
+  const satDist = size * 0.402;
+  const satAng = -Math.PI * 0.75;
+  ctx.beginPath();
+  ctx.arc(cx + Math.cos(satAng) * satDist, cy + Math.sin(satAng) * satDist, size * 0.106, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
 function getOrgPlaqueMaterial(
   textures: ProceduralTextureSet,
   entry: OpenSourceMonumentEntry,
 ): THREE.MeshStandardMaterial {
-  return getCachedMaterial(textures, `oss-org-monument-plaque-${entry.id}-v2`, () => {
+  return getCachedMaterial(textures, `oss-org-monument-plaque-${entry.id}-v4`, () => {
     const [c, ctx] = makeCanvas(512, 512);
     drawRoundedPanel(ctx, 512, 512, '#0a1420', '#050a10', entry.accent);
 
-    ctx.textAlign = 'center';
-    ctx.fillStyle = entry.accent;
-    fitCenterText(
-      ctx,
-      entry.kind === 'joined-org' ? entry.roleLabel.toUpperCase() : 'UPSTREAM OPEN SOURCE',
-      256,
-      78,
-      440,
-      'monospace',
-      21,
-      'bold',
-    );
+    if (entry.id === 'pycqa') {
+      // Bespoke exhibition plaque featuring the full 2x2 PyCQA emblem
+      drawPyCQALogo2D(ctx, 256, 128, 152);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#4ade80';
+      fitCenterText(ctx, 'PYTHON CODE QUALITY AUTHORITY', 256, 238, 440, 'monospace', 19, 'bold');
+      ctx.fillStyle = '#ffffff';
+      fitCenterText(ctx, 'PyCQA', 256, 294, 440, 'Georgia, serif', 44, 'bold');
+      ctx.fillStyle = '#38bdf8';
+      fitCenterText(ctx, '1 Merged PR · flake8-bugbear (#581)', 256, 344, 440, 'monospace', 20, 'bold');
+      ctx.fillStyle = '#cbd5e1';
+      fitCenterText(ctx, 'B020 Nested Destructuring Scope Fix', 256, 386, 440, 'sans-serif', 20, 'normal');
+      ctx.fillStyle = '#4ade80';
+      fitCenterText(ctx, '[ CLICK OR PRESS E TO INSPECT PR ]', 256, 456, 440, 'monospace', 18, 'bold');
+    } else if (entry.id === 'mdn') {
+      drawMDNLogo2D(ctx, 256, 124, 146);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#c084fc';
+      fitCenterText(ctx, 'MOZILLA DEVELOPER NETWORK · DOCS', 256, 234, 440, 'monospace', 19, 'bold');
+      ctx.fillStyle = '#ffffff';
+      fitCenterText(ctx, 'MDN Web Docs', 256, 290, 440, 'Georgia, serif', 42, 'bold');
+      ctx.fillStyle = '#e879f9';
+      fitCenterText(ctx, '4 Merged PRs · content (3) · BCD (1)', 256, 342, 440, 'monospace', 20, 'bold');
+      ctx.fillStyle = '#cbd5e1';
+      fitCenterText(ctx, 'HTML/CSS Reference & Safari 27 Compat', 256, 386, 440, 'sans-serif', 20, 'normal');
+      ctx.fillStyle = '#c084fc';
+      fitCenterText(ctx, '[ CLICK OR PRESS E TO INSPECT PRs ]', 256, 456, 440, 'monospace', 18, 'bold');
+    } else if (entry.id === 'stablyai') {
+      drawStablyAILogo2D(ctx, 256, 124, 146);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#fb7185';
+      fitCenterText(ctx, 'STABLYAI · FLEET RUNTIME ENGINE', 256, 234, 440, 'monospace', 19, 'bold');
+      ctx.fillStyle = '#ffffff';
+      fitCenterText(ctx, 'StablyAI (orca)', 256, 290, 440, 'Georgia, serif', 42, 'bold');
+      ctx.fillStyle = '#fda4af';
+      fitCenterText(ctx, '3 Merged PRs · stablyai/orca', 256, 342, 440, 'monospace', 20, 'bold');
+      ctx.fillStyle = '#cbd5e1';
+      fitCenterText(ctx, 'Env Seeding · macOS TTY · Forge CLI Recovery', 256, 386, 440, 'sans-serif', 19, 'normal');
+      ctx.fillStyle = '#f43f5e';
+      fitCenterText(ctx, '[ CLICK OR PRESS E TO INSPECT PRs ]', 256, 456, 440, 'monospace', 18, 'bold');
+    } else {
+      ctx.textAlign = 'center';
+      ctx.fillStyle = entry.accent;
+      fitCenterText(
+        ctx,
+        entry.kind === 'joined-org' ? entry.roleLabel.toUpperCase() : 'UPSTREAM OPEN SOURCE',
+        256,
+        78,
+        440,
+        'monospace',
+        21,
+        'bold',
+      );
 
-    ctx.fillStyle = '#ffffff';
-    fitCenterText(ctx, entry.owner, 256, 152, 440, 'Georgia, serif', 44, 'bold');
+      ctx.fillStyle = '#ffffff';
+      fitCenterText(ctx, entry.owner, 256, 152, 440, 'Georgia, serif', 44, 'bold');
 
-    ctx.fillStyle = entry.accent;
-    fitCenterText(
-      ctx,
-      `${entry.mergedPRs} Merged PR${entry.mergedPRs === 1 ? '' : 's'}`,
-      256,
-      252,
-      440,
-      'Georgia, serif',
-      48,
-      'bold',
-    );
+      ctx.fillStyle = entry.accent;
+      fitCenterText(
+        ctx,
+        `${entry.mergedPRs} Merged PR${entry.mergedPRs === 1 ? '' : 's'}`,
+        256,
+        252,
+        440,
+        'Georgia, serif',
+        48,
+        'bold',
+      );
 
-    const repoNames = entry.repos.map((r) => r.shortName).join(' · ') || '@aashish254';
-    ctx.fillStyle = '#cbd5e1';
-    fitCenterText(ctx, repoNames, 256, 324, 430, 'monospace', 23, 'normal');
+      const repoNames = entry.repos.map((r) => r.shortName).join(' · ') || '@aashish254';
+      ctx.fillStyle = '#cbd5e1';
+      fitCenterText(ctx, repoNames, 256, 324, 430, 'monospace', 23, 'normal');
 
-    ctx.fillStyle = '#94a3b8';
-    fitCenterText(ctx, `${entry.commits} commit${entry.commits === 1 ? '' : 's'} · ${entry.repos.length} repo${entry.repos.length === 1 ? '' : 's'}`, 256, 376, 430, 'sans-serif', 21, 'normal');
+      ctx.fillStyle = '#94a3b8';
+      fitCenterText(ctx, `${entry.commits} commit${entry.commits === 1 ? '' : 's'} · ${entry.repos.length} repo${entry.repos.length === 1 ? '' : 's'}`, 256, 376, 430, 'sans-serif', 21, 'normal');
 
-    ctx.fillStyle = entry.accent;
-    fitCenterText(ctx, '[ CLICK OR PRESS E TO INSPECT PRs ]', 256, 448, 440, 'monospace', 18, 'bold');
+      ctx.fillStyle = entry.accent;
+      fitCenterText(ctx, '[ CLICK OR PRESS E TO INSPECT PRs ]', 256, 448, 440, 'monospace', 18, 'bold');
+    }
 
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -251,11 +560,16 @@ function getSectionBannerMaterial(
   textures: ProceduralTextureSet,
   entry: OpenSourceMonumentEntry,
 ): THREE.MeshStandardMaterial {
-  return getCachedMaterial(textures, `oss-section-banner-${entry.id}-v2`, () => {
+  return getCachedMaterial(textures, `oss-section-banner-${entry.id}-v4`, () => {
     const [c, ctx] = makeCanvas(768, 224);
     drawRoundedPanel(ctx, 768, 224, '#09131f', '#040910', entry.accent);
 
-    const hasFlankBadge = entry.id === 'nandhakishorm' || entry.id === 'code-charity';
+    const hasFlankBadge =
+      entry.id === 'nandhakishorm' ||
+      entry.id === 'code-charity' ||
+      entry.id === 'pycqa' ||
+      entry.id === 'mdn' ||
+      entry.id === 'stablyai';
     const textMaxW = hasFlankBadge ? 488 : 690;
 
     ctx.textAlign = 'center';
@@ -304,6 +618,18 @@ function getSectionBannerMaterial(
         ctx.arc(bx, 112, 40, 0, Math.PI * 2);
         ctx.stroke();
       }
+    } else if (entry.id === 'pycqa') {
+      for (const bx of [82, 686]) {
+        drawPyCQALogo2D(ctx, bx, 112, 86);
+      }
+    } else if (entry.id === 'mdn') {
+      for (const bx of [82, 686]) {
+        drawMDNLogo2D(ctx, bx, 112, 86);
+      }
+    } else if (entry.id === 'stablyai') {
+      for (const bx of [82, 686]) {
+        drawStablyAILogo2D(ctx, bx, 112, 86);
+      }
     }
 
     const tex = new THREE.CanvasTexture(c);
@@ -342,6 +668,447 @@ function getAccentMat(
   );
 }
 
+function getPolishedBrassMat(textures: ProceduralTextureSet): THREE.MeshStandardMaterial {
+  return getCachedMaterial(textures, 'oss-polished-champagne-brass-v1', () =>
+    new THREE.MeshStandardMaterial({
+      color: 0xd8aa52,
+      roughness: 0.24,
+      metalness: 0.88,
+    }),
+  );
+}
+
+function getHonedBasaltMat(textures: ProceduralTextureSet): THREE.MeshStandardMaterial {
+  return getCachedMaterial(textures, 'oss-honed-obsidian-basalt-v1', () =>
+    new THREE.MeshStandardMaterial({
+      color: 0x161d27,
+      roughness: 0.48,
+      metalness: 0.42,
+    }),
+  );
+}
+
+function getSoftGalleryBulbMat(textures: ProceduralTextureSet): THREE.MeshStandardMaterial {
+  return getCachedMaterial(textures, 'oss-soft-gallery-bulb-v1', () =>
+    new THREE.MeshStandardMaterial({
+      color: 0xffe4ad,
+      emissive: new THREE.Color(0xffc76b),
+      emissiveIntensity: 0.92,
+      roughness: 0.24,
+      metalness: 0.0,
+    }),
+  );
+}
+
+function getSculptedHandSlateMat(textures: ProceduralTextureSet): THREE.MeshStandardMaterial {
+  return getCachedMaterial(textures, 'oss-hand-slate-silver-v1', () =>
+    new THREE.MeshStandardMaterial({
+      color: 0x748091,
+      roughness: 0.35,
+      metalness: 0.42,
+    }),
+  );
+}
+
+function getShiningCrystalShellMat(
+  textures: ProceduralTextureSet,
+  hex: string,
+): THREE.MeshPhysicalMaterial {
+  const safe = hex.replace(/[^a-zA-Z0-9]/g, '');
+  return getCachedMaterial(textures, `oss-crystal-shell-${safe}-v2`, () => {
+    const tint = new THREE.Color(hex).lerp(new THREE.Color(0xffffff), 0.34);
+    return new THREE.MeshPhysicalMaterial({
+      color: tint,
+      emissive: new THREE.Color(hex),
+      emissiveIntensity: 1.72,
+      roughness: 0.05,
+      metalness: 0.12,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.03,
+      flatShading: true,
+      transparent: true,
+      opacity: 0.82,
+      depthWrite: false,
+    });
+  });
+}
+
+function getShiningCrystalHeartMat(
+  textures: ProceduralTextureSet,
+  hex: string,
+): THREE.MeshStandardMaterial {
+  const safe = hex.replace(/[^a-zA-Z0-9]/g, '');
+  return getCachedMaterial(textures, `oss-crystal-heart-${safe}-v1`, () => {
+    const hot = new THREE.Color(hex).lerp(new THREE.Color(0xffffff), 0.58);
+    return new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      emissive: hot,
+      emissiveIntensity: 3.1,
+      roughness: 0.08,
+      metalness: 0.0,
+    });
+  });
+}
+
+function getShiningCrystalAuraMat(
+  textures: ProceduralTextureSet,
+  hex: string,
+  opacity: number,
+): THREE.MeshBasicMaterial {
+  const safe = hex.replace(/[^a-zA-Z0-9]/g, '');
+  const tag = Math.round(opacity * 100);
+  return getCachedMaterial(textures, `oss-crystal-aura-${safe}-${tag}-v1`, () =>
+    new THREE.MeshBasicMaterial({
+      color: new THREE.Color(hex).lerp(new THREE.Color(0xffffff), 0.25),
+      transparent: true,
+      opacity,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    }),
+  );
+}
+
+function addBeaconLightAnchor(
+  parent: THREE.Object3D,
+  x: number,
+  y: number,
+  z: number,
+  colorHex: string | number,
+  distance: number,
+  intensityScale: number,
+): THREE.Object3D {
+  const anchor = new THREE.Object3D();
+  anchor.position.set(x, y, z);
+  anchor.userData.noMerge = true;
+  anchor.userData.nonCollidable = true;
+  anchor.userData.virtualBeaconLight = {
+    color: new THREE.Color(colorHex).getHex(),
+    distance,
+    decay: 1.55,
+    intensityScale,
+    warmFlicker: false,
+    flickerAmp: 0.025,
+    interiorSanctum: true,
+  };
+  parent.add(anchor);
+  return anchor;
+}
+
+function addShiningCrystalCore(
+  parent: THREE.Object3D,
+  textures: ProceduralTextureSet,
+  accentHex: string,
+  radius: number,
+  scaleX: number,
+  scaleY: number,
+  scaleZ: number,
+  yOffset = 0,
+): THREE.Group {
+  const crystalGroup = new THREE.Group();
+  crystalGroup.position.y = yOffset;
+
+  const heart = new THREE.Mesh(
+    new THREE.OctahedronGeometry(radius * 0.56, 0),
+    getShiningCrystalHeartMat(textures, accentHex),
+  );
+  heart.scale.set(scaleX, scaleY, scaleZ);
+
+  const shell = new THREE.Mesh(
+    new THREE.OctahedronGeometry(radius, 0),
+    getShiningCrystalShellMat(textures, accentHex),
+  );
+  shell.scale.set(scaleX, scaleY, scaleZ);
+  shell.renderOrder = 2;
+
+  const auraInner = new THREE.Mesh(
+    new THREE.SphereGeometry(radius * 1.18, 12, 10),
+    getShiningCrystalAuraMat(textures, accentHex, 0.22),
+  );
+  auraInner.scale.set(scaleX, scaleY * 0.88, scaleZ);
+  auraInner.renderOrder = 3;
+
+  const auraOuter = new THREE.Mesh(
+    new THREE.SphereGeometry(radius * 1.62, 12, 10),
+    getShiningCrystalAuraMat(textures, accentHex, 0.09),
+  );
+  auraOuter.scale.set(scaleX, scaleY * 0.88, scaleZ);
+  auraOuter.renderOrder = 3;
+
+  crystalGroup.add(heart, shell, auraInner, auraOuter);
+  parent.add(crystalGroup);
+  return crystalGroup;
+}
+
+function getOpticalBeamMat(textures: ProceduralTextureSet, accentHex: string): THREE.MeshBasicMaterial {
+  const safe = accentHex.replace(/[^a-zA-Z0-9]/g, '');
+  return getCachedMaterial(textures, `oss-fp-beam-soft-${safe}-v2`, () => {
+    const tex = getCachedTexture(`oss-fp-beam-grad-${safe}-v2`, () => {
+      const [c, ctx] = makeCanvas(64, 128);
+      const grad = ctx.createLinearGradient(0, 0, 0, 128);
+      grad.addColorStop(0.0, 'rgba(255,255,255,0)');
+      grad.addColorStop(0.22, 'rgba(255,255,255,0.45)');
+      grad.addColorStop(0.65, 'rgba(255,255,255,0.82)');
+      grad.addColorStop(0.92, 'rgba(255,255,255,0.28)');
+      grad.addColorStop(1.0, 'rgba(255,255,255,0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 64, 128);
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    });
+    return new THREE.MeshBasicMaterial({
+      map: tex,
+      color: accentHex,
+      transparent: true,
+      opacity: 0.22,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+  });
+}
+
+function getMuseumGlassMat(textures: ProceduralTextureSet, tintHex = 0xe0f2fe): THREE.MeshPhysicalMaterial {
+  return getCachedMaterial(textures, `oss-museum-glass-${tintHex.toString(16)}-v1`, () =>
+    new THREE.MeshPhysicalMaterial({
+      color: tintHex,
+      transparent: true,
+      opacity: 0.22,
+      roughness: 0.06,
+      metalness: 0.05,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.06,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
+  );
+}
+
+/**
+ * Ornate Caged Crystal Lantern Finial with multi-layered shining diamond core,
+ * 4-prong brass lotus cradle, and top pendant tip.
+ */
+function buildCagedCrystalLantern(
+  textures: ProceduralTextureSet,
+  mats: PortfolioCampusMaterials,
+  accentMat: THREE.Material,
+  scale = 1.0,
+  withGlass = true,
+  withPointLight = scale >= 0.72,
+): THREE.Group {
+  const g = new THREE.Group();
+  g.scale.setScalar(scale);
+  const brass = getPolishedBrassMat(textures);
+  const dark = getHonedBasaltMat(textures);
+  const accentCol = (accentMat as THREE.MeshStandardMaterial)?.color;
+  const accentHex = accentCol ? `#${accentCol.getHexString()}` : '#f59e0b';
+
+  // Turned base gallery saucer + recessed floor brass mount
+  const baseDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.19, 0.05, 12), brass);
+  baseDisc.position.y = 0.025;
+  const subRing = new THREE.Mesh(new THREE.TorusGeometry(0.155, 0.014, 8, 20), dark);
+  subRing.rotation.x = Math.PI / 2;
+  subRing.position.y = 0.052;
+  const cradleCup = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.052, 0.028, 12), brass);
+  cradleCup.position.y = 0.062;
+  g.add(baseDisc, subRing, cradleCup);
+
+  // 4 delicate brass lotus prongs cradling the lower crystal tip cleanly from below
+  for (let i = 0; i < 4; i++) {
+    const pa = (i / 4) * Math.PI * 2;
+    const prong = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.044, 0.014), brass);
+    prong.position.set(Math.cos(pa) * 0.036, 0.088, Math.sin(pa) * 0.036);
+    prong.rotation.y = -pa;
+    prong.rotation.z = 0.28;
+    g.add(prong);
+  }
+
+  // 4 slender curved lantern cage mullions
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+    const ca = Math.cos(a);
+    const sa = Math.sin(a);
+    const ribCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(ca * 0.15, 0.045, sa * 0.15),
+      new THREE.Vector3(ca * 0.185, 0.185, sa * 0.185),
+      new THREE.Vector3(ca * 0.145, 0.31, sa * 0.145),
+    ]);
+    const rib = new THREE.Mesh(new THREE.TubeGeometry(ribCurve, 10, 0.012, 6, false), brass);
+    g.add(rib);
+  }
+
+  // Single sleek equatorial compression ring + upper rim ring flush under cupola
+  const eqRing = new THREE.Mesh(new THREE.TorusGeometry(0.178, 0.010, 8, 24), brass);
+  eqRing.rotation.x = Math.PI / 2;
+  eqRing.position.y = 0.185;
+  const topRing = new THREE.Mesh(new THREE.TorusGeometry(0.145, 0.012, 8, 24), brass);
+  topRing.rotation.x = Math.PI / 2;
+  topRing.position.y = 0.305;
+  g.add(eqRing, topRing);
+
+  // Multi-layer Shining Crystal Core (faceted clearcoat gem + blazing heart + additive aura)
+  addShiningCrystalCore(g, textures, accentHex, 0.084, 0.85, 1.18, 0.85, 0.185);
+
+  // Delicate downward pendant finial cone meeting top apex cleanly without clipping
+  const topPendant = new THREE.Mesh(new THREE.ConeGeometry(0.024, 0.036, 8), brass);
+  topPendant.rotation.x = Math.PI;
+  topPendant.position.y = 0.296;
+  g.add(topPendant);
+
+  if (withPointLight) {
+    addBeaconLightAnchor(g, 0, 0.185, 0, accentHex, 7.5 * Math.max(1, scale), 1.55);
+  }
+
+  if (withGlass) {
+    const glass = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.135, 0.145, 0.24, 14, 1, true),
+      getMuseumGlassMat(textures, 0xfef3c7),
+    );
+    glass.position.y = 0.185;
+    g.add(glass);
+  }
+
+  // Stepped cupola roof cap + turned finial needle
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(0.175, 0.11, 8), dark);
+  roof.position.y = 0.36;
+  const roofRim = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.185, 0.025, 8), brass);
+  roofRim.position.y = 0.312;
+  const finialBall = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 10), brass);
+  finialBall.position.y = 0.425;
+  const spire = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.085, 8), brass);
+  spire.position.y = 0.48;
+  g.add(roof, roofRim, finialBall, spire);
+
+  void mats;
+  return g;
+}
+
+/**
+ * Museum-grade Turned Stanchion Bollards + Real Articulated Interlocking Chain Links.
+ */
+function addDetailedStanchionRing(
+  parent: THREE.Group,
+  textures: ProceduralTextureSet,
+  mats: PortfolioCampusMaterials,
+  positions: Array<{ x: number; z: number; accentMat: THREE.Material }>,
+  baseY: number,
+  closedLoop = false,
+): void {
+  const brass = getPolishedBrassMat(textures);
+  const dark = getHonedBasaltMat(textures);
+  const UP = new THREE.Vector3(0, 1, 0);
+
+  // Turned lathe baluster profile for each stanchion shaft
+  const postProfile = [
+    new THREE.Vector2(0.001, 0.0),
+    new THREE.Vector2(0.125, 0.0),
+    new THREE.Vector2(0.115, 0.045),
+    new THREE.Vector2(0.082, 0.085),
+    new THREE.Vector2(0.072, 0.28),
+    new THREE.Vector2(0.086, 0.35),
+    new THREE.Vector2(0.068, 0.42),
+    new THREE.Vector2(0.064, 0.62),
+    new THREE.Vector2(0.095, 0.68),
+    new THREE.Vector2(0.078, 0.72),
+    new THREE.Vector2(0.001, 0.72),
+  ];
+  const postGeo = new THREE.LatheGeometry(postProfile, 18);
+  const escutcheonGeo = new THREE.CylinderGeometry(0.155, 0.175, 0.045, 16);
+  const boltGeo = new THREE.CylinderGeometry(0.014, 0.014, 0.025, 6);
+  const midRingGeo = new THREE.TorusGeometry(0.088, 0.014, 8, 20);
+  const eyeletGeo = new THREE.TorusGeometry(0.032, 0.009, 6, 14);
+  const chainLinkGeo = new THREE.TorusGeometry(0.036, 0.0095, 6, 14);
+
+  const eyePoints: THREE.Vector3[] = [];
+  for (let i = 0; i < positions.length; i++) {
+    const { x, z, accentMat } = positions[i];
+    const esc = new THREE.Mesh(escutcheonGeo, brass);
+    esc.position.set(x, baseY + 0.022, z);
+    esc.castShadow = true;
+    parent.add(esc);
+
+    for (let b = 0; b < 4; b++) {
+      const ba = (b / 4) * Math.PI * 2 + Math.PI / 4;
+      const bolt = new THREE.Mesh(boltGeo, mats.brushedAluminumMat);
+      bolt.position.set(x + Math.cos(ba) * 0.132, baseY + 0.048, z + Math.sin(ba) * 0.132);
+      parent.add(bolt);
+    }
+
+    const post = new THREE.Mesh(postGeo, dark);
+    post.position.set(x, baseY + 0.04, z);
+    post.castShadow = true;
+    parent.add(post);
+
+    const midRing = new THREE.Mesh(midRingGeo, brass);
+    midRing.rotation.x = Math.PI / 2;
+    midRing.position.set(x, baseY + 0.39, z);
+    const neckRing = new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.012, 8, 20), brass);
+    neckRing.rotation.x = Math.PI / 2;
+    neckRing.position.set(x, baseY + 0.67, z);
+    parent.add(midRing, neckRing);
+
+    // Tangential chain eyelet lugs pointing toward adjacent bollards
+    const prev = positions[(i - 1 + positions.length) % positions.length];
+    const next = positions[(i + 1) % positions.length];
+    const tangent = new THREE.Vector2(next.x - prev.x, next.z - prev.z).normalize();
+    const eyeY = baseY + 0.68;
+    for (const dirSign of [-1, 1] as const) {
+      if (!closedLoop && ((i === 0 && dirSign === -1) || (i === positions.length - 1 && dirSign === 1))) {
+        continue;
+      }
+      const ex = x + tangent.x * 0.105 * dirSign;
+      const ez = z + tangent.y * 0.105 * dirSign;
+      const eye = new THREE.Mesh(eyeletGeo, brass);
+      eye.position.set(ex, eyeY, ez);
+      eye.rotation.y = Math.atan2(tangent.x, tangent.y) + Math.PI / 2;
+      parent.add(eye);
+    }
+
+    const lantern = buildCagedCrystalLantern(textures, mats, accentMat, 0.56, false, i % 2 === 0);
+    lantern.position.set(x, baseY + 0.76, z);
+    parent.add(lantern);
+
+    eyePoints.push(new THREE.Vector3(x, eyeY, z));
+  }
+
+  // Real articulated alternating 0° / 90° interlocking oval brass chain links along each catenary span
+  const spanCount = closedLoop ? eyePoints.length : eyePoints.length - 1;
+  for (let i = 0; i < spanCount; i++) {
+    const a = eyePoints[i].clone();
+    const b = eyePoints[(i + 1) % eyePoints.length].clone();
+    const spanDir = b.clone().sub(a);
+    const dist = spanDir.length();
+    if (dist < 0.3) continue;
+    spanDir.normalize();
+    a.addScaledVector(spanDir, 0.105);
+    b.addScaledVector(spanDir, -0.105);
+    const mid = a.clone().lerp(b, 0.5);
+    mid.y -= Math.min(0.22, dist * 0.10);
+    const curve = new THREE.CatmullRomCurve3([a, mid, b]);
+    const approxLen = a.distanceTo(mid) + mid.distanceTo(b);
+    // Oval link outer length = 2 * (0.036*1.40 + 0.0095) = 0.120m; inner eye = 0.082m -> 0.058m pitch physically interlocks
+    const linkCount = Math.max(12, Math.round(approxLen / 0.056));
+
+    for (let k = 0; k <= linkCount; k++) {
+      const t = k / linkCount;
+      const pt = curve.getPoint(t);
+      const tang = curve.getTangent(t).normalize();
+      const link = new THREE.Mesh(chainLinkGeo, brass);
+      link.position.copy(pt);
+      // Local Y of TorusGeometry (XY plane) aligns along tangent; twist 0° / 90° around tangent so links genuinely interlock
+      const qAlign = new THREE.Quaternion().setFromUnitVectors(UP, tang);
+      const qTwist = new THREE.Quaternion().setFromAxisAngle(UP, (k % 2) * (Math.PI / 2));
+      link.quaternion.copy(qAlign).multiply(qTwist);
+      link.scale.set(0.68, 1.40, 1.0);
+      parent.add(link);
+    }
+  }
+}
+
+/**
+ * True 4-bar mitered architectural picture frame with corner brass rosettes and recessed matte liner.
+ * Eliminates stretched BoxGeometry UV artifacts completely.
+ */
 function addFramedBoardToGroup(
   parent: THREE.Group,
   w: number,
@@ -353,62 +1120,121 @@ function addFramedBoardToGroup(
   z: number,
   rotY = 0,
   doubleSided = true,
+  textures?: ProceduralTextureSet,
 ): THREE.Group {
   const g = new THREE.Group();
   g.position.set(x, y, z);
   g.rotation.y = rotY;
-  const backing = new THREE.Mesh(new THREE.BoxGeometry(w + 0.18, h + 0.18, 0.12), frameMat);
+
+  const cleanBrass = textures ? getPolishedBrassMat(textures) : frameMat;
+  const darkLiner = textures ? getHonedBasaltMat(textures) : frameMat;
+  const isAluminumFrame = (frameMat as THREE.MeshStandardMaterial)?.color?.getHex?.() === 0xbac3cf;
+  const railMat = isAluminumFrame ? frameMat : cleanBrass;
+
+  // Recessed matte dark anodized backplate (cleanly contained inside outer brass rails)
+  const backing = new THREE.Mesh(new THREE.BoxGeometry(w + 0.04, h + 0.04, 0.085), darkLiner);
   backing.castShadow = true;
   g.add(backing);
+
+  // 4-bar outer proud molding rails + recessed inner dark reveal liner
+  const barT = 0.075;
+  const barD = 0.145;
+  for (const sy of [-1, 1] as const) {
+    const hRail = new THREE.Mesh(new THREE.BoxGeometry(w + barT * 2, barT, barD), railMat);
+    hRail.position.set(0, sy * (h * 0.5 + barT * 0.5), 0);
+    hRail.castShadow = true;
+    const hInner = new THREE.Mesh(new THREE.BoxGeometry(w + 0.02, 0.022, barD - 0.03), darkLiner);
+    hInner.position.set(0, sy * (h * 0.5 + 0.01), 0);
+    g.add(hRail, hInner);
+  }
+  for (const sx of [-1, 1] as const) {
+    const vRail = new THREE.Mesh(new THREE.BoxGeometry(barT, h + barT * 2, barD), railMat);
+    vRail.position.set(sx * (w * 0.5 + barT * 0.5), 0, 0);
+    vRail.castShadow = true;
+    const vInner = new THREE.Mesh(new THREE.BoxGeometry(0.022, h + 0.02, barD - 0.03), darkLiner);
+    vInner.position.set(sx * (w * 0.5 + 0.01), 0, 0);
+    g.add(vRail, vInner);
+  }
+
+  // 4 corner machined brass rosette medallions + center rivet domes (neatly seated within barT corner)
+  const rosetteGeo = new THREE.CylinderGeometry(0.048, 0.054, barD + 0.02, 8);
+  const rivetGeo = new THREE.SphereGeometry(0.02, 8, 8);
+  for (const sx of [-1, 1] as const) {
+    for (const sy of [-1, 1] as const) {
+      const rx = sx * (w * 0.5 + barT * 0.5);
+      const ry = sy * (h * 0.5 + barT * 0.5);
+      const ros = new THREE.Mesh(rosetteGeo, cleanBrass);
+      ros.rotation.x = Math.PI / 2;
+      ros.position.set(rx, ry, 0);
+      g.add(ros);
+      const rivF = new THREE.Mesh(rivetGeo, railMat);
+      rivF.position.set(rx, ry, (barD + 0.024) * 0.5);
+      g.add(rivF);
+      if (doubleSided) {
+        const rivB = new THREE.Mesh(rivetGeo, railMat);
+        rivB.position.set(rx, ry, -(barD + 0.024) * 0.5);
+        g.add(rivB);
+      }
+    }
+  }
+
   const front = new THREE.Mesh(new THREE.PlaneGeometry(w, h), boardMat);
-  front.position.z = 0.064;
+  front.position.z = 0.048;
   g.add(front);
   if (doubleSided) {
     const back = new THREE.Mesh(new THREE.PlaneGeometry(w, h), boardMat);
     back.rotation.y = Math.PI;
-    back.position.z = -0.064;
+    back.position.z = -0.048;
     g.add(back);
   }
   parent.add(g);
   return g;
 }
 
-function makeCarvedHandGeo(): THREE.ExtrudeGeometry {
-  const s = new THREE.Shape();
-  s.moveTo(-0.085, -0.105);
-  s.lineTo(0.085, -0.105);
-  s.lineTo(0.10, -0.015);
-  s.lineTo(0.15, 0.025); // thumb
-  s.lineTo(0.12, 0.065);
-  s.lineTo(0.08, 0.018);
-  s.lineTo(0.088, 0.13); // pinky
-  s.lineTo(0.052, 0.13);
-  s.lineTo(0.044, 0.032);
-  s.lineTo(0.036, 0.165); // ring
-  s.lineTo(0.0, 0.165);
-  s.lineTo(-0.004, 0.04);
-  s.lineTo(-0.012, 0.18); // middle
-  s.lineTo(-0.048, 0.18);
-  s.lineTo(-0.052, 0.04);
-  s.lineTo(-0.064, 0.155); // index
-  s.lineTo(-0.10, 0.155);
-  s.lineTo(-0.095, -0.015);
-  s.closePath();
+/**
+ * Clean beveled extruded geometric hand silhouette matching the original biometric lectern relief.
+ */
+function buildGeometricExtrudedHand(
+  textures: ProceduralTextureSet,
+): THREE.Mesh {
+  const handShape = new THREE.Shape();
+  handShape.moveTo(-0.11, -0.13);
+  handShape.lineTo(0.11, -0.13);
+  handShape.lineTo(0.13, -0.02);
+  handShape.lineTo(0.19, 0.03); // thumb
+  handShape.lineTo(0.15, 0.08);
+  handShape.lineTo(0.10, 0.02);
+  handShape.lineTo(0.11, 0.16); // pinky
+  handShape.lineTo(0.065, 0.16);
+  handShape.lineTo(0.055, 0.04);
+  handShape.lineTo(0.045, 0.20); // ring
+  handShape.lineTo(0.0, 0.20);
+  handShape.lineTo(-0.005, 0.05);
+  handShape.lineTo(-0.015, 0.22); // middle
+  handShape.lineTo(-0.06, 0.22);
+  handShape.lineTo(-0.065, 0.05);
+  handShape.lineTo(-0.08, 0.19); // index
+  handShape.lineTo(-0.125, 0.19);
+  handShape.lineTo(-0.12, -0.02);
+  handShape.closePath();
 
-  const geo = new THREE.ExtrudeGeometry(s, {
-    depth: 0.032,
+  const handGeo = new THREE.ExtrudeGeometry(handShape, {
+    depth: 0.042,
     bevelEnabled: true,
-    bevelThickness: 0.008,
-    bevelSize: 0.006,
+    bevelThickness: 0.01,
+    bevelSize: 0.008,
     bevelSegments: 2,
   });
-  geo.rotateX(-Math.PI / 2);
-  return geo;
+  handGeo.rotateX(-Math.PI / 2);
+  const mesh = new THREE.Mesh(handGeo, getSculptedHandSlateMat(textures));
+  mesh.castShadow = true;
+  return mesh;
 }
 
 /**
- * Builds the signature Carved Basalt & Champagne-Brass "Hand-Holding / Fingerprint Verification Stone Pillar"
- * with concentric glowing fingerprint pad, carved stone palm relief, animated beacon diamond, and Layer 2 click target.
+ * Builds the signature Carved Basalt & Champagne-Brass Biometric Fingerprint Verification Lectern
+ * with tiered bolted plinth, fluted inlaid shaft, scroll corbels, optical fingerprint well,
+ * anatomically sculpted 3D hand, and 3-axis kinetic astrolabe verification beacon.
  */
 function buildFingerprintVerificationPillar(
   textures: ProceduralTextureSet,
@@ -429,78 +1255,252 @@ function buildFingerprintVerificationPillar(
   const animatedNodes: THREE.Object3D[] = [];
   const accentMat = getAccentMat(textures, entry.accent, 0.85, 0.25, 0.18);
   const fpMat = getFingerprintPadMaterial(textures, entry.accent);
+  const cleanBrass = getPolishedBrassMat(textures);
+  const basalt = getHonedBasaltMat(textures);
+  const glassMat = getMuseumGlassMat(textures, 0xfef3c7);
 
-  const basePlinth = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.56, 0.68, 0.22, 8),
-    mats.obsidianSteelMat,
-  );
-  basePlinth.position.y = 0.11;
-  basePlinth.castShadow = true;
-  basePlinth.receiveShadow = true;
+  // 1. Two-tier octagonal basalt base with octagonal glowing seam channel + 8 brass anchor gussets & bolts
+  const lowerCurb = new THREE.Mesh(new THREE.CylinderGeometry(0.64, 0.70, 0.13, 8), basalt);
+  lowerCurb.position.y = 0.065;
+  lowerCurb.castShadow = true;
+  lowerCurb.receiveShadow = true;
 
-  const brassStep = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.46, 0.52, 0.07, 8),
-    mats.brassMat,
-  );
-  brassStep.position.y = 0.255;
+  const accentSeam = new THREE.Mesh(new THREE.TorusGeometry(0.515, 0.014, 8, 8), accentMat);
+  accentSeam.rotation.x = Math.PI / 2;
+  accentSeam.position.y = 0.134;
 
-  // Fluted carved stone column shaft
+  const upperStep = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.52, 0.11, 8), basalt);
+  upperStep.position.y = 0.19;
+  upperStep.castShadow = true;
+
+  const brassCollarBase = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.42, 0.065, 16), cleanBrass);
+  brassCollarBase.position.y = 0.275;
+  group.add(lowerCurb, accentSeam, upperStep, brassCollarBase);
+
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+    const gusset = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.12, 0.11), cleanBrass);
+    gusset.position.set(Math.cos(a) * 0.385, 0.255, Math.sin(a) * 0.385);
+    gusset.rotation.y = -a + Math.PI / 2;
+    const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.03, 6), mats.brushedAluminumMat);
+    bolt.position.set(Math.cos(a) * 0.56, 0.138, Math.sin(a) * 0.56);
+    group.add(gusset, bolt);
+  }
+
+  // 2. Fluted carved column shaft + contoured inlaid flutes + tight-fitting riveted clamping collars
   const shaftProfile = [
     new THREE.Vector2(0.001, 0.0),
     new THREE.Vector2(0.28, 0.0),
-    new THREE.Vector2(0.24, 0.12),
-    new THREE.Vector2(0.21, 0.45),
-    new THREE.Vector2(0.19, 0.72),
-    new THREE.Vector2(0.27, 0.84),
-    new THREE.Vector2(0.001, 0.84),
+    new THREE.Vector2(0.235, 0.11),
+    new THREE.Vector2(0.21, 0.44),
+    new THREE.Vector2(0.188, 0.64),
+    new THREE.Vector2(0.185, 0.72),
+    new THREE.Vector2(0.001, 0.72),
   ];
-  const shaft = new THREE.Mesh(
-    new THREE.LatheGeometry(shaftProfile, 16),
-    mats.obsidianSteelMat,
-  );
-  shaft.position.y = 0.29;
+  const shaft = new THREE.Mesh(new THREE.LatheGeometry(shaftProfile, 24), basalt);
+  shaft.position.y = 0.305;
   shaft.castShadow = true;
+  const neckCap = new THREE.Mesh(new THREE.CylinderGeometry(0.192, 0.202, 0.032, 20), cleanBrass);
+  neckCap.position.y = 1.025;
+  const pivotNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.17, 0.16, 18), basalt);
+  pivotNeck.position.y = 1.11;
+  group.add(shaft, neckCap, pivotNeck);
 
-  const midCollar = new THREE.Mesh(
-    new THREE.TorusGeometry(0.215, 0.02, 8, 24),
-    mats.brassMat,
-  );
-  midCollar.rotation.x = Math.PI / 2;
-  midCollar.position.y = 0.72;
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const ca = Math.cos(a);
+    const sa = Math.sin(a);
+    const isCardinalLight = i === 0 || i === 4;
+    const fluteCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(ca * 0.234, 0.42, sa * 0.234),
+      new THREE.Vector3(ca * 0.209, 0.745, sa * 0.209),
+      new THREE.Vector3(ca * 0.185, 1.015, sa * 0.185),
+    ]);
+    const flute = new THREE.Mesh(
+      new THREE.TubeGeometry(fluteCurve, 12, 0.011, 6, false),
+      isCardinalLight ? accentMat : cleanBrass,
+    );
+    group.add(flute);
+  }
 
-  // Sloped obsidian touch-console lectern head
+  for (const [cy, collarR] of [
+    [0.54, 0.226],
+    [0.88, 0.198],
+  ] as Array<[number, number]>) {
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(collarR, 0.018, 10, 28), cleanBrass);
+    collar.rotation.x = Math.PI / 2;
+    collar.position.y = cy;
+    group.add(collar);
+    for (let r = 0; r < 8; r++) {
+      const ra = (r / 8) * Math.PI * 2;
+      const rivet = new THREE.Mesh(new THREE.SphereGeometry(0.013, 6, 6), mats.brushedAluminumMat);
+      rivet.position.set(Math.cos(ra) * (collarR + 0.016), cy, Math.sin(ra) * (collarR + 0.016));
+      group.add(rivet);
+    }
+  }
+
+  // 3. Machined inclined biometric lectern console
   const cap = new THREE.Group();
-  cap.position.set(0, 1.15, 0.04);
-  cap.rotation.x = 0.46;
+  cap.position.set(0, 1.20, 0.02);
+  cap.rotation.x = 0.45;
+  cap.updateMatrix();
 
-  const slateBlock = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.11, 0.66), mats.obsidianSteelMat);
+  // 4 cantilevered brass scroll corbels terminating flush into the exact tilted underside of the console
+  for (const [cx, cz] of [
+    [-0.23, 0.15],
+    [0.23, 0.15],
+    [-0.23, -0.15],
+    [0.23, -0.15],
+  ] as Array<[number, number]>) {
+    const ang = Math.atan2(cz, cx);
+    const startPt = new THREE.Vector3(Math.cos(ang) * 0.195, 0.88, Math.sin(ang) * 0.195);
+    const endPt = new THREE.Vector3(cx, -0.048, cz).applyMatrix4(cap.matrix);
+    const midPt = new THREE.Vector3(Math.cos(ang) * 0.27, (0.88 + endPt.y) * 0.48, Math.sin(ang) * 0.27);
+    const curve = new THREE.CatmullRomCurve3([startPt, midPt, endPt]);
+    group.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 12, 0.019, 8, false), cleanBrass));
+  }
+
+  const cw = 0.84;
+  const cd = 0.72;
+  const underCradle = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.07, 0.28), basalt);
+  underCradle.position.set(0, -0.068, 0);
+  const slateBlock = new THREE.Mesh(new THREE.BoxGeometry(cw, 0.105, cd), basalt);
   slateBlock.castShadow = true;
-  const brassRim = new THREE.Mesh(new THREE.BoxGeometry(0.70, 0.032, 0.60), mats.brassMat);
-  brassRim.position.y = 0.062;
+  cap.add(underCradle, slateBlock);
 
-  // Fingerprint circular stone disc + biometric halo ring
-  const fpDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.22, 0.025, 28), fpMat);
-  fpDisc.position.set(-0.12, 0.088, 0.0);
-  const fpHalo = new THREE.Mesh(new THREE.TorusGeometry(0.225, 0.015, 8, 28), accentMat);
+  // Clean 4-bar beveled satin-brass perimeter frame + 4 corner hex rosettes
+  const railW = 0.048;
+  for (const sz of [-1, 1] as const) {
+    const rFB = new THREE.Mesh(new THREE.BoxGeometry(cw + 0.02, 0.036, railW), cleanBrass);
+    rFB.position.set(0, 0.056, sz * (cd * 0.5 - railW * 0.4));
+    cap.add(rFB);
+  }
+  for (const sx of [-1, 1] as const) {
+    const rLR = new THREE.Mesh(new THREE.BoxGeometry(railW, 0.036, cd + 0.02), cleanBrass);
+    rLR.position.set(sx * (cw * 0.5 - railW * 0.4), 0.056, 0);
+    cap.add(rLR);
+    // Glowing accent side ventilation slots
+    for (const vz of [-0.14, 0, 0.14] as const) {
+      const vent = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.024, 0.085), accentMat);
+      vent.position.set(sx * (cw * 0.5 + 0.004), 0.0, vz);
+      cap.add(vent);
+    }
+  }
+  for (const sx of [-1, 1] as const) {
+    for (const sz of [-1, 1] as const) {
+      const ros = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.036, 0.042, 6), cleanBrass);
+      ros.position.set(sx * (cw * 0.5 - 0.02), 0.058, sz * (cd * 0.5 - 0.02));
+      cap.add(ros);
+    }
+  }
+
+  // Front chamfered engraved nameplate bar on lower console lip
+  const nameBar = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.026, 0.034), cleanBrass);
+  nameBar.position.set(0, 0.012, cd * 0.5 + 0.012);
+  cap.add(nameBar);
+
+  // Left: Optical Biometric Fingerprint Scanner Well + 12 calibration lugs + sapphire lens
+  const fpWellRim = new THREE.Mesh(new THREE.TorusGeometry(0.215, 0.018, 10, 32), cleanBrass);
+  fpWellRim.rotation.x = Math.PI / 2;
+  fpWellRim.position.set(-0.175, 0.068, -0.01);
+  const fpDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.198, 0.204, 0.022, 32), fpMat);
+  fpDisc.position.set(-0.175, 0.064, -0.01);
+  const fpHalo = new THREE.Mesh(new THREE.TorusGeometry(0.206, 0.011, 8, 32), accentMat);
   fpHalo.rotation.x = Math.PI / 2;
-  fpHalo.position.set(-0.12, 0.095, 0.0);
+  fpHalo.position.set(-0.175, 0.078, -0.01);
+  const fpLens = new THREE.Mesh(new THREE.CylinderGeometry(0.194, 0.194, 0.008, 32), glassMat);
+  fpLens.position.set(-0.175, 0.082, -0.01);
+  cap.add(fpWellRim, fpDisc, fpHalo, fpLens);
 
-  // Carved Stone Hand Cradle beside fingerprint scanner
-  const handMesh = new THREE.Mesh(makeCarvedHandGeo(), mats.brushedAluminumMat);
-  handMesh.position.set(0.17, 0.078, 0.03);
-  handMesh.castShadow = true;
+  for (let t = 0; t < 12; t++) {
+    const ta = (t / 12) * Math.PI * 2;
+    const tick = new THREE.Mesh(
+      new THREE.BoxGeometry(t % 3 === 0 ? 0.013 : 0.009, 0.012, 0.016),
+      t % 3 === 0 ? accentMat : cleanBrass,
+    );
+    tick.position.set(-0.175 + Math.cos(ta) * 0.244, 0.059, -0.01 + Math.sin(ta) * 0.244);
+    tick.rotation.y = -ta + Math.PI / 2;
+    cap.add(tick);
+  }
 
-  cap.add(slateBlock, brassRim, fpDisc, fpHalo, handMesh);
+  // Right: Original beveled extruded geometric hand seated cleanly on the dark lectern console
+  const handSculpt = buildGeometricExtrudedHand(textures);
+  handSculpt.scale.set(0.88, 0.74, 0.88);
+  handSculpt.position.set(0.202, 0.054, 0.014);
+  cap.add(handSculpt);
 
-  // Subtle hovering crystal scan beacon
+  // Soft vertically-feathered additive optical projection beam matched flush to the tilted scanner lens plane
+  const beamSegs = 28;
+  const beamPositions: number[] = [];
+  const beamUvs: number[] = [];
+  const beamIndices: number[] = [];
+  const rBot = 0.19;
+  const rTop = 0.056;
+  const topCenter = new THREE.Vector3(0, 1.56, 0.03);
+  for (let i = 0; i <= beamSegs; i++) {
+    const u = i / beamSegs;
+    const th = u * Math.PI * 2;
+    const ct = Math.cos(th);
+    const st = Math.sin(th);
+    const pBot = new THREE.Vector3(-0.175 + ct * rBot, 0.083, -0.01 + st * rBot).applyMatrix4(cap.matrix);
+    const pTop = new THREE.Vector3(topCenter.x + ct * rTop, topCenter.y, topCenter.z + st * rTop);
+    beamPositions.push(pBot.x, pBot.y, pBot.z, pTop.x, pTop.y, pTop.z);
+    beamUvs.push(u, 0, u, 1);
+    if (i < beamSegs) {
+      const a = i * 2;
+      const b = a + 2;
+      beamIndices.push(a, b, b + 1, a, b + 1, a + 1);
+    }
+  }
+  const beamGeo = new THREE.BufferGeometry();
+  beamGeo.setAttribute('position', new THREE.Float32BufferAttribute(beamPositions, 3));
+  beamGeo.setAttribute('uv', new THREE.Float32BufferAttribute(beamUvs, 2));
+  beamGeo.setIndex(beamIndices);
+  beamGeo.computeVertexNormals();
+  const beamCone = new THREE.Mesh(beamGeo, getOpticalBeamMat(textures, entry.accent));
+  group.add(cap, beamCone);
+
+  // 4. 3-Axis Kinetic Astrolabe Verification Beacon hovering above lectern (zero z-fighting notches!)
   const beacon = new THREE.Group();
-  beacon.position.set(0, 1.56, 0.06);
+  beacon.position.set(0, 1.68, 0.03);
   beacon.userData.noMerge = true;
-  const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.105, 0), accentMat);
-  crystal.scale.set(0.85, 1.35, 0.85);
-  const orbitRing = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.011, 8, 24), accentMat);
-  orbitRing.rotation.x = 0.75;
-  beacon.add(crystal, orbitRing);
+  beacon.userData.noSpin = true;
+
+  const crystalCore = addShiningCrystalCore(beacon, textures, entry.accent, 0.105, 0.85, 1.42, 0.85, 0);
+  addBeaconLightAnchor(beacon, 0, 0, 0, entry.accent, 6.2, 0.92);
+
+  const outerGimbal = new THREE.Group();
+  outerGimbal.rotation.set(0.55, 0.2, 0.25);
+  const outerTorus = new THREE.Mesh(new THREE.TorusGeometry(0.23, 0.010, 10, 36), cleanBrass);
+  outerGimbal.add(outerTorus);
+  for (let k = 0; k < 2; k++) {
+    const ka = k * Math.PI;
+    const trunnion = new THREE.Mesh(new THREE.SphereGeometry(0.016, 10, 10), cleanBrass);
+    trunnion.position.set(Math.cos(ka) * 0.23, Math.sin(ka) * 0.23, 0);
+    outerGimbal.add(trunnion);
+  }
+
+  const innerGimbal = new THREE.Group();
+  innerGimbal.rotation.set(-0.68, 0.4, -0.3);
+  const innerTorus = new THREE.Mesh(new THREE.TorusGeometry(0.168, 0.0085, 10, 32), accentMat);
+  innerGimbal.add(innerTorus);
+  for (let k = 0; k < 2; k++) {
+    const ka = k * Math.PI + Math.PI / 2;
+    const node = new THREE.Mesh(new THREE.SphereGeometry(0.014, 10, 10), cleanBrass);
+    node.position.set(Math.cos(ka) * 0.168, Math.sin(ka) * 0.168, 0);
+    innerGimbal.add(node);
+  }
+
+  beacon.add(outerGimbal, innerGimbal);
+  beacon.userData.onEnvironmentUpdate = (env: { elapsed: number }) => {
+    const t = env.elapsed || 0;
+    beacon.position.y = 1.66 + Math.sin(t * 2.1 + lx * 0.3) * 0.032;
+    crystalCore.rotation.y = t * 1.1;
+    outerGimbal.rotation.z = t * 0.78;
+    outerGimbal.rotation.y = t * 0.42;
+    innerGimbal.rotation.z = -t * 1.05;
+    innerGimbal.rotation.x = -0.68 + Math.sin(t * 0.9) * 0.22;
+  };
   animatedNodes.push(beacon);
 
   // Invisible Layer 2 interactive hit target
@@ -514,7 +1514,7 @@ function buildFingerprintVerificationPillar(
   hitTarget.userData.nonCollidable = true;
   hitTarget.userData.ossInspectId = entry.id;
 
-  group.add(basePlinth, brassStep, shaft, midCollar, cap, beacon, hitTarget);
+  group.add(beacon, hitTarget);
   return { group, animatedNodes, hitTarget };
 }
 
@@ -659,32 +1659,18 @@ function buildCentralGitHubMonument(
 
   group.add(tier1, emeraldSeam, tier2, tier3);
 
-  // 8 perimeter brass bollards + catenary bronze chains
+  // 8 detailed perimeter turned brass & obsidian stanchion bollards + real interlocking chains
   const bollardR = 4.05;
-  const bollardPts: THREE.Vector3[] = [];
+  const hubStanchions: Array<{ x: number; z: number; accentMat: THREE.Material }> = [];
   for (let i = 0; i < 8; i++) {
     const ang = (i / 8) * Math.PI * 2 + Math.PI / 8;
-    const bx = Math.cos(ang) * bollardR;
-    const bz = Math.sin(ang) * bollardR;
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 0.72, 10), mats.brassMat);
-    post.position.set(bx, 0.72, bz);
-    post.castShadow = true;
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), emeraldMat);
-    cap.position.set(bx, 1.12, bz);
-    group.add(post, cap);
-    bollardPts.push(new THREE.Vector3(bx, 0.98, bz));
+    hubStanchions.push({
+      x: Math.cos(ang) * bollardR,
+      z: Math.sin(ang) * bollardR,
+      accentMat: emeraldMat,
+    });
   }
-  for (let i = 0; i < 8; i++) {
-    const a = bollardPts[i];
-    const b = bollardPts[(i + 1) % 8];
-    const mid = a.clone().lerp(b, 0.5);
-    mid.y -= 0.16;
-    const chain = new THREE.Mesh(
-      new THREE.TubeGeometry(new THREE.CatmullRomCurve3([a, mid, b]), 10, 0.022, 6, false),
-      mats.brassMat,
-    );
-    group.add(chain);
-  }
+  addDetailedStanchionRing(group, textures, mats, hubStanchions, 0.36, true);
 
   // 2. Four swept architectural flying buttress arches converging at y = 10.6m
   for (let i = 0; i < 4; i++) {
@@ -743,8 +1729,8 @@ function buildCentralGitHubMonument(
     '1,321 Files · code-charity Member · locvel Admin · NandhaKishorM/laya (322)',
     '#10b981',
   );
-  addFramedBoardToGroup(group, 4.4, 2.2, ledgerMat, mats.brassMat, -2.55, 2.75, 0, -Math.PI / 2, true);
-  addFramedBoardToGroup(group, 4.4, 2.2, ledgerMat, mats.brassMat, 0, 2.75, -2.55, 0, true);
+  addFramedBoardToGroup(group, 4.4, 2.2, ledgerMat, mats.brassMat, -2.55, 2.75, 0, -Math.PI / 2, true, textures);
+  addFramedBoardToGroup(group, 4.4, 2.2, ledgerMat, mats.brassMat, 0, 2.75, -2.55, 0, true, textures);
 
   // 4. Animated Commit-DAG Constellation Orrery crowning the spire (y = 13.2m)
   const orrery = new THREE.Group();
@@ -1169,34 +2155,53 @@ function buildRealCodeCharityLogo3D(
   backPlate.rotation.y = Math.PI;
   backPlate.position.z = -0.094;
 
-  // Machined Champagne-Brass, Obsidian & Amber Astrolabe Bezel + 24 Radial Index Lugs
+  // Machined Champagne-Brass, Obsidian & Amber Astrolabe Bezel + 24 Radial Index Lugs + Gear Teeth + Cardinal Pointers
+  const cleanBrass = getPolishedBrassMat(textures);
   const outerObsidianBezel = new THREE.Mesh(
-    new THREE.TorusGeometry(discR + 0.05, 0.105, 14, 56),
+    new THREE.TorusGeometry(discR + 0.05, 0.105, 16, 64),
     mats.obsidianSteelMat,
   );
   outerObsidianBezel.castShadow = true;
 
   const midBrassBezel = new THREE.Mesh(
-    new THREE.TorusGeometry(discR - 0.055, 0.048, 12, 56),
-    mats.brassMat,
+    new THREE.TorusGeometry(discR - 0.055, 0.048, 12, 64),
+    cleanBrass,
+  );
+
+  const outerBrassTrim = new THREE.Mesh(
+    new THREE.TorusGeometry(discR + 0.155, 0.022, 10, 64),
+    cleanBrass,
   );
 
   const innerAmberHalo = new THREE.Mesh(
-    new THREE.TorusGeometry(discR - 0.12, 0.02, 8, 56),
+    new THREE.TorusGeometry(discR - 0.12, 0.02, 8, 64),
     amberRimMat,
   );
 
-  medallion.add(discCore, frontPlate, backPlate, outerObsidianBezel, midBrassBezel, innerAmberHalo);
+  medallion.add(discCore, frontPlate, backPlate, outerObsidianBezel, midBrassBezel, outerBrassTrim, innerAmberHalo);
 
   const lugGeo = new THREE.BoxGeometry(0.055, 0.16, 0.25);
+  const rivetPinGeo = new THREE.CylinderGeometry(0.018, 0.018, 0.27, 8);
   for (let i = 0; i < 24; i++) {
     const ang = (i / 24) * Math.PI * 2;
-    const lug = new THREE.Mesh(lugGeo, i % 3 === 0 ? mats.brassMat : mats.brushedAluminumMat);
+    const lug = new THREE.Mesh(lugGeo, i % 3 === 0 ? cleanBrass : mats.brushedAluminumMat);
     const rLug = discR + 0.06;
     lug.position.set(Math.cos(ang) * rLug, Math.sin(ang) * rLug, 0);
     lug.rotation.z = ang - Math.PI / 2;
     if (i % 3 === 0) lug.scale.set(1.25, 1.35, 1.08);
     medallion.add(lug);
+
+    const pin = new THREE.Mesh(rivetPinGeo, cleanBrass);
+    pin.rotation.x = Math.PI / 2;
+    pin.position.set(Math.cos(ang) * (discR - 0.055), Math.sin(ang) * (discR - 0.055), 0);
+    medallion.add(pin);
+  }
+  for (let c = 0; c < 4; c++) {
+    const ca = (c / 4) * Math.PI * 2;
+    const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.18, 4), cleanBrass);
+    arrow.position.set(Math.cos(ca) * (discR + 0.21), Math.sin(ca) * (discR + 0.21), 0);
+    arrow.rotation.z = ca - Math.PI / 2;
+    medallion.add(arrow);
   }
 
   // 2. Sculpted 3-Part Articulated 3D Relief Crowd (trousers + colored coat torso + head sphere) on BOTH faces
@@ -1309,24 +2314,34 @@ function buildCodeCharityMonument(
   const deg = Math.PI / 180;
   const UP = new THREE.Vector3(0, 1, 0);
 
+  const cleanBrass = getPolishedBrassMat(textures);
+  const darkBasalt = getHonedBasaltMat(textures);
+
   // 1. Stepped Dodecagonal Obsidian, Champagne-Brass & Warm-Amber Sanctuary Terrace (r <= 4.35m)
   const lowerPlinth = new THREE.Mesh(
     new THREE.CylinderGeometry(4.14, 4.35, 0.28, 12),
-    mats.obsidianSteelMat,
+    darkBasalt,
   );
   lowerPlinth.position.y = 0.14;
   lowerPlinth.castShadow = true;
   lowerPlinth.receiveShadow = true;
 
+  const lowerRimBevel = new THREE.Mesh(
+    new THREE.TorusGeometry(4.14, 0.026, 8, 48),
+    cleanBrass,
+  );
+  lowerRimBevel.rotation.x = Math.PI / 2;
+  lowerRimBevel.position.y = 0.285;
+
   const brassStepTrim = new THREE.Mesh(
     new THREE.CylinderGeometry(3.68, 3.78, 0.08, 12),
-    mats.brassMat,
+    cleanBrass,
   );
   brassStepTrim.position.y = 0.32;
 
   const upperDais = new THREE.Mesh(
     new THREE.CylinderGeometry(3.44, 3.64, 0.28, 12),
-    mats.obsidianSteelMat,
+    darkBasalt,
   );
   upperDais.position.y = 0.5;
   upperDais.castShadow = true;
@@ -1339,61 +2354,60 @@ function buildCodeCharityMonument(
   amberStepStrip.rotation.x = Math.PI / 2;
   amberStepStrip.position.y = 0.65;
 
-  group.add(lowerPlinth, brassStepTrim, upperDais, amberStepStrip);
+  group.add(lowerPlinth, lowerRimBevel, brassStepTrim, upperDais, amberStepStrip);
 
-  // Flush Brass Compass Floor Inlay around Upper Dais Deck (y = 0.646m)
+  // 12 Corner Brass Anchor Plates + Recessed Amber Light Slits along Lower Plinth Riser
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2 + Math.PI / 12;
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.24, 0.06), cleanBrass);
+    plate.position.set(Math.cos(a) * 4.24, 0.14, Math.sin(a) * 4.24);
+    plate.rotation.y = -a + Math.PI / 2;
+    const slit = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.16, 0.04), amberMat);
+    slit.position.set(Math.cos(a + Math.PI / 12) * 4.12, 0.14, Math.sin(a + Math.PI / 12) * 4.12);
+    slit.rotation.y = -(a + Math.PI / 12) + Math.PI / 2;
+    group.add(plate, slit);
+  }
+
+  // Flush Flat Brass Compass Floor Inlay + 36 Degree Ticks (strictly clearing walker promenade r = 2.71 .. 3.17m)
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * Math.PI * 2;
-    const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.02, 0.86), mats.brassMat);
-    spoke.position.set(Math.cos(a) * 2.9, 0.646, Math.sin(a) * 2.9);
+    const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.006, 0.16), cleanBrass);
+    spoke.position.set(Math.cos(a) * 2.58, 0.643, Math.sin(a) * 2.58);
     spoke.rotation.y = -a + Math.PI / 2;
     group.add(spoke);
   }
-  const floorInlayRing = new THREE.Mesh(new THREE.TorusGeometry(2.66, 0.03, 8, 48), mats.brassMat);
-  floorInlayRing.rotation.x = Math.PI / 2;
-  floorInlayRing.position.y = 0.65;
-  group.add(floorInlayRing);
+  for (let t = 0; t < 36; t++) {
+    const ta = (t / 36) * Math.PI * 2;
+    const tick = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.006, 0.10), cleanBrass);
+    tick.position.set(Math.cos(ta) * 3.33, 0.643, Math.sin(ta) * 3.33);
+    tick.rotation.y = -ta + Math.PI / 2;
+    group.add(tick);
+  }
+  const floorInlayRing = new THREE.Mesh(new THREE.RingGeometry(2.47, 2.53, 48), cleanBrass);
+  floorInlayRing.rotation.x = -Math.PI / 2;
+  floorInlayRing.position.y = 0.643;
+  const floorOuterRing = new THREE.Mesh(new THREE.RingGeometry(3.22, 3.27, 48), cleanBrass);
+  floorOuterRing.rotation.x = -Math.PI / 2;
+  floorOuterRing.position.y = 0.643;
+  group.add(floorInlayRing, floorOuterRing);
 
-  // 10 Sculpted Perimeter Stanchion Bollards + Brass Guard Chains seated squarely on lowerPlinth rim (r = 3.96m)
-  const bollardCoords: THREE.Vector3[] = [];
+  // 10 Sculpted Turned Stanchion Bollards + Real Interlocking Forged Chains + Caged Jewel Lanterns (r = 3.96m)
+  const stanchions: Array<{ x: number; z: number; accentMat: THREE.Material }> = [];
   for (let i = 0; i < 10; i++) {
     const a = (132 + (i / 9) * 276) * deg;
-    const bx = Math.cos(a) * 3.96;
-    const bz = Math.sin(a) * 3.96;
-
-    const footPad = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.15, 0.06, 8), mats.brassMat);
-    footPad.position.set(bx, 0.31, bz);
-
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.1, 0.68, 10), mats.obsidianSteelMat);
-    post.position.set(bx, 0.68, bz);
-    post.castShadow = true;
-
-    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.07, 10), mats.brassMat);
-    collar.position.set(bx, 1.055, bz);
-
-    const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.095, 0), i % 2 === 0 ? amberMat : skyMat);
-    orb.position.set(bx, 1.2, bz);
-
-    group.add(footPad, post, collar, orb);
-    bollardCoords.push(new THREE.Vector3(bx, 0.99, bz));
+    stanchions.push({
+      x: Math.cos(a) * 3.96,
+      z: Math.sin(a) * 3.96,
+      accentMat: i % 2 === 0 ? amberMat : skyMat,
+    });
   }
-  for (let i = 0; i < bollardCoords.length - 1; i++) {
-    const a = bollardCoords[i];
-    const b = bollardCoords[i + 1];
-    const mid = a.clone().lerp(b, 0.5);
-    mid.y -= 0.14;
-    const chain = new THREE.Mesh(
-      new THREE.TubeGeometry(new THREE.CatmullRomCurve3([a, mid, b]), 10, 0.02, 6, false),
-      mats.brassMat,
-    );
-    group.add(chain);
-  }
+  addDetailedStanchionRing(group, textures, mats, stanchions, 0.28, false);
 
-  // 14 Sculpted 3-Part Miniature 3D Community Walkers gathering around the open East/North/West Terrace Rim (zero plaque obstruction!)
+  // 14 Sculpted Multi-Part Articulated Community Walkers gathering cleanly in clear Terrace Promenade (r = 2.84 .. 3.04m)
   const walkerAnglesDeg = [184, 197, 210, 224, 238, 252, 265, 278, 292, 306, 320, 334, 346, 357];
   for (let w = 0; w < walkerAnglesDeg.length; w++) {
     const wa = walkerAnglesDeg[w] * deg;
-    const wr = 2.94 + (w % 3) * 0.14;
+    const wr = 2.86 + (w % 3) * 0.085;
     const wx = Math.cos(wa) * wr;
     const wz = Math.sin(wa) * wr;
     const coatColor = CODE_CHARITY_COAT_PALETTE[w % CODE_CHARITY_COAT_PALETTE.length];
@@ -1401,35 +2415,70 @@ function buildCodeCharityMonument(
     const coatMat = getAccentMat(textures, coatColor, 0.18, 0.12, 0.45);
     const headMat = getAccentMat(textures, headColor, 0.08, 0.08, 0.5);
 
-    const wPlinth = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.04, 10), mats.brassMat);
-    wPlinth.position.set(wx, 0.66, wz);
+    const wGrp = new THREE.Group();
+    wGrp.position.set(wx, 0.64, wz);
+    wGrp.rotation.y = Math.atan2(-wx, -wz);
 
-    const wLegs = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.042, 0.12, 8), mats.obsidianSteelMat);
-    wLegs.position.set(wx, 0.74, wz);
+    const wPlinth = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.135, 0.04, 14), cleanBrass);
+    wPlinth.position.y = 0.02;
 
-    const wTorso = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.06, 0.16, 10), coatMat);
-    wTorso.position.set(wx, 0.87, wz);
+    // Paired boots & legs
+    for (const sx of [-0.024, 0.024] as const) {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.02, 0.14, 8), darkBasalt);
+      leg.position.set(sx, 0.11, sx > 0 ? 0.012 : -0.012);
+      const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.02, 0.042), cleanBrass);
+      shoe.position.set(sx, 0.048, sx > 0 ? 0.02 : -0.004);
+      wGrp.add(leg, shoe);
+    }
+
+    // Belted coat torso + smooth spherical shoulders + tapered arms + neck + natural hair
+    const wTorso = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.062, 0.17, 12), coatMat);
+    wTorso.position.y = 0.255;
     wTorso.castShadow = true;
+    const wBelt = new THREE.Mesh(new THREE.CylinderGeometry(0.059, 0.061, 0.024, 12), cleanBrass);
+    wBelt.position.y = 0.225;
+    const wNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.02, 0.036, 8), headMat);
+    wNeck.position.y = 0.348;
+    wGrp.add(wPlinth, wTorso, wBelt, wNeck);
 
-    const wHead = new THREE.Mesh(new THREE.SphereGeometry(0.046, 10, 10), headMat);
-    wHead.position.set(wx, 0.99, wz);
+    for (const sx of [-1, 1] as const) {
+      const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 8), coatMat);
+      shoulder.position.set(sx * 0.05, 0.32, 0);
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.013, 0.125, 8), coatMat);
+      arm.position.set(sx * 0.064, 0.262, sx * 0.01);
+      arm.rotation.z = sx * 0.22;
+      arm.rotation.x = sx * -0.18;
+      const handDot = new THREE.Mesh(new THREE.SphereGeometry(0.015, 6, 6), headMat);
+      handDot.position.set(sx * 0.077, 0.205, sx * 0.022);
+      wGrp.add(shoulder, arm, handDot);
+    }
 
-    group.add(wPlinth, wLegs, wTorso, wHead);
+    const wHead = new THREE.Mesh(new THREE.SphereGeometry(0.044, 12, 10), headMat);
+    wHead.position.y = 0.392;
+    const wHair = new THREE.Mesh(
+      new THREE.SphereGeometry(0.046, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.56),
+      darkBasalt,
+    );
+    wHair.position.y = 0.396;
+    wHair.rotation.x = -0.22;
+    wGrp.add(wHead, wHair);
+
+    group.add(wGrp);
   }
 
   // 2. Machined Fluted Titanium, Obsidian & Warm-Amber Pedestal Drum (y = 0.64 .. 2.78m)
-  const drumLowerBrass = new THREE.Mesh(new THREE.CylinderGeometry(2.36, 2.42, 0.14, 24), mats.brassMat);
+  const drumLowerBrass = new THREE.Mesh(new THREE.CylinderGeometry(2.36, 2.42, 0.14, 32), cleanBrass);
   drumLowerBrass.position.y = 0.71;
 
-  const drumCore = new THREE.Mesh(new THREE.CylinderGeometry(2.16, 2.28, 1.64, 24), mats.obsidianSteelMat);
+  const drumCore = new THREE.Mesh(new THREE.CylinderGeometry(2.16, 2.28, 1.64, 32), darkBasalt);
   drumCore.position.y = 1.6;
   drumCore.castShadow = true;
   drumCore.receiveShadow = true;
 
-  const drumUpperBrass = new THREE.Mesh(new THREE.CylinderGeometry(2.34, 2.22, 0.14, 24), mats.brassMat);
+  const drumUpperBrass = new THREE.Mesh(new THREE.CylinderGeometry(2.34, 2.22, 0.14, 32), cleanBrass);
   drumUpperBrass.position.y = 2.49;
 
-  const drumCrownDeck = new THREE.Mesh(new THREE.CylinderGeometry(2.38, 2.44, 0.22, 24), mats.obsidianSteelMat);
+  const drumCrownDeck = new THREE.Mesh(new THREE.CylinderGeometry(2.38, 2.44, 0.22, 32), darkBasalt);
   drumCrownDeck.position.y = 2.67;
   group.add(drumLowerBrass, drumCore, drumUpperBrass, drumCrownDeck);
 
@@ -1454,19 +2503,20 @@ function buildCodeCharityMonument(
     }
   }
 
-  // 3. Three Museum Exhibition Plaques with Rear Struts & Warm Brass Gooseneck Gallery Lamps
+  // 3. Three Museum Exhibition Plaques with Clean Mitered Frames, Rear Struts & Warm Brass Gooseneck Lamps
   const mainPlaqueMat = getCodeCharityHeroPlaqueMaterial(textures);
   const frontPlaque = addFramedBoardToGroup(
     group,
     3.04,
     1.46,
     mainPlaqueMat,
-    mats.brassMat,
+    cleanBrass,
     0,
     1.56,
     2.58,
     0,
     false,
+    textures,
   );
   for (const sx of [-0.92, 0.92] as const) {
     for (const sy of [-0.34, 0.34] as const) {
@@ -1476,20 +2526,29 @@ function buildCodeCharityMonument(
     }
   }
   for (const lx of [-0.72, 0.72] as const) {
+    const rosette = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.064, 0.045, 12), cleanBrass);
+    rosette.rotation.x = Math.PI / 2;
+    rosette.position.set(lx, 2.66, 2.27);
     const lampCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(lx, 2.68, 2.32),
-      new THREE.Vector3(lx, 2.7, 2.58),
-      new THREE.Vector3(lx, 2.54, 2.78),
+      new THREE.Vector3(lx, 2.66, 2.25),
+      new THREE.Vector3(lx, 2.69, 2.52),
+      new THREE.Vector3(lx, 2.56, 2.76),
     ]);
-    const armMesh = new THREE.Mesh(new THREE.TubeGeometry(lampCurve, 10, 0.026, 8, false), mats.brassMat);
-    group.add(armMesh);
+    const armMesh = new THREE.Mesh(new THREE.TubeGeometry(lampCurve, 12, 0.025, 8, false), cleanBrass);
+    group.add(armMesh, rosette);
   }
-  const lampHood = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.06, 0.14), mats.brassMat);
-  lampHood.position.set(0, 2.55, 2.78);
-  const lampTube = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 1.72, 8), mats.warmLampMat);
+  const lampHood = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.055, 0.14), cleanBrass);
+  lampHood.position.set(0, 2.55, 2.76);
+  const lampTube = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 1.74, 10), mats.warmLampMat);
   lampTube.rotation.z = Math.PI / 2;
-  lampTube.position.set(0, 2.51, 2.78);
+  lampTube.position.set(0, 2.522, 2.76);
   group.add(lampHood, lampTube);
+  for (const capX of [-0.91, 0.91] as const) {
+    const endCap = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.075, 0.15), cleanBrass);
+    endCap.position.set(capX, 2.542, 2.76);
+    group.add(endCap);
+  }
+  addBeaconLightAnchor(group, 0, 2.36, 2.95, 0xffd28a, 8.5, 1.65);
 
   const leftSpecMat = getCodeCharityWingSpecPlaqueMaterial(textures, 'left');
   const rightSpecMat = getCodeCharityWingSpecPlaqueMaterial(textures, 'right');
@@ -1512,17 +2571,18 @@ function buildCodeCharityMonument(
       wz,
       sign * az,
       false,
+      textures,
     );
     for (const sx of [-0.56, 0.56] as const) {
-      const strut = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.42), mats.obsidianSteelMat);
+      const strut = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.42), darkBasalt);
       strut.position.set(sx, 0, -0.24);
       wingBoard.add(strut);
     }
-    const wingLampArm = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.04, 0.2), mats.brassMat);
-    wingLampArm.position.set(0, 0.72, 0.12);
+    const wingLampArm = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.042, 0.24), cleanBrass);
+    wingLampArm.position.set(0, 0.655, 0.11);
     const wingLampGlow = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.96, 8), mats.warmLampMat);
     wingLampGlow.rotation.z = Math.PI / 2;
-    wingLampGlow.position.set(0, 0.69, 0.19);
+    wingLampGlow.position.set(0, 0.628, 0.19);
     wingBoard.add(wingLampArm, wingLampGlow);
   }
 
@@ -1536,11 +2596,11 @@ function buildCodeCharityMonument(
     const cosA = Math.cos(ang);
     const sinA = Math.sin(ang);
 
-    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.44, 0.68), mats.obsidianSteelMat);
+    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.44, 0.68), darkBasalt);
     shoe.position.set(cosA * 1.98, 3.0, sinA * 1.98);
     shoe.rotation.y = -ang;
     shoe.castShadow = true;
-    const shoeCap = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.1, 0.76), mats.brassMat);
+    const shoeCap = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.1, 0.76), cleanBrass);
     shoeCap.position.set(cosA * 1.98, 3.25, sinA * 1.98);
     shoeCap.rotation.y = -ang;
     group.add(shoe, shoeCap);
@@ -1550,16 +2610,16 @@ function buildCodeCharityMonument(
       [3.32, 4.65],
       [3.68, centerY],
       [3.24, 8.05],
-      [1.98, 9.48],
-      [0.62, 10.02],
+      [2.04, 9.44],
+      [0.64, 9.96],
     ];
     const outerRadii: Array<[number, number]> = [
       [2.2, 2.86],
       [3.8, 4.65],
       [4.16, centerY],
       [3.72, 8.05],
-      [2.4, 9.52],
-      [0.78, 10.06],
+      [2.44, 9.48],
+      [0.82, 9.98],
     ];
 
     const innerPts = innerRadii.map(([r, y]) => new THREE.Vector3(cosA * r, y, sinA * r));
@@ -1572,7 +2632,7 @@ function buildCodeCharityMonument(
     const midCurve = new THREE.CatmullRomCurve3(midPts);
     const spineCurve = new THREE.CatmullRomCurve3(spinePts);
 
-    const outerChord = new THREE.Mesh(new THREE.TubeGeometry(outerCurve, 36, 0.125, 10, false), mats.obsidianSteelMat);
+    const outerChord = new THREE.Mesh(new THREE.TubeGeometry(outerCurve, 36, 0.125, 10, false), darkBasalt);
     outerChord.castShadow = true;
     const innerChord = new THREE.Mesh(new THREE.TubeGeometry(innerCurve, 36, 0.088, 10, false), mats.brushedAluminumMat);
     innerChord.castShadow = true;
@@ -1580,8 +2640,13 @@ function buildCodeCharityMonument(
       new THREE.TubeGeometry(midCurve, 32, 0.036, 8, false),
       p === 0 ? skyMat : amberMat,
     );
-    const brassSpine = new THREE.Mesh(new THREE.TubeGeometry(spineCurve, 36, 0.036, 8, false), mats.brassMat);
-    group.add(outerChord, innerChord, conduit, brassSpine);
+    const brassSpine = new THREE.Mesh(new THREE.TubeGeometry(spineCurve, 36, 0.036, 8, false), cleanBrass);
+    // Machined brass truss receiver collars under the crown pedestal
+    const crownInSocket = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.125, 0.14, 12), cleanBrass);
+    crownInSocket.position.set(cosA * 0.64, 9.93, sinA * 0.64);
+    const crownOutSocket = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.16, 0.14, 12), cleanBrass);
+    crownOutSocket.position.set(cosA * 0.82, 9.94, sinA * 0.82);
+    group.add(outerChord, innerChord, conduit, brassSpine, crownInSocket, crownOutSocket);
 
     for (let b = 1; b <= 7; b++) {
       const t = b / 8;
@@ -1593,17 +2658,17 @@ function buildCodeCharityMonument(
 
       const brace = new THREE.Mesh(
         new THREE.CylinderGeometry(0.044, 0.044, len, 8),
-        b % 2 === 0 ? mats.brassMat : mats.brushedAluminumMat,
+        b % 2 === 0 ? cleanBrass : mats.brushedAluminumMat,
       );
       brace.position.copy(pIn).lerp(pOut, 0.5);
       brace.quaternion.copy(quat);
       group.add(brace);
 
-      const collarIn = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.1, 10), mats.brassMat);
+      const collarIn = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.1, 10), cleanBrass);
       collarIn.position.copy(pIn);
       collarIn.quaternion.setFromUnitVectors(UP, innerCurve.getTangent(t).normalize());
 
-      const collarOut = new THREE.Mesh(new THREE.CylinderGeometry(0.148, 0.148, 0.12, 10), mats.brassMat);
+      const collarOut = new THREE.Mesh(new THREE.CylinderGeometry(0.148, 0.148, 0.12, 10), cleanBrass);
       collarOut.position.copy(pOut);
       collarOut.quaternion.setFromUnitVectors(UP, outerCurve.getTangent(t).normalize());
       group.add(collarIn, collarOut);
@@ -1614,14 +2679,14 @@ function buildCodeCharityMonument(
     const tieDir = tieEnd.clone().sub(tieStart);
     const tieStrut = new THREE.Mesh(
       new THREE.CylinderGeometry(0.068, 0.068, tieDir.length(), 10),
-      mats.brassMat,
+      cleanBrass,
     );
     tieStrut.position.copy(tieStart).lerp(tieEnd, 0.5);
     tieStrut.quaternion.setFromUnitVectors(UP, tieDir.clone().normalize());
     group.add(tieStrut);
 
     for (const endPt of [tieStart, tieEnd]) {
-      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.11, 10), mats.obsidianSteelMat);
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.11, 10), darkBasalt);
       cap.position.copy(endPt);
       cap.quaternion.setFromUnitVectors(UP, tieDir.clone().normalize());
       group.add(cap);
@@ -1634,7 +2699,7 @@ function buildCodeCharityMonument(
       const armVec = outPos.clone().sub(mountPt);
       const armBeam = new THREE.Mesh(
         new THREE.CylinderGeometry(0.058, 0.072, armVec.length(), 10),
-        mats.brassMat,
+        cleanBrass,
       );
       armBeam.position.copy(mountPt).lerp(outPos, 0.5);
       armBeam.quaternion.setFromUnitVectors(UP, armVec.clone().normalize());
@@ -1644,14 +2709,23 @@ function buildCodeCharityMonument(
       podGrp.position.copy(outPos);
       podGrp.lookAt(0, centerY, 0);
 
-      const podBody = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.23, 0.52, 16), mats.brushedAluminumMat);
+      const podBody = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.23, 0.52, 20), mats.brushedAluminumMat);
       podBody.rotation.x = Math.PI / 2;
       podBody.castShadow = true;
 
-      const podCollarF = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.032, 10, 24), mats.brassMat);
+      // Stepped cooling heatsink fins + brass yoke trunnions + telephoto hood
+      for (const fz of [-0.14, -0.05, 0.04, 0.13] as const) {
+        const finRing = new THREE.Mesh(new THREE.TorusGeometry(0.222, 0.015, 8, 24), darkBasalt);
+        finRing.position.z = fz;
+        podGrp.add(finRing);
+      }
+      const podCollarF = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.032, 10, 24), cleanBrass);
       podCollarF.position.z = 0.22;
-      const podCollarB = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.032, 10, 24), mats.obsidianSteelMat);
+      const podCollarB = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.032, 10, 24), darkBasalt);
       podCollarB.position.z = -0.22;
+      const rearCap = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.20, 0.10, 16), cleanBrass);
+      rearCap.rotation.x = Math.PI / 2;
+      rearCap.position.z = -0.28;
 
       const lensDome = new THREE.Mesh(
         new THREE.SphereGeometry(0.145, 16, 12),
@@ -1660,10 +2734,17 @@ function buildCodeCharityMonument(
       lensDome.position.z = 0.25;
       lensDome.scale.set(1, 1, 0.55);
 
+      const lensHood = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.235, 0.205, 0.12, 20, 1, true),
+        darkBasalt,
+      );
+      lensHood.rotation.x = Math.PI / 2;
+      lensHood.position.z = 0.29;
+
       const rotorRing = new THREE.Group();
       rotorRing.userData.noMerge = true;
       rotorRing.userData.noSpin = true;
-      const rotorTorus = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.022, 8, 24), mats.brassMat);
+      const rotorTorus = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.022, 8, 28), cleanBrass);
       rotorRing.add(rotorTorus);
       for (let rn = 0; rn < 3; rn++) {
         const ra = (rn / 3) * Math.PI * 2;
@@ -1671,43 +2752,45 @@ function buildCodeCharityMonument(
         rFin.position.set(Math.cos(ra) * 0.32, Math.sin(ra) * 0.32, 0);
         rotorRing.add(rFin);
       }
-      podGrp.add(podBody, podCollarF, podCollarB, lensDome, rotorRing);
+      podGrp.add(podBody, podCollarF, podCollarB, rearCap, lensDome, lensHood, rotorRing);
       group.add(podGrp);
       projectorNodes.push(rotorRing);
     }
   }
 
   // 5. Outer Stationary Astrolabe Meridian Ring (R = 2.92m around y = 6.28m) + Vertical Stems & Rear Spider Yoke
-  const outerFrameRing = new THREE.Mesh(new THREE.TorusGeometry(2.92, 0.095, 14, 64), mats.obsidianSteelMat);
+  const outerFrameRing = new THREE.Mesh(new THREE.TorusGeometry(2.92, 0.095, 16, 64), darkBasalt);
   outerFrameRing.position.set(0, centerY, 0);
   outerFrameRing.castShadow = true;
 
-  const outerFrameBrass = new THREE.Mesh(new THREE.TorusGeometry(2.79, 0.036, 10, 64), mats.brassMat);
+  const outerFrameBrass = new THREE.Mesh(new THREE.TorusGeometry(2.79, 0.036, 10, 64), cleanBrass);
   outerFrameBrass.position.set(0, centerY, 0);
   group.add(outerFrameRing, outerFrameBrass);
 
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * Math.PI * 2;
-    const clamp = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.22, 0.22), mats.brassMat);
+    const clamp = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.22, 0.22), cleanBrass);
     clamp.position.set(Math.cos(a) * 2.86, centerY + Math.sin(a) * 2.86, 0);
     clamp.rotation.z = a - Math.PI / 2;
     group.add(clamp);
   }
 
-  const lowerStem = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.22, 0.56, 12), mats.obsidianSteelMat);
-  lowerStem.position.set(0, 3.04, 0);
-  const lowerBaseCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 0.1, 12), mats.brassMat);
+  const lowerStem = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.22, 0.62, 16), darkBasalt);
+  lowerStem.position.set(0, 3.07, 0);
+  const lowerBaseCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 0.12, 16), cleanBrass);
   lowerBaseCollar.position.set(0, 2.82, 0);
-  const lowerSaddle = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.22, 0.12, 12), mats.brassMat);
-  lowerSaddle.position.set(0, 3.3, 0);
+  const lowerSaddle = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.20, 0.12, 16), cleanBrass);
+  lowerSaddle.position.set(0, 3.34, 0);
 
-  const upperStem = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.19, 0.74, 12), mats.obsidianSteelMat);
-  upperStem.position.set(0, 9.6, 0);
-  const upperSaddle = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.12, 12), mats.brassMat);
-  upperSaddle.position.set(0, 9.26, 0);
-  group.add(lowerStem, lowerBaseCollar, lowerSaddle, upperStem, upperSaddle);
+  const upperStem = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.20, 0.78, 16), darkBasalt);
+  upperStem.position.set(0, 9.58, 0);
+  const upperSaddle = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.14, 16), cleanBrass);
+  upperSaddle.position.set(0, 9.21, 0);
+  const upperCrownCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.24, 0.12, 16), cleanBrass);
+  upperCrownCollar.position.set(0, 9.93, 0);
+  group.add(lowerStem, lowerBaseCollar, lowerSaddle, upperStem, upperSaddle, upperCrownCollar);
 
-  const rearBearing = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.44, 0.36, 16), mats.brassMat);
+  const rearBearing = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.44, 0.36, 20), cleanBrass);
   rearBearing.rotation.x = Math.PI / 2;
   rearBearing.position.set(0, centerY, -0.28);
   group.add(rearBearing);
@@ -1722,7 +2805,7 @@ function buildCodeCharityMonument(
       new THREE.Vector3(ca * 2.86, centerY + sa * 2.86, -0.34),
       new THREE.Vector3(ca * 2.92, centerY + sa * 2.92, 0),
     ]);
-    const spiderArm = new THREE.Mesh(new THREE.TubeGeometry(spiderCurve, 18, 0.055, 8, false), mats.brassMat);
+    const spiderArm = new THREE.Mesh(new THREE.TubeGeometry(spiderCurve, 18, 0.055, 10, false), cleanBrass);
     group.add(spiderArm);
   }
 
@@ -1731,44 +2814,44 @@ function buildCodeCharityMonument(
   medallion.position.set(0, centerY, 0);
   group.add(medallion);
 
-  // 7. Dual Counter-Rotating Warm-Amber & Sky Wish-Constellation Gimbal Rings (R=2.34 & R=2.58)
+  // 7. Coplanar Concentric Counter-Rotating Warm-Amber & Sky Gimbal Rings (R=2.24m & R=2.56m, zero crossing/collision)
   const gimbalAnchor = new THREE.Group();
   gimbalAnchor.position.set(0, centerY, 0);
   gimbalAnchor.userData.noMerge = true;
   gimbalAnchor.userData.noSpin = true;
 
   const gimbalRingA = new THREE.Group();
-  gimbalRingA.position.z = 0.18;
   gimbalRingA.userData.noMerge = true;
-  const torusA = new THREE.Mesh(new THREE.TorusGeometry(2.34, 0.032, 10, 56), amberMat);
+  const torusA = new THREE.Mesh(new THREE.TorusGeometry(2.24, 0.032, 10, 56), amberMat);
   gimbalRingA.add(torusA);
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * Math.PI * 2;
-    const node = new THREE.Mesh(new THREE.OctahedronGeometry(0.088, 0), mats.brassMat);
-    node.position.set(Math.cos(a) * 2.34, Math.sin(a) * 2.34, 0);
+    const node = new THREE.Mesh(new THREE.OctahedronGeometry(0.068, 0), cleanBrass);
+    node.position.set(Math.cos(a) * 2.24, Math.sin(a) * 2.24, 0);
     gimbalRingA.add(node);
   }
 
   const gimbalRingB = new THREE.Group();
-  gimbalRingB.position.z = -0.18;
   gimbalRingB.userData.noMerge = true;
-  const torusB = new THREE.Mesh(new THREE.TorusGeometry(2.58, 0.032, 10, 60), skyMat);
+  const torusB = new THREE.Mesh(new THREE.TorusGeometry(2.56, 0.032, 10, 60), skyMat);
   gimbalRingB.add(torusB);
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2;
-    const node = new THREE.Mesh(new THREE.OctahedronGeometry(0.088, 0), i % 2 === 0 ? goldMat : skyMat);
-    node.position.set(Math.cos(a) * 2.58, Math.sin(a) * 2.58, 0);
+    const node = new THREE.Mesh(new THREE.OctahedronGeometry(0.068, 0), i % 2 === 0 ? goldMat : skyMat);
+    node.position.set(Math.cos(a) * 2.56, Math.sin(a) * 2.56, 0);
     gimbalRingB.add(node);
   }
   gimbalAnchor.add(gimbalRingA, gimbalRingB);
   group.add(gimbalAnchor);
 
-  // 8. Crowning High-Resolution Smooth Crystal Edison Bulb & Double-Helix Filament Finial (y = 9.96 .. 12.15m)
-  const crownBase = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 1.0, 0.34, 16), mats.obsidianSteelMat);
+  // 8. Crowning High-Resolution Smooth Crystal Edison Bulb, Ceramic Insulator & Double-Helix Filament (y = 9.96 .. 12.25m)
+  const crownBase = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 1.0, 0.34, 24), darkBasalt);
   crownBase.position.y = 10.12;
-  group.add(crownBase);
+  const ceramicCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.60, 0.72, 0.14, 24), cleanBrass);
+  ceramicCollar.position.y = 10.31;
+  group.add(crownBase, ceramicCollar);
 
-  // Turned 48-segment ribbed Brass Edison Screw Socket
+  // Turned 48-segment ribbed Satin-Brass Edison Screw Socket + 16 knurled rivets
   const screwPts: THREE.Vector2[] = [new THREE.Vector2(0.001, 0)];
   for (let i = 0; i <= 24; i++) {
     const t = i / 24;
@@ -1777,10 +2860,16 @@ function buildCodeCharityMonument(
     screwPts.push(new THREE.Vector2(0.46 + wave, y));
   }
   screwPts.push(new THREE.Vector2(0.5, 0.58), new THREE.Vector2(0.001, 0.58));
-  const crownEdison = new THREE.Mesh(new THREE.LatheGeometry(screwPts, 48), mats.brassMat);
-  crownEdison.position.y = 10.28;
+  const crownEdison = new THREE.Mesh(new THREE.LatheGeometry(screwPts, 48), cleanBrass);
+  crownEdison.position.y = 10.32;
   crownEdison.castShadow = true;
   group.add(crownEdison);
+  for (let r = 0; r < 16; r++) {
+    const ra = (r / 16) * Math.PI * 2;
+    const stud = new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 6), mats.brushedAluminumMat);
+    stud.position.set(Math.cos(ra) * 0.505, 10.86, Math.sin(ra) * 0.505);
+    group.add(stud);
+  }
 
   // Smooth 64-radial x 22-vertical Crystal Glass Lightbulb Crown (zero facets!)
   const crownBulbPts: THREE.Vector2[] = [];
@@ -1814,59 +2903,74 @@ function buildCodeCharityMonument(
     }),
   );
   const crownBulb = new THREE.Mesh(new THREE.LatheGeometry(crownBulbPts, 64), crownGlassMat);
-  crownBulb.position.y = 10.82;
+  crownBulb.position.y = 10.86;
   crownBulb.userData.noMerge = true;
   group.add(crownBulb);
 
-  // Internal glass stem pinch mount, molybdenum lead posts & double-helix tungsten filament inside Crown Bulb
+  // Internal glass stem pinch mount, 5 radial molybdenum anchor hooks & double-helix tungsten filament
   const glassStem = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.085, 0.42, 12), mats.brushedAluminumMat);
-  glassStem.position.y = 11.02;
-  const stemBead = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.055, 12), mats.brassMat);
-  stemBead.position.y = 11.22;
+  glassStem.position.y = 11.06;
+  const stemBead = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.055, 12), cleanBrass);
+  stemBead.position.y = 11.26;
   group.add(glassStem, stemBead);
 
   for (const sx of [-1, 1] as const) {
     const leadCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(sx * 0.04, 11.23, 0),
-      new THREE.Vector3(sx * 0.16, 11.34, 0),
-      new THREE.Vector3(sx * 0.26, 11.02, 0),
+      new THREE.Vector3(sx * 0.04, 11.27, 0),
+      new THREE.Vector3(sx * 0.16, 11.38, 0),
+      new THREE.Vector3(sx * 0.26, 11.06, 0),
     ]);
     const leadWire = new THREE.Mesh(new THREE.TubeGeometry(leadCurve, 12, 0.014, 6, false), mats.brushedAluminumMat);
     group.add(leadWire);
+  }
+  for (let h = 0; h < 5; h++) {
+    const ht = 0.16 + (h / 4) * 0.68;
+    const archY = 11.06 + Math.sin(ht * Math.PI) * 0.86;
+    const spanX = -0.26 + ht * 0.52;
+    const hookCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 11.26, 0),
+      new THREE.Vector3(spanX * 0.55, 11.42, (h % 2 === 0 ? 1 : -1) * 0.05),
+      new THREE.Vector3(spanX, archY, 0),
+    ]);
+    const hook = new THREE.Mesh(new THREE.TubeGeometry(hookCurve, 10, 0.008, 6, false), mats.brushedAluminumMat);
+    group.add(hook);
   }
 
   const coreGlowOrb = new THREE.Mesh(
     new THREE.SphereGeometry(0.24, 16, 12),
     new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.22, depthWrite: false }),
   );
-  coreGlowOrb.position.y = 11.62;
+  coreGlowOrb.position.y = 11.66;
   group.add(coreGlowOrb);
 
   const filPts: THREE.Vector3[] = [];
-  for (let i = 0; i <= 28; i++) {
-    const t = i / 28;
-    const a = t * Math.PI * 5;
-    const archY = 11.02 + Math.sin(t * Math.PI) * 0.86;
+  for (let i = 0; i <= 32; i++) {
+    const t = i / 32;
+    const a = t * Math.PI * 6;
+    const archY = 11.06 + Math.sin(t * Math.PI) * 0.86;
     const spanX = -0.26 + t * 0.52;
     filPts.push(new THREE.Vector3(spanX + Math.cos(a) * 0.045, archY, Math.sin(a) * 0.055));
   }
   const filament = new THREE.Mesh(
-    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(filPts), 64, 0.022, 8, false),
+    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(filPts), 72, 0.022, 8, false),
     goldMat,
   );
   group.add(filament);
 
+  // Dual-Ring Astronomical Armillary Halo orbiting the Crown Bulb
   const crownHalo = new THREE.Group();
-  crownHalo.position.y = 11.68;
+  crownHalo.position.y = 11.72;
   crownHalo.userData.noMerge = true;
   crownHalo.userData.noSpin = true;
-  const crownHaloRing = new THREE.Mesh(new THREE.TorusGeometry(1.18, 0.024, 10, 48), mats.brassMat);
+  const crownHaloRing = new THREE.Mesh(new THREE.TorusGeometry(1.18, 0.024, 10, 56), cleanBrass);
   crownHaloRing.rotation.x = 0.62;
-  crownHalo.add(crownHaloRing);
+  const crownHaloInner = new THREE.Mesh(new THREE.TorusGeometry(1.04, 0.014, 8, 48), amberMat);
+  crownHaloInner.rotation.x = -0.58;
+  crownHalo.add(crownHaloRing, crownHaloInner);
   for (let k = 0; k < 6; k++) {
     const a = (k / 6) * Math.PI * 2;
     const spark = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.065, 0),
+      new THREE.OctahedronGeometry(0.068, 0),
       k % 2 === 0 ? amberMat : skyMat,
     );
     spark.position.set(Math.cos(a) * 1.18, Math.sin(a) * 1.18 * Math.sin(0.62), Math.sin(a) * 1.18 * Math.cos(0.62));
@@ -2034,7 +3138,7 @@ function buildLocvelMonument(
     'Privacy-first, local-first software · 34 Commits · Governance & Role Ladder',
     '#22d3ee',
   );
-  addFramedBoardToGroup(group, 3.0, 1.5, plaqueMat, mats.brushedAluminumMat, 0, 1.38, 1.18, 0, false);
+  addFramedBoardToGroup(group, 3.0, 1.5, plaqueMat, mats.brushedAluminumMat, 0, 1.38, 1.18, 0, false, textures);
 
   group.add(pedestal, cyanStep, plinthDrum, shieldGroup);
   hitTargets.push(attachMonumentHitVolume(group, entry.id, 4.4, 7.2, 4.4, 3.6));
@@ -2578,6 +3682,7 @@ function buildLayaNeuralRouterMonument(
     2.58,
     0,
     false,
+    textures,
   );
   // Twin machined titanium mounting struts bolting frontPlaque into drumCore
   for (const sx of [-0.92, 0.92] as const) {
@@ -2589,20 +3694,24 @@ function buildLayaNeuralRouterMonument(
   }
   // Twin arched brass gallery lamp arms projecting forward from drumCrownDeck above frontPlaque
   for (const lx of [-0.72, 0.72] as const) {
+    const rosette = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.064, 0.045, 12), mats.brassMat);
+    rosette.rotation.x = Math.PI / 2;
+    rosette.position.set(lx, 2.66, 2.27);
     const lampCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(lx, 2.68, 2.32),
-      new THREE.Vector3(lx, 2.7, 2.58),
-      new THREE.Vector3(lx, 2.54, 2.78),
+      new THREE.Vector3(lx, 2.66, 2.25),
+      new THREE.Vector3(lx, 2.69, 2.52),
+      new THREE.Vector3(lx, 2.56, 2.76),
     ]);
-    const armMesh = new THREE.Mesh(new THREE.TubeGeometry(lampCurve, 10, 0.026, 8, false), mats.brassMat);
-    group.add(armMesh);
+    const armMesh = new THREE.Mesh(new THREE.TubeGeometry(lampCurve, 12, 0.025, 8, false), mats.brassMat);
+    group.add(armMesh, rosette);
   }
-  const lampHood = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.06, 0.14), mats.brassMat);
-  lampHood.position.set(0, 2.55, 2.78);
-  const lampTube = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 1.72, 8), mats.warmLampMat);
+  const lampHood = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.055, 0.14), mats.brassMat);
+  lampHood.position.set(0, 2.55, 2.76);
+  const lampTube = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 1.74, 10), mats.warmLampMat);
   lampTube.rotation.z = Math.PI / 2;
-  lampTube.position.set(0, 2.51, 2.78);
+  lampTube.position.set(0, 2.522, 2.76);
   group.add(lampHood, lampTube);
+  addBeaconLightAnchor(group, 0, 2.36, 2.95, 0xffd28a, 8.5, 1.65);
 
   const leftSpecMat = getLayaWingSpecPlaqueMaterial(textures, 'left');
   const rightSpecMat = getLayaWingSpecPlaqueMaterial(textures, 'right');
@@ -2625,17 +3734,18 @@ function buildLayaNeuralRouterMonument(
       wz,
       sign * az,
       false,
+      textures,
     );
     for (const sx of [-0.56, 0.56] as const) {
       const strut = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.42), mats.obsidianSteelMat);
       strut.position.set(sx, 0, -0.24);
       wingBoard.add(strut);
     }
-    const wingLampArm = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.04, 0.2), mats.brassMat);
-    wingLampArm.position.set(0, 0.72, 0.12);
+    const wingLampArm = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.042, 0.24), mats.brassMat);
+    wingLampArm.position.set(0, 0.655, 0.11);
     const wingLampGlow = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.96, 8), mats.warmLampMat);
     wingLampGlow.rotation.z = Math.PI / 2;
-    wingLampGlow.position.set(0, 0.69, 0.19);
+    wingLampGlow.position.set(0, 0.628, 0.19);
     wingBoard.add(wingLampArm, wingLampGlow);
   }
 
@@ -3019,7 +4129,7 @@ function buildMetaInfinityMonument(
     'Plus meta/jscodeshift (1) & meta/prophet (1) · Core Parsing, A11y & AST',
     '#3b82f6',
   );
-  addFramedBoardToGroup(group, 3.0, 1.5, plaqueMat, mats.brushedAluminumMat, 0, 1.15, 1.08, 0, false);
+  addFramedBoardToGroup(group, 3.0, 1.5, plaqueMat, mats.brushedAluminumMat, 0, 1.15, 1.08, 0, false, textures);
 
   group.add(terrace, pedestal, blueTrim, infinityMesh, infinityGlow, orbitRing);
   hitTargets.push(attachMonumentHitVolume(group, entry.id, 4.6, 6.2, 4.4, 3.1));
@@ -3150,20 +4260,36 @@ function buildOrgLogoSculpture(
     }
 
     case 'mdn': {
-      // Web Docs Monolith Slab with proud stylized 'M' ribbon
-      const backing = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.05, 0.18), obsidian);
-      for (const [px, py, rot] of [
-        [-0.28, 0, 0],
-        [-0.12, 0.08, -0.45],
-        [0.12, 0.08, 0.45],
-        [0.28, 0, 0],
-      ] as Array<[number, number, number]>) {
-        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.68, 0.26), accentMat);
-        bar.position.set(px, py, 0);
-        bar.rotation.z = rot;
-        g.add(bar);
-      }
+      // Faithful upright rounded-square charcoal MDN Web Docs badge with luminous white `/|/| ` strokes
+      const badgeShape = makeRoundedSquareShape(0.54, 0.14);
+      const badgeGeo = new THREE.ExtrudeGeometry(badgeShape, {
+        depth: 0.16,
+        bevelEnabled: true,
+        bevelThickness: 0.016,
+        bevelSize: 0.014,
+        bevelSegments: 2,
+      });
+      badgeGeo.translate(0, 0, -0.08);
+      const backing = new THREE.Mesh(badgeGeo, obsidian);
       g.add(backing);
+      const whiteMonogramMat = getAccentMat(textures, '#ffffff', 0.25, 0.1, 0.2);
+      const h = 0.60;
+      for (const [bx0, bx1, tx0, tx1] of [
+        [-0.545, -0.409, -0.300, -0.164],
+        [-0.140, -0.012, -0.140, -0.012],
+        [0.012, 0.148, 0.257, 0.393],
+        [0.417, 0.545, 0.417, 0.545],
+      ] as Array<[number, number, number, number]>) {
+        const s = new THREE.Shape();
+        s.moveTo(bx0 * h, -h * 0.5);
+        s.lineTo(bx1 * h, -h * 0.5);
+        s.lineTo(tx1 * h, h * 0.5);
+        s.lineTo(tx0 * h, h * 0.5);
+        s.closePath();
+        const barGeo = new THREE.ExtrudeGeometry(s, { depth: 0.23, bevelEnabled: false });
+        barGeo.translate(0, 0, -0.115);
+        g.add(new THREE.Mesh(barGeo, whiteMonogramMat));
+      }
       break;
     }
 
@@ -3177,20 +4303,16 @@ function buildOrgLogoSculpture(
     }
 
     case 'stablyai': {
-      // Sculpted Orca Dorsal Fin + Ocean Wave Crest
-      const fin = new THREE.Shape();
-      fin.moveTo(-0.46, -0.45);
-      fin.quadraticCurveTo(-0.18, 0.25, 0.22, 0.66);
-      fin.quadraticCurveTo(0.08, 0.06, 0.46, -0.45);
-      fin.closePath();
-      const finMesh = new THREE.Mesh(
-        new THREE.ExtrudeGeometry(fin, { depth: 0.18, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.03 }),
-        obsidian,
+      // StablyAI Official Nucleus Core + Broken Orbital C-Arc + Top-Left Satellite Orb
+      const core = new THREE.Mesh(new THREE.SphereGeometry(0.26, 20, 20), chrome);
+      const orbitArc = new THREE.Mesh(
+        new THREE.TorusGeometry(0.50, 0.068, 12, 36, Math.PI * 1.63),
+        chrome,
       );
-      finMesh.position.z = -0.09;
-      const wave = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.06, 8, 24, Math.PI), accentMat);
-      wave.position.y = -0.35;
-      g.add(finMesh, wave);
+      orbitArc.rotation.z = 2.915;
+      const sat = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 16), accentMat);
+      sat.position.set(-0.345, 0.345, 0);
+      g.add(core, orbitArc, sat);
       break;
     }
 
@@ -3272,14 +4394,11 @@ function buildOrgLogoSculpture(
     }
 
     case 'pycqa': {
-      // Interlocking Dual-Helix Code Quality Rings
-      const r1 = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.09, 10, 28), accentMat);
-      r1.position.x = -0.18;
-      r1.rotation.y = 0.55;
-      const r2 = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.09, 10, 28), brass);
-      r2.position.x = 0.18;
-      r2.rotation.y = -0.55;
-      g.add(r1, r2);
+      // Sculpted 3D PyCQA Quad-Glyph Orrery Crest (used if called standalone)
+      const built = buildPyCQAKineticAstrolabe(textures, mats, entry);
+      g.add(built.crestGroup);
+      g.userData.noSpin = true;
+      g.userData.onEnvironmentUpdate = built.onUpdate;
       break;
     }
 
@@ -3326,9 +4445,621 @@ function buildOrgLogoSculpture(
 }
 
 /**
- * Builds one of the 16 radial Sculpted Organization Logo Monuments + integrated front Fingerprint Stone Pillar
+ * Generates an accurate machined spur gear ring with trapezoidal clockwork teeth and hollowed inner bore.
  */
-function buildRadialOrgSculptureMonument(
+function createSpurGearGeometry(
+  innerR: number,
+  rootR: number,
+  tipR: number,
+  toothCount: number,
+  depth: number,
+): THREE.ExtrudeGeometry {
+  const shape = new THREE.Shape();
+  const step = (Math.PI * 2) / toothCount;
+  for (let i = 0; i < toothCount; i++) {
+    const a0 = i * step;
+    const a1 = a0 + step * 0.18;
+    const a2 = a0 + step * 0.30;
+    const a3 = a0 + step * 0.52;
+    const a4 = a0 + step * 0.64;
+    if (i === 0) {
+      shape.moveTo(Math.cos(a0) * rootR, Math.sin(a0) * rootR);
+    } else {
+      shape.lineTo(Math.cos(a0) * rootR, Math.sin(a0) * rootR);
+    }
+    shape.lineTo(Math.cos(a1) * rootR, Math.sin(a1) * rootR);
+    shape.lineTo(Math.cos(a2) * tipR, Math.sin(a2) * tipR);
+    shape.lineTo(Math.cos(a3) * tipR, Math.sin(a3) * tipR);
+    shape.lineTo(Math.cos(a4) * rootR, Math.sin(a4) * rootR);
+  }
+  shape.closePath();
+
+  const hole = new THREE.Path();
+  hole.absarc(0, 0, innerR, 0, Math.PI * 2, true);
+  shape.holes.push(hole);
+
+  return new THREE.ExtrudeGeometry(shape, {
+    depth,
+    bevelEnabled: true,
+    bevelThickness: 0.008,
+    bevelSize: 0.007,
+    bevelSegments: 2,
+    curveSegments: 28,
+  });
+}
+
+function makeRoundedSquareShape(halfSize: number, cornerR: number): THREE.Shape {
+  const s = new THREE.Shape();
+  const x = -halfSize;
+  const y = -halfSize;
+  const w = halfSize * 2;
+  const r = cornerR;
+  s.moveTo(x + r, y);
+  s.lineTo(x + w - r, y);
+  s.quadraticCurveTo(x + w, y, x + w, y + r);
+  s.lineTo(x + w, y + w - r);
+  s.quadraticCurveTo(x + w, y + w, x + w - r, y + w);
+  s.lineTo(x + r, y + w);
+  s.quadraticCurveTo(x, y + w, x, y + w - r);
+  s.lineTo(x, y + r);
+  s.quadraticCurveTo(x, y, x + r, y);
+  s.closePath();
+  return s;
+}
+
+function getPyCQABugbearAstPlaqueMaterial(textures: ProceduralTextureSet): THREE.MeshStandardMaterial {
+  return getCachedMaterial(textures, 'oss-pycqa-ast-plaque-v1', () => {
+    const [c, ctx] = makeCanvas(512, 512);
+    drawRoundedPanel(ctx, 512, 512, '#09131d', '#040910', '#1da4ab');
+
+    drawPyCQALogo2D(ctx, 92, 92, 84);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#4ade80';
+    fitCenterText(ctx, 'AST LINT VERIFICATION', 152, 76, 320, 'monospace', 19, 'bold');
+    ctx.fillStyle = '#ffffff';
+    fitCenterText(ctx, 'flake8-bugbear · B020', 152, 114, 320, 'Georgia, serif', 26, 'bold');
+
+    // Stylized Python AST Node Diagram
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(256, 178);
+    ctx.lineTo(148, 250);
+    ctx.moveTo(256, 178);
+    ctx.lineTo(364, 250);
+    ctx.moveTo(364, 250);
+    ctx.lineTo(364, 322);
+    ctx.stroke();
+
+    const drawNode = (nx: number, ny: number, label: string, fillHex: string, borderHex: string) => {
+      ctx.fillStyle = fillHex;
+      ctx.fillRect(nx - 88, ny - 22, 176, 44);
+      ctx.strokeStyle = borderHex;
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(nx - 88, ny - 22, 176, 44);
+      ctx.fillStyle = '#f8fafc';
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 17px monospace';
+      ctx.fillText(label, nx, ny + 6);
+    };
+    drawNode(256, 172, 'For(target)', '#1e1b4b', '#818cf8');
+    drawNode(148, 260, 'Tuple([a, ...])', '#0f3d42', '#1da4ab');
+    drawNode(364, 260, 'NestedTarget', '#450a0a', '#ef4444');
+    drawNode(364, 336, 'B020 Safe Scope', '#052e16', '#4ade80');
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#cbd5e1';
+    fitCenterText(ctx, 'PR #581 · Merged Upstream', 256, 412, 430, 'monospace', 20, 'bold');
+    ctx.fillStyle = '#4ade80';
+    fitCenterText(ctx, 'Excludes Nested Destructuring False Positives', 256, 452, 430, 'sans-serif', 18, 'normal');
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    return new THREE.MeshStandardMaterial({
+      map: tex,
+      emissive: new THREE.Color(0xffffff),
+      emissiveMap: tex,
+      emissiveIntensity: 0.36,
+      roughness: 0.34,
+      metalness: 0.22,
+    });
+  });
+}
+
+/**
+ * Creative, museum-grade 3D Kinetic PyCQA Quad-Glyph Orrery & Astrolabe Sculpture:
+ * Features the exact double-sided 2x2 PyCQA emblem (`Py` serif-italic swash, Indigo/Silver eclipse,
+ * Turquoise `Q` wedge, Crimson `A` pierced by black pin + mint orb) framed in porcelain-ivory & brass,
+ * suspended inside counter-rotating clockwork spur gears, dual oblique calibration gimbals,
+ * and a glazed emerald lantern crown.
+ */
+function buildPyCQAKineticAstrolabe(
+  textures: ProceduralTextureSet,
+  mats: PortfolioCampusMaterials,
+  entry: OpenSourceMonumentEntry,
+): { crestGroup: THREE.Group; onUpdate: (env: { elapsed: number }) => void } {
+  const crestGroup = new THREE.Group();
+  crestGroup.userData.noMerge = true;
+  crestGroup.userData.noSpin = true;
+
+  const cleanBrass = getPolishedBrassMat(textures);
+  const darkBasalt = getHonedBasaltMat(textures);
+  const mintAccent = getAccentMat(textures, '#14c38e', 0.85, 0.24, 0.18);
+  const emeraldLight = getAccentMat(textures, entry.accent, 0.9, 0.22, 0.16);
+  const tealMat = getCachedMaterial(textures, 'oss-pycqa-teal-v1', () =>
+    new THREE.MeshPhysicalMaterial({
+      color: 0x1da4ab,
+      emissive: 0x0b4f54,
+      emissiveIntensity: 0.28,
+      roughness: 0.22,
+      metalness: 0.18,
+      clearcoat: 0.9,
+      clearcoatRoughness: 0.12,
+    }),
+  );
+  const jadeMat = getCachedMaterial(textures, 'oss-pycqa-jade-v1', () =>
+    new THREE.MeshPhysicalMaterial({
+      color: 0x06a882,
+      emissive: 0x044b3a,
+      emissiveIntensity: 0.32,
+      roughness: 0.2,
+      metalness: 0.2,
+      clearcoat: 0.9,
+    }),
+  );
+  const indigoMat = getCachedMaterial(textures, 'oss-pycqa-indigo-v1', () =>
+    new THREE.MeshPhysicalMaterial({
+      color: 0x262452,
+      emissive: 0x13112d,
+      emissiveIntensity: 0.26,
+      roughness: 0.24,
+      metalness: 0.32,
+      clearcoat: 0.85,
+    }),
+  );
+  const lavenderMat = getCachedMaterial(textures, 'oss-pycqa-lavender-v1', () =>
+    new THREE.MeshPhysicalMaterial({
+      color: 0xd5d4e2,
+      emissive: 0x3b3a54,
+      emissiveIntensity: 0.14,
+      roughness: 0.22,
+      metalness: 0.45,
+      clearcoat: 0.75,
+    }),
+  );
+  const crimsonMat = getCachedMaterial(textures, 'oss-pycqa-crimson-v1', () =>
+    new THREE.MeshPhysicalMaterial({
+      color: 0xea1d19,
+      emissive: 0x6b0b09,
+      emissiveIntensity: 0.3,
+      roughness: 0.2,
+      metalness: 0.16,
+      clearcoat: 0.95,
+    }),
+  );
+  const pearlMat = getCachedMaterial(textures, 'oss-pycqa-pearl-v2', () =>
+    new THREE.MeshPhysicalMaterial({
+      color: 0xf8fafc,
+      emissive: 0xe2e8f0,
+      emissiveIntensity: 0.14,
+      roughness: 0.22,
+      metalness: 0.04,
+      clearcoat: 0.78,
+    }),
+  );
+  const blackLacquerMat = getCachedMaterial(textures, 'oss-pycqa-black-lacquer-v2', () =>
+    new THREE.MeshPhysicalMaterial({
+      color: 0x0b0e14,
+      emissive: 0x05070b,
+      emissiveIntensity: 0.18,
+      roughness: 0.14,
+      metalness: 0.28,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.08,
+    }),
+  );
+
+  // 1. Outer Honed-Basalt & Brass Meridian Astrolabe Ring (R = 1.62m)
+  const outerRing = new THREE.Mesh(new THREE.TorusGeometry(1.62, 0.082, 16, 72), darkBasalt);
+  outerRing.castShadow = true;
+  const innerVernier = new THREE.Mesh(new THREE.TorusGeometry(1.505, 0.024, 10, 72), cleanBrass);
+  const outerTrim = new THREE.Mesh(new THREE.TorusGeometry(1.71, 0.022, 10, 72), cleanBrass);
+  const midBezelRingF = new THREE.Mesh(new THREE.TorusGeometry(1.62, 0.015, 8, 72), cleanBrass);
+  midBezelRingF.position.z = 0.082;
+  const midBezelRingB = new THREE.Mesh(new THREE.TorusGeometry(1.62, 0.015, 8, 72), cleanBrass);
+  midBezelRingB.position.z = -0.082;
+  crestGroup.add(outerRing, innerVernier, outerTrim, midBezelRingF, midBezelRingB);
+
+  for (let i = 0; i < 36; i++) {
+    const a = (i / 36) * Math.PI * 2;
+    const isMajor = i % 9 === 0;
+    const isMedium = i % 3 === 0;
+    const lug = new THREE.Mesh(
+      new THREE.BoxGeometry(isMajor ? 0.085 : isMedium ? 0.046 : 0.024, isMajor ? 0.15 : isMedium ? 0.095 : 0.055, isMajor ? 0.20 : 0.15),
+      isMajor ? cleanBrass : mats.brushedAluminumMat,
+    );
+    lug.position.set(Math.cos(a) * 1.62, Math.sin(a) * 1.62, 0);
+    lug.rotation.z = a - Math.PI / 2;
+    crestGroup.add(lug);
+
+    // East/West horizontal cardinal astrolabe pointers (skip North/South where crown lantern & base stem attach)
+    if (i === 0 || i === 18) {
+      const pointer = new THREE.Mesh(new THREE.ConeGeometry(0.058, 0.16, 4), emeraldLight);
+      pointer.position.set(Math.cos(a) * 1.79, Math.sin(a) * 1.79, 0);
+      pointer.rotation.z = a - Math.PI / 2;
+      const trunnionCap = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.068, 0.08, 12), cleanBrass);
+      trunnionCap.position.set(Math.cos(a) * 1.72, Math.sin(a) * 1.72, 0);
+      trunnionCap.rotation.z = a - Math.PI / 2;
+      crestGroup.add(pointer, trunnionCap);
+    }
+  }
+
+  // 4 Twin-Arched Satin-Brass Suspension Bridges (z = ±0.23m) anchoring corner bezel hubs to outerRing with zero ring clipping
+  for (let c = 0; c < 4; c++) {
+    const a = (c / 4) * Math.PI * 2 + Math.PI / 4;
+    const ca = Math.cos(a);
+    const sa = Math.sin(a);
+    const cornerHub = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.078, 0.22, 12), cleanBrass);
+    cornerHub.rotation.x = Math.PI / 2;
+    cornerHub.position.set(ca * 0.99, sa * 0.99, 0);
+    const outerAnchor = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.064, 0.20, 10), cleanBrass);
+    outerAnchor.rotation.x = Math.PI / 2;
+    outerAnchor.position.set(ca * 1.56, sa * 1.56, 0);
+    crestGroup.add(cornerHub, outerAnchor);
+
+    for (const sz of [-1, 1] as const) {
+      const archCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(ca * 0.99, sa * 0.99, sz * 0.09),
+        new THREE.Vector3(ca * 1.24, sa * 1.24, sz * 0.23),
+        new THREE.Vector3(ca * 1.56, sa * 1.56, sz * 0.07),
+      ]);
+      const rib = new THREE.Mesh(new THREE.TubeGeometry(archCurve, 14, 0.024, 8, false), cleanBrass);
+      crestGroup.add(rib);
+    }
+  }
+
+  // 2. Twin Counter-Rotating Precision Spur Clockwork Gear Rings (r = 1.07..1.25m, z = ±0.13m) + 4 Idler Pinions
+  const outerGearGeo = createSpurGearGeometry(1.07, 1.17, 1.25, 36, 0.036);
+  outerGearGeo.translate(0, 0, -0.018);
+  const outerGear = new THREE.Mesh(outerGearGeo, cleanBrass);
+  outerGear.position.z = -0.13;
+
+  const innerGearGeo = createSpurGearGeometry(1.07, 1.15, 1.22, 28, 0.036);
+  innerGearGeo.translate(0, 0, -0.018);
+  const innerGear = new THREE.Mesh(innerGearGeo, mats.brushedAluminumMat);
+  innerGear.position.z = 0.13;
+  crestGroup.add(outerGear, innerGear);
+
+  const idlerPinionGeo = createSpurGearGeometry(0.03, 0.095, 0.128, 12, 0.032);
+  idlerPinionGeo.translate(0, 0, -0.016);
+  const idlerPinions: THREE.Mesh[] = [];
+  for (let p = 0; p < 4; p++) {
+    const pa = (p / 4) * Math.PI * 2;
+    for (const sz of [-1, 1] as const) {
+      const pinion = new THREE.Mesh(idlerPinionGeo, sz < 0 ? mats.brushedAluminumMat : cleanBrass);
+      pinion.position.set(Math.cos(pa) * 1.36, Math.sin(pa) * 1.36, sz * 0.13);
+      const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.08, 8), darkBasalt);
+      axle.rotation.x = Math.PI / 2;
+      axle.position.set(Math.cos(pa) * 1.36, Math.sin(pa) * 1.36, sz * 0.13);
+      crestGroup.add(pinion, axle);
+      idlerPinions.push(pinion);
+    }
+  }
+
+  // 3. Concentric Coplanar Kinetic Vernier & Quad-Color Gem Rings (r = 1.34m & r = 1.43m at z = ±0.03m — ZERO clipping!)
+  const gimbalA = new THREE.Group();
+  gimbalA.position.z = 0.035;
+  const gimbalATorus = new THREE.Mesh(new THREE.TorusGeometry(1.34, 0.020, 10, 64), emeraldLight);
+  gimbalA.add(gimbalATorus);
+  const quadColors = [pearlMat, indigoMat, tealMat, crimsonMat];
+  for (let k = 0; k < 4; k++) {
+    const ka = (k / 4) * Math.PI * 2 + Math.PI / 4;
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.056, 0), quadColors[k]);
+    gem.position.set(Math.cos(ka) * 1.34, Math.sin(ka) * 1.34, 0);
+    const bezel = new THREE.Mesh(new THREE.TorusGeometry(0.066, 0.011, 8, 18), cleanBrass);
+    bezel.position.copy(gem.position);
+    gimbalA.add(gem, bezel);
+  }
+
+  const gimbalB = new THREE.Group();
+  gimbalB.position.z = -0.035;
+  const gimbalBTorus = new THREE.Mesh(new THREE.TorusGeometry(1.43, 0.018, 10, 64), mats.brushedAluminumMat);
+  gimbalB.add(gimbalBTorus);
+  for (let k = 0; k < 12; k++) {
+    const ka = (k / 12) * Math.PI * 2;
+    const bead = new THREE.Mesh(new THREE.SphereGeometry(k % 3 === 0 ? 0.034 : 0.022, 10, 10), k % 3 === 0 ? cleanBrass : mintAccent);
+    bead.position.set(Math.cos(ka) * 1.43, Math.sin(ka) * 1.43, 0);
+    gimbalB.add(bead);
+  }
+  crestGroup.add(gimbalA, gimbalB);
+
+  // 4. Centerpiece: Double-Sided Sculpted Rounded-Square Porcelain & Brass 3D PyCQA Emblem (1.44m x 1.44m)
+  const chassisGroup = new THREE.Group();
+  const halfCard = 0.72;
+  const cornerR = 0.17;
+
+  // Pearl-ivory extruded core slab
+  const cardGeo = new THREE.ExtrudeGeometry(makeRoundedSquareShape(halfCard, cornerR), {
+    depth: 0.12,
+    bevelEnabled: true,
+    bevelThickness: 0.024,
+    bevelSize: 0.018,
+    bevelSegments: 3,
+    curveSegments: 18,
+  });
+  cardGeo.translate(0, 0, -0.06);
+  const cardMesh = new THREE.Mesh(cardGeo, pearlMat);
+  cardMesh.castShadow = true;
+  cardMesh.receiveShadow = true;
+  chassisGroup.add(cardMesh);
+
+  // Stepped satin-brass perimeter bezel frame around the rounded-square slab
+  const frameOuter = makeRoundedSquareShape(halfCard + 0.065, cornerR + 0.04);
+  const frameHole = makeRoundedSquareShape(halfCard - 0.012, cornerR - 0.01);
+  frameOuter.holes.push(frameHole);
+  const frameGeo = new THREE.ExtrudeGeometry(frameOuter, {
+    depth: 0.175,
+    bevelEnabled: true,
+    bevelThickness: 0.018,
+    bevelSize: 0.016,
+    bevelSegments: 2,
+    curveSegments: 18,
+  });
+  frameGeo.translate(0, 0, -0.0875);
+  const frameMesh = new THREE.Mesh(frameGeo, cleanBrass);
+  frameMesh.castShadow = true;
+  chassisGroup.add(frameMesh);
+
+  // Subtle recessed inner dark shadow border ring framing the white porcelain card cleanly
+  const linerOuter = makeRoundedSquareShape(halfCard - 0.006, cornerR - 0.005);
+  const linerHole = makeRoundedSquareShape(halfCard - 0.028, cornerR - 0.02);
+  linerOuter.holes.push(linerHole);
+  const linerGeo = new THREE.ExtrudeGeometry(linerOuter, { depth: 0.15, bevelEnabled: false, curveSegments: 16 });
+  linerGeo.translate(0, 0, -0.075);
+  chassisGroup.add(new THREE.Mesh(linerGeo, darkBasalt));
+
+  // Helper to construct one ultra-clean, faithful 3D PyCQA 4-Quadrant Face (+Z)
+  const buildQuadFace = (): THREE.Group => {
+    const face = new THREE.Group();
+    const qOff = 0.285;
+    const qR = 0.222;
+
+    // --- Quadrant 1 (Top-Left): Faithful 3D Serif Italic "Py" Monogram cleanly proportioned with open negative space ---
+    const pyGroup = new THREE.Group();
+    pyGroup.position.set(-qOff - 0.015, qOff + 0.01, 0);
+    const s = 0.0044;
+
+    const pShape = new THREE.Shape();
+    pShape.moveTo(-48 * s, -24 * s);
+    pShape.lineTo(-19 * s, -24 * s);
+    pShape.lineTo(-18 * s, -19 * s);
+    pShape.lineTo(-27 * s, -17 * s);
+    pShape.lineTo(-22 * s, 2 * s);
+    pShape.lineTo(-10 * s, 2 * s);
+    pShape.bezierCurveTo(6 * s, 2 * s, 14 * s, 14 * s, 14 * s, 26 * s);
+    pShape.bezierCurveTo(14 * s, 37 * s, 5 * s, 43 * s, -8 * s, 43 * s);
+    pShape.lineTo(-39 * s, 43 * s);
+    pShape.lineTo(-40 * s, 38 * s);
+    pShape.lineTo(-31 * s, 36 * s);
+    pShape.lineTo(-40 * s, -17 * s);
+    pShape.lineTo(-49 * s, -19 * s);
+    pShape.closePath();
+
+    const pHole = new THREE.Path();
+    pHole.moveTo(-20 * s, 37 * s);
+    pHole.lineTo(-21 * s, 8 * s);
+    pHole.lineTo(-15 * s, 8 * s);
+    pHole.bezierCurveTo(-5 * s, 8 * s, 1 * s, 13 * s, 2 * s, 22 * s);
+    pHole.bezierCurveTo(3 * s, 30 * s, 0 * s, 37 * s, -9 * s, 37 * s);
+    pHole.closePath();
+    pShape.holes.push(pHole);
+
+    const pGeo = new THREE.ExtrudeGeometry(pShape, {
+      depth: 0.056,
+      bevelEnabled: true,
+      bevelThickness: 0.012,
+      bevelSize: 0.008,
+      bevelSegments: 2,
+      curveSegments: 14,
+    });
+    const pMesh = new THREE.Mesh(pGeo, blackLacquerMat);
+    pMesh.castShadow = true;
+
+    const yShape = new THREE.Shape();
+    yShape.moveTo(15 * s, 14 * s);
+    yShape.bezierCurveTo(18 * s, 23 * s, 26 * s, 25 * s, 30 * s, 21 * s);
+    yShape.bezierCurveTo(32 * s, 18 * s, 32 * s, 11 * s, 31 * s, 1 * s);
+    yShape.bezierCurveTo(31 * s, -8 * s, 33 * s, -13 * s, 36 * s, -13 * s);
+    yShape.bezierCurveTo(41 * s, -13 * s, 46 * s, 0 * s, 49 * s, 21 * s);
+    yShape.lineTo(57 * s, 21 * s);
+    yShape.bezierCurveTo(53 * s, -12 * s, 45 * s, -30 * s, 32 * s, -39 * s);
+    yShape.bezierCurveTo(18 * s, -48 * s, -3 * s, -48 * s, -11 * s, -40 * s);
+    yShape.bezierCurveTo(-15 * s, -36 * s, -14 * s, -28 * s, -8 * s, -25 * s);
+    yShape.bezierCurveTo(-2 * s, -23 * s, 1 * s, -27 * s, -1 * s, -33 * s);
+    yShape.bezierCurveTo(-2 * s, -36 * s, 2 * s, -39 * s, 9 * s, -38 * s);
+    yShape.bezierCurveTo(19 * s, -37 * s, 28 * s, -28 * s, 32 * s, -17 * s);
+    yShape.bezierCurveTo(25 * s, -22 * s, 21 * s, -18 * s, 21 * s, -7 * s);
+    yShape.bezierCurveTo(21 * s, 3 * s, 23 * s, 12 * s, 20 * s, 14 * s);
+    yShape.bezierCurveTo(19 * s, 15 * s, 17 * s, 13 * s, 15 * s, 14 * s);
+    yShape.closePath();
+
+    const yGeo = new THREE.ExtrudeGeometry(yShape, {
+      depth: 0.056,
+      bevelEnabled: true,
+      bevelThickness: 0.012,
+      bevelSize: 0.008,
+      bevelSegments: 2,
+      curveSegments: 14,
+    });
+    const yMesh = new THREE.Mesh(yGeo, blackLacquerMat);
+    yMesh.castShadow = true;
+
+    const swirlJewel = new THREE.Mesh(new THREE.SphereGeometry(0.025, 12, 12), blackLacquerMat);
+    swirlJewel.position.set(-5 * s, -31 * s, 0.048);
+    pyGroup.add(pMesh, yMesh, swirlJewel);
+    face.add(pyGroup);
+
+    // --- Quadrant 2 (Top-Right): Seamless Midnight-Indigo Eclipse Disc + Silver-Lavender Chord Wedge ---
+    const moonGroup = new THREE.Group();
+    moonGroup.position.set(qOff, qOff, 0);
+    const aTop = 1.66; // ~95°
+    const aBot = -0.80; // ~-46°
+
+    const indigoShape = new THREE.Shape();
+    indigoShape.moveTo(Math.cos(aTop) * qR, Math.sin(aTop) * qR);
+    indigoShape.absarc(0, 0, qR, aTop, Math.PI * 2 + aBot, false);
+    indigoShape.closePath();
+    const indigoGeo = new THREE.ExtrudeGeometry(indigoShape, {
+      depth: 0.056,
+      bevelEnabled: true,
+      bevelThickness: 0.012,
+      bevelSize: 0.008,
+      bevelSegments: 2,
+      curveSegments: 32,
+    });
+    const indigoMesh = new THREE.Mesh(indigoGeo, indigoMat);
+    indigoMesh.castShadow = true;
+
+    const sliceShape = new THREE.Shape();
+    sliceShape.moveTo(Math.cos(aBot) * qR, Math.sin(aBot) * qR);
+    sliceShape.absarc(0, 0, qR, aBot, aTop, false);
+    sliceShape.closePath();
+    const sliceGeo = new THREE.ExtrudeGeometry(sliceShape, {
+      depth: 0.058,
+      bevelEnabled: true,
+      bevelThickness: 0.012,
+      bevelSize: 0.008,
+      bevelSegments: 2,
+      curveSegments: 24,
+    });
+    const sliceMesh = new THREE.Mesh(sliceGeo, lavenderMat);
+    sliceMesh.castShadow = true;
+    moonGroup.add(indigoMesh, sliceMesh);
+    face.add(moonGroup);
+
+    // --- Quadrant 3 (Bottom-Left): Turquoise Circle + Collinear Emerald-Jade Geometric "Q" Tail ---
+    const qGroup = new THREE.Group();
+    qGroup.position.set(-qOff, -qOff, 0);
+
+    const tealShape = new THREE.Shape();
+    tealShape.absarc(0, 0, qR, 0, Math.PI * 2, false);
+    const tealGeo = new THREE.ExtrudeGeometry(tealShape, {
+      depth: 0.054,
+      bevelEnabled: true,
+      bevelThickness: 0.012,
+      bevelSize: 0.008,
+      bevelSegments: 2,
+      curveSegments: 36,
+    });
+    const tealDisc = new THREE.Mesh(tealGeo, tealMat);
+    tealDisc.castShadow = true;
+
+    const qWedge = new THREE.Shape();
+    qWedge.moveTo(qR * 0.44, -qR * 0.05);
+    qWedge.lineTo(qR * 1.12, -qR);
+    qWedge.lineTo(-qR * 0.06, -qR);
+    qWedge.closePath();
+    const qWedgeGeo = new THREE.ExtrudeGeometry(qWedge, {
+      depth: 0.062,
+      bevelEnabled: true,
+      bevelThickness: 0.012,
+      bevelSize: 0.008,
+      bevelSegments: 2,
+    });
+    const qWedgeMesh = new THREE.Mesh(qWedgeGeo, jadeMat);
+    qWedgeMesh.castShadow = true;
+    qGroup.add(tealDisc, qWedgeMesh);
+    face.add(qGroup);
+
+    // --- Quadrant 4 (Bottom-Right): Scarlet Delta Aligned with Q Baseline + Black Crossbar & Mint Jewel Pin ("A") ---
+    const aGroup = new THREE.Group();
+    aGroup.position.set(qOff, -qOff, 0);
+
+    const triShape = new THREE.Shape();
+    triShape.moveTo(0, qR);
+    triShape.lineTo(qR * 1.08, -qR);
+    triShape.lineTo(-qR * 1.08, -qR);
+    triShape.closePath();
+    const triGeo = new THREE.ExtrudeGeometry(triShape, {
+      depth: 0.056,
+      bevelEnabled: true,
+      bevelThickness: 0.012,
+      bevelSize: 0.008,
+      bevelSegments: 2,
+    });
+    const triMesh = new THREE.Mesh(triGeo, crimsonMat);
+    triMesh.castShadow = true;
+
+    // Inlaid jet-black horizontal crossbar exiting cleanly right into the glowing mint-emerald orb
+    const barW = qR * 0.90;
+    const pierceBar = new THREE.Mesh(new THREE.BoxGeometry(barW, qR * 0.21, 0.028), blackLacquerMat);
+    pierceBar.position.set(qR * 0.44, -qR * 0.04, 0.064);
+
+    const mintOrb = new THREE.Mesh(new THREE.CylinderGeometry(qR * 0.22, qR * 0.22, 0.032, 20), mintAccent);
+    mintOrb.rotation.x = Math.PI / 2;
+    mintOrb.position.set(qR * 0.92, -qR * 0.04, 0.065);
+
+    aGroup.add(triMesh, pierceBar, mintOrb);
+    face.add(aGroup);
+
+    // 4 subtle recessed brass corner rivets neatly tucked inside rounded porcelain corners
+    for (const sx of [-1, 1] as const) {
+      for (const sy of [-1, 1] as const) {
+        const rivet = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.018, 0.02, 8), cleanBrass);
+        rivet.rotation.x = Math.PI / 2;
+        rivet.position.set(sx * (halfCard - 0.11), sy * (halfCard - 0.11), 0.016);
+        face.add(rivet);
+      }
+    }
+
+    return face;
+  };
+
+  const frontFace = buildQuadFace();
+  frontFace.position.z = 0.084;
+  const backFace = buildQuadFace();
+  backFace.position.z = -0.084;
+  backFace.rotation.y = Math.PI;
+  chassisGroup.add(frontFace, backFace);
+  crestGroup.add(chassisGroup);
+
+  // 5. Crowning Caged Mint-Emerald Quality-Lint Lantern Finial + Twin Volute Brackets atop North Pole
+  const crownCap = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.26, 0.14, 12), cleanBrass);
+  crownCap.position.y = 1.74;
+  for (const sx of [-1, 1] as const) {
+    const voluteCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(sx * 0.34, 1.66, 0),
+      new THREE.Vector3(sx * 0.26, 1.78, 0),
+      new THREE.Vector3(sx * 0.16, 1.76, 0),
+    ]);
+    crestGroup.add(new THREE.Mesh(new THREE.TubeGeometry(voluteCurve, 10, 0.022, 8, false), cleanBrass));
+  }
+  const lanternFinial = buildCagedCrystalLantern(textures, mats, emeraldLight, 0.88, true, true);
+  lanternFinial.position.y = 1.81;
+  crestGroup.add(crownCap, lanternFinial);
+
+  const onUpdate = (env: { elapsed: number }) => {
+    const t = env.elapsed || 0;
+    outerGear.rotation.z = t * 0.18;
+    innerGear.rotation.z = -t * 0.25;
+    for (let i = 0; i < idlerPinions.length; i++) {
+      idlerPinions[i].rotation.z = (i % 2 === 0 ? -1 : 1) * t * 0.54;
+    }
+    gimbalA.rotation.z = t * 0.34;
+    gimbalB.rotation.z = -t * 0.44;
+  };
+
+  return { crestGroup, onUpdate };
+}
+
+/**
+ * Bespoke Architectural & Kinetic Sovereign Monument for `pycqa` (PyCQA / flake8-bugbear):
+ * Replaces simple radial stele box with a multi-tiered octagonal dais, 4 corner caged crystal bollards,
+ * chamfered brass-buttressed exhibition stele with PyCQA-quad color louver bays, twin gallery lamps,
+ * rear AST verification plaque, and the crowning double-sided 3D Kinetic PyCQA Quad-Glyph Orrery.
+ */
+function buildPyCQASovereignMonument(
   textures: ProceduralTextureSet,
   mats: PortfolioCampusMaterials,
   entry: OpenSourceMonumentEntry,
@@ -3336,31 +5067,1695 @@ function buildRadialOrgSculptureMonument(
   const root = new THREE.Group();
   const group = new THREE.Group();
   group.position.set(entry.lx, 0.1, entry.lz);
-  group.rotation.y = Math.atan2(-entry.lx, -entry.lz);
+  group.rotation.y = entry.lz < 0 ? 0 : Math.PI;
+
+  const animatedNodes: THREE.Object3D[] = [];
+  const hitTargets: THREE.Mesh[] = [];
+  const cleanBrass = getPolishedBrassMat(textures);
+  const darkBasalt = getHonedBasaltMat(textures);
+  const softBulbMat = getSoftGalleryBulbMat(textures);
+  const emeraldAccent = getAccentMat(textures, entry.accent, 0.85, 0.24, 0.18);
+  const tealAccent = getAccentMat(textures, '#1da4ab', 0.8, 0.24, 0.18);
+  const indigoAccent = getAccentMat(textures, '#4f46e5', 0.78, 0.26, 0.2);
+  const crimsonAccent = getAccentMat(textures, '#ea1d19', 0.8, 0.22, 0.2);
+  const pearlAccent = getAccentMat(textures, '#f8fafc', 0.45, 0.12, 0.25);
+
+  // 1. Stepped Octagonal Obsidian, Satin-Brass & Mint-Emerald Sanctuary Dais (r <= 2.34m)
+  const tier1 = new THREE.Mesh(new THREE.CylinderGeometry(2.22, 2.34, 0.20, 8), darkBasalt);
+  tier1.position.y = 0.10;
+  tier1.castShadow = true;
+  tier1.receiveShadow = true;
+  const tier1Rim = new THREE.Mesh(new THREE.CylinderGeometry(2.10, 2.18, 0.05, 8), darkBasalt);
+  tier1Rim.position.y = 0.22;
+  const tier1RimTrim = new THREE.Mesh(new THREE.TorusGeometry(2.12, 0.018, 8, 8), cleanBrass);
+  tier1RimTrim.rotation.x = Math.PI / 2;
+  tier1RimTrim.position.y = 0.245;
+
+  const tier2 = new THREE.Mesh(new THREE.CylinderGeometry(1.62, 1.76, 0.18, 8), darkBasalt);
+  tier2.position.y = 0.32;
+  tier2.castShadow = true;
+  tier2.receiveShadow = true;
+  const tier2Glow = new THREE.Mesh(new THREE.TorusGeometry(1.63, 0.022, 8, 8), emeraldAccent);
+  tier2Glow.rotation.x = Math.PI / 2;
+  tier2Glow.position.y = 0.415;
+
+  const tier3Plate = new THREE.Mesh(new THREE.CylinderGeometry(1.48, 1.56, 0.06, 8), darkBasalt);
+  tier3Plate.position.y = 0.43;
+  const tier3Rim = new THREE.Mesh(new THREE.TorusGeometry(1.48, 0.018, 8, 8), cleanBrass);
+  tier3Rim.rotation.x = Math.PI / 2;
+  tier3Rim.position.y = 0.462;
+  const tier3Inlay = new THREE.Mesh(new THREE.TorusGeometry(1.36, 0.016, 8, 8), cleanBrass);
+  tier3Inlay.rotation.x = Math.PI / 2;
+  tier3Inlay.position.y = 0.462;
+  group.add(tier1, tier1Rim, tier1RimTrim, tier2, tier2Glow, tier3Plate, tier3Rim, tier3Inlay);
+
+  // 8 flat-face gussets/bolts + 8 axis-aligned radial brass inlay spokes + 4 symmetrical diagonal corner bollards
+  for (let i = 0; i < 8; i++) {
+    const aFlat = (i / 8) * Math.PI * 2 + Math.PI / 8;
+    const gusset = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.18, 0.16), cleanBrass);
+    gusset.position.set(Math.cos(aFlat) * 1.72, 0.26, Math.sin(aFlat) * 1.72);
+    gusset.rotation.y = -aFlat + Math.PI / 2;
+    const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.035, 6), mats.brushedAluminumMat);
+    bolt.position.set(Math.cos(aFlat) * 1.94, 0.25, Math.sin(aFlat) * 1.94);
+
+    const aAxis = (i / 8) * Math.PI * 2;
+    const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.012, 0.40), cleanBrass);
+    spoke.position.set(Math.cos(aAxis) * 1.15, 0.463, Math.sin(aAxis) * 1.15);
+    spoke.rotation.y = -aAxis + Math.PI / 2;
+    group.add(gusset, bolt, spoke);
+  }
+
+  for (let c = 0; c < 4; c++) {
+    const ba = (c / 4) * Math.PI * 2 + Math.PI / 4;
+    const bx = Math.cos(ba) * 1.94;
+    const bz = Math.sin(ba) * 1.94;
+    const bFoot = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.23, 0.04, 8), cleanBrass);
+    bFoot.position.set(bx, 0.22, bz);
+    const bPed = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.20, 0.34, 8), darkBasalt);
+    bPed.position.set(bx, 0.38, bz);
+    const bCollar = new THREE.Mesh(new THREE.TorusGeometry(0.185, 0.014, 8, 16), cleanBrass);
+    bCollar.rotation.x = Math.PI / 2;
+    bCollar.position.set(bx, 0.40, bz);
+    const bCap = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.18, 0.05, 8), cleanBrass);
+    bCap.position.set(bx, 0.57, bz);
+    const bollardLantern = buildCagedCrystalLantern(
+      textures,
+      mats,
+      c % 2 === 0 ? emeraldAccent : tealAccent,
+      0.52,
+      true,
+      false,
+    );
+    bollardLantern.position.set(bx, 0.595, bz);
+    group.add(bFoot, bPed, bCollar, bCap, bollardLantern);
+  }
+
+  // 2. Architectural Buttressed Stele Core + Diagnostic PyCQA-Color Louver Bays (y = 0.46 .. 2.74m)
+  const steleCore = new THREE.Mesh(new THREE.BoxGeometry(1.36, 1.98, 0.84), darkBasalt);
+  steleCore.position.y = 1.45;
+  steleCore.castShadow = true;
+  steleCore.receiveShadow = true;
+  group.add(steleCore);
+
+  // 4 Vertical Chamfered Satin-Brass & Titanium Buttress Pilasters at Stele Corners
+  for (const sx of [-1, 1] as const) {
+    for (const sz of [-1, 1] as const) {
+      const pilaster = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.02, 0.16), cleanBrass);
+      pilaster.position.set(sx * 0.68, 1.45, sz * 0.42);
+      pilaster.castShadow = true;
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.88, 0.22), mats.brushedAluminumMat);
+      fin.position.set(sx * 0.74, 1.45, sz * 0.44);
+      const boot = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.18, 0.22), darkBasalt);
+      boot.position.set(sx * 0.68, 0.54, sz * 0.42);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.10, 0.20), cleanBrass);
+      cap.position.set(sx * 0.68, 2.40, sz * 0.42);
+      group.add(pilaster, fin, boot, cap);
+    }
+
+    // Side Diagnostic Instrument Panel displaying the 4 PyCQA Logo Colors with brass bezel & dividers
+    const louverHousing = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.32, 0.54), darkBasalt);
+    louverHousing.position.set(sx * 0.72, 1.45, 0);
+    const louverFrame = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.40, 0.60), cleanBrass);
+    louverFrame.position.set(sx * 0.69, 1.45, 0);
+    group.add(louverHousing, louverFrame);
+
+    for (const rz of [-0.24, 0.24] as const) {
+      for (const ry of [0.80, 2.10] as const) {
+        const rivet = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.03, 6), mats.brushedAluminumMat);
+        rivet.rotation.z = Math.PI / 2;
+        rivet.position.set(sx * 0.725, ry, rz);
+        group.add(rivet);
+      }
+    }
+
+    const louverMats = [pearlAccent, indigoAccent, tealAccent, crimsonAccent];
+    louverMats.forEach((lMat, idx) => {
+      const ly = 1.90 - idx * 0.30;
+      const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.16, 0.44), cleanBrass);
+      bezel.position.set(sx * 0.76, ly, 0);
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.11, 0.38), lMat);
+      bar.position.set(sx * 0.77, ly, 0);
+      group.add(bezel, bar);
+      if (idx < 3) {
+        const divider = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.025, 0.46), mats.brushedAluminumMat);
+        divider.position.set(sx * 0.755, ly - 0.15, 0);
+        group.add(divider);
+      }
+    });
+  }
+
+  // Front Main Exhibition Plaque + Twin Brass Gooseneck Gallery Lamps
+  const pMat = getOrgPlaqueMaterial(textures, entry);
+  addFramedBoardToGroup(group, 1.24, 1.24, pMat, cleanBrass, 0, 1.46, 0.46, 0, false, textures);
+
+  // Rear AST Scope Diagram Plaque
+  const astMat = getPyCQABugbearAstPlaqueMaterial(textures);
+  addFramedBoardToGroup(group, 1.18, 1.18, astMat, cleanBrass, 0, 1.46, -0.46, Math.PI, false, textures);
+
+  // Front & Rear Overhead Brass Gallery Lamp Bars illuminating both plaques
+  for (const sz of [-1, 1] as const) {
+    for (const lx of [-0.36, 0.36] as const) {
+      const wallFlange = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.042, 0.03, 10), cleanBrass);
+      wallFlange.rotation.x = Math.PI / 2;
+      wallFlange.position.set(lx, 2.38, sz * 0.40);
+      const lampCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(lx, 2.38, sz * 0.39),
+        new THREE.Vector3(lx, 2.40, sz * 0.58),
+        new THREE.Vector3(lx, 2.26, sz * 0.68),
+      ]);
+      const arm = new THREE.Mesh(new THREE.TubeGeometry(lampCurve, 10, 0.018, 8, false), cleanBrass);
+      group.add(arm, wallFlange);
+    }
+    const hood = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.045, 0.10), cleanBrass);
+    hood.position.set(0, 2.25, sz * 0.68);
+    const bulb = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.86, 8), softBulbMat);
+    bulb.rotation.z = Math.PI / 2;
+    bulb.position.set(0, 2.225, sz * 0.68);
+    for (const capX of [-0.46, 0.46] as const) {
+      const endCap = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.06, 0.11), cleanBrass);
+      endCap.position.set(capX, 2.24, sz * 0.68);
+      group.add(endCap);
+    }
+    group.add(hood, bulb);
+    addBeaconLightAnchor(group, 0, 2.04, sz * 0.96, 0xffd28a, 5.2, 0.56);
+  }
+
+  // 3. Stepped Capital Entablature & 4-Prong Brass Suspension Cradle (y = 2.44 .. 3.04m)
+  const capLower = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.14, 1.06), darkBasalt);
+  capLower.position.y = 2.51;
+  const capLowerTrim = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.042, 1.10), cleanBrass);
+  capLowerTrim.position.y = 2.46;
+  const capMid = new THREE.Mesh(new THREE.BoxGeometry(1.74, 0.16, 1.16), darkBasalt);
+  capMid.position.y = 2.66;
+  capMid.castShadow = true;
+  const capCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.92, 0.18, 16), darkBasalt);
+  capCrown.position.y = 2.83;
+  const capCrownRim = new THREE.Mesh(new THREE.CylinderGeometry(0.77, 0.79, 0.038, 16), cleanBrass);
+  capCrownRim.position.y = 2.905;
+  const crownHalo = new THREE.Mesh(new THREE.TorusGeometry(0.76, 0.024, 10, 36), emeraldAccent);
+  crownHalo.rotation.x = Math.PI / 2;
+  crownHalo.position.y = 2.92;
+  group.add(capLower, capLowerTrim, capMid, capCrown, capCrownRim, crownHalo);
+
+  for (let b = 0; b < 12; b++) {
+    const ba = (b / 12) * Math.PI * 2;
+    const stud = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.04, 6), mats.brushedAluminumMat);
+    stud.position.set(Math.cos(ba) * 0.70, 2.93, Math.sin(ba) * 0.70);
+    group.add(stud);
+  }
+
+  // 4 Sweeping Brass Cradle Struts rising cleanly into outerRing at centerY = 4.62m
+  const centerY = 4.62;
+  for (const [cx, cz] of [
+    [-0.58, 0.16],
+    [0.58, 0.16],
+    [-0.58, -0.16],
+    [0.58, -0.16],
+  ] as Array<[number, number]>) {
+    const cradleCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(cx, 2.86, cz),
+      new THREE.Vector3(cx * 1.44, 3.12, cz * 0.55),
+      new THREE.Vector3(cx * 1.74, 3.365, 0),
+    ]);
+    const strut = new THREE.Mesh(new THREE.TubeGeometry(cradleCurve, 12, 0.036, 8, false), cleanBrass);
+    const socket = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.068, 0.10, 10), darkBasalt);
+    socket.position.set(cx, 2.88, cz);
+    const ringCuff = new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 10), cleanBrass);
+    ringCuff.position.set(cx * 1.74, 3.365, 0);
+    group.add(strut, socket, ringCuff);
+  }
+  const centerPedestalStem = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.17, 0.24, 14), darkBasalt);
+  centerPedestalStem.position.y = 2.96;
+  const stemCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.15, 0.07, 14), cleanBrass);
+  stemCollar.position.y = 3.04;
+  group.add(centerPedestalStem, stemCollar);
+
+  // 4. Crowning Double-Sided 3D Kinetic PyCQA Quad-Glyph Orrery & Astrolabe
+  const { crestGroup, onUpdate } = buildPyCQAKineticAstrolabe(textures, mats, entry);
+  crestGroup.position.set(0, centerY, 0);
+  crestGroup.userData.onEnvironmentUpdate = onUpdate;
+  animatedNodes.push(crestGroup);
+  group.add(crestGroup);
+
+  hitTargets.push(attachMonumentHitVolume(group, entry.id, 2.5, 6.8, 2.5, 3.4));
+  root.add(group);
+
+  // Interactive Fingerprint Verification Stone Pillar standing cleanly in front aligned to court gate axis
+  const fpPillar = buildFingerprintVerificationPillar(
+    textures,
+    mats,
+    entry,
+    entry.pillarLx,
+    entry.pillarLz,
+    entry.pillarLx,
+    entry.lz,
+    0.94,
+  );
+  root.add(fpPillar.group);
+  animatedNodes.push(...fpPillar.animatedNodes);
+  hitTargets.push(fpPillar.hitTarget);
+
+  return { group: root, animatedNodes, hitTargets };
+}
+
+/**
+ * Bespoke Rear Exhibition Plaque for `mdn`: Web Docs Reference Fixes & Browser Compatibility Matrix
+ */
+function getMDNWebCompatPlaqueMaterial(textures: ProceduralTextureSet): THREE.MeshStandardMaterial {
+  return getCachedMaterial(textures, 'oss-mdn-bcd-plaque-v1', () => {
+    const [c, ctx] = makeCanvas(512, 512);
+    drawRoundedPanel(ctx, 512, 512, '#0c101b', '#05070e', '#a855f7');
+
+    drawMDNLogo2D(ctx, 88, 88, 78);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#c084fc';
+    fitCenterText(ctx, 'WEB STANDARDS ARCHIVE', 148, 74, 324, 'monospace', 18, 'bold');
+    ctx.fillStyle = '#ffffff';
+    fitCenterText(ctx, 'content & browser-compat', 148, 112, 324, 'Georgia, serif', 24, 'bold');
+
+    // Browser Compatibility Matrix Card (`<img sizes="auto">` Safari 27 PR #30629)
+    ctx.fillStyle = '#141826';
+    ctx.fillRect(46, 152, 420, 128);
+    ctx.strokeStyle = '#7e22ce';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(46, 152, 420, 128);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#e9d5ff';
+    ctx.font = 'bold 16px monospace';
+    ctx.fillText('BCD FEATURE · html.elements.img.sizes="auto"', 256, 178);
+
+    const browsers: Array<[string, string, string]> = [
+      ['CHROME', '126+', '#22c55e'],
+      ['FIREFOX', '132+', '#22c55e'],
+      ['SAFARI', '27', '#c084fc'],
+      ['EDGE', '126+', '#22c55e'],
+    ];
+    browsers.forEach(([name, ver, col], i) => {
+      const bx = 62 + i * 98;
+      ctx.fillStyle = '#1e2436';
+      ctx.fillRect(bx, 196, 86, 66);
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(bx, 196, 86, 66);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = 'bold 13px monospace';
+      ctx.fillText(name, bx + 43, 220);
+      ctx.fillStyle = col;
+      ctx.font = 'bold 20px monospace';
+      ctx.fillText(ver, bx + 43, 248);
+    });
+
+    // Upstream PR ledger
+    ctx.textAlign = 'left';
+    const prLines: Array<[string, string]> = [
+      ['#30629', 'Safari 27 sizes="auto" for <img> (BCD)'],
+      ['#45816', 'Fix getElementByID in HTMLArea/Anchor'],
+      ['#45786', 'CSS animation shorthand reference'],
+      ['#45778', 'Fix setAttributes() -> setAttribute()'],
+    ];
+    prLines.forEach(([num, desc], i) => {
+      const py = 322 + i * 36;
+      ctx.fillStyle = '#c084fc';
+      ctx.font = 'bold 16px monospace';
+      ctx.fillText(num, 48, py);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '16px sans-serif';
+      ctx.fillText(desc, 124, py);
+    });
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#a855f7';
+    fitCenterText(ctx, '4 MERGED PRs · 100% UPSTREAM VERIFIED', 256, 466, 420, 'monospace', 17, 'bold');
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    return new THREE.MeshStandardMaterial({
+      map: tex,
+      emissive: new THREE.Color(0xffffff),
+      emissiveMap: tex,
+      emissiveIntensity: 0.36,
+      roughness: 0.34,
+      metalness: 0.22,
+    });
+  });
+}
+
+/**
+ * Creative, ultra-detailed 3D Kinetic MDN Web Standards Astrolabe Sculpture:
+ * Features the exact double-sided rounded-square charcoal-obsidian MDN badge (`image_77f697fb.png`)
+ * with high-relief beveled pearl-white `/|/| ` monogram, flanked by sculpted `</>` code-bracket
+ * meridian wings, counter-rotating spur gears + 4 meshing pinions, concentric coplanar Web-Standards
+ * orbital rings carrying HTML/CSS/JS/BCD crystal beacons, twin arched brass suspension bridges,
+ * and a crowning caged royal-amethyst lantern finial.
+ */
+function buildMDNKineticAstrolabe(
+  textures: ProceduralTextureSet,
+  mats: PortfolioCampusMaterials,
+  entry: OpenSourceMonumentEntry,
+): { crestGroup: THREE.Group; onUpdate: (env: { elapsed: number }) => void } {
+  const crestGroup = new THREE.Group();
+  crestGroup.userData.noMerge = true;
+  crestGroup.userData.noSpin = true;
+
+  const cleanBrass = getPolishedBrassMat(textures);
+  const darkBasalt = getHonedBasaltMat(textures);
+  const amethystLight = getAccentMat(textures, entry.accent, 0.9, 0.22, 0.16);
+  const violetGlow = getAccentMat(textures, '#c084fc', 0.85, 0.24, 0.18);
+  const htmlAmber = getAccentMat(textures, '#f97316', 0.78, 0.24, 0.18);
+  const cssSky = getAccentMat(textures, '#38bdf8', 0.78, 0.24, 0.18);
+  const jsGold = getAccentMat(textures, '#facc15', 0.78, 0.24, 0.18);
+
+  const mdnObsidianTileMat = getCachedMaterial(textures, 'oss-mdn-obsidian-tile-v1', () =>
+    new THREE.MeshPhysicalMaterial({
+      color: 0x18191e,
+      emissive: 0x090a0e,
+      emissiveIntensity: 0.18,
+      roughness: 0.22,
+      metalness: 0.22,
+      clearcoat: 0.85,
+      clearcoatRoughness: 0.14,
+    }),
+  );
+  const mdnWhiteMonogramMat = getCachedMaterial(textures, 'oss-mdn-white-monogram-v1', () =>
+    new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      emissive: 0xede9fe,
+      emissiveIntensity: 0.26,
+      roughness: 0.14,
+      metalness: 0.08,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.06,
+    }),
+  );
+
+  // 1. Outer Honed-Basalt & Champagne-Brass Web-Compass Meridian Ring (R = 1.66m)
+  const outerRing = new THREE.Mesh(new THREE.TorusGeometry(1.66, 0.084, 16, 72), darkBasalt);
+  outerRing.castShadow = true;
+  const innerVernier = new THREE.Mesh(new THREE.TorusGeometry(1.545, 0.024, 10, 72), cleanBrass);
+  const outerTrim = new THREE.Mesh(new THREE.TorusGeometry(1.75, 0.022, 10, 72), cleanBrass);
+  const midBezelRingF = new THREE.Mesh(new THREE.TorusGeometry(1.66, 0.015, 8, 72), mats.brushedAluminumMat);
+  midBezelRingF.position.z = 0.084;
+  const midBezelRingB = new THREE.Mesh(new THREE.TorusGeometry(1.66, 0.015, 8, 72), mats.brushedAluminumMat);
+  midBezelRingB.position.z = -0.084;
+  crestGroup.add(outerRing, innerVernier, outerTrim, midBezelRingF, midBezelRingB);
+
+  // 36 Precision Degree Index Lugs around meridian perimeter
+  for (let i = 0; i < 36; i++) {
+    const a = (i / 36) * Math.PI * 2;
+    const isMajor = i % 9 === 0;
+    const isMedium = i % 3 === 0;
+    const lug = new THREE.Mesh(
+      new THREE.BoxGeometry(isMajor ? 0.088 : isMedium ? 0.048 : 0.024, isMajor ? 0.155 : isMedium ? 0.095 : 0.055, isMajor ? 0.20 : 0.15),
+      isMajor ? cleanBrass : mats.brushedAluminumMat,
+    );
+    lug.position.set(Math.cos(a) * 1.66, Math.sin(a) * 1.66, 0);
+    lug.rotation.z = a - Math.PI / 2;
+    crestGroup.add(lug);
+  }
+
+  // Sculpted Architectural `<` & `>` Code-Bracket Wings flanking East/West Poles (3 o'clock & 9 o'clock)
+  const chevronShape = new THREE.Shape();
+  chevronShape.moveTo(-0.08, 0.34);
+  chevronShape.lineTo(0.05, 0.34);
+  chevronShape.lineTo(0.24, 0);
+  chevronShape.lineTo(0.05, -0.34);
+  chevronShape.lineTo(-0.08, -0.34);
+  chevronShape.lineTo(0.11, 0);
+  chevronShape.closePath();
+  const chevronGeo = new THREE.ExtrudeGeometry(chevronShape, {
+    depth: 0.12,
+    bevelEnabled: true,
+    bevelThickness: 0.014,
+    bevelSize: 0.012,
+    bevelSegments: 2,
+  });
+  chevronGeo.translate(0, 0, -0.06);
+
+  const innerChevronGeo = new THREE.ExtrudeGeometry(chevronShape, {
+    depth: 0.14,
+    bevelEnabled: false,
+  });
+  innerChevronGeo.scale(0.68, 0.68, 1);
+  innerChevronGeo.translate(0, 0, -0.07);
+
+  for (const sx of [-1, 1] as const) {
+    const trunnion = new THREE.Mesh(new THREE.CylinderGeometry(0.066, 0.08, 0.14, 12), cleanBrass);
+    trunnion.rotation.z = Math.PI / 2;
+    trunnion.position.set(sx * 1.77, 0, 0);
+
+    const wingBridge = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.065, 0.068), cleanBrass);
+    wingBridge.position.set(sx * 1.94, 0, 0);
+
+    const chevron = new THREE.Mesh(chevronGeo, mats.brushedAluminumMat);
+    chevron.position.set(sx * 1.98, 0, 0);
+    if (sx < 0) chevron.rotation.y = Math.PI;
+    chevron.castShadow = true;
+
+    const chevronInlay = new THREE.Mesh(innerChevronGeo, violetGlow);
+    chevronInlay.position.set(sx * 1.99, 0, 0);
+    if (sx < 0) chevronInlay.rotation.y = Math.PI;
+
+    const topCap = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 10), cleanBrass);
+    topCap.position.set(sx * 1.965, 0.34, 0);
+    const botCap = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 10), cleanBrass);
+    botCap.position.set(sx * 1.965, -0.34, 0);
+
+    crestGroup.add(trunnion, wingBridge, chevron, chevronInlay, topCap, botCap);
+  }
+
+  // 4 Twin-Arched Satin-Brass Suspension Bridges (z = ±0.235m) connecting badge corners to outerRing with zero clipping
+  for (let c = 0; c < 4; c++) {
+    const a = (c / 4) * Math.PI * 2 + Math.PI / 4;
+    const ca = Math.cos(a);
+    const sa = Math.sin(a);
+    const cornerHub = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.078, 0.22, 12), cleanBrass);
+    cornerHub.rotation.x = Math.PI / 2;
+    cornerHub.position.set(ca * 0.955, sa * 0.955, 0);
+    const outerAnchor = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.064, 0.20, 10), cleanBrass);
+    outerAnchor.rotation.x = Math.PI / 2;
+    outerAnchor.position.set(ca * 1.60, sa * 1.60, 0);
+    crestGroup.add(cornerHub, outerAnchor);
+
+    for (const sz of [-1, 1] as const) {
+      const archCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(ca * 0.955, sa * 0.955, sz * 0.09),
+        new THREE.Vector3(ca * 1.26, sa * 1.26, sz * 0.235),
+        new THREE.Vector3(ca * 1.60, sa * 1.60, sz * 0.07),
+      ]);
+      crestGroup.add(new THREE.Mesh(new THREE.TubeGeometry(archCurve, 14, 0.024, 8, false), cleanBrass));
+    }
+  }
+
+  // 2. Twin Counter-Rotating Precision Clockwork Gear Rings (r = 1.05..1.21m, z = ±0.11m) + 4 Cardinal Idler Pinions
+  const outerGearGeo = createSpurGearGeometry(1.05, 1.14, 1.21, 40, 0.032);
+  outerGearGeo.translate(0, 0, -0.016);
+  const outerGear = new THREE.Mesh(outerGearGeo, cleanBrass);
+  outerGear.position.z = -0.11;
+
+  const innerGearGeo = createSpurGearGeometry(1.05, 1.13, 1.19, 32, 0.032);
+  innerGearGeo.translate(0, 0, -0.016);
+  const innerGear = new THREE.Mesh(innerGearGeo, mats.brushedAluminumMat);
+  innerGear.position.z = 0.11;
+  crestGroup.add(outerGear, innerGear);
+
+  const idlerPinionGeo = createSpurGearGeometry(0.028, 0.088, 0.118, 12, 0.03);
+  idlerPinionGeo.translate(0, 0, -0.015);
+  const idlerPinions: THREE.Mesh[] = [];
+  for (let p = 0; p < 4; p++) {
+    const pa = (p / 4) * Math.PI * 2;
+    for (const sz of [-1, 1] as const) {
+      const pinion = new THREE.Mesh(idlerPinionGeo, sz < 0 ? mats.brushedAluminumMat : cleanBrass);
+      pinion.position.set(Math.cos(pa) * 1.29, Math.sin(pa) * 1.29, sz * 0.11);
+      const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.08, 8), darkBasalt);
+      axle.rotation.x = Math.PI / 2;
+      axle.position.set(Math.cos(pa) * 1.29, Math.sin(pa) * 1.29, sz * 0.11);
+      crestGroup.add(pinion, axle);
+      idlerPinions.push(pinion);
+    }
+  }
+
+  // 3. Concentric Coplanar Kinetic Web-Engine Orbital Rings (r = 1.32m & r = 1.43m at z = ±0.035m — zero clipping!)
+  const ringA = new THREE.Group();
+  ringA.position.z = 0.035;
+  ringA.add(new THREE.Mesh(new THREE.TorusGeometry(1.32, 0.02, 10, 64), amethystLight));
+  const webSpecMats = [htmlAmber, cssSky, jsGold, violetGlow];
+  for (let k = 0; k < 4; k++) {
+    const ka = (k / 4) * Math.PI * 2 + Math.PI / 4;
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.056, 0), webSpecMats[k]);
+    gem.position.set(Math.cos(ka) * 1.32, Math.sin(ka) * 1.32, 0);
+    const bezel = new THREE.Mesh(new THREE.TorusGeometry(0.066, 0.011, 8, 18), cleanBrass);
+    bezel.position.copy(gem.position);
+    ringA.add(gem, bezel);
+  }
+
+  const ringB = new THREE.Group();
+  ringB.position.z = -0.035;
+  ringB.add(new THREE.Mesh(new THREE.TorusGeometry(1.43, 0.018, 10, 64), mats.brushedAluminumMat));
+  for (let k = 0; k < 12; k++) {
+    const ka = (k / 12) * Math.PI * 2;
+    const node = new THREE.Mesh(
+      k % 3 === 0 ? new THREE.CylinderGeometry(0.026, 0.026, 0.075, 8) : new THREE.SphereGeometry(0.024, 10, 10),
+      k % 3 === 0 ? cleanBrass : violetGlow,
+    );
+    node.position.set(Math.cos(ka) * 1.43, Math.sin(ka) * 1.43, 0);
+    if (k % 3 === 0) node.rotation.z = ka;
+    ringB.add(node);
+  }
+  crestGroup.add(ringA, ringB);
+
+  // 4. Centerpiece: Double-Sided Official Rounded-Square Charcoal & Luminous-White 3D MDN `/|/| ` Badge (1.38m x 1.38m)
+  const chassisGroup = new THREE.Group();
+  const halfCard = 0.69;
+  const cornerR = 0.18;
+
+  const cardGeo = new THREE.ExtrudeGeometry(makeRoundedSquareShape(halfCard, cornerR), {
+    depth: 0.12,
+    bevelEnabled: true,
+    bevelThickness: 0.024,
+    bevelSize: 0.016,
+    bevelSegments: 3,
+    curveSegments: 18,
+  });
+  cardGeo.translate(0, 0, -0.06);
+  const cardMesh = new THREE.Mesh(cardGeo, mdnObsidianTileMat);
+  cardMesh.castShadow = true;
+  cardMesh.receiveShadow = true;
+  chassisGroup.add(cardMesh);
+
+  // Stepped brushed-titanium & champagne-brass outer bezel frame
+  const frameOuter = makeRoundedSquareShape(halfCard + 0.06, cornerR + 0.03);
+  const frameHole = makeRoundedSquareShape(halfCard - 0.01, cornerR - 0.01);
+  frameOuter.holes.push(frameHole);
+  const frameGeo = new THREE.ExtrudeGeometry(frameOuter, {
+    depth: 0.17,
+    bevelEnabled: true,
+    bevelThickness: 0.016,
+    bevelSize: 0.014,
+    bevelSegments: 2,
+    curveSegments: 18,
+  });
+  frameGeo.translate(0, 0, -0.085);
+  const frameMesh = new THREE.Mesh(frameGeo, cleanBrass);
+  frameMesh.castShadow = true;
+  chassisGroup.add(frameMesh);
+
+  // Subtle recessed metallic-slate hairline reveal around the charcoal square (matches border in image_77f697fb.png)
+  const linerOuter = makeRoundedSquareShape(halfCard - 0.012, cornerR - 0.01);
+  const linerHole = makeRoundedSquareShape(halfCard - 0.032, cornerR - 0.024);
+  linerOuter.holes.push(linerHole);
+  const linerGeo = new THREE.ExtrudeGeometry(linerOuter, { depth: 0.174, bevelEnabled: false, curveSegments: 16 });
+  linerGeo.translate(0, 0, -0.087);
+  chassisGroup.add(new THREE.Mesh(linerGeo, mats.brushedAluminumMat));
+
+  // Helper building one high-relief beveled pearl-white `/|/| ` MDN monogram face (+Z)
+  const buildMDNReliefFace = (): THREE.Group => {
+    const face = new THREE.Group();
+    const h = 0.78;
+    const strokes: Array<[number, number, number, number]> = [
+      [-0.545, -0.409, -0.300, -0.164], // Bar 1: slanted /
+      [-0.140, -0.012, -0.140, -0.012], // Bar 2: vertical |
+      [0.012, 0.148, 0.257, 0.393],     // Bar 3: slanted /
+      [0.417, 0.545, 0.417, 0.545],     // Bar 4: vertical |
+    ];
+    for (const [bx0, bx1, tx0, tx1] of strokes) {
+      const strokeShape = new THREE.Shape();
+      strokeShape.moveTo(bx0 * h, -h * 0.5);
+      strokeShape.lineTo(bx1 * h, -h * 0.5);
+      strokeShape.lineTo(tx1 * h, h * 0.5);
+      strokeShape.lineTo(tx0 * h, h * 0.5);
+      strokeShape.closePath();
+
+      const strokeGeo = new THREE.ExtrudeGeometry(strokeShape, {
+        depth: 0.044,
+        bevelEnabled: true,
+        bevelThickness: 0.008,
+        bevelSize: 0.003,
+        bevelSegments: 2,
+      });
+      const strokeMesh = new THREE.Mesh(strokeGeo, mdnWhiteMonogramMat);
+      strokeMesh.castShadow = true;
+      face.add(strokeMesh);
+    }
+
+    // 4 tiny machined titanium hex pins neatly seated in the rounded corners
+    for (const sx of [-1, 1] as const) {
+      for (const sy of [-1, 1] as const) {
+        const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.017, 0.02, 6), mats.brushedAluminumMat);
+        pin.rotation.x = Math.PI / 2;
+        pin.position.set(sx * (halfCard - 0.105), sy * (halfCard - 0.105), 0.01);
+        face.add(pin);
+      }
+    }
+    return face;
+  };
+
+  const frontFace = buildMDNReliefFace();
+  frontFace.position.z = 0.084;
+  const backFace = buildMDNReliefFace();
+  backFace.position.z = -0.084;
+  backFace.rotation.y = Math.PI;
+  chassisGroup.add(frontFace, backFace);
+  crestGroup.add(chassisGroup);
+
+  // 5. Crowning Caged Royal-Amethyst Web Standards Lantern Finial + Twin Volute Brackets atop North Pole
+  const crownCap = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.26, 0.14, 12), cleanBrass);
+  crownCap.position.y = 1.78;
+  for (const sx of [-1, 1] as const) {
+    const voluteCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(sx * 0.34, 1.70, 0),
+      new THREE.Vector3(sx * 0.26, 1.82, 0),
+      new THREE.Vector3(sx * 0.16, 1.80, 0),
+    ]);
+    crestGroup.add(new THREE.Mesh(new THREE.TubeGeometry(voluteCurve, 10, 0.022, 8, false), cleanBrass));
+  }
+  const lanternFinial = buildCagedCrystalLantern(textures, mats, amethystLight, 0.88, true, true);
+  lanternFinial.position.y = 1.85;
+  crestGroup.add(crownCap, lanternFinial);
+
+  const onUpdate = (env: { elapsed: number }) => {
+    const t = env.elapsed || 0;
+    outerGear.rotation.z = t * 0.16;
+    innerGear.rotation.z = -t * 0.22;
+    for (let i = 0; i < idlerPinions.length; i++) {
+      idlerPinions[i].rotation.z = (i % 2 === 0 ? -1 : 1) * t * 0.50;
+    }
+    ringA.rotation.z = t * 0.30;
+    ringB.rotation.z = -t * 0.38;
+  };
+
+  return { crestGroup, onUpdate };
+}
+
+/**
+ * Bespoke Architectural & Kinetic Sovereign Monument for `mdn` (MDN Web Docs):
+ * Stepped octagonal basalt/brass/amethyst dais with 4 corner caged crystal bollards, chamfered brass-buttressed
+ * exhibition stele with HTML/CSS/JS/BCD louver instrument bays, front MDN plaque + rear Browser-Compat Matrix,
+ * twin gooseneck gallery lamps, and the crowning 3D Kinetic MDN `/|/| ` Web-Standards Astrolabe.
+ */
+function buildMDNSovereignMonument(
+  textures: ProceduralTextureSet,
+  mats: PortfolioCampusMaterials,
+  entry: OpenSourceMonumentEntry,
+): { group: THREE.Group; animatedNodes: THREE.Object3D[]; hitTargets: THREE.Mesh[] } {
+  const root = new THREE.Group();
+  const group = new THREE.Group();
+  group.position.set(entry.lx, 0.1, entry.lz);
+  group.rotation.y = entry.lz < 0 ? 0 : Math.PI;
+
+  const animatedNodes: THREE.Object3D[] = [];
+  const hitTargets: THREE.Mesh[] = [];
+  const cleanBrass = getPolishedBrassMat(textures);
+  const darkBasalt = getHonedBasaltMat(textures);
+  const softBulbMat = getSoftGalleryBulbMat(textures);
+  const amethystAccent = getAccentMat(textures, entry.accent, 0.85, 0.24, 0.18);
+  const htmlAccent = getAccentMat(textures, '#f97316', 0.78, 0.24, 0.18);
+  const cssAccent = getAccentMat(textures, '#38bdf8', 0.78, 0.24, 0.18);
+  const jsAccent = getAccentMat(textures, '#facc15', 0.78, 0.24, 0.18);
+
+  // 1. Stepped Octagonal Obsidian, Champagne-Brass & Royal-Amethyst Sanctuary Dais (r <= 2.34m)
+  const tier1 = new THREE.Mesh(new THREE.CylinderGeometry(2.22, 2.34, 0.20, 8), darkBasalt);
+  tier1.position.y = 0.10;
+  tier1.castShadow = true;
+  tier1.receiveShadow = true;
+  const tier1Rim = new THREE.Mesh(new THREE.CylinderGeometry(2.10, 2.18, 0.05, 8), darkBasalt);
+  tier1Rim.position.y = 0.22;
+  const tier1RimTrim = new THREE.Mesh(new THREE.TorusGeometry(2.12, 0.018, 8, 8), cleanBrass);
+  tier1RimTrim.rotation.x = Math.PI / 2;
+  tier1RimTrim.position.y = 0.245;
+
+  const tier2 = new THREE.Mesh(new THREE.CylinderGeometry(1.62, 1.76, 0.18, 8), darkBasalt);
+  tier2.position.y = 0.32;
+  tier2.castShadow = true;
+  tier2.receiveShadow = true;
+  const tier2Glow = new THREE.Mesh(new THREE.TorusGeometry(1.63, 0.022, 8, 8), amethystAccent);
+  tier2Glow.rotation.x = Math.PI / 2;
+  tier2Glow.position.y = 0.415;
+
+  const tier3Plate = new THREE.Mesh(new THREE.CylinderGeometry(1.48, 1.56, 0.06, 8), darkBasalt);
+  tier3Plate.position.y = 0.43;
+  const tier3Rim = new THREE.Mesh(new THREE.TorusGeometry(1.48, 0.018, 8, 8), cleanBrass);
+  tier3Rim.rotation.x = Math.PI / 2;
+  tier3Rim.position.y = 0.462;
+  const tier3Inlay = new THREE.Mesh(new THREE.TorusGeometry(1.36, 0.016, 8, 8), cleanBrass);
+  tier3Inlay.rotation.x = Math.PI / 2;
+  tier3Inlay.position.y = 0.462;
+  group.add(tier1, tier1Rim, tier1RimTrim, tier2, tier2Glow, tier3Plate, tier3Rim, tier3Inlay);
+
+  for (let i = 0; i < 8; i++) {
+    const aFlat = (i / 8) * Math.PI * 2 + Math.PI / 8;
+    const gusset = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.18, 0.16), cleanBrass);
+    gusset.position.set(Math.cos(aFlat) * 1.72, 0.26, Math.sin(aFlat) * 1.72);
+    gusset.rotation.y = -aFlat + Math.PI / 2;
+    const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.035, 6), mats.brushedAluminumMat);
+    bolt.position.set(Math.cos(aFlat) * 1.94, 0.25, Math.sin(aFlat) * 1.94);
+
+    const aAxis = (i / 8) * Math.PI * 2;
+    const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.012, 0.40), cleanBrass);
+    spoke.position.set(Math.cos(aAxis) * 1.15, 0.463, Math.sin(aAxis) * 1.15);
+    spoke.rotation.y = -aAxis + Math.PI / 2;
+    group.add(gusset, bolt, spoke);
+  }
+
+  for (let c = 0; c < 4; c++) {
+    const ba = (c / 4) * Math.PI * 2 + Math.PI / 4;
+    const bx = Math.cos(ba) * 1.94;
+    const bz = Math.sin(ba) * 1.94;
+    const bFoot = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.23, 0.04, 8), cleanBrass);
+    bFoot.position.set(bx, 0.22, bz);
+    const bPed = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.20, 0.34, 8), darkBasalt);
+    bPed.position.set(bx, 0.38, bz);
+    const bCollar = new THREE.Mesh(new THREE.TorusGeometry(0.185, 0.014, 8, 16), cleanBrass);
+    bCollar.rotation.x = Math.PI / 2;
+    bCollar.position.set(bx, 0.40, bz);
+    const bCap = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.18, 0.05, 8), cleanBrass);
+    bCap.position.set(bx, 0.57, bz);
+    const bollardLantern = buildCagedCrystalLantern(
+      textures,
+      mats,
+      c % 2 === 0 ? amethystAccent : cssAccent,
+      0.52,
+      true,
+      false,
+    );
+    bollardLantern.position.set(bx, 0.595, bz);
+    group.add(bFoot, bPed, bCollar, bCap, bollardLantern);
+  }
+
+  // 2. Architectural Buttressed Stele Core + HTML / CSS / JS / BCD Specification Bays (y = 0.46 .. 2.74m)
+  const steleCore = new THREE.Mesh(new THREE.BoxGeometry(1.36, 1.98, 0.84), darkBasalt);
+  steleCore.position.y = 1.45;
+  steleCore.castShadow = true;
+  steleCore.receiveShadow = true;
+  group.add(steleCore);
+
+  for (const sx of [-1, 1] as const) {
+    for (const sz of [-1, 1] as const) {
+      const pilaster = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.02, 0.16), cleanBrass);
+      pilaster.position.set(sx * 0.68, 1.45, sz * 0.42);
+      pilaster.castShadow = true;
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.88, 0.22), mats.brushedAluminumMat);
+      fin.position.set(sx * 0.74, 1.45, sz * 0.44);
+      const boot = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.18, 0.22), darkBasalt);
+      boot.position.set(sx * 0.68, 0.54, sz * 0.42);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.10, 0.20), cleanBrass);
+      cap.position.set(sx * 0.68, 2.40, sz * 0.42);
+      group.add(pilaster, fin, boot, cap);
+    }
+
+    // Side Web-Standards Telemetry Cartridge Bays (HTML, CSS, JS, Browser-Compat)
+    const louverHousing = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.32, 0.54), darkBasalt);
+    louverHousing.position.set(sx * 0.72, 1.45, 0);
+    const louverFrame = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.40, 0.60), cleanBrass);
+    louverFrame.position.set(sx * 0.69, 1.45, 0);
+    group.add(louverHousing, louverFrame);
+
+    for (const rz of [-0.24, 0.24] as const) {
+      for (const ry of [0.80, 2.10] as const) {
+        const rivet = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.03, 6), mats.brushedAluminumMat);
+        rivet.rotation.z = Math.PI / 2;
+        rivet.position.set(sx * 0.725, ry, rz);
+        group.add(rivet);
+      }
+    }
+
+    const techMats = [htmlAccent, cssAccent, jsAccent, amethystAccent];
+    techMats.forEach((tMat, idx) => {
+      const ly = 1.90 - idx * 0.30;
+      const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.16, 0.44), cleanBrass);
+      bezel.position.set(sx * 0.76, ly, 0);
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.11, 0.38), tMat);
+      bar.position.set(sx * 0.77, ly, 0);
+      group.add(bezel, bar);
+      if (idx < 3) {
+        const divider = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.025, 0.46), mats.brushedAluminumMat);
+        divider.position.set(sx * 0.755, ly - 0.15, 0);
+        group.add(divider);
+      }
+    });
+  }
+
+  // Front Main MDN Plaque & Rear Browser-Compat Matrix Plaque
+  const pMat = getOrgPlaqueMaterial(textures, entry);
+  addFramedBoardToGroup(group, 1.24, 1.24, pMat, cleanBrass, 0, 1.46, 0.46, 0, false, textures);
+  const bcdMat = getMDNWebCompatPlaqueMaterial(textures);
+  addFramedBoardToGroup(group, 1.18, 1.18, bcdMat, cleanBrass, 0, 1.46, -0.46, Math.PI, false, textures);
+
+  // Front & Rear Overhead Brass Gooseneck Gallery Lamps
+  for (const sz of [-1, 1] as const) {
+    for (const lx of [-0.36, 0.36] as const) {
+      const wallFlange = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.042, 0.03, 10), cleanBrass);
+      wallFlange.rotation.x = Math.PI / 2;
+      wallFlange.position.set(lx, 2.38, sz * 0.40);
+      const lampCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(lx, 2.38, sz * 0.39),
+        new THREE.Vector3(lx, 2.40, sz * 0.58),
+        new THREE.Vector3(lx, 2.26, sz * 0.68),
+      ]);
+      const arm = new THREE.Mesh(new THREE.TubeGeometry(lampCurve, 10, 0.018, 8, false), cleanBrass);
+      group.add(arm, wallFlange);
+    }
+    const hood = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.045, 0.10), cleanBrass);
+    hood.position.set(0, 2.25, sz * 0.68);
+    const bulb = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.86, 8), softBulbMat);
+    bulb.rotation.z = Math.PI / 2;
+    bulb.position.set(0, 2.225, sz * 0.68);
+    for (const capX of [-0.46, 0.46] as const) {
+      const endCap = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.06, 0.11), cleanBrass);
+      endCap.position.set(capX, 2.24, sz * 0.68);
+      group.add(endCap);
+    }
+    group.add(hood, bulb);
+    addBeaconLightAnchor(group, 0, 2.04, sz * 0.96, 0xffd28a, 5.2, 0.56);
+  }
+
+  // 3. Stepped Capital Entablature & 4-Prong Brass Suspension Cradle (y = 2.44 .. 3.04m)
+  const capLower = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.14, 1.06), darkBasalt);
+  capLower.position.y = 2.51;
+  const capLowerTrim = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.042, 1.10), cleanBrass);
+  capLowerTrim.position.y = 2.46;
+  const capMid = new THREE.Mesh(new THREE.BoxGeometry(1.74, 0.16, 1.16), darkBasalt);
+  capMid.position.y = 2.66;
+  capMid.castShadow = true;
+  const capCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.92, 0.18, 16), darkBasalt);
+  capCrown.position.y = 2.83;
+  const capCrownRim = new THREE.Mesh(new THREE.CylinderGeometry(0.77, 0.79, 0.038, 16), cleanBrass);
+  capCrownRim.position.y = 2.905;
+  const crownHalo = new THREE.Mesh(new THREE.TorusGeometry(0.76, 0.024, 10, 36), amethystAccent);
+  crownHalo.rotation.x = Math.PI / 2;
+  crownHalo.position.y = 2.92;
+  group.add(capLower, capLowerTrim, capMid, capCrown, capCrownRim, crownHalo);
+
+  for (let b = 0; b < 12; b++) {
+    const ba = (b / 12) * Math.PI * 2;
+    const stud = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.04, 6), mats.brushedAluminumMat);
+    stud.position.set(Math.cos(ba) * 0.70, 2.93, Math.sin(ba) * 0.70);
+    group.add(stud);
+  }
+
+  // 4 Sweeping Brass Cradle Struts rising cleanly into outerRing (R = 1.66m around centerY = 4.66m)
+  const centerY = 4.66;
+  for (const [cx, cz] of [
+    [-0.58, 0.16],
+    [0.58, 0.16],
+    [-0.58, -0.16],
+    [0.58, -0.16],
+  ] as Array<[number, number]>) {
+    const cradleCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(cx, 2.86, cz),
+      new THREE.Vector3(cx * 1.48, 3.12, cz * 0.55),
+      new THREE.Vector3(cx * 1.82, 3.38, 0),
+    ]);
+    const strut = new THREE.Mesh(new THREE.TubeGeometry(cradleCurve, 12, 0.036, 8, false), cleanBrass);
+    const socket = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.068, 0.10, 10), darkBasalt);
+    socket.position.set(cx, 2.88, cz);
+    const ringCuff = new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 10), cleanBrass);
+    ringCuff.position.set(cx * 1.82, 3.38, 0);
+    group.add(strut, socket, ringCuff);
+  }
+  const centerPedestalStem = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.17, 0.24, 14), darkBasalt);
+  centerPedestalStem.position.y = 2.96;
+  const stemCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.15, 0.07, 14), cleanBrass);
+  stemCollar.position.y = 3.04;
+  group.add(centerPedestalStem, stemCollar);
+
+  // 4. Crowning Double-Sided 3D Kinetic MDN Web Standards Astrolabe
+  const { crestGroup, onUpdate } = buildMDNKineticAstrolabe(textures, mats, entry);
+  crestGroup.position.set(0, centerY, 0);
+  crestGroup.userData.onEnvironmentUpdate = onUpdate;
+  animatedNodes.push(crestGroup);
+  group.add(crestGroup);
+
+  hitTargets.push(attachMonumentHitVolume(group, entry.id, 2.5, 6.8, 2.5, 3.4));
+  root.add(group);
+
+  // Interactive Fingerprint Verification Stone Pillar standing cleanly in front aligned to court gate axis
+  const fpPillar = buildFingerprintVerificationPillar(
+    textures,
+    mats,
+    entry,
+    entry.pillarLx,
+    entry.pillarLz,
+    entry.pillarLx,
+    entry.lz,
+    0.94,
+  );
+  root.add(fpPillar.group);
+  animatedNodes.push(...fpPillar.animatedNodes);
+  hitTargets.push(fpPillar.hitTarget);
+
+  return { group: root, animatedNodes, hitTargets };
+}
+
+/**
+ * Bespoke Rear Exhibition Plaque for `stablyai`: Orca Fleet Preflight, macOS TTY & Forge CLI Recovery Diagram
+ */
+function getStablyAIOrcaPlaqueMaterial(textures: ProceduralTextureSet): THREE.MeshStandardMaterial {
+  return getCachedMaterial(textures, 'oss-stablyai-orca-plaque-v1', () => {
+    const [c, ctx] = makeCanvas(512, 512);
+    drawRoundedPanel(ctx, 512, 512, '#140a10', '#070408', '#f43f5e');
+
+    drawStablyAILogo2D(ctx, 88, 88, 78);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#fb7185';
+    fitCenterText(ctx, 'ORCA FLEET RUNTIME', 148, 74, 324, 'monospace', 18, 'bold');
+    ctx.fillStyle = '#ffffff';
+    fitCenterText(ctx, 'stablyai/orca · 3 PRs', 148, 112, 324, 'Georgia, serif', 24, 'bold');
+
+    // Runtime Preflight Pipeline Card
+    ctx.fillStyle = '#1d1018';
+    ctx.fillRect(46, 152, 420, 128);
+    ctx.strokeStyle = '#be123c';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(46, 152, 420, 128);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#fda4af';
+    fitCenterText(ctx, 'PACKAGED LAUNCH & TTY RECOVERY FLOW', 256, 178, 396, 'monospace', 14, 'bold');
+
+    const stages: Array<[string, string, number, string]> = [
+      ['ENV SEED', '#23285', 112, '#f43f5e'],
+      ['TTY GUARD', '#23251', 256, '#38bdf8'],
+      ['FORGE CLI', '#23275', 400, '#34d399'],
+    ];
+    ctx.strokeStyle = '#f43f5e';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(168, 224);
+    ctx.lineTo(200, 224);
+    ctx.moveTo(312, 224);
+    ctx.lineTo(344, 224);
+    ctx.stroke();
+
+    for (const [label, pr, x, col] of stages) {
+      ctx.fillStyle = '#0c080d';
+      ctx.fillRect(x - 56, 194, 112, 62);
+      ctx.strokeStyle = col;
+      ctx.strokeRect(x - 56, 194, 112, 62);
+      ctx.fillStyle = '#ffffff';
+      fitCenterText(ctx, label, x, 218, 100, 'monospace', 14, 'bold');
+      ctx.fillStyle = col;
+      fitCenterText(ctx, pr, x, 242, 100, 'monospace', 13, 'bold');
+    }
+
+    const rows: Array<[string, string, string]> = [
+      ['#23285', 'Seed HOME & distro bins in packaged env', '#fb7185'],
+      ['#23251', "Treat macOS '??' tty as non-terminal safely", '#38bdf8'],
+      ['#23275', 'Recover local forge CLIs under PATH shims', '#34d399'],
+    ];
+    rows.forEach(([prNum, desc, col], idx) => {
+      const y = 326 + idx * 52;
+      ctx.fillStyle = '#181016';
+      ctx.fillRect(46, y - 24, 420, 40);
+      ctx.strokeStyle = 'rgba(244, 63, 94, 0.35)';
+      ctx.strokeRect(46, y - 24, 420, 40);
+      ctx.textAlign = 'left';
+      ctx.fillStyle = col;
+      fitCenterText(ctx, prNum, 60, y + 2, 80, 'monospace', 15, 'bold');
+      ctx.fillStyle = '#e2e8f0';
+      fitCenterText(ctx, desc, 142, y + 2, 312, 'sans-serif', 14, 'normal');
+    });
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    return new THREE.MeshStandardMaterial({
+      map: tex,
+      emissive: new THREE.Color(0xffffff),
+      emissiveMap: tex,
+      emissiveIntensity: 0.34,
+      roughness: 0.35,
+      metalness: 0.25,
+    });
+  });
+}
+
+/**
+ * Crowning Double-Sided 3D Kinetic Astrolabe & Planetary Fleet Crest for `stablyai`:
+ * - Outer honed-basalt & champagne-brass orbital meridian ring (R = 1.66m) with 36 precision degree index lugs
+ *   plus East/West satellite wing thrusters & twin-arched brass suspension bridges (z = +/- 0.235m)
+ * - Twin counter-rotating 40T brass & 32T titanium clockwork gears + 4 pairs of meshed 12T idler pinions
+ * - Coplanar counter-rotating fleet-runtime orbital rings with faceted runtime gems & brass collar nodes
+ * - Centerpiece: Double-sided rounded-square pitch-obsidian 3D StablyAI relief emblem featuring the luminous
+ *   central pearl-white spherical nucleus, 294-deg broken orbital C-arc, and top-left orbiting satellite orb
+ * - Crowning caged crimson-rose fleet beacon lantern finial + twin brass volute scroll brackets
+ */
+function buildStablyAIKineticAstrolabe(
+  textures: ProceduralTextureSet,
+  mats: PortfolioCampusMaterials,
+  entry: OpenSourceMonumentEntry,
+): { crestGroup: THREE.Group; onUpdate: (env: { elapsed: number }) => void } {
+  const crestGroup = new THREE.Group();
+  crestGroup.userData.noMerge = true;
+  crestGroup.userData.noSpin = true;
+
+  const cleanBrass = getPolishedBrassMat(textures);
+  const darkBasalt = getHonedBasaltMat(textures);
+  const roseGlow = getAccentMat(textures, entry.accent, 0.92, 0.22, 0.16);
+  const roseLight = getAccentMat(textures, '#fb7185', 1.25, 0.16, 0.14);
+  const cyanGem = getAccentMat(textures, '#38bdf8', 0.88, 0.22, 0.18);
+  const amberGem = getAccentMat(textures, '#f59e0b', 0.88, 0.22, 0.18);
+  const emeraldGem = getAccentMat(textures, '#34d399', 0.88, 0.22, 0.18);
+
+  const stablyObsidianMat = getCachedMaterial(textures, 'oss-stablyai-obsidian-tile-v1', () =>
+    new THREE.MeshPhysicalMaterial({
+      color: 0x07080c,
+      emissive: 0x050307,
+      emissiveIntensity: 0.18,
+      roughness: 0.18,
+      metalness: 0.24,
+      clearcoat: 0.92,
+      clearcoatRoughness: 0.10,
+    }),
+  );
+  const stablyWhitePearlMat = getCachedMaterial(textures, 'oss-stablyai-white-pearl-v1', () =>
+    new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      emissive: 0xffe4e6,
+      emissiveIntensity: 0.24,
+      roughness: 0.12,
+      metalness: 0.06,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.05,
+    }),
+  );
+
+  // 1. Outer Honed-Basalt & Champagne-Brass Planetary Meridian Ring (R = 1.66m)
+  const outerRing = new THREE.Mesh(new THREE.TorusGeometry(1.66, 0.084, 16, 72), darkBasalt);
+  outerRing.castShadow = true;
+  const innerVernier = new THREE.Mesh(new THREE.TorusGeometry(1.545, 0.024, 10, 72), cleanBrass);
+  const outerTrim = new THREE.Mesh(new THREE.TorusGeometry(1.75, 0.022, 10, 72), cleanBrass);
+  const midBezelF = new THREE.Mesh(new THREE.TorusGeometry(1.66, 0.015, 8, 72), mats.brushedAluminumMat);
+  midBezelF.position.z = 0.084;
+  const midBezelB = new THREE.Mesh(new THREE.TorusGeometry(1.66, 0.015, 8, 72), mats.brushedAluminumMat);
+  midBezelB.position.z = -0.084;
+  crestGroup.add(outerRing, innerVernier, outerTrim, midBezelF, midBezelB);
+
+  // 36 Precision Degree Index Lugs around meridian perimeter
+  for (let i = 0; i < 36; i++) {
+    const a = (i / 36) * Math.PI * 2;
+    const isMajor = i % 9 === 0;
+    const isMedium = i % 3 === 0;
+    const lug = new THREE.Mesh(
+      new THREE.BoxGeometry(isMajor ? 0.088 : isMedium ? 0.048 : 0.024, isMajor ? 0.155 : isMedium ? 0.095 : 0.055, isMajor ? 0.20 : 0.15),
+      isMajor ? cleanBrass : mats.brushedAluminumMat,
+    );
+    lug.position.set(Math.cos(a) * 1.66, Math.sin(a) * 1.66, 0);
+    lug.rotation.z = a - Math.PI / 2;
+    crestGroup.add(lug);
+  }
+
+  // East/West Orbital Telemetry Fin Stabilizers flanking 3 o'clock & 9 o'clock
+  const finWingShape = new THREE.Shape();
+  finWingShape.moveTo(-0.04, 0.30);
+  finWingShape.lineTo(0.14, 0.22);
+  finWingShape.lineTo(0.24, 0);
+  finWingShape.lineTo(0.14, -0.22);
+  finWingShape.lineTo(-0.04, -0.30);
+  finWingShape.lineTo(0.06, 0);
+  finWingShape.closePath();
+  const finWingGeo = new THREE.ExtrudeGeometry(finWingShape, {
+    depth: 0.11,
+    bevelEnabled: true,
+    bevelThickness: 0.014,
+    bevelSize: 0.012,
+    bevelSegments: 2,
+  });
+  finWingGeo.translate(0, 0, -0.055);
+
+  const finCoreGeo = new THREE.ExtrudeGeometry(finWingShape, {
+    depth: 0.13,
+    bevelEnabled: false,
+  });
+  finCoreGeo.scale(0.62, 0.62, 1);
+  finCoreGeo.translate(0, 0, -0.065);
+
+  for (const sx of [-1, 1] as const) {
+    const trunnion = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.082, 0.14, 12), cleanBrass);
+    trunnion.rotation.z = Math.PI / 2;
+    trunnion.position.set(sx * 1.77, 0, 0);
+    const wingBridge = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.065, 0.068), cleanBrass);
+    wingBridge.position.set(sx * 1.92, 0, 0);
+    const wing = new THREE.Mesh(finWingGeo, mats.brushedAluminumMat);
+    wing.position.set(sx * 1.98, 0, 0);
+    if (sx < 0) wing.rotation.y = Math.PI;
+    wing.castShadow = true;
+    const wingGlow = new THREE.Mesh(finCoreGeo, roseGlow);
+    wingGlow.position.set(sx * 1.98, 0, 0);
+    if (sx < 0) wingGlow.rotation.y = Math.PI;
+    const tipOrb = new THREE.Mesh(new THREE.SphereGeometry(0.044, 12, 12), roseLight);
+    tipOrb.position.set(sx * 2.24, 0, 0);
+    const topPin = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 10), cleanBrass);
+    topPin.position.set(sx * 1.96, 0.30, 0);
+    const botPin = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 10), cleanBrass);
+    botPin.position.set(sx * 1.96, -0.30, 0);
+    crestGroup.add(trunnion, wingBridge, wing, wingGlow, tipOrb, topPin, botPin);
+  }
+
+  // 4 Twin-Arched Satin-Brass Suspension Bridges (z = ±0.235m) connecting emblem corners cleanly to outerRing
+  for (let c = 0; c < 4; c++) {
+    const a = (c / 4) * Math.PI * 2 + Math.PI / 4;
+    const ca = Math.cos(a);
+    const sa = Math.sin(a);
+    const cornerHub = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.078, 0.22, 12), cleanBrass);
+    cornerHub.rotation.x = Math.PI / 2;
+    cornerHub.position.set(ca * 0.955, sa * 0.955, 0);
+    const outerAnchor = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.064, 0.20, 10), cleanBrass);
+    outerAnchor.rotation.x = Math.PI / 2;
+    outerAnchor.position.set(ca * 1.60, sa * 1.60, 0);
+    crestGroup.add(cornerHub, outerAnchor);
+
+    for (const sz of [-1, 1] as const) {
+      const archCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(ca * 0.955, sa * 0.955, sz * 0.09),
+        new THREE.Vector3(ca * 1.26, sa * 1.26, sz * 0.235),
+        new THREE.Vector3(ca * 1.60, sa * 1.60, sz * 0.07),
+      ]);
+      crestGroup.add(new THREE.Mesh(new THREE.TubeGeometry(archCurve, 14, 0.024, 8, false), cleanBrass));
+    }
+  }
+
+  // 2. Twin Counter-Rotating Precision Clockwork Spur Gear Rings (r = 1.05..1.21m, z = ±0.11m) + 4 Idler Pinions
+  const outerGearGeo = createSpurGearGeometry(1.05, 1.14, 1.21, 40, 0.032);
+  outerGearGeo.translate(0, 0, -0.016);
+  const outerGear = new THREE.Mesh(outerGearGeo, cleanBrass);
+  outerGear.position.z = -0.11;
+
+  const innerGearGeo = createSpurGearGeometry(1.05, 1.13, 1.19, 32, 0.032);
+  innerGearGeo.translate(0, 0, -0.016);
+  const innerGear = new THREE.Mesh(innerGearGeo, mats.brushedAluminumMat);
+  innerGear.position.z = 0.11;
+  crestGroup.add(outerGear, innerGear);
+
+  const idlerPinionGeo = createSpurGearGeometry(0.028, 0.088, 0.118, 12, 0.03);
+  idlerPinionGeo.translate(0, 0, -0.015);
+  const idlerPinions: THREE.Mesh[] = [];
+  for (let p = 0; p < 4; p++) {
+    const pa = (p / 4) * Math.PI * 2;
+    for (const sz of [-1, 1] as const) {
+      const pinion = new THREE.Mesh(idlerPinionGeo, sz < 0 ? mats.brushedAluminumMat : cleanBrass);
+      pinion.position.set(Math.cos(pa) * 1.29, Math.sin(pa) * 1.29, sz * 0.11);
+      const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.08, 8), darkBasalt);
+      axle.rotation.x = Math.PI / 2;
+      axle.position.set(Math.cos(pa) * 1.29, Math.sin(pa) * 1.29, sz * 0.11);
+      crestGroup.add(pinion, axle);
+      idlerPinions.push(pinion);
+    }
+  }
+
+  // 3. Concentric Coplanar Kinetic Fleet Orbital Rings (r = 1.32m & r = 1.43m at z = ±0.035m)
+  const ringA = new THREE.Group();
+  ringA.position.z = 0.035;
+  ringA.add(new THREE.Mesh(new THREE.TorusGeometry(1.32, 0.02, 10, 64), roseLight));
+  const fleetGems = [roseGlow, cyanGem, amberGem, emeraldGem];
+  for (let k = 0; k < 4; k++) {
+    const ka = (k / 4) * Math.PI * 2 + Math.PI / 4;
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.056, 0), fleetGems[k]);
+    gem.position.set(Math.cos(ka) * 1.32, Math.sin(ka) * 1.32, 0);
+    const bezel = new THREE.Mesh(new THREE.TorusGeometry(0.066, 0.011, 8, 18), cleanBrass);
+    bezel.position.copy(gem.position);
+    ringA.add(gem, bezel);
+  }
+
+  const ringB = new THREE.Group();
+  ringB.position.z = -0.035;
+  ringB.add(new THREE.Mesh(new THREE.TorusGeometry(1.43, 0.018, 10, 64), mats.brushedAluminumMat));
+  for (let k = 0; k < 12; k++) {
+    const ka = (k / 12) * Math.PI * 2;
+    const node = new THREE.Mesh(
+      k % 3 === 0 ? new THREE.CylinderGeometry(0.026, 0.026, 0.075, 8) : new THREE.SphereGeometry(0.024, 10, 10),
+      k % 3 === 0 ? cleanBrass : roseGlow,
+    );
+    node.position.set(Math.cos(ka) * 1.43, Math.sin(ka) * 1.43, 0);
+    if (k % 3 === 0) node.rotation.z = ka;
+    ringB.add(node);
+  }
+  crestGroup.add(ringA, ringB);
+
+  // 4. Centerpiece: Double-Sided Official Rounded-Square Obsidian & Luminous-White 3D StablyAI Relief Emblem
+  const chassisGroup = new THREE.Group();
+  const halfCard = 0.69;
+  const cornerR = 0.18;
+
+  const cardGeo = new THREE.ExtrudeGeometry(makeRoundedSquareShape(halfCard, cornerR), {
+    depth: 0.12,
+    bevelEnabled: true,
+    bevelThickness: 0.024,
+    bevelSize: 0.016,
+    bevelSegments: 3,
+    curveSegments: 18,
+  });
+  cardGeo.translate(0, 0, -0.06);
+  const cardMesh = new THREE.Mesh(cardGeo, stablyObsidianMat);
+  cardMesh.castShadow = true;
+  cardMesh.receiveShadow = true;
+  chassisGroup.add(cardMesh);
+
+  // Stepped satin-brass outer bezel frame
+  const frameOuter = makeRoundedSquareShape(halfCard + 0.06, cornerR + 0.03);
+  const frameHole = makeRoundedSquareShape(halfCard - 0.01, cornerR - 0.01);
+  frameOuter.holes.push(frameHole);
+  const frameGeo = new THREE.ExtrudeGeometry(frameOuter, {
+    depth: 0.17,
+    bevelEnabled: true,
+    bevelThickness: 0.016,
+    bevelSize: 0.014,
+    bevelSegments: 2,
+    curveSegments: 18,
+  });
+  frameGeo.translate(0, 0, -0.085);
+  const frameMesh = new THREE.Mesh(frameGeo, cleanBrass);
+  frameMesh.castShadow = true;
+  chassisGroup.add(frameMesh);
+
+  // Recessed brushed-titanium hairline reveal framing the dark obsidian face
+  const linerOuter = makeRoundedSquareShape(halfCard - 0.012, cornerR - 0.01);
+  const linerHole = makeRoundedSquareShape(halfCard - 0.032, cornerR - 0.024);
+  linerOuter.holes.push(linerHole);
+  const linerGeo = new THREE.ExtrudeGeometry(linerOuter, { depth: 0.174, bevelEnabled: false, curveSegments: 16 });
+  linerGeo.translate(0, 0, -0.087);
+  chassisGroup.add(new THREE.Mesh(linerGeo, mats.brushedAluminumMat));
+
+  // Pre-build 3D relief geometries matching image_06445309.png proportions (tile size S = 1.24m)
+  const S = 1.22;
+  const rCore = S * 0.232;
+  const rArcIn = S * 0.376;
+  const rArcOut = S * 0.454;
+  const rSatDist = S * 0.402;
+  const rSatOrb = S * 0.106;
+
+  const coreDiscShape = new THREE.Shape();
+  coreDiscShape.absarc(0, 0, rCore, 0, Math.PI * 2, false);
+  const coreDiscGeo = new THREE.ExtrudeGeometry(coreDiscShape, {
+    depth: 0.044,
+    bevelEnabled: true,
+    bevelThickness: 0.014,
+    bevelSize: 0.008,
+    bevelSegments: 3,
+    curveSegments: 40,
+  });
+
+  // 294-deg broken orbital C-arc (gap centered at +135 deg top-left: 103 deg .. 167 deg)
+  const aStart = 2.915; // 167 deg
+  const aEnd = Math.PI * 2 + 1.798; // 360 + 103 deg
+  const arcShape = new THREE.Shape();
+  arcShape.moveTo(Math.cos(aStart) * rArcOut, Math.sin(aStart) * rArcOut);
+  arcShape.absarc(0, 0, rArcOut, aStart, aEnd, false);
+  arcShape.lineTo(Math.cos(aEnd) * rArcIn, Math.sin(aEnd) * rArcIn);
+  arcShape.absarc(0, 0, rArcIn, aEnd, aStart, true);
+  arcShape.closePath();
+  const arcGeo = new THREE.ExtrudeGeometry(arcShape, {
+    depth: 0.046,
+    bevelEnabled: true,
+    bevelThickness: 0.010,
+    bevelSize: 0.004,
+    bevelSegments: 2,
+    curveSegments: 48,
+  });
+
+  // Top-left satellite disc
+  const satShape = new THREE.Shape();
+  satShape.absarc(0, 0, rSatOrb, 0, Math.PI * 2, false);
+  const satGeo = new THREE.ExtrudeGeometry(satShape, {
+    depth: 0.046,
+    bevelEnabled: true,
+    bevelThickness: 0.014,
+    bevelSize: 0.006,
+    bevelSegments: 3,
+    curveSegments: 28,
+  });
+
+  const buildStablyAIReliefFace = (): { face: THREE.Group; satRing: THREE.Mesh } => {
+    const face = new THREE.Group();
+
+    // Central luminous white nucleus + subtle crimson-rose & satin-brass precision telemetry ring recess
+    const coreMesh = new THREE.Mesh(coreDiscGeo, stablyWhitePearlMat);
+    coreMesh.castShadow = true;
+    const coreCollar = new THREE.Mesh(new THREE.TorusGeometry(rCore + 0.022, 0.007, 8, 40), cleanBrass);
+    coreCollar.position.z = 0.014;
+    const coreGlowRing = new THREE.Mesh(new THREE.TorusGeometry(rCore + 0.045, 0.0055, 8, 40), roseGlow);
+    coreGlowRing.position.z = 0.008;
+
+    // Outer broken C-arc + delicate inner titanium vernier inlay track beneath the channel
+    const arcMesh = new THREE.Mesh(arcGeo, stablyWhitePearlMat);
+    arcMesh.castShadow = true;
+    const trackRing = new THREE.Mesh(new THREE.TorusGeometry(rArcIn - 0.024, 0.005, 6, 48), mats.brushedAluminumMat);
+    trackRing.position.z = 0.006;
+
+    // Top-left satellite orb + delicate brass gimbal bezel
+    const satAng = Math.PI * 0.75; // +135 deg (top-left)
+    const sx = Math.cos(satAng) * rSatDist;
+    const sy = Math.sin(satAng) * rSatDist;
+    const satMesh = new THREE.Mesh(satGeo, stablyWhitePearlMat);
+    satMesh.position.set(sx, sy, 0);
+    satMesh.castShadow = true;
+    const satRing = new THREE.Mesh(new THREE.TorusGeometry(rSatOrb + 0.020, 0.0065, 8, 28), roseLight);
+    satRing.position.set(sx, sy, 0.022);
+
+    // 4 machined titanium hex pins tucked neatly into the corners (avoiding top-left satellite area nicely)
+    for (const px of [-1, 1] as const) {
+      for (const py of [-1, 1] as const) {
+        const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.015, 0.02, 6), mats.brushedAluminumMat);
+        pin.rotation.x = Math.PI / 2;
+        pin.position.set(px * (halfCard - 0.085), py * (halfCard - 0.085), 0.01);
+        face.add(pin);
+      }
+    }
+
+    face.add(coreMesh, coreCollar, coreGlowRing, arcMesh, trackRing, satMesh, satRing);
+    return { face, satRing };
+  };
+
+  const frontBuilt = buildStablyAIReliefFace();
+  frontBuilt.face.position.z = 0.084;
+  const backBuilt = buildStablyAIReliefFace();
+  backBuilt.face.position.z = -0.084;
+  backBuilt.face.rotation.y = Math.PI;
+  chassisGroup.add(frontBuilt.face, backBuilt.face);
+  crestGroup.add(chassisGroup);
+
+  // 5. Crowning Caged Crimson-Rose Fleet Beacon Finial + Twin Brass Volute Scroll Brackets atop North Pole
+  const crownCap = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.26, 0.14, 12), cleanBrass);
+  crownCap.position.y = 1.78;
+  for (const sx of [-1, 1] as const) {
+    const voluteCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(sx * 0.34, 1.70, 0),
+      new THREE.Vector3(sx * 0.26, 1.82, 0),
+      new THREE.Vector3(sx * 0.16, 1.76, 0),
+    ]);
+    crestGroup.add(new THREE.Mesh(new THREE.TubeGeometry(voluteCurve, 10, 0.022, 8, false), cleanBrass));
+  }
+  const lanternFinial = buildCagedCrystalLantern(textures, mats, roseLight, 0.88, true, true);
+  lanternFinial.position.y = 1.85;
+  crestGroup.add(crownCap, lanternFinial);
+
+  const onUpdate = (env: { elapsed: number }) => {
+    const t = env.elapsed || 0;
+    outerGear.rotation.z = t * 0.18;
+    innerGear.rotation.z = -t * 0.24;
+    for (let i = 0; i < idlerPinions.length; i++) {
+      idlerPinions[i].rotation.z = (i % 2 === 0 ? -1 : 1) * t * 0.52;
+    }
+    ringA.rotation.z = t * 0.32;
+    ringB.rotation.z = -t * 0.40;
+    frontBuilt.satRing.rotation.x = Math.sin(t * 1.4) * 0.28;
+    frontBuilt.satRing.rotation.y = Math.cos(t * 1.1) * 0.28;
+    backBuilt.satRing.rotation.x = Math.sin(t * 1.4) * 0.28;
+    backBuilt.satRing.rotation.y = Math.cos(t * 1.1) * 0.28;
+  };
+
+  return { crestGroup, onUpdate };
+}
+
+/**
+ * Bespoke Architectural & Kinetic Sovereign Monument for `stablyai` (StablyAI / Orca):
+ * Stepped octagonal obsidian/brass/crimson-rose dais with 4 corner caged crystal bollards,
+ * chamfered brass-buttressed exhibition stele with Desktop/Mobile/Remote/ForgeCLI telemetry bays,
+ * front StablyAI plaque + rear Orca Fleet Preflight diagram, twin gooseneck gallery lamps,
+ * crowning 3D Kinetic StablyAI Orbital-Core Astrolabe, and gate-aligned Fingerprint Verification Lectern.
+ */
+function buildStablyAISovereignMonument(
+  textures: ProceduralTextureSet,
+  mats: PortfolioCampusMaterials,
+  entry: OpenSourceMonumentEntry,
+): { group: THREE.Group; animatedNodes: THREE.Object3D[]; hitTargets: THREE.Mesh[] } {
+  const root = new THREE.Group();
+  const group = new THREE.Group();
+  group.position.set(entry.lx, 0.1, entry.lz);
+  group.rotation.y = entry.lz < 0 ? 0 : Math.PI;
+
+  const animatedNodes: THREE.Object3D[] = [];
+  const hitTargets: THREE.Mesh[] = [];
+  const cleanBrass = getPolishedBrassMat(textures);
+  const darkBasalt = getHonedBasaltMat(textures);
+  const softBulbMat = getSoftGalleryBulbMat(textures);
+  const roseAccent = getAccentMat(textures, entry.accent, 0.85, 0.24, 0.18);
+  const cyanAccent = getAccentMat(textures, '#38bdf8', 0.78, 0.24, 0.18);
+  const amberAccent = getAccentMat(textures, '#f59e0b', 0.78, 0.24, 0.18);
+  const emeraldAccent = getAccentMat(textures, '#34d399', 0.78, 0.24, 0.18);
+
+  // 1. Stepped Octagonal Obsidian, Champagne-Brass & Crimson-Rose Sanctuary Dais (r <= 2.34m)
+  const tier1 = new THREE.Mesh(new THREE.CylinderGeometry(2.22, 2.34, 0.20, 8), darkBasalt);
+  tier1.position.y = 0.10;
+  tier1.castShadow = true;
+  tier1.receiveShadow = true;
+  const tier1Rim = new THREE.Mesh(new THREE.CylinderGeometry(2.10, 2.18, 0.05, 8), darkBasalt);
+  tier1Rim.position.y = 0.22;
+  const tier1RimTrim = new THREE.Mesh(new THREE.TorusGeometry(2.12, 0.018, 8, 8), cleanBrass);
+  tier1RimTrim.rotation.x = Math.PI / 2;
+  tier1RimTrim.position.y = 0.245;
+
+  const tier2 = new THREE.Mesh(new THREE.CylinderGeometry(1.62, 1.76, 0.18, 8), darkBasalt);
+  tier2.position.y = 0.32;
+  tier2.castShadow = true;
+  tier2.receiveShadow = true;
+  const tier2Glow = new THREE.Mesh(new THREE.TorusGeometry(1.63, 0.022, 8, 8), roseAccent);
+  tier2Glow.rotation.x = Math.PI / 2;
+  tier2Glow.position.y = 0.415;
+
+  const tier3Plate = new THREE.Mesh(new THREE.CylinderGeometry(1.48, 1.56, 0.06, 8), darkBasalt);
+  tier3Plate.position.y = 0.43;
+  const tier3Rim = new THREE.Mesh(new THREE.TorusGeometry(1.48, 0.018, 8, 8), cleanBrass);
+  tier3Rim.rotation.x = Math.PI / 2;
+  tier3Rim.position.y = 0.462;
+  const tier3Inlay = new THREE.Mesh(new THREE.TorusGeometry(1.36, 0.016, 8, 8), cleanBrass);
+  tier3Inlay.rotation.x = Math.PI / 2;
+  tier3Inlay.position.y = 0.462;
+  group.add(tier1, tier1Rim, tier1RimTrim, tier2, tier2Glow, tier3Plate, tier3Rim, tier3Inlay);
+
+  for (let i = 0; i < 8; i++) {
+    const aFlat = (i / 8) * Math.PI * 2 + Math.PI / 8;
+    const gusset = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.18, 0.16), cleanBrass);
+    gusset.position.set(Math.cos(aFlat) * 1.72, 0.26, Math.sin(aFlat) * 1.72);
+    gusset.rotation.y = -aFlat + Math.PI / 2;
+    const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.035, 6), mats.brushedAluminumMat);
+    bolt.position.set(Math.cos(aFlat) * 1.94, 0.25, Math.sin(aFlat) * 1.94);
+
+    const aAxis = (i / 8) * Math.PI * 2;
+    const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.012, 0.40), cleanBrass);
+    spoke.position.set(Math.cos(aAxis) * 1.15, 0.463, Math.sin(aAxis) * 1.15);
+    spoke.rotation.y = -aAxis + Math.PI / 2;
+    group.add(gusset, bolt, spoke);
+  }
+
+  for (let c = 0; c < 4; c++) {
+    const ba = (c / 4) * Math.PI * 2 + Math.PI / 4;
+    const bx = Math.cos(ba) * 1.94;
+    const bz = Math.sin(ba) * 1.94;
+    const bFoot = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.23, 0.04, 8), cleanBrass);
+    bFoot.position.set(bx, 0.22, bz);
+    const bPed = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.20, 0.34, 8), darkBasalt);
+    bPed.position.set(bx, 0.38, bz);
+    const bCollar = new THREE.Mesh(new THREE.TorusGeometry(0.185, 0.014, 8, 16), cleanBrass);
+    bCollar.rotation.x = Math.PI / 2;
+    bCollar.position.set(bx, 0.40, bz);
+    const bCap = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.18, 0.05, 8), cleanBrass);
+    bCap.position.set(bx, 0.57, bz);
+    const bollardLantern = buildCagedCrystalLantern(
+      textures,
+      mats,
+      c % 2 === 0 ? roseAccent : cyanAccent,
+      0.52,
+      true,
+      false,
+    );
+    bollardLantern.position.set(bx, 0.595, bz);
+    group.add(bFoot, bPed, bCollar, bCap, bollardLantern);
+  }
+
+  // 2. Architectural Buttressed Stele Core + Desktop/Mobile/Remote/ForgeCLI Cartridge Bays (y = 0.46 .. 2.74m)
+  const steleCore = new THREE.Mesh(new THREE.BoxGeometry(1.36, 1.98, 0.84), darkBasalt);
+  steleCore.position.y = 1.45;
+  steleCore.castShadow = true;
+  steleCore.receiveShadow = true;
+  group.add(steleCore);
+
+  for (const sx of [-1, 1] as const) {
+    for (const sz of [-1, 1] as const) {
+      const pilaster = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.02, 0.16), cleanBrass);
+      pilaster.position.set(sx * 0.68, 1.45, sz * 0.42);
+      pilaster.castShadow = true;
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.88, 0.22), mats.brushedAluminumMat);
+      fin.position.set(sx * 0.74, 1.45, sz * 0.44);
+      const boot = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.18, 0.22), darkBasalt);
+      boot.position.set(sx * 0.68, 0.54, sz * 0.42);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.10, 0.20), cleanBrass);
+      cap.position.set(sx * 0.68, 2.40, sz * 0.42);
+      group.add(pilaster, fin, boot, cap);
+    }
+
+    const louverHousing = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.32, 0.54), darkBasalt);
+    louverHousing.position.set(sx * 0.72, 1.45, 0);
+    const louverFrame = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.40, 0.60), cleanBrass);
+    louverFrame.position.set(sx * 0.69, 1.45, 0);
+    group.add(louverHousing, louverFrame);
+
+    for (const rz of [-0.24, 0.24] as const) {
+      for (const ry of [0.80, 2.10] as const) {
+        const rivet = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.03, 6), mats.brushedAluminumMat);
+        rivet.rotation.z = Math.PI / 2;
+        rivet.position.set(sx * 0.725, ry, rz);
+        group.add(rivet);
+      }
+    }
+
+    const fleetMats = [roseAccent, amberAccent, cyanAccent, emeraldAccent];
+    fleetMats.forEach((fMat, idx) => {
+      const ly = 1.90 - idx * 0.30;
+      const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.16, 0.44), cleanBrass);
+      bezel.position.set(sx * 0.76, ly, 0);
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.11, 0.38), fMat);
+      bar.position.set(sx * 0.77, ly, 0);
+      group.add(bezel, bar);
+      if (idx < 3) {
+        const divider = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.025, 0.46), mats.brushedAluminumMat);
+        divider.position.set(sx * 0.755, ly - 0.15, 0);
+        group.add(divider);
+      }
+    });
+  }
+
+  // Front Main StablyAI Plaque & Rear Orca Fleet Runtime Plaque
+  const pMat = getOrgPlaqueMaterial(textures, entry);
+  addFramedBoardToGroup(group, 1.24, 1.24, pMat, cleanBrass, 0, 1.46, 0.46, 0, false, textures);
+  const orcaMat = getStablyAIOrcaPlaqueMaterial(textures);
+  addFramedBoardToGroup(group, 1.18, 1.18, orcaMat, cleanBrass, 0, 1.46, -0.46, Math.PI, false, textures);
+
+  // Front & Rear Overhead Brass Gooseneck Gallery Lamps
+  for (const sz of [-1, 1] as const) {
+    for (const lx of [-0.36, 0.36] as const) {
+      const wallFlange = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.042, 0.03, 10), cleanBrass);
+      wallFlange.rotation.x = Math.PI / 2;
+      wallFlange.position.set(lx, 2.38, sz * 0.40);
+      const lampCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(lx, 2.38, sz * 0.39),
+        new THREE.Vector3(lx, 2.40, sz * 0.58),
+        new THREE.Vector3(lx, 2.26, sz * 0.68),
+      ]);
+      const arm = new THREE.Mesh(new THREE.TubeGeometry(lampCurve, 10, 0.018, 8, false), cleanBrass);
+      group.add(arm, wallFlange);
+    }
+    const hood = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.045, 0.10), cleanBrass);
+    hood.position.set(0, 2.25, sz * 0.68);
+    const bulb = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.86, 8), softBulbMat);
+    bulb.rotation.z = Math.PI / 2;
+    bulb.position.set(0, 2.225, sz * 0.68);
+    for (const capX of [-0.46, 0.46] as const) {
+      const endCap = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.06, 0.11), cleanBrass);
+      endCap.position.set(capX, 2.24, sz * 0.68);
+      group.add(endCap);
+    }
+    group.add(hood, bulb);
+    addBeaconLightAnchor(group, 0, 2.04, sz * 0.96, 0xffd28a, 5.2, 0.56);
+  }
+
+  // 3. Stepped Capital Entablature & 4-Prong Brass Suspension Cradle (y = 2.44 .. 3.04m)
+  const capLower = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.14, 1.06), darkBasalt);
+  capLower.position.y = 2.51;
+  const capLowerTrim = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.042, 1.10), cleanBrass);
+  capLowerTrim.position.y = 2.46;
+  const capMid = new THREE.Mesh(new THREE.BoxGeometry(1.74, 0.16, 1.16), darkBasalt);
+  capMid.position.y = 2.66;
+  capMid.castShadow = true;
+  const capCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.92, 0.18, 16), darkBasalt);
+  capCrown.position.y = 2.83;
+  const capCrownRim = new THREE.Mesh(new THREE.CylinderGeometry(0.77, 0.79, 0.038, 16), cleanBrass);
+  capCrownRim.position.y = 2.905;
+  const crownHalo = new THREE.Mesh(new THREE.TorusGeometry(0.76, 0.024, 10, 36), roseAccent);
+  crownHalo.rotation.x = Math.PI / 2;
+  crownHalo.position.y = 2.92;
+  group.add(capLower, capLowerTrim, capMid, capCrown, capCrownRim, crownHalo);
+
+  for (let b = 0; b < 12; b++) {
+    const ba = (b / 12) * Math.PI * 2;
+    const stud = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.04, 6), mats.brushedAluminumMat);
+    stud.position.set(Math.cos(ba) * 0.70, 2.93, Math.sin(ba) * 0.70);
+    group.add(stud);
+  }
+
+  // 4 Sweeping Brass Cradle Struts rising cleanly into outerRing (R = 1.66m around centerY = 4.66m)
+  const centerY = 4.66;
+  for (const [cx, cz] of [
+    [-0.58, 0.16],
+    [0.58, 0.16],
+    [-0.58, -0.16],
+    [0.58, -0.16],
+  ] as Array<[number, number]>) {
+    const cradleCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(cx, 2.86, cz),
+      new THREE.Vector3(cx * 1.48, 3.12, cz * 0.55),
+      new THREE.Vector3(cx * 1.82, 3.38, 0),
+    ]);
+    const strut = new THREE.Mesh(new THREE.TubeGeometry(cradleCurve, 12, 0.036, 8, false), cleanBrass);
+    const socket = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.068, 0.10, 10), darkBasalt);
+    socket.position.set(cx, 2.88, cz);
+    const ringCuff = new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 10), cleanBrass);
+    ringCuff.position.set(cx * 1.82, 3.38, 0);
+    group.add(strut, socket, ringCuff);
+  }
+  const centerPedestalStem = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.17, 0.24, 14), darkBasalt);
+  centerPedestalStem.position.y = 2.96;
+  const stemCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.15, 0.07, 14), cleanBrass);
+  stemCollar.position.y = 3.04;
+  group.add(centerPedestalStem, stemCollar);
+
+  // 4. Crowning Double-Sided 3D Kinetic StablyAI Orbital-Core Astrolabe
+  const { crestGroup, onUpdate } = buildStablyAIKineticAstrolabe(textures, mats, entry);
+  crestGroup.position.set(0, centerY, 0);
+  crestGroup.userData.onEnvironmentUpdate = onUpdate;
+  animatedNodes.push(crestGroup);
+  group.add(crestGroup);
+
+  hitTargets.push(attachMonumentHitVolume(group, entry.id, 2.5, 6.8, 2.5, 3.4));
+  root.add(group);
+
+  // Interactive Fingerprint Verification Stone Pillar standing cleanly in front aligned to court gate axis
+  const fpPillar = buildFingerprintVerificationPillar(
+    textures,
+    mats,
+    entry,
+    entry.pillarLx,
+    entry.pillarLz,
+    entry.pillarLx,
+    entry.lz,
+    0.94,
+  );
+  root.add(fpPillar.group);
+  animatedNodes.push(...fpPillar.animatedNodes);
+  hitTargets.push(fpPillar.hitTarget);
+
+  return { group: root, animatedNodes, hitTargets };
+}
+
+/**
+ * Builds one of the 16 radial Sculpted Organization Logo Monuments + integrated front Fingerprint Stone Pillar
+ */
+function buildRadialOrgSculptureMonument(
+  textures: ProceduralTextureSet,
+  mats: PortfolioCampusMaterials,
+  entry: OpenSourceMonumentEntry,
+): { group: THREE.Group; animatedNodes: THREE.Object3D[]; hitTargets: THREE.Mesh[] } {
+  if (entry.id === 'pycqa') {
+    return buildPyCQASovereignMonument(textures, mats, entry);
+  }
+  if (entry.id === 'mdn') {
+    return buildMDNSovereignMonument(textures, mats, entry);
+  }
+  if (entry.id === 'stablyai') {
+    return buildStablyAISovereignMonument(textures, mats, entry);
+  }
+
+  const root = new THREE.Group();
+  const group = new THREE.Group();
+  group.position.set(entry.lx, 0.1, entry.lz);
+  group.rotation.y = entry.lz < 0 ? 0 : Math.PI;
 
   const animatedNodes: THREE.Object3D[] = [];
   const hitTargets: THREE.Mesh[] = [];
   const accentMat = getAccentMat(textures, entry.accent, 0.78, 0.25, 0.2);
+  const cleanBrass = getPolishedBrassMat(textures);
+  const darkBasalt = getHonedBasaltMat(textures);
 
-  // Turned 8-sided stepped basalt & brass podium
-  const plinthA = new THREE.Mesh(new THREE.CylinderGeometry(1.04, 1.18, 0.24, 8), mats.obsidianSteelMat);
+  // Turned 8-sided stepped basalt & clean satin-brass podium
+  const plinthA = new THREE.Mesh(new THREE.CylinderGeometry(1.04, 1.18, 0.24, 8), darkBasalt);
   plinthA.position.y = 0.12;
   plinthA.castShadow = true;
   plinthA.receiveShadow = true;
 
-  const brassCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.94, 0.08, 8), mats.brassMat);
+  const brassCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.94, 0.08, 8), cleanBrass);
   brassCollar.position.y = 0.28;
 
-  const pedestalShaft = new THREE.Mesh(new THREE.BoxGeometry(1.24, 1.72, 0.62), mats.obsidianSteelMat);
+  const pedestalShaft = new THREE.Mesh(new THREE.BoxGeometry(1.24, 1.72, 0.62), darkBasalt);
   pedestalShaft.position.y = 1.18;
   pedestalShaft.castShadow = true;
 
-  const topCrown = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.14, 0.82), mats.brassMat);
+  const topCrown = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.14, 0.82), cleanBrass);
   topCrown.position.y = 2.11;
 
   // Front crisp plaque board on the pedestal shaft
   const pMat = getOrgPlaqueMaterial(textures, entry);
-  addFramedBoardToGroup(group, 1.12, 1.12, pMat, mats.brushedAluminumMat, 0, 1.24, 0.34, 0, false);
+  addFramedBoardToGroup(group, 1.12, 1.12, pMat, cleanBrass, 0, 1.24, 0.34, 0, false, textures);
 
   // Bespoke animated 3D Brand-Logo Sculpture floating proudly on top of the stone crown
   const crest = buildOrgLogoSculpture(textures, mats, entry);
@@ -3379,14 +6774,14 @@ function buildRadialOrgSculptureMonument(
   hitTargets.push(attachMonumentHitVolume(group, entry.id, 1.9, 4.1, 1.9, 2.05));
   root.add(group);
 
-  // Interactive Fingerprint Verification Stone Pillar standing cleanly in front
+  // Interactive Fingerprint Verification Stone Pillar standing cleanly in front aligned to court gate axis
   const fpPillar = buildFingerprintVerificationPillar(
     textures,
     mats,
     entry,
     entry.pillarLx,
     entry.pillarLz,
-    entry.lx,
+    entry.pillarLx,
     entry.lz,
     0.94,
   );
@@ -3443,8 +6838,115 @@ function buildSecondaryGalleryPromenades(mats: PortfolioCampusMaterials): THREE.
 }
 
 /**
- * Architectural court dividers, stepped accent-trimmed courtyard pads, corner stone-and-brass parapet walls,
- * glowing corner lanterns, and dedicated overhead section nameplate gateways for each individual section.
+ * Ornate Fluted Heritage-Tech Portal Obelisk (zero base clipping, fluted brass inlays, banded collars,
+ * cantilevered corbel capital, and glazed caged crystal lantern crown).
+ */
+function buildPortalLanternObelisk(
+  textures: ProceduralTextureSet,
+  mats: PortfolioCampusMaterials,
+  accentMat: THREE.Material,
+  obeliskH: number,
+): THREE.Group {
+  const ob = new THREE.Group();
+  const cleanBrass = getPolishedBrassMat(textures);
+  const dark = getHonedBasaltMat(textures);
+
+  // 1. Wide stepped square-to-octagonal stone & brass plinth (replaces clipping doorway jamb cleanly)
+  const foot = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.24, 0.88), dark);
+  foot.position.y = 0.12;
+  foot.castShadow = true;
+  foot.receiveShadow = true;
+  const footTrim = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.06, 0.94), cleanBrass);
+  footTrim.position.y = 0.26;
+  const pedestal = new THREE.Mesh(new THREE.BoxGeometry(0.70, 0.64, 0.70), dark);
+  pedestal.position.y = 0.60;
+  pedestal.castShadow = true;
+  const pedCap = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.085, 0.78), cleanBrass);
+  pedCap.position.y = 0.95;
+  ob.add(foot, footTrim, pedestal, pedCap);
+
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2;
+    const pil = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.62, 0.10), cleanBrass);
+    const pa = a + Math.PI / 4;
+    pil.position.set(Math.cos(pa) * 0.44, 0.60, Math.sin(pa) * 0.44);
+    const slit = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.42, 0.03), accentMat);
+    slit.position.set(Math.cos(a) * 0.355, 0.60, Math.sin(a) * 0.355);
+    slit.rotation.y = -a + Math.PI / 2;
+    ob.add(pil, slit);
+  }
+
+  // 2. Attic base molding + tapered fluted column shaft
+  const shaftStartY = 0.99;
+  const shaftH = Math.max(2.2, obeliskH - shaftStartY - 0.16);
+  const atticBase = new THREE.Mesh(new THREE.CylinderGeometry(0.285, 0.34, 0.14, 24), cleanBrass);
+  atticBase.position.y = shaftStartY + 0.07;
+  const shaft = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.185, 0.265, shaftH, 24),
+    dark,
+  );
+  shaft.position.y = shaftStartY + 0.14 + shaftH * 0.5;
+  shaft.castShadow = true;
+  ob.add(atticBase, shaft);
+
+  // 8 vertical satin-brass inlay flutes + 2 glowing vertical front/back light channels (radial tilt in YXZ order!)
+  const midShaftY = shaftStartY + 0.14 + shaftH * 0.5;
+  const tiltRad = Math.atan2(0.265 - 0.185, shaftH);
+  for (let f = 0; f < 8; f++) {
+    const fa = (f / 8) * Math.PI * 2;
+    const isLight = f === 2 || f === 6;
+    const rib = new THREE.Mesh(
+      new THREE.BoxGeometry(0.024, shaftH - 0.06, 0.028),
+      isLight ? accentMat : cleanBrass,
+    );
+    rib.position.set(Math.cos(fa) * 0.229, midShaftY, Math.sin(fa) * 0.229);
+    rib.rotation.order = 'YXZ';
+    rib.rotation.y = -fa + Math.PI / 2;
+    rib.rotation.x = -tiltRad;
+    ob.add(rib);
+  }
+
+  // 3 decorative horizontal brass banding rings with rivet studs
+  for (const frac of [0.28, 0.62, 0.92]) {
+    const ry = shaftStartY + 0.14 + shaftH * frac;
+    const rr = 0.265 + (0.185 - 0.265) * frac + 0.015;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(rr, 0.02, 8, 24), cleanBrass);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = ry;
+    ob.add(ring);
+  }
+
+  // 3. Flared architectural capital + 4 diagonal brass corbel brackets + octagonal gallery deck
+  const capY = shaftStartY + 0.14 + shaftH;
+  const capital = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.20, 0.22, 16), dark);
+  capital.position.y = capY + 0.11;
+  const galleryDeck = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.34, 0.09, 8), cleanBrass);
+  galleryDeck.position.y = capY + 0.26;
+  ob.add(capital, galleryDeck);
+
+  for (let c = 0; c < 4; c++) {
+    const ca = (c / 4) * Math.PI * 2 + Math.PI / 4;
+    const corbel = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.24, 0.10), cleanBrass);
+    corbel.position.set(Math.cos(ca) * 0.26, capY + 0.10, Math.sin(ca) * 0.26);
+    corbel.rotation.order = 'YXZ';
+    corbel.rotation.y = -ca + Math.PI / 2;
+    corbel.rotation.x = 0.42;
+    const miniFinial = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.09, 6), cleanBrass);
+    miniFinial.position.set(Math.cos(ca) * 0.36, capY + 0.345, Math.sin(ca) * 0.36);
+    ob.add(corbel, miniFinial);
+  }
+
+  // 4. Ornate Glazed Caged Crystal Lantern Crown
+  const lantern = buildCagedCrystalLantern(textures, mats, accentMat, 1.58, true);
+  lantern.position.y = capY + 0.305;
+  ob.add(lantern);
+
+  return ob;
+}
+
+/**
+ * Architectural court dividers, stepped accent-trimmed courtyard pads, paneled stone-and-brass parapet walls,
+ * bastion corner piers with caged crystal lanterns, fluted portal obelisks, and mitered section nameplates.
  */
 function buildIndividualSectionEnclosure(
   textures: ProceduralTextureSet,
@@ -3453,12 +6955,14 @@ function buildIndividualSectionEnclosure(
 ): THREE.Group {
   const g = new THREE.Group();
   const accentMat = getAccentMat(textures, entry.accent, 0.72, 0.25, 0.22);
+  const cleanBrass = getPolishedBrassMat(textures);
+  const darkBasalt = getHonedBasaltMat(textures);
 
   if (entry.kind === 'github-hub') {
     // Octagonal Sovereign Rotunda border ring around central (0,0) GitHub monument
     const rotundaPad = new THREE.Mesh(
       new THREE.CylinderGeometry(10.4, 10.6, 0.04, 16),
-      mats.obsidianSteelMat,
+      darkBasalt,
     );
     rotundaPad.position.set(0, 0.115, 0);
     rotundaPad.receiveShadow = true;
@@ -3471,19 +6975,23 @@ function buildIndividualSectionEnclosure(
     ringBorder.position.set(0, 0.145, 0);
     g.add(rotundaPad, ringBorder);
 
-    // 8 Rotunda corner piers positioned cleanly between cardinal avenues
+    // 8 Rotunda bastion corner piers with pilasters & caged crystal lanterns
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
       const px = Math.cos(a) * 10.1;
       const pz = Math.sin(a) * 10.1;
-      const pier = new THREE.Mesh(new THREE.BoxGeometry(0.62, 1.35, 0.62), mats.obsidianSteelMat);
-      pier.position.set(px, 0.78, pz);
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.18, 0.78), darkBasalt);
+      foot.position.set(px, 0.20, pz);
+      const pier = new THREE.Mesh(new THREE.BoxGeometry(0.62, 1.24, 0.62), darkBasalt);
+      pier.position.set(px, 0.88, pz);
       pier.castShadow = true;
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.14, 0.74), mats.brassMat);
-      cap.position.set(px, 1.5, pz);
-      const lamp = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), accentMat);
-      lamp.position.set(px, 1.78, pz);
-      g.add(pier, cap, lamp);
+      const frieze = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.06, 0.65), accentMat);
+      frieze.position.set(px, 1.38, pz);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.12, 0.76), cleanBrass);
+      cap.position.set(px, 1.54, pz);
+      const lantern = buildCagedCrystalLantern(textures, mats, accentMat, 1.08, true);
+      lantern.position.set(px, 1.60, pz);
+      g.add(foot, pier, frieze, cap, lantern);
     }
     return g;
   }
@@ -3498,13 +7006,12 @@ function buildIndividualSectionEnclosure(
   // 1. Stepped individual basalt floor deck + inner accent inlay seam
   const floorDeck = new THREE.Mesh(
     new THREE.BoxGeometry(hx * 2, 0.045, hz * 2),
-    mats.obsidianSteelMat,
+    darkBasalt,
   );
   floorDeck.position.y = 0.022;
   floorDeck.receiveShadow = true;
   g.add(floorDeck);
 
-  // Subtle brass outer trim strips along deck perimeter
   const nsTrimW = hx * 2 - 0.18;
   const ewTrimD = hz * 2 - 0.18;
   for (const sz of [-1, 1] as const) {
@@ -3518,120 +7025,140 @@ function buildIndividualSectionEnclosure(
     g.add(seam);
   }
 
-  // 2. Four Corner L-Shaped Granite & Champagne-Brass Parapet Walls (leaving 4 wide open portals)
+  // 2. Four Corner L-Shaped Paneled Granite, Satin-Brass & Glowing-Frieze Parapet Walls
   const armLenX = hx - doorHalfX;
   const armMidX = (doorHalfX + hx) * 0.5;
   const armLenZ = hz - doorHalfZ;
   const armMidZ = (doorHalfZ + hz) * 0.5;
   const wallH = isHero ? 0.88 : 0.72;
+  const portalSideZ = entry.lz > 0 ? -1 : 1;
+  const portalZ = portalSideZ * hz;
+
+  const buildDetailedParapetRun = (
+    cx: number,
+    cz: number,
+    len: number,
+    alongZ: boolean,
+  ) => {
+    const run = new THREE.Group();
+    run.position.set(cx, 0.02, cz);
+    if (alongZ) run.rotation.y = Math.PI / 2;
+
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(len + 0.14, 0.16, 0.52), darkBasalt);
+    plinth.position.y = 0.08;
+    plinth.receiveShadow = true;
+    const body = new THREE.Mesh(new THREE.BoxGeometry(len + 0.08, wallH - 0.14, 0.38), darkBasalt);
+    body.position.y = 0.16 + (wallH - 0.14) * 0.5;
+    body.castShadow = true;
+    body.receiveShadow = true;
+
+    // Glowing recessed dado accent band along upper frieze
+    const dado = new THREE.Mesh(new THREE.BoxGeometry(len + 0.10, 0.042, 0.41), accentMat);
+    dado.position.y = wallH - 0.09;
+
+    // 2-tier stepped chamfered coping cap in clean satin brass
+    const lowerCap = new THREE.Mesh(new THREE.BoxGeometry(len + 0.22, 0.055, 0.50), cleanBrass);
+    lowerCap.position.y = wallH + 0.028;
+    const upperCap = new THREE.Mesh(new THREE.BoxGeometry(len + 0.16, 0.045, 0.40), darkBasalt);
+    upperCap.position.y = wallH + 0.078;
+    run.add(plinth, body, dado, lowerCap, upperCap);
+
+    // Rhythmic vertical architectural brass pilasters dividing wall into recessed bays
+    const bayCount = Math.max(2, Math.floor(len / 1.55));
+    for (let b = 1; b < bayCount; b++) {
+      const bx = -len * 0.5 + (b / bayCount) * len;
+      const pilaster = new THREE.Mesh(new THREE.BoxGeometry(0.085, wallH - 0.14, 0.44), cleanBrass);
+      pilaster.position.set(bx, 0.16 + (wallH - 0.14) * 0.5, 0);
+      run.add(pilaster);
+    }
+    g.add(run);
+  };
 
   for (const sx of [-1, 1] as const) {
     for (const sz of [-1, 1] as const) {
-      // North/South parapet arm
-      const wallNS = new THREE.Mesh(
-        new THREE.BoxGeometry(armLenX + 0.16, wallH, 0.42),
-        mats.obsidianSteelMat,
-      );
-      wallNS.position.set(sx * armMidX, wallH * 0.5 + 0.02, sz * hz);
-      wallNS.castShadow = true;
-      wallNS.receiveShadow = true;
+      buildDetailedParapetRun(sx * armMidX, sz * hz, armLenX, false);
+      buildDetailedParapetRun(sx * hx, sz * armMidZ, armLenZ, true);
 
-      const capNS = new THREE.Mesh(
-        new THREE.BoxGeometry(armLenX + 0.24, 0.09, 0.52),
-        mats.brassMat,
-      );
-      capNS.position.set(sx * armMidX, wallH + 0.06, sz * hz);
-
-      // East/West parapet arm
-      const wallEW = new THREE.Mesh(
-        new THREE.BoxGeometry(0.42, wallH, armLenZ + 0.16),
-        mats.obsidianSteelMat,
-      );
-      wallEW.position.set(sx * hx, wallH * 0.5 + 0.02, sz * armMidZ);
-      wallEW.castShadow = true;
-      wallEW.receiveShadow = true;
-
-      const capEW = new THREE.Mesh(
-        new THREE.BoxGeometry(0.52, 0.09, armLenZ + 0.24),
-        mats.brassMat,
-      );
-      capEW.position.set(sx * hx, wallH + 0.06, sz * armMidZ);
-
-      // Outer corner stone bastion pier with glowing section-colored crystal finial
+      // Outer Corner Stone Bastion Pier + Pilasters + Cornice + Caged Crystal Lantern Finial
+      const pierFoot = new THREE.Mesh(new THREE.BoxGeometry(0.90, 0.20, 0.90), darkBasalt);
+      pierFoot.position.set(sx * hx, 0.12, sz * hz);
       const cornerPier = new THREE.Mesh(
-        new THREE.BoxGeometry(0.76, wallH + 0.44, 0.76),
-        mats.obsidianSteelMat,
+        new THREE.BoxGeometry(0.74, wallH + 0.34, 0.74),
+        darkBasalt,
       );
-      cornerPier.position.set(sx * hx, (wallH + 0.44) * 0.5 + 0.02, sz * hz);
+      cornerPier.position.set(sx * hx, 0.22 + (wallH + 0.34) * 0.5, sz * hz);
       cornerPier.castShadow = true;
 
-      const cornerCap = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.12, 0.88), mats.brassMat);
+      for (const px of [-1, 1] as const) {
+        for (const pz of [-1, 1] as const) {
+          const cPil = new THREE.Mesh(new THREE.BoxGeometry(0.11, wallH + 0.32, 0.11), cleanBrass);
+          cPil.position.set(sx * hx + px * 0.34, 0.22 + (wallH + 0.32) * 0.5, sz * hz + pz * 0.34);
+          g.add(cPil);
+        }
+      }
+
+      const cornerFrieze = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.05, 0.78), accentMat);
+      cornerFrieze.position.set(sx * hx, wallH + 0.44, sz * hz);
+      const cornerCap = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.095, 0.88), cleanBrass);
       cornerCap.position.set(sx * hx, wallH + 0.52, sz * hz);
+      const cornerLantern = buildCagedCrystalLantern(textures, mats, accentMat, 1.05, true);
+      cornerLantern.position.set(sx * hx, wallH + 0.568, sz * hz);
+      g.add(pierFoot, cornerPier, cornerFrieze, cornerCap, cornerLantern);
 
-      const cornerLamp = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), accentMat);
-      cornerLamp.position.set(sx * hx, wallH + 0.78, sz * hz);
-
-      // Doorway jamb bollards marking open portal threshold
-      const jambNS = new THREE.Mesh(
-        new THREE.BoxGeometry(0.52, wallH + 0.24, 0.52),
-        mats.brassMat,
-      );
-      jambNS.position.set(sx * doorHalfX, (wallH + 0.24) * 0.5 + 0.02, sz * hz);
-      const jambOrb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 10), accentMat);
-      jambOrb.position.set(sx * doorHalfX, wallH + 0.42, sz * hz);
-
-      g.add(wallNS, capNS, wallEW, capEW, cornerPier, cornerCap, cornerLamp, jambNS, jambOrb);
+      // Doorway jamb bollards (skip on front portal side where full Portal Obelisk/Arch post anchors cleanly)
+      const isFrontPortalCorner = sz === portalSideZ;
+      if (!isFrontPortalCorner) {
+        const jambFoot = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.18, 0.66), darkBasalt);
+        jambFoot.position.set(sx * doorHalfX, 0.11, sz * hz);
+        const jambBody = new THREE.Mesh(new THREE.BoxGeometry(0.50, wallH + 0.16, 0.50), darkBasalt);
+        jambBody.position.set(sx * doorHalfX, 0.20 + (wallH + 0.16) * 0.5, sz * hz);
+        const jambCap = new THREE.Mesh(new THREE.BoxGeometry(0.60, 0.08, 0.60), cleanBrass);
+        jambCap.position.set(sx * doorHalfX, wallH + 0.38, sz * hz);
+        const jambLantern = buildCagedCrystalLantern(textures, mats, accentMat, 0.78, true);
+        jambLantern.position.set(sx * doorHalfX, wallH + 0.42, sz * hz);
+        g.add(jambFoot, jambBody, jambCap, jambLantern);
+      }
     }
   }
 
-  // 3. Dedicated Front Section Portal:
-  // - Hero Courts use Twin Open Ceremonial Obelisks + Wing Court Signboards over the left & right parapet wings
-  //   so the grand centerpiece sculpture & plaques stay 100% unblocked from the promenade!
-  // - Organization Courts keep an elevated full-span Section Header Archway above the 4m org sculpture.
-  const portalSideZ = entry.lz > 0 ? -1 : 1;
-  const portalZ = portalSideZ * hz;
+  // 3. Dedicated Front Section Portal
   const bannerMat = getSectionBannerMaterial(textures, entry);
 
   if (isHero) {
     const obeliskH = 4.65;
     for (const sx of [-1, 1] as const) {
-      const col = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.18, 0.28, obeliskH, 12),
-        mats.obsidianSteelMat,
-      );
-      col.position.set(sx * doorHalfX, obeliskH * 0.5 + 0.05, portalZ);
-      col.castShadow = true;
+      const obelisk = buildPortalLanternObelisk(textures, mats, accentMat, obeliskH);
+      obelisk.position.set(sx * doorHalfX, 0.02, portalZ);
+      g.add(obelisk);
 
-      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.24, 0.2, 12), mats.brassMat);
-      cap.position.set(sx * doorHalfX, obeliskH + 0.12, portalZ);
-
-      const beacon = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), accentMat);
-      beacon.position.set(sx * doorHalfX, obeliskH + 0.48, portalZ);
-
-      g.add(col, cap, beacon);
-
-      // Illuminated court nameplate resting cleanly on twin brass stanchions over each flanking parapet wing
+      // Illuminated court nameplate resting cleanly on twin fluted brass stanchions over each flanking parapet wing
       const signX = sx * armMidX;
       for (const legOff of [-1.45, 1.45] as const) {
-        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.08, 0.68, 8), mats.brassMat);
-        leg.position.set(signX + legOff, wallH + 0.36, portalZ);
-        g.add(leg);
+        const legBase = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.13, 0.06, 12), cleanBrass);
+        legBase.position.set(signX + legOff, wallH + 0.13, portalZ);
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.078, 0.66, 12), cleanBrass);
+        leg.position.set(signX + legOff, wallH + 0.45, portalZ);
+        g.add(legBase, leg);
       }
       addFramedBoardToGroup(
         g,
         4.6,
         1.34,
         bannerMat,
-        mats.brassMat,
+        cleanBrass,
         signX,
-        wallH + 1.24,
+        wallH + 1.32,
         portalZ,
         portalSideZ > 0 ? 0 : Math.PI,
         true,
+        textures,
       );
+      // Overhead gallery light bar crowning each wing signboard
+      const signLampBar = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.055, 0.24), cleanBrass);
+      signLampBar.position.set(signX, wallH + 2.08, portalZ);
+      g.add(signLampBar);
     }
 
-    // Flush illuminated threshold runner across open gateway bay
     const thresholdTrim = new THREE.Mesh(
       new THREE.BoxGeometry(doorHalfX * 2 - 0.3, 0.022, 0.28),
       accentMat,
@@ -3643,22 +7170,14 @@ function buildIndividualSectionEnclosure(
     const spanW = doorHalfX * 2;
 
     for (const sx of [-1, 1] as const) {
-      const post = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.16, 0.22, archH, 10),
-        mats.obsidianSteelMat,
-      );
-      post.position.set(sx * doorHalfX, archH * 0.5 + 0.05, portalZ);
-      post.castShadow = true;
-      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.16, 10), mats.brassMat);
-      collar.position.set(sx * doorHalfX, archH + 0.04, portalZ);
-      const finial = new THREE.Mesh(new THREE.OctahedronGeometry(0.2, 0), accentMat);
-      finial.position.set(sx * doorHalfX, archH + 0.36, portalZ);
-      g.add(post, collar, finial);
+      const obelisk = buildPortalLanternObelisk(textures, mats, accentMat, archH);
+      obelisk.position.set(sx * doorHalfX, 0.02, portalZ);
+      g.add(obelisk);
     }
 
     const headerBeam = new THREE.Mesh(
       new THREE.BoxGeometry(spanW + 0.65, 0.26, 0.42),
-      mats.obsidianSteelMat,
+      darkBasalt,
     );
     headerBeam.position.set(0, archH + 0.08, portalZ);
     headerBeam.castShadow = true;
@@ -3674,12 +7193,13 @@ function buildIndividualSectionEnclosure(
       4.6,
       1.32,
       bannerMat,
-      mats.brassMat,
+      cleanBrass,
       0,
       archH + 1.32 * 0.5 + 0.34,
       portalZ,
       portalSideZ > 0 ? 0 : Math.PI,
       true,
+      textures,
     );
   }
 
