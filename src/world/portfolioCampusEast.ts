@@ -95,7 +95,7 @@ function addFramedBoard(
   g.rotation.y = rotY;
 
   const backing = new THREE.Mesh(
-    new THREE.BoxGeometry(width + 0.24, height + 0.24, 0.14),
+    new THREE.BoxGeometry(width + 0.24, height + 0.24, 0.09),
     frameMat,
   );
   backing.castShadow = true;
@@ -309,15 +309,17 @@ function buildPrecinctShell(
   const isOpenGarden = Boolean(options.openGardenPerimeter);
 
   // Main courtyard slab (top sits flush at local y = 0.10m -> world y = 0.30m)
-  const slab = new THREE.Mesh(
-    new THREE.BoxGeometry(spec.halfX * 2, plazaH, spec.halfZ * 2),
-    options.plazaMat,
-  );
+  const slabGeo = new THREE.BoxGeometry(spec.halfX * 2, plazaH, spec.halfZ * 2);
+  if (spec.halfX > 45 || spec.halfZ > 45) {
+    // Scale slab UVs proportionally on large sanctuaries so cobbles stay crisp instead of stretching into wide horizontal bands
+    applyWorldBoxPlankUvs(slabGeo, spec.halfX * 2, plazaH, spec.halfZ * 2, 42.0, false);
+  }
+  const slab = new THREE.Mesh(slabGeo, options.plazaMat);
   slab.position.y = plazaTopY - plazaH / 2;
   slab.receiveShadow = true;
   group.add(slab);
 
-  // Cardinal axial cross-avenues leading cleanly to each open gate
+  // Cardinal axial cross-avenues leading cleanly to each open gate (EW split at NS walk to prevent intersection Z-fighting)
   const nsW = spec.gateHalfW * 2;
   const nsD = spec.halfZ * 2 - 0.6;
   const nsGeo = new THREE.BoxGeometry(nsW, 0.025, nsD);
@@ -325,19 +327,22 @@ function buildPrecinctShell(
     applyWorldBoxPlankUvs(nsGeo, nsW, 0.025, nsD, 2.4, true);
   }
   const nsWalk = new THREE.Mesh(nsGeo, mats.sandstoneMat);
-  nsWalk.position.y = plazaTopY + 0.008;
+  nsWalk.position.y = plazaTopY + 0.01;
   nsWalk.receiveShadow = true;
+  group.add(nsWalk);
 
-  const ewW = spec.halfX * 2 - 0.6;
+  const ewWingW = Math.max(0.5, spec.halfX - 0.3 - spec.gateHalfW);
   const ewD = spec.gateHalfW * 2;
-  const ewGeo = new THREE.BoxGeometry(ewW, 0.025, ewD);
-  if (options.tileAxialWalkUvs) {
-    applyWorldBoxPlankUvs(ewGeo, ewW, 0.025, ewD, 2.4, false);
+  for (const sx of [-1, 1] as const) {
+    const ewGeo = new THREE.BoxGeometry(ewWingW, 0.025, ewD);
+    if (options.tileAxialWalkUvs) {
+      applyWorldBoxPlankUvs(ewGeo, ewWingW, 0.025, ewD, 2.4, false);
+    }
+    const ewWalk = new THREE.Mesh(ewGeo, mats.sandstoneMat);
+    ewWalk.position.set(sx * (spec.gateHalfW + ewWingW * 0.5), plazaTopY + 0.01, 0);
+    ewWalk.receiveShadow = true;
+    group.add(ewWalk);
   }
-  const ewWalk = new THREE.Mesh(ewGeo, mats.sandstoneMat);
-  ewWalk.position.y = plazaTopY + 0.01;
-  ewWalk.receiveShadow = true;
-  group.add(nsWalk, ewWalk);
 
   const lanternMats: HeritageLanternMaterialSet = {
     wroughtIron: createForgedWroughtIronMaterial(mats.textures),

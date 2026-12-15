@@ -346,7 +346,7 @@ export const OPEN_SOURCE_MONUMENTS: ReadonlyArray<OpenSourceMonumentEntry> = [
     roleLabel: 'Admin (Est. 2026-11-15)',
     mergedPRs: 7,
     commits: 34,
-    accent: '#22d3ee',
+    accent: '#18c4d4',
     summary:
       'Administrator of Locvel ("Open source, privacy-first, local-first software"). Maintains locvel/voite (offline encrypted voice recorder & diary) and locvel/.github governance (role ladder, backup-owner seat, AI-usage policy).',
     sculptureStyle: 'locvel',
@@ -514,7 +514,7 @@ export const OPEN_SOURCE_MONUMENTS: ReadonlyArray<OpenSourceMonumentEntry> = [
     roleLabel: 'Upstream Organization · 18 Merged PRs',
     mergedPRs: 18,
     commits: 19,
-    accent: '#3b82f6',
+    accent: '#0081fb',
     summary:
       '18 merged pull requests across 4 Meta repositories: recurring bug-fix work in Meta’s design system astryx (13), editor accessibility & playground fixes in lexical (3), AST attribute matching in jscodeshift (1), and input sanitization in prophet (1).',
     sculptureStyle: 'meta',
