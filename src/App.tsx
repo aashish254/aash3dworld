@@ -34,7 +34,6 @@ import { WorldHud } from './components/WorldHud';
 import { ControlDock } from './components/ControlDock';
 import { LandmarkDrawer } from './components/LandmarkDrawer';
 import { LandmarksIndexModal } from './components/LandmarksIndexModal';
-import { ContactModal } from './components/ContactModal';
 import { PauseModal } from './components/PauseModal';
 import { WaypointPromptModal } from './components/WaypointPromptModal';
 import { PerfOverlay } from './components/PerfOverlay';
@@ -141,15 +140,12 @@ export default function App() {
   const [selectedLandmark, setSelectedLandmark] = useState<LandmarkData | null>(null);
   const [atlasOpen, setAtlasOpen] = useState(false);
   const [achievementsOpen, setAchievementsOpen] = useState(false);
-  const [contactOpen, setContactOpen] = useState(false);
   const [researchHologramOpen, setResearchHologramOpen] = useState(false);
   const [openSourceInspectorId, setOpenSourceInspectorId] = useState<string | null>(null);
   const [perfOverlayOpen, setPerfOverlayOpen] = useState(false);
 
   const latestDistanceRef = useRef<number>(persisted.totalDistanceWalked);
   const lastMilestoneDistanceRef = useRef<number>(persisted.totalDistanceWalked);
-  const distanceTextRef = useRef<HTMLSpanElement>(null);
-  const clockTextRef = useRef<HTMLSpanElement>(null);
   const fpsRef = useRef<HTMLSpanElement>(null);
   const callsRef = useRef<HTMLSpanElement>(null);
   const trisRef = useRef<HTMLSpanElement>(null);
@@ -334,18 +330,6 @@ export default function App() {
     onHudTick: (tick: WorldHudContinuousSnapshot) => {
       latestDistanceRef.current = tick.distanceWalked;
       const rounded = Math.round(tick.distanceWalked);
-      if (distanceTextRef.current) {
-        const nextDistText = `${rounded}m walked`;
-        if (distanceTextRef.current.textContent !== nextDistText) {
-          distanceTextRef.current.textContent = nextDistText;
-        }
-      }
-      if (clockTextRef.current) {
-        const nextClockText = `${tick.formattedHour} (${tick.phaseLabel})`;
-        if (clockTextRef.current.textContent !== nextClockText) {
-          clockTextRef.current.textContent = nextClockText;
-        }
-      }
       const prevMilestoneCheck = lastMilestoneDistanceRef.current;
       for (const m of DISTANCE_MILESTONES) {
         if (prevMilestoneCheck < m && tick.distanceWalked >= m) {
@@ -389,7 +373,6 @@ export default function App() {
       setSelectedLandmark(null);
       setAtlasOpen(false);
       setAchievementsOpen(false);
-      setContactOpen(false);
       setActiveHighlight(null);
       setOpenSourceInspectorId(null);
       setResearchHologramOpen(true);
@@ -398,7 +381,6 @@ export default function App() {
       setSelectedLandmark(null);
       setAtlasOpen(false);
       setAchievementsOpen(false);
-      setContactOpen(false);
       setActiveHighlight(null);
       setResearchHologramOpen(false);
       setOpenSourceInspectorId(monumentId);
@@ -502,7 +484,6 @@ export default function App() {
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
         if (e.code === 'Escape') {
-          setContactOpen(false);
           setPendingWaypointCoords(null);
         }
         return;
@@ -515,7 +496,7 @@ export default function App() {
       }
 
       if (gameState === 'title') {
-        if ((e.code === 'Enter' || e.code === 'Space') && !contactOpen) {
+        if ((e.code === 'Enter' || e.code === 'Space')) {
           e.preventDefault();
           handleStart();
         }
@@ -579,10 +560,6 @@ export default function App() {
           setResearchHologramOpen(false);
           return;
         }
-        if (contactOpen) {
-          setContactOpen(false);
-          return;
-        }
         if (pendingWaypointCoords) {
           setPendingWaypointCoords(null);
           return;
@@ -621,7 +598,6 @@ export default function App() {
     achievementsOpen,
     activeHighlight,
     atlasOpen,
-    contactOpen,
     flushDistanceWalked,
     gameState,
     handleCloseLandmark,
@@ -690,7 +666,7 @@ export default function App() {
               Aashish Kumar Mahato — 3D Portfolio
             </h1>
             <p className="text-sm text-slate-300">
-              WebGL rendering is unavailable in this browser context ({webglError}). You can still explore Aashish&apos;s story or send a recruiter inquiry directly.
+              WebGL rendering is unavailable in this browser context ({webglError}). You can still explore Aashish&apos;s story by browsing the landmarks.
             </p>
             <div className="flex gap-3">
               <button
@@ -699,13 +675,6 @@ export default function App() {
                 className="px-4 py-2 rounded-lg bg-amber-500 text-slate-950 text-xs font-semibold cursor-pointer"
               >
                 Browse Landmarks
-              </button>
-              <button
-                type="button"
-                onClick={() => setContactOpen(true)}
-                className="px-4 py-2 rounded-lg border border-white/15 text-slate-100 text-xs font-medium cursor-pointer"
-              >
-                Recruiter Contact
               </button>
             </div>
           </div>
@@ -716,7 +685,6 @@ export default function App() {
       {gameState === 'title' && (
         <TitleOverlay
           onStart={handleStart}
-          onOpenContact={() => setContactOpen(true)}
           discoveredCount={persisted.discoveredIds.length}
           totalLandmarks={LANDMARKS.length}
         />
@@ -731,15 +699,12 @@ export default function App() {
         return (
           <>
             <WorldHud
-              zoneName={hud.zoneName}
               altitudeM={hud.altitudeM}
               discoveredCount={persisted.discoveredIds.length}
               totalLandmarks={LANDMARKS.length}
               unlockedAchievementsCount={unlockedAchievementsCount}
               totalAchievementsCount={ACHIEVEMENTS.length}
               distanceWalked={Math.max(hud.distanceWalked, latestDistanceRef.current)}
-              distanceTextRef={distanceTextRef}
-              clockTextRef={clockTextRef}
               timeState={hud.timeState}
               weatherInfo={weatherInfo}
               activeWeather={activeWeather}
@@ -756,7 +721,6 @@ export default function App() {
                 setAchievementsOpen(true);
               }}
               onOpenAtlas={() => setAtlasOpen(true)}
-              onOpenContact={() => setContactOpen(true)}
               onPause={() => {
                 flushDistanceWalked();
                 setGameState('paused');
@@ -807,7 +771,6 @@ export default function App() {
         onClose={handleCloseLandmark}
         onNavigateTo={handleTeleportLandmark}
         onSelectLandmark={openLandmark}
-        onOpenContact={() => setContactOpen(true)}
         onOpenOpenSourceExplorer={() => {
           setSelectedLandmark(null);
           setOpenSourceInspectorId('github-hub');
@@ -855,9 +818,6 @@ export default function App() {
         onCancel={() => setPendingWaypointCoords(null)}
         onSave={handleSaveWaypoint}
       />
-
-      {/* Recruiter Contact Modal */}
-      <ContactModal open={contactOpen} onClose={() => setContactOpen(false)} />
 
       {/* Research Tower Work-in-Progress Hologram Modal */}
       <ResearchHologramModal

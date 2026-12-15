@@ -7,7 +7,6 @@ import {
   ExternalLink,
   FileText,
   Fingerprint,
-  Mail,
   Navigation,
   X,
 } from 'lucide-react';
@@ -29,7 +28,6 @@ interface LandmarkDrawerProps {
   onClose: () => void;
   onNavigateTo: (landmark: LandmarkData) => void;
   onSelectLandmark: (landmark: LandmarkData) => void;
-  onOpenContact: () => void;
   onOpenOpenSourceExplorer?: () => void;
 }
 
@@ -48,7 +46,6 @@ export const LandmarkDrawer: React.FC<LandmarkDrawerProps> = ({
   onClose,
   onNavigateTo,
   onSelectLandmark,
-  onOpenContact,
   onOpenOpenSourceExplorer,
 }) => {
   const [activeTab, setActiveTab] = useState<DrawerTab>('details');
@@ -204,29 +201,18 @@ export const LandmarkDrawer: React.FC<LandmarkDrawerProps> = ({
                 </button>
               )}
 
-              {landmark.category === 'contact' ? (
-                <button
-                  type="button"
-                  onClick={onOpenContact}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-white/10 hover:bg-white/15 text-slate-100 font-medium text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap"
+              {landmark.links.map((lnk) => (
+                <a
+                  key={lnk.label}
+                  href={lnk.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg border border-slate-300/15 hover:border-amber-400/50 text-slate-100 font-medium text-xs sm:text-sm transition-colors whitespace-nowrap"
                 >
-                  <Mail className="w-4 h-4" aria-hidden="true" />
-                  <span>Send Recruiter Message</span>
-                </button>
-              ) : (
-                landmark.links.map((lnk) => (
-                  <a
-                    key={lnk.label}
-                    href={lnk.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg border border-slate-300/15 hover:border-amber-400/50 text-slate-100 font-medium text-xs sm:text-sm transition-colors whitespace-nowrap"
-                  >
-                    <span>{lnk.label}</span>
-                    <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-                  </a>
-                ))
-              )}
+                  <span>{lnk.label}</span>
+                  <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                </a>
+              ))}
             </div>
           </>
         )}

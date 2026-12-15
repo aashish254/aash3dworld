@@ -4,14 +4,12 @@ import { PORTFOLIO_OWNER } from '../data/portfolioData';
 
 interface TitleOverlayProps {
   onStart: () => void;
-  onOpenContact: () => void;
   discoveredCount: number;
   totalLandmarks: number;
 }
 
 export const TitleOverlay: React.FC<TitleOverlayProps> = ({
   onStart,
-  onOpenContact,
   discoveredCount,
   totalLandmarks,
 }) => {
@@ -89,13 +87,6 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
             <ArrowRight className="w-4 h-4" aria-hidden="true" />
           </button>
 
-          <button
-            type="button"
-            onClick={onOpenContact}
-            className="inline-flex items-center gap-2 px-5 py-3.5 rounded-lg bg-[#182235] hover:bg-[#22304a] text-[#eae5da] border border-slate-300/15 font-medium text-sm sm:text-base transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 whitespace-nowrap shrink-0"
-          >
-            <span>Recruiter Contact</span>
-          </button>
         </div>
       </div>
 

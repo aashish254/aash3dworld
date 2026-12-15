@@ -1,13 +1,10 @@
 import React, { useRef, useState } from 'react';
 import {
   Award,
-  Compass,
-  Mail,
   Map as MapIcon,
   Pause,
   Volume2,
   VolumeX,
-  WifiOff,
   X,
   Sparkles,
 } from 'lucide-react';
@@ -20,15 +17,12 @@ import {
 } from '../world/worldLogic';
 
 interface WorldHudProps {
-  zoneName: string;
   altitudeM?: number;
   discoveredCount: number;
   totalLandmarks: number;
   unlockedAchievementsCount: number;
   totalAchievementsCount: number;
   distanceWalked: number;
-  distanceTextRef?: React.RefObject<HTMLSpanElement | null>;
-  clockTextRef?: React.RefObject<HTMLSpanElement | null>;
   timeState: TimeLightingState;
   weatherInfo: LiveWeatherInfo;
   activeWeather: WeatherKind;
@@ -42,7 +36,6 @@ interface WorldHudProps {
   onToggleSound: () => void;
   onOpenAchievements: () => void;
   onOpenAtlas: () => void;
-  onOpenContact: () => void;
   onPause: () => void;
   onInspectNearest: (landmark: LandmarkData) => void;
   contextualAction: ContextualWorldAction | null;
@@ -63,15 +56,12 @@ const WEATHER_LABELS: Record<WeatherKind, string> = {
 };
 
 export const WorldHud: React.FC<WorldHudProps> = ({
-  zoneName,
   altitudeM = 0,
   discoveredCount,
   totalLandmarks,
   unlockedAchievementsCount,
   totalAchievementsCount,
   distanceWalked,
-  distanceTextRef,
-  clockTextRef,
   timeState,
   weatherInfo,
   activeWeather,
@@ -85,7 +75,6 @@ export const WorldHud: React.FC<WorldHudProps> = ({
   onToggleSound,
   onOpenAchievements,
   onOpenAtlas,
-  onOpenContact,
   onPause,
   onInspectNearest,
   contextualAction,
@@ -135,56 +124,7 @@ export const WorldHud: React.FC<WorldHudProps> = ({
   return (
     <div className="fixed inset-0 z-10 pointer-events-none flex flex-col justify-between p-2.5 sm:p-4">
       {/* Top Perimeter Clusters */}
-      <div className="flex items-start justify-between gap-1.5 sm:gap-2">
-        {/* Top-Left Compact Location & Progress Readout */}
-        <div
-          className="pointer-events-auto rounded-xl px-2.5 sm:px-3 py-1.5 sm:py-2 border border-slate-300/15 shadow-lg min-w-0 flex-1 sm:flex-initial sm:max-w-md"
-          style={{ backgroundColor: 'rgba(13, 20, 34, 0.90)' }}
-        >
-          <div className="flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[#eae5da] truncate">
-            <Compass className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400 shrink-0" aria-hidden="true" />
-            <span className="truncate">{zoneName}</span>
-          </div>
-
-          <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] sm:text-xs text-slate-300 tabular-nums">
-            <span className="text-amber-300 font-medium whitespace-nowrap">
-              {discoveredCount}/{totalLandmarks} Landmarks
-            </span>
-            {altitudeM >= 4 && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span data-testid="hud-altitude" className="text-sky-300 font-medium whitespace-nowrap">
-                  Alt {Math.round(altitudeM)}m
-                </span>
-              </>
-            )}
-            <span className="hidden sm:inline" aria-hidden="true">
-              ·
-            </span>
-            <span ref={distanceTextRef} className="hidden sm:inline whitespace-nowrap">
-              {Math.round(distanceWalked)}m walked
-            </span>
-            <span className="hidden sm:inline" aria-hidden="true">
-              ·
-            </span>
-            <span ref={clockTextRef} className="hidden sm:inline whitespace-nowrap">
-              {formattedHour} ({timeState.phaseLabel})
-            </span>
-            <span className="hidden sm:inline" aria-hidden="true">
-              ·
-            </span>
-            <span className="hidden sm:inline whitespace-nowrap">
-              {WEATHER_LABELS[activeWeather]} {weatherInfo.temperatureC}°C
-            </span>
-            {isOffline && (
-              <span className="inline-flex items-center gap-1 text-amber-300 whitespace-nowrap">
-                <WifiOff className="w-3 h-3" aria-hidden="true" />
-                Offline Sync
-              </span>
-            )}
-          </div>
-        </div>
-
+      <div className="flex items-start justify-end gap-1.5 sm:gap-2">
         {/* Top-Right Compact Utility Controls */}
         <div className="pointer-events-auto flex items-center gap-1 sm:gap-2 shrink-0">
             <button
@@ -238,21 +178,6 @@ export const WorldHud: React.FC<WorldHudProps> = ({
             >
               <MapIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" aria-hidden="true" />
               <span className="hidden sm:inline">Atlas</span>
-            </button>
-
-            <button
-              type="button"
-              tabIndex={-1}
-              onClick={(e) => {
-                e.currentTarget.blur();
-                onOpenContact();
-              }}
-              aria-label="Contact Recruiter Form"
-              className="h-8 sm:h-10 px-2 sm:px-3.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-[11px] sm:text-xs inline-flex items-center gap-1 sm:gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow"
-            >
-              <Mail className="w-3.5 h-3.5 sm:w-4 sm:h-4" aria-hidden="true" />
-              <span className="sm:hidden">Contact</span>
-              <span className="hidden sm:inline">Hire / Contact</span>
             </button>
 
             <button
