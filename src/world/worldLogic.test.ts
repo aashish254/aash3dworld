@@ -493,11 +493,15 @@ test('world obstacles prevent walking through trees, boulders, lanterns, kiosks,
   }
 });
 
-test('660 botanical multi-species trees, outer temple artifacts, and raised surface heights align cleanly', async () => {
+test('724 botanical multi-species trees, outer temple artifacts, and raised surface heights align cleanly', async () => {
   const { OUTER_TEMPLE_ARTIFACT_SPOTS, getSurfaceHeightAt, getWorldTreeSpots } = await import('./worldLogic');
 
   const trees = getWorldTreeSpots();
-  assert.equal(trees.length, 660, 'Expected 660 diverse trees across the expanded valley');
+  assert.equal(
+    trees.length,
+    724,
+    'Expected 724 diverse trees across the expanded valley (660 valley sweep + 64 east-sanctuary grove)',
+  );
   const speciesSet = new Set(trees.map((t) => t.type));
   for (const required of ['sakura', 'maple', 'jacaranda', 'birch', 'deodar', 'peepal']) {
     assert.ok(speciesSet.has(required as never), `Missing species ${required} in world trees`);
@@ -820,7 +824,10 @@ test('Janaki compound excludes wild grass/flowers, depresses terrain under Ganga
   assert.equal(sanitized.sanitizedBarrierBoxes.length, 0);
 
   // Pebbles also stay out of the entire Janaki compound & perimeter walkways
-  const pebbleIm = grassIms[2];
+  // The grass & wildflower meshes were removed in e9361b0, leaving the grounded
+  // pebble field as the only instanced mesh in the controller group (index 0).
+  assert.equal(grassIms.length, 1, 'Expected only the grounded pebble instanced mesh');
+  const pebbleIm = grassIms[0];
   for (let i = 0; i < pebbleIm.count; i++) {
     pebbleIm.getMatrixAt(i, mat);
     mat.decompose(pos, quat, scl);
