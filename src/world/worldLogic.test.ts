@@ -4144,7 +4144,7 @@ test('East-bank scaled portfolio campuses separate cleanly, walk through gates, 
   // 1. All 5 East precincts sit strictly East of Bagmati River & well-separated (>= 135m)
   assert.equal(EAST_PORTFOLIO_PRECINCT_LIST.length, 5);
   assert.equal(PROJECTS_FOUNDRY_PAVILIONS.length, 8);
-  assert.equal(OPEN_SOURCE_ORG_STELES.length, 16);
+  assert.equal(OPEN_SOURCE_ORG_STELES.length, 18);
 
   for (let i = 0; i < EAST_PORTFOLIO_PRECINCT_LIST.length; i++) {
     const a = EAST_PORTFOLIO_PRECINCT_LIST[i];
@@ -4339,8 +4339,13 @@ test('East-bank scaled portfolio campuses separate cleanly, walk through gates, 
   const ossCz = 96;
   assert.equal(isWalkablePosition(ossCx - 74.5, ossCz - 64.5), false, 'code-charity Mosaic Lightbulb plinth must block');
   assert.equal(isWalkablePosition(ossCx - 74.5, ossCz + 64.5), false, 'locvel Heraldic Shield plinth must block');
-  assert.equal(isWalkablePosition(ossCx + 74.5, ossCz - 64.5), false, 'NandhaKishorM/laya Citadel plinth must block');
-  assert.equal(isWalkablePosition(ossCx + 74.5, ossCz + 64.5), false, 'Meta Infinity Ribbon plinth must block');
+  // NandhaKishorM/laya & Meta use uniform 8.5x7.5m PR courts east of the main avenue, leaving east corner lawns open
+  assert.equal(isWalkablePosition(ossCx + 74.5, ossCz - 19.5), false, 'NandhaKishorM/laya PR court Sovereign plinth must block');
+  assert.equal(isWalkablePosition(ossCx + 74.5, ossCz - 19.5 + 7.5), true, 'NandhaKishorM/laya PR court south portal doorway must stay open');
+  assert.equal(isWalkablePosition(ossCx + 74.5 - 6.0, ossCz - 19.5 + 7.5), false, 'NandhaKishorM/laya PR court corner parapet wall must block');
+  assert.equal(isWalkablePosition(ossCx + 74.5, ossCz + 19.5), false, 'Meta PR court Sovereign plinth must block');
+  assert.equal(isWalkablePosition(ossCx + 74.5, ossCz + 19.5 - 7.5), true, 'Meta PR court north portal doorway must stay open');
+  assert.equal(isWalkablePosition(ossCx + 74.5 - 6.0, ossCz + 19.5 - 7.5), false, 'Meta PR court corner parapet wall must block');
   assert.equal(isWalkablePosition(ossCx - 14.0, ossCz), true, 'West axial avenue inside Open Source Commons must stay open');
   assert.equal(isWalkablePosition(ossCx, ossCz - 14.0), true, 'North axial avenue inside Open Source Commons must stay open');
   assert.equal(isWalkablePosition(ossCx - 35.0, ossCz - 20.0), true, 'Secondary gallery promenade must stay open');

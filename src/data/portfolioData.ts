@@ -213,7 +213,7 @@ export const LANDMARKS: LandmarkData[] = [
     interactRadius: 108,
     accentColor: '#10b981',
     summary:
-      'Expansive 188m × 156m far-east Open Source Sculpture Sanctuary featuring 21 individually bordered courts commemorating 434 merged pull requests (400 external merges across 32 repositories & 21 owners plus 34 across 13 own repos; +57,873/−4,536 lines across 1,321 files, Sep–Dec 2026): anchored by the central GitHub Sovereign Rotunda, four grand corner wings for code-charity (Member), locvel (Admin · 7 PRs), NandhaKishorM/laya (322 PRs · 532 commits), and Meta (18 PRs), plus 16 individual upstream organization garden courts—each with bespoke sculpted emblems and interactive Fingerprint Verification Stone Pillars.',
+      'Expansive 188m × 156m far-east Open Source Sculpture Sanctuary featuring 21 individually bordered courts commemorating 434 merged pull requests (400 external merges across 32 repositories & 21 owners plus 34 across 13 own repos; +57,873/−4,536 lines across 1,321 files, Sep–Dec 2026): anchored by the central GitHub Sovereign Rotunda, two joined-org corner sanctuary wings for code-charity (Member) and locvel (Admin · 7 PRs), and 18 uniform upstream organization PR courts—including NandhaKishorM/laya (323 PRs · 533 commits) and Meta (18 PRs)—each with bespoke sculpted emblems and interactive Fingerprint Verification Stone Pillars.',
     highlights: [
       'NandhaKishorM/laya (322 PRs · 532 commits): Lead outside contributor — fail-closed abstention, evals, TypeScript batch parity & MCP',
       'Joined Orgs: Admin of locvel (7 PRs in voite & .github) and Member of code-charity (code-charity/youtube #4364)',

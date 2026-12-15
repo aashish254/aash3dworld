@@ -37,7 +37,6 @@ export interface OpenSourceOwnRepoRecord {
 export type OpenSourceMonumentKind =
   | 'github-hub'
   | 'joined-org'
-  | 'hero-owner'
   | 'org-stele';
 
 export interface OpenSourceMonumentEntry {
@@ -427,7 +426,7 @@ export const OPEN_SOURCE_MONUMENTS: ReadonlyArray<OpenSourceMonumentEntry> = [
     title: 'NandhaKishorM (`laya` & `vegaml`)',
     owner: 'NandhaKishorM',
     badgeText: 'Lead Outside Contributor · 323 Merged PRs',
-    kind: 'hero-owner',
+    kind: 'org-stele',
     roleLabel: 'Lead Outside Contributor · 533 Commits',
     mergedPRs: 323,
     commits: 533,
@@ -436,11 +435,11 @@ export const OPEN_SOURCE_MONUMENTS: ReadonlyArray<OpenSourceMonumentEntry> = [
       'Lead outside contributor to NandhaKishorM/laya (322 merged PRs, 532 of ~3,188 commits) plus NandhaKishorM/vegaml (1 PR): fail-closed malformed input refusal, evals, hooks, TypeScript batch parity, MCP tools, calibration, and CLI parsing.',
     sculptureStyle: 'laya',
     lx: 74.5,
-    lz: -64.5,
-    pillarLx: 69.9,
-    pillarLz: -58.1,
-    courtHalfX: 12.5,
-    courtHalfZ: 10.0,
+    lz: -19.5,
+    pillarLx: 71.05,
+    pillarLz: -15.05,
+    courtHalfX: 8.5,
+    courtHalfZ: 7.5,
     orgUrl: 'https://github.com/NandhaKishorM/laya',
     repos: [
       {
@@ -511,7 +510,7 @@ export const OPEN_SOURCE_MONUMENTS: ReadonlyArray<OpenSourceMonumentEntry> = [
     title: 'Meta (`meta`)',
     owner: 'meta',
     badgeText: '18 Merged PRs · 4 Repos',
-    kind: 'hero-owner',
+    kind: 'org-stele',
     roleLabel: 'Upstream Organization · 18 Merged PRs',
     mergedPRs: 18,
     commits: 19,
@@ -520,11 +519,11 @@ export const OPEN_SOURCE_MONUMENTS: ReadonlyArray<OpenSourceMonumentEntry> = [
       '18 merged pull requests across 4 Meta repositories: recurring bug-fix work in Meta’s design system astryx (13), editor accessibility & playground fixes in lexical (3), AST attribute matching in jscodeshift (1), and input sanitization in prophet (1).',
     sculptureStyle: 'meta',
     lx: 74.5,
-    lz: 64.5,
-    pillarLx: 69.9,
-    pillarLz: 58.1,
-    courtHalfX: 12.5,
-    courtHalfZ: 10.0,
+    lz: 19.5,
+    pillarLx: 77.95,
+    pillarLz: 15.05,
+    courtHalfX: 8.5,
+    courtHalfZ: 7.5,
     orgUrl: 'https://github.com/meta',
     repos: [
       {
@@ -853,7 +852,7 @@ export const OPEN_SOURCE_MONUMENTS: ReadonlyArray<OpenSourceMonumentEntry> = [
     roleLabel: 'Upstream Organization · 8 Merged PRs',
     mergedPRs: 8,
     commits: 8,
-    accent: '#38bdf8',
+    accent: '#eef2ff',
     summary:
       '8 merged pull requests aligning curriculum challenge hint prose with actual test assertions across Python and JavaScript learning blocks.',
     sculptureStyle: 'freecodecamp',
@@ -908,7 +907,7 @@ export const OPEN_SOURCE_MONUMENTS: ReadonlyArray<OpenSourceMonumentEntry> = [
     roleLabel: 'Upstream Organization · 5 Merged PRs',
     mergedPRs: 5,
     commits: 5,
-    accent: '#f59e0b',
+    accent: '#5cc2da',
     summary:
       '5 merged pull requests maintaining the canonical collective index of free APIs: pruning dead links, fixing markdown table integrity, and normalizing Auth/HTTPS fields.',
     sculptureStyle: 'public-apis',
@@ -1025,7 +1024,7 @@ export const OPEN_SOURCE_MONUMENTS: ReadonlyArray<OpenSourceMonumentEntry> = [
     roleLabel: 'Upstream Organization · 3 Merged PRs',
     mergedPRs: 3,
     commits: 3,
-    accent: '#10b981',
+    accent: '#e16b6d',
     summary:
       '3 merged PRs in odysseus-dev/odysseus implementing fail-closed input validation on file-write & memory APIs plus cookbook exception handler fixes.',
     sculptureStyle: 'odysseus',
@@ -1125,7 +1124,7 @@ export const OPEN_SOURCE_MONUMENTS: ReadonlyArray<OpenSourceMonumentEntry> = [
     roleLabel: 'Upstream Organization · 1 Merged PR',
     mergedPRs: 1,
     commits: 1,
-    accent: '#fb923c',
+    accent: '#ef1d24',
     summary:
       'Renderer correctness fix in openclaw/openclaw ensuring tool text rendered as inline code preserves meaningful edge whitespace.',
     sculptureStyle: 'openclaw',
@@ -1245,7 +1244,7 @@ export const OPEN_SOURCE_MONUMENTS: ReadonlyArray<OpenSourceMonumentEntry> = [
     roleLabel: 'Upstream Organization · 1 Merged PR',
     mergedPRs: 1,
     commits: 1,
-    accent: '#ec4899',
+    accent: '#00e599',
     summary:
       'Reporting honesty fix in headroomlabs-ai/headroom ensuring savings tiles price actual savings rather than fabricating $0.00.',
     sculptureStyle: 'headroom',
@@ -1285,7 +1284,7 @@ export const OPEN_SOURCE_MONUMENTS: ReadonlyArray<OpenSourceMonumentEntry> = [
     roleLabel: 'Upstream Organization · 1 Merged PR',
     mergedPRs: 1,
     commits: 1,
-    accent: '#eab308',
+    accent: '#e4e4e7',
     summary:
       'Diagnostics fix in paperclipai/paperclip naming the true cause when a connection request expires upon reassignment.',
     sculptureStyle: 'paperclipai',
@@ -1365,7 +1364,7 @@ export const OPEN_SOURCE_MONUMENTS: ReadonlyArray<OpenSourceMonumentEntry> = [
     roleLabel: 'Upstream Organization · 1 Merged PR',
     mergedPRs: 1,
     commits: 1,
-    accent: '#c084fc',
+    accent: '#fbbf24',
     summary:
       'Test coverage contribution in StellarCanary/ProtocolCanary-Fixtures verifying recursive fixture discovery across nested directories.',
     sculptureStyle: 'stellarcanary',

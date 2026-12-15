@@ -1625,8 +1625,8 @@ export function createProjectsFoundryCampus(textures: ProceduralTextureSet): Lan
 
 /**
  * 3. OPEN SOURCE SANCTUARY PARK (188m x 156m) — Relocated & Expanded 21-Section Campus
- *    + Central GitHub Sovereign Rotunda + 4 Corner Hero Sanctuary Courts (`code-charity`, `locvel`, `laya`, `meta`)
- *    + 16 Individual Organization Courts with Gateway Arches, Custom Sculptures & Fingerprint Verification Pillars
+ *    + Central GitHub Sovereign Rotunda + 2 Joined-Org Corner Sanctuary Wings (`code-charity`, `locvel`)
+ *    + 18 Individual Organization PR Courts with Gateway Arches, Custom Sculptures & Fingerprint Verification Pillars
  */
 export function createOpenSourceCommons(textures: ProceduralTextureSet): LandmarkBuildResult {
   const spec = EAST_PORTFOLIO_PRECINCTS['agent-infra-monolith'];
@@ -1658,6 +1658,8 @@ export function createOpenSourceCommons(textures: ProceduralTextureSet): Landmar
     [spec.gateHalfW + 1.1, -51.5],
     [-(spec.gateHalfW + 1.1), 51.5],
     [spec.gateHalfW + 1.1, 51.5],
+    [74.5, -60.5],
+    [74.5, 60.5],
   ] as Array<[number, number]>) {
     addLampBollard(group, lx, 0.1, lz, mats);
   }
@@ -1667,8 +1669,10 @@ export function createOpenSourceCommons(textures: ProceduralTextureSet): Landmar
     [-74.5, 19.5, 4109],
     [-74.5, -41.0, 4117],
     [-74.5, 41.0, 4123],
-    [74.5, -19.5, 4129],
-    [74.5, 19.5, 4139],
+    [74.5, -64.5, 4129],
+    [74.5, 64.5, 4139],
+    [70.0, -64.5, 4147],
+    [79.0, 64.5, 4151],
     [74.5, -41.0, 4153],
     [74.5, 41.0, 4159],
   ] as Array<[number, number, number]>) {

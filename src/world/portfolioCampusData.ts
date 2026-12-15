@@ -50,8 +50,8 @@ export interface EastPortfolioPrecinctSpec {
 }
 
 /**
- * Deterministic 16 open-source upstream organization sections arranged in quadrants
- * across the expanded far-east Open Source Sanctuary around (488, 96).
+ * Deterministic 18 open-source upstream organization sections arranged across
+ * the expanded far-east Open Source Sanctuary around (488, 96).
  */
 export interface OpenSourceOrgSteleMeta {
   id: string;
@@ -311,23 +311,23 @@ export const EAST_PORTFOLIO_PRECINCTS: Record<EastPrecinctId, EastPortfolioPreci
       ...OPEN_SOURCE_SECTION_WALL_RECTS,
     ],
     circles: [
-      // 4 Grand Corner Sanctuary Wings (Joined Orgs: code-charity & locvel; Top Owners: NandhaKishorM & Meta)
+      // 2 Joined-Org Corner Sanctuary Wings (code-charity & locvel)
       ...OPEN_SOURCE_MONUMENTS
-        .filter((m) => m.kind === 'joined-org' || m.kind === 'hero-owner')
+        .filter((m) => m.kind === 'joined-org')
         .map((m) => ({
           id: `hero-monument-${m.id}`,
           lx: m.lx,
           lz: m.lz,
           radius: 4.6,
         })),
-      // 16 Individual Upstream Organization Monuments
+      // 18 Individual Upstream Organization PR Courts (including NandhaKishorM/laya & Meta)
       ...OPEN_SOURCE_ORG_STELES.map((s) => ({
         id: `org-stele-${s.id}`,
         lx: s.lx,
         lz: s.lz,
         radius: 1.55,
       })),
-      // 21 Interactive Fingerprint Verification Stone Pillars (1 Central GitHub + 4 Hero + 16 Org)
+      // 21 Interactive Fingerprint Verification Stone Pillars (1 Central GitHub + 2 Joined-Org + 18 PR Courts)
       ...OPEN_SOURCE_MONUMENTS.map((m) => ({
         id: `oss-fp-pillar-${m.id}`,
         lx: m.pillarLx,
