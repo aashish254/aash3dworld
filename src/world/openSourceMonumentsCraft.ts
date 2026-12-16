@@ -2,11 +2,12 @@ import * as THREE from 'three';
 import {
   OPEN_SOURCE_MONUMENTS,
   OPEN_SOURCE_MONUMENTS_BY_ID,
-  OPEN_SOURCE_SNAPSHOT,
   OpenSourceMonumentEntry,
 } from '../data/openSourceData';
 import { makeHeadlessSafeCanvas as makeCanvas } from './canvasCraft';
+import { buildCentralGitHubMonument as buildColossalGitHubTower } from './githubTowerCraft';
 import { getCachedMaterial, getCachedTexture } from './meshOptimization';
+import { buildOpenSourceExpansionCourts } from './openSourceSanctuaryExpansionCraft';
 import { OPENCLAW_CARD_VECTORS, OPENCLAW_FULL_VECTORS } from './openclawVectors';
 import { PortfolioCampusMaterials } from './portfolioCampusTextures';
 import { ProceduralTextureSet } from './proceduralTextures';
@@ -147,43 +148,6 @@ function getFingerprintPadMaterial(
       emissiveIntensity: 0.72,
       roughness: 0.28,
       metalness: 0.35,
-    });
-  });
-}
-
-function getHeroPlaqueMaterial(
-  textures: ProceduralTextureSet,
-  key: string,
-  eyebrow: string,
-  title: string,
-  statLine: string,
-  detailLine: string,
-  accentHex: string,
-): THREE.MeshStandardMaterial {
-  return getCachedMaterial(textures, `oss-hero-plaque-${key}-v2`, () => {
-    const [c, ctx] = makeCanvas(1024, 512);
-    drawRoundedPanel(ctx, 1024, 512, '#0b1623', '#050a12', accentHex);
-    ctx.textAlign = 'center';
-    ctx.fillStyle = accentHex;
-    fitCenterText(ctx, eyebrow, 512, 86, 910, 'monospace', 26, 'bold');
-    ctx.fillStyle = '#ffffff';
-    fitCenterText(ctx, title, 512, 184, 910, 'Georgia, serif', 52, 'bold');
-    ctx.fillStyle = '#e2e8f0';
-    fitCenterText(ctx, statLine, 512, 272, 910, 'monospace', 31, 'bold');
-    ctx.fillStyle = '#cbd5e1';
-    fitCenterText(ctx, detailLine, 512, 354, 910, 'sans-serif', 25, 'normal');
-    ctx.fillStyle = accentHex;
-    fitCenterText(ctx, 'CLICK SCULPTURE OR TOUCH FINGERPRINT STONE TO INSPECT MERGED PRs', 512, 444, 910, 'monospace', 21, 'bold');
-    const tex = new THREE.CanvasTexture(c);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 4;
-    return new THREE.MeshStandardMaterial({
-      map: tex,
-      emissive: new THREE.Color(0xffffff),
-      emissiveMap: tex,
-      emissiveIntensity: 0.42,
-      roughness: 0.32,
-      metalness: 0.25,
     });
   });
 }
@@ -4554,250 +4518,6 @@ function attachMonumentHitVolume(
   hitMesh.userData.ossInspectId = entryId;
   parent.add(hitMesh);
   return hitMesh;
-}
-
-/**
- * 3D Sculpted GitHub Crest Medallion (circular obsidian frame + brushed-chrome silhouette head/ears/tentacles)
- */
-function buildGitHubCrestMedallion(
-  textures: ProceduralTextureSet,
-  mats: PortfolioCampusMaterials,
-  radius: number,
-): THREE.Group {
-  const crest = new THREE.Group();
-  const emeraldMat = getAccentMat(textures, '#10b981', 0.9, 0.2, 0.18);
-
-  const outerRing = new THREE.Mesh(
-    new THREE.TorusGeometry(radius, radius * 0.09, 14, 36),
-    mats.brushedAluminumMat,
-  );
-  const innerRim = new THREE.Mesh(
-    new THREE.TorusGeometry(radius * 0.91, radius * 0.032, 10, 36),
-    emeraldMat,
-  );
-  const backingDisc = new THREE.Mesh(
-    new THREE.CylinderGeometry(radius * 0.92, radius * 0.92, radius * 0.12, 32),
-    mats.obsidianSteelMat,
-  );
-  backingDisc.rotation.x = Math.PI / 2;
-
-  // Stylized Octocat-inspired head + cat ears + shoulders + curved tentacle silhouette
-  const silhouette = new THREE.Shape();
-  silhouette.absarc(0, 0.14 * radius, radius * 0.34, Math.PI * 0.18, Math.PI * 0.82, false);
-  // Left ear
-  silhouette.lineTo(-radius * 0.34, radius * 0.56);
-  silhouette.lineTo(-radius * 0.14, radius * 0.44);
-  silhouette.lineTo(radius * 0.14, radius * 0.44);
-  // Right ear
-  silhouette.lineTo(radius * 0.34, radius * 0.56);
-  silhouette.lineTo(radius * 0.31, radius * 0.24);
-  // Torso taper into base
-  silhouette.quadraticCurveTo(radius * 0.34, -radius * 0.25, radius * 0.22, -radius * 0.72);
-  silhouette.lineTo(-radius * 0.22, -radius * 0.72);
-  silhouette.quadraticCurveTo(-radius * 0.34, -radius * 0.25, -radius * 0.31, radius * 0.24);
-  silhouette.closePath();
-
-  const emblemGeo = new THREE.ExtrudeGeometry(silhouette, {
-    depth: radius * 0.11,
-    bevelEnabled: true,
-    bevelThickness: radius * 0.025,
-    bevelSize: radius * 0.02,
-    bevelSegments: 2,
-  });
-
-  const frontEmblem = new THREE.Mesh(emblemGeo, mats.brushedAluminumMat);
-  frontEmblem.position.z = radius * 0.04;
-  const backEmblem = new THREE.Mesh(emblemGeo, mats.brushedAluminumMat);
-  backEmblem.rotation.y = Math.PI;
-  backEmblem.position.z = -radius * 0.04;
-
-  // Sweeping coiled tail tentacle curve on both faces
-  const tailCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-radius * 0.2, -radius * 0.44, radius * 0.1),
-    new THREE.Vector3(-radius * 0.48, -radius * 0.36, radius * 0.12),
-    new THREE.Vector3(-radius * 0.58, -radius * 0.12, radius * 0.12),
-    new THREE.Vector3(-radius * 0.42, -radius * 0.02, radius * 0.11),
-  ]);
-  const tailF = new THREE.Mesh(
-    new THREE.TubeGeometry(tailCurve, 18, radius * 0.045, 8, false),
-    mats.brushedAluminumMat,
-  );
-  const tailB = tailF.clone();
-  tailB.rotation.y = Math.PI;
-
-  // Glowing emerald cyber eyes
-  for (const sx of [-1, 1]) {
-    for (const sz of [-1, 1]) {
-      const eye = new THREE.Mesh(
-        new THREE.SphereGeometry(radius * 0.045, 10, 10),
-        emeraldMat,
-      );
-      eye.position.set(sx * radius * 0.13, radius * 0.16, sz * radius * 0.17);
-      crest.add(eye);
-    }
-  }
-
-  crest.add(outerRing, innerRim, backingDisc, frontEmblem, backEmblem, tailF, tailB);
-  return crest;
-}
-
-/**
- * CENTRAL MONUMENT (0, 0): GitHub Sovereign Platform & Commit-DAG Constellation
- */
-function buildCentralGitHubMonument(
-  textures: ProceduralTextureSet,
-  mats: PortfolioCampusMaterials,
-  entry: OpenSourceMonumentEntry,
-): { group: THREE.Group; animatedNodes: THREE.Object3D[]; hitTargets: THREE.Mesh[] } {
-  const group = new THREE.Group();
-  const animatedNodes: THREE.Object3D[] = [];
-  const hitTargets: THREE.Mesh[] = [];
-
-  const emeraldMat = getAccentMat(textures, '#10b981', 0.85, 0.22, 0.2);
-  const cyanMat = getAccentMat(textures, '#22d3ee', 0.85, 0.22, 0.2);
-
-  // 1. Multi-tier chamfered octagonal obsidian & silver podium
-  const tier1 = new THREE.Mesh(new THREE.CylinderGeometry(4.35, 4.65, 0.26, 8), mats.obsidianSteelMat);
-  tier1.position.y = 0.23;
-  tier1.castShadow = true;
-  tier1.receiveShadow = true;
-
-  const emeraldSeam = new THREE.Mesh(new THREE.CylinderGeometry(3.88, 3.92, 0.07, 8), emeraldMat);
-  emeraldSeam.position.y = 0.39;
-
-  const tier2 = new THREE.Mesh(new THREE.CylinderGeometry(3.62, 3.85, 0.32, 8), mats.sandstoneMat);
-  tier2.position.y = 0.58;
-  tier2.castShadow = true;
-  tier2.receiveShadow = true;
-
-  const tier3 = new THREE.Mesh(new THREE.CylinderGeometry(2.65, 2.85, 0.38, 8), mats.obsidianSteelMat);
-  tier3.position.y = 0.93;
-  tier3.castShadow = true;
-
-  group.add(tier1, emeraldSeam, tier2, tier3);
-
-  // 8 detailed perimeter turned brass & obsidian stanchion bollards + real interlocking chains
-  const bollardR = 4.05;
-  const hubStanchions: Array<{ x: number; z: number; accentMat: THREE.Material }> = [];
-  for (let i = 0; i < 8; i++) {
-    const ang = (i / 8) * Math.PI * 2 + Math.PI / 8;
-    hubStanchions.push({
-      x: Math.cos(ang) * bollardR,
-      z: Math.sin(ang) * bollardR,
-      accentMat: emeraldMat,
-    });
-  }
-  addDetailedStanchionRing(group, textures, mats, hubStanchions, 0.36, true);
-
-  // 2. Four swept architectural flying buttress arches converging at y = 10.6m
-  for (let i = 0; i < 4; i++) {
-    const ang = (i / 4) * Math.PI * 2 + Math.PI / 4;
-    const cx = Math.cos(ang);
-    const cz = Math.sin(ang);
-    const archCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(cx * 2.35, 1.1, cz * 2.35),
-      new THREE.Vector3(cx * 2.15, 4.4, cz * 2.15),
-      new THREE.Vector3(cx * 1.45, 7.8, cz * 1.45),
-      new THREE.Vector3(cx * 0.72, 10.6, cz * 0.72),
-    ]);
-    const rib = new THREE.Mesh(
-      new THREE.TubeGeometry(archCurve, 28, 0.24, 10, false),
-      mats.obsidianSteelMat,
-    );
-    rib.castShadow = true;
-    const accentSpine = new THREE.Mesh(
-      new THREE.TubeGeometry(archCurve, 28, 0.06, 8, false),
-      emeraldMat,
-    );
-    accentSpine.position.y = 0.08;
-    group.add(rib, accentSpine);
-  }
-
-  // Central octagonal lantern core & crown collar
-  const coreColumn = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.68, 0.92, 9.6, 8),
-    mats.obsidianSteelMat,
-  );
-  coreColumn.position.y = 5.9;
-  coreColumn.castShadow = true;
-
-  const crownCollar = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.18, 0.96, 0.64, 16),
-    mats.brassMat,
-  );
-  crownCollar.position.y = 10.75;
-  group.add(coreColumn, crownCollar);
-
-  // 3. Sculpted 3D GitHub Crest Medallions facing cardinal directions at y = 7.4m
-  const crestEW = buildGitHubCrestMedallion(textures, mats, 1.55);
-  crestEW.position.set(0, 7.4, 0);
-  crestEW.rotation.y = Math.PI / 2;
-  const crestNS = buildGitHubCrestMedallion(textures, mats, 1.55);
-  crestNS.position.set(0, 7.4, 0);
-  group.add(crestEW, crestNS);
-
-  // Master Ledger plaques at pedestrian eye-height (3.0m) on West & North approaches
-  const ledgerMat = getHeroPlaqueMaterial(
-    textures,
-    'github-hub-master',
-    `GITHUB REST API SNAPSHOT · ${OPEN_SOURCE_SNAPSHOT.snapshotLabel.toUpperCase()}`,
-    '434 Merged PRs · 400 External',
-    '32 External Repos · 21 Owners · +57,873 / −4,536 Lines',
-    '1,321 Files · code-charity Member · locvel Admin · NandhaKishorM/laya (322)',
-    '#10b981',
-  );
-  addFramedBoardToGroup(group, 4.4, 2.2, ledgerMat, mats.brassMat, -2.55, 2.75, 0, -Math.PI / 2, true, textures);
-  addFramedBoardToGroup(group, 4.4, 2.2, ledgerMat, mats.brassMat, 0, 2.75, -2.55, 0, true, textures);
-
-  // 4. Animated Commit-DAG Constellation Orrery crowning the spire (y = 13.2m)
-  const orrery = new THREE.Group();
-  orrery.position.set(0, 13.3, 0);
-  orrery.userData.noMerge = true;
-
-  const crystalCore = new THREE.Mesh(new THREE.OctahedronGeometry(1.05, 0), mats.brushedAluminumMat);
-  const innerCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.68, 0), emeraldMat);
-  orrery.add(crystalCore, innerCore);
-
-  const ringSpecs: Array<{ r: number; tube: number; mat: THREE.Material; tiltX: number; tiltZ: number; nodes: number }> = [
-    { r: 2.25, tube: 0.065, mat: emeraldMat, tiltX: 0.58, tiltZ: 0.25, nodes: 6 },
-    { r: 1.85, tube: 0.052, mat: cyanMat, tiltX: -0.78, tiltZ: 0.62, nodes: 4 },
-    { r: 1.45, tube: 0.045, mat: mats.brassMat, tiltX: 1.1, tiltZ: -0.45, nodes: 4 },
-  ];
-  for (const rs of ringSpecs) {
-    const ringGrp = new THREE.Group();
-    ringGrp.rotation.set(rs.tiltX, 0, rs.tiltZ);
-    ringGrp.userData.noMerge = true;
-    const torus = new THREE.Mesh(new THREE.TorusGeometry(rs.r, rs.tube, 10, 36), rs.mat);
-    ringGrp.add(torus);
-    for (let k = 0; k < rs.nodes; k++) {
-      const a = (k / rs.nodes) * Math.PI * 2;
-      const node = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), k % 2 === 0 ? emeraldMat : cyanMat);
-      node.position.set(Math.cos(a) * rs.r, Math.sin(a) * rs.r, 0);
-      ringGrp.add(node);
-    }
-    orrery.add(ringGrp);
-    animatedNodes.push(ringGrp);
-  }
-  animatedNodes.push(crystalCore);
-  group.add(orrery);
-
-  // Hit volume on central GitHub sculpture + dedicated Fingerprint Stone Pillar
-  hitTargets.push(attachMonumentHitVolume(group, entry.id, 6.2, 13.5, 6.2, 7.0));
-  const pillar = buildFingerprintVerificationPillar(
-    textures,
-    mats,
-    entry,
-    entry.pillarLx,
-    entry.pillarLz,
-    0,
-    0,
-    1.15,
-  );
-  group.add(pillar.group);
-  animatedNodes.push(...pillar.animatedNodes);
-  hitTargets.push(pillar.hitTarget);
-
-  return { group, animatedNodes, hitTargets };
 }
 
 interface CodeCharityCrowdPoint {
@@ -22032,7 +21752,8 @@ function buildRadialOrgSculptureMonument(
 }
 
 /**
- * Secondary stone gallery walkways connecting all 21 individual sections cleanly across the 188m x 156m sanctuary
+ * Secondary stone gallery walkways connecting all 21 individual sections and both Left/Right Disclaimer plazas
+ * cleanly inside the tight 5-zone stepped Open Source Sanctuary footprint.
  */
 function buildSecondaryGalleryPromenades(mats: PortfolioCampusMaterials): THREE.Group {
   const g = new THREE.Group();
@@ -22057,17 +21778,18 @@ function buildSecondaryGalleryPromenades(mats: PortfolioCampusMaterials): THREE.
     uv.needsUpdate = true;
   };
 
-  // East-West secondary gallery avenues split cleanly at central nsWalk (x in [-4.5, 4.5]) to eliminate overlaps
-  const ewSpecs: Array<[number, number]> = [
-    [-30.5, 3.8],
-    [30.5, 3.8],
-    [-51.5, 3.4],
-    [51.5, 3.4],
+  // East-West secondary gallery avenues split at central nsWalk (x in [-4.5, 4.5])
+  const ewSpecs: Array<{ gz: number; width: number; westMinX: number; eastMaxX: number }> = [
+    { gz: -24.75, width: 1.5, westMinX: -74.5, eastMaxX: 73.5 },
+    { gz: 24.75, width: 1.5, westMinX: -74.5, eastMaxX: 73.5 },
+    { gz: -43.5, width: 2.8, westMinX: -53.0, eastMaxX: 53.0 },
+    { gz: 43.5, width: 2.8, westMinX: -53.0, eastMaxX: 53.0 },
   ];
-  for (const [gz, width] of ewSpecs) {
-    for (const sx of [-1, 1] as const) {
-      const xStart = sx < 0 ? -89.0 : 4.5;
-      const xEnd = sx < 0 ? -4.5 : 89.0;
+  for (const { gz, width, westMinX, eastMaxX } of ewSpecs) {
+    for (const [xStart, xEnd] of [
+      [westMinX, -4.5],
+      [4.5, eastMaxX],
+    ] as Array<[number, number]>) {
       const segW = xEnd - xStart;
       const geo = new THREE.BoxGeometry(segW, walkH, width);
       applyWalkUvs(geo, segW, walkH, width, false);
@@ -22080,35 +21802,21 @@ function buildSecondaryGalleryPromenades(mats: PortfolioCampusMaterials): THREE.
 
   // North-South secondary gallery segments fitted cleanly between EW avenues & ewWalk (z in [-4.5, 4.5])
   const nsZSpans: Array<[number, number]> = [
-    [-74.0, -53.2],
-    [-49.8, -32.4],
-    [-28.6, -4.5],
-    [4.5, 28.6],
-    [32.4, 49.8],
-    [53.2, 74.0],
+    [-42.1, -25.5],
+    [-24.0, -4.5],
+    [4.5, 24.0],
+    [25.5, 42.1],
   ];
-  for (const gx of [-35.0, 35.0, -58.5, 58.5]) {
+  for (const gx of [-31.25, 31.25, -51.75, 51.75]) {
+    const stripW = 2.9;
     for (const [zStart, zEnd] of nsZSpans) {
       const segD = zEnd - zStart;
-      const geo = new THREE.BoxGeometry(3.8, walkH, segD);
-      applyWalkUvs(geo, 3.8, walkH, segD, true);
+      const geo = new THREE.BoxGeometry(stripW, walkH, segD);
+      applyWalkUvs(geo, stripW, walkH, segD, true);
       const strip = new THREE.Mesh(geo, mats.sandstoneMat);
       strip.position.set(gx, walkY, (zStart + zEnd) * 0.5);
       strip.receiveShadow = true;
       g.add(strip);
-    }
-  }
-
-  // Outer perimeter internal ring garden walkways (at lx = ±89.5) stopped cleanly outside ewWalk
-  for (const gx of [-89.5, 89.5]) {
-    for (const [zStart, zEnd] of [[-75.0, -4.5], [4.5, 75.0]] as Array<[number, number]>) {
-      const segD = zEnd - zStart;
-      const geo = new THREE.BoxGeometry(3.2, walkH, segD);
-      applyWalkUvs(geo, 3.2, walkH, segD, true);
-      const ringNS = new THREE.Mesh(geo, mats.sandstoneMat);
-      ringNS.position.set(gx, walkY, (zStart + zEnd) * 0.5);
-      ringNS.receiveShadow = true;
-      g.add(ringNS);
     }
   }
 
@@ -22674,6 +22382,7 @@ function buildIndividualSectionEnclosure(
  * - Central GitHub Sovereign Rotunda & Commit-DAG Constellation
  * - 2 Dedicated Joined-Org Corner Hero Sanctuary Wings (`code-charity`, `locvel`)
  * - 18 Individual Upstream Organization Courts + Arch Gateways + Interactive Fingerprint Stone Pillars
+ * - 16 Expansion Courts (2 Monumental Trademark & Attribution Disclaimer Sections, 6 Analytics Pavilions, 8 Gardens/Fountains/Pergolas)
  */
 export function buildOpenSourceCommonsMonuments(
   textures: ProceduralTextureSet,
@@ -22691,9 +22400,40 @@ export function buildOpenSourceCommonsMonuments(
     group.add(buildIndividualSectionEnclosure(textures, mats, entry));
   }
 
+  // Fill all 16 outer sanctuary grid bays (2 Huge Left/Right Disclaimer Sections + 6 Telemetry Analytics + 8 Botanical Gardens)
+  const expanded = buildOpenSourceExpansionCourts(textures, mats, {
+    getAccentMat,
+    getPolishedBrassMat,
+    getHonedBasaltMat,
+    getCharcoalObsidianMat,
+    buildCagedCrystalLantern,
+    buildPortalLanternObelisk,
+    addFramedBoardToGroup,
+    addShiningCrystalCore,
+    drawRoundedPanel,
+    fitCenterText,
+  });
+  group.add(expanded.group);
+  animatedNodes.push(...expanded.animatedNodes);
+
   const hub = OPEN_SOURCE_MONUMENTS_BY_ID['github-hub'];
   if (hub) {
-    const built = buildCentralGitHubMonument(textures, mats, hub);
+    const built = buildColossalGitHubTower(textures, mats, hub, {
+      getAccentMat,
+      getPolishedBrassMat,
+      getHonedBasaltMat,
+      getCharcoalObsidianMat,
+      getMuseumGlassMat,
+      addShiningCrystalCore,
+      addBeaconLightAnchor,
+      buildCagedCrystalLantern,
+      addDetailedStanchionRing,
+      addFramedBoardToGroup,
+      attachMonumentHitVolume,
+      buildFingerprintVerificationPillar,
+      drawRoundedPanel,
+      fitCenterText,
+    });
     group.add(built.group);
     animatedNodes.push(...built.animatedNodes);
     hitTargets.push(...built.hitTargets);

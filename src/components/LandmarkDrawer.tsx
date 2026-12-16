@@ -29,6 +29,7 @@ interface LandmarkDrawerProps {
   onNavigateTo: (landmark: LandmarkData) => void;
   onSelectLandmark: (landmark: LandmarkData) => void;
   onOpenOpenSourceExplorer?: () => void;
+  onOpenProjectsFoundryInspector?: () => void;
 }
 
 function formatVisitTime(ts: number): string {
@@ -47,6 +48,7 @@ export const LandmarkDrawer: React.FC<LandmarkDrawerProps> = ({
   onNavigateTo,
   onSelectLandmark,
   onOpenOpenSourceExplorer,
+  onOpenProjectsFoundryInspector,
 }) => {
   const [activeTab, setActiveTab] = useState<DrawerTab>('details');
 
@@ -198,6 +200,17 @@ export const LandmarkDrawer: React.FC<LandmarkDrawerProps> = ({
                 >
                   <Fingerprint className="w-4 h-4" aria-hidden="true" />
                   <span>Explore 434 PRs &amp; 21 Orgs</span>
+                </button>
+              )}
+
+              {landmark.id === 'aniflow-studio' && onOpenProjectsFoundryInspector && (
+                <button
+                  type="button"
+                  onClick={onOpenProjectsFoundryInspector}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-sky-400 hover:bg-sky-300 text-slate-950 font-semibold text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <Fingerprint className="w-4 h-4" aria-hidden="true" />
+                  <span>Inspect 8 Systems &amp; Pillars</span>
                 </button>
               )}
 

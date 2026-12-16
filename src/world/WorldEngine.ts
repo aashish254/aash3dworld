@@ -221,6 +221,7 @@ export interface WorldEngineCallbacks {
   onInspectHighlight?: (highlight: { title: string; subtitle: string; description: string }) => void;
   onOpenResearchHologram?: () => void;
   onOpenOpenSourceInspector?: (monumentId: string) => void;
+  onOpenProjectsFoundryInspector?: (projectId: string) => void;
   onBellRing?: () => void;
   onWebglError?: (message: string) => void;
 }
@@ -444,6 +445,7 @@ export class WorldEngine {
   private pumdikotDomeShivaHitTarget: THREE.Mesh | null = null;
   private researchHandStoneHitTarget: THREE.Mesh | null = null;
   private ossHitTargets: THREE.Mesh[] = [];
+  private foundryHitTargets: THREE.Mesh[] = [];
   private pumdikotTriggerInnerOfferingFn: (() => void) | null = null;
   private pumdikotBellIndex = -1;
   private activeTossedPebbles: TossedPebbleEntry[] = [];
@@ -1309,6 +1311,16 @@ export class WorldEngine {
             target.layers.set(2);
             target.userData.nonCollidable = true;
             this.ossHitTargets.push(target);
+          }
+        }
+      }
+      if (lm.id === 'aniflow-studio') {
+        const foundryTargets = built.group.userData.foundryHitTargets as THREE.Mesh[] | undefined;
+        if (Array.isArray(foundryTargets)) {
+          for (const target of foundryTargets) {
+            target.layers.set(2);
+            target.userData.nonCollidable = true;
+            this.foundryHitTargets.push(target);
           }
         }
       }
@@ -4153,10 +4165,22 @@ export class WorldEngine {
       this.pumdikotInnerLingamHitTarget !== null ||
       this.pumdikotDomeShivaHitTarget !== null ||
       this.researchHandStoneHitTarget !== null ||
-      this.ossHitTargets.length > 0
+      this.ossHitTargets.length > 0 ||
+      this.foundryHitTargets.length > 0
     ) {
       this.raycaster.layers.set(2);
       this.raycaster.setFromCamera(_pointer, this.camera);
+      if (this.foundryHitTargets.length > 0) {
+        const foundryHits = this.raycaster.intersectObjects(this.foundryHitTargets, false);
+        if (foundryHits.length > 0) {
+          const projectId = foundryHits[0].object.userData.projectInspectId as string | undefined;
+          if (projectId) {
+            soundEngine.playBellChime();
+            this.callbacks.onOpenProjectsFoundryInspector?.(projectId);
+            return;
+          }
+        }
+      }
       if (this.ossHitTargets.length > 0) {
         const ossHits = this.raycaster.intersectObjects(this.ossHitTargets, false);
         if (ossHits.length > 0) {
@@ -4885,6 +4909,11 @@ export class WorldEngine {
     if (action.kind === 'inspect-open-source-org' && action.ossMonumentId) {
       soundEngine.playBellChime();
       this.callbacks.onOpenOpenSourceInspector?.(action.ossMonumentId);
+      return;
+    }
+    if (action.kind === 'inspect-project-foundry' && action.projectFoundryId) {
+      soundEngine.playBellChime();
+      this.callbacks.onOpenProjectsFoundryInspector?.(action.projectFoundryId);
       return;
     }
     if (action.kind === 'spin-boudha-kora-wheels') {

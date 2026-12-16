@@ -13,6 +13,7 @@ export interface PrecinctRectCollider {
   lz: number;
   halfX: number;
   halfZ: number;
+  rotY?: number;
 }
 
 export interface PrecinctCircleCollider {
@@ -110,6 +111,160 @@ const OPEN_SOURCE_SECTION_WALL_RECTS: ReadonlyArray<PrecinctRectCollider> = (() 
   }
   return rects;
 })();
+
+export interface SanctuaryExpansionCourtSpec {
+  id: string;
+  title: string;
+  subtitle: string;
+  accent: string;
+  kind: 'trademark-disclaimer';
+  lx: number;
+  lz: number;
+  courtHalfX: number;
+  courtHalfZ: number;
+  rotY: number;
+  seed: number;
+}
+
+/**
+ * West Main Gate sits at (-75.5, 0). Both Trademark & Attribution Disclaimer boards
+ * occupy the two full outer-west bays on Left (-15.5) and Right (+15.5) of the entrance
+ * and stand squarely parallel to the West Main Gate (rotY = -Math.PI / 2, facing West/East)
+ * with no enclosing walls.
+ */
+export const OPEN_SOURCE_EXPANSION_COURTS: ReadonlyArray<SanctuaryExpansionCourtSpec> = [
+  {
+    id: 'trademark-disclaimer-west-north',
+    title: 'Trademark & Attribution',
+    subtitle: 'Legal Ownership Notice · Non-Endorsement · Removal Contact',
+    accent: '#10b981',
+    kind: 'trademark-disclaimer',
+    lx: -62.0,
+    lz: -15.5,
+    courtHalfX: 8.5,
+    courtHalfZ: 7.5,
+    rotY: -Math.PI / 2,
+    seed: 5101,
+  },
+  {
+    id: 'trademark-disclaimer-west-south',
+    title: 'Trademark & Attribution',
+    subtitle: 'Legal Ownership Notice · Non-Endorsement · Removal Contact',
+    accent: '#22d3ee',
+    kind: 'trademark-disclaimer',
+    lx: -62.0,
+    lz: 15.5,
+    courtHalfX: 8.5,
+    courtHalfZ: 7.5,
+    rotY: -Math.PI / 2,
+    seed: 5102,
+  },
+];
+
+// No perimeter walls or portals for the 2 Trademark & Attribution Disclaimer sections —
+// only their rotated center monument pedestals block movement.
+const OPEN_SOURCE_EXPANSION_WALL_RECTS: ReadonlyArray<PrecinctRectCollider> =
+  OPEN_SOURCE_EXPANSION_COURTS.map((c) => ({
+    id: `oss-exp-center-${c.id}`,
+    lx: c.lx,
+    lz: c.lz,
+    halfX: 3.85,
+    halfZ: 1.85,
+    rotY: c.rotY,
+  }));
+
+export interface SteppedZoneRect {
+  id: string;
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
+export interface SteppedWallSegment {
+  axis: 'x' | 'z';
+  fixedVal: number;
+  spanMin: number;
+  spanMax: number;
+  gateSide?: 'west' | 'east' | 'north' | 'south';
+}
+
+/**
+ * Tight 5-zone stepped courtyard slabs hugging all 21 existing Open Source courts +
+ * the 2 Left/Right Disclaimer sections with zero empty outer bays.
+ */
+export const OPEN_SOURCE_SANCTUARY_ZONES: ReadonlyArray<SteppedZoneRect> = [
+  { id: 'oss-zone-core', minX: -53.5, maxX: 53.5, minZ: -45.5, maxZ: 45.5 },
+  { id: 'oss-zone-west-gate', minX: -75.5, maxX: -53.5, minZ: -26.0, maxZ: 26.0 },
+  { id: 'oss-zone-east-wing', minX: 53.5, maxX: 74.5, minZ: -26.0, maxZ: 26.0 },
+  { id: 'oss-zone-nw-wing', minX: -81.0, maxX: -53.5, minZ: -49.5, maxZ: -26.0 },
+  { id: 'oss-zone-sw-wing', minX: -81.0, maxX: -53.5, minZ: 26.0, maxZ: 49.5 },
+];
+
+export const OPEN_SOURCE_SANCTUARY_GATE_POS = {
+  west: 75.5,
+  east: 74.5,
+  north: 45.5,
+  south: 45.5,
+} as const;
+
+export const OPEN_SOURCE_SANCTUARY_WALL_SEGMENTS: ReadonlyArray<SteppedWallSegment> = [
+  // Cardinal gate walls
+  { axis: 'x', fixedVal: -75.5, spanMin: -26.0, spanMax: 26.0, gateSide: 'west' },
+  { axis: 'x', fixedVal: 74.5, spanMin: -26.0, spanMax: 26.0, gateSide: 'east' },
+  { axis: 'z', fixedVal: -45.5, spanMin: -53.5, spanMax: 53.5, gateSide: 'north' },
+  { axis: 'z', fixedVal: 45.5, spanMin: -53.5, spanMax: 53.5, gateSide: 'south' },
+  // West gate returns stepping out to NW/SW corner wings
+  { axis: 'z', fixedVal: -26.0, spanMin: -81.0, spanMax: -75.5 },
+  { axis: 'z', fixedVal: 26.0, spanMin: -81.0, spanMax: -75.5 },
+  // NW Wing (code-charity; connects directly across x=-53.5 and z=-26.0)
+  { axis: 'x', fixedVal: -81.0, spanMin: -49.5, spanMax: -26.0 },
+  { axis: 'z', fixedVal: -49.5, spanMin: -81.0, spanMax: -53.5 },
+  { axis: 'x', fixedVal: -53.5, spanMin: -49.5, spanMax: -45.5 },
+  // SW Wing (locvel; connects directly across x=-53.5 and z=+26.0)
+  { axis: 'x', fixedVal: -81.0, spanMin: 26.0, spanMax: 49.5 },
+  { axis: 'z', fixedVal: 49.5, spanMin: -81.0, spanMax: -53.5 },
+  { axis: 'x', fixedVal: -53.5, spanMin: 45.5, spanMax: 49.5 },
+  // East wing returns & NE/SE insets
+  { axis: 'x', fixedVal: 53.5, spanMin: -45.5, spanMax: -26.0 },
+  { axis: 'z', fixedVal: -26.0, spanMin: 53.5, spanMax: 74.5 },
+  { axis: 'z', fixedVal: 26.0, spanMin: 53.5, spanMax: 74.5 },
+  { axis: 'x', fixedVal: 53.5, spanMin: 26.0, spanMax: 45.5 },
+];
+
+export const OPEN_SOURCE_SANCTUARY_CORNER_VERTICES: ReadonlyArray<[number, number]> = [
+  [-75.5, -26.0],
+  [-81.0, -26.0],
+  [-81.0, -49.5],
+  [-53.5, -49.5],
+  [-53.5, -45.5],
+  [53.5, -45.5],
+  [53.5, -26.0],
+  [74.5, -26.0],
+  [74.5, 26.0],
+  [53.5, 26.0],
+  [53.5, 45.5],
+  [-53.5, 45.5],
+  [-53.5, 49.5],
+  [-81.0, 49.5],
+  [-81.0, 26.0],
+  [-75.5, 26.0],
+];
+
+function isInSteppedSanctuaryZones(lx: number, lz: number, pad = 0): boolean {
+  for (let i = 0; i < OPEN_SOURCE_SANCTUARY_ZONES.length; i++) {
+    const z = OPEN_SOURCE_SANCTUARY_ZONES[i];
+    if (
+      lx >= z.minX - pad &&
+      lx <= z.maxX + pad &&
+      lz >= z.minZ - pad &&
+      lz <= z.maxZ + pad
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
 
 export interface ProjectPavilionSpec {
   id: string;
@@ -227,6 +382,41 @@ export const PROJECTS_FOUNDRY_PAVILIONS: ReadonlyArray<ProjectPavilionSpec> = [
   },
 ];
 
+export interface ProjectPillarPlacement {
+  id: string;
+  pillarLx: number;
+  pillarLz: number;
+  lookAtLx: number;
+  lookAtLz: number;
+  pillarScale: number;
+  colliderRadius: number;
+}
+
+export const PROJECTS_FOUNDRY_PILLAR_SPOTS: ReadonlyArray<ProjectPillarPlacement> = [
+  {
+    id: 'foundry-hub',
+    pillarLx: -6.0,
+    pillarLz: 2.65,
+    lookAtLx: 0,
+    lookAtLz: 2.65,
+    pillarScale: 1.04,
+    colliderRadius: 0.85,
+  },
+  ...PROJECTS_FOUNDRY_PAVILIONS.map((p) => {
+    const faceDir = p.lz < 0 ? 1 : -1;
+    const alignedLx = p.lx + 2.7;
+    return {
+      id: p.id,
+      pillarLx: alignedLx,
+      pillarLz: faceDir > 0 ? -14.05 : 13.05,
+      lookAtLx: alignedLx,
+      lookAtLz: p.lz,
+      pillarScale: 0.92,
+      colliderRadius: 0.78,
+    };
+  }),
+];
+
 export const RESEARCH_HAND_STONE_WORLD = {
   x: 108 - 6.8,
   z: -28 + 5.2,
@@ -292,6 +482,12 @@ export const EAST_PORTFOLIO_PRECINCTS: Record<EastPrecinctId, EastPortfolioPreci
       { id: 'compute-rack-ne', lx: 6.8, lz: -6.8, radius: 1.15 },
       { id: 'compute-rack-sw', lx: -6.8, lz: 6.8, radius: 1.15 },
       { id: 'compute-rack-se', lx: 6.8, lz: 6.8, radius: 1.15 },
+      ...PROJECTS_FOUNDRY_PILLAR_SPOTS.map((p) => ({
+        id: `foundry-fp-pillar-${p.id}`,
+        lx: p.pillarLx,
+        lz: p.pillarLz,
+        radius: p.colliderRadius,
+      })),
     ],
   },
 
@@ -299,16 +495,17 @@ export const EAST_PORTFOLIO_PRECINCTS: Record<EastPrecinctId, EastPortfolioPreci
     id: 'agent-infra-monolith',
     centerX: 488,
     centerZ: 96,
-    halfX: 94,
-    halfZ: 78,
+    halfX: 81.0,
+    halfZ: 49.5,
     groundY: 0.2,
     plazaY: 0.3,
     gateHalfW: 4.5,
     connectedSides: ['west', 'north'],
     rects: [
       { id: 'github-hub-altar', lx: 0, lz: 0, halfX: 4.6, halfZ: 4.6 },
-      { id: 'oss-entrance-stele', lx: -89.2, lz: -6.2, halfX: 1.5, halfZ: 0.9 },
+      { id: 'oss-entrance-stele', lx: -72.0, lz: -6.2, halfX: 1.5, halfZ: 0.9 },
       ...OPEN_SOURCE_SECTION_WALL_RECTS,
+      ...OPEN_SOURCE_EXPANSION_WALL_RECTS,
     ],
     circles: [
       // 2 Joined-Org Corner Sanctuary Wings (code-charity & locvel)
@@ -390,6 +587,16 @@ export const EAST_PORTFOLIO_PRECINCTS: Record<EastPrecinctId, EastPortfolioPreci
 export const EAST_PORTFOLIO_PRECINCT_LIST: ReadonlyArray<EastPortfolioPrecinctSpec> =
   Object.values(EAST_PORTFOLIO_PRECINCTS);
 
+function getPrecinctSideHalfSpan(
+  p: EastPortfolioPrecinctSpec,
+  side: 'west' | 'east' | 'north' | 'south',
+): number {
+  if (p.id === 'agent-infra-monolith') {
+    return OPEN_SOURCE_SANCTUARY_GATE_POS[side];
+  }
+  return side === 'west' || side === 'east' ? p.halfX : p.halfZ;
+}
+
 /**
  * Returns the matching East portfolio precinct when (x, z) falls inside its
  * fenced compound footprint expanded uniformly by `pad` meters.
@@ -401,9 +608,19 @@ export function findEastPortfolioPrecinctAt(
 ): EastPortfolioPrecinctSpec | null {
   for (let i = 0; i < EAST_PORTFOLIO_PRECINCT_LIST.length; i++) {
     const p = EAST_PORTFOLIO_PRECINCT_LIST[i];
-    if (
-      Math.abs(x - p.centerX) <= p.halfX + pad &&
-      Math.abs(z - p.centerZ) <= p.halfZ + pad
+    const lx = x - p.centerX;
+    const lz = z - p.centerZ;
+    if (p.id === 'agent-infra-monolith') {
+      if (
+        Math.abs(lx) <= p.halfX + pad &&
+        Math.abs(lz) <= p.halfZ + pad &&
+        isInSteppedSanctuaryZones(lx, lz, pad)
+      ) {
+        return p;
+      }
+    } else if (
+      Math.abs(lx) <= p.halfX + pad &&
+      Math.abs(lz) <= p.halfZ + pad
     ) {
       return p;
     }
@@ -416,7 +633,7 @@ export function isInEastPortfolioPrecinct(x: number, z: number, pad = 0): boolea
 }
 
 /**
- * Smoothly flattens terrain to `groundY = 0.20m` across the full rectangular footprint
+ * Smoothly flattens terrain to `groundY = 0.20m` across the full courtyard footprint
  * and outer transition skirt of each East portfolio precinct.
  */
 export function carveEastPortfolioGround(x: number, z: number, baseH: number): number {
@@ -425,9 +642,23 @@ export function carveEastPortfolioGround(x: number, z: number, baseH: number): n
     const p = EAST_PORTFOLIO_PRECINCT_LIST[i];
     const lx = x - p.centerX;
     const lz = z - p.centerZ;
-    const outX = Math.max(0, Math.abs(lx) - (p.halfX + 6.5));
-    const outZ = Math.max(0, Math.abs(lz) - (p.halfZ + 6.5));
-    const dist = Math.hypot(outX, outZ);
+    let dist = Infinity;
+    if (p.id === 'agent-infra-monolith') {
+      for (let zi = 0; zi < OPEN_SOURCE_SANCTUARY_ZONES.length; zi++) {
+        const zone = OPEN_SOURCE_SANCTUARY_ZONES[zi];
+        const zMidX = (zone.minX + zone.maxX) * 0.5;
+        const zMidZ = (zone.minZ + zone.maxZ) * 0.5;
+        const zHalfX = (zone.maxX - zone.minX) * 0.5;
+        const zHalfZ = (zone.maxZ - zone.minZ) * 0.5;
+        const outX = Math.max(0, Math.abs(lx - zMidX) - (zHalfX + 6.5));
+        const outZ = Math.max(0, Math.abs(lz - zMidZ) - (zHalfZ + 6.5));
+        dist = Math.min(dist, Math.hypot(outX, outZ));
+      }
+    } else {
+      const outX = Math.max(0, Math.abs(lx) - (p.halfX + 6.5));
+      const outZ = Math.max(0, Math.abs(lz) - (p.halfZ + 6.5));
+      dist = Math.hypot(outX, outZ);
+    }
     if (dist < 22) {
       const blend = 1 - smoothstep(0, 22, dist);
       h = h + (p.groundY - h) * blend;
@@ -445,23 +676,19 @@ function getConnectedApronElevation(
     const side = p.connectedSides[i];
     let along = 0;
     let perpAbs = 0;
-    let halfSpan = 0;
+    const halfSpan = getPrecinctSideHalfSpan(p, side);
     if (side === 'west') {
       along = -lx;
       perpAbs = Math.abs(lz);
-      halfSpan = p.halfX;
     } else if (side === 'east') {
       along = lx;
       perpAbs = Math.abs(lz);
-      halfSpan = p.halfX;
     } else if (side === 'north') {
       along = -lz;
       perpAbs = Math.abs(lx);
-      halfSpan = p.halfZ;
     } else {
       along = lz;
       perpAbs = Math.abs(lx);
-      halfSpan = p.halfZ;
     }
 
     if (perpAbs <= p.gateHalfW + 0.5 && along >= halfSpan && along <= halfSpan + 6.4) {
@@ -484,7 +711,12 @@ export function getEastPortfolioSurfaceY(x: number, z: number): number | null {
   const lx = x - p.centerX;
   const lz = z - p.centerZ;
 
-  if (Math.abs(lx) > p.halfX || Math.abs(lz) > p.halfZ) {
+  const insideFootprint =
+    p.id === 'agent-infra-monolith'
+      ? isInSteppedSanctuaryZones(lx, lz, 0)
+      : Math.abs(lx) <= p.halfX && Math.abs(lz) <= p.halfZ;
+
+  if (!insideFootprint) {
     return getConnectedApronElevation(p, lx, lz);
   }
 
@@ -519,7 +751,7 @@ export function isEastPortfolioWalkable(x: number, z: number): boolean {
             ? -lz
             : lz;
     const perpAbs = side === 'west' || side === 'east' ? Math.abs(lz) : Math.abs(lx);
-    const halfSpan = side === 'west' || side === 'east' ? p.halfX : p.halfZ;
+    const halfSpan = getPrecinctSideHalfSpan(p, side);
     if (
       along >= halfSpan + 0.6 &&
       along <= halfSpan + 5.0 &&
@@ -532,30 +764,64 @@ export function isEastPortfolioWalkable(x: number, z: number): boolean {
   // Compound perimeter masonry-and-iron fence + gatehouse stone pylons (skipped for open-perimeter gardens)
   if (!p.openPerimeter) {
     const wallPad = 0.62;
-    if (
-      Math.abs(Math.abs(lx) - p.halfX) <= wallPad &&
-      Math.abs(lz) <= p.halfZ + wallPad &&
-      Math.abs(lz) > p.gateHalfW
-    ) {
-      return false;
-    }
-    if (
-      Math.abs(Math.abs(lz) - p.halfZ) <= wallPad &&
-      Math.abs(lx) <= p.halfX + wallPad &&
-      Math.abs(lx) > p.gateHalfW
-    ) {
-      return false;
+    if (p.id === 'agent-infra-monolith') {
+      for (let si = 0; si < OPEN_SOURCE_SANCTUARY_WALL_SEGMENTS.length; si++) {
+        const seg = OPEN_SOURCE_SANCTUARY_WALL_SEGMENTS[si];
+        const fixedDist =
+          seg.axis === 'x' ? Math.abs(lx - seg.fixedVal) : Math.abs(lz - seg.fixedVal);
+        const alongCoord = seg.axis === 'x' ? lz : lx;
+        if (
+          fixedDist <= wallPad &&
+          alongCoord >= seg.spanMin - wallPad &&
+          alongCoord <= seg.spanMax + wallPad
+        ) {
+          if (seg.gateSide && Math.abs(alongCoord) <= p.gateHalfW) {
+            continue;
+          }
+          return false;
+        }
+      }
+    } else {
+      if (
+        Math.abs(Math.abs(lx) - p.halfX) <= wallPad &&
+        Math.abs(lz) <= p.halfZ + wallPad &&
+        Math.abs(lz) > p.gateHalfW
+      ) {
+        return false;
+      }
+      if (
+        Math.abs(Math.abs(lz) - p.halfZ) <= wallPad &&
+        Math.abs(lx) <= p.halfX + wallPad &&
+        Math.abs(lx) > p.gateHalfW
+      ) {
+        return false;
+      }
     }
   }
 
-  if (Math.abs(lx) > p.halfX || Math.abs(lz) > p.halfZ) {
+  const insideFootprint =
+    p.id === 'agent-infra-monolith'
+      ? isInSteppedSanctuaryZones(lx, lz, 0)
+      : Math.abs(lx) <= p.halfX && Math.abs(lz) <= p.halfZ;
+
+  if (!insideFootprint) {
     return true;
   }
 
   // Internal building & pavilion footprints
   for (let i = 0; i < p.rects.length; i++) {
     const r = p.rects[i];
-    if (Math.abs(lx - r.lx) <= r.halfX && Math.abs(lz - r.lz) <= r.halfZ) {
+    if (r.rotY) {
+      const dlx = lx - r.lx;
+      const dlz = lz - r.lz;
+      const c = Math.cos(r.rotY);
+      const s = Math.sin(r.rotY);
+      const localX = dlx * c - dlz * s;
+      const localZ = dlx * s + dlz * c;
+      if (Math.abs(localX) <= r.halfX && Math.abs(localZ) <= r.halfZ) {
+        return false;
+      }
+    } else if (Math.abs(lx - r.lx) <= r.halfX && Math.abs(lz - r.lz) <= r.halfZ) {
       return false;
     }
   }

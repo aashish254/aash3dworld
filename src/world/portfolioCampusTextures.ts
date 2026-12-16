@@ -578,7 +578,7 @@ export function createPortfolioCampusMaterials(
       ctx.fillText('OriginLayer · Myna · Spillover · StratMate', w / 2, 344);
       ctx.fillStyle = '#7dd3fc';
       ctx.font = '24px sans-serif';
-      ctx.fillText('Walk every perimeter pavilion to inspect each build', w / 2, 424);
+      ctx.fillText('Inspect 8 bespoke kinetic system sculptures across the plaza', w / 2, 424);
     },
     0xffffff,
   );
@@ -749,39 +749,76 @@ export function createPortfolioCampusMaterials(
 
   const getProjectScreenMat = (spec: ProjectPavilionSpec): THREE.MeshStandardMaterial =>
     makeBoardMat(
-      `east-project-screen-${spec.id}`,
-      768,
-      512,
+      `east-project-screen-${spec.id}-v2`,
+      1024,
+      576,
       (ctx, w, h) => {
-        drawRoundedFrame(ctx, w, h, '#0f172a', '#060a14', spec.accent);
+        drawRoundedFrame(ctx, w, h, '#0d1524', '#050912', spec.accent);
+
+        // Subtle architectural engineering grid
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.09)';
+        ctx.lineWidth = 1;
+        for (let gx = 48; gx < w - 48; gx += 48) {
+          ctx.beginPath();
+          ctx.moveTo(gx, 42);
+          ctx.lineTo(gx, h - 42);
+          ctx.stroke();
+        }
+        for (let gy = 48; gy < h - 48; gy += 48) {
+          ctx.beginPath();
+          ctx.moveTo(42, gy);
+          ctx.lineTo(w - 42, gy);
+          ctx.stroke();
+        }
+
+        // Precision corner framing reticles
+        ctx.strokeStyle = spec.accent;
+        ctx.lineWidth = 3;
+        for (const [cx, cy, sx, sy] of [
+          [42, 42, 1, 1],
+          [w - 42, 42, -1, 1],
+          [42, h - 42, 1, -1],
+          [w - 42, h - 42, -1, -1],
+        ]) {
+          ctx.beginPath();
+          ctx.moveTo(cx + sx * 26, cy);
+          ctx.lineTo(cx, cy);
+          ctx.lineTo(cx, cy + sy * 26);
+          ctx.stroke();
+        }
+
         ctx.fillStyle = spec.accent;
         ctx.font = 'bold 26px monospace';
         ctx.textAlign = 'center';
-        ctx.fillText(spec.tag.toUpperCase(), w / 2, 86);
+        ctx.fillText(spec.tag.toUpperCase(), w / 2, 108);
 
         ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 64px Georgia, serif';
-        ctx.fillText(spec.name, w / 2, 184);
+        ctx.font = 'bold 78px Georgia, serif';
+        ctx.fillText(spec.name, w / 2, 214);
+
+        // Horizontal brass-accent rule
+        ctx.fillStyle = 'rgba(201, 156, 74, 0.45)';
+        ctx.fillRect(140, 248, w - 280, 2);
 
         ctx.fillStyle = '#e2e8f0';
-        ctx.font = 'bold 28px monospace';
-        ctx.fillText(spec.stack, w / 2, 276);
+        ctx.font = 'bold 31px monospace';
+        ctx.fillText(spec.stack, w / 2, 314);
 
-        // Minimal diagnostic waveform bar
+        // Minimal telemetry waveform trace
         ctx.strokeStyle = spec.accent;
         ctx.lineWidth = 4;
         ctx.beginPath();
-        for (let i = 0; i <= 24; i++) {
-          const px = 96 + (i / 24) * (w - 192);
-          const py = 352 + Math.sin(i * 0.9 + spec.name.length) * 22;
+        for (let i = 0; i <= 32; i++) {
+          const px = 128 + (i / 32) * (w - 256);
+          const py = 400 + Math.sin(i * 0.78 + spec.name.length) * 24;
           if (i === 0) ctx.moveTo(px, py);
           else ctx.lineTo(px, py);
         }
         ctx.stroke();
 
         ctx.fillStyle = '#cbd5e1';
-        ctx.font = '26px sans-serif';
-        ctx.fillText(spec.metric, w / 2, 434);
+        ctx.font = 'bold 28px sans-serif';
+        ctx.fillText(spec.metric, w / 2, 494);
       },
       0xffffff,
     );

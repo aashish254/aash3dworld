@@ -4344,25 +4344,25 @@ test('East-bank scaled portfolio campuses separate cleanly, walk through gates, 
 
   const ossCx = 488;
   const ossCz = 96;
-  assert.equal(isWalkablePosition(ossCx - 74.5, ossCz - 64.5), false, 'code-charity Mosaic Lightbulb plinth must block');
-  assert.equal(isWalkablePosition(ossCx - 74.5, ossCz + 64.5), false, 'locvel Heraldic Shield plinth must block');
+  assert.equal(isWalkablePosition(ossCx - 66.0, ossCz - 36.5), false, 'code-charity Mosaic Lightbulb plinth must block');
+  assert.equal(isWalkablePosition(ossCx - 66.0, ossCz + 36.5), false, 'locvel Heraldic Shield plinth must block');
   // NandhaKishorM/laya & Meta use uniform 8.5x7.5m PR courts east of the main avenue, leaving east corner lawns open
-  assert.equal(isWalkablePosition(ossCx + 74.5, ossCz - 19.5), false, 'NandhaKishorM/laya PR court Sovereign plinth must block');
-  assert.equal(isWalkablePosition(ossCx + 74.5, ossCz - 19.5 + 7.5), true, 'NandhaKishorM/laya PR court south portal doorway must stay open');
-  assert.equal(isWalkablePosition(ossCx + 74.5 - 6.0, ossCz - 19.5 + 7.5), false, 'NandhaKishorM/laya PR court corner parapet wall must block');
-  assert.equal(isWalkablePosition(ossCx + 74.5, ossCz + 19.5), false, 'Meta PR court Sovereign plinth must block');
-  assert.equal(isWalkablePosition(ossCx + 74.5, ossCz + 19.5 - 7.5), true, 'Meta PR court north portal doorway must stay open');
-  assert.equal(isWalkablePosition(ossCx + 74.5 - 6.0, ossCz + 19.5 - 7.5), false, 'Meta PR court corner parapet wall must block');
+  assert.equal(isWalkablePosition(ossCx + 62.0, ossCz - 15.5), false, 'NandhaKishorM/laya PR court Sovereign plinth must block');
+  assert.equal(isWalkablePosition(ossCx + 62.0, ossCz - 15.5 + 7.5), true, 'NandhaKishorM/laya PR court south portal doorway must stay open');
+  assert.equal(isWalkablePosition(ossCx + 62.0 - 6.0, ossCz - 15.5 + 7.5), false, 'NandhaKishorM/laya PR court corner parapet wall must block');
+  assert.equal(isWalkablePosition(ossCx + 62.0, ossCz + 15.5), false, 'Meta PR court Sovereign plinth must block');
+  assert.equal(isWalkablePosition(ossCx + 62.0, ossCz + 15.5 - 7.5), true, 'Meta PR court north portal doorway must stay open');
+  assert.equal(isWalkablePosition(ossCx + 62.0 - 6.0, ossCz + 15.5 - 7.5), false, 'Meta PR court corner parapet wall must block');
   assert.equal(isWalkablePosition(ossCx - 14.0, ossCz), true, 'West axial avenue inside Open Source Commons must stay open');
   assert.equal(isWalkablePosition(ossCx, ossCz - 14.0), true, 'North axial avenue inside Open Source Commons must stay open');
-  assert.equal(isWalkablePosition(ossCx - 35.0, ossCz - 20.0), true, 'Secondary gallery promenade must stay open');
-  assert.equal(getSurfaceHeightAt(ossCx - 35.0, ossCz - 20.0), 0.3, 'Open Source Commons gallery plaza surface must stay at 0.30m');
-  assert.ok(Math.abs(groundHeightAt(ossCx - 35.0, ossCz - 20.0) - 0.2) < 1e-6, 'Open Source Commons leveled base terrain must stay at 0.20m');
+  assert.equal(isWalkablePosition(ossCx - 31.25, ossCz - 24.75), true, 'Secondary gallery promenade must stay open');
+  assert.equal(getSurfaceHeightAt(ossCx - 31.25, ossCz - 24.75), 0.3, 'Open Source Commons gallery plaza surface must stay at 0.30m');
+  assert.ok(Math.abs(groundHeightAt(ossCx - 31.25, ossCz - 24.75) - 0.2) < 1e-6, 'Open Source Commons leveled base terrain must stay at 0.20m');
 
   // Individual Apple section court: center monument blocks, front doorway opens cleanly, corner parapet wall blocks
-  assert.equal(isWalkablePosition(ossCx - 23.0, ossCz - 19.5), false, 'Apple individual court central monument must block');
-  assert.equal(isWalkablePosition(ossCx - 23.0, ossCz - 19.5 + 7.5), true, 'Apple individual court south portal doorway must stay open');
-  assert.equal(isWalkablePosition(ossCx - 23.0 - 6.0, ossCz - 19.5 + 7.5), false, 'Apple individual court corner parapet wall must block');
+  assert.equal(isWalkablePosition(ossCx - 21.0, ossCz - 15.5), false, 'Apple individual court central monument must block');
+  assert.equal(isWalkablePosition(ossCx - 21.0, ossCz - 15.5 + 7.5), true, 'Apple individual court south portal doorway must stay open');
+  assert.equal(isWalkablePosition(ossCx - 21.0 - 6.0, ossCz - 15.5 + 7.5), false, 'Apple individual court corner parapet wall must block');
 
   // Far-east sanctuary parkland and west approach road stay explorable and walkable
   assert.equal(isWithinExplorableBounds(388, 96), true, 'Far-east Open Source West Gate approach road must be within explorable bounds');

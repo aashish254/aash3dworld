@@ -39,6 +39,7 @@ import { WaypointPromptModal } from './components/WaypointPromptModal';
 import { PerfOverlay } from './components/PerfOverlay';
 import { ResearchHologramModal } from './components/ResearchHologramModal';
 import { OpenSourceInspectorModal } from './components/OpenSourceInspectorModal';
+import { ProjectsFoundryInspectorModal } from './components/ProjectsFoundryInspectorModal';
 
 const STORAGE_PROGRESS_KEY = 'aashish_3d_progress_v1';
 const DISTANCE_MILESTONES = [1000, 5000, 10000];
@@ -142,6 +143,7 @@ export default function App() {
   const [achievementsOpen, setAchievementsOpen] = useState(false);
   const [researchHologramOpen, setResearchHologramOpen] = useState(false);
   const [openSourceInspectorId, setOpenSourceInspectorId] = useState<string | null>(null);
+  const [projectsFoundryInspectorId, setProjectsFoundryInspectorId] = useState<string | null>(null);
   const [perfOverlayOpen, setPerfOverlayOpen] = useState(false);
 
   const latestDistanceRef = useRef<number>(persisted.totalDistanceWalked);
@@ -375,6 +377,7 @@ export default function App() {
       setAchievementsOpen(false);
       setActiveHighlight(null);
       setOpenSourceInspectorId(null);
+      setProjectsFoundryInspectorId(null);
       setResearchHologramOpen(true);
     },
     onOpenOpenSourceInspector: (monumentId: string) => {
@@ -383,7 +386,18 @@ export default function App() {
       setAchievementsOpen(false);
       setActiveHighlight(null);
       setResearchHologramOpen(false);
+      setProjectsFoundryInspectorId(null);
       setOpenSourceInspectorId(monumentId);
+      soundEngine.playBellChime();
+    },
+    onOpenProjectsFoundryInspector: (projectId: string) => {
+      setSelectedLandmark(null);
+      setAtlasOpen(false);
+      setAchievementsOpen(false);
+      setActiveHighlight(null);
+      setResearchHologramOpen(false);
+      setOpenSourceInspectorId(null);
+      setProjectsFoundryInspectorId(projectId);
       soundEngine.playBellChime();
     },
     onWebglError: (msg: string) => setWebglError(msg),
@@ -405,6 +419,8 @@ export default function App() {
       onOpenResearchHologram: () => callbacksRef.current.onOpenResearchHologram(),
       onOpenOpenSourceInspector: (monumentId) =>
         callbacksRef.current.onOpenOpenSourceInspector(monumentId),
+      onOpenProjectsFoundryInspector: (projectId) =>
+        callbacksRef.current.onOpenProjectsFoundryInspector(projectId),
       onWebglError: (msg) => callbacksRef.current.onWebglError(msg),
     });
     engineRef.current = engine;
@@ -504,6 +520,11 @@ export default function App() {
       }
 
       if (e.code === 'KeyE' && gameState === 'playing') {
+        if (projectsFoundryInspectorId) {
+          e.preventDefault();
+          setProjectsFoundryInspectorId(null);
+          return;
+        }
         if (openSourceInspectorId) {
           e.preventDefault();
           setOpenSourceInspectorId(null);
@@ -552,6 +573,10 @@ export default function App() {
 
       if (e.code === 'Escape') {
         e.preventDefault();
+        if (projectsFoundryInspectorId) {
+          setProjectsFoundryInspectorId(null);
+          return;
+        }
         if (openSourceInspectorId) {
           setOpenSourceInspectorId(null);
           return;
@@ -609,6 +634,7 @@ export default function App() {
     openSourceInspectorId,
     pendingWaypointCoords,
     placementMode,
+    projectsFoundryInspectorId,
     researchHologramOpen,
     selectedLandmark,
   ]);
@@ -775,6 +801,10 @@ export default function App() {
           setSelectedLandmark(null);
           setOpenSourceInspectorId('github-hub');
         }}
+        onOpenProjectsFoundryInspector={() => {
+          setSelectedLandmark(null);
+          setProjectsFoundryInspectorId('foundry-hub');
+        }}
       />
 
       {/* Achievements & Milestones Modal */}
@@ -830,6 +860,13 @@ export default function App() {
         activeMonumentId={openSourceInspectorId}
         onSelectMonument={setOpenSourceInspectorId}
         onClose={() => setOpenSourceInspectorId(null)}
+      />
+
+      {/* Systems & Projects Foundry Hand-Sign Biometric Inspector Modal */}
+      <ProjectsFoundryInspectorModal
+        activeProjectId={projectsFoundryInspectorId}
+        onSelectProject={setProjectsFoundryInspectorId}
+        onClose={() => setProjectsFoundryInspectorId(null)}
       />
 
       {/* Pause Modal */}

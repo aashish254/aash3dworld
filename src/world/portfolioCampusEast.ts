@@ -11,8 +11,10 @@ import {
   EAST_PORTFOLIO_PRECINCTS,
   EastPortfolioPrecinctSpec,
   OPEN_SOURCE_ORG_STELES,
-  PROJECTS_FOUNDRY_PAVILIONS,
-  ProjectPavilionSpec,
+  OPEN_SOURCE_SANCTUARY_CORNER_VERTICES,
+  OPEN_SOURCE_SANCTUARY_GATE_POS,
+  OPEN_SOURCE_SANCTUARY_WALL_SEGMENTS,
+  OPEN_SOURCE_SANCTUARY_ZONES,
 } from './portfolioCampusData';
 import {
   PortfolioCampusMaterials,
@@ -57,8 +59,10 @@ import {
   buildDetailedEntranceStele,
   buildDetailedPrecinctPerimeter,
   buildMonumentalPrecinctGate,
+  buildSteppedPrecinctPerimeter,
 } from './precinctGateCraft';
 import { buildOpenSourceCommonsMonuments } from './openSourceMonumentsCraft';
+import { buildCreativeProjectsFoundryShowcase } from './projectsFoundryCraft';
 
 function makeContactShadowDisc(radius: number, shadowTex: THREE.Texture): THREE.Mesh {
   const mat = new THREE.MeshBasicMaterial({
@@ -308,38 +312,62 @@ function buildPrecinctShell(
   const plazaTopY = 0.1;
   const isOpenGarden = Boolean(options.openGardenPerimeter);
 
+  const isSteppedSanctuary = spec.id === 'agent-infra-monolith';
+  const westWallPos = isSteppedSanctuary ? -OPEN_SOURCE_SANCTUARY_GATE_POS.west : -spec.halfX;
+  const eastWallPos = isSteppedSanctuary ? OPEN_SOURCE_SANCTUARY_GATE_POS.east : spec.halfX;
+  const northWallPos = isSteppedSanctuary ? -OPEN_SOURCE_SANCTUARY_GATE_POS.north : -spec.halfZ;
+  const southWallPos = isSteppedSanctuary ? OPEN_SOURCE_SANCTUARY_GATE_POS.south : spec.halfZ;
+
   // Main courtyard slab (top sits flush at local y = 0.10m -> world y = 0.30m)
-  const slabGeo = new THREE.BoxGeometry(spec.halfX * 2, plazaH, spec.halfZ * 2);
-  if (spec.halfX > 45 || spec.halfZ > 45) {
-    // Scale slab UVs proportionally on large sanctuaries so cobbles stay crisp instead of stretching into wide horizontal bands
-    applyWorldBoxPlankUvs(slabGeo, spec.halfX * 2, plazaH, spec.halfZ * 2, 42.0, false);
+  if (isSteppedSanctuary) {
+    for (const zone of OPEN_SOURCE_SANCTUARY_ZONES) {
+      const zw = zone.maxX - zone.minX;
+      const zd = zone.maxZ - zone.minZ;
+      const slabGeo = new THREE.BoxGeometry(zw, plazaH, zd);
+      applyWorldBoxPlankUvs(slabGeo, zw, plazaH, zd, 42.0, false);
+      const slab = new THREE.Mesh(slabGeo, options.plazaMat);
+      slab.position.set((zone.minX + zone.maxX) * 0.5, plazaTopY - plazaH / 2, (zone.minZ + zone.maxZ) * 0.5);
+      slab.receiveShadow = true;
+      group.add(slab);
+    }
+  } else {
+    const slabGeo = new THREE.BoxGeometry(spec.halfX * 2, plazaH, spec.halfZ * 2);
+    if (spec.halfX > 45 || spec.halfZ > 45) {
+      // Scale slab UVs proportionally on large sanctuaries so cobbles stay crisp instead of stretching into wide horizontal bands
+      applyWorldBoxPlankUvs(slabGeo, spec.halfX * 2, plazaH, spec.halfZ * 2, 42.0, false);
+    }
+    const slab = new THREE.Mesh(slabGeo, options.plazaMat);
+    slab.position.y = plazaTopY - plazaH / 2;
+    slab.receiveShadow = true;
+    group.add(slab);
   }
-  const slab = new THREE.Mesh(slabGeo, options.plazaMat);
-  slab.position.y = plazaTopY - plazaH / 2;
-  slab.receiveShadow = true;
-  group.add(slab);
 
   // Cardinal axial cross-avenues leading cleanly to each open gate (EW split at NS walk to prevent intersection Z-fighting)
   const nsW = spec.gateHalfW * 2;
-  const nsD = spec.halfZ * 2 - 0.6;
+  const nsStart = northWallPos + 0.3;
+  const nsEnd = southWallPos - 0.3;
+  const nsD = Math.max(1.0, nsEnd - nsStart);
   const nsGeo = new THREE.BoxGeometry(nsW, 0.025, nsD);
   if (options.tileAxialWalkUvs) {
     applyWorldBoxPlankUvs(nsGeo, nsW, 0.025, nsD, 2.4, true);
   }
   const nsWalk = new THREE.Mesh(nsGeo, mats.sandstoneMat);
-  nsWalk.position.y = plazaTopY + 0.01;
+  nsWalk.position.set(0, plazaTopY + 0.01, (nsStart + nsEnd) * 0.5);
   nsWalk.receiveShadow = true;
   group.add(nsWalk);
 
-  const ewWingW = Math.max(0.5, spec.halfX - 0.3 - spec.gateHalfW);
   const ewD = spec.gateHalfW * 2;
-  for (const sx of [-1, 1] as const) {
+  for (const [xStart, xEnd] of [
+    [westWallPos + 0.3, -spec.gateHalfW],
+    [spec.gateHalfW, eastWallPos - 0.3],
+  ] as Array<[number, number]>) {
+    const ewWingW = Math.max(0.5, xEnd - xStart);
     const ewGeo = new THREE.BoxGeometry(ewWingW, 0.025, ewD);
     if (options.tileAxialWalkUvs) {
       applyWorldBoxPlankUvs(ewGeo, ewWingW, 0.025, ewD, 2.4, false);
     }
     const ewWalk = new THREE.Mesh(ewGeo, mats.sandstoneMat);
-    ewWalk.position.set(sx * (spec.gateHalfW + ewWingW * 0.5), plazaTopY + 0.01, 0);
+    ewWalk.position.set((xStart + xEnd) * 0.5, plazaTopY + 0.01, 0);
     ewWalk.receiveShadow = true;
     group.add(ewWalk);
   }
@@ -357,22 +385,35 @@ function buildPrecinctShell(
 
   // Ornate multi-course masonry dwarf walls, wrought-iron palisade grilles & glowing corner bastions
   if (!isOpenGarden) {
-    buildDetailedPrecinctPerimeter(
-      group,
-      spec,
-      plazaTopY,
-      mats,
-      options.archAccentMat,
-      lanternMats,
-    );
+    if (isSteppedSanctuary) {
+      buildSteppedPrecinctPerimeter(
+        group,
+        OPEN_SOURCE_SANCTUARY_WALL_SEGMENTS,
+        OPEN_SOURCE_SANCTUARY_CORNER_VERTICES,
+        spec.gateHalfW,
+        plazaTopY,
+        mats,
+        options.archAccentMat,
+        lanternMats,
+      );
+    } else {
+      buildDetailedPrecinctPerimeter(
+        group,
+        spec,
+        plazaTopY,
+        mats,
+        options.archAccentMat,
+        lanternMats,
+      );
+    }
   }
 
   // Cardinal Gatehouse Portal Arches & Connected Stepped Gate Aprons
   const sides: Array<{ side: 'west' | 'east' | 'north' | 'south'; axis: 'x' | 'z'; sign: -1 | 1; wallPos: number }> = [
-    { side: 'west', axis: 'x', sign: -1, wallPos: -spec.halfX },
-    { side: 'east', axis: 'x', sign: 1, wallPos: spec.halfX },
-    { side: 'north', axis: 'z', sign: -1, wallPos: -spec.halfZ },
-    { side: 'south', axis: 'z', sign: 1, wallPos: spec.halfZ },
+    { side: 'west', axis: 'x', sign: -1, wallPos: westWallPos },
+    { side: 'east', axis: 'x', sign: 1, wallPos: eastWallPos },
+    { side: 'north', axis: 'z', sign: -1, wallPos: northWallPos },
+    { side: 'south', axis: 'z', sign: 1, wallPos: southWallPos },
   ];
 
   for (const s of sides) {
@@ -446,8 +487,8 @@ function buildPrecinctShell(
   }
 
   // Interior axial avenue lamp bollards & entrance potted planters
-  const bx = Math.min(spec.halfX - 4.5, 19);
-  const bz = Math.min(spec.halfZ - 4.5, 19);
+  const bx = Math.min(Math.abs(westWallPos) - 4.5, 19);
+  const bz = Math.min(Math.abs(northWallPos) - 4.5, 19);
   for (const [lx, lz] of [
     [-bx, -(spec.gateHalfW + 1.1)],
     [-bx, spec.gateHalfW + 1.1],
@@ -461,8 +502,8 @@ function buildPrecinctShell(
     addLampBollard(group, lx, plazaTopY, lz, mats);
   }
 
-  addCourtyardPlanter(group, -spec.halfX + 2.4, -spec.gateHalfW - 3.4, mats, 3107);
-  addCourtyardPlanter(group, -spec.halfX + 2.4, spec.gateHalfW + 3.4, mats, 3191);
+  addCourtyardPlanter(group, westWallPos + 2.4, -spec.gateHalfW - 3.4, mats, 3107);
+  addCourtyardPlanter(group, westWallPos + 2.4, spec.gateHalfW + 3.4, mats, 3191);
 }
 
 function addAngledLectern(
@@ -1462,138 +1503,19 @@ export function createProjectsFoundryCampus(textures: ProceduralTextureSet): Lan
     gateTitle: 'SYSTEMS & PROJECTS FOUNDRY',
   });
 
-  // Central Local-First Systems Atrium Core (0, 0)
-  const core = new THREE.Group();
-  core.position.y = 0.1;
-  const dais = new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.72, 8.8), mats.obsidianSteelMat);
-  dais.position.y = 0.36;
-  dais.castShadow = true;
-  dais.receiveShadow = true;
-  core.add(dais);
-
-  for (const [px, pz] of [
-    [-3.6, -3.6], [3.6, -3.6], [-3.6, 3.6], [3.6, 3.6],
-  ] as Array<[number, number]>) {
-    const col = new THREE.Mesh(new THREE.BoxGeometry(0.68, 9.2, 0.68), mats.brushedAluminumMat);
-    col.position.set(px, 5.2, pz);
-    col.castShadow = true;
-    const strip = new THREE.Mesh(new THREE.BoxGeometry(0.16, 7.6, 0.74), mats.cyanAccentMat);
-    strip.position.set(px, 5.2, pz);
-    core.add(col, strip);
-  }
-
-  const hubDeck = new THREE.Mesh(new THREE.BoxGeometry(9.4, 0.44, 9.4), mats.obsidianSteelMat);
-  hubDeck.position.y = 9.95;
-  hubDeck.castShadow = true;
-  core.add(hubDeck);
-
-  // Louvered Steel Atrium Canopy & Mast
-  for (let i = -4; i <= 4; i++) {
-    const louver = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.22, 0.14), mats.brushedAluminumMat);
-    louver.position.set(0, 10.35, i * 0.96);
-    core.add(louver);
-  }
-  const gyroOuter = new THREE.Mesh(new THREE.TorusGeometry(2.3, 0.09, 10, 32), mats.cyanAccentMat);
-  gyroOuter.position.y = 12.6;
-  gyroOuter.rotation.x = Math.PI / 4;
-  const gyroCore = new THREE.Mesh(new THREE.OctahedronGeometry(1.15, 0), mats.brushedAluminumMat);
-  gyroCore.position.y = 12.6;
-  core.add(gyroOuter, gyroCore);
-  animatedNodes.push(gyroOuter, gyroCore);
-
-  // 4-sided Central Foundry Billboard
-  addFramedBoard(core, 6.2, 3.1, mats.foundryHubMat, mats.obsidianSteelMat, 0, 5.4, 4.05, 0, false);
-  addFramedBoard(core, 6.2, 3.1, mats.foundryHubMat, mats.obsidianSteelMat, 0, 5.4, -4.05, Math.PI, false);
-  addFramedBoard(core, 6.2, 3.1, mats.foundryHubMat, mats.obsidianSteelMat, -4.05, 5.4, 0, -Math.PI / 2, false);
-  addFramedBoard(core, 6.2, 3.1, mats.foundryHubMat, mats.obsidianSteelMat, 4.05, 5.4, 0, Math.PI / 2, false);
-  group.add(core);
-
-  // 8 Distinct Walk-Up Project Pavilions
-  const buildPavilion = (p: ProjectPavilionSpec) => {
-    const pav = new THREE.Group();
-    pav.position.set(p.lx, 0.1, p.lz);
-    const faceDir = p.lz < 0 ? 1 : -1;
-    const rotY = faceDir > 0 ? 0 : Math.PI;
-
-    const base = new THREE.Mesh(
-      new THREE.BoxGeometry(p.halfX * 2, 0.62, p.halfZ * 2),
-      mats.sandstoneMat,
-    );
-    base.position.y = 0.31;
-    base.castShadow = true;
-    base.receiveShadow = true;
-
-    const chassis = new THREE.Mesh(
-      new THREE.BoxGeometry(p.halfX * 1.82, 4.3, p.halfZ * 1.72),
-      mats.obsidianSteelMat,
-    );
-    chassis.position.y = 2.75;
-    chassis.castShadow = true;
-
-    const roof = new THREE.Mesh(
-      new THREE.BoxGeometry(p.halfX * 2.04, 0.34, p.halfZ * 1.94),
-      mats.brushedAluminumMat,
-    );
-    roof.position.y = 5.05;
-    roof.castShadow = true;
-
-    const accentMat = new THREE.MeshStandardMaterial({
-      color: p.accent,
-      emissive: p.accent,
-      emissiveIntensity: 0.9,
-      roughness: 0.25,
-    });
-    const trim = new THREE.Mesh(
-      new THREE.BoxGeometry(p.halfX * 2.08, 0.12, p.halfZ * 1.98),
-      accentMat,
-    );
-    trim.position.y = 5.28;
-
-    // Distinct architectural signature sculpture atop each pavilion
-    const turret = new THREE.Mesh(
-      p.id === 'agentvault'
-        ? new THREE.CylinderGeometry(1.1, 1.35, 1.6, 6)
-        : p.id === 'burn'
-          ? new THREE.CylinderGeometry(1.2, 1.2, 1.5, 16)
-          : p.id === 'originlayer' || p.id === 'myna'
-            ? new THREE.OctahedronGeometry(1.1, 0)
-            : new THREE.BoxGeometry(2.1, 1.4, 2.1),
-      mats.brushedAluminumMat,
-    );
-    turret.position.y = 6.15;
-    turret.castShadow = true;
-
-    const screenMat = mats.getProjectScreenMat(p);
-    addFramedBoard(
-      pav,
-      p.halfX * 1.55,
-      3.15,
-      screenMat,
-      mats.brushedAluminumMat,
-      0,
-      2.9,
-      faceDir * (p.halfZ * 0.88),
-      rotY,
-      false,
-    );
-
-    pav.add(base, chassis, roof, trim, turret);
-    group.add(pav);
+  const lanternMats: HeritageLanternMaterialSet = {
+    wroughtIron: createForgedWroughtIronMaterial(mats.textures),
+    brass: mats.brassMat,
+    verdigris: mats.copperDomeMat,
+    warmLamp: mats.warmLampMat,
+    lanternGlass: createLanternGlassMaterial(mats.textures),
+    carvedLimestone: createCarvedSilverLimestoneMaterial(mats.textures),
+    slate: mats.obsidianSteelMat,
+    textures: mats.textures,
   };
 
-  PROJECTS_FOUNDRY_PAVILIONS.forEach(buildPavilion);
-
-  // 4 Liquid-Cooled Compute Racks flanking the Atrium (±6.8, ±6.8)
-  for (const [rx, rz] of [
-    [-6.8, -6.8], [6.8, -6.8], [-6.8, 6.8], [6.8, 6.8],
-  ] as Array<[number, number]>) {
-    const rack = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.0, 3.4, 8), mats.obsidianSteelMat);
-    rack.position.set(rx, 1.8, rz);
-    rack.castShadow = true;
-    const led = new THREE.Mesh(new THREE.CylinderGeometry(0.94, 0.94, 0.22, 8), mats.cyanAccentMat);
-    led.position.set(rx, 3.1, rz);
-    group.add(rack, led);
-  }
+  const foundryBuilt = buildCreativeProjectsFoundryShowcase(group, mats, lanternMats, animatedNodes);
+  group.userData.foundryHitTargets = foundryBuilt.hitTargets;
 
   addEntranceStele(
     group,
@@ -1629,7 +1551,7 @@ export function createProjectsFoundryCampus(textures: ProceduralTextureSet): Lan
 }
 
 /**
- * 3. OPEN SOURCE SANCTUARY PARK (188m x 156m) — Relocated & Expanded 21-Section Campus
+ * 3. OPEN SOURCE SANCTUARY PARK (155m x 99m) — Compacted 21-Section Campus
  *    + Central GitHub Sovereign Rotunda + 2 Joined-Org Corner Sanctuary Wings (`code-charity`, `locvel`)
  *    + 18 Individual Organization PR Courts with Gateway Arches, Custom Sculptures & Fingerprint Verification Pillars
  */
@@ -1653,40 +1575,25 @@ export function createOpenSourceCommons(textures: ProceduralTextureSet): Landmar
   animatedNodes.push(...ossBuilt.animatedNodes);
   group.userData.ossHitTargets = ossBuilt.hitTargets;
 
-  // Additional outer park planters & heritage street lamps framing the long cardinal promenades & outer gallery wings
+  // Heritage street lamps framing the cardinal & secondary gallery promenades
   for (const [lx, lz] of [
-    [-58.5, -(spec.gateHalfW + 1.1)],
-    [-58.5, spec.gateHalfW + 1.1],
-    [58.5, -(spec.gateHalfW + 1.1)],
-    [58.5, spec.gateHalfW + 1.1],
-    [-(spec.gateHalfW + 1.1), -51.5],
-    [spec.gateHalfW + 1.1, -51.5],
-    [-(spec.gateHalfW + 1.1), 51.5],
-    [spec.gateHalfW + 1.1, 51.5],
-    [74.5, -60.5],
-    [74.5, 60.5],
+    [-51.75, -(spec.gateHalfW + 1.1)],
+    [-51.75, spec.gateHalfW + 1.1],
+    [51.75, -(spec.gateHalfW + 1.1)],
+    [51.75, spec.gateHalfW + 1.1],
+    [-(spec.gateHalfW + 1.1), -42.5],
+    [spec.gateHalfW + 1.1, -42.5],
+    [-(spec.gateHalfW + 1.1), 42.5],
+    [spec.gateHalfW + 1.1, 42.5],
+    [56.0, -(spec.gateHalfW + 1.1)],
+    [56.0, spec.gateHalfW + 1.1],
   ] as Array<[number, number]>) {
     addLampBollard(group, lx, 0.1, lz, mats);
   }
 
-  for (const [px, pz, seed] of [
-    [-74.5, -19.5, 4101],
-    [-74.5, 19.5, 4109],
-    [-74.5, -41.0, 4117],
-    [-74.5, 41.0, 4123],
-    [74.5, -64.5, 4129],
-    [74.5, 64.5, 4139],
-    [70.0, -64.5, 4147],
-    [79.0, 64.5, 4151],
-    [74.5, -41.0, 4153],
-    [74.5, 41.0, 4159],
-  ] as Array<[number, number, number]>) {
-    addCourtyardPlanter(group, px, pz, mats, seed);
-  }
-
   addEntranceStele(
     group,
-    -89.2,
+    -72.0,
     -6.2,
     'OPEN SOURCE SANCTUARY',
     '21 Individual Courts · 434 Merged PRs',
@@ -1703,10 +1610,10 @@ export function createOpenSourceCommons(textures: ProceduralTextureSet): Landmar
   group.add(makeContactShadowDisc(10.5, textures.contactShadowMap));
 
   const hitMesh = new THREE.Mesh(
-    new THREE.BoxGeometry(spec.halfX * 2, 22, spec.halfZ * 2),
+    new THREE.BoxGeometry(spec.halfX * 2, 38, spec.halfZ * 2),
     new THREE.MeshBasicMaterial({ visible: false }),
   );
-  hitMesh.position.y = 10.5;
+  hitMesh.position.y = 19.0;
   hitMesh.layers.set(1);
   hitMesh.userData.noMerge = true;
   group.add(hitMesh);

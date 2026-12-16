@@ -1292,23 +1292,49 @@ function buildBlueprintsCanvas(w: number, h: number): HTMLCanvasElement {
   for (const p of EAST_PORTFOLIO_PRECINCT_LIST) {
     const accent = precinctAccents[p.id] ?? '#f59e0b';
     // Landscaped compound apron & plaza
-    drawWorldRect(
-      p.centerX - p.halfX,
-      p.centerX + p.halfX,
-      p.centerZ - p.halfZ,
-      p.centerZ + p.halfZ,
-      'rgba(18, 28, 46, 0.56)',
-      accent,
-      1.6,
-    );
+    // Base paved courtyard footprint
+    if (p.id === 'agent-infra-monolith') {
+      const steppedZones: Array<[number, number, number, number]> = [
+        [-53.5, 53.5, -45.5, 45.5],
+        [-75.5, -53.5, -26.0, 26.0],
+        [53.5, 74.5, -26.0, 26.0],
+        [-81.0, -53.5, -49.5, -26.0],
+        [-81.0, -53.5, 26.0, 49.5],
+      ];
+      for (const [x0, x1, z0, z1] of steppedZones) {
+        drawWorldRect(
+          p.centerX + x0,
+          p.centerX + x1,
+          p.centerZ + z0,
+          p.centerZ + z1,
+          'rgba(18, 28, 46, 0.56)',
+          accent,
+          1.4,
+        );
+      }
+    } else {
+      drawWorldRect(
+        p.centerX - p.halfX,
+        p.centerX + p.halfX,
+        p.centerZ - p.halfZ,
+        p.centerZ + p.halfZ,
+        'rgba(18, 28, 46, 0.56)',
+        accent,
+        1.6,
+      );
+    }
 
     // Axial cross-boulevards inside precinct
     ctx.strokeStyle = 'rgba(226, 232, 240, 0.25)';
     ctx.lineWidth = Math.max(2.0, 3.2 * pxPerM);
-    const left = worldToMapPixel(p.centerX - p.halfX, p.centerZ, w, h);
-    const right = worldToMapPixel(p.centerX + p.halfX, p.centerZ, w, h);
-    const top = worldToMapPixel(p.centerX, p.centerZ - p.halfZ, w, h);
-    const bot = worldToMapPixel(p.centerX, p.centerZ + p.halfZ, w, h);
+    const leftX = p.id === 'agent-infra-monolith' ? p.centerX - 75.5 : p.centerX - p.halfX;
+    const rightX = p.id === 'agent-infra-monolith' ? p.centerX + 74.5 : p.centerX + p.halfX;
+    const topZ = p.id === 'agent-infra-monolith' ? p.centerZ - 45.5 : p.centerZ - p.halfZ;
+    const botZ = p.id === 'agent-infra-monolith' ? p.centerZ + 45.5 : p.centerZ + p.halfZ;
+    const left = worldToMapPixel(leftX, p.centerZ, w, h);
+    const right = worldToMapPixel(rightX, p.centerZ, w, h);
+    const top = worldToMapPixel(p.centerX, topZ, w, h);
+    const bot = worldToMapPixel(p.centerX, botZ, w, h);
     ctx.beginPath();
     ctx.moveTo(left.px, left.py);
     ctx.lineTo(right.px, right.py);
@@ -1339,17 +1365,22 @@ function buildBlueprintsCanvas(w: number, h: number): HTMLCanvasElement {
       // Secondary internal gallery walkways
       ctx.strokeStyle = 'rgba(226, 232, 240, 0.18)';
       ctx.lineWidth = Math.max(1.4, 2.4 * pxPerM);
-      for (const gx of [-35.0, 35.0, -58.5, 58.5]) {
-        const a = worldToMapPixel(p.centerX + gx, p.centerZ - p.halfZ + 2, w, h);
-        const b = worldToMapPixel(p.centerX + gx, p.centerZ + p.halfZ - 2, w, h);
+      for (const gx of [-31.25, 31.25, -51.75, 51.75]) {
+        const a = worldToMapPixel(p.centerX + gx, p.centerZ - 42.1, w, h);
+        const b = worldToMapPixel(p.centerX + gx, p.centerZ + 42.1, w, h);
         ctx.beginPath();
         ctx.moveTo(a.px, a.py);
         ctx.lineTo(b.px, b.py);
         ctx.stroke();
       }
-      for (const gz of [-30.5, 30.5, -51.5, 51.5]) {
-        const a = worldToMapPixel(p.centerX - p.halfX + 2, p.centerZ + gz, w, h);
-        const b = worldToMapPixel(p.centerX + p.halfX - 2, p.centerZ + gz, w, h);
+      for (const [gz, xMin, xMax] of [
+        [-24.75, -74.5, 73.5],
+        [24.75, -74.5, 73.5],
+        [-43.5, -53.0, 53.0],
+        [43.5, -53.0, 53.0],
+      ] as Array<[number, number, number]>) {
+        const a = worldToMapPixel(p.centerX + xMin, p.centerZ + gz, w, h);
+        const b = worldToMapPixel(p.centerX + xMax, p.centerZ + gz, w, h);
         ctx.beginPath();
         ctx.moveTo(a.px, a.py);
         ctx.lineTo(b.px, b.py);

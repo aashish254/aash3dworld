@@ -189,11 +189,11 @@ export const LANDMARKS: LandmarkData[] = [
     interactRadius: 52,
     accentColor: '#38bdf8',
     summary:
-      'Expansive 68m × 64m architectural technology campus housing dedicated walk-up pavilions for all eight real-world systems built by Aashish: AniFlow (YOLOv8 + Ollama + FFmpeg webtoon-to-video pipeline), AgentVault (Go + Seatbelt + Ed25519 runtime permission firewall), Limen (zero-dep System-One proxy before spend), burn (local-first ULP 1.0 token budget ledger), OriginLayer (Next.js + FastAPI + DCT forensic image detector), Myna (ONNX pointer-probe zero-re-read decision engine), Spillover (hash-verified Google Drive storage rebalancer), and StratMate (Expo alliance strategy scheduler).',
+      'Open-air 68m × 64m Kinetic Systems Arboretum connected by brass-inlaid optical data conduits and 4 glass cryo-telemetry spires: anchored by the parabolic-ribbed Sovereign Foundry Astrolabe Rotunda and 8 bespoke kinetic sculptures with angled spec consoles for AniFlow (spinning manga zoetrope & twin-reel projector), AgentVault (6-blade Ed25519 iris vault ring), Limen (threshold gate & signal pendulum), burn (ULP 1.0 chronometer ledger orrery & token abacus), OriginLayer (7-signal spectral interferometer & 3D DCT wave matrix), Myna (kinetic avian wing-arch & ONNX pointer-probe), Spillover (dual-vault hydro-siphon shard cascade), and StratMate (hex-grid tactical table & trajectory relay).',
     highlights: [
-      'AniFlow (v0.1.0), Spillover (v0.1.0), Limen (v0.1.1 PyPI) & burn (v1.0.0) in full-scale dedicated pavilions',
-      'AgentVault (103 attack variants blocked in Go/Seatbelt), OriginLayer (7-signal DCT forensics) & Myna (ONNX in-browser engine)',
-      'StratMate Expo/Neon alliance scheduler surrounding the central Local-First Systems Foundry Atrium',
+      'AniFlow (kinetic storyboard zoetrope), AgentVault (6-blade iris containment ring), Limen (threshold prism gate) & burn (chronometer token abacus)',
+      'OriginLayer (7-signal DCT wave interferometer), Myna (avian wing-arch ONNX probe), Spillover (hydro-siphon shard cascade) & StratMate (hex war-table)',
+      'Parabolic-ribbed Sovereign Foundry Astrolabe Rotunda & 4 liquid-cooled copper/glass Cryo-Telemetry Spires wired across the plaza',
     ],
     stack: ['Python', 'Go', 'TypeScript', 'PyTorch', 'YOLOv8', 'ONNX', 'Ollama', 'FastAPI'],
     links: [
@@ -209,11 +209,11 @@ export const LANDMARKS: LandmarkData[] = [
     category: 'opensource',
     zoneName: 'Open Source Sanctuary Park',
     position: { x: 488, z: 96 },
-    approachOffset: { x: -99, z: 0 },
-    interactRadius: 108,
+    approachOffset: { x: -87, z: 0 },
+    interactRadius: 96,
     accentColor: '#10b981',
     summary:
-      'Expansive 188m × 156m far-east Open Source Sculpture Sanctuary featuring 21 individually bordered courts commemorating 434 merged pull requests (400 external merges across 32 repositories & 21 owners plus 34 across 13 own repos; +57,873/−4,536 lines across 1,321 files, Sep–Dec 2026): anchored by the central GitHub Sovereign Rotunda, two joined-org corner sanctuary wings for code-charity (Member) and locvel (Admin · 7 PRs), and 18 uniform upstream organization PR courts—including NandhaKishorM/laya (323 PRs · 533 commits) and Meta (18 PRs)—each with bespoke sculpted emblems and interactive Fingerprint Verification Stone Pillars.',
+      'Compact 155m × 99m far-east Open Source Sculpture Sanctuary featuring 21 individually bordered courts commemorating 434 merged pull requests (400 external merges across 32 repositories & 21 owners plus 34 across 13 own repos; +57,873/−4,536 lines across 1,321 files, Sep–Dec 2026): anchored by the central GitHub Sovereign Rotunda, two joined-org corner sanctuary wings for code-charity (Member) and locvel (Admin · 7 PRs), and 18 uniform upstream organization PR courts—including NandhaKishorM/laya (323 PRs · 533 commits) and Meta (18 PRs)—each with bespoke sculpted emblems and interactive Fingerprint Verification Stone Pillars.',
     highlights: [
       'NandhaKishorM/laya (322 PRs · 532 commits): Lead outside contributor — fail-closed abstention, evals, TypeScript batch parity & MCP',
       'Joined Orgs: Admin of locvel (7 PRs in voite & .github) and Member of code-charity (code-charity/youtube #4364)',

@@ -36,6 +36,7 @@ import {
   isInEastPortfolioPrecinct,
 } from './portfolioCampusData';
 import { OPEN_SOURCE_INSPECT_SPOTS } from '../data/openSourceData';
+import { PROJECTS_FOUNDRY_INSPECT_SPOTS } from '../data/projectsFoundryData';
 
 export type WeatherKind = 'clear' | 'mist' | 'foggy' | 'rain' | 'snow';
 export type TimePreset = 'live' | 'dawn' | 'noon' | 'dusk' | 'night';
@@ -867,10 +868,10 @@ export const ROAD_PATHS: Array<Array<[number, number]>> = [
   [[-308.0, 178.5], [-308.0, 206.0], [-308.0, 230.0]],
   // [16] Boudhanath South Gate Avenue
   [[-212.0, 301.0], [-228.0, 335.0], [-244.0, 374.0], [-276.0, 384.0], [-302.0, 382.0], [-308.0, 379.0], [-308.0, 375.0]],
-  // [17] Experience & Credentials East Gate Apron (164.8, 146) -> Far-East Open Source Sanctuary West Gate Apron (388.2, 96)
-  [[164.8, 146.0], [190.0, 148.0], [240.0, 152.0], [326.0, 148.0], [364.0, 122.0], [382.0, 96.0], [388.2, 96.0]],
-  // [18] Far-East Open Source Sanctuary North Gate Apron (488, 12.2) -> Projects Foundry South Gate Apron (268, -34.2)
-  [[488.0, 12.2], [488.0, -4.0], [456.0, -24.0], [352.0, -28.0], [276.0, -28.0], [268.0, -34.2]],
+  // [17] Experience & Credentials East Gate Apron (164.8, 146) -> Far-East Open Source Sanctuary West Gate Apron (406.7, 96)
+  [[164.8, 146.0], [190.0, 148.0], [240.0, 152.0], [326.0, 148.0], [372.0, 122.0], [392.0, 96.0], [406.7, 96.0]],
+  // [18] Far-East Open Source Sanctuary North Gate Apron (488, 44.7) -> Projects Foundry South Gate Apron (268, -34.2)
+  [[488.0, 44.7], [488.0, 22.0], [488.0, -4.0], [456.0, -24.0], [352.0, -28.0], [276.0, -28.0], [268.0, -34.2]],
   // [19] Experience & Credentials South Gate Apron (132, 177.8) -> Kathmandu Signal Hub North Gate Apron (142, 265.2)
   [[132.0, 177.8], [132.0, 192.0], [136.0, 224.0], [142.0, 254.0], [142.0, 265.2]],
   // [20] Pandra Shivalaya East Gate (64.2, 300) across Sleshmantak Forest -> Kathmandu Signal Hub West Gate Apron (111.2, 296)
@@ -5847,6 +5848,7 @@ export type ContextualWorldActionKind =
   | 'inspect-pumdikot-shiva'
   | 'open-research-hologram'
   | 'inspect-open-source-org'
+  | 'inspect-project-foundry'
   | 'light-butter-lamp'
   | 'spin-prayer-wheel'
   | 'ring-temple-bell'
@@ -5861,6 +5863,7 @@ export interface ContextualWorldAction {
   targetZ: number;
   index?: number;
   ossMonumentId?: string;
+  projectFoundryId?: string;
   litCount?: number;
   totalCount?: number;
   landmark?: (typeof LANDMARKS)[number];
@@ -6101,6 +6104,27 @@ export function computeContextualWorldAction(
       targetX: bestOssSpot.worldX,
       targetZ: bestOssSpot.worldZ,
       ossMonumentId: bestOssSpot.id,
+    };
+  }
+
+  // 1d. Systems & Projects Foundry Hand-Sign Verification Pillars
+  let bestFoundrySpot: (typeof PROJECTS_FOUNDRY_INSPECT_SPOTS)[number] | null = null;
+  let bestFoundryDist = Infinity;
+  for (let i = 0; i < PROJECTS_FOUNDRY_INSPECT_SPOTS.length; i++) {
+    const spot = PROJECTS_FOUNDRY_INSPECT_SPOTS[i];
+    const d = Math.hypot(playerX - spot.worldX, playerZ - spot.worldZ);
+    if (d <= spot.maxDist && d < bestFoundryDist) {
+      bestFoundryDist = d;
+      bestFoundrySpot = spot;
+    }
+  }
+  if (bestFoundrySpot) {
+    return {
+      kind: 'inspect-project-foundry',
+      label: bestFoundrySpot.label,
+      targetX: bestFoundrySpot.worldX,
+      targetZ: bestFoundrySpot.worldZ,
+      projectFoundryId: bestFoundrySpot.id,
     };
   }
 

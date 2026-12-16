@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { getCachedMaterial, getCachedTexture } from './meshOptimization';
 import { makeHeadlessSafeCanvas as makeCanvas } from './canvasCraft';
 import { mulberry32 } from './mathCraft';
-import { EastPortfolioPrecinctSpec } from './portfolioCampusData';
+import { EastPortfolioPrecinctSpec, SteppedWallSegment } from './portfolioCampusData';
 import { PortfolioCampusMaterials } from './portfolioCampusTextures';
 import {
   HeritageLanternMaterialSet,
@@ -246,91 +246,610 @@ function getPylonCrestPlaqueMat(
   );
 }
 
-function addDetailedGateLeaf(
-  parent: THREE.Group,
+function getSharedGateLeafGeos() {
+  // Graceful S-volute scroll wing radiating from central heraldic medallion
+  const wingScrollCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.0, 0.0, 0),
+    new THREE.Vector3(0.085, 0.035, 0),
+    new THREE.Vector3(0.185, 0.125, 0),
+    new THREE.Vector3(0.285, 0.195, 0),
+    new THREE.Vector3(0.365, 0.145, 0),
+    new THREE.Vector3(0.385, 0.055, 0),
+    new THREE.Vector3(0.335, 0.005, 0),
+    new THREE.Vector3(0.285, 0.045, 0),
+    new THREE.Vector3(0.310, 0.088, 0),
+  ]);
+  const wingScrollGeo = new THREE.TubeGeometry(wingScrollCurve, 24, 0.012, 8, false);
+
+  // Lower arcade C-volute scroll (pair forms an ogee heart scroll between dado and lock rail)
+  const lowerVoluteCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.0, 0.0, 0),
+    new THREE.Vector3(0.045, 0.105, 0),
+    new THREE.Vector3(0.115, 0.215, 0),
+    new THREE.Vector3(0.095, 0.325, 0),
+    new THREE.Vector3(0.025, 0.355, 0),
+    new THREE.Vector3(-0.025, 0.310, 0),
+    new THREE.Vector3(0.015, 0.265, 0),
+  ]);
+  const lowerVoluteGeo = new THREE.TubeGeometry(lowerVoluteCurve, 22, 0.0115, 8, false);
+
+  // Tapered forged hinge strap arm (beveled plate widening smoothly toward heel barrel)
+  const strapShape = new THREE.Shape();
+  strapShape.moveTo(0, -0.044);
+  strapShape.lineTo(0.16, -0.038);
+  strapShape.lineTo(0.42, -0.022);
+  strapShape.quadraticCurveTo(0.46, 0, 0.42, 0.022);
+  strapShape.lineTo(0.16, 0.038);
+  strapShape.lineTo(0, 0.044);
+  strapShape.closePath();
+  const strapGeo = new THREE.ExtrudeGeometry(strapShape, {
+    depth: 0.088,
+    bevelEnabled: true,
+    bevelThickness: 0.006,
+    bevelSize: 0.006,
+    bevelSegments: 2,
+  });
+  strapGeo.translate(0, 0, -0.044);
+  strapGeo.computeVertexNormals();
+
+  // Brass drop-bolt crook handle
+  const caneCrookCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0, 0),
+    new THREE.Vector3(0, 0.075, 0),
+    new THREE.Vector3(0.042, 0.102, 0),
+    new THREE.Vector3(0.072, 0.070, 0),
+  ]);
+  const caneCrookGeo = new THREE.TubeGeometry(caneCrookCurve, 14, 0.012, 8, false);
+
+  // Swept spandrel haunch scroll for portal archways
+  const archHaunchCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.0, 0.0, 0),
+    new THREE.Vector3(0.14, 0.02, 0),
+    new THREE.Vector3(0.24, 0.11, 0),
+    new THREE.Vector3(0.21, 0.21, 0),
+    new THREE.Vector3(0.11, 0.23, 0),
+    new THREE.Vector3(0.07, 0.16, 0),
+    new THREE.Vector3(0.12, 0.12, 0),
+  ]);
+  const archHaunchGeo = new THREE.TubeGeometry(archHaunchCurve, 20, 0.015, 8, false);
+
+  return {
+    wingScrollGeo,
+    lowerVoluteGeo,
+    strapGeo,
+    caneCrookGeo,
+    archHaunchGeo,
+  };
+}
+
+let _gateLeafGeos: ReturnType<typeof getSharedGateLeafGeos> | null = null;
+function gateLeafGeos() {
+  if (!_gateLeafGeos) _gateLeafGeos = getSharedGateLeafGeos();
+  return _gateLeafGeos;
+}
+
+function addPierHingeAnchorBracket(
+  gateGroup: THREE.Group,
+  anchorInset: number,
   hingeX: number,
+  hingeZ: number,
+  y: number,
+  pylonOffset: number,
   sideSign: -1 | 1,
   outSign: -1 | 1,
   ironMat: THREE.Material,
   brassMat: THREE.Material,
 ): void {
-  const leaf = new THREE.Group();
-  leaf.position.set(hingeX, 0.26, -outSign * 0.36);
-  leaf.rotation.y = -sideSign * outSign * (Math.PI / 2 - 0.14);
+  const anchorX = sideSign * (pylonOffset - anchorInset);
+  const anchorZ = -outSign * anchorInset;
+  const dx = hingeX - anchorX;
+  const dz = hingeZ - anchorZ;
+  const span = Math.hypot(dx, dz);
+  const yaw = Math.atan2(-dz, dx);
 
-  const leafLen = 0.88;
-  const leafH = 1.62;
-  const dir = -sideSign;
+  // Axis-aligned forged iron corner wrap shoe clasping the pier corner (2cm proud of corner face, zero skew protrusion)
+  const shoeCenterX = sideSign * (pylonOffset - (anchorInset - 0.04));
+  const shoeCenterZ = -outSign * (anchorInset - 0.04);
+  const cornerShoe = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.13, 0.12), ironMat);
+  cornerShoe.position.set(shoeCenterX, y, shoeCenterZ);
+  gateGroup.add(cornerShoe);
 
-  const stileGeo = new THREE.BoxGeometry(0.055, leafH, 0.055);
-  for (const lx of [0, dir * leafLen]) {
-    const stile = new THREE.Mesh(stileGeo, ironMat);
-    stile.position.set(lx, leafH * 0.5, 0);
-    stile.castShadow = true;
-    leaf.add(stile);
+  for (const by of [-0.038, 0.038]) {
+    const bolt = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), brassMat);
+    bolt.position.set(
+      shoeCenterX - sideSign * 0.062,
+      y + by,
+      shoeCenterZ - outSign * 0.025,
+    );
+    const boltSide = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), brassMat);
+    boltSide.position.set(
+      shoeCenterX - sideSign * 0.025,
+      y + by,
+      shoeCenterZ - outSign * 0.062,
+    );
+    gateGroup.add(bolt, boltSide);
   }
 
-  for (const hy of [0.24, 1.38]) {
-    const hinge = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.036, 0.036, 0.08, 12),
+  // Horizontal forged iron pintle arm bridging corner shoe cleanly out to vertical hinge pin (stays within y ± 0.045m)
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(span, 0.064, 0.054), ironMat);
+  arm.position.set((anchorX + hingeX) * 0.5, y, (anchorZ + hingeZ) * 0.5);
+  arm.rotation.y = yaw;
+  arm.castShadow = true;
+
+  // Compact horizontal brass collar & forged web gusset kept strictly inside y ± 0.05m so no pier ledges are touched
+  const armCollar = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.074, 0.066), brassMat);
+  armCollar.position.set(anchorX + dx * 0.48, y, anchorZ + dz * 0.48);
+  armCollar.rotation.y = yaw;
+
+  // Cast-brass pintle pin barrel & acorn finial cap at exact hinge pivot
+  const pintleBarrel = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.054, 0.054, 0.13, 16),
+    brassMat,
+  );
+  pintleBarrel.position.set(hingeX, y, hingeZ);
+  const pintleCap = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), brassMat);
+  pintleCap.position.set(hingeX, y + 0.076, hingeZ);
+  const pintleBotCap = new THREE.Mesh(new THREE.SphereGeometry(0.031, 10, 8), brassMat);
+  pintleBotCap.position.set(hingeX, y - 0.076, hingeZ);
+
+  gateGroup.add(arm, armCollar, pintleBarrel, pintleCap, pintleBotCap);
+}
+
+function addDetailedGateLeaf(
+  parent: THREE.Group,
+  pylonOffset: number,
+  gateHalfW: number,
+  sideSign: -1 | 1,
+  outSign: -1 | 1,
+  ironMat: THREE.Material,
+  brassMat: THREE.Material,
+  basaltMat: THREE.Material,
+  accentSatinMat: THREE.Material,
+): void {
+  // Position hinge axis cleanly clear of pier plinth (footBrass ±0.57 & beltBrass ±0.565)
+  const hingeX = sideSign * (pylonOffset - 0.68);
+  const hingeZ = -outSign * 0.67;
+
+  // Grounded octagonal basalt & brass heel bearing plinth beneath pivot pin
+  const heelPlinth = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.105, 0.122, 0.075, 8),
+    basaltMat,
+  );
+  heelPlinth.position.set(hingeX, 0.038, hingeZ);
+  heelPlinth.receiveShadow = true;
+  const heelCup = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.068, 0.082, 0.042, 16),
+    brassMat,
+  );
+  heelCup.position.set(hingeX, 0.095, hingeZ);
+  parent.add(heelPlinth, heelCup);
+
+  // Three cantilevered masonry pintle-gudgeon brackets placed strictly in clear pier zones:
+  // y=0.60 (dado center, clear of cleats 0.35/0.86), y=1.32 (above pilBase 1.145), y=2.04 (mid pilaster)
+  for (const [hy, inset] of [
+    [0.60, 0.49],
+    [1.32, 0.46],
+    [2.04, 0.46],
+  ] as Array<[number, number]>) {
+    addPierHingeAnchorBracket(
+      parent,
+      inset,
+      hingeX,
+      hingeZ,
+      hy,
+      pylonOffset,
+      sideSign,
+      outSign,
+      ironMat,
       brassMat,
     );
-    hinge.position.set(0, hy, 0);
-    leaf.add(hinge);
   }
 
-  for (const ry of [0.12, 0.72, 1.44]) {
-    const rail = new THREE.Mesh(
-      new THREE.BoxGeometry(leafLen, 0.044, 0.044),
-      ironMat,
-    );
-    rail.position.set(dir * leafLen * 0.5, ry, 0);
-    leaf.add(rail);
-  }
+  const leaf = new THREE.Group();
+  leaf.position.set(hingeX, 0.11, hingeZ);
+  leaf.rotation.y = -sideSign * outSign * (Math.PI / 2 - 0.08);
 
-  const midTrim = new THREE.Mesh(
-    new THREE.BoxGeometry(leafLen - 0.04, 0.022, 0.050),
-    brassMat,
-  );
-  midTrim.position.set(dir * leafLen * 0.5, 0.72, 0);
-  leaf.add(midTrim);
-
-  const picketCount = 6;
+  const leafLen = Math.min(2.24, Math.max(1.88, gateHalfW * 0.53));
+  const dir = -sideSign;
+  const midU = leafLen * 0.5;
+  const slamU = leafLen - 0.048;
+  const heelU = 0.052;
+  const innerSpan = slamU - heelU;
   const geos = perimGeos();
-  for (let pi = 1; pi < picketCount; pi++) {
-    const t = pi / picketCount;
-    const px = dir * t * leafLen;
-    const archDrop = Math.sin(t * Math.PI) * 0.14;
-    const pH = leafH - 0.12 + archDrop;
-    const bar = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.014, 0.014, pH, 8),
-      ironMat,
-    );
-    bar.position.set(px, 0.12 + pH * 0.5, 0);
+  const lGeos = gateLeafGeos();
 
-    const spearBaseY = 0.12 + pH;
-    const collar = new THREE.Mesh(geos.spearCollarGeo, brassMat);
-    collar.position.set(px, spearBaseY, 0);
-    collar.scale.setScalar(0.85);
-    const spear = new THREE.Mesh(geos.mainSpearGeo, ironMat);
-    spear.position.set(px, spearBaseY + 0.025, 0);
-    spear.scale.setScalar(0.85);
-    const boss = new THREE.Mesh(new THREE.SphereGeometry(0.011, 8, 6), brassMat);
-    boss.position.set(px, spearBaseY + 0.068, 0);
-    leaf.add(bar, collar, spear, boss);
+  const crestArchY = (t: number) =>
+    1.94 + Math.sin(t * Math.PI * 0.5) * 0.44 - Math.sin(t * Math.PI * 2) * 0.042;
+  const lowerArchOffset = 0.20;
+
+  // 1. Heavy Heel Stile + Brass Finial Urn & Rising Slam Stile + Grand Imperial Fleur-de-Lis Crest
+  const heelStile = new THREE.Mesh(new THREE.BoxGeometry(0.084, 2.04, 0.084), ironMat);
+  heelStile.position.set(dir * heelU, 1.03, 0);
+  heelStile.castShadow = true;
+  const heelCap = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.048, 0.11), brassMat);
+  heelCap.position.set(dir * heelU, 2.07, 0);
+  const heelUrn = new THREE.Mesh(geos.urnLid, brassMat);
+  heelUrn.position.set(dir * heelU, 2.094, 0);
+  heelUrn.scale.setScalar(0.95);
+  leaf.add(heelStile, heelCap, heelUrn);
+
+  const slamTopY = 2.42;
+  const slamStile = new THREE.Mesh(new THREE.BoxGeometry(0.076, slamTopY, 0.076), ironMat);
+  slamStile.position.set(dir * slamU, slamTopY * 0.5 + 0.01, 0);
+  slamStile.castShadow = true;
+  const slamBead = new THREE.Mesh(new THREE.BoxGeometry(0.022, slamTopY - 0.08, 0.038), brassMat);
+  slamBead.position.set(dir * (slamU + 0.042), slamTopY * 0.5 + 0.01, 0);
+  const slamCap = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.045, 0.105), brassMat);
+  slamCap.position.set(dir * slamU, slamTopY + 0.028, 0);
+  const slamCollar = new THREE.Mesh(geos.spearCollarGeo, brassMat);
+  slamCollar.position.set(dir * slamU, slamTopY + 0.050, 0);
+  slamCollar.scale.setScalar(1.36);
+  const slamSpear = new THREE.Mesh(geos.stdSpearGeo, ironMat);
+  slamSpear.position.set(dir * slamU, slamTopY + 0.092, 0);
+  slamSpear.scale.setScalar(1.26);
+  const slamStud = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 6), brassMat);
+  slamStud.position.set(dir * slamU, slamTopY + 0.18, 0);
+  leaf.add(slamStile, slamBead, slamCap, slamCollar, slamSpear, slamStud);
+  for (const ws of [-1, 1]) {
+    const wing = new THREE.Mesh(geos.fleurWingGeo, brassMat);
+    wing.position.set(dir * slamU, slamTopY + 0.095, 0);
+    wing.scale.set(ws * 1.24, 1.24, 1.24);
+    leaf.add(wing);
   }
 
-  const scrollPts = [
-    new THREE.Vector3(dir * 0.18, 0.92, 0),
-    new THREE.Vector3(dir * 0.36, 1.24, 0),
-    new THREE.Vector3(dir * 0.54, 0.98, 0),
-    new THREE.Vector3(dir * 0.72, 1.22, 0),
-  ];
-  const scrollMesh = new THREE.Mesh(
-    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(scrollPts), 18, 0.012, 8, false),
+  // 2. Forged Tapered Strap Hinges + Dome Coach Bolts wrapping Heel Stile cleanly at bracket levels (0.49, 1.21, 1.93)
+  for (const hy of [0.49, 1.21, 1.93]) {
+    const strap = new THREE.Mesh(lGeos.strapGeo, ironMat);
+    strap.position.set(0, hy, 0);
+    if (dir < 0) strap.rotation.y = Math.PI;
+    leaf.add(strap);
+
+    for (const bx of [0.14, 0.26, 0.38]) {
+      for (const bz of [-0.048, 0.048]) {
+        const bolt = new THREE.Mesh(new THREE.SphereGeometry(0.013, 8, 6), brassMat);
+        bolt.position.set(dir * bx, hy, bz);
+        leaf.add(bolt);
+      }
+    }
+  }
+
+  // 3. Structural Horizontal Box Rails & Brushed Brass Moulding Fillets
+  for (const [ry, rh, rd, hasBrass] of [
+    [0.055, 0.068, 0.070, false],
+    [0.46, 0.058, 0.072, true],
+    [1.04, 0.060, 0.068, true],
+    [1.72, 0.050, 0.064, true],
+  ] as Array<[number, number, number, boolean]>) {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(leafLen - 0.14, rh, rd), ironMat);
+    rail.position.set(dir * midU, ry, 0);
+    rail.castShadow = true;
+    leaf.add(rail);
+    if (hasBrass) {
+      const trim = new THREE.Mesh(
+        new THREE.BoxGeometry(leafLen - 0.19, 0.020, rd + 0.012),
+        brassMat,
+      );
+      trim.position.set(dir * midU, ry, 0);
+      leaf.add(trim);
+    }
+  }
+
+  // 4. Twin-Bay Riveted Coffered Kick-Plate Dado Panel (y = 0.08 .. 0.44m)
+  const kickPlate = new THREE.Mesh(
+    new THREE.BoxGeometry(leafLen - 0.14, 0.36, 0.036),
+    ironMat,
+  );
+  kickPlate.position.set(dir * midU, 0.258, 0);
+  const kickMullion = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.38, 0.062), ironMat);
+  kickMullion.position.set(dir * midU, 0.258, 0);
+  const kickMullionStud = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.12, 0.074), brassMat);
+  kickMullionStud.position.set(dir * midU, 0.258, 0);
+  leaf.add(kickPlate, kickMullion, kickMullionStud);
+
+  const bayHalfW = (leafLen - 0.26) * 0.22;
+  for (const bayFrac of [0.275, 0.725]) {
+    const bu = leafLen * bayFrac;
+    const brassFrame = new THREE.Mesh(
+      new THREE.BoxGeometry(bayHalfW * 2 + 0.07, 0.25, 0.046),
+      brassMat,
+    );
+    brassFrame.position.set(dir * bu, 0.258, 0);
+    const basaltCoffer = new THREE.Mesh(
+      new THREE.BoxGeometry(bayHalfW * 2, 0.185, 0.054),
+      basaltMat,
+    );
+    basaltCoffer.position.set(dir * bu, 0.258, 0);
+    const rosetteRing = new THREE.Mesh(new THREE.TorusGeometry(0.062, 0.010, 8, 18), brassMat);
+    rosetteRing.position.set(dir * bu, 0.258, 0);
+    const rosetteDisc = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.046, 0.046, 0.062, 16),
+      brassMat,
+    );
+    rosetteDisc.rotation.x = Math.PI / 2;
+    rosetteDisc.position.set(dir * bu, 0.258, 0);
+    const rosetteDiamond = new THREE.Mesh(
+      new THREE.BoxGeometry(0.038, 0.038, 0.070),
+      ironMat,
+    );
+    rosetteDiamond.position.set(dir * bu, 0.258, 0);
+    rosetteDiamond.rotation.z = Math.PI / 4;
+    leaf.add(brassFrame, basaltCoffer, rosetteRing, rosetteDisc, rosetteDiamond);
+
+    for (const cx of [-bayHalfW - 0.015, bayHalfW + 0.015]) {
+      for (const cy of [0.155, 0.36]) {
+        for (const cz of [-0.028, 0.028]) {
+          const cornerStud = new THREE.Mesh(new THREE.SphereGeometry(0.011, 8, 6), brassMat);
+          cornerStud.position.set(dir * bu + cx, cy, cz);
+          leaf.add(cornerStud);
+        }
+      }
+    }
+  }
+
+  for (let ri = 0; ri < 11; ri++) {
+    const ru = 0.14 + (ri / 10) * (leafLen - 0.28);
+    for (const ry of [0.105, 0.415]) {
+      for (const rz of [-0.025, 0.025]) {
+        const riv = new THREE.Mesh(new THREE.SphereGeometry(0.010, 6, 5), brassMat);
+        riv.position.set(dir * ru, ry, rz);
+        leaf.add(riv);
+      }
+    }
+  }
+
+  // 5. Twin Swept S-Curve Crown Arch Chords + Brass Crown Rib
+  const topCurvePts: THREE.Vector3[] = [];
+  const lowCurvePts: THREE.Vector3[] = [];
+  const trimCurvePts: THREE.Vector3[] = [];
+  const curveSamples = 24;
+  for (let i = 0; i <= curveSamples; i++) {
+    const t = i / curveSamples;
+    const ux = dir * (heelU + t * innerSpan);
+    const uy = crestArchY(t);
+    topCurvePts.push(new THREE.Vector3(ux, uy, 0));
+    lowCurvePts.push(new THREE.Vector3(ux, uy - lowerArchOffset, 0));
+    trimCurvePts.push(new THREE.Vector3(ux, uy + 0.030, 0));
+  }
+  const topChord = new THREE.Mesh(
+    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(topCurvePts), 32, 0.026, 8, false),
+    ironMat,
+  );
+  topChord.castShadow = true;
+  const lowChord = new THREE.Mesh(
+    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(lowCurvePts), 32, 0.022, 8, false),
+    ironMat,
+  );
+  const crownBrassBead = new THREE.Mesh(
+    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(trimCurvePts), 32, 0.011, 8, false),
     brassMat,
   );
-  leaf.add(scrollMesh);
+  leaf.add(topChord, lowChord, crownBrassBead);
+
+  // 6. Central Layered Forged Heraldic Shield & Compass Rosette Medallion + 4 S-Scroll Wings
+  const medU = midU;
+  const medY = 1.38;
+  const medOuterR = 0.285;
+  const medOuterRing = new THREE.Mesh(new THREE.TorusGeometry(medOuterR, 0.022, 10, 28), ironMat);
+  medOuterRing.position.set(dir * medU, medY, 0);
+  const medBrassRing = new THREE.Mesh(new THREE.TorusGeometry(0.222, 0.015, 8, 24), brassMat);
+  medBrassRing.position.set(dir * medU, medY, 0);
+  const medShield = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.205, 0.205, 0.028, 20),
+    accentSatinMat,
+  );
+  medShield.rotation.x = Math.PI / 2;
+  medShield.position.set(dir * medU, medY, 0);
+  const medInnerRing = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.011, 8, 20), brassMat);
+  medInnerRing.position.set(dir * medU, medY, 0);
+  const medBoss = new THREE.Mesh(new THREE.SphereGeometry(0.044, 12, 8), brassMat);
+  medBoss.scale.set(1, 1, 0.65);
+  medBoss.position.set(dir * medU, medY, 0);
+  leaf.add(medOuterRing, medBrassRing, medShield, medInnerRing, medBoss);
+
+  for (let r = 0; r < 4; r++) {
+    const ray = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.40, 6), brassMat);
+    ray.position.set(dir * medU, medY, 0);
+    ray.rotation.z = (r / 4) * Math.PI;
+    leaf.add(ray);
+  }
+
+  for (const sx of [-1, 1] as const) {
+    for (const sy of [-1, 1] as const) {
+      const wing = new THREE.Mesh(lGeos.wingScrollGeo, sx * sy > 0 ? brassMat : ironMat);
+      wing.position.set(dir * medU + sx * 0.20, medY + sy * 0.16, 0);
+      wing.scale.set(sx, sy, 1);
+      const wingClamp = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.042, 0.048), brassMat);
+      wingClamp.position.set(dir * medU + sx * 0.26, medY + sy * 0.11, 0);
+      const wingBud = new THREE.Mesh(new THREE.SphereGeometry(0.017, 8, 6), brassMat);
+      wingBud.position.set(dir * medU + sx * 0.51, medY + sy * 0.248, 0);
+      leaf.add(wing, wingClamp, wingBud);
+    }
+  }
+
+  // 7. Dense Forged Square-Stock Balustrade Pickets, Dog-Bars, Spandrel Frieze & Alternating Spears
+  const picketCount = 10;
+  const collarBoxGeo = new THREE.BoxGeometry(0.046, 0.044, 0.048);
+  const archRingGeo = new THREE.TorusGeometry(0.068, 0.011, 8, 18);
+  const archInnerRingGeo = new THREE.TorusGeometry(0.036, 0.008, 6, 14);
+  const dogRingGeo = new THREE.TorusGeometry(0.048, 0.009, 6, 14);
+
+  for (let i = 1; i <= picketCount; i++) {
+    const t = i / (picketCount + 1);
+    const pu = heelU + t * innerSpan;
+    const px = dir * pu;
+    const topY = crestArchY(t);
+    const lowArchY = topY - lowerArchOffset;
+    const dxMed = pu - medU;
+
+    if (Math.abs(dxMed) < medOuterR - 0.025) {
+      // Split picket cleanly around central medallion ring with welded collars
+      const ringDy = Math.sqrt(Math.max(0, medOuterR * medOuterR - dxMed * dxMed));
+      const botEnd = medY - ringDy;
+      const topStart = medY + ringDy;
+      const hBot = botEnd - 0.46;
+      const hTop = topY - topStart;
+      if (hBot > 0.06) {
+        const pBot = new THREE.Mesh(new THREE.BoxGeometry(0.026, hBot, 0.026), ironMat);
+        pBot.position.set(px, 0.46 + hBot * 0.5, 0);
+        const colBot = new THREE.Mesh(collarBoxGeo, brassMat);
+        colBot.position.set(px, botEnd, 0);
+        leaf.add(pBot, colBot);
+      }
+      if (hTop > 0.06) {
+        const pTop = new THREE.Mesh(new THREE.BoxGeometry(0.026, hTop, 0.026), ironMat);
+        pTop.position.set(px, topStart + hTop * 0.5, 0);
+        const colTop = new THREE.Mesh(collarBoxGeo, brassMat);
+        colTop.position.set(px, topStart, 0);
+        leaf.add(pTop, colTop);
+      }
+    } else {
+      const fullH = topY - 0.46;
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.026, fullH, 0.026), ironMat);
+      bar.position.set(px, 0.46 + fullH * 0.5, 0);
+      bar.castShadow = true;
+      leaf.add(bar);
+    }
+
+    // Forged rail knuckle collars where pickets pierce horizontal & swept arch rails
+    for (const cy of [1.04, 1.72, lowArchY, topY]) {
+      if (Math.abs(dxMed) < medOuterR - 0.025 && cy > medY - medOuterR && cy < medY + medOuterR) {
+        continue;
+      }
+      const col = new THREE.Mesh(collarBoxGeo, ironMat);
+      col.position.set(px, cy, 0);
+      leaf.add(col);
+    }
+
+    // Alternating Fleur-de-Lis & Broad-Lance forged spearhead crest finials
+    const isStandard = i % 2 === 0;
+    const collar = new THREE.Mesh(geos.spearCollarGeo, isStandard ? brassMat : ironMat);
+    collar.position.set(px, topY + 0.015, 0);
+    collar.scale.setScalar(isStandard ? 1.08 : 0.92);
+    const blade = new THREE.Mesh(
+      isStandard ? geos.stdSpearGeo : geos.mainSpearGeo,
+      ironMat,
+    );
+    blade.position.set(px, topY + (isStandard ? 0.052 : 0.044), 0);
+    blade.scale.setScalar(isStandard ? 0.96 : 0.90);
+    leaf.add(collar, blade);
+
+    if (isStandard) {
+      const stud = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), brassMat);
+      stud.position.set(px, topY + 0.115, 0);
+      leaf.add(stud);
+      for (const ws of [-1, 1]) {
+        const wing = new THREE.Mesh(geos.fleurWingGeo, brassMat);
+        wing.position.set(px, topY + 0.054, 0);
+        wing.scale.set(ws, 1, 1);
+        leaf.add(wing);
+      }
+    } else {
+      const neckBead = new THREE.Mesh(new THREE.TorusGeometry(0.021, 0.006, 6, 12), brassMat);
+      neckBead.rotation.x = Math.PI / 2;
+      neckBead.position.set(px, topY + 0.040, 0);
+      leaf.add(neckBead);
+    }
+  }
+
+  // Bay midpoints: alternating dog-bars (y = 0.46..0.92), upper spandrel rings, and rising frieze rings
+  for (let i = 0; i <= picketCount; i++) {
+    const tMid = (i + 0.5) / (picketCount + 1);
+    const bu = heelU + tMid * innerSpan;
+    const bx = dir * bu;
+    const topY = crestArchY(tMid);
+    const lowY = topY - lowerArchOffset;
+
+    // Twin-chord swept crown filigree ring + inner brass eyelet + rivet
+    const ringOuter = new THREE.Mesh(archRingGeo, ironMat);
+    ringOuter.position.set(bx, (topY + lowY) * 0.5, 0);
+    const ringInner = new THREE.Mesh(archInnerRingGeo, brassMat);
+    ringInner.position.set(bx, (topY + lowY) * 0.5, 0);
+    const ringBoss = new THREE.Mesh(new THREE.SphereGeometry(0.013, 8, 6), brassMat);
+    ringBoss.position.set(bx, (topY + lowY) * 0.5, 0);
+    leaf.add(ringOuter, ringInner, ringBoss);
+
+    // Rising spandrel gallery ring between horizontal frieze (y=1.72) and swept lower arch chord
+    const spandrelGap = lowY - 1.72;
+    if (spandrelGap > 0.16) {
+      const spR = Math.min(0.088, spandrelGap * 0.36);
+      const spRing = new THREE.Mesh(new THREE.TorusGeometry(spR, 0.010, 8, 16), brassMat);
+      spRing.position.set(bx, 1.72 + spandrelGap * 0.5, 0);
+      const spStud = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), ironMat);
+      spStud.position.set(bx, 1.72 + spandrelGap * 0.5, 0);
+      leaf.add(spRing, spStud);
+    }
+
+    // Lower gallery dog-bars with miniature beveled spearheads & base rings
+    if (i > 0 && i < picketCount) {
+      const dog = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.42, 8), ironMat);
+      dog.position.set(bx, 0.67, 0);
+      const dCollar = new THREE.Mesh(geos.spearCollarGeo, brassMat);
+      dCollar.position.set(bx, 0.88, 0);
+      dCollar.scale.setScalar(0.70);
+      const dTip = new THREE.Mesh(geos.dogSpearGeo, ironMat);
+      dTip.position.set(bx, 0.902, 0);
+      const dRing = new THREE.Mesh(dogRingGeo, brassMat);
+      dRing.position.set(bx, 0.58, 0);
+      leaf.add(dog, dCollar, dTip, dRing);
+    }
+  }
+
+  // 8. Lower Arcade Ogee Volute Scrollwork Pairs flanking center bay (y = 0.52 .. 0.94m)
+  for (const scrollU of [leafLen * 0.27, leafLen * 0.73]) {
+    for (const sx of [-1, 1] as const) {
+      const scroll = new THREE.Mesh(lGeos.lowerVoluteGeo, ironMat);
+      scroll.position.set(dir * scrollU + sx * 0.03, 0.52, 0);
+      scroll.scale.set(sx, 1, 1);
+      const sBoss = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 6), brassMat);
+      sBoss.position.set(dir * scrollU + sx * 0.045, 0.785, 0);
+      leaf.add(scroll, sBoss);
+    }
+    const centerOrb = new THREE.Mesh(new THREE.SphereGeometry(0.020, 8, 6), brassMat);
+    centerOrb.position.set(dir * scrollU, 0.74, 0);
+    leaf.add(centerOrb);
+  }
+
+  // 9. Articulated Mortise Lockbox, Beveled Brass Escutcheon, Pull Rings & Ground Cane Drop-Bolt
+  const lockU = slamU - 0.14;
+  const lockHousing = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.25, 0.076), ironMat);
+  lockHousing.position.set(dir * lockU, 1.04, 0);
+  const escPlate = new THREE.Mesh(new THREE.BoxGeometry(0.125, 0.20, 0.088), brassMat);
+  escPlate.position.set(dir * lockU, 1.04, 0);
+  leaf.add(lockHousing, escPlate);
+
+  for (const rz of [-0.048, 0.048]) {
+    const pullMount = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.022, 0.026, 0.016, 12),
+      brassMat,
+    );
+    pullMount.rotation.x = Math.PI / 2;
+    pullMount.position.set(dir * lockU, 1.06, rz);
+    const pullRing = new THREE.Mesh(new THREE.TorusGeometry(0.040, 0.0095, 8, 18), brassMat);
+    pullRing.position.set(dir * lockU, 1.015, rz + Math.sign(rz) * 0.014);
+    const keyWard = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.036, 0.012), ironMat);
+    keyWard.position.set(dir * lockU, 0.965, rz * 0.92);
+    leaf.add(pullMount, pullRing, keyWard);
+  }
+
+  // Solid brass cane drop-bolt rod & grounded floor keeper stop beneath slam stile
+  const boltU = slamU - 0.072;
+  const caneRod = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.64, 10), brassMat);
+  caneRod.position.set(dir * boltU, 0.25, 0.048);
+  const caneCrook = new THREE.Mesh(lGeos.caneCrookGeo, brassMat);
+  caneCrook.position.set(dir * boltU, 0.56, 0.048);
+  for (const gy of [0.14, 0.44]) {
+    const guide = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.038, 0.042), ironMat);
+    guide.position.set(dir * boltU, gy, 0.042);
+    leaf.add(guide);
+  }
+  const thresholdKeeper = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.045, 0.20), basaltMat);
+  thresholdKeeper.position.set(dir * boltU, -0.088, 0.048);
+  const keeperBrassSocket = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.038, 0.044, 0.022, 12),
+    brassMat,
+  );
+  keeperBrassSocket.position.set(dir * boltU, -0.064, 0.048);
+  leaf.add(caneRod, caneCrook, thresholdKeeper, keeperBrassSocket);
 
   parent.add(leaf);
 }
@@ -351,8 +870,8 @@ function addTopSuspendedGateCoachLantern(
   // Wall escutcheon plate + brass center strip + 4 rivets
   const wallPlate = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.44, 0.032), ironMat);
   wallPlate.position.set(0, -0.06, 0.004);
-  const innerPlate = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.34, 0.042), brassMat);
-  innerPlate.position.set(0, -0.06, 0.008);
+  const innerPlate = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.34, 0.024), brassMat);
+  innerPlate.position.set(0, -0.06, 0.016);
   g.add(wallPlate, innerPlate);
 
   for (const [rx, ry] of [
@@ -518,7 +1037,7 @@ export function buildMonumentalPrecinctGate(
         const pilBase = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.07, 0.25), brassMat);
         pilBase.position.set(cx, 1.11, cz);
         const pilCap = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.08, 0.26), limestoneMat);
-        pilCap.position.set(cx, 3.63, cz);
+        pilCap.position.set(cx, 3.635, cz);
 
         const fluteStripX = new THREE.Mesh(new THREE.BoxGeometry(0.024, 2.28, 0.232), basaltMat);
         fluteStripX.position.set(cx, 2.37, cz);
@@ -539,52 +1058,56 @@ export function buildMonumentalPrecinctGate(
       faceG.position.set(fx, 0, fz);
       faceG.rotation.y = ry;
 
-      const nicheFrame = new THREE.Mesh(new THREE.BoxGeometry(0.46, 2.12, 0.022), brassMat);
-      nicheFrame.position.set(0, 2.36, 0.008);
-      const nicheInset = new THREE.Mesh(new THREE.BoxGeometry(0.39, 2.02, 0.028), basaltMat);
-      nicheInset.position.set(0, 2.36, 0.012);
+      const nicheFrame = new THREE.Mesh(new THREE.BoxGeometry(0.46, 2.12, 0.020), brassMat);
+      nicheFrame.position.set(0, 2.36, 0.005);
+      const nicheInset = new THREE.Mesh(new THREE.BoxGeometry(0.39, 2.02, 0.018), basaltMat);
+      nicheInset.position.set(0, 2.36, 0.015);
 
-      const archHood = new THREE.Mesh(
-        new THREE.TorusGeometry(0.18, 0.026, 8, 18, Math.PI),
-        limestoneMat,
-      );
-      archHood.position.set(0, 3.16, 0.026);
-      const keystone = new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.098, 0.044), brassMat);
-      keystone.position.set(0, 3.35, 0.028);
+      if (!isWalkwayInner) {
+        const archHood = new THREE.Mesh(
+          new THREE.TorusGeometry(0.18, 0.026, 8, 18, Math.PI),
+          limestoneMat,
+        );
+        archHood.position.set(0, 3.16, 0.028);
+        const keystone = new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.098, 0.044), brassMat);
+        keystone.position.set(0, 3.35, 0.030);
+        faceG.add(archHood, keystone);
+      }
 
-      const accentInlay = new THREE.Mesh(
-        new THREE.BoxGeometry(0.056, 1.38, 0.018),
-        accentSatinMat,
-      );
-      accentInlay.position.set(0, 2.32, 0.024);
+      // Vertical inlay recessed strip stepped cleanly proud of nicheInset (0.024) and stopped cleanly below rosette (2.94)
       const inlayTrim = new THREE.Mesh(
-        new THREE.BoxGeometry(0.088, 1.42, 0.012),
+        new THREE.BoxGeometry(0.088, 1.12, 0.012),
         brassMat,
       );
-      inlayTrim.position.set(0, 2.32, 0.020);
+      inlayTrim.position.set(0, 2.12, 0.027);
+      const accentInlay = new THREE.Mesh(
+        new THREE.BoxGeometry(0.056, 1.06, 0.012),
+        accentSatinMat,
+      );
+      accentInlay.position.set(0, 2.12, 0.034);
 
       const rosette = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.088, 0.096, 0.024, 12),
+        new THREE.CylinderGeometry(0.088, 0.096, 0.020, 12),
         brassMat,
       );
       rosette.rotation.x = Math.PI / 2;
-      rosette.position.set(0, 2.94, 0.028);
+      rosette.position.set(0, 2.94, 0.032);
       const rosetteCenter = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 8), basaltMat);
-      rosetteCenter.position.set(0, 2.94, 0.042);
+      rosetteCenter.position.set(0, 2.94, 0.044);
 
-      faceG.add(nicheFrame, nicheInset, archHood, keystone, inlayTrim, accentInlay, rosette, rosetteCenter);
+      faceG.add(nicheFrame, nicheInset, inlayTrim, accentInlay, rosette, rosetteCenter);
 
       if (isFrontOrBack) {
         const pBoardBacking = new THREE.Mesh(
-          new THREE.BoxGeometry(0.54, 0.36, 0.032),
+          new THREE.BoxGeometry(0.54, 0.36, 0.026),
           brassMat,
         );
-        pBoardBacking.position.set(0, 1.88, 0.028);
+        pBoardBacking.position.set(0, 1.88, 0.048);
         const pBoardFace = new THREE.Mesh(
           new THREE.PlaneGeometry(0.48, 0.30),
           pylonCrestMat,
         );
-        pBoardFace.position.set(0, 1.88, 0.046);
+        pBoardFace.position.set(0, 1.88, 0.063);
         faceG.add(pBoardBacking, pBoardFace);
       }
 
@@ -668,11 +1191,14 @@ export function buildMonumentalPrecinctGate(
 
     addDetailedGateLeaf(
       gateGroup,
-      sideSign * (pylonOffset - 0.45),
+      pylonOffset,
+      gateHalfW,
       sideSign,
       localOutSign,
       ironMat,
       brassMat,
+      basaltMat,
+      accentSatinMat,
     );
   }
 
@@ -765,6 +1291,16 @@ export function buildMonumentalPrecinctGate(
           ring.position.set(bx, yBot + h * 0.5, zOff);
           gateGroup.add(ring);
         }
+      }
+
+      // Flanking forged haunch spandrel scrolls bridging arch chord cleanly into corbel bays
+      for (const sSign of [-1, 1] as const) {
+        const haunchScroll = new THREE.Mesh(gateLeafGeos().archHaunchGeo, ironMat);
+        haunchScroll.position.set(sSign * (archSpanHalf - 0.14), 4.18, zOff);
+        haunchScroll.scale.x = -sSign;
+        const haunchStud = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), brassMat);
+        haunchStud.position.set(sSign * (archSpanHalf - 0.26), 4.30, zOff);
+        gateGroup.add(haunchScroll, haunchStud);
       }
     }
 
@@ -1107,8 +1643,23 @@ export function buildMonumentalPrecinctGate(
           brassMat,
         );
         ring.position.set(px, py + 0.16, 0);
-        gateGroup.add(ring);
+        const stud = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 6), ironMat);
+        stud.position.set(px, py + 0.16, 0);
+        gateGroup.add(ring, stud);
       }
+      if (i % 3 === 0 && i >= 3 && i <= picketCount - 3) {
+        const crestSpire = new THREE.Mesh(perimGeos().mainSpearGeo, brassMat);
+        crestSpire.position.set(px, py + 0.34, 0);
+        crestSpire.scale.setScalar(0.82);
+        gateGroup.add(crestSpire);
+      }
+    }
+
+    for (const sSign of [-1, 1] as const) {
+      const haunchScroll = new THREE.Mesh(gateLeafGeos().archHaunchGeo, ironMat);
+      haunchScroll.position.set(sSign * (archSpanHalf - 0.10), 3.74, 0);
+      haunchScroll.scale.x = -sSign;
+      gateGroup.add(haunchScroll);
     }
 
     const apexY = archY(0.5);
@@ -1779,66 +2330,72 @@ export function buildDetailedPrecinctPerimeter(
   const perimeterGroup = new THREE.Group();
   perimeterGroup.position.y = plazaTopY;
 
-  const buildSide = (fixedAxis: 'x' | 'z', fixedVal: number, spanHalf: number) => {
-    // Gate pylon outer dado reaches gateHalfW + 0.84, shaft reaches gateHalfW + 0.77.
-    // Corner bastion shaft reaches spanHalf - 0.36, plinth reaches spanHalf - 0.53.
-    const gateEmbed = spec.gateHalfW + 0.72;
-    const cornerEmbed = spanHalf - 0.30;
+  const buildRunBetween = (
+    fixedAxis: 'x' | 'z',
+    fixedVal: number,
+    a: number,
+    b: number,
+    startIsGate: boolean,
+    endIsGate: boolean,
+    pierParityOffset = 0,
+  ) => {
     const pierJoinHalf = 0.25; // embeds 4cm cleanly inside intermediate pier core (0.29)
-
-    const bayAnchorStart = spec.gateHalfW + 0.78;
-    const bayAnchorEnd = spanHalf - 0.38;
-    const totalRun = Math.max(2.0, bayAnchorEnd - bayAnchorStart);
-    const bayCount = Math.max(3, Math.round(totalRun / 5.2));
+    const anchorStart = startIsGate ? a + 0.78 : a + 0.38;
+    const anchorEnd = endIsGate ? b - 0.78 : b - 0.38;
+    const embedStart = startIsGate ? a + 0.72 : a + 0.30;
+    const embedEnd = endIsGate ? b - 0.72 : b - 0.30;
+    const totalRun = Math.max(2.0, anchorEnd - anchorStart);
+    const bayCount = Math.max(2, Math.round(totalRun / 5.2));
     const bayStep = totalRun / bayCount;
     const rotY = fixedAxis === 'x' ? Math.PI / 2 : 0;
 
-    for (const sign of [-1, 1] as const) {
-      for (let bi = 0; bi < bayCount; bi++) {
-        const j0 = bayAnchorStart + bi * bayStep;
-        const j1 = bayAnchorStart + (bi + 1) * bayStep;
-        const segStart = bi === 0 ? gateEmbed : j0 + pierJoinHalf;
-        const segEnd = bi === bayCount - 1 ? cornerEmbed : j1 - pierJoinHalf;
-        const bayLen = Math.max(0.8, segEnd - segStart);
-        const midAlong = sign * ((segStart + segEnd) * 0.5);
+    for (let bi = 0; bi < bayCount; bi++) {
+      const j0 = anchorStart + bi * bayStep;
+      const j1 = anchorStart + (bi + 1) * bayStep;
+      const segStart = bi === 0 ? embedStart : j0 + pierJoinHalf;
+      const segEnd = bi === bayCount - 1 ? embedEnd : j1 - pierJoinHalf;
+      const bayLen = Math.max(0.8, segEnd - segStart);
+      const midAlong = (segStart + segEnd) * 0.5;
 
-        const bx = fixedAxis === 'x' ? fixedVal : midAlong;
-        const bz = fixedAxis === 'z' ? fixedVal : midAlong;
-        buildPerimeterFenceBay(
+      const bx = fixedAxis === 'x' ? fixedVal : midAlong;
+      const bz = fixedAxis === 'z' ? fixedVal : midAlong;
+      buildPerimeterFenceBay(
+        perimeterGroup,
+        bx,
+        bz,
+        rotY,
+        bayLen,
+        basaltMat,
+        limestoneMat,
+        sandstoneMat,
+        brassMat,
+        ironMat,
+        accentSatinMat,
+      );
+
+      if (bi < bayCount - 1) {
+        const px = fixedAxis === 'x' ? fixedVal : j1;
+        const pz = fixedAxis === 'z' ? fixedVal : j1;
+        buildPerimeterPierOrBastion(
           perimeterGroup,
-          bx,
-          bz,
-          rotY,
-          bayLen,
+          px,
+          pz,
+          (bi + pierParityOffset) % 2 === 0 ? 'lantern' : 'urn',
           basaltMat,
           limestoneMat,
           sandstoneMat,
           brassMat,
           ironMat,
           accentSatinMat,
+          lanternMats,
         );
-
-        // Intermediate pier at junction between bays (skip bi === bayCount - 1 which meets corner bastion)
-        if (bi < bayCount - 1) {
-          const pierAlong = sign * j1;
-          const px = fixedAxis === 'x' ? fixedVal : pierAlong;
-          const pz = fixedAxis === 'z' ? fixedVal : pierAlong;
-          buildPerimeterPierOrBastion(
-            perimeterGroup,
-            px,
-            pz,
-            bi % 2 === 0 ? 'lantern' : 'urn',
-            basaltMat,
-            limestoneMat,
-            sandstoneMat,
-            brassMat,
-            ironMat,
-            accentSatinMat,
-            lanternMats,
-          );
-        }
       }
     }
+  };
+
+  const buildSide = (fixedAxis: 'x' | 'z', fixedVal: number, spanHalf: number) => {
+    buildRunBetween(fixedAxis, fixedVal, -spanHalf, -spec.gateHalfW, false, true);
+    buildRunBetween(fixedAxis, fixedVal, spec.gateHalfW, spanHalf, true, false);
   };
 
   buildSide('z', -spec.halfZ, spec.halfX);
@@ -1863,6 +2420,121 @@ export function buildDetailedPrecinctPerimeter(
         lanternMats,
       );
     }
+  }
+
+  group.add(perimeterGroup);
+}
+
+/**
+ * Builds a tight polygon-hugged perimeter wall & corner bastions for stepped precincts
+ * (such as the Open Source Sanctuary), splitting gate segments cleanly at gateHalfW.
+ */
+export function buildSteppedPrecinctPerimeter(
+  group: THREE.Group,
+  segments: ReadonlyArray<SteppedWallSegment>,
+  cornerVertices: ReadonlyArray<[number, number]>,
+  gateHalfW: number,
+  plazaTopY: number,
+  mats: PortfolioCampusMaterials,
+  archAccentMat: THREE.Material,
+  lanternMats: HeritageLanternMaterialSet,
+): void {
+  const basaltMat = getCarvedCharcoalBasaltMat(mats);
+  const limestoneMat = lanternMats.carvedLimestone ?? mats.sandstoneMat;
+  const sandstoneMat = mats.sandstoneMat;
+  const brassMat = mats.brassMat;
+  const ironMat = lanternMats.wroughtIron;
+  const accentInfo = resolveAccentPalette(archAccentMat);
+  const accentSatinMat = getRestrainedSatinAccentMat(mats, archAccentMat, accentInfo.hex);
+
+  const perimeterGroup = new THREE.Group();
+  perimeterGroup.position.y = plazaTopY;
+
+  const buildRunBetween = (
+    fixedAxis: 'x' | 'z',
+    fixedVal: number,
+    a: number,
+    b: number,
+    startIsGate: boolean,
+    endIsGate: boolean,
+  ) => {
+    const pierJoinHalf = 0.25;
+    const anchorStart = startIsGate ? a + 0.78 : a + 0.38;
+    const anchorEnd = endIsGate ? b - 0.78 : b - 0.38;
+    const embedStart = startIsGate ? a + 0.72 : a + 0.30;
+    const embedEnd = endIsGate ? b - 0.72 : b - 0.30;
+    const totalRun = Math.max(2.0, anchorEnd - anchorStart);
+    const bayCount = Math.max(2, Math.round(totalRun / 5.2));
+    const bayStep = totalRun / bayCount;
+    const rotY = fixedAxis === 'x' ? Math.PI / 2 : 0;
+
+    for (let bi = 0; bi < bayCount; bi++) {
+      const j0 = anchorStart + bi * bayStep;
+      const j1 = anchorStart + (bi + 1) * bayStep;
+      const segStart = bi === 0 ? embedStart : j0 + pierJoinHalf;
+      const segEnd = bi === bayCount - 1 ? embedEnd : j1 - pierJoinHalf;
+      const bayLen = Math.max(0.8, segEnd - segStart);
+      const midAlong = (segStart + segEnd) * 0.5;
+
+      const bx = fixedAxis === 'x' ? fixedVal : midAlong;
+      const bz = fixedAxis === 'z' ? fixedVal : midAlong;
+      buildPerimeterFenceBay(
+        perimeterGroup,
+        bx,
+        bz,
+        rotY,
+        bayLen,
+        basaltMat,
+        limestoneMat,
+        sandstoneMat,
+        brassMat,
+        ironMat,
+        accentSatinMat,
+      );
+
+      if (bi < bayCount - 1) {
+        const px = fixedAxis === 'x' ? fixedVal : j1;
+        const pz = fixedAxis === 'z' ? fixedVal : j1;
+        buildPerimeterPierOrBastion(
+          perimeterGroup,
+          px,
+          pz,
+          bi % 2 === 0 ? 'lantern' : 'urn',
+          basaltMat,
+          limestoneMat,
+          sandstoneMat,
+          brassMat,
+          ironMat,
+          accentSatinMat,
+          lanternMats,
+        );
+      }
+    }
+  };
+
+  for (const seg of segments) {
+    if (seg.gateSide) {
+      buildRunBetween(seg.axis, seg.fixedVal, seg.spanMin, -gateHalfW, false, true);
+      buildRunBetween(seg.axis, seg.fixedVal, gateHalfW, seg.spanMax, true, false);
+    } else {
+      buildRunBetween(seg.axis, seg.fixedVal, seg.spanMin, seg.spanMax, false, false);
+    }
+  }
+
+  for (const [cx, cz] of cornerVertices) {
+    buildPerimeterPierOrBastion(
+      perimeterGroup,
+      cx,
+      cz,
+      'corner-bastion',
+      basaltMat,
+      limestoneMat,
+      sandstoneMat,
+      brassMat,
+      ironMat,
+      accentSatinMat,
+      lanternMats,
+    );
   }
 
   group.add(perimeterGroup);
