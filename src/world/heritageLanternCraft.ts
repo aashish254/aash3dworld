@@ -576,27 +576,31 @@ export function buildDetailedHexLanternCage(
   const botR = radius * 0.80;
   const topR = radius * 1.05;
   const midR = (botR + topR) * 0.5;
+  // Scale internal vertical hardware down for short micro-lanterns (0.20-0.30m)
+  // so the brass burner/socket never buries the glowing Edison filament & halo!
+  const hs = Math.min(1, Math.max(0.36, height / 0.44));
+  const panTopY = 0.056 * Math.max(0.48, hs);
 
   // 1. Sculpted 24-seg Turned Bottom Gallery Pan & Molded Brass Collar
   const panPts = [
     new THREE.Vector2(0.001, 0.0),
     new THREE.Vector2(botR * 0.62, 0.0),
-    new THREE.Vector2(botR * 0.86, 0.018),
-    new THREE.Vector2(botR + 0.026, 0.044),
-    new THREE.Vector2(botR + 0.02, 0.056),
-    new THREE.Vector2(botR * 0.72, 0.056),
-    new THREE.Vector2(0.001, 0.042),
+    new THREE.Vector2(botR * 0.86, panTopY * 0.32),
+    new THREE.Vector2(botR + 0.026, panTopY * 0.78),
+    new THREE.Vector2(botR + 0.02, panTopY),
+    new THREE.Vector2(botR * 0.72, panTopY),
+    new THREE.Vector2(0.001, panTopY * 0.75),
   ];
   const panGeo = new THREE.LatheGeometry(panPts, Math.max(20, sides * 3));
   panGeo.computeVertexNormals();
   const botPan = new THREE.Mesh(panGeo, mats.wroughtIron);
 
   const botBrassRing = new THREE.Mesh(
-    new THREE.TorusGeometry(botR + 0.022, 0.011, 10, Math.max(20, sides * 3)),
+    new THREE.TorusGeometry(botR + 0.022, 0.011 * Math.max(0.7, hs), 10, Math.max(20, sides * 3)),
     mats.brass,
   );
   botBrassRing.rotation.x = Math.PI / 2;
-  botBrassRing.position.y = 0.054;
+  botBrassRing.position.y = panTopY;
   cage.add(botPan, botBrassRing);
 
   if (opts.hangingDrop) {
@@ -608,79 +612,86 @@ export function buildDetailedHexLanternCage(
   }
 
   // 2. Heritage Brass Burner Gallery, Porcelain Insulator, Tungsten Edison Filaments & Hurricane Chimney
+  const fountH = 0.036 * hs;
   const fountBase = new THREE.Mesh(
-    new THREE.CylinderGeometry(radius * 0.27, radius * 0.34, 0.036, 16),
+    new THREE.CylinderGeometry(radius * 0.27, radius * 0.34, fountH, 16),
     mats.brass,
   );
-  fountBase.position.y = 0.068;
+  fountBase.position.y = panTopY + fountH * 0.4;
 
+  const galleryH = 0.028 * hs;
   const galleryCollar = new THREE.Mesh(
-    new THREE.CylinderGeometry(radius * 0.21, radius * 0.25, 0.030, 16),
+    new THREE.CylinderGeometry(radius * 0.21, radius * 0.25, galleryH, 16),
     mats.brass,
   );
-  galleryCollar.position.y = 0.098;
+  galleryCollar.position.y = fountBase.position.y + fountH * 0.5 + galleryH * 0.45;
 
   const airRing = new THREE.Mesh(
-    new THREE.TorusGeometry(radius * 0.23, 0.0065, 6, 16),
+    new THREE.TorusGeometry(radius * 0.23, 0.0065 * Math.max(0.6, hs), 6, 16),
     mats.brass,
   );
   airRing.rotation.x = Math.PI / 2;
-  airRing.position.y = 0.094;
+  airRing.position.y = galleryCollar.position.y - galleryH * 0.12;
 
   // Knurled brass dimmer/wick-adjuster stem & wheel projecting neatly from gallery
   const wickStem = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.0045, 0.0045, radius * 0.24, 6),
+    new THREE.CylinderGeometry(0.0045 * Math.max(0.7, hs), 0.0045 * Math.max(0.7, hs), radius * 0.24, 6),
     mats.brass,
   );
   wickStem.rotation.z = Math.PI / 2;
-  wickStem.position.set(radius * 0.28, 0.096, 0);
+  wickStem.position.set(radius * 0.28, galleryCollar.position.y, 0);
   const wickWheel = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.014, 0.014, 0.008, 12),
+    new THREE.CylinderGeometry(0.014 * Math.max(0.7, hs), 0.014 * Math.max(0.7, hs), 0.008, 12),
     mats.brass,
   );
   wickWheel.rotation.z = Math.PI / 2;
-  wickWheel.position.set(radius * 0.40, 0.096, 0);
+  wickWheel.position.set(radius * 0.40, galleryCollar.position.y, 0);
 
+  const cupH = 0.026 * hs;
   const porcelainCup = new THREE.Mesh(
-    new THREE.CylinderGeometry(radius * 0.125, radius * 0.155, 0.028, 14),
+    new THREE.CylinderGeometry(radius * 0.125, radius * 0.155, cupH, 14),
     porcelainMat,
   );
-  porcelainCup.position.y = 0.126;
+  porcelainCup.position.y = galleryCollar.position.y + galleryH * 0.5 + cupH * 0.45;
 
+  const sockH = 0.028 * hs;
   const screwSocket = new THREE.Mesh(
-    new THREE.CylinderGeometry(radius * 0.095, radius * 0.105, 0.032, 14),
+    new THREE.CylinderGeometry(radius * 0.095, radius * 0.105, sockH, 14),
     mats.brass,
   );
-  screwSocket.position.y = 0.154;
+  screwSocket.position.y = porcelainCup.position.y + cupH * 0.5 + sockH * 0.42;
+
+  const socketTopY = screwSocket.position.y + sockH * 0.5;
+  const filamentBaseY = Math.max(socketTopY + 0.004, height * 0.30);
+  const filamentH = Math.max(0.052, height * 0.38);
 
   const glassStem = new THREE.Mesh(
-    new THREE.CylinderGeometry(radius * 0.034, radius * 0.048, height * 0.18, 10),
+    new THREE.CylinderGeometry(radius * 0.036, radius * 0.050, Math.max(0.018, filamentBaseY - socketTopY + 0.012), 10),
     chimneyMat,
   );
-  glassStem.position.y = 0.17 + height * 0.09;
+  glassStem.position.y = socketTopY + Math.max(0.018, filamentBaseY - socketTopY) * 0.5;
 
   // Upper brass spider ring supporting 6 glowing arched tungsten filament hairpins
-  const filamentBaseY = height * 0.34;
-  const filamentH = height * 0.26;
   const spiderRing = new THREE.Mesh(
-    new THREE.TorusGeometry(radius * 0.11, 0.0055, 6, 14),
+    new THREE.TorusGeometry(radius * 0.11, 0.0055 * Math.max(0.65, hs), 6, 14),
     mats.brass,
   );
   spiderRing.rotation.x = Math.PI / 2;
   spiderRing.position.y = filamentBaseY + filamentH;
 
+  const bulbRadius = radius * (height < 0.28 ? 0.26 : 0.17);
   const filamentCore = new THREE.Mesh(
-    new THREE.SphereGeometry(radius * 0.145, 12, 10),
+    new THREE.SphereGeometry(bulbRadius, 12, 10),
     bulbMat,
   );
-  filamentCore.scale.set(1.0, 1.42, 1.0);
-  filamentCore.position.y = filamentBaseY + filamentH * 0.54;
+  filamentCore.scale.set(1.0, 1.38, 1.0);
+  filamentCore.position.y = filamentBaseY + filamentH * 0.50;
 
   for (let fl = 0; fl < 6; fl++) {
     const loop = new THREE.Mesh(geos.filamentHairpinGeo, bulbMat);
     loop.position.y = filamentBaseY;
     loop.rotation.y = (fl / 6) * Math.PI * 2;
-    loop.scale.set(radius * 0.25, filamentH, radius * 0.25);
+    loop.scale.set(radius * 0.28, filamentH, radius * 0.28);
     markNonCollidable(loop);
     cage.add(loop);
   }
@@ -688,7 +699,7 @@ export function buildDetailedHexLanternCage(
   // Twin fine brass lead-in posts framing the filament cage
   for (const sx of [-1, 1]) {
     const post = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.0032, 0.0038, filamentH + 0.04, 6),
+      new THREE.CylinderGeometry(0.0032, 0.0038, filamentH + 0.02, 6),
       mats.brass,
     );
     post.position.set(sx * radius * 0.085, filamentBaseY + filamentH * 0.44, 0);
@@ -697,24 +708,24 @@ export function buildDetailedHexLanternCage(
   }
 
   // Clear-amber fluted borosilicate hurricane glass chimney surrounding the filament assembly
-  const chimneyBaseY = 0.14;
-  const chimneyH = height * 0.60;
+  const chimneyBaseY = Math.max(socketTopY - 0.010, panTopY + 0.022);
+  const chimneyH = Math.max(0.08, height * 0.78 - chimneyBaseY);
   const chimney = new THREE.Mesh(geos.hurricaneChimneyGeo, chimneyMat);
   chimney.position.y = chimneyBaseY;
-  chimney.scale.set(radius * 0.44, chimneyH, radius * 0.44);
+  chimney.scale.set(radius * 0.48, chimneyH, radius * 0.48);
   chimney.renderOrder = 1;
 
   const chimneyRim = new THREE.Mesh(
-    new THREE.TorusGeometry(radius * 0.30, 0.0055, 6, 16),
+    new THREE.TorusGeometry(radius * 0.34, 0.0055 * Math.max(0.65, hs), 6, 16),
     mats.brass,
   );
   chimneyRim.rotation.x = Math.PI / 2;
   chimneyRim.position.y = chimneyBaseY + chimneyH;
 
-  // Warm golden optical aura & upper louver reflector rings inside glass chamber
-  for (const ly of [height * 0.28, height * 0.42, height * 0.56]) {
+  // Slim upper/lower louver reflector rings framing the glowing chamber without blocking the bulb
+  for (const ly of [height * 0.24, height * 0.76]) {
     const louverRing = new THREE.Mesh(
-      new THREE.CylinderGeometry(radius * 0.56, radius * 0.64, 0.008, 18, 1, true),
+      new THREE.CylinderGeometry(radius * 0.56, radius * 0.64, 0.006, 18, 1, true),
       mats.brass,
     );
     louverRing.position.y = ly;
@@ -722,11 +733,11 @@ export function buildDetailedHexLanternCage(
     cage.add(louverRing);
   }
 
-  const haloSize = radius * 1.52;
-  const haloGeo = new THREE.PlaneGeometry(haloSize, height * 0.72);
+  const haloSize = radius * (height < 0.28 ? 2.15 : 1.65);
+  const haloGeo = new THREE.PlaneGeometry(haloSize, height * 0.84);
   for (const ang of [0, Math.PI / 3, (2 * Math.PI) / 3]) {
     const halo = new THREE.Mesh(haloGeo, haloMat);
-    halo.position.y = filamentBaseY + filamentH * 0.52;
+    halo.position.y = filamentBaseY + filamentH * 0.48;
     halo.rotation.y = ang;
     halo.renderOrder = 3;
     markNonCollidable(halo);
@@ -735,14 +746,14 @@ export function buildDetailedHexLanternCage(
 
   // Curved concave polished brass upper reflector dish + heat-deflector smoke bell
   const topReflector = new THREE.Mesh(geos.concaveReflectorGeo, mats.brass);
-  topReflector.position.y = height * 0.80;
+  topReflector.position.y = height * 0.86;
   topReflector.scale.set(topR * 0.68, 1, topR * 0.68);
 
   const smokeBell = new THREE.Mesh(
-    new THREE.ConeGeometry(topR * 0.22, 0.042, 16),
+    new THREE.ConeGeometry(topR * 0.22, 0.042 * Math.max(0.65, hs), 16),
     mats.brass,
   );
-  smokeBell.position.y = height * 0.87;
+  smokeBell.position.y = height * 0.92;
 
   for (const m of [
     fountBase,

@@ -5092,28 +5092,96 @@ export function buildDetailedBoudhaGatehouse(opts: BoudhaGateBuildOptions): THRE
     );
     sideShoulderCoping.position.set(sx + sign * 0.84, 0.68, 0);
 
-    // Open Carved Newari Temple Doors (Khaapa) recessed cleanly behind rear pier collar (zero stone overlap!)
-    const doorPivot = new THREE.Group();
-    const doorX = sx - sign * 0.72;
-    doorPivot.position.set(doorX, 0.04, -1.08);
-    doorPivot.rotation.y = sign * 0.08;
+    // Fixed full-height teakwood door jamb anchored directly into the rear brick pier & pedestal (zero air gap!)
+    const doorJambH = pierH - 0.14;
+    const doorJambPost = new THREE.Mesh(
+      createUvScaledBox(0.20, doorJambH, 0.30, 0.35, 1.4),
+      mats.carvedTeakWoodMat,
+    );
+    doorJambPost.position.set(sx - sign * 0.80, doorJambH * 0.5 + 0.02, -0.83);
+    doorJambPost.castShadow = true;
+    doorJambPost.receiveShadow = true;
 
+    // Upper carved header tie block connecting door hinge post cleanly under the pier capital
+    const doorHeaderTie = new THREE.Mesh(
+      new THREE.BoxGeometry(0.26, 0.22, 0.38),
+      mats.carvedTeakWoodMat,
+    );
+    doorHeaderTie.position.set(sx - sign * 0.80, pierH - 0.56, -0.83);
+    doorHeaderTie.castShadow = true;
+
+    // Open Carved Newari Temple Doors (Khaapa) hinged cleanly onto visible forged knuckle barrels
     const doorH = pierH - 0.74;
     const doorW = 1.04;
-    const doorPost = new THREE.Mesh(new THREE.BoxGeometry(0.16, doorH + 0.04, 0.16), mats.carvedTeakWoodMat);
-    doorPost.position.set(0, doorH * 0.5, -0.02);
+    const hingeX = sx - sign * 0.80;
+    const hingeZ = -1.01;
+    const hingeYs = [doorH * 0.18, Math.max(2.15, doorH * 0.55), doorH * 0.84];
+
+    for (const hy of hingeYs) {
+      // Bronze collar band wrapping visibly around fixed jamb post (never protrudes through front brick face)
+      const jambCollar = new THREE.Mesh(
+        new THREE.BoxGeometry(0.236, 0.125, 0.22),
+        mats.agedBronzeMat,
+      );
+      jambCollar.position.set(hingeX, hy, -0.89);
+
+      // Prominent gilded knuckle barrel hinge visibly bridging jamb and swinging door stile
+      const hingeBarrel = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.048, 0.048, 0.24, 12),
+        mats.gildedCopperMat,
+      );
+      hingeBarrel.position.set(hingeX, hy, hingeZ);
+
+      const capTop = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 8), mats.gildedCopperMat);
+      capTop.position.set(hingeX, hy + 0.125, hingeZ);
+      const capBot = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 8), mats.gildedCopperMat);
+      capBot.position.set(hingeX, hy - 0.125, hingeZ);
+      gate.add(jambCollar, hingeBarrel, capTop, capBot);
+    }
+
+    const doorPivot = new THREE.Group();
+    doorPivot.position.set(hingeX, 0.04, hingeZ);
+    doorPivot.rotation.y = sign * 0.08;
+
+    const doorPost = new THREE.Mesh(
+      new THREE.BoxGeometry(0.16, doorH + 0.04, 0.14),
+      mats.carvedTeakWoodMat,
+    );
+    doorPost.position.set(0, doorH * 0.5, -0.06);
+    doorPost.castShadow = true;
     const doorFrame = new THREE.Mesh(
       createUvScaledBox(0.11, doorH, doorW, 0.6, 1.2),
       mats.carvedTeakWoodMat,
     );
+    // Overlap 3cm cleanly into doorPost so frame and stile are joined with zero seam gap
     doorFrame.position.set(0, doorH * 0.5, -doorW * 0.5 - 0.10);
     doorFrame.castShadow = true;
     const doorInset = new THREE.Mesh(
       createUvScaledBox(0.13, doorH - 0.34, doorW - 0.28, 0.6, 1.0),
       mats.tibetanVermilionWoodMat,
     );
-    doorInset.position.set(0, doorH * 0.5, -doorW * 0.5 - 0.04);
+    doorInset.position.set(0, doorH * 0.5, -doorW * 0.5 - 0.10);
     doorPivot.add(doorPost, doorFrame, doorInset);
+
+    // Forged horizontal bronze strap hinges wrapping visibly across both faces of the swinging door leaf
+    const rivetGeo = new THREE.SphereGeometry(0.018, 7, 6);
+    for (const hy of hingeYs) {
+      const localHy = hy - 0.04;
+      const hingeStrap = new THREE.Mesh(
+        new THREE.BoxGeometry(0.178, 0.105, 0.68),
+        mats.agedBronzeMat,
+      );
+      hingeStrap.position.set(0, localHy, -0.32);
+      doorPivot.add(hingeStrap);
+
+      for (const rz of [-0.18, -0.38, -0.58]) {
+        for (const rx of [-0.094, 0.094]) {
+          const rivet = new THREE.Mesh(rivetGeo, mats.gildedCopperMat);
+          rivet.position.set(rx, localHy, rz);
+          doorPivot.add(rivet);
+        }
+      }
+    }
 
     for (let r = 0; r < 5; r++) {
       for (let cCol = 0; cCol < 3; cCol++) {
@@ -5121,7 +5189,7 @@ export function buildDetailedBoudhaGatehouse(opts: BoudhaGateBuildOptions): THRE
         stud.position.set(
           -sign * 0.072,
           0.55 + r * ((doorH - 1.1) / 4),
-          -0.25 - cCol * 0.31,
+          -0.34 - cCol * 0.28,
         );
         doorPivot.add(stud);
       }
@@ -5131,7 +5199,7 @@ export function buildDetailedBoudhaGatehouse(opts: BoudhaGateBuildOptions): THRE
       mats.gildedCopperMat,
     );
     knockerRing.rotation.y = Math.PI * 0.5;
-    knockerRing.position.set(-sign * 0.085, 1.75, -doorW * 0.5 - 0.04);
+    knockerRing.position.set(-sign * 0.085, 1.75, -doorW * 0.5 - 0.10);
     doorPivot.add(knockerRing);
 
     gate.add(
@@ -5144,6 +5212,8 @@ export function buildDetailedBoudhaGatehouse(opts: BoudhaGateBuildOptions): THRE
       sideShoulderWall,
       sideShoulderCurb,
       sideShoulderCoping,
+      doorJambPost,
+      doorHeaderTie,
       doorPivot,
     );
   }
@@ -5806,8 +5876,8 @@ export function buildDetailedAjimaShrine(mats: StupaPbrMaterials): AjimaShrineBu
 
   const recessBack = new THREE.Mesh(new THREE.BoxGeometry(1.26, 2.02, 0.036), basalt);
   recessBack.position.set(0, 1.01, 0.020);
-  const thresholdSill = new THREE.Mesh(createUvScaledBox(1.76, 0.12, 0.30, 0.8, 0.3), sandstone);
-  thresholdSill.position.set(0, 0.06, 0.13);
+  const thresholdSill = new THREE.Mesh(createUvScaledBox(1.76, 0.12, 0.46, 0.8, 0.3), sandstone);
+  thresholdSill.position.set(0, 0.06, 0.22);
   const doorHeader = new THREE.Mesh(createUvScaledBox(1.88, 0.18, 0.28, 0.9, 0.35), teak);
   doorHeader.position.set(0, 2.10, 0.12);
   const doorHeaderFrieze = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.085, 0.05), vermilion);
@@ -5822,37 +5892,46 @@ export function buildDetailedAjimaShrine(mats: StupaPbrMaterials): AjimaShrineBu
     colonnette.scale.set(1.25, 1.72, 1.25);
     colonnette.position.set(sx * 0.72, 0.12, 0.21);
 
-    // Open gilded-and-vermilion temple shutters framing the shrine idol
+    // Visible brass hinge barrels anchoring each temple shutter cleanly onto the inner front corner of jamb
+    for (const hy of [0.46, 1.62]) {
+      const sHinge = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.11, 8), gold);
+      sHinge.position.set(sx * 0.60, hy, 0.21);
+      portal.add(sHinge);
+    }
+
+    // Open gilded-and-vermilion temple shutters swung wide outward (clear of inner altar & lotus throne!)
     const leafPivot = new THREE.Group();
-    leafPivot.position.set(sx * 0.56, 0.12, 0.16);
-    leafPivot.rotation.y = sx * 0.92;
+    leafPivot.position.set(sx * 0.60, 0.12, 0.22);
+    leafPivot.rotation.y = sx * 1.66;
     const leafFrame = new THREE.Mesh(new THREE.BoxGeometry(0.46, 1.82, 0.06), teak);
     leafFrame.position.set(-sx * 0.23, 0.91, 0);
-    const leafPanel = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.56, 0.075), vermilion);
+    const leafPanel = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.56, 0.078), vermilion);
     leafPanel.position.set(-sx * 0.23, 0.91, 0);
     for (let b = 0; b < 4; b++) {
-      const boss = new THREE.Mesh(new THREE.SphereGeometry(0.024, 7, 6), brightGold);
-      boss.position.set(-sx * 0.23, 0.36 + b * 0.36, 0.044);
-      leafPivot.add(boss);
+      for (const zf of [-0.044, 0.044]) {
+        const boss = new THREE.Mesh(new THREE.SphereGeometry(0.024, 7, 6), brightGold);
+        boss.position.set(-sx * 0.23, 0.36 + b * 0.36, zf);
+        leafPivot.add(boss);
+      }
     }
     leafPivot.add(leafFrame, leafPanel);
     portal.add(jamb, colonnette, leafPivot);
   }
 
-  // Interior Altar Plinth + Sculpted Golden Ajima/Tara Idol + Offering Bowls
-  const innerAltar = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.24, 0.34), bronze);
-  innerAltar.position.set(0, 0.22, 0.20);
+  // Interior Altar Plinth + Sculpted Golden Ajima/Tara Idol + Offering Bowls (cleanly clear of open shutters)
+  const innerAltar = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.24, 0.42), bronze);
+  innerAltar.position.set(0, 0.22, 0.22);
   const idol = buildSculptedDhyaniBuddha(mats, {
     scale: 1.04,
     reliefFlattenZ: 0.90,
     includePrabhamandala: false,
   });
-  idol.position.set(0, 0.34, 0.20);
+  idol.position.set(0, 0.34, 0.21);
   portal.add(innerAltar, idol);
 
-  for (const bx of [-0.26, 0, 0.26]) {
+  for (const bx of [-0.33, 0.33]) {
     const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.024, 0.036, 10), brightGold);
-    bowl.position.set(bx, 0.14, 0.25);
+    bowl.position.set(bx, 0.358, 0.30);
     portal.add(bowl);
   }
 

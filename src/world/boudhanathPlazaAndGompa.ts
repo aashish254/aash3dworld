@@ -115,13 +115,13 @@ export function buildBoudhanathPlazaAndGompa(mats: StupaPbrMaterials): BoudhaPla
   // 4. OUTER 3-STORY NEWARI-TIBETAN KORA HOUSES & THANGKA STALLS
   // =========================================================================
   const houseSpecs: Array<[number, number, number, number, number, number, number]> = [
-    [-53.0, -28.0, 10.6, 17.6, 3, Math.PI * 0.5, 0xead8be],
-    [-53.0, 0.0, 10.6, 17.6, 3, Math.PI * 0.5, 0xd8875a],
-    [-53.0, 28.0, 10.6, 17.6, 3, Math.PI * 0.5, 0xead8be],
+    [-53.0, -28.0, 17.6, 10.6, 3, Math.PI * 0.5, 0xead8be],
+    [-53.0, 0.0, 17.6, 10.6, 3, Math.PI * 0.5, 0xd8875a],
+    [-53.0, 28.0, 17.6, 10.6, 3, Math.PI * 0.5, 0xead8be],
     [-37.0, 54.0, 16.6, 9.6, 3, 0, 0xe2c79d],
     [37.0, 54.0, 16.6, 9.6, 3, 0, 0xc76b4c],
-    [53.0, -28.0, 10.6, 17.6, 3, -Math.PI * 0.5, 0xe8d9bf],
-    [53.0, 28.0, 10.6, 17.6, 3, -Math.PI * 0.5, 0xd58a5e],
+    [53.0, -28.0, 17.6, 10.6, 3, -Math.PI * 0.5, 0xe8d9bf],
+    [53.0, 28.0, 17.6, 10.6, 3, -Math.PI * 0.5, 0xd58a5e],
     [-39.0, -53.5, 14.6, 9.6, 3, Math.PI, 0xe5d3b5],
     [39.0, -53.5, 14.6, 9.6, 3, Math.PI, 0xc87050],
   ];
@@ -562,39 +562,7 @@ export function buildBoudhanathPlazaAndGompa(mats: StupaPbrMaterials): BoudhaPla
     staticGroup.add(darchog);
   }
 
-  // Striped Tibetan Market / Sun Umbrellas near southern Thangka stalls & Ajima forecourt
-  const umbrellaSpots: Array<[number, number, number]> = [
-    [-31.2, 23.4, 0xffb703],
-    [31.2, 23.4, 0xdc2626],
-    [-10.6, 36.2, 0xeab308],
-  ];
-  for (const [ux, uz, trimColor] of umbrellaSpots) {
-    const umb = new THREE.Group();
-    umb.position.set(ux, c.plazaY, uz);
-    const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.30, 0.18, 10), mats.graniteCurbMat);
-    stand.position.y = 0.09;
-    stand.userData.nonCollidable = true;
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.045, 2.55, 8), mats.carvedTeakWoodMat);
-    shaft.position.y = 1.28;
-    shaft.userData.nonCollidable = true;
-    const canopyMat = new THREE.MeshStandardMaterial({
-      color: trimColor,
-      roughness: 0.82,
-      side: THREE.DoubleSide,
-    });
-    const canopy = new THREE.Mesh(new THREE.ConeGeometry(1.48, 0.56, 8, 1, true), canopyMat);
-    canopy.position.y = 2.48;
-    canopy.castShadow = true;
-    canopy.userData.nonCollidable = true;
-    const skirt = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.48, 1.48, 0.16, 8, 1, true),
-      mats.harmikaCrimsonValanceMat,
-    );
-    skirt.position.y = 2.14;
-    skirt.userData.nonCollidable = true;
-    umb.add(stand, shaft, canopy, skirt);
-    staticGroup.add(umb);
-  }
+  // Striped market umbrellas removed to prevent collision with Ajima bell pavilion & merchant stalls
 
   // =========================================================================
   // 6. WALKABLE NORTHERN TIBETAN MONASTERY (GOMPA) AT Z = -43.5

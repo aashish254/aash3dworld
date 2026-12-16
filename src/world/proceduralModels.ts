@@ -4468,8 +4468,8 @@ export function createInteractiveProps(textures: ProceduralTextureSet): Interact
     { x: 41.2, z: -20.1, kind: 'crate' },
 
     // Temple & valley outposts
-    { x: -53.5, z: -18.5, kind: 'pot' },
-    { x: -54.2, z: -17.8, kind: 'pot' },
+    { x: -55.6, z: -22.2, kind: 'pot' },
+    { x: -56.5, z: -21.6, kind: 'pot' },
     { x: -50.5, z: 132.5, kind: 'pot' },
     { x: -51.4, z: 133.2, kind: 'pot' },
     { x: -86.8, z: 154.6, kind: 'pot' },

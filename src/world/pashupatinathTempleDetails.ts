@@ -2645,6 +2645,105 @@ export function buildDetailedTundalStrut(
   return grp;
 }
 
+const ELEPHANT_BODY_R = 0.46;
+const ELEPHANT_BODY_Z_SCALE = 1.28;
+const ELEPHANT_HEAD_R = 0.32;
+const ELEPHANT_BORDER_THETA = 1.42;
+const ELEPHANT_BORDER_Z_HALF = 0.365;
+const ELEPHANT_BORDER_OFFSET = 0.011;
+const ELEPHANT_JHUL_OFFSET = 0.019;
+
+function deformElephantBodyLocal(x: number, y: number, z: number): THREE.Vector3 {
+  const zn = z / ELEPHANT_BODY_R; // -1 rear .. +1 chest
+  const yn = y / ELEPHANT_BODY_R;
+  const shoulderSwell = Math.exp(-Math.pow((zn - 0.55) / 0.42, 2)) * 0.055;
+  const haunchSwell = Math.exp(-Math.pow((zn + 0.62) / 0.38, 2)) * 0.032;
+  const spineArch = yn > 0.2 ? Math.exp(-Math.pow(x / 0.14, 2)) * 0.025 * (1 - Math.abs(zn) * 0.5) : 0;
+  const bellyDroop = yn < -0.2 ? -0.025 * Math.cos(zn * Math.PI * 0.45) : 0;
+  return new THREE.Vector3(
+    x * (0.88 + shoulderSwell * 0.45 + haunchSwell * 0.35),
+    y * 0.85 + shoulderSwell * 0.65 + spineArch + bellyDroop,
+    z * ELEPHANT_BODY_Z_SCALE,
+  );
+}
+
+function sampleElephantBodySurface(
+  theta: number,
+  zLocal: number,
+  outwardOffset: number,
+): { point: THREE.Vector3; normal: THREE.Vector3 } {
+  const maxZ = ELEPHANT_BODY_R * ELEPHANT_BODY_Z_SCALE * 0.992;
+  const zClamped = THREE.MathUtils.clamp(zLocal, -maxZ, maxZ);
+  const evalAt = (th: number, zl: number) => {
+    const z0 = zl / ELEPHANT_BODY_Z_SCALE;
+    const rSlice = Math.sqrt(Math.max(0.0001, ELEPHANT_BODY_R * ELEPHANT_BODY_R - z0 * z0));
+    return deformElephantBodyLocal(Math.sin(th) * rSlice, Math.cos(th) * rSlice, z0);
+  };
+  const epsTh = 0.008;
+  const epsZ = 0.008;
+  const p = evalAt(theta, zClamped);
+  const pTh = evalAt(theta + epsTh, zClamped).sub(evalAt(theta - epsTh, zClamped));
+  const pZ = evalAt(theta, Math.min(maxZ, zClamped + epsZ)).sub(
+    evalAt(theta, Math.max(-maxZ, zClamped - epsZ)),
+  );
+  // (+Z) x (+theta) points outward from the torso
+  const normal = new THREE.Vector3().crossVectors(pZ, pTh).normalize();
+  return {
+    point: p.clone().addScaledVector(normal, outwardOffset),
+    normal,
+  };
+}
+
+function deformElephantHeadLocal(x: number, y: number, z: number): THREE.Vector3 {
+  const xn = x / ELEPHANT_HEAD_R;
+  const yn = y / ELEPHANT_HEAD_R;
+  const zn = z / ELEPHANT_HEAD_R;
+  // Twin prominent Kumbha frontal domes on upper forehead
+  const kumbha =
+    yn > 0.15 && zn > 0.0
+      ? Math.exp(-Math.pow((Math.abs(xn) - 0.36) / 0.32, 2)) *
+        Math.exp(-Math.pow((yn - 0.55) / 0.35, 2)) *
+        0.048
+      : 0;
+  // Orbital brow ridges & tapered jaw below cheeks
+  const brow =
+    zn > 0.25
+      ? Math.exp(-Math.pow((Math.abs(xn) - 0.52) / 0.22, 2)) *
+        Math.exp(-Math.pow((yn - 0.12) / 0.18, 2)) *
+        0.032
+      : 0;
+  const jawNarrow = yn < -0.2 ? 1.0 + yn * 0.28 : 1.0;
+  return new THREE.Vector3(
+    x * 0.96 * jawNarrow,
+    y * 1.08 + kumbha * 0.65,
+    z * 0.98 + kumbha * 0.55 + brow,
+  );
+}
+
+function sampleElephantHeadSurface(
+  yaw: number,
+  pitch: number,
+  outwardOffset: number,
+): { point: THREE.Vector3; normal: THREE.Vector3 } {
+  const evalAt = (yw: number, pt: number) => {
+    const cp = Math.cos(pt);
+    return deformElephantHeadLocal(
+      Math.sin(yw) * cp * ELEPHANT_HEAD_R,
+      Math.sin(pt) * ELEPHANT_HEAD_R,
+      Math.cos(yw) * cp * ELEPHANT_HEAD_R,
+    );
+  };
+  const eps = 0.01;
+  const p = evalAt(yaw, pitch);
+  const pYaw = evalAt(yaw + eps, pitch).sub(evalAt(yaw - eps, pitch));
+  const pPitch = evalAt(yaw, pitch + eps).sub(evalAt(yaw, pitch - eps));
+  const normal = new THREE.Vector3().crossVectors(pYaw, pPitch).normalize();
+  return {
+    point: p.clone().addScaledVector(normal, outwardOffset),
+    normal,
+  };
+}
+
 interface GuardianElephantGeoCache {
   bodyGeo: THREE.BufferGeometry;
   legGeo: THREE.BufferGeometry;
@@ -2660,6 +2759,13 @@ interface GuardianElephantGeoCache {
   trunkCurve: THREE.CatmullRomCurve3;
   caparisonGeo: THREE.BufferGeometry;
   caparisonBorderGeo: THREE.BufferGeometry;
+  caparisonRimGeo: THREE.BufferGeometry;
+  spineRibbonGeo: THREE.BufferGeometry;
+  girthBeltGeo: THREE.BufferGeometry;
+  chestStrapGeo: THREE.BufferGeometry;
+  chestBellAnchor: THREE.Vector3;
+  diademBandGeo: THREE.BufferGeometry;
+  diademCenter: { point: THREE.Vector3; normal: THREE.Vector3 };
   toenailGeo: THREE.BufferGeometry;
 }
 
@@ -2668,28 +2774,16 @@ let cachedElephantGeo: GuardianElephantGeoCache | null = null;
 function getGuardianElephantGeoCache(): GuardianElephantGeoCache {
   if (cachedElephantGeo) return cachedElephantGeo;
 
-  // 1. Sculpted Anatomical Elephant Body (24x18): shoulder humps, sloping spine, barrel ribs & haunches
-  const bodyGeo = new THREE.SphereGeometry(0.46, 24, 18);
+  // 1. Sculpted Anatomical Elephant Body (32x22): shoulder humps, sloping spine, barrel ribs & haunches
+  const bodyGeo = new THREE.SphereGeometry(ELEPHANT_BODY_R, 32, 22);
   const bp = bodyGeo.attributes.position;
   for (let i = 0; i < bp.count; i++) {
-    let x = bp.getX(i);
-    let y = bp.getY(i);
-    let z = bp.getZ(i);
-    const zn = z / 0.46; // -1 rear .. +1 chest
-    const yn = y / 0.46;
-    // Slight dorsal spine ridge & heavy shoulder/haunch swells
-    const shoulderSwell = Math.exp(-Math.pow((zn - 0.55) / 0.42, 2)) * 0.055;
-    const haunchSwell = Math.exp(-Math.pow((zn + 0.62) / 0.38, 2)) * 0.032;
-    const spineArch = yn > 0.2 ? Math.exp(-Math.pow(x / 0.14, 2)) * 0.025 * (1 - Math.abs(zn) * 0.5) : 0;
-    const bellyDroop = yn < -0.2 ? -0.025 * Math.cos(zn * Math.PI * 0.45) : 0;
-    x *= 0.88 + shoulderSwell * 0.45 + haunchSwell * 0.35;
-    y = y * 0.85 + shoulderSwell * 0.65 + spineArch + bellyDroop;
-    z *= 1.28;
-    bp.setXYZ(i, x, y, z);
+    const d = deformElephantBodyLocal(bp.getX(i), bp.getY(i), bp.getZ(i));
+    bp.setXYZ(i, d.x, d.y, d.z);
   }
   bodyGeo.computeVertexNormals();
 
-  // 2. Sculpted Columnar Elephant Leg (20-seg Lathe: flared foot pad -> ankle -> knee -> muscular thigh)
+  // 2. Sculpted Columnar Elephant Leg (20-seg Lathe: flared foot -> ankle -> knee -> smoothly domed thigh)
   const legPts = [
     new THREE.Vector2(0.0, 0.0),
     new THREE.Vector2(0.155, 0.0),
@@ -2698,9 +2792,11 @@ function getGuardianElephantGeoCache(): GuardianElephantGeoCache {
     new THREE.Vector2(0.118, 0.175),
     new THREE.Vector2(0.128, 0.275),
     new THREE.Vector2(0.122, 0.345),
-    new THREE.Vector2(0.144, 0.445),
-    new THREE.Vector2(0.138, 0.520),
-    new THREE.Vector2(0.0, 0.520),
+    new THREE.Vector2(0.142, 0.435),
+    new THREE.Vector2(0.134, 0.505),
+    new THREE.Vector2(0.114, 0.565),
+    new THREE.Vector2(0.078, 0.612),
+    new THREE.Vector2(0.0, 0.635),
   ];
   const legGeo = weldLatheSeamNormals(new THREE.LatheGeometry(legPts, 20), 20);
 
@@ -2719,38 +2815,15 @@ function getGuardianElephantGeoCache(): GuardianElephantGeoCache {
   );
 
   // 4. Sculpted Elephant Head with Twin Frontal Kumbha Domes, Brow Ridges & Cheekbones
-  const headGeo = new THREE.SphereGeometry(0.32, 22, 18);
+  const headGeo = new THREE.SphereGeometry(ELEPHANT_HEAD_R, 26, 20);
   const hp = headGeo.attributes.position;
   for (let i = 0; i < hp.count; i++) {
-    let x = hp.getX(i);
-    let y = hp.getY(i);
-    let z = hp.getZ(i);
-    const xn = x / 0.32;
-    const yn = y / 0.32;
-    const zn = z / 0.32;
-    // Twin prominent Kumbha frontal domes on upper forehead
-    const kumbha =
-      yn > 0.15 && zn > 0.0
-        ? Math.exp(-Math.pow((Math.abs(xn) - 0.36) / 0.32, 2)) *
-          Math.exp(-Math.pow((yn - 0.55) / 0.35, 2)) *
-          0.048
-        : 0;
-    // Orbital brow ridges & tapered jaw below cheeks
-    const brow =
-      zn > 0.25
-        ? Math.exp(-Math.pow((Math.abs(xn) - 0.52) / 0.22, 2)) *
-          Math.exp(-Math.pow((yn - 0.12) / 0.18, 2)) *
-          0.032
-        : 0;
-    const jawNarrow = yn < -0.2 ? 1.0 + yn * 0.28 : 1.0;
-    x *= 0.96 * jawNarrow;
-    y = y * 1.08 + kumbha * 0.65;
-    z = z * 0.98 + kumbha * 0.55 + brow;
-    hp.setXYZ(i, x, y, z);
+    const d = deformElephantHeadLocal(hp.getX(i), hp.getY(i), hp.getZ(i));
+    hp.setXYZ(i, d.x, d.y, d.z);
   }
   headGeo.computeVertexNormals();
 
-  // 5. Sculpted Broad Flared Elephant Ear + Inner Ridge
+  // 5. Sculpted Broad Flared Elephant Ear (refined carved profile) + Inner Ridge
   const earShape = new THREE.Shape();
   earShape.moveTo(0, 0.04);
   earShape.bezierCurveTo(0.18, 0.20, 0.34, 0.12, 0.32, -0.10);
@@ -2758,12 +2831,12 @@ function getGuardianElephantGeoCache(): GuardianElephantGeoCache {
   earShape.lineTo(0, -0.18);
   earShape.closePath();
   const earGeo = new THREE.ExtrudeGeometry(earShape, {
-    depth: 0.034,
+    depth: 0.020,
     bevelEnabled: true,
     bevelSegments: 2,
-    bevelSize: 0.014,
-    bevelThickness: 0.014,
-    curveSegments: 10,
+    bevelSize: 0.010,
+    bevelThickness: 0.009,
+    curveSegments: 12,
   });
   earGeo.computeVertexNormals();
 
@@ -2773,12 +2846,12 @@ function getGuardianElephantGeoCache(): GuardianElephantGeoCache {
   innerEarShape.bezierCurveTo(0.18, -0.20, 0.10, -0.25, 0.04, -0.18);
   innerEarShape.closePath();
   const earInnerGeo = new THREE.ExtrudeGeometry(innerEarShape, {
-    depth: 0.016,
+    depth: 0.008,
     bevelEnabled: true,
     bevelSegments: 1,
-    bevelSize: 0.006,
-    bevelThickness: 0.006,
-    curveSegments: 8,
+    bevelSize: 0.004,
+    bevelThickness: 0.004,
+    curveSegments: 10,
   });
   earInnerGeo.computeVertexNormals();
 
@@ -2814,7 +2887,7 @@ function getGuardianElephantGeoCache(): GuardianElephantGeoCache {
     16,
   );
 
-  // 8. Contoured Saddle Caparison (Jhul) & Embossed Border Hugging Body Curvature
+  // 8. Contoured Saddle Caparison (Jhul), Embossed Border & Piping Hugging True Deformed Torso
   const makeCaparisonShell = (
     uSegs: number,
     vSegs: number,
@@ -2828,13 +2901,11 @@ function getGuardianElephantGeoCache(): GuardianElephantGeoCache {
     for (let iv = 0; iv <= vSegs; iv++) {
       const v = iv / vSegs;
       const z = (v * 2 - 1) * zHalf;
-      const zCurve = Math.sqrt(Math.max(0.25, 1 - Math.pow(z / 0.59, 2)));
       for (let iu = 0; iu <= uSegs; iu++) {
         const u = iu / uSegs;
         const th = (u * 2 - 1) * maxTheta; // 0 = top spine, +/- = flanks
-        const rx = 0.405 * zCurve + radOffset;
-        const ry = 0.395 * zCurve + radOffset;
-        pos.push(Math.sin(th) * rx, Math.cos(th) * ry, z);
+        const { point } = sampleElephantBodySurface(th, z, radOffset);
+        pos.push(point.x, point.y, point.z);
         uvs.push(u, v);
       }
     }
@@ -2855,8 +2926,107 @@ function getGuardianElephantGeoCache(): GuardianElephantGeoCache {
     g.computeVertexNormals();
     return g;
   };
-  const caparisonGeo = makeCaparisonShell(20, 12, 0.017, 0.325, 1.33);
-  const caparisonBorderGeo = makeCaparisonShell(22, 12, 0.012, 0.355, 1.40);
+  const caparisonGeo = makeCaparisonShell(26, 14, ELEPHANT_JHUL_OFFSET, 0.330, 1.33);
+  const caparisonBorderGeo = makeCaparisonShell(
+    28,
+    16,
+    ELEPHANT_BORDER_OFFSET,
+    ELEPHANT_BORDER_Z_HALF,
+    ELEPHANT_BORDER_THETA,
+  );
+
+  // Thick gold piping loop along all 4 perimeter hems of caparisonBorderGeo (seals edge gap cleanly)
+  const rimPts: THREE.Vector3[] = [];
+  for (let i = 0; i <= 14; i++) {
+    const z = -ELEPHANT_BORDER_Z_HALF + (i / 14) * ELEPHANT_BORDER_Z_HALF * 2;
+    rimPts.push(sampleElephantBodySurface(ELEPHANT_BORDER_THETA, z, 0.008).point);
+  }
+  for (let i = 1; i <= 18; i++) {
+    const th = ELEPHANT_BORDER_THETA - (i / 18) * ELEPHANT_BORDER_THETA * 2;
+    rimPts.push(sampleElephantBodySurface(th, ELEPHANT_BORDER_Z_HALF, 0.008).point);
+  }
+  for (let i = 1; i <= 14; i++) {
+    const z = ELEPHANT_BORDER_Z_HALF - (i / 14) * ELEPHANT_BORDER_Z_HALF * 2;
+    rimPts.push(sampleElephantBodySurface(-ELEPHANT_BORDER_THETA, z, 0.008).point);
+  }
+  for (let i = 1; i < 18; i++) {
+    const th = -ELEPHANT_BORDER_THETA + (i / 18) * ELEPHANT_BORDER_THETA * 2;
+    rimPts.push(sampleElephantBodySurface(th, -ELEPHANT_BORDER_Z_HALF, 0.008).point);
+  }
+  const caparisonRimGeo = new THREE.TubeGeometry(
+    new THREE.CatmullRomCurve3(rimPts, true, 'catmullrom', 0.25),
+    96,
+    0.011,
+    8,
+    true,
+  );
+
+  // Dorsal spine ribbon hugging the exact top ridge of the crimson blanket
+  const spinePts: THREE.Vector3[] = [];
+  for (let i = 0; i <= 14; i++) {
+    const z = -ELEPHANT_BORDER_Z_HALF + (i / 14) * ELEPHANT_BORDER_Z_HALF * 2;
+    spinePts.push(sampleElephantBodySurface(0, z, ELEPHANT_JHUL_OFFSET + 0.006).point);
+  }
+  const spineRibbonGeo = new THREE.TubeGeometry(
+    new THREE.CatmullRomCurve3(spinePts),
+    24,
+    0.011,
+    8,
+    false,
+  );
+
+  // Snug closed belly girth strap following the exact deformed cross-section at z = 0
+  const girthPts: THREE.Vector3[] = [];
+  for (let i = 0; i < 36; i++) {
+    const th = (i / 36) * Math.PI * 2;
+    girthPts.push(sampleElephantBodySurface(th, 0, 0.008).point);
+  }
+  const girthBeltGeo = new THREE.TubeGeometry(
+    new THREE.CatmullRomCurve3(girthPts, true),
+    48,
+    0.018,
+    8,
+    true,
+  );
+
+  // Sweeping chest collar strap from left front blanket hem -> under throat/chest -> right front blanket hem
+  const chestSpherePt = (xFrac: number, yFrac: number, outward: number) => {
+    const x0 = xFrac * ELEPHANT_BODY_R;
+    const y0 = yFrac * ELEPHANT_BODY_R;
+    const z0 = Math.sqrt(Math.max(0.0001, ELEPHANT_BODY_R * ELEPHANT_BODY_R - x0 * x0 - y0 * y0));
+    const p = deformElephantBodyLocal(x0, y0, z0);
+    const n = p.clone().normalize();
+    return p.addScaledVector(n, outward);
+  };
+  const chestPts: THREE.Vector3[] = [
+    sampleElephantBodySurface(-ELEPHANT_BORDER_THETA, ELEPHANT_BORDER_Z_HALF - 0.01, 0.010).point,
+    chestSpherePt(-0.62, -0.22, 0.010),
+    chestSpherePt(-0.34, -0.44, 0.011),
+    chestSpherePt(0.0, -0.52, 0.012),
+    chestSpherePt(0.34, -0.44, 0.011),
+    chestSpherePt(0.62, -0.22, 0.010),
+    sampleElephantBodySurface(ELEPHANT_BORDER_THETA, ELEPHANT_BORDER_Z_HALF - 0.01, 0.010).point,
+  ];
+  const chestStrapCurve = new THREE.CatmullRomCurve3(chestPts);
+  const chestStrapGeo = new THREE.TubeGeometry(chestStrapCurve, 32, 0.015, 8, false);
+  const chestBellAnchor = chestStrapCurve.getPointAt(0.5);
+
+  // Forehead Shira-Patta gold crown band hugging Kumbha brow (never pokes through skull apex)
+  const diademPts: THREE.Vector3[] = [];
+  for (let i = 0; i <= 18; i++) {
+    const t = i / 18;
+    const yaw = THREE.MathUtils.lerp(-1.05, 1.05, t);
+    const pitch = THREE.MathUtils.lerp(0.36, 0.56, Math.cos(yaw * 1.15));
+    diademPts.push(sampleElephantHeadSurface(yaw, pitch, 0.012).point);
+  }
+  const diademBandGeo = new THREE.TubeGeometry(
+    new THREE.CatmullRomCurve3(diademPts),
+    28,
+    0.014,
+    8,
+    false,
+  );
+  const diademCenter = sampleElephantHeadSurface(0, 0.56, 0.014);
 
   const toenailGeo = new THREE.SphereGeometry(0.026, 8, 6);
   toenailGeo.scale(1.1, 0.85, 0.65);
@@ -2879,6 +3049,13 @@ function getGuardianElephantGeoCache(): GuardianElephantGeoCache {
     trunkCurve,
     caparisonGeo,
     caparisonBorderGeo,
+    caparisonRimGeo,
+    spineRibbonGeo,
+    girthBeltGeo,
+    chestStrapGeo,
+    chestBellAnchor,
+    diademBandGeo,
+    diademCenter,
     toenailGeo,
   };
   return cachedElephantGeo;
@@ -2943,9 +3120,12 @@ export function buildDetailedGuardianElephant(
 
   const bY = 0.44;
 
+  const bodyCenterY = bY + 0.60;
+  const bodyCenterZ = -0.02;
+
   // 2. Sculpted Anatomical Body & Whisked Tail (mortar-free carved stone)
   const body = new THREE.Mesh(eg.bodyGeo, stone);
-  body.position.set(0, bY + 0.60, -0.02);
+  body.position.set(0, bodyCenterY, bodyCenterZ);
   body.castShadow = true;
   body.receiveShadow = true;
 
@@ -2955,11 +3135,11 @@ export function buildDetailedGuardianElephant(
   tailTuft.position.set(0.03, bY + 0.11, -0.63);
   elephant.add(body, tail, tailTuft);
 
-  // 3. Four Sculpted Columnar Legs with Pale-Ivory Toenails & Beaded Golden Ankle Bells
+  // 3. Four Sculpted Columnar Legs (tucked cleanly under barrel torso) with Toenails & Ankle Bells
   const bellBeadGeo = new THREE.SphereGeometry(0.018, 6, 6);
-  const legRingGeo = new THREE.TorusGeometry(0.132, 0.016, 6, 16);
-  for (const lx of [-0.25, 0.25]) {
-    for (const lz of [-0.33, 0.33]) {
+  const legRingGeo = new THREE.TorusGeometry(0.136, 0.016, 6, 16);
+  for (const lx of [-0.225, 0.225]) {
+    for (const lz of [-0.31, 0.31]) {
       const leg = new THREE.Mesh(eg.legGeo, stone);
       leg.position.set(lx, bY, lz);
       leg.castShadow = true;
@@ -2973,7 +3153,7 @@ export function buildDetailedGuardianElephant(
       for (let jb = 0; jb < 6; jb++) {
         const ja = (jb / 6) * Math.PI * 2;
         const bead = new THREE.Mesh(bellBeadGeo, bronze);
-        bead.position.set(lx + Math.cos(ja) * 0.142, bY + 0.088, lz + Math.sin(ja) * 0.142);
+        bead.position.set(lx + Math.cos(ja) * 0.146, bY + 0.088, lz + Math.sin(ja) * 0.146);
         elephant.add(bead);
       }
 
@@ -2991,47 +3171,75 @@ export function buildDetailedGuardianElephant(
     }
   }
 
-  // 4. Contoured Royal Crimson Caparison (Jhul), Embossed Gold Border, Fringe Tassels & Belly Girth
+  // 4. Contoured Royal Crimson Caparison (Jhul), Embossed Gold Border, Piping, Spine Ridge & Belly Girth
   const jhul = new THREE.Mesh(eg.caparisonGeo, mats.crimsonTrimMat);
-  jhul.position.set(0, bY + 0.62, -0.02);
+  jhul.position.set(0, bodyCenterY, bodyCenterZ);
   jhul.castShadow = true;
   const jhulBorder = new THREE.Mesh(eg.caparisonBorderGeo, gold);
-  jhulBorder.position.set(0, bY + 0.62, -0.02);
-  const spineRibbon = new THREE.Mesh(new THREE.TorusGeometry(0.415, 0.016, 6, 18, Math.PI * 0.48), gold);
-  spineRibbon.rotation.y = Math.PI * 0.5;
-  spineRibbon.rotation.z = Math.PI * 0.26;
-  spineRibbon.position.set(0, bY + 0.62, -0.02);
-  elephant.add(jhul, jhulBorder, spineRibbon);
+  jhulBorder.position.set(0, bodyCenterY, bodyCenterZ);
+  const jhulRim = new THREE.Mesh(eg.caparisonRimGeo, gold);
+  jhulRim.position.set(0, bodyCenterY, bodyCenterZ);
+  const spineRibbon = new THREE.Mesh(eg.spineRibbonGeo, gold);
+  spineRibbon.position.set(0, bodyCenterY, bodyCenterZ);
+  elephant.add(jhul, jhulBorder, jhulRim, spineRibbon);
 
-  // Hanging golden bullion fringe tassels & side lotus medallions along caparison flanks
-  const fringeGeo = new THREE.ConeGeometry(0.018, 0.075, 6);
+  // Hanging golden bullion fringe tassels anchored flush on border hem + side medallions centered on crimson flank
+  const fringeGeo = new THREE.ConeGeometry(0.015, 0.068, 6);
+  const fringeKnotGeo = new THREE.SphereGeometry(0.013, 6, 5);
+  const zAxis = new THREE.Vector3(0, 0, 1);
   for (const sx of [-1, 1]) {
-    const flankRosette = buildAshtamangalaRosetteMedallion(mats, 1.05);
-    flankRosette.position.set(sx * 0.415, bY + 0.68, -0.02);
-    flankRosette.rotation.y = sx * Math.PI * 0.5;
+    const flankSample = sampleElephantBodySurface(sx * 0.82, 0, ELEPHANT_JHUL_OFFSET + 0.008);
+    const flankRosette = buildAshtamangalaRosetteMedallion(mats, 0.92);
+    flankRosette.position.set(
+      flankSample.point.x,
+      bodyCenterY + flankSample.point.y,
+      bodyCenterZ + flankSample.point.z,
+    );
+    flankRosette.quaternion.setFromUnitVectors(zAxis, flankSample.normal);
     elephant.add(flankRosette);
 
     for (let f = 0; f < 6; f++) {
-      const fz = -0.26 + (f / 5) * 0.52;
+      const fz = -0.28 + (f / 5) * 0.56;
+      const hemAnchor = sampleElephantBodySurface(sx * ELEPHANT_BORDER_THETA, fz, ELEPHANT_BORDER_OFFSET);
+      const ax = hemAnchor.point.x;
+      const ay = bodyCenterY + hemAnchor.point.y;
+      const az = bodyCenterZ + hemAnchor.point.z;
+
+      const knot = new THREE.Mesh(fringeKnotGeo, gold);
+      knot.position.set(ax, ay, az);
+
       const tassel = new THREE.Mesh(fringeGeo, f % 2 === 0 ? gold : bronze);
       tassel.rotation.x = Math.PI;
-      tassel.position.set(sx * 0.405, bY + 0.59, -0.02 + fz);
-      elephant.add(tassel);
+      tassel.position.set(ax + sx * 0.008, ay - 0.032, az);
+      elephant.add(knot, tassel);
     }
   }
 
-  // Belly girth strap + snug chest harness strap ahead of caparison with bronze bell
-  const girthBelt = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.020, 8, 22), bronze);
-  girthBelt.scale.set(0.92, 0.94, 1.0);
-  girthBelt.position.set(0, bY + 0.58, -0.02);
-  const chestStrap = new THREE.Mesh(new THREE.TorusGeometry(0.305, 0.018, 6, 18, Math.PI * 1.05), gold);
-  chestStrap.scale.set(0.92, 0.85, 1.0);
-  chestStrap.rotation.x = Math.PI * 0.36;
-  chestStrap.rotation.z = Math.PI;
-  chestStrap.position.set(0, bY + 0.66, 0.33);
-  const chestBell = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.072, 10), bronze);
-  chestBell.position.set(0, bY + 0.44, 0.50);
-  elephant.add(girthBelt, chestStrap, chestBell);
+  // Snug belly girth strap + sweeping front chest collar strap with suspended bronze bell
+  const girthBelt = new THREE.Mesh(eg.girthBeltGeo, bronze);
+  girthBelt.position.set(0, bodyCenterY, bodyCenterZ);
+  const chestStrap = new THREE.Mesh(eg.chestStrapGeo, gold);
+  chestStrap.position.set(0, bodyCenterY, bodyCenterZ);
+  const chestBellLink = new THREE.Mesh(new THREE.TorusGeometry(0.014, 0.0045, 6, 12), bronze);
+  chestBellLink.position.set(
+    eg.chestBellAnchor.x,
+    bodyCenterY + eg.chestBellAnchor.y - 0.018,
+    bodyCenterZ + eg.chestBellAnchor.z + 0.004,
+  );
+  chestBellLink.rotation.y = Math.PI * 0.5;
+  const chestBell = new THREE.Mesh(new THREE.ConeGeometry(0.034, 0.068, 10), bronze);
+  chestBell.position.set(
+    eg.chestBellAnchor.x,
+    bodyCenterY + eg.chestBellAnchor.y - 0.052,
+    bodyCenterZ + eg.chestBellAnchor.z + 0.004,
+  );
+  const chestClapper = new THREE.Mesh(new THREE.SphereGeometry(0.011, 6, 6), gold);
+  chestClapper.position.set(
+    eg.chestBellAnchor.x,
+    bodyCenterY + eg.chestBellAnchor.y - 0.086,
+    bodyCenterZ + eg.chestBellAnchor.z + 0.004,
+  );
+  elephant.add(girthBelt, chestStrap, chestBellLink, chestBell, chestClapper);
 
   // 5. Anatomical Head, Brow Ridges, Front-Visible Expressive Eyes, Flared Ears & Crown Diadem
   const headCenterY = bY + 0.80;
@@ -3041,17 +3249,23 @@ export function buildDetailedGuardianElephant(
   head.castShadow = true;
   elephant.add(head);
 
-  // Forehead Shira-Patta Crown Diadem & Central Crest Medallion
-  const diadem = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.024, 8, 18, Math.PI * 1.1), gold);
-  diadem.position.set(0, bY + 0.95, 0.65);
-  diadem.rotation.x = -0.32;
-  const diademGem = new THREE.Mesh(new THREE.SphereGeometry(0.042, 10, 8), mats.sindoorMat);
+  // Forehead Shira-Patta Crown Band & Central Crest Medallion flush on brow
+  const diadem = new THREE.Mesh(eg.diademBandGeo, gold);
+  diadem.position.set(0, headCenterY, headCenterZ);
+  const diademRos = buildAshtamangalaRosetteMedallion(mats, 0.62);
+  diademRos.position.set(
+    eg.diademCenter.point.x,
+    headCenterY + eg.diademCenter.point.y,
+    headCenterZ + eg.diademCenter.point.z,
+  );
+  diademRos.quaternion.setFromUnitVectors(zAxis, eg.diademCenter.normal);
+  const diademGem = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 8), mats.sindoorMat);
   diademGem.scale.set(1.0, 1.25, 0.65);
-  diademGem.position.set(0, bY + 0.97, 0.80);
-  const diademRos = buildAshtamangalaRosetteMedallion(mats, 0.68);
-  diademRos.position.set(0, bY + 0.96, 0.785);
-  diademRos.rotation.x = -0.25;
-  elephant.add(diadem, diademGem, diademRos);
+  diademGem.position
+    .copy(diademRos.position)
+    .addScaledVector(eg.diademCenter.normal, 0.016);
+  diademGem.quaternion.copy(diademRos.quaternion);
+  elephant.add(diadem, diademRos, diademGem);
 
   // Bilateral Front-Visible Lidded Eyes, Ears, Golden Ear Medallions, Tassels & Banded Tusks
   const eyeScleraGeo = new THREE.SphereGeometry(0.027, 12, 10);
@@ -3087,18 +3301,18 @@ export function buildDetailedGuardianElephant(
     eyeGrp.add(sclera, iris, catchlight, upperLid, lowerLid);
     elephant.add(eyeGrp);
 
-    // Flared Sculpted Ear + Inner Auricle (cleanly proud of outerEar's z=0.048 front bevel) + Golden Ear Medallion + Tassel
+    // Flared Sculpted Ear + Inner Auricle + Golden Ear Medallion + Tassel seated flush on lobe
     const earGrp = new THREE.Group();
     earGrp.position.set(sx * 0.24, bY + 0.88, 0.42);
     earGrp.rotation.y = sx * -0.46;
     const outerEar = new THREE.Mesh(sx < 0 ? eg.earLeftGeo : eg.earGeo, stone);
     const innerEar = new THREE.Mesh(sx < 0 ? eg.earInnerLeftGeo : eg.earInnerGeo, carve);
-    innerEar.position.set(sx * 0.03, -0.02, 0.056);
-    const earStud = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 6), gold);
-    earStud.position.set(sx * 0.10, -0.18, 0.082);
-    const earTassel = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.085, 8), mats.crimsonTrimMat);
+    innerEar.position.set(sx * 0.03, -0.02, 0.025);
+    const earStud = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 6), gold);
+    earStud.position.set(sx * 0.10, -0.18, 0.034);
+    const earTassel = new THREE.Mesh(new THREE.ConeGeometry(0.020, 0.078, 8), mats.crimsonTrimMat);
     earTassel.rotation.x = Math.PI;
-    earTassel.position.set(sx * 0.11, -0.25, 0.082);
+    earTassel.position.set(sx * 0.10, -0.238, 0.034);
     earGrp.add(outerEar, innerEar, earStud, earTassel);
     elephant.add(earGrp);
 

@@ -1072,10 +1072,13 @@ export function buildDetailedGaneshMurtiAndThrone(
     const armletGem = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 6), ruby);
     armletGem.position.copy(midPt).add(new THREE.Vector3(0, 0.018, rStart * 0.92));
 
-    const wrist = pts[pts.length - 1];
-    const bangle = new THREE.Mesh(new THREE.TorusGeometry(rEnd * 1.18, 0.015, 6, 14), brass);
-    bangle.position.copy(wrist);
-    bangle.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), curve.getTangentAt(1).normalize());
+    // Seat bangle cleanly back around the forearm wrist (t=0.84) so it never slices through palms or props
+    const bangleT = 0.84;
+    const banglePt = curve.getPointAt(bangleT);
+    const bangleR = THREE.MathUtils.lerp(rStart, rEnd, Math.pow(bangleT, 0.75)) * 1.12;
+    const bangle = new THREE.Mesh(new THREE.TorusGeometry(bangleR, 0.015, 6, 14), brass);
+    bangle.position.copy(banglePt);
+    bangle.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), curve.getTangentAt(bangleT).normalize());
     ganesh.add(armMesh, shoulderCap, armlet, armletGem, bangle);
   };
 
@@ -1085,7 +1088,7 @@ export function buildDetailedGaneshMurtiAndThrone(
     0.056,
   );
   const abhayaHand = new THREE.Group();
-  abhayaHand.position.set(-0.36, 1.03, 0.40);
+  abhayaHand.position.set(-0.36, 1.028, 0.415);
   const palmCore = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), gold);
   palmCore.scale.set(0.95, 1.15, 0.52);
   const palmMark = new THREE.Mesh(new THREE.SphereGeometry(0.020, 8, 6), crimson);
@@ -1124,31 +1127,32 @@ export function buildDetailedGaneshMurtiAndThrone(
     ganesh.add(modak);
   }
 
+  // Upper arms sweep cleanly UNDER and OUTSIDE both sculpted ears (outer rim |x|≈0.646, bottom y≈1.28)
   addArticulatedArm(
-    [new THREE.Vector3(-0.32, 1.33, -0.04), new THREE.Vector3(-0.56, 1.37, -0.02), new THREE.Vector3(-0.54, 1.63, 0.08)],
+    [new THREE.Vector3(-0.32, 1.33, -0.04), new THREE.Vector3(-0.68, 1.24, -0.03), new THREE.Vector3(-0.80, 1.56, 0.00)],
     0.076,
     0.050,
   );
-  const axeShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.48, 10), brass);
-  axeShaft.position.set(-0.55, 1.70, 0.08);
+  const axeShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.50, 10), brass);
+  axeShaft.position.set(-0.81, 1.68, 0.00);
   const axeFinial = new THREE.Mesh(geos.miniKalashGeo, gold);
   axeFinial.scale.setScalar(0.32);
-  axeFinial.position.set(-0.55, 1.94, 0.08);
+  axeFinial.position.set(-0.81, 1.93, 0.00);
   const axeBlade = new THREE.Mesh(geos.parashuBladeGeo, gold);
-  axeBlade.position.set(-0.55, 1.84, 0.08);
+  axeBlade.position.set(-0.81, 1.82, 0.00);
   ganesh.add(axeShaft, axeFinial, axeBlade);
 
   addArticulatedArm(
-    [new THREE.Vector3(0.32, 1.33, -0.04), new THREE.Vector3(0.56, 1.37, -0.02), new THREE.Vector3(0.54, 1.63, 0.08)],
+    [new THREE.Vector3(0.32, 1.33, -0.04), new THREE.Vector3(0.68, 1.24, -0.03), new THREE.Vector3(0.80, 1.56, 0.00)],
     0.076,
     0.050,
   );
   const pashaOuter = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.016, 8, 20), gold);
-  pashaOuter.position.set(0.55, 1.75, 0.08);
+  pashaOuter.position.set(0.81, 1.72, 0.00);
   const pashaInner = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.011, 6, 16), brass);
-  pashaInner.position.set(0.55, 1.75, 0.08);
+  pashaInner.position.set(0.81, 1.72, 0.00);
   const pashaBud = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.075, 8), ruby);
-  pashaBud.position.set(0.55, 1.87, 0.08);
+  pashaBud.position.set(0.81, 1.84, 0.00);
   ganesh.add(pashaOuter, pashaInner, pashaBud);
 
   // 6. Anatomical Elephant Head, Sculpted Ears + Conch Folds + Kundalas, Corrugated Trunk & Jeweled Mukut
@@ -1175,21 +1179,27 @@ export function buildDetailedGaneshMurtiAndThrone(
   ganesh.add(tilak);
 
   for (const sx of [-1, 1]) {
+    // Group ear shell and its ornaments together in ear-local space so curvature always matches
+    const earG = new THREE.Group();
+    earG.position.set(sx * 0.24, 1.59, 0.04);
+    earG.rotation.y = -sx * 0.26;
+
     const ear = new THREE.Mesh(sx < 0 ? geos.ganeshEarLeftGeo : geos.ganeshEarRightGeo, gold);
-    ear.position.set(sx * 0.24, 1.59, 0.04);
-    ear.rotation.y = -sx * 0.26;
     ear.castShadow = true;
 
-    // Sculpted bronze conch ear-ridge inside ear bowl + ruby stud + Kundala earring
-    const earConch = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.014, 6, 14, Math.PI * 1.15), bronze);
-    earConch.position.set(sx * 0.36, 1.58, 0.07);
-    earConch.rotation.y = -sx * 0.28;
-    earConch.rotation.z = sx > 0 ? -0.45 : Math.PI + 0.45;
+    // Mirrored inner conch ridge seated cleanly on the concave front bowl (front pz≈-0.026 at u≈0.4)
+    const earConch = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.012, 6, 14, Math.PI * 0.90), bronze);
+    earConch.position.set(sx * 0.165, 0.0, -0.016);
+    earConch.rotation.z = sx > 0 ? -Math.PI * 0.45 : Math.PI * 0.55;
+
+    // Ruby ear-lobe stud seated proud on lower front lobe & hanging brass Kundala clearly below lobe rim
     const earRuby = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 6), ruby);
-    earRuby.position.set(sx * 0.32, 1.44, 0.08);
-    const kundala = new THREE.Mesh(new THREE.TorusGeometry(0.048, 0.013, 7, 14), brass);
-    kundala.position.set(sx * 0.34, 1.32, 0.08);
-    kundala.rotation.y = Math.PI * 0.35;
+    earRuby.position.set(sx * 0.118, -0.17, 0.004);
+    const kundala = new THREE.Mesh(new THREE.TorusGeometry(0.044, 0.012, 7, 14), brass);
+    kundala.position.set(sx * 0.122, -0.258, 0.004);
+    kundala.rotation.y = Math.PI * 0.18 * sx;
+
+    earG.add(ear, earConch, earRuby, kundala);
 
     const sclera = new THREE.Mesh(new THREE.SphereGeometry(0.038, 12, 10), realMats.ivoryMat);
     sclera.scale.set(1.22, 0.72, 0.56);
@@ -1203,7 +1213,7 @@ export function buildDetailedGaneshMurtiAndThrone(
     brow.position.set(sx * 0.13, 1.675, 0.335);
     brow.rotation.z = sx * 0.18;
 
-    ganesh.add(ear, earConch, earRuby, kundala, sclera, pupil, upperLid, brow);
+    ganesh.add(earG, sclera, pupil, upperLid, brow);
   }
 
   // Whole Right Ivory Tusk & Broken Left Ivory Tusk with Golden Base Ferrules

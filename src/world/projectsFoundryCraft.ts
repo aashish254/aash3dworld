@@ -10,6 +10,14 @@ import {
   buildDetailedHexLanternCage,
 } from './heritageLanternCraft';
 import { buildFoundryHandSignPillar } from './biometricPillarCraft';
+import { buildLimenMonument } from './limenMonumentCraft';
+import { buildBurnMonument } from './burnMonumentCraft';
+import { buildOriginLayerMonument } from './originLayerMonumentCraft';
+import { buildMynaMonument } from './mynaMonumentCraft';
+import { buildSpilloverMonument } from './spilloverMonumentCraft';
+import { buildStratMateMonument } from './stratMateMonumentCraft';
+import { buildCryoTelemetrySpire } from './cryoTelemetryTowerCraft';
+import { buildGrandFoundryAstrolabeRotunda } from './foundryAstrolabeCraft';
 
 export interface ProjectsFoundryBuilt {
   hitTargets: THREE.Mesh[];
@@ -563,310 +571,31 @@ function buildCentralFoundryAstrolabe(
   lanternMats: HeritageLanternMaterialSet,
   animatedNodes: THREE.Object3D[],
 ): THREE.Mesh {
-  const core = new THREE.Group();
-  core.position.y = 0.1;
-
-  // 3-Tier Octagonal Amphitheater Plinth + 8 Radial Brass Floor Ribs
-  const step1 = new THREE.Mesh(new THREE.CylinderGeometry(4.36, 4.50, 0.24, 8), b.basalt);
-  step1.position.y = 0.12;
-  step1.rotation.y = Math.PI / 8;
-  step1.castShadow = true;
-  step1.receiveShadow = true;
-
-  const step1Brass = new THREE.Mesh(new THREE.TorusGeometry(4.38, 0.042, 8, 8), b.brass);
-  step1Brass.rotation.x = Math.PI / 2;
-  step1Brass.rotation.z = Math.PI / 8;
-  step1Brass.position.y = 0.252;
-
-  const step2 = new THREE.Mesh(new THREE.CylinderGeometry(3.66, 3.82, 0.28, 8), b.limestone);
-  step2.position.y = 0.41;
-  step2.rotation.y = Math.PI / 8;
-  step2.castShadow = true;
-  step2.receiveShadow = true;
-
-  const step3 = new THREE.Mesh(new THREE.CylinderGeometry(2.86, 3.00, 0.24, 16), b.gunmetal);
-  step3.position.y = 0.67;
-  step3.castShadow = true;
-  step3.receiveShadow = true;
-
-  for (let ri = 0; ri < 8; ri++) {
-    const a = (ri / 8) * Math.PI * 2;
-    const ribInlay = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.035, 1.45), b.brass);
-    ribInlay.position.set(Math.sin(a) * 3.55, 0.555, Math.cos(a) * 3.55);
-    ribInlay.rotation.y = a;
-    const bollard = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.085, 0.34, 8), b.brass);
-    bollard.position.set(Math.sin(a + Math.PI / 8) * 4.18, 0.40, Math.cos(a + Math.PI / 8) * 4.18);
-    core.add(ribInlay, bollard);
-  }
-
-  const deckCompassRing = new THREE.Mesh(new THREE.TorusGeometry(2.22, 0.055, 8, 36), b.brass);
-  deckCompassRing.rotation.x = Math.PI / 2;
-  deckCompassRing.position.y = 0.80;
-
-  const cyanGlowMat = getAccentMat(mats.textures, 'atrium-cyan', '#38bdf8', 0.95);
-  const deckGlowRing = new THREE.Mesh(new THREE.TorusGeometry(1.62, 0.032, 8, 36), cyanGlowMat);
-  deckGlowRing.rotation.x = Math.PI / 2;
-  deckGlowRing.position.y = 0.805;
-
-  core.add(step1, step1Brass, step2, step3, deckCompassRing, deckGlowRing);
-
-  // 4 Swept Parabolic Arch Ribs + Oculus Crown Lattice
-  const oculusY = 7.65;
-  const oculusR = 2.55;
-  for (let i = 0; i < 4; i++) {
-    const angle = (i * Math.PI) / 2 + Math.PI / 4;
-    const cos = Math.cos(angle);
-    const sin = Math.sin(angle);
-
-    const pier = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 1.05, 8), b.gunmetal);
-    pier.position.set(cos * 3.25, 1.02, sin * 3.25);
-    pier.castShadow = true;
-    const pierBrass = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.38, 0.085, 12), b.brass);
-    pierBrass.position.set(cos * 3.25, 1.56, sin * 3.25);
-    const pierFlange = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.48, 0.10, 8), b.brass);
-    pierFlange.position.set(cos * 3.25, 0.56, sin * 3.25);
-    core.add(pier, pierBrass, pierFlange);
-
-    const ribCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(cos * 3.25, 1.55, sin * 3.25),
-      new THREE.Vector3(cos * 3.58, 3.40, sin * 3.58),
-      new THREE.Vector3(cos * 3.22, 5.45, sin * 3.22),
-      new THREE.Vector3(cos * oculusR, oculusY, sin * oculusR),
-    ]);
-    const rib = new THREE.Mesh(new THREE.TubeGeometry(ribCurve, 28, 0.16, 10, false), b.titanium);
-    rib.castShadow = true;
-    core.add(rib);
-
-    // Rib clamping collars at 2 elevations
-    for (const [ry, rr] of [
-      [3.0, 3.52],
-      [5.35, 3.24],
-    ] as Array<[number, number]>) {
-      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.14, 10), b.brass);
-      band.position.set(cos * rr, ry, sin * rr);
-      core.add(band);
-    }
-
-    const accentCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(cos * 3.40, 1.70, sin * 3.40),
-      new THREE.Vector3(cos * 3.74, 3.45, sin * 3.74),
-      new THREE.Vector3(cos * 3.38, 5.48, sin * 3.38),
-      new THREE.Vector3(cos * (oculusR + 0.14), oculusY, sin * (oculusR + 0.14)),
-    ]);
-    const accentRib = new THREE.Mesh(
-      new THREE.TubeGeometry(accentCurve, 28, 0.044, 8, false),
-      cyanGlowMat,
-    );
-    core.add(accentRib);
-
-    const shoulderG = new THREE.Group();
-    shoulderG.position.set(cos * 3.52, 3.78, sin * 3.52);
-    const lanternSeat = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.23, 0.16, 8), b.brass);
-    shoulderG.add(lanternSeat);
-    buildDetailedHexLanternCage(shoulderG, 0.08, 0.14, 0.28, 6, lanternMats, {
-      hangingDrop: false,
-      lightIntensityScale: 1.25,
-      lightDistance: 12,
-    });
-    core.add(shoulderG);
-  }
-
-  // Open Double-Ringed Oculus Crown + 12 Radial Strut Lattice Spokes
-  const oculusOuter = new THREE.Mesh(new THREE.TorusGeometry(oculusR + 0.20, 0.15, 12, 48), b.gunmetal);
-  oculusOuter.rotation.x = Math.PI / 2;
-  oculusOuter.position.y = oculusY;
-  oculusOuter.castShadow = true;
-
-  const oculusBrass = new THREE.Mesh(new THREE.TorusGeometry(oculusR - 0.16, 0.088, 10, 48), b.brass);
-  oculusBrass.rotation.x = Math.PI / 2;
-  oculusBrass.position.y = oculusY + 0.12;
-
-  const oculusHalo = new THREE.Mesh(new THREE.TorusGeometry(oculusR, 0.042, 8, 48), cyanGlowMat);
-  oculusHalo.rotation.x = Math.PI / 2;
-  oculusHalo.position.y = oculusY - 0.08;
-  core.add(oculusOuter, oculusBrass, oculusHalo);
-
-  for (let li = 0; li < 12; li++) {
-    const la = (li / 12) * Math.PI * 2;
-    const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.10, oculusR - 0.35), b.brass);
-    spoke.position.set(Math.sin(la) * (oculusR * 0.52), oculusY + 0.10, Math.cos(la) * (oculusR * 0.52));
-    spoke.rotation.y = la;
-    core.add(spoke);
-  }
-
-  // 4 Cardinal Cantilevered Telemetry Consoles (foundryHubMat) with rear cooling louvers & corner bolts
-  for (let c = 0; c < 4; c++) {
-    const a = (c * Math.PI) / 2;
-    const cg = new THREE.Group();
-    cg.rotation.y = a;
-
-    for (const sx of [-1.25, 1.25]) {
-      const strutCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(sx * 0.72, 0.78, 1.95),
-        new THREE.Vector3(sx * 0.92, 1.95, 2.55),
-        new THREE.Vector3(sx, 2.95, 2.72),
-      ]);
-      const strut = new THREE.Mesh(new THREE.TubeGeometry(strutCurve, 14, 0.068, 8, false), b.gunmetal);
-      strut.castShadow = true;
-      const flange = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.08, 10), b.brass);
-      flange.position.set(sx * 0.72, 0.80, 1.95);
-      cg.add(strut, flange);
-    }
-
-    const panel = new THREE.Group();
-    panel.position.set(0, 3.45, 2.78);
-    panel.rotation.x = -0.14;
-
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(3.45, 1.82, 0.12), b.gunmetal);
-    frame.castShadow = true;
-    const bezel = new THREE.Mesh(new THREE.BoxGeometry(3.56, 1.92, 0.055), b.brass);
-    bezel.position.z = -0.055;
-    const face = new THREE.Mesh(new THREE.PlaneGeometry(3.22, 1.62), mats.foundryHubMat);
-    face.position.z = 0.072;
-    const cowl = new THREE.Mesh(new THREE.BoxGeometry(3.48, 0.095, 0.24), b.titanium);
-    cowl.position.set(0, 0.96, 0.08);
-    panel.add(frame, bezel, face, cowl);
-
-    for (const bx of [-1.66, 1.66]) {
-      for (const by of [-0.84, 0.84]) {
-        const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.04, 6), b.brass);
-        bolt.rotation.x = Math.PI / 2;
-        bolt.position.set(bx, by, 0.075);
-        panel.add(bolt);
-      }
-    }
-    for (let fi = -4; fi <= 4; fi++) {
-      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.35, 0.09), b.copper);
-      fin.position.set(fi * 0.28, 0, -0.12);
-      panel.add(fin);
-    }
-    cg.add(panel);
-    core.add(cg);
-  }
-
-  // Lower Kinetic Reactor Core
-  const centralPedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.74, 0.94, 12), b.titanium);
-  centralPedestal.position.y = 1.24;
-  core.add(centralPedestal);
-
-  const lowerGyro = new THREE.Group();
-  lowerGyro.position.y = 2.85;
-  const ringA = new THREE.Mesh(new THREE.TorusGeometry(1.18, 0.055, 10, 36), b.brass);
-  const ringB = new THREE.Mesh(new THREE.TorusGeometry(0.92, 0.048, 10, 32), b.titanium);
-  ringB.rotation.x = Math.PI / 3;
-  const crystalCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.56, 0), cyanGlowMat);
-  const cageRing1 = new THREE.Mesh(new THREE.TorusGeometry(0.70, 0.026, 8, 24), b.brass);
-  const cageRing2 = new THREE.Mesh(new THREE.TorusGeometry(0.70, 0.026, 8, 24), b.brass);
-  cageRing2.rotation.y = Math.PI / 2;
-  lowerGyro.add(ringA, ringB, crystalCore, cageRing1, cageRing2);
-  core.add(lowerGyro);
-
-  addAnimatedGroup(animatedNodes, lowerGyro, ({ elapsed }) => {
-    ringA.rotation.y = elapsed * 0.65;
-    ringA.rotation.x = Math.sin(elapsed * 0.42) * 0.35;
-    ringB.rotation.z = -elapsed * 0.85;
-    crystalCore.rotation.y = elapsed * 1.1;
-    crystalCore.position.y = Math.sin(elapsed * 1.8) * 0.09;
-    cageRing1.rotation.z = elapsed * 0.5;
-    cageRing2.rotation.x = -elapsed * 0.5;
+  const core = buildGrandFoundryAstrolabeRotunda({
+    textures: mats.textures,
+    bundle: {
+      basalt: b.basalt,
+      limestone: b.limestone,
+      titanium: b.titanium,
+      gunmetal: b.gunmetal,
+      brass: b.brass,
+      copper: b.copper,
+      obsidianGlass: b.obsidianGlass,
+      cyanGlass: b.cyanGlass,
+    },
+    foundryHubMat: mats.foundryHubMat,
+    lanternMats,
+    projectAccents: PROJECTS_FOUNDRY_PAVILIONS.map((p) => ({ id: p.id, hex: p.accent })),
+    addAnimatedGroup: (node, onUpdate) => addAnimatedGroup(animatedNodes, node, onUpdate),
   });
 
-  // Upper Sovereign Armillary Sphere, Sighting Calipers & 4 Orbiting Satellites
-  const spireSupportRing = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.34, 1.35, 12), b.brass);
-  spireSupportRing.position.y = oculusY + 0.65;
-  const horizonGroup = new THREE.Group();
-  horizonGroup.position.y = oculusY + 2.35;
-  const horizonRing = new THREE.Mesh(new THREE.TorusGeometry(2.08, 0.055, 10, 48), b.gunmetal);
-  horizonRing.rotation.x = Math.PI / 2;
-  horizonGroup.add(horizonRing);
-  for (let hi = 0; hi < 24; hi++) {
-    const ha = (hi / 24) * Math.PI * 2;
-    const lug = new THREE.Mesh(
-      new THREE.BoxGeometry(hi % 6 === 0 ? 0.08 : 0.04, 0.09, 0.11),
-      hi % 6 === 0 ? b.brass : b.titanium,
-    );
-    lug.position.set(Math.cos(ha) * 2.08, 0, Math.sin(ha) * 2.08);
-    lug.rotation.y = -ha;
-    horizonGroup.add(lug);
-  }
-  for (let bi = 0; bi < 4; bi++) {
-    const ba = (bi * Math.PI) / 2;
-    const bracketCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(Math.cos(ba) * (oculusR - 0.16), oculusY + 0.14, Math.sin(ba) * (oculusR - 0.16)),
-      new THREE.Vector3(Math.cos(ba) * 2.28, oculusY + 1.25, Math.sin(ba) * 2.28),
-      new THREE.Vector3(Math.cos(ba) * 2.08, oculusY + 2.32, Math.sin(ba) * 2.08),
-    ]);
-    const bracket = new THREE.Mesh(new THREE.TubeGeometry(bracketCurve, 12, 0.036, 8, false), b.brass);
-    core.add(bracket);
-  }
-  core.add(spireSupportRing, horizonGroup);
-
-  const astrolabe = new THREE.Group();
-  astrolabe.position.y = oculusY + 2.35;
-
-  const astroOuter = new THREE.Mesh(new THREE.TorusGeometry(1.88, 0.075, 12, 42), b.brass);
-  for (let di = 0; di < 16; di++) {
-    const da = (di / 16) * Math.PI * 2;
-    const notch = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.14, 0.06), b.titanium);
-    notch.position.set(Math.cos(da) * 1.98, Math.sin(da) * 1.98, 0);
-    notch.rotation.z = da - Math.PI / 2;
-    astroOuter.add(notch);
-  }
-  const astroMid = new THREE.Mesh(new THREE.TorusGeometry(1.42, 0.06, 10, 36), b.titanium);
-  astroMid.rotation.x = Math.PI / 3;
-  const astroInner = new THREE.Mesh(new THREE.TorusGeometry(1.02, 0.045, 10, 32), cyanGlowMat);
-  astroInner.rotation.y = Math.PI / 4;
-  const astroSun = new THREE.Mesh(new THREE.IcosahedronGeometry(0.48, 0), b.titanium);
-  const astroGlow = new THREE.Mesh(new THREE.OctahedronGeometry(0.62, 0), b.cyanGlass);
-
-  // 4 Articulated Quadrant Sighting Diopters mounted on the astrolabe outer meridian
-  for (let q = 0; q < 4; q++) {
-    const qa = (q * Math.PI) / 2;
-    const diopter = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.34, 10), b.copper);
-    diopter.position.set(Math.cos(qa) * 1.88, Math.sin(qa) * 1.88, 0);
-    diopter.rotation.z = qa;
-    astroOuter.add(diopter);
-  }
-
-  const satColors = ['#38bdf8', '#ef4444', '#a78bfa', '#f59e0b'];
-  const satNodes: THREE.Mesh[] = [];
-  for (let si = 0; si < 4; si++) {
-    const satMat = getAccentMat(mats.textures, `atrium-sat-${si}`, satColors[si], 0.48);
-    const sat = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), satMat);
-    const a = (si * Math.PI) / 2;
-    sat.position.set(Math.cos(a) * 1.92, Math.sin(a * 2) * 0.25, Math.sin(a) * 1.92);
-    satNodes.push(sat);
-    astrolabe.add(sat);
-  }
-  astrolabe.add(astroOuter, astroMid, astroInner, astroSun, astroGlow);
-  core.add(astrolabe);
-
-  addAnimatedGroup(animatedNodes, astrolabe, ({ elapsed }) => {
-    astroOuter.rotation.y = elapsed * 0.35;
-    astroOuter.rotation.z = Math.sin(elapsed * 0.25) * 0.22;
-    astroMid.rotation.y = -elapsed * 0.55;
-    astroMid.rotation.x = Math.PI / 3 + Math.cos(elapsed * 0.3) * 0.2;
-    astroInner.rotation.z = elapsed * 0.78;
-    astroSun.rotation.y = elapsed * 0.9;
-    astroGlow.rotation.y = -elapsed * 0.6;
-    for (let si = 0; si < satNodes.length; si++) {
-      const a = elapsed * 0.75 + (si * Math.PI) / 2;
-      satNodes[si].position.set(
-        Math.cos(a) * 1.98,
-        Math.sin(elapsed * 1.3 + si * 1.5) * 0.42,
-        Math.sin(a) * 1.98,
-      );
-      satNodes[si].rotation.y = elapsed * 1.4;
-    }
-  });
-
-  const hubHit = attachProjectHitVolume(core, 'foundry-hub', 8.6, 11.5, 8.6, 5.75);
+  const hubHit = attachProjectHitVolume(core, 'foundry-hub', 8.6, 14.2, 8.6, 7.1);
   group.add(core);
   return hubHit;
 }
 
 /**
- * 2. LIQUID-COOLED CRYO-TELEMETRY BUS TOWERS (±6.8, ±6.8 within r <= 1.05m)
+ * 2. LIQUID-COOLED CRYO-TELEMETRY BUS TOWERS (±6.8, ±6.8 within r <= 1.15m collider)
  */
 function buildCryoTelemetryTower(
   group: THREE.Group,
@@ -877,88 +606,39 @@ function buildCryoTelemetryTower(
   mats: PortfolioCampusMaterials,
   animatedNodes: THREE.Object3D[],
 ): void {
-  const tower = new THREE.Group();
-  tower.position.set(x, 0.1, z);
+  const sx = Math.sign(x);
+  const sz = Math.sign(z);
+  const quadCode =
+    sx < 0 && sz < 0 ? 'NW-01' : sx > 0 && sz < 0 ? 'NE-02' : sx < 0 && sz > 0 ? 'SW-03' : 'SE-04';
 
-  const base1 = new THREE.Mesh(new THREE.CylinderGeometry(0.96, 1.06, 0.26, 8), b.basalt);
-  base1.position.y = 0.13;
-  base1.rotation.y = Math.PI / 8;
-  base1.castShadow = true;
-  base1.receiveShadow = true;
-
-  const baseCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.85, 0.18, 12), b.brass);
-  baseCollar.position.y = 0.35;
-
-  // Dual pressure dial gauges around lower manifold
-  for (const sx of [-1, 1]) {
-    const gCase = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.08, 12), b.brass);
-    gCase.rotation.x = Math.PI / 2;
-    gCase.position.set(sx * 0.46, 0.35, 0.72 * (z < 0 ? 1 : -1));
-    const gFace = new THREE.Mesh(new THREE.CircleGeometry(0.095, 14), b.gaugeDialMat);
-    gFace.position.set(sx * 0.46, 0.35, (0.768) * (z < 0 ? 1 : -1));
-    if (z >= 0) gFace.rotation.y = Math.PI;
-    tower.add(gCase, gFace);
-  }
-
-  const topCap = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.74, 0.26, 12), b.gunmetal);
-  topCap.position.y = 3.24;
-  topCap.castShadow = true;
-
-  const finialDome = new THREE.Mesh(new THREE.SphereGeometry(0.34, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), b.brass);
-  finialDome.position.y = 3.36;
-  const beaconTip = new THREE.Mesh(
-    new THREE.OctahedronGeometry(0.18, 0),
-    getAccentMat(mats.textures, 'cryo-beacon', '#22d3ee', 1.05),
+  const innerCourt = PROJECTS_FOUNDRY_PAVILIONS.find(
+    (p) => Math.sign(p.lx) === sx && Math.sign(p.lz) === sz && Math.abs(p.lx) < 15,
   );
-  beaconTip.position.y = 3.78;
+  const outerCourt = PROJECTS_FOUNDRY_PAVILIONS.find(
+    (p) => Math.sign(p.lx) === sx && Math.sign(p.lz) === sz && Math.abs(p.lx) > 15,
+  );
 
-  const glassCol = new THREE.Mesh(new THREE.CylinderGeometry(0.50, 0.50, 2.66, 20), b.cyanGlass);
-  glassCol.position.y = 1.77;
-  glassCol.renderOrder = 2;
-  tower.add(base1, baseCollar, topCap, finialDome, beaconTip, glassCol);
-
-  // 4 Stepped Copper Thermal Radiator Fin Assemblies + Bolted Baffle Rings
-  for (let ri = 0; ri < 4; ri++) {
-    const a = (ri * Math.PI) / 2 + Math.PI / 4;
-    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.74, 0.26), b.copper);
-    fin.position.set(Math.cos(a) * 0.64, 1.77, Math.sin(a) * 0.64);
-    fin.rotation.y = -a + Math.PI / 2;
-    fin.castShadow = true;
-    const ribBoltT = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.14, 6), b.brass);
-    ribBoltT.position.set(Math.cos(a) * 0.68, 3.12, Math.sin(a) * 0.68);
-    const ribBoltB = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.14, 6), b.brass);
-    ribBoltB.position.set(Math.cos(a) * 0.68, 0.44, Math.sin(a) * 0.68);
-    tower.add(fin, ribBoltT, ribBoltB);
-  }
-  for (let bi = 0; bi < 7; bi++) {
-    const baffle = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.025, 8, 24), b.brass);
-    baffle.rotation.x = Math.PI / 2;
-    baffle.position.y = 0.72 + bi * 0.36;
-    tower.add(baffle);
-  }
-
-  // Double-helix coolant coils rotating counter-phase inside the glass chamber
-  const helixGroup = new THREE.Group();
-  const buildHelix = (phase: number, mat: THREE.Material) => {
-    const pts: THREE.Vector3[] = [];
-    const samples = 44;
-    for (let i = 0; i <= samples; i++) {
-      const t = i / samples;
-      const a = t * Math.PI * 2 * 3.5 + phase;
-      pts.push(new THREE.Vector3(Math.cos(a) * 0.27, 0.56 + t * 2.40, Math.sin(a) * 0.27));
-    }
-    return new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 56, 0.042, 8, false), mat);
-  };
-  const h1 = buildHelix(0, getAccentMat(mats.textures, 'cryo-helix', '#38bdf8', 0.92));
-  const h2 = buildHelix(Math.PI, b.copper);
-  helixGroup.add(h1, h2);
-  tower.add(helixGroup);
-
-  addAnimatedGroup(animatedNodes, helixGroup, ({ elapsed }) => {
-    helixGroup.rotation.y = elapsed * 1.15 + phaseOffset;
+  buildCryoTelemetrySpire(group, {
+    textures: mats.textures,
+    bundle: {
+      basalt: b.basalt,
+      titanium: b.titanium,
+      gunmetal: b.gunmetal,
+      brass: b.brass,
+      copper: b.copper,
+      obsidianGlass: b.obsidianGlass,
+      cyanGlass: b.cyanGlass,
+    },
+    x,
+    z,
+    phaseOffset,
+    quadrantCode: quadCode,
+    innerProjectName: innerCourt?.name ?? 'INNER',
+    innerProjectHex: innerCourt?.accent ?? '#34d399',
+    outerProjectName: outerCourt?.name ?? 'OUTER',
+    outerProjectHex: outerCourt?.accent ?? '#f472b6',
+    addAnimatedGroup: (node, onUpdate) => addAnimatedGroup(animatedNodes, node, onUpdate),
   });
-
-  group.add(tower);
 }
 
 /**
@@ -1104,28 +784,34 @@ function buildProjectCourtBaseAndConsole(
       capG.position.set(bx, 0.910, bz);
       buildDetailedHexLanternCage(capG, 0, 0.092, 0.20, 6, lanternMats, {
         hangingDrop: false,
-        lightIntensityScale: 0,
+        withLight: true,
+        lightColor: 0xffb85c,
+        lightIntensityScale: 0.78,
+        lightDistance: 8.5,
       });
       court.add(plinth, flangeBrass, col, midBand, neckTorus, collar, capG);
     }
   }
 
   // Low Brass Guard Rails connecting Back & Side Bollards (leaving front avenue open)
+  const _railUp = new THREE.Vector3(0, 1, 0);
   const addRailSegment = (x1: number, z1: number, x2: number, z2: number) => {
-    const len = Math.hypot(x2 - x1, z2 - z1) - 0.22;
+    const dx = x2 - x1;
+    const dz = z2 - z1;
+    const rawLen = Math.hypot(dx, dz);
+    const len = rawLen - 0.22;
     if (len < 0.3) return;
+    const dir = new THREE.Vector3(dx / rawLen, 0, dz / rawLen);
     const mx = (x1 + x2) * 0.5;
     const mz = (z1 + z2) * 0.5;
-    const ang = Math.atan2(x2 - x1, z2 - z1);
+    const quat = new THREE.Quaternion().setFromUnitVectors(_railUp, dir);
     for (const ry of [0.54, 0.76]) {
       const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.020, len, 8), b.brass);
       bar.position.set(mx, ry, mz);
-      bar.rotation.y = ang;
-      bar.rotation.x = Math.PI / 2;
+      bar.quaternion.copy(quat);
       const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.030, 0.08, 10), b.copper);
       sleeve.position.set(mx, ry, mz);
-      sleeve.rotation.y = ang;
-      sleeve.rotation.x = Math.PI / 2;
+      sleeve.quaternion.copy(quat);
       court.add(bar, sleeve);
     }
     // Mid-span turned stanchion + brass base ring
@@ -1791,7 +1477,7 @@ function buildAgentVaultSculpture(
 }
 
 /**
- * PROJECT 3: Limen — System-One Threshold Gate with Interlock Shutters & Phase Collector Dishes
+ * PROJECT 3: Limen — Ultra-Detailed System-One Threshold Gate & Bifurcated Signal Pendulum
  */
 function buildLimenSculpture(
   court: THREE.Group,
@@ -1802,137 +1488,36 @@ function buildLimenSculpture(
 ): void {
   const faceDir = spec.lz < 0 ? 1 : -1;
   const stageZ = -faceDir * 0.42;
-  const accentMat = getAccentMat(mats.textures, 'limen-glow', spec.accent, 0.44);
+  const accentMat = getAccentMat(mats.textures, 'limen-glow', spec.accent, 0.46);
+  const amberAccentMat = getAccentMat(mats.textures, 'limen-abstain-amber', '#f59e0b', 0.44);
   const emeraldAlloy = getAnodizedAlloyMat(mats.textures, 'limen-alloy', spec.accent);
 
-  const g = new THREE.Group();
-  g.position.set(0, 0.49, stageZ);
-  g.rotation.y = faceDir > 0 ? 0 : Math.PI;
-
-  const shutters: THREE.Group[] = [];
-  for (const sx of [-1, 1]) {
-    const pylonCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(sx * 1.66, 0, 0),
-      new THREE.Vector3(sx * 1.54, 1.55, 0),
-      new THREE.Vector3(sx * 1.12, 3.25, 0),
-      new THREE.Vector3(sx * 0.12, 4.38, 0),
-    ]);
-    const pylon = new THREE.Mesh(new THREE.TubeGeometry(pylonCurve, 24, 0.165, 10, false), b.titanium);
-    pylon.castShadow = true;
-    const baseFoot = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 0.30, 8), b.gunmetal);
-    baseFoot.position.set(sx * 1.66, 0.15, 0);
-    const footCollar = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.032, 8, 18), b.brass);
-    footCollar.rotation.x = Math.PI / 2;
-    footCollar.position.set(sx * 1.66, 0.32, 0);
-    g.add(pylon, baseFoot, footCollar);
-
-    // Brass harmonic damper collars along arch pylon
-    for (const [hx, hy] of [
-      [1.56, 1.25],
-      [1.36, 2.42],
-      [0.82, 3.65],
-    ]) {
-      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.12, 12), b.brass);
-      collar.position.set(sx * hx, hy, 0);
-      g.add(collar);
-    }
-
-    // Parabolic Phase-Array Collector Dish mounted at shoulder of pylon aimed inward at prism
-    const dish = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.12, 0.16, 16), b.copper);
-    dish.position.set(sx * 1.38, 2.42, 0.14);
-    dish.rotation.z = sx * (Math.PI / 2 + 0.18);
-    const feedTip = new THREE.Mesh(new THREE.SphereGeometry(0.052, 8, 8), accentMat);
-    feedTip.position.set(sx * 1.18, 2.38, 0.14);
-    g.add(dish, feedTip);
-
-    // Internal Guide Rail Track + Mechanical Policy Interlock Shutter
-    const trackRod = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.85, 0.08), b.brass);
-    trackRod.position.set(sx * 1.18, 1.75, 0);
-    g.add(trackRod);
-
-    const shutterG = new THREE.Group();
-    shutterG.position.set(sx * 0.96, 1.85, 0);
-    const gatePlate = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.14, 0.12), emeraldAlloy);
-    const gateTrim = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.04, 0.15), b.brass);
-    gateTrim.position.y = 0.08;
-    const gateBeacon = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.032, 0.14), accentMat);
-    gateBeacon.position.y = -0.06;
-    shutterG.add(gatePlate, gateTrim, gateBeacon);
-    shutters.push(shutterG);
-    g.add(shutterG);
-
-    const branchCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(sx * 0.36, 2.25, 0),
-      new THREE.Vector3(sx * 1.05, 1.75, 0),
-      new THREE.Vector3(sx * 1.25, 0.85, 0),
-      new THREE.Vector3(sx * 1.25, 0.22, 0),
-    ]);
-    const branchTube = new THREE.Mesh(
-      new THREE.TubeGeometry(branchCurve, 18, 0.052, 8, false),
-      sx < 0 ? b.emeraldGlass : b.copper,
-    );
-    const manifold = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.25, 0.24, 12), b.brass);
-    manifold.position.set(sx * 1.25, 0.12, 0);
-    const gaugeHousing = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.10, 0.06, 12), b.gunmetal);
-    gaugeHousing.rotation.x = Math.PI / 2;
-    gaugeHousing.position.set(sx * 1.25, 0.14, 0.24);
-    const gaugeFace = new THREE.Mesh(new THREE.CircleGeometry(0.08, 14), b.gaugeDialMat);
-    gaugeFace.position.set(sx * 1.25, 0.14, 0.275);
-    g.add(branchTube, manifold, gaugeHousing, gaugeFace);
-  }
-
-  // Ornate Keystone Crown + Cross-Beam Balance Bar + Counterweights
-  const keystone = new THREE.Mesh(new THREE.OctahedronGeometry(0.34, 0), b.brass);
-  keystone.position.set(0, 4.38, 0);
-  const keystoneRing = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.032, 8, 24), emeraldAlloy);
-  keystoneRing.position.set(0, 4.38, 0);
-  const beamBar = new THREE.Mesh(new THREE.BoxGeometry(2.42, 0.09, 0.14), b.gunmetal);
-  beamBar.position.set(0, 3.56, 0);
-  g.add(keystone, keystoneRing, beamBar);
-
-  // Kinetic Scanner Bar + Counter-Tilted Gimbal Rings + Emerald Prism
-  const animG = new THREE.Group();
-  const prism = new THREE.Mesh(new THREE.OctahedronGeometry(0.44, 0), accentMat);
-  prism.position.set(0, 2.25, 0);
-  const prismShell = new THREE.Mesh(new THREE.OctahedronGeometry(0.60, 0), b.emeraldGlass);
-  prismShell.position.set(0, 2.25, 0);
-  const scanRing = new THREE.Mesh(new THREE.TorusGeometry(0.86, 0.038, 8, 28), b.brass);
-  scanRing.rotation.x = Math.PI / 2;
-  scanRing.position.set(0, 2.25, 0);
-  const scanRing2 = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.028, 8, 24), b.titanium);
-  scanRing2.rotation.y = Math.PI / 3;
-  scanRing2.position.set(0, 2.25, 0);
-
-  const sweepGroup = new THREE.Group();
-  sweepGroup.position.set(0, 1.85, 0);
-  const laserSweepBar = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.036, 0.056), accentMat);
-  sweepGroup.add(laserSweepBar);
-  for (const ex of [-0.92, 0.92]) {
-    const emitterHead = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.18, 10), b.brass);
-    emitterHead.rotation.z = Math.PI / 2;
-    emitterHead.position.set(ex, 0, 0);
-    sweepGroup.add(emitterHead);
-  }
-  animG.add(prism, prismShell, scanRing, scanRing2, sweepGroup);
-  g.add(animG);
-
-  addAnimatedGroup(animatedNodes, animG, ({ elapsed }) => {
-    prism.rotation.y = elapsed * 0.95;
-    prismShell.rotation.y = -elapsed * 0.62;
-    scanRing.rotation.z = Math.sin(elapsed * 0.8) * 0.35;
-    scanRing2.rotation.x = elapsed * 0.52;
-    const sweepY = 1.85 + Math.sin(elapsed * 1.65) * 0.88;
-    sweepGroup.position.y = sweepY;
-    for (let si = 0; si < shutters.length; si++) {
-      shutters[si].position.y = sweepY;
-    }
+  buildLimenMonument(court, {
+    textures: mats.textures,
+    bundle: {
+      basalt: b.basalt,
+      titanium: b.titanium,
+      gunmetal: b.gunmetal,
+      brass: b.brass,
+      copper: b.copper,
+      obsidianGlass: b.obsidianGlass,
+      emeraldGlass: b.emeraldGlass,
+      amberGlass: b.amberGlass,
+      gaugeDialMat: b.gaugeDialMat,
+    },
+    accentMat,
+    emeraldAlloy,
+    amberAccentMat,
+    stageZ,
+    faceDir,
+    makeChamferedSlab: makeChamferedSlabGeometry,
+    buildGear: buildToothedGearWheel,
+    addAnimatedGroup: (node, onUpdate) => addAnimatedGroup(animatedNodes, node, onUpdate),
   });
-
-  court.add(g);
 }
 
 /**
- * PROJECT 4: burn — ULP 1.0 Chronometer Token Ledger Orrery, Escapement Wheel & Caliper Abacus Columns
+ * PROJECT 4: burn — Ultra-Detailed ULP 1.0 Chronometer Token Ledger Orrery & Abacus Towers
  */
 function buildBurnSculpture(
   court: THREE.Group,
@@ -1943,131 +1528,36 @@ function buildBurnSculpture(
 ): void {
   const faceDir = spec.lz < 0 ? 1 : -1;
   const stageZ = -faceDir * 0.42;
-  const accentMat = getAccentMat(mats.textures, 'burn-glow', spec.accent, 0.44);
+  const accentMat = getAccentMat(mats.textures, 'burn-glow', spec.accent, 0.46);
+  const crimsonAccentMat = getAccentMat(mats.textures, 'burn-cutoff-red', '#ef4444', 0.46);
   const amberAlloy = getAnodizedAlloyMat(mats.textures, 'burn-alloy', spec.accent);
 
-  const g = new THREE.Group();
-  g.position.set(0, 0.49, stageZ);
-  g.rotation.y = faceDir > 0 ? 0 : Math.PI;
-
-  for (const sx of [-1, 1]) {
-    const shoeF = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.10, 8), b.brass);
-    shoeF.position.set(sx * 1.15, 0.05, 0.62);
-    const shoeB = shoeF.clone();
-    shoeB.position.set(sx * 1.15, 0.05, -0.62);
-    const legF = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.35, 0.22), b.gunmetal);
-    legF.position.set(sx * 1.15, 1.12, 0.36);
-    legF.rotation.x = -0.22;
-    legF.castShadow = true;
-    const legB = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.35, 0.22), b.gunmetal);
-    legB.position.set(sx * 1.15, 1.12, -0.36);
-    legB.rotation.x = 0.22;
-    legB.castShadow = true;
-    const axleBoss = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.32, 12), b.brass);
-    axleBoss.rotation.z = Math.PI / 2;
-    axleBoss.position.set(sx * 1.15, 2.28, 0);
-    const crossStrut = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.10, 0.88), b.brass);
-    crossStrut.position.set(sx * 1.15, 1.10, 0);
-    g.add(shoeF, shoeB, legF, legB, axleBoss, crossStrut);
-  }
-
-  // Inclined Chronometer Dial Assembly with Exposed Skeleton Escapement Sub-Dial
-  const dialPlane = new THREE.Group();
-  dialPlane.position.set(0, 2.35, 0);
-  dialPlane.rotation.x = -0.42;
-
-  const dialPlate = new THREE.Mesh(new THREE.CylinderGeometry(1.42, 1.48, 0.12, 32), b.obsidianGlass);
-  dialPlate.rotation.x = Math.PI / 2;
-  const outerRim = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.088, 10, 36), b.brass);
-  const subBezel = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.024, 8, 24), b.copper);
-  subBezel.position.set(0, -0.78, 0.13);
-  dialPlane.add(dialPlate, outerRim, subBezel);
-
-  for (let ti = 0; ti < 12; ti++) {
-    const a = (ti / 12) * Math.PI * 2;
-    const tick = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.18, 0.045), b.brass);
-    tick.position.set(Math.cos(a) * 1.24, Math.sin(a) * 1.24, 0.075);
-    tick.rotation.z = a - Math.PI / 2;
-    dialPlane.add(tick);
-  }
-
-  const gear1 = buildToothedGearWheel(0.86, 0.042, 0.036, 24, 6, b.titanium, b.brass);
-  gear1.position.z = 0.090;
-  const gear2 = buildToothedGearWheel(0.52, 0.034, 0.036, 16, 5, b.brass, b.gunmetal);
-  gear2.position.z = 0.132;
-  const escapementWheel = buildToothedGearWheel(0.26, 0.024, 0.032, 12, 4, amberAlloy, b.brass);
-  escapementWheel.position.set(0, -0.78, 0.13);
-  const ringGlow = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.024, 8, 28), accentMat);
-  ringGlow.position.z = 0.115;
-
-  const needleGroup = new THREE.Group();
-  needleGroup.position.z = 0.175;
-  const needle = new THREE.Mesh(new THREE.BoxGeometry(0.052, 1.08, 0.03), accentMat);
-  needle.position.y = 0.36;
-  const needleTail = new THREE.Mesh(new THREE.OctahedronGeometry(0.09, 0), b.brass);
-  needleTail.position.y = -0.28;
-  const needleHub = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.07, 16), b.brass);
-  needleHub.rotation.x = Math.PI / 2;
-  needleGroup.add(needle, needleTail, needleHub);
-
-  dialPlane.add(gear1, gear2, escapementWheel, ringGlow, needleGroup);
-  g.add(dialPlane);
-
-  // 4 Vertical Token-Abacus Columns with Graduated Caliper Notches & Moving Amber Ledger Sleeves
-  const abacusCollars: THREE.Mesh[] = [];
-  for (let ai = 0; ai < 4; ai++) {
-    const ax = -1.65 + (ai < 2 ? ai * 0.34 : 2.30 + (ai - 2) * 0.34);
-    const baseCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.14, 12), b.brass);
-    baseCollar.position.set(ax, 0.07, 0.35);
-    const colRod = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 2.08, 10), b.titanium);
-    colRod.position.set(ax, 1.04, 0.35);
-    const capTop = new THREE.Mesh(new THREE.SphereGeometry(0.072, 10, 8), b.brass);
-    capTop.position.set(ax, 2.10, 0.35);
-    for (let bi = 0; bi < 3; bi++) {
-      const bead = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.025, 8, 14), b.copper);
-      bead.rotation.x = Math.PI / 2;
-      bead.position.set(ax, 0.24 + bi * 0.09, 0.35);
-      g.add(bead);
-    }
-    for (let gi = 0; gi < 6; gi++) {
-      const tickRing = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.008, 6, 12), b.brass);
-      tickRing.rotation.x = Math.PI / 2;
-      tickRing.position.set(ax, 0.62 + gi * 0.24, 0.35);
-      g.add(tickRing);
-    }
-    const tokenCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.135, 0.19, 14), amberAlloy);
-    tokenCollar.position.set(ax, 1.05, 0.35);
-    tokenCollar.userData.noMerge = true;
-    const collarRim = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.016, 6, 14), accentMat);
-    collarRim.rotation.x = Math.PI / 2;
-    tokenCollar.add(collarRim);
-    abacusCollars.push(tokenCollar);
-    g.add(baseCollar, colRod, capTop, tokenCollar);
-  }
-
-  const animRoot = new THREE.Group();
-  gear1.userData.noMerge = true;
-  gear2.userData.noMerge = true;
-  escapementWheel.userData.noMerge = true;
-  needleGroup.userData.noMerge = true;
-  animRoot.add(dialPlane);
-  g.add(animRoot);
-
-  addAnimatedGroup(animatedNodes, animRoot, ({ elapsed }) => {
-    gear1.rotation.z = elapsed * 0.55;
-    gear2.rotation.z = -elapsed * 0.92;
-    escapementWheel.rotation.z = elapsed * 2.1;
-    needleGroup.rotation.z = -elapsed * 0.42;
-    for (let ai = 0; ai < abacusCollars.length; ai++) {
-      abacusCollars[ai].position.y = 1.15 + Math.sin(elapsed * 1.4 + ai * 1.25) * 0.52;
-    }
+  buildBurnMonument(court, {
+    textures: mats.textures,
+    bundle: {
+      basalt: b.basalt,
+      titanium: b.titanium,
+      gunmetal: b.gunmetal,
+      brass: b.brass,
+      copper: b.copper,
+      obsidianGlass: b.obsidianGlass,
+      amberGlass: b.amberGlass,
+      crimsonGlass: b.crimsonGlass,
+      gaugeDialMat: b.gaugeDialMat,
+    },
+    accentMat,
+    amberAlloy,
+    crimsonAccentMat,
+    stageZ,
+    faceDir,
+    makeChamferedSlab: makeChamferedSlabGeometry,
+    buildGear: buildToothedGearWheel,
+    addAnimatedGroup: (node, onUpdate) => addAnimatedGroup(animatedNodes, node, onUpdate),
   });
-
-  court.add(g);
 }
 
 /**
- * PROJECT 5: OriginLayer — 7-Signal DCT Octagonal Spectral Bench, Coaxial Collector Drum & Prism
+ * PROJECT 5: OriginLayer — Ultra-Detailed 7-Signal Spectral Interferometer & Layered Forensics Prism
  */
 function buildOriginLayerSculpture(
   court: THREE.Group,
@@ -2080,109 +1570,39 @@ function buildOriginLayerSculpture(
   const stageZ = -faceDir * 0.42;
   const accentMat = getAccentMat(mats.textures, 'origin-glow', spec.accent, 0.46);
   const violetAlloy = getAnodizedAlloyMat(mats.textures, 'origin-alloy', spec.accent);
+  const cyanAccentMat = getAccentMat(mats.textures, 'origin-prnu-cyan', '#22d3ee', 0.46);
+  const amberAccentMat = getAccentMat(mats.textures, 'origin-ela-amber', '#f59e0b', 0.44);
+  const roseAccentMat = getAccentMat(mats.textures, 'origin-chroma-rose', '#f472b6', 0.44);
+  const emeraldAccentMat = getAccentMat(mats.textures, 'origin-meta-emerald', '#10b981', 0.44);
 
-  const g = new THREE.Group();
-  g.position.set(0, 0.49, stageZ);
-  g.rotation.y = faceDir > 0 ? 0 : Math.PI;
-
-  const benchCol = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.90, 0.72, 16), b.gunmetal);
-  benchCol.position.y = 0.36;
-  benchCol.castShadow = true;
-  const underManifoldRing = new THREE.Mesh(new THREE.TorusGeometry(0.76, 0.048, 8, 24), b.copper);
-  underManifoldRing.rotation.x = Math.PI / 2;
-  underManifoldRing.position.y = 0.48;
-  // 6 Fluted Pneumatic Isolation Struts around Optical Bench
-  for (let pi = 0; pi < 6; pi++) {
-    const pa = (pi / 6) * Math.PI * 2;
-    const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.085, 0.76, 10), b.brass);
-    strut.position.set(Math.cos(pa) * 1.05, 0.38, Math.sin(pa) * 1.05);
-    g.add(strut);
-  }
-  const benchPlatter = new THREE.Mesh(new THREE.CylinderGeometry(1.70, 1.58, 0.16, 24), b.basalt);
-  benchPlatter.position.y = 0.80;
-  const benchRim = new THREE.Mesh(new THREE.TorusGeometry(1.70, 0.052, 8, 36), b.brass);
-  benchRim.rotation.x = Math.PI / 2;
-  benchRim.position.y = 0.88;
-  g.add(benchCol, underManifoldRing, benchPlatter, benchRim);
-
-  // 7x7 Stepped Octagonal Brass-Socketed DCT Resonator Matrix (zero plain cubes!)
-  for (let u = -3; u <= 3; u++) {
-    for (let v = -3; v <= 3; v++) {
-      const dist = Math.hypot(u, v);
-      if (dist > 3.8) continue;
-      const dctH =
-        0.26 +
-        0.48 * Math.abs(Math.cos(u * 0.58) * Math.cos(v * 0.58)) +
-        0.22 * Math.max(0, 1 - dist / 4);
-      const px = u * 0.30;
-      const pz = v * 0.30;
-      const socket = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.130, 0.045, 8), b.brass);
-      socket.position.set(px, 0.895, pz);
-      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.098, dctH, 8), b.titanium);
-      bar.position.set(px, 0.91 + dctH * 0.5, pz);
-      bar.castShadow = true;
-      const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.098, 0.092, 0.036, 8), b.brass);
-      crown.position.set(px, 0.91 + dctH + 0.018, pz);
-      const tip = new THREE.Mesh(new THREE.OctahedronGeometry(0.068, 0), accentMat);
-      tip.scale.set(1, 0.65, 1);
-      tip.position.set(px, 0.91 + dctH + 0.062, pz);
-      g.add(socket, bar, crown, tip);
-    }
-  }
-
-  // 7 Radial Forensic Pickup Turrets + Fiber-Optic Conduits looping to Under-Bench Collector
-  const prismTargetY = 3.04;
-  for (let s = 0; s < 7; s++) {
-    const a = -Math.PI * 0.78 + (s / 6) * Math.PI * 1.56;
-    const armCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(Math.cos(a) * 1.62, 0.88, Math.sin(a) * 1.62),
-      new THREE.Vector3(Math.cos(a) * 1.74, 2.55, Math.sin(a) * 1.74),
-      new THREE.Vector3(Math.cos(a) * 1.06, 3.34, Math.sin(a) * 1.06),
-    ]);
-    const arm = new THREE.Mesh(new THREE.TubeGeometry(armCurve, 18, 0.045, 8, false), b.brass);
-    const elbowJoint = new THREE.Mesh(new THREE.SphereGeometry(0.082, 10, 8), b.copper);
-    elbowJoint.position.set(Math.cos(a) * 1.74, 2.55, Math.sin(a) * 1.74);
-    const conduitCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(Math.cos(a) * 1.74, 2.50, Math.sin(a) * 1.74),
-      new THREE.Vector3(Math.cos(a) * 1.88, 1.35, Math.sin(a) * 1.88),
-      new THREE.Vector3(Math.cos(a) * 0.78, 0.48, Math.sin(a) * 0.78),
-    ]);
-    const fiberLine = new THREE.Mesh(new THREE.TubeGeometry(conduitCurve, 14, 0.018, 6, false), violetAlloy);
-
-    const opticHead = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 0.26, 12), b.gunmetal);
-    opticHead.position.set(Math.cos(a) * 1.02, 3.32, Math.sin(a) * 1.02);
-    opticHead.rotation.y = -a + Math.PI / 2;
-    opticHead.rotation.x = 1.24;
-    const lens = new THREE.Mesh(new THREE.SphereGeometry(0.058, 10, 8), accentMat);
-    lens.position.set(Math.cos(a) * 0.92, 3.24, Math.sin(a) * 0.92);
-    g.add(arm, elbowJoint, fiberLine, opticHead, lens);
-  }
-
-  // Dual-Ringed Suspended Violet Forensic Prism
-  const prismGroup = new THREE.Group();
-  prismGroup.position.set(0, prismTargetY, 0);
-  const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.58, 0), b.violetGlass);
-  crystal.scale.set(0.85, 1.32, 0.85);
-  const innerCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.30, 0), accentMat);
-  const specRing = new THREE.Mesh(new THREE.TorusGeometry(0.88, 0.034, 8, 28), b.brass);
-  specRing.rotation.x = Math.PI / 3;
-  const specRing2 = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.026, 8, 24), violetAlloy);
-  specRing2.rotation.y = Math.PI / 4;
-  prismGroup.add(crystal, innerCore, specRing, specRing2);
-  g.add(prismGroup);
-
-  addAnimatedGroup(animatedNodes, prismGroup, ({ elapsed }) => {
-    prismGroup.rotation.y = elapsed * 0.72;
-    prismGroup.position.y = prismTargetY + Math.sin(elapsed * 1.6) * 0.09;
-    specRing.rotation.z = -elapsed * 0.55;
-    specRing2.rotation.x = elapsed * 0.72;
+  buildOriginLayerMonument(court, {
+    textures: mats.textures,
+    bundle: {
+      basalt: b.basalt,
+      titanium: b.titanium,
+      gunmetal: b.gunmetal,
+      brass: b.brass,
+      copper: b.copper,
+      obsidianGlass: b.obsidianGlass,
+      violetGlass: b.violetGlass,
+      cyanGlass: b.cyanGlass,
+      amberGlass: b.amberGlass,
+    },
+    accentMat,
+    violetAlloy,
+    cyanAccentMat,
+    amberAccentMat,
+    roseAccentMat,
+    emeraldAccentMat,
+    stageZ,
+    faceDir,
+    makeChamferedSlab: makeChamferedSlabGeometry,
+    addAnimatedGroup: (node, onUpdate) => addAnimatedGroup(animatedNodes, node, onUpdate),
   });
-
-  court.add(g);
 }
 
 /**
- * PROJECT 6: Myna — Sculpted Avian Wing-Arch, Crest Head & Counterweighted ONNX Pointer-Probe
+ * PROJECT 6: Myna — Ultra-Detailed Mechanical Hill Myna Automaton & Zero-Re-Read ONNX Pointer-Probe Turntable
  */
 function buildMynaSculpture(
   court: THREE.Group,
@@ -2195,120 +1615,35 @@ function buildMynaSculpture(
   const stageZ = -faceDir * 0.42;
   const accentMat = getAccentMat(mats.textures, 'myna-glow', spec.accent, 0.44);
   const cyanAlloy = getAnodizedAlloyMat(mats.textures, 'myna-alloy', spec.accent);
+  const amberAccentMat = getAccentMat(mats.textures, 'myna-amber-glow', '#f59e0b', 0.40);
+  const emeraldAccentMat = getAccentMat(mats.textures, 'myna-emerald-glow', '#34d399', 0.40);
 
-  const g = new THREE.Group();
-  g.position.set(0, 0.49, stageZ);
-  g.rotation.y = faceDir > 0 ? 0 : Math.PI;
-
-  const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.84, 1.05, 16), b.gunmetal);
-  ped.position.y = 0.525;
-  ped.castShadow = true;
-  const platterDeck = new THREE.Mesh(new THREE.CylinderGeometry(1.44, 1.50, 0.14, 32), b.brass);
-  platterDeck.position.y = 1.12;
-  const platterRim = new THREE.Mesh(new THREE.TorusGeometry(1.46, 0.035, 8, 32), b.copper);
-  platterRim.rotation.x = Math.PI / 2;
-  platterRim.position.y = 1.18;
-  g.add(ped, platterDeck, platterRim);
-
-  const tensorDisc = new THREE.Mesh(new THREE.CylinderGeometry(1.28, 1.28, 0.038, 32), b.tensorDiscMat);
-  tensorDisc.position.y = 1.22;
-  g.add(tensorDisc);
-
-  // Swept Avian Fuselage Spine, Crest Crown, Beak Sensor & Dorsal Stabilizer Fin
-  const wingSpine = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.28, 2.38, 12), b.gunmetal);
-  wingSpine.position.set(0, 1.88, -0.95);
-  wingSpine.rotation.x = 0.22;
-  const breastCowl = new THREE.Mesh(new THREE.OctahedronGeometry(0.34, 0), b.brass);
-  breastCowl.position.set(0, 2.24, -0.82);
-
-  // Sculpted Avian Head + Brass Beak + Cyan Optic Eyes atop Spine
-  const headCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.34, 8), b.gunmetal);
-  headCrown.position.set(0, 3.12, -0.68);
-  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.34, 6), b.brass);
-  beak.rotation.x = Math.PI / 2 + 0.18;
-  beak.position.set(0, 3.10, -0.44);
-  for (const sx of [-1, 1]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 8), accentMat);
-    eye.position.set(sx * 0.16, 3.16, -0.58);
-    g.add(eye);
-  }
-  g.add(wingSpine, breastCowl, headCrown, beak);
-
-  for (const sx of [-1, 1]) {
-    for (let fi = 0; fi < 6; fi++) {
-      const featherLen = 1.15 + fi * 0.22;
-      const spreadA = 0.28 + fi * 0.16;
-      const blade = new THREE.Mesh(
-        new THREE.BoxGeometry(featherLen, 0.055, 0.24 - fi * 0.015),
-        fi % 2 === 0 ? cyanAlloy : b.cyanGlass,
-      );
-      blade.position.set(
-        sx * (0.38 + Math.cos(spreadA) * featherLen * 0.42),
-        1.78 + fi * 0.28 + Math.sin(spreadA) * featherLen * 0.24,
-        -0.88 + fi * 0.06,
-      );
-      blade.rotation.z = sx * spreadA;
-      blade.rotation.y = -sx * 0.24;
-      blade.castShadow = true;
-
-      const quill = new THREE.Mesh(new THREE.BoxGeometry(featherLen * 0.92, 0.026, 0.036), b.brass);
-      quill.position.copy(blade.position);
-      quill.position.y += 0.050;
-      quill.position.z += 0.014;
-      quill.rotation.copy(blade.rotation);
-
-      const trailSpar = new THREE.Mesh(new THREE.BoxGeometry(featherLen * 0.72, 0.018, 0.022), b.copper);
-      trailSpar.position.copy(blade.position);
-      trailSpar.position.y -= 0.025;
-      trailSpar.position.z -= 0.08;
-      trailSpar.rotation.copy(blade.rotation);
-      g.add(blade, quill, trailSpar);
-    }
-  }
-
-  // Counterweighted Studio Tonearm Gimbal, Cueing Lever & Sapphire Strobe Tower
-  const strobeTower = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.095, 0.36, 10), b.gunmetal);
-  strobeTower.position.set(-1.26, 1.28, 0.56);
-  const strobeLamp = new THREE.Mesh(new THREE.SphereGeometry(0.052, 8, 8), accentMat);
-  strobeLamp.position.set(-1.26, 1.48, 0.56);
-  g.add(strobeTower, strobeLamp);
-
-  const armBase = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.88, 12), b.brass);
-  armBase.position.set(1.18, 1.54, -0.58);
-  g.add(armBase);
-
-  const probeArmGroup = new THREE.Group();
-  probeArmGroup.position.set(1.18, 1.98, -0.58);
-  const gimbalRing = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.022, 8, 18), b.brass);
-  const counterweight = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.18, 12), b.copper);
-  counterweight.rotation.z = Math.PI / 2;
-  counterweight.position.set(0.28, 0, -0.11);
-  const armBeam = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.075, 0.095), b.titanium);
-  armBeam.position.set(-0.56, 0, 0.22);
-  armBeam.rotation.y = 0.36;
-  const stylusHousing = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.06, 0.34, 12), b.gunmetal);
-  stylusHousing.position.set(-1.24, -0.18, 0.48);
-  const stylusCrystal = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.28, 6), accentMat);
-  stylusCrystal.rotation.x = Math.PI;
-  stylusCrystal.position.set(-1.24, -0.46, 0.48);
-  probeArmGroup.add(gimbalRing, counterweight, armBeam, stylusHousing, stylusCrystal);
-  g.add(probeArmGroup);
-
-  const animDriver = new THREE.Group();
-  tensorDisc.userData.noMerge = true;
-  animDriver.add(tensorDisc, probeArmGroup);
-  g.add(animDriver);
-
-  addAnimatedGroup(animatedNodes, animDriver, ({ elapsed }) => {
-    tensorDisc.rotation.y = elapsed * 0.55;
-    probeArmGroup.rotation.y = Math.sin(elapsed * 1.1) * 0.28;
+  buildMynaMonument(court, {
+    textures: mats.textures,
+    bundle: {
+      basalt: b.basalt,
+      titanium: b.titanium,
+      gunmetal: b.gunmetal,
+      brass: b.brass,
+      copper: b.copper,
+      obsidianGlass: b.obsidianGlass,
+      cyanGlass: b.cyanGlass,
+      amberGlass: b.amberGlass,
+      tensorDiscMat: b.tensorDiscMat,
+    },
+    accentMat,
+    cyanAlloy,
+    amberAccentMat,
+    emeraldAccentMat,
+    stageZ,
+    faceDir,
+    makeChamferedSlab: makeChamferedSlabGeometry,
+    addAnimatedGroup: (node, onUpdate) => addAnimatedGroup(animatedNodes, node, onUpdate),
   });
-
-  court.add(g);
 }
 
 /**
- * PROJECT 7: Spillover — Kinetic Hydro-Siphon Vessels, Sight-Glass Gauges & Spinning Impellers
+ * PROJECT 7: Spillover — Ultra-Detailed Dual-Vault Cloud Hydro-Siphon & Atomic SHA-256 Verifier
  */
 function buildSpilloverSculpture(
   court: THREE.Group,
@@ -2321,153 +1656,35 @@ function buildSpilloverSculpture(
   const stageZ = -faceDir * 0.42;
   const accentMat = getAccentMat(mats.textures, 'spillover-glow', spec.accent, 0.44);
   const emeraldAlloy = getAnodizedAlloyMat(mats.textures, 'spillover-alloy', spec.accent);
+  const cyanAccentMat = getAccentMat(mats.textures, 'spillover-cyan-glow', '#22d3ee', 0.40);
+  const amberAccentMat = getAccentMat(mats.textures, 'spillover-amber-glow', '#f59e0b', 0.38);
 
-  const g = new THREE.Group();
-  g.position.set(0, 0.49, stageZ);
-  g.rotation.y = faceDir > 0 ? 0 : Math.PI;
-
-  const impellers: THREE.Group[] = [];
-  const levelFloats: Array<{ mesh: THREE.Mesh; baseY: number; amp: number; phase: number }> = [];
-
-  const buildVaultVessel = (vx: number, vh: number, diskCount: number, phase: number) => {
-    const vg = new THREE.Group();
-    vg.position.set(vx, 0, 0);
-    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.80, 0.26, 12), b.gunmetal);
-    foot.position.y = 0.13;
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.68, 0.26, 12), b.copper);
-    cap.position.y = vh + 0.36;
-    const topFlange = new THREE.Mesh(new THREE.TorusGeometry(0.58, 0.032, 8, 24), b.brass);
-    topFlange.rotation.x = Math.PI / 2;
-    topFlange.position.y = vh + 0.26;
-    const glassChamber = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.56, 0.56, vh, 20),
-      b.emeraldGlass,
-    );
-    glassChamber.position.y = 0.26 + vh * 0.5;
-    glassChamber.renderOrder = 2;
-    const sightGauge = new THREE.Mesh(new THREE.CircleGeometry(0.10, 14), b.gaugeDialMat);
-    sightGauge.position.set(0, 0.16, 0.74);
-    vg.add(foot, cap, topFlange, glassChamber, sightGauge);
-
-    // External Front Sight-Glass Level Tube + Check Valves + Bobbing Indicator Bead
-    const levelX = vx < 0 ? 0.66 : -0.66;
-    const levelTube = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, vh * 0.78, 10), b.emeraldGlass);
-    levelTube.position.set(levelX, 0.36 + vh * 0.39, 0.24);
-    for (const vy of [0.36, 0.36 + vh * 0.78]) {
-      const valve = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.08, 8), b.brass);
-      valve.position.set(levelX, vy, 0.24);
-      vg.add(valve);
-    }
-    const floatBead = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), accentMat);
-    floatBead.position.set(levelX, 0.36 + vh * 0.39, 0.24);
-    levelFloats.push({ mesh: floatBead, baseY: 0.36 + vh * 0.39, amp: vh * 0.24, phase });
-    vg.add(levelTube, floatBead);
-
-    // Spinning Internal Centrifugal Impeller Rotor
-    const impG = new THREE.Group();
-    impG.position.y = 0.42;
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, vh * 0.85, 10), b.titanium);
-    shaft.position.y = vh * 0.42;
-    impG.add(shaft);
-    for (let bi = 0; bi < 4; bi++) {
-      const ba = (bi / 4) * Math.PI * 2;
-      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.08, 0.025), b.brass);
-      fin.position.set(Math.cos(ba) * 0.20, 0.06, Math.sin(ba) * 0.20);
-      fin.rotation.y = -ba + 0.4;
-      impG.add(fin);
-    }
-    impellers.push(impG);
-    vg.add(impG);
-
-    for (let si = 0; si < 6; si++) {
-      const a = (si / 6) * Math.PI * 2;
-      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, vh + 0.14, 8), b.brass);
-      rod.position.set(Math.cos(a) * 0.62, 0.26 + vh * 0.5, Math.sin(a) * 0.62);
-      const hexNut = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.06, 6), b.titanium);
-      hexNut.position.set(Math.cos(a) * 0.62, vh + 0.42, Math.sin(a) * 0.62);
-      vg.add(rod, hexNut);
-    }
-
-    for (let di = 0; di < diskCount; di++) {
-      const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.07, 18), emeraldAlloy);
-      disc.position.y = 0.56 + di * 0.29;
-      const discRim = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.015, 6, 18), accentMat);
-      discRim.rotation.x = Math.PI / 2;
-      disc.add(discRim);
-      vg.add(disc);
-    }
-    g.add(vg);
-  };
-
-  buildVaultVessel(-1.26, 2.35, 6, 0);
-  buildVaultVessel(1.26, 1.95, 4, Math.PI);
-
-  const siphonCurves: THREE.CatmullRomCurve3[] = [];
-  for (let ci = -1; ci <= 1; ci++) {
-    const zOff = ci * 0.28;
-    const peakY = 3.55 - Math.abs(ci) * 0.28;
-    const curve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-1.26, 2.78, zOff),
-      new THREE.Vector3(-0.68, peakY, zOff),
-      new THREE.Vector3(0.0, peakY + 0.18, zOff),
-      new THREE.Vector3(0.68, peakY - 0.15, zOff),
-      new THREE.Vector3(1.26, 2.38, zOff),
-    ]);
-    siphonCurves.push(curve);
-    const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 28, 0.056, 8, false), b.copper);
-    const collarL = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.088, 0.12, 10), b.brass);
-    collarL.position.set(-1.26, 2.74, zOff);
-    const collarR = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.088, 0.12, 10), b.brass);
-    collarR.position.set(1.26, 2.34, zOff);
-    const apexUnion = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.14, 10), b.brass);
-    apexUnion.rotation.z = Math.PI / 2;
-    apexUnion.position.set(0, peakY + 0.18, zOff);
-    g.add(tube, collarL, collarR, apexUnion);
-  }
-
-  const centerArchPillar = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.26, 2.05, 12), b.gunmetal);
-  centerArchPillar.position.set(0, 1.025, 0);
-  g.add(centerArchPillar);
-
-  const hashRing = new THREE.Mesh(new THREE.TorusGeometry(0.58, 0.048, 8, 24), b.brass);
-  hashRing.position.set(0, 2.25, 0);
-  const hashRing2 = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.032, 8, 20), b.titanium);
-  hashRing2.position.set(0, 2.25, 0);
-  const hashCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), accentMat);
-  hashCore.position.set(0, 2.25, 0);
-
-  const packetBeads: THREE.Mesh[] = [];
-  for (let pi = 0; pi < 6; pi++) {
-    const bead = new THREE.Mesh(new THREE.OctahedronGeometry(0.10, 0), accentMat);
-    packetBeads.push(bead);
-  }
-  const animG = new THREE.Group();
-  animG.add(hashRing, hashRing2, hashCore, ...packetBeads);
-  g.add(animG);
-
-  const _tmpPt = new THREE.Vector3();
-  addAnimatedGroup(animatedNodes, animG, ({ elapsed }) => {
-    hashRing.rotation.y = elapsed * 0.85;
-    hashRing2.rotation.x = elapsed * 0.65;
-    hashCore.rotation.y = -elapsed * 1.1;
-    for (const imp of impellers) imp.rotation.y = elapsed * 2.2;
-    for (const fl of levelFloats) {
-      fl.mesh.position.y = fl.baseY + Math.sin(elapsed * 1.2 + fl.phase) * fl.amp;
-    }
-    for (let pi = 0; pi < packetBeads.length; pi++) {
-      const curve = siphonCurves[pi % siphonCurves.length];
-      const t = (elapsed * 0.36 + pi / packetBeads.length) % 1;
-      curve.getPoint(t, _tmpPt);
-      packetBeads[pi].position.copy(_tmpPt);
-      packetBeads[pi].rotation.y = elapsed * 1.5;
-    }
+  buildSpilloverMonument(court, {
+    textures: mats.textures,
+    bundle: {
+      basalt: b.basalt,
+      titanium: b.titanium,
+      gunmetal: b.gunmetal,
+      brass: b.brass,
+      copper: b.copper,
+      obsidianGlass: b.obsidianGlass,
+      emeraldGlass: b.emeraldGlass,
+      cyanGlass: b.cyanGlass,
+      amberGlass: b.amberGlass,
+    },
+    accentMat,
+    emeraldAlloy,
+    cyanAccentMat,
+    amberAccentMat,
+    stageZ,
+    faceDir,
+    makeChamferedSlab: makeChamferedSlabGeometry,
+    addAnimatedGroup: (node, onUpdate) => addAnimatedGroup(animatedNodes, node, onUpdate),
   });
-
-  court.add(g);
 }
 
 /**
- * PROJECT 8: StratMate — Hex-Grid Tactical War-Table, Unit Totems & Orbital Alliance Relay
+ * PROJECT 8: StratMate — Ultra-Detailed Orbital Alliance Command War-Table & Synchronized UTC Relay
  */
 function buildStratMateSculpture(
   court: THREE.Group,
@@ -2480,120 +1697,33 @@ function buildStratMateSculpture(
   const stageZ = -faceDir * 0.42;
   const accentMat = getAccentMat(mats.textures, 'stratmate-glow', spec.accent, 0.44);
   const roseAlloy = getAnodizedAlloyMat(mats.textures, 'stratmate-alloy', spec.accent);
+  const cyanAccentMat = getAccentMat(mats.textures, 'stratmate-cyan-glow', '#22d3ee', 0.40);
+  const amberAccentMat = getAccentMat(mats.textures, 'stratmate-amber-glow', '#f59e0b', 0.38);
+  const emeraldAccentMat = getAccentMat(mats.textures, 'stratmate-emerald-glow', '#34d399', 0.38);
 
-  const g = new THREE.Group();
-  g.position.set(0, 0.49, stageZ);
-  g.rotation.y = faceDir > 0 ? 0 : Math.PI;
-
-  const tablePed = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.78, 1.02, 6), b.gunmetal);
-  tablePed.position.y = 0.51;
-  tablePed.castShadow = true;
-  const pedTrim = new THREE.Mesh(new THREE.TorusGeometry(0.64, 0.036, 6, 6), b.brass);
-  pedTrim.rotation.x = Math.PI / 2;
-  pedTrim.position.y = 0.24;
-  g.add(tablePed, pedTrim);
-
-  const tableTilt = new THREE.Group();
-  tableTilt.position.y = 1.18;
-  tableTilt.rotation.x = -0.24;
-
-  // Perimeter Rotating Brass Azimuth Ring around Hex Board
-  const azimuthGroup = new THREE.Group();
-  azimuthGroup.position.y = 0.08;
-  const azimuthRing = new THREE.Mesh(new THREE.TorusGeometry(1.52, 0.034, 8, 36), b.brass);
-  azimuthRing.rotation.x = Math.PI / 2;
-  azimuthGroup.add(azimuthRing);
-  for (let ai = 0; ai < 12; ai++) {
-    const a = (ai / 12) * Math.PI * 2;
-    const tick = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.05, 0.12), b.titanium);
-    tick.position.set(Math.cos(a) * 1.52, 0, Math.sin(a) * 1.52);
-    tick.rotation.y = -a;
-    azimuthGroup.add(tick);
-  }
-  tableTilt.add(azimuthGroup);
-
-  const hexOffsets: Array<[number, number, number]> = [
-    [0, 0, 0.20],
-    [0.92, 0, 0.14],
-    [-0.92, 0, 0.14],
-    [0.46, 0.80, 0.16],
-    [-0.46, 0.80, 0.16],
-    [0.46, -0.80, 0.16],
-    [-0.46, -0.80, 0.16],
-  ];
-  for (let hi = 0; hi < hexOffsets.length; hi++) {
-    const [hx, hz, hh] = hexOffsets[hi];
-    const tile = new THREE.Mesh(new THREE.CylinderGeometry(0.50, 0.52, hh, 6), b.obsidianGlass);
-    tile.position.set(hx, hh * 0.5, hz);
-    const edge = new THREE.Mesh(
-      new THREE.TorusGeometry(0.49, 0.024, 6, 6),
-      hi === 0 ? accentMat : b.brass,
-    );
-    edge.rotation.x = Math.PI / 2;
-    edge.rotation.z = Math.PI / 6;
-    edge.position.set(hx, hh + 0.015, hz);
-    tableTilt.add(tile, edge);
-
-    if (hi === 0 || hi === 1 || hi === 2 || hi === 3 || hi === 6) {
-      const pawnBase = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.08, 0.15, 0.34, 10),
-        hi === 0 ? b.brass : roseAlloy,
-      );
-      pawnBase.position.set(hx, hh + 0.17, hz);
-      const pawnCollar = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.018, 6, 12), b.brass);
-      pawnCollar.rotation.x = Math.PI / 2;
-      pawnCollar.position.set(hx, hh + 0.32, hz);
-      const pawnHead = new THREE.Mesh(
-        hi === 0 ? new THREE.OctahedronGeometry(0.16, 0) : new THREE.ConeGeometry(0.10, 0.24, 6),
-        hi === 0 ? accentMat : b.titanium,
-      );
-      pawnHead.position.set(hx, hh + 0.45, hz);
-      const tipGem = new THREE.Mesh(new THREE.SphereGeometry(0.042, 8, 8), accentMat);
-      tipGem.position.set(hx, hh + 0.58, hz);
-      tableTilt.add(pawnBase, pawnCollar, pawnHead, tipGem);
-    }
-  }
-  g.add(tableTilt);
-
-  for (const angle of [Math.PI * 0.25, -Math.PI * 0.25]) {
-    const arcCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(Math.cos(angle) * 1.48, 0.0, Math.sin(angle) * 1.48),
-      new THREE.Vector3(Math.cos(angle) * 1.38, 2.35, Math.sin(angle) * 1.38),
-      new THREE.Vector3(0, 3.68, 0),
-      new THREE.Vector3(-Math.cos(angle) * 1.38, 2.35, -Math.sin(angle) * 1.38),
-      new THREE.Vector3(-Math.cos(angle) * 1.48, 0.0, -Math.sin(angle) * 1.48),
-    ]);
-    const arch = new THREE.Mesh(new THREE.TubeGeometry(arcCurve, 32, 0.058, 8, false), b.titanium);
-    arch.castShadow = true;
-    g.add(arch);
-  }
-
-  const relayCrown = new THREE.Group();
-  relayCrown.position.y = 3.68;
-  const crownRing = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.042, 8, 24), b.brass);
-  crownRing.rotation.x = Math.PI / 2;
-  const crownRing2 = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.026, 8, 20), roseAlloy);
-  crownRing2.rotation.z = Math.PI / 4;
-  const crownDiamond = new THREE.Mesh(new THREE.OctahedronGeometry(0.30, 0), accentMat);
-  const antennaMast = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.045, 0.92, 8), b.titanium);
-  antennaMast.position.y = 0.45;
-  const antennaBeacon = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), accentMat);
-  antennaBeacon.position.y = 0.94;
-  const satA = new THREE.Mesh(new THREE.SphereGeometry(0.095, 10, 8), b.roseGlass);
-  satA.position.set(0.72, 0, 0);
-  const satB = new THREE.Mesh(new THREE.SphereGeometry(0.095, 10, 8), b.roseGlass);
-  satB.position.set(-0.72, 0, 0);
-  relayCrown.add(crownRing, crownRing2, crownDiamond, antennaMast, antennaBeacon, satA, satB);
-  g.add(relayCrown);
-
-  addAnimatedGroup(animatedNodes, relayCrown, ({ elapsed }) => {
-    relayCrown.rotation.y = elapsed * 0.95;
-    crownRing2.rotation.x = elapsed * 0.72;
-    crownDiamond.position.y = Math.sin(elapsed * 2.0) * 0.08;
-    azimuthGroup.rotation.y = -elapsed * 0.25;
+  buildStratMateMonument(court, {
+    textures: mats.textures,
+    bundle: {
+      basalt: b.basalt,
+      titanium: b.titanium,
+      gunmetal: b.gunmetal,
+      brass: b.brass,
+      copper: b.copper,
+      obsidianGlass: b.obsidianGlass,
+      roseGlass: b.roseGlass,
+      cyanGlass: b.cyanGlass,
+      amberGlass: b.amberGlass,
+    },
+    accentMat,
+    roseAlloy,
+    cyanAccentMat,
+    amberAccentMat,
+    emeraldAccentMat,
+    stageZ,
+    faceDir,
+    makeChamferedSlab: makeChamferedSlabGeometry,
+    addAnimatedGroup: (node, onUpdate) => addAnimatedGroup(animatedNodes, node, onUpdate),
   });
-
-  court.add(g);
 }
 
 /**

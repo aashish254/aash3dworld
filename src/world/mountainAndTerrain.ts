@@ -3,6 +3,14 @@ import { LANDMARKS } from '../data/portfolioData';
 import { createRectangularHipRoofGeometry } from './janakiMandirCraft';
 import { ProceduralTextureSet } from './proceduralTextures';
 import {
+  RoadCrosswalkPlacement,
+  RoadHardwareSample,
+  applyModernAsphaltShader,
+  applyModernCurbShader,
+  buildModernRoadHardware,
+  createModernAsphaltTextures,
+} from './modernAsphaltRoadCraft';
+import {
   BRIDGE_BOUNDS,
   GLACIAL_SHARD_SOURCE_BOUNDS,
   GraphicsQualityPreset,
@@ -1768,84 +1776,6 @@ function trimPathBetweenPlazas(
   return res;
 }
 
-/**
- * Weathered stone flagstone roads with granite edge curbing & carved Nepali stone lanterns.
- */
-function applyRoadStoneWeatheringShader(
-  mat: THREE.MeshStandardMaterial,
-  mode: 'carriageway' | 'curb',
-): void {
-  mat.customProgramCacheKey = () => `road-stone-weathering-${mode}-v1`;
-  mat.onBeforeCompile = (shader) => {
-    shader.vertexShader = `
-      varying vec3 vRoadWorldPos;
-      varying vec2 vRoadUv;
-      ${mode === 'carriageway' ? 'attribute float aRoadCross;\nvarying float vRoadCross;' : ''}
-      ${shader.vertexShader}
-    `.replace(
-      '#include <project_vertex>',
-      `vRoadWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
-       vRoadUv = uv;
-       ${mode === 'carriageway' ? 'vRoadCross = aRoadCross;' : ''}
-       #include <project_vertex>`,
-    );
-
-    shader.fragmentShader = `
-      varying vec3 vRoadWorldPos;
-      varying vec2 vRoadUv;
-      ${mode === 'carriageway' ? 'varying float vRoadCross;' : ''}
-
-      float roadHash21(vec2 p) {
-        p = fract(p * vec2(127.1, 311.7));
-        p += dot(p, p + 34.23);
-        return fract(p.x * p.y);
-      }
-
-      float roadNoise(vec2 p) {
-        vec2 i = floor(p);
-        vec2 f = fract(p);
-        vec2 u = f * f * (3.0 - 2.0 * f);
-        return mix(
-          mix(roadHash21(i), roadHash21(i + vec2(1.0, 0.0)), u.x),
-          mix(roadHash21(i + vec2(0.0, 1.0)), roadHash21(i + vec2(1.0, 1.0)), u.x),
-          u.y
-        );
-      }
-      ${shader.fragmentShader}
-    `.replace(
-      '#include <color_fragment>',
-      mode === 'carriageway'
-        ? `#include <color_fragment>
-           {
-             vec2 wp = vRoadWorldPos.xz;
-             float macroTint = roadNoise(wp * 0.14);
-             float microDust = roadNoise(wp * 0.95 + vec2(4.2, 8.7));
-             vec3 warmSlab = vec3(1.07, 1.03, 0.96);
-             vec3 coolSlate = vec3(0.92, 0.93, 0.95);
-             diffuseColor.rgb *= mix(coolSlate, warmSlab, macroTint);
-             // Soft edge moss & earthen verge warmth right alongside curbs (eliminates crisp artificial strips)
-             float edgeAbs = abs(vRoadCross);
-             float edgeMoss = smoothstep(0.62, 1.0, edgeAbs) * (0.45 + 0.55 * microDust);
-             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.46, 0.49, 0.36), edgeMoss * 0.28);
-             // Center footpath subtle sun-bleached wear path
-             float centerWear = (1.0 - smoothstep(0.0, 0.52, edgeAbs)) * (0.4 + 0.6 * macroTint);
-             diffuseColor.rgb *= mix(1.0, 1.06, centerWear);
-           }`
-        : `#include <color_fragment>
-           {
-             float blockJoint = abs(fract(vRoadUv.y * 0.92) - 0.5);
-             float jointLine = smoothstep(0.465, 0.498, blockJoint);
-             float curbNoise = roadNoise(vRoadWorldPos.xz * 0.85);
-             diffuseColor.rgb *= mix(0.92, 1.08, curbNoise);
-             diffuseColor.rgb *= mix(1.0, 0.68, jointLine * 0.72);
-             // Ground outer skirt foot with soft mossy shadow
-             float outerMoss = smoothstep(0.68, 1.0, vRoadUv.x);
-             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.46, 0.34), outerMoss * 0.42);
-           }`,
-    );
-  };
-}
-
 export function createCurbedRoads(
   textures: ProceduralTextureSet,
   terrainMesh?: THREE.Mesh,
@@ -1853,71 +1783,55 @@ export function createCurbedRoads(
   const group = new THREE.Group();
   const lanternLights: THREE.PointLight[] = [];
 
+  const modernAsphalt = createModernAsphaltTextures();
+
+  // Honed dark basalt-asphalt courtyard apron around the Spawn mandala hub
   const roadMat = new THREE.MeshStandardMaterial({
-    map: textures.cobbleMap,
-    normalMap: textures.cobbleNormal,
-    normalScale: new THREE.Vector2(0.85, 0.85),
-    roughnessMap: textures.cobbleRough,
-    aoMap: textures.cobbleAo,
-    aoMapIntensity: 0.86,
-    color: 0xf4efe6,
-    roughness: 1.0,
-    polygonOffset: true,
-    polygonOffsetFactor: -1,
-    polygonOffsetUnits: -1,
-  });
-  applyRoadStoneWeatheringShader(roadMat, 'carriageway');
-
-  // Dedicated 1:1 world-meter flagstone texture set for curved road ribbons (eliminates 4x UV stretching)
-  const roadCobbleColor = textures.cobbleMap.clone();
-  roadCobbleColor.repeat.set(1, 1);
-  roadCobbleColor.needsUpdate = true;
-  const roadCobbleNormal = textures.cobbleNormal.clone();
-  roadCobbleNormal.repeat.set(1, 1);
-  roadCobbleNormal.needsUpdate = true;
-  const roadCobbleRough = textures.cobbleRough.clone();
-  roadCobbleRough.repeat.set(1, 1);
-  roadCobbleRough.needsUpdate = true;
-  const roadCobbleAo = textures.cobbleAo.clone();
-  roadCobbleAo.repeat.set(1, 1);
-  roadCobbleAo.needsUpdate = true;
-
-  const roadRibbonMat = new THREE.MeshStandardMaterial({
-    map: roadCobbleColor,
-    normalMap: roadCobbleNormal,
-    normalScale: new THREE.Vector2(0.85, 0.85),
-    roughnessMap: roadCobbleRough,
-    aoMap: roadCobbleAo,
-    aoMapIntensity: 0.86,
-    color: 0xf4efe6,
-    roughness: 1.0,
-    polygonOffset: true,
-    polygonOffsetFactor: -1,
-    polygonOffsetUnits: -1,
-  });
-  applyRoadStoneWeatheringShader(roadRibbonMat, 'carriageway');
-
-  const curbMat = new THREE.MeshStandardMaterial({
-    map: textures.sandstoneMap,
-    normalMap: textures.sandstoneNormal,
-    normalScale: new THREE.Vector2(0.68, 0.68),
-    roughnessMap: textures.sandstoneRough,
-    aoMap: textures.sandstoneAo,
+    map: modernAsphalt.asphaltMap,
+    normalMap: modernAsphalt.asphaltNormal,
+    normalScale: new THREE.Vector2(0.50, 0.50),
+    roughnessMap: modernAsphalt.asphaltRough,
+    aoMap: modernAsphalt.asphaltAo,
     aoMapIntensity: 0.85,
-    color: 0xbcb5a8,
+    color: 0xffffff,
     roughness: 1.0,
     metalness: 0.03,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
   });
-  applyRoadStoneWeatheringShader(curbMat, 'curb');
+  applyModernAsphaltShader(roadMat, 'apron');
 
-  // Compacted humus-soil shoulder fill tucked cleanly beneath road curbs (never stretched bricks!)
-  const earthVergeMat = new THREE.MeshStandardMaterial({
-    map: textures.meadowMap,
-    roughnessMap: textures.rockRough ?? textures.meadowRough,
-    color: 0x5c6442,
-    roughness: 0.95,
-    metalness: 0.01,
+  // High-detail modern black asphalt road ribbon with anti-aliased thermoplastic markings & tire sheen
+  const roadRibbonMat = new THREE.MeshStandardMaterial({
+    map: modernAsphalt.asphaltMap,
+    normalMap: modernAsphalt.asphaltNormal,
+    normalScale: new THREE.Vector2(0.55, 0.55),
+    roughnessMap: modernAsphalt.asphaltRough,
+    aoMap: modernAsphalt.asphaltAo,
+    aoMapIntensity: 0.88,
+    color: 0xffffff,
+    roughness: 1.0,
+    metalness: 0.04,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
   });
+  applyModernAsphaltShader(roadRibbonMat, 'ribbon');
+
+  // Modern precast grey concrete curbing with expansion joints & road-splash grime
+  const curbMat = new THREE.MeshStandardMaterial({
+    map: modernAsphalt.curbMap,
+    normalMap: modernAsphalt.curbNormal,
+    normalScale: new THREE.Vector2(0.75, 0.75),
+    roughnessMap: modernAsphalt.curbRough,
+    aoMap: modernAsphalt.curbAo,
+    aoMapIntensity: 0.86,
+    color: 0xffffff,
+    roughness: 1.0,
+    metalness: 0.02,
+  });
+  applyModernCurbShader(curbMat);
 
   const sandstonePlazaMat = new THREE.MeshStandardMaterial({
     map: textures.sandstoneMap,
@@ -1943,10 +1857,35 @@ export function createCurbedRoads(
     },
   ];
 
+  // Trim road chain ends cleanly outside the Suspension Bridge granite steps/threshold aprons
+  const trimPathOutsideBridge = (raw: Array<[number, number]>): Array<[number, number]> => {
+    const westEdge = BRIDGE_BOUNDS.minX - 2.46;
+    const eastEdge = BRIDGE_BOUNDS.maxX + 1.84;
+    const bridgeHalfZ = 4.6;
+    const inBridge = (x: number, z: number) =>
+      x > westEdge && x < eastEdge && Math.abs(z - BRIDGE_BOUNDS.centerZ) <= bridgeHalfZ;
+    const out = raw.map(([x, z]): [number, number] => [x, z]);
+    if (out.length >= 2) {
+      const last = out[out.length - 1];
+      if (inBridge(last[0], last[1]) && out[out.length - 2][0] <= westEdge) {
+        const prev = out[out.length - 2];
+        const t = (westEdge - prev[0]) / Math.max(1e-4, last[0] - prev[0]);
+        out[out.length - 1] = [westEdge, prev[1] + (last[1] - prev[1]) * t];
+      }
+      const first = out[0];
+      if (inBridge(first[0], first[1]) && out[1][0] >= eastEdge) {
+        const nxt = out[1];
+        const t = (eastEdge - first[0]) / Math.max(1e-4, nxt[0] - first[0]);
+        out[0] = [eastEdge, first[1] + (nxt[1] - first[1]) * t];
+      }
+    }
+    return out;
+  };
+
   // Pre-sample every road chain so plaza curb rings and T/Y-intersections open cleanly into gateways
   const trimPlazas = [...aprons];
   const preparedChains = ROAD_PATHS.map((rawPts) => {
-    const pts = trimPathBetweenPlazas(rawPts, trimPlazas);
+    const pts = trimPathOutsideBridge(trimPathBetweenPlazas(rawPts, trimPlazas));
     const curve = new THREE.CatmullRomCurve3(
       pts.map(([x, z]) => new THREE.Vector3(x, sampleTerrainMeshHeight(terrainMesh, x, z), z)),
     );
@@ -1982,11 +1921,7 @@ export function createCurbedRoads(
   const curbIndices: number[] = [];
   let curbVertCount = 0;
 
-  const earthPositions: number[] = [];
-  const earthUvs: number[] = [];
-  const earthIndices: number[] = [];
-  let earthVertCount = 0;
-
+  // Watertight concrete curb profile builder with closed vertical end-caps
   const appendCurbRibbon = (
     points: Array<{
       ix: number;
@@ -1999,10 +1934,10 @@ export function createCurbedRoads(
       v: number;
     }>,
     flipWinding: boolean,
+    withEndCaps = true,
   ) => {
     if (points.length < 2) return;
-    let prevRingStart = -1;
-    let prevEarthStart = -1;
+    const ringStarts: number[] = [];
     for (let i = 0; i < points.length; i++) {
       const pt = points[i];
       const outX = pt.ox - pt.ix;
@@ -2019,7 +1954,10 @@ export function createCurbedRoads(
       );
       curbUvs.push(0, pt.v, 0.28, pt.v, 0.72, pt.v, 1, pt.v);
       curbVertCount += 4;
-      if (prevRingStart >= 0) {
+      ringStarts.push(ringStart);
+
+      if (i > 0) {
+        const prevRingStart = ringStarts[i - 1];
         for (let s = 0; s < 3; s++) {
           const a = prevRingStart + s;
           const b = prevRingStart + s + 1;
@@ -2032,30 +1970,30 @@ export function createCurbedRoads(
           }
         }
       }
-      prevRingStart = ringStart;
+    }
 
-      // Sub-curb earthen verge skirt (smooth compacted soil berm tucked cleanly into terrain)
-      const earthStart = earthVertCount;
-      const sxOut = pt.ox + ux * 0.34;
-      const szOut = pt.oz + uz * 0.34;
-      earthPositions.push(
-        pt.ox - ux * 0.03, pt.botY + 0.08, pt.oz - uz * 0.03,
-        sxOut, pt.botY - 0.16, szOut,
-      );
-      earthUvs.push(0, pt.v * 0.4, 1, pt.v * 0.4);
-      earthVertCount += 2;
-      if (prevEarthStart >= 0) {
-        const ea = prevEarthStart;
-        const eb = prevEarthStart + 1;
-        const ec = earthStart;
-        const ed = earthStart + 1;
-        if (flipWinding) {
-          earthIndices.push(ea, eb, ec, eb, ed, ec);
-        } else {
-          earthIndices.push(ea, ec, eb, eb, ec, ed);
+    // Close both open cross-section ends so curbs never appear hollow from side/junction angles
+    if (withEndCaps && ringStarts.length >= 2) {
+      const pushCap = (rs: number, invert: boolean) => {
+        const base = curbVertCount;
+        for (let k = 0; k < 4; k++) {
+          const idx3 = (rs + k) * 3;
+          curbPositions.push(
+            curbPositions[idx3],
+            curbPositions[idx3 + 1],
+            curbPositions[idx3 + 2],
+          );
         }
-      }
-      prevEarthStart = earthStart;
+        curbUvs.push(0, 0, 0.28, 0.2, 0.72, 0.2, 1, 0);
+        curbVertCount += 4;
+        if (invert) {
+          curbIndices.push(base, base + 2, base + 1, base, base + 3, base + 2);
+        } else {
+          curbIndices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+        }
+      };
+      pushCap(ringStarts[0], !flipWinding);
+      pushCap(ringStarts[ringStarts.length - 1], flipWinding);
     }
   };
 
@@ -2222,16 +2160,28 @@ export function createCurbedRoads(
     }
   }
 
+  const hardwareSamples: RoadHardwareSample[] = [];
+  const crosswalkPlacements: RoadCrosswalkPlacement[] = [];
+  const addCrosswalkUnique = (cw: RoadCrosswalkPlacement) => {
+    for (let k = 0; k < crosswalkPlacements.length; k++) {
+      const existing = crosswalkPlacements[k];
+      if (Math.hypot(existing.x - cw.x, existing.z - cw.z) < 8.5) return;
+    }
+    crosswalkPlacements.push(cw);
+  };
+
   for (let chainIdx = 0; chainIdx < preparedChains.length; chainIdx++) {
     const { curve, len } = preparedChains[chainIdx];
     if (len < 1.5) continue;
     const steps = Math.max(24, Math.min(680, Math.floor(len * 1.75)));
     const width = 4.0;
-    const uvScale = 0.28;
+    const uvScale = 0.25; // exact 1.0 UV tile per 4.0m road width
 
     const positions: number[] = [];
     const uvs: number[] = [];
     const crossAttr: number[] = [];
+    const distAttr: number[] = [];
+    const markMaskAttr: number[] = [];
     const indices: number[] = [];
 
     const ringMeta: Array<{
@@ -2241,18 +2191,29 @@ export function createCurbedRoads(
       rzp: number;
       dirX: number;
       dirZ: number;
+      tanX: number;
+      tanZ: number;
       deckY: number;
+      crownLift: number;
+      dist: number;
       v: number;
+      markMask: number;
       centerX: number;
       centerZ: number;
+      hasLeftCurb: boolean;
+      hasRightCurb: boolean;
+      nearPlazaEdge: boolean;
     }> = [];
 
     for (let i = 0; i <= steps; i++) {
       const t = i / steps;
       const p = curve.getPointAt(t);
       const tan = curve.getTangentAt(t);
-      const nx = -tan.z;
-      const nz = tan.x;
+      const tHorizLen = Math.hypot(tan.x, tan.z) || 1;
+      const tanX = tan.x / tHorizLen;
+      const tanZ = tan.z / tHorizLen;
+      const nx = -tanZ;
+      const nz = tanX;
       const nLen = Math.hypot(nx, nz) || 1;
       const dirX = nx / nLen;
       const dirZ = nz / nLen;
@@ -2279,7 +2240,9 @@ export function createCurbedRoads(
         ) + 0.032;
 
       // Smoothly ramp road deck flush onto circular stone plaza aprons (eliminates 7cm apron step)
-      let crownLift = 0.024;
+      let crownLift = 0.026;
+      let plazaMarkFade = 1.0;
+      let nearPlazaEdge = false;
       for (let ai = 0; ai < aprons.length; ai++) {
         const ap = aprons[ai];
         const distAp = Math.hypot(p.x - ap.x, p.z - ap.z);
@@ -2288,9 +2251,16 @@ export function createCurbedRoads(
           deckY = THREE.MathUtils.lerp(ap.y + 0.102, deckY, rampBlend);
           crownLift *= rampBlend;
         }
+        if (distAp < ap.r + 3.2) {
+          plazaMarkFade = Math.min(plazaMarkFade, THREE.MathUtils.smoothstep(distAp, ap.r + 0.4, ap.r + 3.2));
+        }
+        if (distAp >= ap.r + 1.5 && distAp <= ap.r + 2.8) {
+          nearPlazaEdge = true;
+        }
       }
 
-      if (isInLumbiniSurroundingPond(p.x, p.z) || isOnLumbiniSacredBridge(p.x, p.z)) {
+      const inPond = isInLumbiniSurroundingPond(p.x, p.z) || isOnLumbiniSacredBridge(p.x, p.z);
+      if (inPond) {
         deckY = -0.55;
       }
       if (
@@ -2303,14 +2273,51 @@ export function createCurbedRoads(
 
       // Flatten crown smoothly across road-to-road T/Y junctions so intersecting ribbons blend seamlessly
       const otherRoadDist = minDistToOtherRoad(chainIdx, p.x, p.z);
-      if (otherRoadDist < 3.6) {
-        crownLift *= THREE.MathUtils.smoothstep(otherRoadDist, 1.4, 3.6);
+      if (otherRoadDist < 4.2) {
+        crownLift *= THREE.MathUtils.smoothstep(otherRoadDist, 1.5, 4.2);
       }
+
+      // Smoothly ramp road deck flush against Suspension Bridge stone approach steps/apron
+      if (
+        p.x >= BRIDGE_BOUNDS.minX - 6.0 &&
+        p.x <= BRIDGE_BOUNDS.minX - 2.3 &&
+        Math.abs(p.z - BRIDGE_BOUNDS.centerZ) <= 4.5
+      ) {
+        const ramp = THREE.MathUtils.smoothstep(p.x, BRIDGE_BOUNDS.minX - 6.0, BRIDGE_BOUNDS.minX - 2.46);
+        deckY = THREE.MathUtils.lerp(deckY, BRIDGE_BOUNDS.deckY - 0.25, ramp);
+        crownLift *= 1 - ramp;
+      } else if (
+        p.x >= BRIDGE_BOUNDS.maxX + 1.7 &&
+        p.x <= BRIDGE_BOUNDS.maxX + 5.2 &&
+        Math.abs(p.z - BRIDGE_BOUNDS.centerZ) <= 4.5
+      ) {
+        const ramp = 1 - THREE.MathUtils.smoothstep(p.x, BRIDGE_BOUNDS.maxX + 1.84, BRIDGE_BOUNDS.maxX + 5.2);
+        deckY = THREE.MathUtils.lerp(deckY, BRIDGE_BOUNDS.deckY - 0.015, ramp);
+        crownLift *= 1 - ramp;
+      }
+
+      // Smoothly suppress lane markings & gutter strips inside intersections, temple courtyards, and bridge decks
+      const junctionMarkFade = THREE.MathUtils.smoothstep(otherRoadDist, 2.15, 4.3);
+      const centerInPrecinct =
+        (p.x > -131.5 && p.x < -53.0 && p.z > 70 && p.z < 150.4) ||
+        (p.x > LUMBINI_FENCE_BOUNDS.minX - 0.5 &&
+          p.x < LUMBINI_FENCE_BOUNDS.maxX + 0.5 &&
+          p.z > LUMBINI_FENCE_BOUNDS.minZ - 0.5 &&
+          p.z < LUMBINI_FENCE_BOUNDS.maxZ + 0.5) ||
+        isInBoudhaPrecinct(p.x, p.z, 4.5) ||
+        isInPumdikotPrecinct(p.x, p.z, 3.0) ||
+        isInEastPortfolioPrecinct(p.x, p.z, 4.2) ||
+        (p.x >= -100.5 && p.x <= -79.0 && p.z >= 281.5 && p.z <= 318.5) ||
+        (p.x >= BRIDGE_BOUNDS.minX - 3.0 &&
+          p.x <= BRIDGE_BOUNDS.maxX + 2.6 &&
+          Math.abs(p.z - BRIDGE_BOUNDS.centerZ) <= 4.5);
+      const markMask = inPond || deckY <= -0.1 || centerInPrecinct ? 0.0 : junctionMarkFade * plazaMarkFade;
 
       const centerY = deckY + crownLift;
       const midY = deckY + crownLift * 0.72;
+      const dist = t * len;
 
-      // 5-vertex smooth parabolic crowned stone carriageway ONLY (never stretched outer brick skirts!)
+      // 5-vertex smooth parabolic crowned modern black asphalt carriageway
       positions.push(
         lx, deckY, lz,
         lmx, midY, lmz,
@@ -2319,8 +2326,10 @@ export function createCurbedRoads(
         rxp, deckY, rzp,
       );
       crossAttr.push(-1.0, -0.5, 0.0, 0.5, 1.0);
+      distAttr.push(dist, dist, dist, dist, dist);
+      markMaskAttr.push(markMask, markMask, markMask, markMask, markMask);
 
-      const v = t * len * uvScale;
+      const v = dist * uvScale;
       uvs.push(
         0, v,
         midW * uvScale, v,
@@ -2329,7 +2338,18 @@ export function createCurbedRoads(
         width * uvScale, v,
       );
 
-      if (i < steps) {
+      // Skip any ribbon quad where either endpoint enters the Suspension Bridge abutment/timber deck box
+      const insideBridgeSpan =
+        p.x > BRIDGE_BOUNDS.minX - 2.40 &&
+        p.x < BRIDGE_BOUNDS.maxX + 1.80 &&
+        Math.abs(p.z - BRIDGE_BOUNDS.centerZ) <= 4.5;
+      const nextPt = i < steps ? curve.getPointAt((i + 1) / steps) : null;
+      const nextInsideBridgeSpan = nextPt
+        ? nextPt.x > BRIDGE_BOUNDS.minX - 2.40 &&
+          nextPt.x < BRIDGE_BOUNDS.maxX + 1.80 &&
+          Math.abs(nextPt.z - BRIDGE_BOUNDS.centerZ) <= 4.5
+        : false;
+      if (i < steps && !insideBridgeSpan && !nextInsideBridgeSpan) {
         const base = i * 5;
         const next = base + 5;
         for (let seg = 0; seg < 4; seg++) {
@@ -2338,26 +2358,86 @@ export function createCurbedRoads(
         }
       }
 
-      ringMeta.push({ lx, lz, rxp, rzp, dirX, dirZ, deckY, v, centerX: p.x, centerZ: p.z });
+      ringMeta.push({
+        lx,
+        lz,
+        rxp,
+        rzp,
+        dirX,
+        dirZ,
+        tanX,
+        tanZ,
+        deckY,
+        crownLift,
+        dist,
+        v,
+        markMask,
+        centerX: p.x,
+        centerZ: p.z,
+        hasLeftCurb: false,
+        hasRightCurb: false,
+        nearPlazaEdge,
+      });
     }
 
     const roadGeo = new THREE.BufferGeometry();
     roadGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     roadGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
     roadGeo.setAttribute('aRoadCross', new THREE.Float32BufferAttribute(crossAttr, 1));
+    roadGeo.setAttribute('aRoadDist', new THREE.Float32BufferAttribute(distAttr, 1));
+    roadGeo.setAttribute('aRoadMarkMask', new THREE.Float32BufferAttribute(markMaskAttr, 1));
     roadGeo.setIndex(indices);
     roadGeo.computeVertexNormals();
     const roadMesh = new THREE.Mesh(roadGeo, roadRibbonMat);
     roadMesh.receiveShadow = true;
     group.add(roadMesh);
 
-    // Continuous flush beveled granite curbstone ribbons + earthen compacted berm on both shoulders
+    // Solid deep-footed precast concrete curb ribbons with drop-curb end tapers & closed end-caps
     const curbW = 0.28;
-    const curbTop = 0.070;
-    const curbBot = -0.18;
-    for (const side of [-1, 1]) {
-      let prevRingStart = -1;
-      let prevEarthStart = -1;
+    const curbTop = 0.072;
+    const curbBot = -0.40; // deep outer footing seats firmly into sloped meadow grass (zero floating!)
+    const curbInnerBase = -0.08;
+    type CurbRunPt = {
+      ringIdx: number;
+      ix: number;
+      iz: number;
+      ox: number;
+      oz: number;
+      deckY: number;
+      v: number;
+      dist: number;
+    };
+    const flushCurbRun = (run: CurbRunPt[], side: -1 | 1) => {
+      if (run.length < 4) return;
+      const runLen = run[run.length - 1].dist - run[0].dist;
+      if (runLen < 2.2) return; // skip stubby orphan curb chunks right beside junctions
+      const taperDist = Math.min(0.85, runLen * 0.22);
+      const pts = run.map((pt) => {
+        const dStart = pt.dist - run[0].dist;
+        const dEnd = run[run.length - 1].dist - pt.dist;
+        const endDist = Math.min(dStart, dEnd);
+        const taper = endDist < taperDist ? THREE.MathUtils.smoothstep(endDist, 0.0, taperDist) : 1.0;
+        const localTop = THREE.MathUtils.lerp(0.014, curbTop, taper);
+        return {
+          ix: pt.ix,
+          iz: pt.iz,
+          ox: pt.ox,
+          oz: pt.oz,
+          innerBaseY: pt.deckY + curbInnerBase,
+          topY: pt.deckY + localTop,
+          botY: pt.deckY + curbBot,
+          v: pt.v,
+        };
+      });
+      appendCurbRibbon(pts, side === 1, true);
+      for (let k = 0; k < run.length; k++) {
+        if (side === -1) ringMeta[run[k].ringIdx].hasLeftCurb = true;
+        else ringMeta[run[k].ringIdx].hasRightCurb = true;
+      }
+    };
+
+    for (const side of [-1, 1] as const) {
+      let currentRun: CurbRunPt[] = [];
       for (let i = 0; i <= steps; i++) {
         const rm = ringMeta[i];
         const baseX = side === -1 ? rm.lx : rm.rxp;
@@ -2375,14 +2455,14 @@ export function createCurbedRoads(
         const inPashupatiWestPlaza =
           baseX >= -100.5 && baseX <= -79.0 && baseZ >= 281.5 && baseZ <= 318.5;
         const nearSuspensionBridge =
-          baseX >= BRIDGE_BOUNDS.minX - 2.3 &&
-          baseX <= BRIDGE_BOUNDS.maxX + 2.3 &&
-          Math.abs(baseZ - BRIDGE_BOUNDS.centerZ) <= 4.5;
-        const crossesOtherRoad = minDistToOtherRoad(chainIdx, baseX, baseZ) < 2.18;
+          baseX >= BRIDGE_BOUNDS.minX - 2.9 &&
+          baseX <= BRIDGE_BOUNDS.maxX + 2.4 &&
+          Math.abs(baseZ - BRIDGE_BOUNDS.centerZ) <= 4.6;
+        const crossesOtherRoad = minDistToOtherRoad(chainIdx, baseX, baseZ) < 2.35;
         let insideCircularPlaza = false;
         for (let ai = 0; ai < aprons.length; ai++) {
           const ap = aprons[ai];
-          if (Math.hypot(baseX - ap.x, baseZ - ap.z) < ap.r + 0.35) {
+          if (Math.hypot(baseX - ap.x, baseZ - ap.z) < ap.r + 0.45) {
             insideCircularPlaza = true;
             break;
           }
@@ -2399,67 +2479,84 @@ export function createCurbedRoads(
           insideCircularPlaza ||
           rm.deckY <= -0.1
         ) {
-          prevRingStart = -1;
-          prevEarthStart = -1;
+          flushCurbRun(currentRun, side);
+          currentRun = [];
           continue;
         }
         const outX = rm.dirX * side;
         const outZ = rm.dirZ * side;
-        const ix = baseX - outX * 0.02;
-        const iz = baseZ - outZ * 0.02;
-        const ox = baseX + outX * curbW;
-        const oz = baseZ + outZ * curbW;
-        const topY = rm.deckY + curbTop;
-        const botY = rm.deckY + curbBot;
+        currentRun.push({
+          ringIdx: i,
+          ix: baseX - outX * 0.02,
+          iz: baseZ - outZ * 0.02,
+          ox: baseX + outX * curbW,
+          oz: baseZ + outZ * curbW,
+          deckY: rm.deckY,
+          v: rm.v,
+          dist: rm.dist,
+        });
+      }
+      flushCurbRun(currentRun, side);
+    }
 
-        const ringStart = curbVertCount;
-        // 4-point beveled profile: inner-base, inner-top, outer-top, outer-base
-        curbPositions.push(
-          ix, rm.deckY - 0.04, iz,
-          ix + outX * 0.035, topY, iz + outZ * 0.035,
-          ox - outX * 0.04, topY, oz - outZ * 0.04,
-          ox, botY, oz,
-        );
-        curbUvs.push(0, rm.v, 0.28, rm.v, 0.72, rm.v, 1, rm.v);
-        curbVertCount += 4;
+    // Populate slope-aligned hardware samples & zebra crosswalk placements for this road chain
+    let chainPlazaCrosswalkAdded = false;
+    for (let i = 0; i < ringMeta.length; i++) {
+      const rm = ringMeta[i];
+      const prev = ringMeta[Math.max(0, i - 1)];
+      const next = ringMeta[Math.min(ringMeta.length - 1, i + 1)];
+      const dDist = Math.max(0.05, next.dist - prev.dist);
+      const tanY = (next.deckY - prev.deckY) / dDist;
+      hardwareSamples.push({
+        centerX: rm.centerX,
+        centerZ: rm.centerZ,
+        dirX: rm.dirX,
+        dirZ: rm.dirZ,
+        tanX: rm.tanX,
+        tanY,
+        tanZ: rm.tanZ,
+        deckY: rm.deckY,
+        crownLift: rm.crownLift,
+        dist: rm.dist,
+        width,
+        hasLeftCurb: rm.hasLeftCurb,
+        hasRightCurb: rm.hasRightCurb,
+        markMask: rm.markMask,
+        nearPlazaEdge: rm.nearPlazaEdge,
+      });
 
-        if (prevRingStart >= 0) {
-          for (let s = 0; s < 3; s++) {
-            const a = prevRingStart + s;
-            const b = prevRingStart + s + 1;
-            const c = ringStart + s;
-            const d = ringStart + s + 1;
-            if (side === 1) {
-              curbIndices.push(a, b, c, b, d, c);
-            } else {
-              curbIndices.push(a, c, b, b, c, d);
-            }
-          }
-        }
-        prevRingStart = ringStart;
+      if (!chainPlazaCrosswalkAdded && rm.nearPlazaEdge && rm.deckY > -0.1) {
+        addCrosswalkUnique({
+          x: rm.centerX,
+          z: rm.centerZ,
+          y: rm.deckY,
+          tanX: rm.tanX,
+          tanY,
+          tanZ: rm.tanZ,
+          dirX: rm.dirX,
+          dirZ: rm.dirZ,
+          width,
+          crownLift: rm.crownLift,
+          withStopBar: false,
+        });
+        chainPlazaCrosswalkAdded = true;
+      }
 
-        const earthStart = earthVertCount;
-        const sxOut = ox + outX * 0.36;
-        const szOut = oz + outZ * 0.36;
-        earthPositions.push(
-          ox - outX * 0.03, rm.deckY - 0.08, oz - outZ * 0.03,
-          sxOut, rm.deckY - 0.34, szOut,
-        );
-        earthUvs.push(0, rm.v * 0.4, 1, rm.v * 0.4);
-        earthVertCount += 2;
-
-        if (prevEarthStart >= 0) {
-          const ea = prevEarthStart;
-          const eb = prevEarthStart + 1;
-          const ec = earthStart;
-          const ed = earthStart + 1;
-          if (side === 1) {
-            earthIndices.push(ea, eb, ec, eb, ed, ec);
-          } else {
-            earthIndices.push(ea, ec, eb, eb, ec, ed);
-          }
-        }
-        prevEarthStart = earthStart;
+      // Crosswalks at major precinct/junction mouths where markings transition from open road to courtyard/junction
+      if (i > 4 && i < ringMeta.length - 4 && rm.deckY > -0.1 && prev.markMask >= 0.72 && rm.markMask < 0.45) {
+        addCrosswalkUnique({
+          x: prev.centerX,
+          z: prev.centerZ,
+          y: prev.deckY,
+          tanX: prev.tanX,
+          tanY,
+          tanZ: prev.tanZ,
+          dirX: prev.dirX,
+          dirZ: prev.dirZ,
+          width,
+          crownLift: prev.crownLift,
+          withStopBar: true,
+        });
       }
     }
   }
@@ -2476,16 +2573,7 @@ export function createCurbedRoads(
     group.add(continuousCurbMesh);
   }
 
-  if (earthPositions.length > 0) {
-    const earthVergeGeo = new THREE.BufferGeometry();
-    earthVergeGeo.setAttribute('position', new THREE.Float32BufferAttribute(earthPositions, 3));
-    earthVergeGeo.setAttribute('uv', new THREE.Float32BufferAttribute(earthUvs, 2));
-    earthVergeGeo.setIndex(earthIndices);
-    earthVergeGeo.computeVertexNormals();
-    const earthVergeMesh = new THREE.Mesh(earthVergeGeo, earthVergeMat);
-    earthVergeMesh.receiveShadow = true;
-    group.add(earthVergeMesh);
-  }
+  buildModernRoadHardware(group, modernAsphalt, hardwareSamples, crosswalkPlacements);
 
   mergeStaticMeshesByMaterial(group, { preserveCustomShaderMaterials: true });
 

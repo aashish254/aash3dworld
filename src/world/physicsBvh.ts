@@ -2575,4 +2575,301 @@ export class StaticPhysicsWorld {
 
     return { x: curX, z: curZ, pushed, nx: outNx, nz: outNz };
   }
+
+  /**
+   * Zero-allocation segment raycast against the full static scene BVH (all walls, buildings,
+   * roofs/floors, fences, columns, and instanced tree trunks/boulders).
+   * Returns closest hit distance in [minDist, maxDist], or null if sightline is unobstructed.
+   */
+  public raycastSegment(
+    ox: number,
+    oy: number,
+    oz: number,
+    dx: number,
+    dy: number,
+    dz: number,
+    maxDist: number,
+    minDist = 0.08,
+  ): number | null {
+    if (maxDist <= minDist) return null;
+    let bestT = maxDist;
+    let hit = false;
+
+    const invDx = Math.abs(dx) > 1e-8 ? 1 / dx : dx >= 0 ? 1e12 : -1e12;
+    const invDy = Math.abs(dy) > 1e-8 ? 1 / dy : dy >= 0 ? 1e12 : -1e12;
+    const invDz = Math.abs(dz) > 1e-8 ? 1 / dz : dz >= 0 ? 1e12 : -1e12;
+
+    const wallT = this.raycastTriBvh(
+      this.wallBvh,
+      this.wallTris,
+      ox,
+      oy,
+      oz,
+      dx,
+      dy,
+      dz,
+      invDx,
+      invDy,
+      invDz,
+      minDist,
+      bestT,
+    );
+    if (wallT !== null) {
+      bestT = wallT;
+      hit = true;
+    }
+
+    const floorT = this.raycastTriBvh(
+      this.floorBvh,
+      this.floorTris,
+      ox,
+      oy,
+      oz,
+      dx,
+      dy,
+      dz,
+      invDx,
+      invDy,
+      invDz,
+      minDist,
+      bestT,
+    );
+    if (floorT !== null) {
+      bestT = floorT;
+      hit = true;
+    }
+
+    const instT = this.raycastInstancedBvh(
+      ox,
+      oy,
+      oz,
+      dx,
+      dy,
+      dz,
+      invDx,
+      invDy,
+      invDz,
+      minDist,
+      bestT,
+    );
+    if (instT !== null) {
+      bestT = instT;
+      hit = true;
+    }
+
+    return hit ? bestT : null;
+  }
+
+  private raycastTriBvh(
+    bvh: FlatBvh,
+    tris: TriList,
+    ox: number,
+    oy: number,
+    oz: number,
+    dx: number,
+    dy: number,
+    dz: number,
+    invDx: number,
+    invDy: number,
+    invDz: number,
+    minDist: number,
+    maxDist: number,
+  ): number | null {
+    if (bvh.nodeCount === 0) return null;
+
+    const bMinX = bvh.minX;
+    const bMinY = bvh.minY;
+    const bMinZ = bvh.minZ;
+    const bMaxX = bvh.maxX;
+    const bMaxY = bvh.maxY;
+    const bMaxZ = bvh.maxZ;
+    const leftOrStart = bvh.leftOrStart;
+    const rightOrCount = bvh.rightOrCount;
+    const indices = bvh.indices;
+
+    let bestT = maxDist;
+    let found = false;
+    let sp = 0;
+    _travStack[sp++] = 0;
+
+    while (sp > 0) {
+      const nIdx = _travStack[--sp];
+
+      // Slab ray-AABB test
+      const tx1 = (bMinX[nIdx] - ox) * invDx;
+      const tx2 = (bMaxX[nIdx] - ox) * invDx;
+      let tMin = tx1 < tx2 ? tx1 : tx2;
+      let tMax = tx1 > tx2 ? tx1 : tx2;
+
+      const ty1 = (bMinY[nIdx] - oy) * invDy;
+      const ty2 = (bMaxY[nIdx] - oy) * invDy;
+      const tyMin = ty1 < ty2 ? ty1 : ty2;
+      const tyMax = ty1 > ty2 ? ty1 : ty2;
+      if (tyMin > tMin) tMin = tyMin;
+      if (tyMax < tMax) tMax = tyMax;
+
+      const tz1 = (bMinZ[nIdx] - oz) * invDz;
+      const tz2 = (bMaxZ[nIdx] - oz) * invDz;
+      const tzMin = tz1 < tz2 ? tz1 : tz2;
+      const tzMax = tz1 > tz2 ? tz1 : tz2;
+      if (tzMin > tMin) tMin = tzMin;
+      if (tzMax < tMax) tMax = tzMax;
+
+      if (tMax < tMin || tMax < minDist || tMin > bestT) {
+        continue;
+      }
+
+      const rc = rightOrCount[nIdx];
+      if (rc <= 0) {
+        const count = -rc;
+        const start = leftOrStart[nIdx];
+        for (let k = 0; k < count; k++) {
+          const idx = indices[start + k];
+          const ax = tris.ax[idx];
+          const ay = tris.ay[idx];
+          const az = tris.az[idx];
+          const e1x = tris.bx[idx] - ax;
+          const e1y = tris.by[idx] - ay;
+          const e1z = tris.bz[idx] - az;
+          const e2x = tris.cx[idx] - ax;
+          const e2y = tris.cy[idx] - ay;
+          const e2z = tris.cz[idx] - az;
+
+          // Double-sided Möller-Trumbore ray-triangle intersection
+          const hx = dy * e2z - dz * e2y;
+          const hy = dz * e2x - dx * e2z;
+          const hz = dx * e2y - dy * e2x;
+          const det = e1x * hx + e1y * hy + e1z * hz;
+          if (det > -1e-7 && det < 1e-7) continue;
+
+          const invDet = 1 / det;
+          const sx = ox - ax;
+          const sy = oy - ay;
+          const sz = oz - az;
+          const u = invDet * (sx * hx + sy * hy + sz * hz);
+          if (u < 0 || u > 1) continue;
+
+          const qx = sy * e1z - sz * e1y;
+          const qy = sz * e1x - sx * e1z;
+          const qz = sx * e1y - sy * e1x;
+          const v = invDet * (dx * qx + dy * qy + dz * qz);
+          if (v < 0 || u + v > 1) continue;
+
+          const t = invDet * (e2x * qx + e2y * qy + e2z * qz);
+          if (t >= minDist && t < bestT) {
+            bestT = t;
+            found = true;
+          }
+        }
+      } else {
+        if (sp + 2 <= _travStack.length) {
+          _travStack[sp++] = rc;
+          _travStack[sp++] = leftOrStart[nIdx];
+        }
+      }
+    }
+
+    return found ? bestT : null;
+  }
+
+  private raycastInstancedBvh(
+    ox: number,
+    oy: number,
+    oz: number,
+    dx: number,
+    dy: number,
+    dz: number,
+    invDx: number,
+    invDy: number,
+    invDz: number,
+    minDist: number,
+    maxDist: number,
+  ): number | null {
+    const bvh = this.instBvh;
+    if (bvh.nodeCount === 0) return null;
+
+    const bMinX = bvh.minX;
+    const bMinY = bvh.minY;
+    const bMinZ = bvh.minZ;
+    const bMaxX = bvh.maxX;
+    const bMaxY = bvh.maxY;
+    const bMaxZ = bvh.maxZ;
+    const leftOrStart = bvh.leftOrStart;
+    const rightOrCount = bvh.rightOrCount;
+    const indices = bvh.indices;
+
+    const a = dx * dx + dz * dz;
+    let bestT = maxDist;
+    let found = false;
+    let sp = 0;
+    _travStack[sp++] = 0;
+
+    while (sp > 0) {
+      const nIdx = _travStack[--sp];
+
+      const tx1 = (bMinX[nIdx] - ox) * invDx;
+      const tx2 = (bMaxX[nIdx] - ox) * invDx;
+      let tMin = tx1 < tx2 ? tx1 : tx2;
+      let tMax = tx1 > tx2 ? tx1 : tx2;
+
+      const ty1 = (bMinY[nIdx] - oy) * invDy;
+      const ty2 = (bMaxY[nIdx] - oy) * invDy;
+      const tyMin = ty1 < ty2 ? ty1 : ty2;
+      const tyMax = ty1 > ty2 ? ty1 : ty2;
+      if (tyMin > tMin) tMin = tyMin;
+      if (tyMax < tMax) tMax = tyMax;
+
+      const tz1 = (bMinZ[nIdx] - oz) * invDz;
+      const tz2 = (bMaxZ[nIdx] - oz) * invDz;
+      const tzMin = tz1 < tz2 ? tz1 : tz2;
+      const tzMax = tz1 > tz2 ? tz1 : tz2;
+      if (tzMin > tMin) tMin = tzMin;
+      if (tzMax < tMax) tMax = tzMax;
+
+      if (tMax < tMin || tMax < minDist || tMin > bestT) {
+        continue;
+      }
+
+      const rc = rightOrCount[nIdx];
+      if (rc <= 0) {
+        const count = -rc;
+        const start = leftOrStart[nIdx];
+        for (let k = 0; k < count; k++) {
+          const c = this.instancedColliders[indices[start + k]];
+          if (a < 1e-8) continue;
+          const rx = ox - c.cx;
+          const rz = oz - c.cz;
+          const b = 2 * (rx * dx + rz * dz);
+          const cc = rx * rx + rz * rz - c.radius * c.radius;
+          const disc = b * b - 4 * a * cc;
+          if (disc < 0) continue;
+          const sqrtD = Math.sqrt(disc);
+          const t0 = (-b - sqrtD) / (2 * a);
+          const t1 = (-b + sqrtD) / (2 * a);
+          if (t0 >= minDist && t0 < bestT) {
+            const hy = oy + dy * t0;
+            if (hy >= c.minY && hy <= c.maxY) {
+              bestT = t0;
+              found = true;
+              continue;
+            }
+          }
+          if (t1 >= minDist && t1 < bestT) {
+            const hy = oy + dy * t1;
+            if (hy >= c.minY && hy <= c.maxY) {
+              bestT = t1;
+              found = true;
+            }
+          }
+        }
+      } else {
+        if (sp + 2 <= _travStack.length) {
+          _travStack[sp++] = rc;
+          _travStack[sp++] = leftOrStart[nIdx];
+        }
+      }
+    }
+
+    return found ? bestT : null;
+  }
 }

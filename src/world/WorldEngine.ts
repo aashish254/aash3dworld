@@ -5125,11 +5125,51 @@ export class WorldEngine {
   }
 
   private applyCameraOcclusion(lookAt: THREE.Vector3, camPos: THREE.Vector3, dt = 0): void {
-    if (this.cameraOccluders.length > 0) {
-      _camRayDir.subVectors(camPos, lookAt);
-      const desiredDist = _camRayDir.length();
-      if (desiredDist > 0.1) {
-        _camRayDir.divideScalar(desiredDist);
+    _camRayDir.subVectors(camPos, lookAt);
+    const desiredDist = _camRayDir.length();
+    if (desiredDist > 0.1) {
+      _camRayDir.divideScalar(desiredDist);
+      let closestHitDist: number | null = null;
+
+      // 1. Universal static scene BVH collision check (all buildings, walls, roofs, gates, fences, columns & trees)
+      const centerHit = this.physicsWorld.raycastSegment(
+        lookAt.x,
+        lookAt.y,
+        lookAt.z,
+        _camRayDir.x,
+        _camRayDir.y,
+        _camRayDir.z,
+        desiredDist,
+        0.12,
+      );
+      if (centerHit !== null) {
+        closestHitDist = centerHit;
+      }
+
+      // Lateral whisker rays protect camera near-plane frustum corners when grazing walls/pillars
+      const rightLen = Math.hypot(-_camRayDir.z, _camRayDir.x);
+      if (rightLen > 1e-4) {
+        const rx = (-_camRayDir.z / rightLen) * 0.22;
+        const rz = (_camRayDir.x / rightLen) * 0.22;
+        for (const side of [-1, 1]) {
+          const wHit = this.physicsWorld.raycastSegment(
+            lookAt.x + rx * side,
+            lookAt.y,
+            lookAt.z + rz * side,
+            _camRayDir.x,
+            _camRayDir.y,
+            _camRayDir.z,
+            closestHitDist ?? desiredDist,
+            0.12,
+          );
+          if (wHit !== null && (closestHitDist === null || wHit < closestHitDist)) {
+            closestHitDist = wHit;
+          }
+        }
+      }
+
+      // 2. Also preserve explicit landmark cameraOccluder checks
+      if (this.cameraOccluders.length > 0) {
         this.filteredOccludersScratch.length = 0;
         for (let i = 0; i < this.occluderSpheres.length; i++) {
           const s = this.occluderSpheres[i];
@@ -5141,7 +5181,7 @@ export class WorldEngine {
               _camRayDir.x,
               _camRayDir.y,
               _camRayDir.z,
-              desiredDist,
+              closestHitDist ?? desiredDist,
               s.cx,
               s.cy,
               s.cz,
@@ -5152,30 +5192,36 @@ export class WorldEngine {
             this.filteredOccludersScratch.push(this.cameraOccluders[s.objIndex]);
           }
         }
-        let hitSafeDist: number | null = null;
         if (this.filteredOccludersScratch.length > 0) {
           this.raycaster.layers.set(0);
           this.raycaster.near = 0.12;
-          this.raycaster.far = desiredDist;
+          this.raycaster.far = closestHitDist ?? desiredDist;
           this.raycaster.set(lookAt, _camRayDir);
           const hits = this.raycaster.intersectObjects(this.filteredOccludersScratch, true);
           this.raycaster.near = 0;
           this.raycaster.far = Infinity;
           if (hits.length > 0) {
             const hitDist = hits[0].distance;
-            hitSafeDist = Math.min(Math.max(0.28, hitDist - 0.34), Math.max(0.16, hitDist - 0.16));
+            if (closestHitDist === null || hitDist < closestHitDist) {
+              closestHitDist = hitDist;
+            }
           }
         }
-        const finalRayDist = stepSmoothCameraOcclusionDistance(
-          this.smoothCamOcclusionDist,
-          desiredDist,
-          hitSafeDist,
-          dt,
-        );
-        this.smoothCamOcclusionDist = finalRayDist;
-        if (finalRayDist < desiredDist - 0.001) {
-          camPos.copy(lookAt).addScaledVector(_camRayDir, finalRayDist);
-        }
+      }
+
+      const hitSafeDist =
+        closestHitDist !== null
+          ? Math.min(Math.max(0.24, closestHitDist - 0.36), Math.max(0.14, closestHitDist - 0.16))
+          : null;
+      const finalRayDist = stepSmoothCameraOcclusionDistance(
+        this.smoothCamOcclusionDist,
+        desiredDist,
+        hitSafeDist,
+        dt,
+      );
+      this.smoothCamOcclusionDist = finalRayDist;
+      if (finalRayDist < desiredDist - 0.001) {
+        camPos.copy(lookAt).addScaledVector(_camRayDir, finalRayDist);
       }
     }
 
