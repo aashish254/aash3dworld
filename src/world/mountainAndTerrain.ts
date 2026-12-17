@@ -465,11 +465,11 @@ function buildRoadCurves(): THREE.CatmullRomCurve3[] {
 interface RoadSampleGrid {
   cellSize: number;
   buckets: Map<number, number[]>;
-  samples: Array<{ x: number; z: number }>;
+  samples: Array<{ x: number; z: number; y: number }>;
 }
 
 function buildRoadSampleGrid(
-  samples: Array<{ x: number; z: number }>,
+  samples: Array<{ x: number; z: number; y: number }>,
   cellSize = 10,
 ): RoadSampleGrid {
   const buckets = new Map<number, number[]>();
@@ -487,14 +487,15 @@ function buildRoadSampleGrid(
   return { cellSize, buckets, samples };
 }
 
-function minDistanceToRoadsFast(
+function nearestRoadInfoFast(
   x: number,
   z: number,
   grid: RoadSampleGrid,
-): number {
+): { dist: number; roadY: number } {
   const gx = Math.floor(x / grid.cellSize);
   const gz = Math.floor(z / grid.cellSize);
   let minD2 = Infinity;
+  let roadY = 0;
   for (let dx = -1; dx <= 1; dx++) {
     for (let dz = -1; dz <= 1; dz++) {
       const key = (gx + dx + 2048) * 4096 + (gz + dz + 2048);
@@ -505,20 +506,51 @@ function minDistanceToRoadsFast(
         const rx = x - s.x;
         const rz = z - s.z;
         const d2 = rx * rx + rz * rz;
-        if (d2 < minD2) minD2 = d2;
+        if (d2 < minD2) {
+          minD2 = d2;
+          roadY = s.y;
+        }
       }
     }
   }
-  return minD2 === Infinity ? 99 : Math.sqrt(minD2);
+  return minD2 === Infinity ? { dist: 99, roadY: 0 } : { dist: Math.sqrt(minD2), roadY };
 }
 
-function sampleRoadPoints(): Array<{ x: number; z: number }> {
-  const pts: Array<{ x: number; z: number }> = [];
+function minDistanceToRoadsFast(
+  x: number,
+  z: number,
+  grid: RoadSampleGrid,
+): number {
+  return nearestRoadInfoFast(x, z, grid).dist;
+}
+
+function sampleRoadPoints(): Array<{ x: number; z: number; y: number }> {
+  const pts: Array<{ x: number; z: number; y: number }> = [];
+  const spawnApronTargetY = groundHeightAt(SPAWN_POSITION.x, SPAWN_POSITION.z, { includeBridges: false }) + 0.085;
   for (const curve of buildRoadCurves()) {
     const count = Math.ceil(curve.getLength() * 1.8);
+    const chainPts: Array<{ x: number; z: number; y: number; pinned: boolean }> = [];
     for (let i = 0; i <= count; i++) {
       const p = curve.getPointAt(i / count);
-      pts.push({ x: p.x, z: p.z });
+      let y = groundHeightAt(p.x, p.z, { includeBridges: false });
+      let pinned = i === 0 || i === count;
+      const distSpawn = Math.hypot(p.x - SPAWN_POSITION.x, p.z - SPAWN_POSITION.z);
+      if (distSpawn < 12.4) {
+        const sBlend = THREE.MathUtils.smoothstep(distSpawn, 7.2, 12.4);
+        y = THREE.MathUtils.lerp(spawnApronTargetY, y, sBlend);
+        if (sBlend < 0.05) pinned = true;
+      }
+      chainPts.push({ x: p.x, z: p.z, y, pinned });
+    }
+    for (let pass = 0; pass < 3; pass++) {
+      const prevY = chainPts.map((pt) => pt.y);
+      for (let i = 1; i < chainPts.length - 1; i++) {
+        if (chainPts[i].pinned) continue;
+        chainPts[i].y = prevY[i - 1] * 0.24 + prevY[i] * 0.52 + prevY[i + 1] * 0.24;
+      }
+    }
+    for (const pt of chainPts) {
+      pts.push({ x: pt.x, z: pt.z, y: pt.y });
     }
   }
   return pts;
@@ -957,8 +989,9 @@ export function createDioramaTerrain(textures: ProceduralTextureSet): THREE.Mesh
       x <= LUMBINI_SACRED_POND.outerMinX - 0.4 &&
       Math.abs(z - LUMBINI_PEACE_CANAL.bridgeCenterZ) <= 3.1;
 
-    const roadDist =
-      x > -470 && x < 640 && z > -340 && z < 465 ? minDistanceToRoadsFast(x, z, roadGrid) : 99;
+    const roadInfo =
+      x > -470 && x < 640 && z > -340 && z < 465 ? nearestRoadInfoFast(x, z, roadGrid) : { dist: 99, roadY: 0 };
+    const roadDist = roadInfo.dist;
     roadDistCache[i] = roadDist;
 
     const underPashupatiAryaghat =
@@ -1043,9 +1076,18 @@ export function createDioramaTerrain(textures: ProceduralTextureSet): THREE.Mesh
       if (distBridgeRiver < 5.6) {
         y = Math.min(y, -0.58);
       }
-    } else if (roadDist < 2.85) {
-      // Depress roadbed sub-grade cleanly beneath the level stone road deck so grass triangles never pierce the pavers
-      y -= (1 - THREE.MathUtils.smoothstep(roadDist, 1.1, 2.85)) * 0.12;
+    } else if (
+      roadDist < 8.5 &&
+      Math.abs(x - getRiverCenterX(z)) > 11.2 &&
+      !(x >= BRIDGE_BOUNDS.minX - 6.5 && x <= BRIDGE_BOUNDS.maxX + 6.5 && Math.abs(z - BRIDGE_BOUNDS.centerZ) < 6.0)
+    ) {
+      // Grade terrain smoothly along the road corridor & verge shoulders so roads sit flush with rolling meadow terrain
+      if (roadDist <= 2.78) {
+        y = roadInfo.roadY - 0.036;
+      } else {
+        const shoulderT = THREE.MathUtils.smoothstep(roadDist, 2.78, 8.5);
+        y = THREE.MathUtils.lerp(roadInfo.roadY - 0.008, y, shoulderT);
+      }
     } else {
       // High-density subtle micro-relief across natural valley turf, riverbanks & rocky foothills
       const distRiver = Math.abs(x - getRiverCenterX(z));
@@ -1162,7 +1204,8 @@ export function createDioramaTerrain(textures: ProceduralTextureSet): THREE.Mesh
 
       const slopeRock = THREE.MathUtils.smoothstep(slope, 0.045, 0.19);
       const foothillRock = outerFoothillBlend * 0.68 + northSlopeBlend * 0.56;
-      wRock = Math.min(1, slopeRock * 0.92 + foothillRock * (0.45 + 0.55 * slopeRock));
+      const roadVergeRockSuppress = THREE.MathUtils.smoothstep(roadDist, 3.0, 6.2);
+      wRock = Math.min(1, slopeRock * 0.92 + foothillRock * (0.45 + 0.55 * slopeRock)) * roadVergeRockSuppress;
 
       // Keep manicured Lumbini Sacred Garden outer lawns 100% pure turf right up to pool coping walls
       if (
@@ -1240,9 +1283,9 @@ export function createDioramaTerrain(textures: ProceduralTextureSet): THREE.Mesh
         const parkLawnBlend = 1 - THREE.MathUtils.smoothstep(Math.hypot(parkDx, parkDz), 0, 10);
         _color.lerp(parkTint, parkLawnBlend * 0.34);
       }
-      if (roadDist < 3.8) {
-        const vergeBlend = 1 - THREE.MathUtils.smoothstep(roadDist, 1.8, 3.8);
-        _color.lerp(vergeTint, vergeBlend * 0.32);
+      if (roadDist < 4.0) {
+        const vergeBlend = 1 - THREE.MathUtils.smoothstep(roadDist, 2.2, 4.0);
+        _color.lerp(vergeTint, vergeBlend * 0.18);
       }
       if (nr > 0.05) {
         _color.lerp(rockSlopeTint, nr * 0.8);
@@ -1467,12 +1510,19 @@ export function createInstancedGrassField(terrainMesh?: THREE.Mesh): AnimatedGra
         return { excluded: true, roadD: 99, distRiver };
       }
     }
+    const ndx = px + 1.55;
+    const ndz = pz + 2.65;
+    const nlx = ndx * Math.cos(0.14) - ndz * Math.sin(0.14);
+    const nlz = ndx * Math.sin(0.14) + ndz * Math.cos(0.14);
+    if (Math.abs(nlx) <= 3.35 && Math.abs(nlz) <= 1.05) {
+      return { excluded: true, roadD: 99, distRiver };
+    }
     const roadD = minDistanceToRoadsFast(px, pz, roadGrid);
     if (roadD < roadClearDist) return { excluded: true, roadD, distRiver };
     return { excluded: false, roadD, distRiver };
   };
 
-  const roadClearance = 2.78;
+  const roadClearance = 2.92;
   const tryPushPebble = (x: number, z: number, seedIdx: number) => {
     if (pebbleSpots.length >= 480 || seedIdx % 16 !== 0) return;
     const check = isExcludedFloraPoint(x, z, roadClearance);
@@ -1503,7 +1553,7 @@ export function createInstancedGrassField(terrainMesh?: THREE.Mesh): AnimatedGra
     for (const side of [-1, 1]) {
       for (let tier = 0; tier < 3; tier++) {
         const idx = ri * 6 + (side > 0 ? 3 : 0) + tier;
-        const lat = (2.82 + tier * 1.25 + ((idx * 37) % 100) * 0.011) * side;
+        const lat = (2.98 + tier * 1.25 + ((idx * 37) % 100) * 0.011) * side;
         const along = (((idx * 53) % 100) / 100 - 0.5) * 1.4;
         const gx = rs.x + nx * lat + (tx / tLen) * along;
         const gz = rs.z + nz * lat + (tz / tLen) * along;
@@ -1759,11 +1809,11 @@ function trimPathBetweenPlazas(
     const [nx, nz] = res[dirIdx];
     for (const pl of plazas) {
       const dist = Math.hypot(px - pl.x, pz - pl.z);
-      if (dist < pl.r - 0.15) {
+      if (dist < pl.r - 0.48) {
         const dx = nx - px;
         const dz = nz - pz;
         const len = Math.hypot(dx, dz) || 1;
-        const push = Math.max(0, pl.r - 0.1 - dist);
+        const push = Math.max(0, pl.r - 0.48 - dist);
         res[idx][0] = px + (dx / len) * push;
         res[idx][1] = pz + (dz / len) * push;
         break;
@@ -1859,8 +1909,8 @@ export function createCurbedRoads(
 
   // Trim road chain ends cleanly outside the Suspension Bridge granite steps/threshold aprons
   const trimPathOutsideBridge = (raw: Array<[number, number]>): Array<[number, number]> => {
-    const westEdge = BRIDGE_BOUNDS.minX - 2.46;
-    const eastEdge = BRIDGE_BOUNDS.maxX + 1.84;
+    const westEdge = BRIDGE_BOUNDS.minX - 3.16;
+    const eastEdge = BRIDGE_BOUNDS.maxX + 1.88;
     const bridgeHalfZ = 4.6;
     const inBridge = (x: number, z: number) =>
       x > westEdge && x < eastEdge && Math.abs(z - BRIDGE_BOUNDS.centerZ) <= bridgeHalfZ;
@@ -1882,7 +1932,7 @@ export function createCurbedRoads(
     return out;
   };
 
-  // Pre-sample every road chain so plaza curb rings and T/Y-intersections open cleanly into gateways
+  // Pre-sample every road chain with dense spatial & elevation data for seamless T/Y intersections
   const trimPlazas = [...aprons];
   const preparedChains = ROAD_PATHS.map((rawPts) => {
     const pts = trimPathOutsideBridge(trimPathBetweenPlazas(rawPts, trimPlazas));
@@ -1890,12 +1940,15 @@ export function createCurbedRoads(
       pts.map(([x, z]) => new THREE.Vector3(x, sampleTerrainMeshHeight(terrainMesh, x, z), z)),
     );
     const len = curve.getLength();
-    const samples: Array<{ x: number; z: number }> = [];
+    const samples: Array<{ x: number; z: number; dist: number; tanX: number; tanZ: number }> = [];
     if (len >= 1.5) {
-      const sampleSteps = Math.max(16, Math.ceil(len * 1.65));
+      const sampleSteps = Math.max(24, Math.ceil(len * 2.0));
       for (let i = 0; i <= sampleSteps; i++) {
-        const pt = curve.getPointAt(i / sampleSteps);
-        samples.push({ x: pt.x, z: pt.z });
+        const u = i / sampleSteps;
+        const pt = curve.getPointAt(u);
+        const tn = curve.getTangentAt(u);
+        const tLen = Math.hypot(tn.x, tn.z) || 1;
+        samples.push({ x: pt.x, z: pt.z, dist: u * len, tanX: tn.x / tLen, tanZ: tn.z / tLen });
       }
     }
     return { curve, len, samples };
@@ -1916,12 +1969,96 @@ export function createCurbedRoads(
     return Math.sqrt(minD2);
   };
 
+  const nearestOtherChainInfo = (skipChainIdx: number, px: number, pz: number) => {
+    let minD2 = Infinity;
+    let otherIdx = -1;
+    let nearestSampleIdx = 0;
+    for (let ci = 0; ci < preparedChains.length; ci++) {
+      if (ci === skipChainIdx) continue;
+      const samples = preparedChains[ci].samples;
+      for (let si = 0; si < samples.length; si++) {
+        const dx = px - samples[si].x;
+        const dz = pz - samples[si].z;
+        const d2 = dx * dx + dz * dz;
+        if (d2 < minD2) {
+          minD2 = d2;
+          otherIdx = ci;
+          nearestSampleIdx = si;
+        }
+      }
+    }
+    return { dist: Math.sqrt(minD2), otherIdx, sampleIdx: nearestSampleIdx };
+  };
+
+  // Direction-aware check: only open a curb on `side` when the crossing/branching road actually enters or exits on that side!
+  // Keeps the opposite curb 100% continuous at T-junctions (e.g. south side of Pumdikot junction).
+  const shouldOpenCurbForOtherRoad = (
+    chainIdx: number,
+    cx: number,
+    cz: number,
+    bx: number,
+    bz: number,
+    outX: number,
+    outZ: number,
+  ): { open: boolean; otherIdx: number } => {
+    let nearestOther = -1;
+    let nearestD = Infinity;
+    for (let ci = 0; ci < preparedChains.length; ci++) {
+      if (ci === chainIdx) continue;
+      const samples = preparedChains[ci].samples;
+      let minBaseD2 = Infinity;
+      for (let si = 0; si < samples.length; si++) {
+        const dx = bx - samples[si].x;
+        const dz = bz - samples[si].z;
+        const d2 = dx * dx + dz * dz;
+        if (d2 < minBaseD2) minBaseD2 = d2;
+      }
+      const minBaseD = Math.sqrt(minBaseD2);
+      if (minBaseD >= 3.05) continue;
+
+      // Verify other road physically extends onto this `side` of our centerline (dot > 0.45m)
+      let entersThisSide = false;
+      for (let si = 0; si < samples.length; si++) {
+        const sx = samples[si].x;
+        const sz = samples[si].z;
+        if (Math.hypot(sx - cx, sz - cz) < 5.6) {
+          const proj = (sx - cx) * outX + (sz - cz) * outZ;
+          if (proj > 0.45) {
+            entersThisSide = true;
+            break;
+          }
+        }
+      }
+      if (entersThisSide && minBaseD < nearestD) {
+        nearestD = minBaseD;
+        nearestOther = ci;
+      }
+    }
+    return { open: nearestOther !== -1, otherIdx: nearestOther };
+  };
+
   const curbPositions: number[] = [];
   const curbUvs: number[] = [];
   const curbIndices: number[] = [];
   let curbVertCount = 0;
 
-  // Watertight concrete curb profile builder with closed vertical end-caps
+  // Compacted meadow-turf abutment slope shoulder ONLY where ramps rise high above riverbanks (e.g. bridge approaches)
+  const embPositions: number[] = [];
+  const embUvs: number[] = [];
+  const embColors: number[] = [];
+  const embIndices: number[] = [];
+  let embVertCount = 0;
+
+  // Single-surface paved asphalt corner fillet apron triangles at T/Y junctions
+  const juncPositions: number[] = [];
+  const juncUvs: number[] = [];
+  const juncCrossAttr: number[] = [];
+  const juncDistAttr: number[] = [];
+  const juncMarkAttr: number[] = [];
+  const juncIndices: number[] = [];
+  let juncVertCount = 0;
+
+  // Watertight 5-vertex chamfered concrete curb ribbon grounded below actual terrain triangles + embankment verge skirt
   const appendCurbRibbon = (
     points: Array<{
       ix: number;
@@ -1934,22 +2071,33 @@ export function createCurbedRoads(
       v: number;
     }>,
     flipWinding: boolean,
-    withEndCaps = true,
+    withEndCaps: boolean | { start: boolean; end: boolean } = true,
+    withEmbankment = true,
   ) => {
     if (points.length < 2) return;
     const ringStarts: number[] = [];
-    for (let i = 0; i < points.length; i++) {
-      const pt = points[i];
+    const groundedPts = points.map((pt) => {
+      const tyIn = terrainMesh ? sampleTerrainMeshHeight(terrainMesh, pt.ix, pt.iz) : groundHeightAt(pt.ix, pt.iz);
+      const tyOut = terrainMesh ? sampleTerrainMeshHeight(terrainMesh, pt.ox, pt.oz) : groundHeightAt(pt.ox, pt.oz);
+      const safeBotY = Math.min(pt.botY, tyOut - 0.28);
+      const safeInnerBaseY = Math.min(pt.innerBaseY, tyIn - 0.14);
+      const safeTopY = Math.max(pt.topY, tyOut + 0.028);
+      return { ...pt, innerBaseY: safeInnerBaseY, botY: safeBotY, topY: safeTopY, tyOut };
+    });
+
+    for (let i = 0; i < groundedPts.length; i++) {
+      const pt = groundedPts[i];
       const outX = pt.ox - pt.ix;
       const outZ = pt.oz - pt.iz;
       const outLen = Math.hypot(outX, outZ) || 1;
       const ux = outX / outLen;
       const uz = outZ / outLen;
       const ringStart = curbVertCount;
+      // 4-point solid chamfered precast concrete cross-section
       curbPositions.push(
         pt.ix, pt.innerBaseY, pt.iz,
-        pt.ix + ux * 0.035, pt.topY, pt.iz + uz * 0.035,
-        pt.ox - ux * 0.04, pt.topY, pt.oz - uz * 0.04,
+        pt.ix + ux * 0.036, pt.topY, pt.iz + uz * 0.036,
+        pt.ox - ux * 0.038, pt.topY, pt.oz - uz * 0.038,
         pt.ox, pt.botY, pt.oz,
       );
       curbUvs.push(0, pt.v, 0.28, pt.v, 0.72, pt.v, 1, pt.v);
@@ -1972,8 +2120,10 @@ export function createCurbedRoads(
       }
     }
 
-    // Close both open cross-section ends so curbs never appear hollow from side/junction angles
-    if (withEndCaps && ringStarts.length >= 2) {
+    // Close open cross-section ends so curbs never appear hollow from side/junction angles
+    const capStart = typeof withEndCaps === 'boolean' ? withEndCaps : withEndCaps.start;
+    const capEnd = typeof withEndCaps === 'boolean' ? withEndCaps : withEndCaps.end;
+    if ((capStart || capEnd) && ringStarts.length >= 2) {
       const pushCap = (rs: number, invert: boolean) => {
         const base = curbVertCount;
         for (let k = 0; k < 4; k++) {
@@ -1992,8 +2142,48 @@ export function createCurbedRoads(
           curbIndices.push(base, base + 1, base + 2, base, base + 2, base + 3);
         }
       };
-      pushCap(ringStarts[0], !flipWinding);
-      pushCap(ringStarts[ringStarts.length - 1], flipWinding);
+      if (capStart) pushCap(ringStarts[0], !flipWinding);
+      if (capEnd) pushCap(ringStarts[ringStarts.length - 1], flipWinding);
+    }
+
+    // Meadow-textured turf abutment slope ONLY where bridges/ramps rise well above meadow grade (> 0.24m)
+    if (withEmbankment && groundedPts.length >= 2) {
+      let maxDrop = 0;
+      for (let i = 0; i < groundedPts.length; i++) {
+        maxDrop = Math.max(maxDrop, groundedPts[i].topY - 0.08 - groundedPts[i].tyOut);
+      }
+      if (maxDrop > 0.24) {
+        const embStarts: number[] = [];
+        for (let i = 0; i < groundedPts.length; i++) {
+          const pt = groundedPts[i];
+          const outX = pt.ox - pt.ix;
+          const outZ = pt.oz - pt.iz;
+          const outLen = Math.hypot(outX, outZ) || 1;
+          const ux = outX / outLen;
+          const uz = outZ / outLen;
+          const drop = Math.max(0, pt.topY - 0.08 - pt.tyOut);
+          const bermW = Math.min(1.65, 0.45 + drop * 1.65);
+          const topBermY = Math.max(pt.tyOut + 0.015, pt.topY - 0.075);
+          const toeX = pt.ox + ux * bermW;
+          const toeZ = pt.oz + uz * bermW;
+          const tyToe = terrainMesh ? sampleTerrainMeshHeight(terrainMesh, toeX, toeZ) : groundHeightAt(toeX, toeZ);
+          const toeY = tyToe - 0.14;
+          const es = embVertCount;
+          const ox0 = pt.ox - ux * 0.04;
+          const oz0 = pt.oz - uz * 0.04;
+          embPositions.push(ox0, topBermY, oz0, toeX, toeY, toeZ);
+          embUvs.push(ox0 / 7.58, oz0 / 7.58, toeX / 7.58, toeZ / 7.58);
+          embColors.push(0.84, 0.92, 0.78, 0.84, 0.92, 0.78);
+          embVertCount += 2;
+          embStarts.push(es);
+          if (i > 0) {
+            const pe = embStarts[i - 1];
+            const a = pe, b = pe + 1, c = es, d = es + 1;
+            if (flipWinding) embIndices.push(a, b, c, b, d, c);
+            else embIndices.push(a, c, b, b, c, d);
+          }
+        }
+      }
     }
   };
 
@@ -2023,17 +2213,17 @@ export function createCurbedRoads(
       polygonOffsetFactor: -1,
       polygonOffsetUnits: -1,
     });
-    const outerInlayGeo = new THREE.RingGeometry(ap.r - 0.56, ap.r - 0.12, 56);
+    const outerInlayGeo = new THREE.RingGeometry(ap.r - 0.56, ap.r - 0.12, 64);
     outerInlayGeo.rotateX(-Math.PI / 2);
     const outerInlay = new THREE.Mesh(outerInlayGeo, sandstonePlazaMat);
-    outerInlay.position.set(ap.x, y + 0.104, ap.z);
+    outerInlay.position.set(ap.x, y + 0.106, ap.z);
     outerInlay.receiveShadow = true;
     group.add(outerInlay);
 
-    const outerFilletGeo = new THREE.RingGeometry(ap.r - 0.63, ap.r - 0.56, 56);
+    const outerFilletGeo = new THREE.RingGeometry(ap.r - 0.63, ap.r - 0.56, 64);
     outerFilletGeo.rotateX(-Math.PI / 2);
     const outerFillet = new THREE.Mesh(outerFilletGeo, basaltFilletMat);
-    outerFillet.position.set(ap.x, y + 0.105, ap.z);
+    outerFillet.position.set(ap.x, y + 0.107, ap.z);
     outerFillet.receiveShadow = true;
     group.add(outerFillet);
 
@@ -2074,37 +2264,16 @@ export function createCurbedRoads(
       group.add(collarMesh);
     }
 
-    // Open-gateway segmented granite perimeter curbing around circular plazas (leaves wide road openings)
-    const ringSegs = 64;
+    // Open-gateway segmented granite perimeter curbing around circular plazas (meets road curbs flush with zero gap)
+    const ringSegs = 360;
     const apronTopY = y + 0.10;
     const curbInnerR = ap.r - 0.06;
     const curbOuterR = ap.r + 0.24;
-    const curbBlockTransforms: THREE.Matrix4[] = [];
-    let arcPts: Array<{
-      ix: number;
-      iz: number;
-      ox: number;
-      oz: number;
-      innerBaseY: number;
-      topY: number;
-      botY: number;
-      v: number;
-    }> = [];
-    for (let si = 0; si <= ringSegs; si++) {
-      const ang = (si / ringSegs) * Math.PI * 2;
+    const roadOpenHalfDist = 2.40;
+    const makeCircularCurbPt = (ang: number) => {
       const cosA = Math.cos(ang);
       const sinA = Math.sin(ang);
-      const midX = ap.x + cosA * ap.r;
-      const midZ = ap.z + sinA * ap.r;
-      const nearIncomingRoad = minDistToOtherRoad(-1, midX, midZ) < 2.28;
-      if (nearIncomingRoad) {
-        if (arcPts.length >= 2) {
-          appendCurbRibbon(arcPts, false);
-        }
-        arcPts = [];
-        continue;
-      }
-      arcPts.push({
+      return {
         ix: ap.x + cosA * curbInnerR,
         iz: ap.z + sinA * curbInnerR,
         ox: ap.x + cosA * curbOuterR,
@@ -2113,12 +2282,72 @@ export function createCurbedRoads(
         topY: apronTopY + 0.068,
         botY: apronTopY - 0.22,
         v: ang * ap.r * 0.28,
-      });
-      if (isSpawnPlaza && si < ringSegs) {
-        const blkAng = ((si + 0.5) / ringSegs) * Math.PI * 2;
-        const bx = ap.x + Math.cos(blkAng) * (ap.r + 0.09);
-        const bz = ap.z + Math.sin(blkAng) * (ap.r + 0.09);
-        if (minDistToOtherRoad(-1, bx, bz) >= 2.38) {
+      };
+    };
+    const roadDistAtAngle = (ang: number) => {
+      const cosA = Math.cos(ang);
+      const sinA = Math.sin(ang);
+      return Math.min(
+        minDistToOtherRoad(-1, ap.x + cosA * curbInnerR, ap.z + sinA * curbInnerR),
+        minDistToOtherRoad(-1, ap.x + cosA * curbOuterR, ap.z + sinA * curbOuterR),
+      );
+    };
+    const bisectCurbRoadBoundary = (angClosed: number, angOpen: number) => {
+      let lo = angClosed;
+      let hi = angOpen;
+      for (let bi = 0; bi < 8; bi++) {
+        const mid = (lo + hi) * 0.5;
+        if (roadDistAtAngle(mid) < roadOpenHalfDist) hi = mid;
+        else lo = mid;
+      }
+      return lo;
+    };
+
+    const curbBlockTransforms: THREE.Matrix4[] = [];
+    let arcPts: Array<ReturnType<typeof makeCircularCurbPt>> = [];
+    let prevAng = 0;
+    let prevOpen = roadDistAtAngle(0) < roadOpenHalfDist;
+    for (let si = 0; si <= ringSegs; si++) {
+      const ang = (si / ringSegs) * Math.PI * 2;
+      const nearIncomingRoad = roadDistAtAngle(ang) < roadOpenHalfDist;
+      if (si > 0 && nearIncomingRoad !== prevOpen) {
+        const boundaryAng = nearIncomingRoad
+          ? bisectCurbRoadBoundary(prevAng, ang)
+          : bisectCurbRoadBoundary(ang, prevAng);
+        if (nearIncomingRoad) {
+          arcPts.push(makeCircularCurbPt(boundaryAng));
+          if (arcPts.length >= 2) {
+            appendCurbRibbon(arcPts, false, false, false);
+          }
+          arcPts = [];
+        } else {
+          arcPts.push(makeCircularCurbPt(boundaryAng));
+        }
+      }
+      prevAng = ang;
+      prevOpen = nearIncomingRoad;
+      if (nearIncomingRoad) continue;
+      arcPts.push(makeCircularCurbPt(ang));
+    }
+    if (arcPts.length >= 2) {
+      appendCurbRibbon(arcPts, false, false, false);
+    }
+    if (isSpawnPlaza) {
+      const blockCount = 96;
+      for (let si = 0; si < blockCount; si++) {
+        const blkAng = ((si + 0.5) / blockCount) * Math.PI * 2;
+        const cosB = Math.cos(blkAng);
+        const sinB = Math.sin(blkAng);
+        const tanX = -sinB;
+        const tanZ = cosB;
+        const bx = ap.x + cosB * (ap.r + 0.09);
+        const bz = ap.z + sinB * (ap.r + 0.09);
+        // Keep full coping stone ends (half-width 0.30m) behind curb corner so square stones never overhang asphalt lanes
+        if (
+          minDistToOtherRoad(-1, bx, bz) >= 2.46 &&
+          minDistToOtherRoad(-1, bx - tanX * 0.30, bz - tanZ * 0.30) >= 2.44 &&
+          minDistToOtherRoad(-1, bx + tanX * 0.30, bz + tanZ * 0.30) >= 2.44
+        ) {
           const m = new THREE.Matrix4();
           const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -blkAng + Math.PI / 2);
           m.compose(
@@ -2129,9 +2358,6 @@ export function createCurbedRoads(
           curbBlockTransforms.push(m);
         }
       }
-    }
-    if (arcPts.length >= 2) {
-      appendCurbRibbon(arcPts, false);
     }
     if (isSpawnPlaza && curbBlockTransforms.length > 0) {
       // Individual chamfered hand-cut granite coping stones along the plaza edge
@@ -2160,6 +2386,239 @@ export function createCurbedRoads(
     }
   }
 
+  // Pass 1: Precompute every chain's elevation profile so intersecting chains align smoothly with zero Z-fighting
+  interface ChainRingBase {
+    t: number;
+    dist: number;
+    centerX: number;
+    centerZ: number;
+    tanX: number;
+    tanZ: number;
+    dirX: number;
+    dirZ: number;
+    halfW: number;
+    lx: number;
+    lz: number;
+    lmx: number;
+    lmz: number;
+    rmx: number;
+    rmz: number;
+    rxp: number;
+    rzp: number;
+    deckY: number;
+    crownLift: number;
+    inPond: boolean;
+    plazaEdgeFade: number;
+    plazaCenterFade: number;
+    nearPlazaEdge: boolean;
+    pinnedY: boolean;
+  }
+
+  const allChainRings: ChainRingBase[][] = preparedChains.map(({ curve, len }, chainIdx) => {
+    if (len < 1.5) return [];
+    const steps = Math.max(24, Math.min(680, Math.floor(len * 1.75)));
+    const isPumdikotSpur = chainIdx === 1;
+    const rings: ChainRingBase[] = [];
+
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const dist = t * len;
+      const p = curve.getPointAt(t);
+      const tan = curve.getTangentAt(t);
+      const tHorizLen = Math.hypot(tan.x, tan.z) || 1;
+      const tanX = tan.x / tHorizLen;
+      const tanZ = tan.z / tHorizLen;
+      const dirX = -tanZ;
+      const dirZ = tanX;
+
+      // Pumdikot gate spur widens seamlessly from 4.8m carriageway to 6.44m gate stone apron
+      const halfW = isPumdikotSpur
+        ? THREE.MathUtils.lerp(2.4, 3.22, THREE.MathUtils.smoothstep(t, 0.38, 1.0))
+        : 2.4;
+      const midW = halfW * 0.5;
+
+      const lx = p.x - dirX * halfW;
+      const lz = p.z - dirZ * halfW;
+      const lmx = p.x - dirX * midW;
+      const lmz = p.z - dirZ * midW;
+      const rmx = p.x + dirX * midW;
+      const rmz = p.z + dirZ * midW;
+      const rxp = p.x + dirX * halfW;
+      const rzp = p.z + dirZ * halfW;
+
+      // Hug graded roadbed terrain flush (~3.5cm above sub-grade) so roads ride naturally along the ground
+      const terrCenterY = terrainMesh
+        ? Math.max(
+            sampleTerrainMeshHeight(terrainMesh, p.x, p.z),
+            sampleTerrainMeshHeight(terrainMesh, lmx, lmz),
+            sampleTerrainMeshHeight(terrainMesh, rmx, rmz),
+          )
+        : groundHeightAt(p.x, p.z);
+      const terrEdgeY = terrainMesh
+        ? Math.max(
+            sampleTerrainMeshHeight(terrainMesh, lx, lz),
+            sampleTerrainMeshHeight(terrainMesh, rxp, rzp),
+          )
+        : terrCenterY;
+      let deckY = Math.max(terrCenterY + 0.038, terrEdgeY + 0.026);
+
+      let crownLift = isPumdikotSpur ? 0.0 : 0.026;
+      let plazaEdgeFade = isPumdikotSpur ? 0.0 : 1.0;
+      let plazaCenterFade = isPumdikotSpur ? 0.0 : 1.0;
+      let nearPlazaEdge = false;
+      let pinnedY = false;
+
+      for (let ai = 0; ai < aprons.length; ai++) {
+        const ap = aprons[ai];
+        const distAp = Math.hypot(p.x - ap.x, p.z - ap.z);
+        if (distAp < ap.r + 5.0) {
+          const rampBlend = THREE.MathUtils.smoothstep(distAp, ap.r - 0.20, ap.r + 5.0);
+          deckY = THREE.MathUtils.lerp(ap.y + 0.1005, deckY, rampBlend);
+          crownLift *= rampBlend;
+          if (rampBlend < 0.05) pinnedY = true;
+        }
+        if (distAp < ap.r + 0.45) {
+          plazaEdgeFade = Math.min(plazaEdgeFade, THREE.MathUtils.smoothstep(distAp, ap.r - 0.15, ap.r + 0.45));
+        }
+        if (distAp < ap.r + 3.45) {
+          plazaCenterFade = Math.min(plazaCenterFade, THREE.MathUtils.smoothstep(distAp, ap.r + 2.85, ap.r + 3.45));
+        }
+        if (distAp >= ap.r + 1.5 && distAp <= ap.r + 2.8) {
+          nearPlazaEdge = true;
+        }
+      }
+
+      const inPond = isInLumbiniSurroundingPond(p.x, p.z) || isOnLumbiniSacredBridge(p.x, p.z);
+      if (inPond) {
+        deckY = -0.55;
+        pinnedY = true;
+      }
+
+      // Smoothly match Pumdikot gate approach apron (y = 0.032 at z = -22.55)
+      if (isPumdikotSpur) {
+        const gateBlend = THREE.MathUtils.smoothstep(t, 0.25, 1.0);
+        deckY = THREE.MathUtils.lerp(deckY, 0.032, gateBlend);
+        pinnedY = true;
+      } else if (
+        Math.abs(p.x - PUMDIKOT_COMPLEX.centerX) <= 3.6 &&
+        p.z >= PUMDIKOT_COMPLEX.centerZ + PUMDIKOT_COMPLEX.southGateLocalZ - 0.5 &&
+        p.z < PUMDIKOT_COMPLEX.centerZ + PUMDIKOT_COMPLEX.southGateLocalZ + 5.48
+      ) {
+        deckY = Math.min(deckY, 0.025);
+      }
+
+      // Smoothly ramp road deck flush against Suspension Bridge stone approach steps/apron
+      if (
+        p.x >= BRIDGE_BOUNDS.minX - 6.8 &&
+        p.x <= BRIDGE_BOUNDS.minX - 3.0 &&
+        Math.abs(p.z - BRIDGE_BOUNDS.centerZ) <= 4.5
+      ) {
+        const ramp = THREE.MathUtils.smoothstep(p.x, BRIDGE_BOUNDS.minX - 6.8, BRIDGE_BOUNDS.minX - 3.16);
+        deckY = THREE.MathUtils.lerp(deckY, BRIDGE_BOUNDS.deckY - 0.165, ramp);
+        crownLift *= 1 - ramp;
+        if (ramp > 0.92) pinnedY = true;
+      } else if (
+        p.x >= BRIDGE_BOUNDS.maxX + 1.75 &&
+        p.x <= BRIDGE_BOUNDS.maxX + 5.4 &&
+        Math.abs(p.z - BRIDGE_BOUNDS.centerZ) <= 4.5
+      ) {
+        const ramp = 1 - THREE.MathUtils.smoothstep(p.x, BRIDGE_BOUNDS.maxX + 1.88, BRIDGE_BOUNDS.maxX + 5.4);
+        deckY = THREE.MathUtils.lerp(deckY, BRIDGE_BOUNDS.deckY + 0.010, ramp);
+        crownLift *= 1 - ramp;
+        if (ramp > 0.92) pinnedY = true;
+      }
+
+      rings.push({
+        t,
+        dist,
+        centerX: p.x,
+        centerZ: p.z,
+        tanX,
+        tanZ,
+        dirX,
+        dirZ,
+        halfW,
+        lx,
+        lz,
+        lmx,
+        lmz,
+        rmx,
+        rmz,
+        rxp,
+        rzp,
+        deckY,
+        crownLift,
+        inPond,
+        plazaEdgeFade,
+        plazaCenterFade,
+        nearPlazaEdge,
+        pinnedY,
+      });
+    }
+
+    // Light smoothing pass over terrain grid steps so road profiles flow smoothly over hills
+    for (let pass = 0; pass < 2; pass++) {
+      const copy = rings.map((r) => r.deckY);
+      for (let i = 1; i < rings.length - 1; i++) {
+        if (rings[i].pinnedY) continue;
+        rings[i].deckY = copy[i - 1] * 0.22 + copy[i] * 0.56 + copy[i + 1] * 0.22;
+      }
+    }
+    if (terrainMesh) {
+      for (let i = 0; i < rings.length; i++) {
+        const r = rings[i];
+        if (r.inPond || r.pinnedY) continue;
+        const tMax = Math.max(
+          sampleTerrainMeshHeight(terrainMesh, r.lx, r.lz),
+          sampleTerrainMeshHeight(terrainMesh, r.centerX, r.centerZ),
+          sampleTerrainMeshHeight(terrainMesh, r.rxp, r.rzp),
+        );
+        if (r.deckY < tMax + 0.018) {
+          r.deckY = tMax + 0.018;
+        }
+      }
+    }
+    return rings;
+  });
+
+  // Helper to query exact deckY on another chain
+  const otherChainDeckYAt = (otherIdx: number, px: number, pz: number): number => {
+    const oRings = allChainRings[otherIdx];
+    if (!oRings || oRings.length === 0) return 0;
+    let bestD2 = Infinity;
+    let bestY = oRings[0].deckY;
+    for (let k = 0; k < oRings.length; k++) {
+      const dx = px - oRings[k].centerX;
+      const dz = pz - oRings[k].centerZ;
+      const d2 = dx * dx + dz * dz;
+      if (d2 < bestD2) {
+        bestD2 = d2;
+        bestY = oRings[k].deckY;
+      }
+    }
+    return bestY;
+  };
+
+  interface CurbJunctionStub {
+    chainIdx: number;
+    otherChainIdx: number;
+    side: -1 | 1;
+    isEndOfRun: boolean;
+    ix: number;
+    iz: number;
+    ox: number;
+    oz: number;
+    edgeX: number;
+    edgeZ: number;
+    awayTanX: number; // tangent pointing OUT of the curb run toward the intersection corner
+    awayTanZ: number;
+    deckY: number;
+    topY: number;
+    distAlong: number;
+    used?: boolean;
+  }
+  const junctionStubs: CurbJunctionStub[] = [];
+
   const hardwareSamples: RoadHardwareSample[] = [];
   const crosswalkPlacements: RoadCrosswalkPlacement[] = [];
   const addCrosswalkUnique = (cw: RoadCrosswalkPlacement) => {
@@ -2172,10 +2631,10 @@ export function createCurbedRoads(
 
   for (let chainIdx = 0; chainIdx < preparedChains.length; chainIdx++) {
     const { curve, len } = preparedChains[chainIdx];
-    if (len < 1.5) continue;
-    const steps = Math.max(24, Math.min(680, Math.floor(len * 1.75)));
-    const width = 4.0;
-    const uvScale = 0.25; // exact 1.0 UV tile per 4.0m road width
+    const baseRings = allChainRings[chainIdx];
+    if (len < 1.5 || baseRings.length < 2) continue;
+    const steps = baseRings.length - 1;
+    const uvScale = 0.25; // exact 1.0 UV tile per 4.0m standard road width
 
     const positions: number[] = [];
     const uvs: number[] = [];
@@ -2189,235 +2648,159 @@ export function createCurbedRoads(
       lz: number;
       rxp: number;
       rzp: number;
+      halfW: number;
       dirX: number;
       dirZ: number;
       tanX: number;
       tanZ: number;
       deckY: number;
+      renderDeckY: number;
       crownLift: number;
       dist: number;
       v: number;
-      markMask: number;
+      inPond: boolean;
+      centerInPrecinct: boolean;
+      centerMark: number;
+      leftMark: number;
+      rightMark: number;
       centerX: number;
       centerZ: number;
+      otherRoadDist: number;
+      isNearEndpointOverlap: boolean;
       hasLeftCurb: boolean;
       hasRightCurb: boolean;
+      skipLeftReason: string;
+      skipRightReason: string;
       nearPlazaEdge: boolean;
     }> = [];
 
     for (let i = 0; i <= steps; i++) {
-      const t = i / steps;
-      const p = curve.getPointAt(t);
-      const tan = curve.getTangentAt(t);
-      const tHorizLen = Math.hypot(tan.x, tan.z) || 1;
-      const tanX = tan.x / tHorizLen;
-      const tanZ = tan.z / tHorizLen;
-      const nx = -tanZ;
-      const nz = tanX;
-      const nLen = Math.hypot(nx, nz) || 1;
-      const dirX = nx / nLen;
-      const dirZ = nz / nLen;
-      const halfW = width * 0.5;
-      const midW = halfW * 0.5;
+      const br = baseRings[i];
+      const otherInfo = nearestOtherChainInfo(chainIdx, br.centerX, br.centerZ);
+      const otherRoadDist = otherInfo.dist;
 
-      const lx = p.x - dirX * halfW;
-      const lz = p.z - dirZ * halfW;
-      const lmx = p.x - dirX * midW;
-      const lmz = p.z - dirZ * midW;
-      const rmx = p.x + dirX * midW;
-      const rmz = p.z + dirZ * midW;
-      const rxp = p.x + dirX * halfW;
-      const rzp = p.z + dirZ * halfW;
-
-      let deckY =
-        Math.max(
-          groundHeightAt(p.x, p.z),
-          groundHeightAt(lx, lz),
-          groundHeightAt(rxp, rzp),
-          sampleTerrainMeshHeight(terrainMesh, p.x, p.z),
-          sampleTerrainMeshHeight(terrainMesh, lx, lz),
-          sampleTerrainMeshHeight(terrainMesh, rxp, rzp),
-        ) + 0.032;
-
-      // Smoothly ramp road deck flush onto circular stone plaza aprons (eliminates 7cm apron step)
-      let crownLift = 0.026;
-      let plazaMarkFade = 1.0;
-      let nearPlazaEdge = false;
-      for (let ai = 0; ai < aprons.length; ai++) {
-        const ap = aprons[ai];
-        const distAp = Math.hypot(p.x - ap.x, p.z - ap.z);
-        if (distAp < ap.r + 5.0) {
-          const rampBlend = THREE.MathUtils.smoothstep(distAp, ap.r - 0.15, ap.r + 5.0);
-          deckY = THREE.MathUtils.lerp(ap.y + 0.102, deckY, rampBlend);
-          crownLift *= rampBlend;
-        }
-        if (distAp < ap.r + 3.2) {
-          plazaMarkFade = Math.min(plazaMarkFade, THREE.MathUtils.smoothstep(distAp, ap.r + 0.4, ap.r + 3.2));
-        }
-        if (distAp >= ap.r + 1.5 && distAp <= ap.r + 2.8) {
-          nearPlazaEdge = true;
+      let deckY = br.deckY;
+      let crownLift = br.crownLift;
+      if (otherRoadDist < 5.5 && otherInfo.otherIdx !== -1) {
+        const flatten = THREE.MathUtils.smoothstep(otherRoadDist, 1.8, 5.5);
+        crownLift *= flatten;
+        // Blend branch endpoint elevations smoothly to the through-road elevation (eliminates junction steps/Z-fighting)
+        const distToChainEnd = Math.min(br.dist, len - br.dist);
+        if (distToChainEnd < 5.0 && chainIdx > 0) {
+          const targetY = otherChainDeckYAt(otherInfo.otherIdx, br.centerX, br.centerZ);
+          const yBlend = 1 - THREE.MathUtils.smoothstep(otherRoadDist, 2.2, 5.0);
+          deckY = THREE.MathUtils.lerp(deckY, targetY, yBlend * 0.92);
         }
       }
 
-      const inPond = isInLumbiniSurroundingPond(p.x, p.z) || isOnLumbiniSacredBridge(p.x, p.z);
-      if (inPond) {
-        deckY = -0.55;
+      // Depress penetrating branch overlap -5mm cleanly underneath through-road to guarantee zero Z-fighting
+      const distToChainEnd = Math.min(br.dist, len - br.dist);
+      const isNearEndpointOverlap =
+        distToChainEnd < 3.6 && otherRoadDist < 2.28 && chainIdx !== 0 && chainIdx !== 8 && chainIdx !== 10;
+      if (!br.inPond && !br.pinnedY && !isNearEndpointOverlap && terrainMesh) {
+        const ringGroundMax = Math.max(
+          sampleTerrainMeshHeight(terrainMesh, br.lx, br.lz),
+          sampleTerrainMeshHeight(terrainMesh, br.centerX, br.centerZ),
+          sampleTerrainMeshHeight(terrainMesh, br.rxp, br.rzp),
+        );
+        if (deckY < ringGroundMax + 0.015) {
+          deckY = ringGroundMax + 0.015;
+        }
       }
-      if (
-        Math.abs(p.x - PUMDIKOT_COMPLEX.centerX) <= 3.6 &&
-        p.z >= PUMDIKOT_COMPLEX.centerZ + PUMDIKOT_COMPLEX.southGateLocalZ - 0.5 &&
-        p.z < PUMDIKOT_COMPLEX.centerZ + PUMDIKOT_COMPLEX.southGateLocalZ + 5.48
-      ) {
-        deckY = Math.min(deckY, 0.025);
-      }
+      const zFightDepression =
+        distToChainEnd < 3.9 && otherRoadDist < 2.42 && chainIdx !== 0 && chainIdx !== 8 && chainIdx !== 10
+          ? -0.005 * (1 - THREE.MathUtils.smoothstep(otherRoadDist, 2.08, 2.42))
+          : 0;
+      const renderDeckY = deckY + zFightDepression;
 
-      // Flatten crown smoothly across road-to-road T/Y junctions so intersecting ribbons blend seamlessly
-      const otherRoadDist = minDistToOtherRoad(chainIdx, p.x, p.z);
-      if (otherRoadDist < 4.2) {
-        crownLift *= THREE.MathUtils.smoothstep(otherRoadDist, 1.5, 4.2);
-      }
-
-      // Smoothly ramp road deck flush against Suspension Bridge stone approach steps/apron
-      if (
-        p.x >= BRIDGE_BOUNDS.minX - 6.0 &&
-        p.x <= BRIDGE_BOUNDS.minX - 2.3 &&
-        Math.abs(p.z - BRIDGE_BOUNDS.centerZ) <= 4.5
-      ) {
-        const ramp = THREE.MathUtils.smoothstep(p.x, BRIDGE_BOUNDS.minX - 6.0, BRIDGE_BOUNDS.minX - 2.46);
-        deckY = THREE.MathUtils.lerp(deckY, BRIDGE_BOUNDS.deckY - 0.25, ramp);
-        crownLift *= 1 - ramp;
-      } else if (
-        p.x >= BRIDGE_BOUNDS.maxX + 1.7 &&
-        p.x <= BRIDGE_BOUNDS.maxX + 5.2 &&
-        Math.abs(p.z - BRIDGE_BOUNDS.centerZ) <= 4.5
-      ) {
-        const ramp = 1 - THREE.MathUtils.smoothstep(p.x, BRIDGE_BOUNDS.maxX + 1.84, BRIDGE_BOUNDS.maxX + 5.2);
-        deckY = THREE.MathUtils.lerp(deckY, BRIDGE_BOUNDS.deckY - 0.015, ramp);
-        crownLift *= 1 - ramp;
-      }
-
-      // Smoothly suppress lane markings & gutter strips inside intersections, temple courtyards, and bridge decks
-      const junctionMarkFade = THREE.MathUtils.smoothstep(otherRoadDist, 2.15, 4.3);
+      const junctionCenterFade = THREE.MathUtils.smoothstep(otherRoadDist, 2.45, 3.15);
       const centerInPrecinct =
-        (p.x > -131.5 && p.x < -53.0 && p.z > 70 && p.z < 150.4) ||
-        (p.x > LUMBINI_FENCE_BOUNDS.minX - 0.5 &&
-          p.x < LUMBINI_FENCE_BOUNDS.maxX + 0.5 &&
-          p.z > LUMBINI_FENCE_BOUNDS.minZ - 0.5 &&
-          p.z < LUMBINI_FENCE_BOUNDS.maxZ + 0.5) ||
-        isInBoudhaPrecinct(p.x, p.z, 4.5) ||
-        isInPumdikotPrecinct(p.x, p.z, 3.0) ||
-        isInEastPortfolioPrecinct(p.x, p.z, 4.2) ||
-        (p.x >= -100.5 && p.x <= -79.0 && p.z >= 281.5 && p.z <= 318.5) ||
-        (p.x >= BRIDGE_BOUNDS.minX - 3.0 &&
-          p.x <= BRIDGE_BOUNDS.maxX + 2.6 &&
-          Math.abs(p.z - BRIDGE_BOUNDS.centerZ) <= 4.5);
-      const markMask = inPond || deckY <= -0.1 || centerInPrecinct ? 0.0 : junctionMarkFade * plazaMarkFade;
+        (br.centerX > -131.5 && br.centerX < -53.0 && br.centerZ > 70 && br.centerZ < 150.4) ||
+        (br.centerX > LUMBINI_FENCE_BOUNDS.minX - 0.5 &&
+          br.centerX < LUMBINI_FENCE_BOUNDS.maxX + 0.5 &&
+          br.centerZ > LUMBINI_FENCE_BOUNDS.minZ - 0.5 &&
+          br.centerZ < LUMBINI_FENCE_BOUNDS.maxZ + 0.5) ||
+        isInBoudhaPrecinct(br.centerX, br.centerZ, 4.5) ||
+        isInPumdikotPrecinct(br.centerX, br.centerZ, 3.0) ||
+        isInEastPortfolioPrecinct(br.centerX, br.centerZ, 4.2) ||
+        (br.centerX >= -100.5 && br.centerX <= -79.0 && br.centerZ >= 281.5 && br.centerZ <= 318.5) ||
+        (br.centerX >= BRIDGE_BOUNDS.minX - 3.6 &&
+          br.centerX <= BRIDGE_BOUNDS.maxX + 2.6 &&
+          Math.abs(br.centerZ - BRIDGE_BOUNDS.centerZ) <= 4.5);
+      const centerMark = br.inPond || centerInPrecinct ? 0.0 : junctionCenterFade * br.plazaCenterFade;
 
-      const centerY = deckY + crownLift;
-      const midY = deckY + crownLift * 0.72;
-      const dist = t * len;
-
-      // 5-vertex smooth parabolic crowned modern black asphalt carriageway
-      positions.push(
-        lx, deckY, lz,
-        lmx, midY, lmz,
-        p.x, centerY, p.z,
-        rmx, midY, rmz,
-        rxp, deckY, rzp,
-      );
-      crossAttr.push(-1.0, -0.5, 0.0, 0.5, 1.0);
-      distAttr.push(dist, dist, dist, dist, dist);
-      markMaskAttr.push(markMask, markMask, markMask, markMask, markMask);
-
-      const v = dist * uvScale;
-      uvs.push(
-        0, v,
-        midW * uvScale, v,
-        halfW * uvScale, v,
-        (halfW + midW) * uvScale, v,
-        width * uvScale, v,
-      );
-
-      // Skip any ribbon quad where either endpoint enters the Suspension Bridge abutment/timber deck box
-      const insideBridgeSpan =
-        p.x > BRIDGE_BOUNDS.minX - 2.40 &&
-        p.x < BRIDGE_BOUNDS.maxX + 1.80 &&
-        Math.abs(p.z - BRIDGE_BOUNDS.centerZ) <= 4.5;
-      const nextPt = i < steps ? curve.getPointAt((i + 1) / steps) : null;
-      const nextInsideBridgeSpan = nextPt
-        ? nextPt.x > BRIDGE_BOUNDS.minX - 2.40 &&
-          nextPt.x < BRIDGE_BOUNDS.maxX + 1.80 &&
-          Math.abs(nextPt.z - BRIDGE_BOUNDS.centerZ) <= 4.5
-        : false;
-      if (i < steps && !insideBridgeSpan && !nextInsideBridgeSpan) {
-        const base = i * 5;
-        const next = base + 5;
-        for (let seg = 0; seg < 4; seg++) {
-          indices.push(base + seg, base + seg + 1, next + seg);
-          indices.push(base + seg + 1, next + seg + 1, next + seg);
-        }
-      }
-
+      const v = br.dist * uvScale;
       ringMeta.push({
-        lx,
-        lz,
-        rxp,
-        rzp,
-        dirX,
-        dirZ,
-        tanX,
-        tanZ,
+        lx: br.lx,
+        lz: br.lz,
+        rxp: br.rxp,
+        rzp: br.rzp,
+        halfW: br.halfW,
+        dirX: br.dirX,
+        dirZ: br.dirZ,
+        tanX: br.tanX,
+        tanZ: br.tanZ,
         deckY,
+        renderDeckY,
         crownLift,
-        dist,
+        dist: br.dist,
         v,
-        markMask,
-        centerX: p.x,
-        centerZ: p.z,
+        inPond: br.inPond,
+        centerInPrecinct,
+        centerMark,
+        leftMark: br.inPond || centerInPrecinct ? 0.0 : br.plazaEdgeFade,
+        rightMark: br.inPond || centerInPrecinct ? 0.0 : br.plazaEdgeFade,
+        centerX: br.centerX,
+        centerZ: br.centerZ,
+        otherRoadDist,
+        isNearEndpointOverlap,
         hasLeftCurb: false,
         hasRightCurb: false,
-        nearPlazaEdge,
+        skipLeftReason: '',
+        skipRightReason: '',
+        nearPlazaEdge: br.nearPlazaEdge,
       });
     }
 
-    const roadGeo = new THREE.BufferGeometry();
-    roadGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    roadGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-    roadGeo.setAttribute('aRoadCross', new THREE.Float32BufferAttribute(crossAttr, 1));
-    roadGeo.setAttribute('aRoadDist', new THREE.Float32BufferAttribute(distAttr, 1));
-    roadGeo.setAttribute('aRoadMarkMask', new THREE.Float32BufferAttribute(markMaskAttr, 1));
-    roadGeo.setIndex(indices);
-    roadGeo.computeVertexNormals();
-    const roadMesh = new THREE.Mesh(roadGeo, roadRibbonMat);
-    roadMesh.receiveShadow = true;
-    group.add(roadMesh);
-
-    // Solid deep-footed precast concrete curb ribbons with drop-curb end tapers & closed end-caps
+    // Solid terrain-anchored precast concrete curb ribbons with curved junction fillet stubs
     const curbW = 0.28;
     const curbTop = 0.072;
-    const curbBot = -0.40; // deep outer footing seats firmly into sloped meadow grass (zero floating!)
-    const curbInnerBase = -0.08;
+    const curbBot = -0.38;
+    const curbInnerBase = -0.09;
     type CurbRunPt = {
       ringIdx: number;
       ix: number;
       iz: number;
       ox: number;
       oz: number;
+      edgeX: number;
+      edgeZ: number;
       deckY: number;
       v: number;
       dist: number;
     };
-    const flushCurbRun = (run: CurbRunPt[], side: -1 | 1) => {
+    const flushCurbRun = (
+      run: CurbRunPt[],
+      side: -1 | 1,
+      startReason: string,
+      endReason: string,
+      startOtherIdx: number,
+      endOtherIdx: number,
+    ) => {
       if (run.length < 4) return;
       const runLen = run[run.length - 1].dist - run[0].dist;
-      if (runLen < 2.2) return; // skip stubby orphan curb chunks right beside junctions
-      const taperDist = Math.min(0.85, runLen * 0.22);
-      const pts = run.map((pt) => {
+      if (runLen < 1.8) return;
+      const taperStart = startReason === 'otherRoad' || startReason === 'plaza' ? 0 : Math.min(0.85, runLen * 0.22);
+      const taperEnd = endReason === 'otherRoad' || endReason === 'plaza' ? 0 : Math.min(0.85, runLen * 0.22);
+      const pts = run.map((pt, idx) => {
         const dStart = pt.dist - run[0].dist;
         const dEnd = run[run.length - 1].dist - pt.dist;
-        const endDist = Math.min(dStart, dEnd);
-        const taper = endDist < taperDist ? THREE.MathUtils.smoothstep(endDist, 0.0, taperDist) : 1.0;
-        const localTop = THREE.MathUtils.lerp(0.014, curbTop, taper);
+        let taper = 1.0;
+        if (taperStart > 0 && dStart < taperStart) taper = Math.min(taper, THREE.MathUtils.smoothstep(dStart, 0.0, taperStart));
+        if (taperEnd > 0 && dEnd < taperEnd) taper = Math.min(taper, THREE.MathUtils.smoothstep(dEnd, 0.0, taperEnd));
+        let localTop = THREE.MathUtils.lerp(0.016, curbTop, taper);
+        if (startReason === 'plaza' && idx === 0) localTop = 0.068;
+        if (endReason === 'plaza' && idx === run.length - 1) localTop = 0.068;
         return {
           ix: pt.ix,
           iz: pt.iz,
@@ -2429,19 +2812,117 @@ export function createCurbedRoads(
           v: pt.v,
         };
       });
-      appendCurbRibbon(pts, side === 1, true);
+      appendCurbRibbon(
+        pts,
+        side === 1,
+        { start: startReason !== 'plaza', end: endReason !== 'plaza' },
+        true,
+      );
       for (let k = 0; k < run.length; k++) {
         if (side === -1) ringMeta[run[k].ringIdx].hasLeftCurb = true;
         else ringMeta[run[k].ringIdx].hasRightCurb = true;
       }
+
+      if (startReason === 'otherRoad' && startOtherIdx !== -1) {
+        const r0 = run[0];
+        const rm0 = ringMeta[r0.ringIdx];
+        junctionStubs.push({
+          chainIdx,
+          otherChainIdx: startOtherIdx,
+          side,
+          isEndOfRun: false,
+          ix: r0.ix,
+          iz: r0.iz,
+          ox: r0.ox,
+          oz: r0.oz,
+          edgeX: r0.edgeX,
+          edgeZ: r0.edgeZ,
+          awayTanX: -rm0.tanX,
+          awayTanZ: -rm0.tanZ,
+          deckY: r0.deckY,
+          topY: r0.deckY + curbTop,
+          distAlong: r0.dist,
+        });
+      }
+      if (endReason === 'otherRoad' && endOtherIdx !== -1) {
+        const r1 = run[run.length - 1];
+        const rm1 = ringMeta[r1.ringIdx];
+        junctionStubs.push({
+          chainIdx,
+          otherChainIdx: endOtherIdx,
+          side,
+          isEndOfRun: true,
+          ix: r1.ix,
+          iz: r1.iz,
+          ox: r1.ox,
+          oz: r1.oz,
+          edgeX: r1.edgeX,
+          edgeZ: r1.edgeZ,
+          awayTanX: rm1.tanX,
+          awayTanZ: rm1.tanZ,
+          deckY: r1.deckY,
+          topY: r1.deckY + curbTop,
+          distAlong: r1.dist,
+        });
+      }
+    };
+
+    const makeInterpolatedPlazaCurbPt = (
+      side: -1 | 1,
+      iInside: number,
+      iOutside: number,
+      ap: (typeof aprons)[number],
+    ): CurbRunPt => {
+      const rIn = ringMeta[iInside];
+      const rOut = ringMeta[iOutside];
+      const bxIn = side === -1 ? rIn.lx : rIn.rxp;
+      const bzIn = side === -1 ? rIn.lz : rIn.rzp;
+      const bxOut = side === -1 ? rOut.lx : rOut.rxp;
+      const bzOut = side === -1 ? rOut.lz : rOut.rzp;
+      const targetR = ap.r - 0.04;
+      let lo = 0;
+      let hi = 1;
+      for (let bi = 0; bi < 10; bi++) {
+        const u = (lo + hi) * 0.5;
+        const px = bxIn + (bxOut - bxIn) * u;
+        const pz = bzIn + (bzOut - bzIn) * u;
+        if (Math.hypot(px - ap.x, pz - ap.z) < targetR) lo = u;
+        else hi = u;
+      }
+      const u = (lo + hi) * 0.5;
+      const edgeX = bxIn + (bxOut - bxIn) * u;
+      const edgeZ = bzIn + (bzOut - bzIn) * u;
+      const dirX = rIn.dirX + (rOut.dirX - rIn.dirX) * u;
+      const dirZ = rIn.dirZ + (rOut.dirZ - rIn.dirZ) * u;
+      const dLen = Math.hypot(dirX, dirZ) || 1;
+      const outX = (dirX / dLen) * side;
+      const outZ = (dirZ / dLen) * side;
+      return {
+        ringIdx: iOutside,
+        ix: edgeX - outX * 0.02,
+        iz: edgeZ - outZ * 0.02,
+        ox: edgeX + outX * curbW,
+        oz: edgeZ + outZ * curbW,
+        edgeX,
+        edgeZ,
+        deckY: ap.y + 0.10,
+        v: rIn.v + (rOut.v - rIn.v) * u,
+        dist: rIn.dist + (rOut.dist - rIn.dist) * u,
+      };
     };
 
     for (const side of [-1, 1] as const) {
       let currentRun: CurbRunPt[] = [];
+      let startReason = 'start';
+      let startOtherIdx = -1;
+      let startPlazaApron: (typeof aprons)[number] | null = null;
       for (let i = 0; i <= steps; i++) {
         const rm = ringMeta[i];
         const baseX = side === -1 ? rm.lx : rm.rxp;
         const baseZ = side === -1 ? rm.lz : rm.rzp;
+        const outX = rm.dirX * side;
+        const outZ = rm.dirZ * side;
+
         const inChowk =
           baseX > -131.5 && baseX < -53.0 && baseZ > 70 && baseZ < 150.4;
         const inLumbini =
@@ -2450,63 +2931,171 @@ export function createCurbedRoads(
           baseZ > LUMBINI_FENCE_BOUNDS.minZ - 0.5 &&
           baseZ < LUMBINI_FENCE_BOUNDS.maxZ + 0.5;
         const inBoudhaGate = isInBoudhaPrecinct(baseX, baseZ, 4.5);
-        const inPumdikotGate = isInPumdikotPrecinct(baseX, baseZ, 3.0);
+        // For Pumdikot spur (chainIdx === 1), curbs stop cleanly right at the gate cheek curbs (z = -22.55)
+        const inPumdikotGate = chainIdx === 1 ? baseZ <= -22.48 : isInPumdikotPrecinct(baseX, baseZ, 3.0);
         const inEastPortfolioGate = isInEastPortfolioPrecinct(baseX, baseZ, 4.2);
         const inPashupatiWestPlaza =
           baseX >= -100.5 && baseX <= -79.0 && baseZ >= 281.5 && baseZ <= 318.5;
         const nearSuspensionBridge =
-          baseX >= BRIDGE_BOUNDS.minX - 2.9 &&
+          baseX >= BRIDGE_BOUNDS.minX - 3.3 &&
           baseX <= BRIDGE_BOUNDS.maxX + 2.4 &&
           Math.abs(baseZ - BRIDGE_BOUNDS.centerZ) <= 4.6;
-        const crossesOtherRoad = minDistToOtherRoad(chainIdx, baseX, baseZ) < 2.35;
-        let insideCircularPlaza = false;
+        const otherCheck = shouldOpenCurbForOtherRoad(chainIdx, rm.centerX, rm.centerZ, baseX, baseZ, outX, outZ);
+        let hitPlazaApron: (typeof aprons)[number] | null = null;
         for (let ai = 0; ai < aprons.length; ai++) {
           const ap = aprons[ai];
-          if (Math.hypot(baseX - ap.x, baseZ - ap.z) < ap.r + 0.45) {
-            insideCircularPlaza = true;
+          if (Math.hypot(baseX - ap.x, baseZ - ap.z) < ap.r - 0.02) {
+            hitPlazaApron = ap;
             break;
           }
         }
-        if (
-          inChowk ||
-          inLumbini ||
-          inBoudhaGate ||
-          inPumdikotGate ||
-          inEastPortfolioGate ||
-          inPashupatiWestPlaza ||
-          nearSuspensionBridge ||
-          crossesOtherRoad ||
-          insideCircularPlaza ||
-          rm.deckY <= -0.1
-        ) {
-          flushCurbRun(currentRun, side);
-          currentRun = [];
+        let skipReason = '';
+        if (inChowk) skipReason = 'chowk';
+        else if (inLumbini) skipReason = 'lumbini';
+        else if (inBoudhaGate) skipReason = 'boudha';
+        else if (inPumdikotGate) skipReason = 'pumdikot';
+        else if (inEastPortfolioGate) skipReason = 'eastPort';
+        else if (inPashupatiWestPlaza) skipReason = 'pashupati';
+        else if (nearSuspensionBridge) skipReason = 'bridge';
+        else if (otherCheck.open) skipReason = 'otherRoad';
+        else if (hitPlazaApron) skipReason = 'plaza';
+        else if (rm.inPond) skipReason = 'pond';
+
+        if (side === -1) rm.skipLeftReason = skipReason;
+        else rm.skipRightReason = skipReason;
+
+        if (skipReason) {
+          if (currentRun.length > 0) {
+            if (skipReason === 'plaza' && hitPlazaApron && i > 0) {
+              currentRun.push(makeInterpolatedPlazaCurbPt(side, i, i - 1, hitPlazaApron));
+            }
+            flushCurbRun(currentRun, side, startReason, skipReason, startOtherIdx, otherCheck.otherIdx);
+            currentRun = [];
+          }
+          startReason = skipReason;
+          startOtherIdx = otherCheck.otherIdx;
+          startPlazaApron = hitPlazaApron;
           continue;
         }
-        const outX = rm.dirX * side;
-        const outZ = rm.dirZ * side;
+        if (currentRun.length === 0 && startReason === 'plaza' && startPlazaApron && i > 0) {
+          currentRun.push(makeInterpolatedPlazaCurbPt(side, i - 1, i, startPlazaApron));
+        }
         currentRun.push({
           ringIdx: i,
           ix: baseX - outX * 0.02,
           iz: baseZ - outZ * 0.02,
           ox: baseX + outX * curbW,
           oz: baseZ + outZ * curbW,
+          edgeX: baseX,
+          edgeZ: baseZ,
           deckY: rm.deckY,
           v: rm.v,
           dist: rm.dist,
         });
       }
-      flushCurbRun(currentRun, side);
+      if (currentRun.length > 0) {
+        flushCurbRun(currentRun, side, startReason, 'end', startOtherIdx, -1);
+      }
     }
 
-    // Populate slope-aligned hardware samples & zebra crosswalk placements for this road chain
+    // Build road surface geometry AFTER curb continuity is resolved so left/right gutters & shoulder stripes
+    // run 100% uninterrupted on through-sides at T-junctions and drop cleanly at open branch throats where curved fillets take over.
+    for (let i = 0; i <= steps; i++) {
+      const br = baseRings[i];
+      const rm = ringMeta[i];
+      if (!rm.hasLeftCurb && rm.skipLeftReason !== '') {
+        rm.leftMark = 0.0;
+      }
+      if (!rm.hasRightCurb && rm.skipRightReason !== '') {
+        rm.rightMark = 0.0;
+      }
+
+      const centerY = rm.renderDeckY + rm.crownLift;
+      const midY = rm.renderDeckY + rm.crownLift * 0.72;
+      const dist = rm.dist;
+
+      positions.push(
+        br.lx, rm.renderDeckY, br.lz,
+        br.lmx, midY, br.lmz,
+        br.centerX, centerY, br.centerZ,
+        br.rmx, midY, br.rmz,
+        br.rxp, rm.renderDeckY, br.rzp,
+      );
+      crossAttr.push(-1.0, -0.5, 0.0, 0.5, 1.0);
+      distAttr.push(dist, dist, dist, dist, dist);
+      for (let vIdx = 0; vIdx < 5; vIdx++) {
+        markMaskAttr.push(rm.leftMark, rm.centerMark, rm.rightMark);
+      }
+
+      const v = rm.v;
+      uvs.push(
+        0, v,
+        br.halfW * 0.5 * uvScale, v,
+        br.halfW * uvScale, v,
+        br.halfW * 1.5 * uvScale, v,
+        br.halfW * 2.0 * uvScale, v,
+      );
+
+      const insideBridgeSpan =
+        br.centerX > BRIDGE_BOUNDS.minX - 3.12 &&
+        br.centerX < BRIDGE_BOUNDS.maxX + 1.84 &&
+        Math.abs(br.centerZ - BRIDGE_BOUNDS.centerZ) <= 4.5;
+      const nextRing = i < steps ? baseRings[i + 1] : null;
+      const nextInsideBridgeSpan = nextRing
+        ? nextRing.centerX > BRIDGE_BOUNDS.minX - 3.12 &&
+          nextRing.centerX < BRIDGE_BOUNDS.maxX + 1.84 &&
+          Math.abs(nextRing.centerZ - BRIDGE_BOUNDS.centerZ) <= 4.5
+        : false;
+      const skipOverlapQuad = rm.isNearEndpointOverlap && i > 0 && ringMeta[i - 1]?.isNearEndpointOverlap;
+
+      if (i < steps && !insideBridgeSpan && !nextInsideBridgeSpan && !skipOverlapQuad) {
+        const base = i * 5;
+        const next = base + 5;
+        for (let seg = 0; seg < 4; seg++) {
+          indices.push(base + seg, base + seg + 1, next + seg);
+          indices.push(base + seg + 1, next + seg + 1, next + seg);
+        }
+      }
+    }
+
+    const roadGeo = new THREE.BufferGeometry();
+    roadGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    roadGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    roadGeo.setAttribute('aRoadCross', new THREE.Float32BufferAttribute(crossAttr, 1));
+    roadGeo.setAttribute('aRoadDist', new THREE.Float32BufferAttribute(distAttr, 1));
+    roadGeo.setAttribute('aRoadMarkMask', new THREE.Float32BufferAttribute(markMaskAttr, 3));
+    roadGeo.setIndex(indices);
+    roadGeo.computeVertexNormals();
+    const roadMesh = new THREE.Mesh(roadGeo, roadRibbonMat);
+    roadMesh.receiveShadow = true;
+    group.add(roadMesh);
+
+    // Populate slope-aligned hardware samples & zebra crosswalk placements with exact spline evaluation
     let chainPlazaCrosswalkAdded = false;
+    const evalCenterAtDist = (d: number) => {
+      const u = THREE.MathUtils.clamp(d / len, 0, 1);
+      const pt = curve.getPointAt(u);
+      const tn = curve.getTangentAt(u);
+      const tLen = Math.hypot(tn.x, tn.z) || 1;
+      const tX = tn.x / tLen;
+      const tZ = tn.z / tLen;
+      return {
+        x: pt.x,
+        z: pt.z,
+        dirX: -tZ,
+        dirZ: tX,
+        tanX: tX,
+        tanZ: tZ,
+      };
+    };
+
     for (let i = 0; i < ringMeta.length; i++) {
       const rm = ringMeta[i];
       const prev = ringMeta[Math.max(0, i - 1)];
       const next = ringMeta[Math.min(ringMeta.length - 1, i + 1)];
       const dDist = Math.max(0.05, next.dist - prev.dist);
       const tanY = (next.deckY - prev.deckY) / dDist;
+      const roadW = rm.halfW * 2;
       hardwareSamples.push({
         centerX: rm.centerX,
         centerZ: rm.centerZ,
@@ -2518,14 +3107,16 @@ export function createCurbedRoads(
         deckY: rm.deckY,
         crownLift: rm.crownLift,
         dist: rm.dist,
-        width,
+        width: roadW,
         hasLeftCurb: rm.hasLeftCurb,
         hasRightCurb: rm.hasRightCurb,
-        markMask: rm.markMask,
+        markMask: rm.centerMark,
         nearPlazaEdge: rm.nearPlazaEdge,
+        inPond: rm.inPond,
+        evalCenterAtDist,
       });
 
-      if (!chainPlazaCrosswalkAdded && rm.nearPlazaEdge && rm.deckY > -0.1) {
+      if (!chainPlazaCrosswalkAdded && rm.nearPlazaEdge && !rm.inPond) {
         addCrosswalkUnique({
           x: rm.centerX,
           z: rm.centerZ,
@@ -2535,7 +3126,7 @@ export function createCurbedRoads(
           tanZ: rm.tanZ,
           dirX: rm.dirX,
           dirZ: rm.dirZ,
-          width,
+          width: roadW,
           crownLift: rm.crownLift,
           withStopBar: false,
         });
@@ -2543,7 +3134,7 @@ export function createCurbedRoads(
       }
 
       // Crosswalks at major precinct/junction mouths where markings transition from open road to courtyard/junction
-      if (i > 4 && i < ringMeta.length - 4 && rm.deckY > -0.1 && prev.markMask >= 0.72 && rm.markMask < 0.45) {
+      if (i > 4 && i < ringMeta.length - 4 && !rm.inPond && prev.centerMark >= 0.72 && rm.centerMark < 0.45) {
         addCrosswalkUnique({
           x: prev.centerX,
           z: prev.centerZ,
@@ -2553,12 +3144,258 @@ export function createCurbedRoads(
           tanZ: prev.tanZ,
           dirX: prev.dirX,
           dirZ: prev.dirZ,
-          width,
+          width: roadW,
           crownLift: prev.crownLift,
           withStopBar: true,
         });
       }
     }
+  }
+
+  // Synthesize virtual destination stubs for Pumdikot Gate cheek curbs so road[0] north curbs curve seamlessly right into the stone gate!
+  const pumdikotSouthGateZ = PUMDIKOT_COMPLEX.centerZ + PUMDIKOT_COMPLEX.southGateLocalZ + 5.50; // -22.50
+  const virtualPumdikotStubs: CurbJunctionStub[] = [
+    {
+      chainIdx: 1,
+      otherChainIdx: 0,
+      side: -1,
+      isEndOfRun: false,
+      ix: -53.20,
+      iz: pumdikotSouthGateZ,
+      ox: -53.46,
+      oz: pumdikotSouthGateZ,
+      edgeX: -53.22,
+      edgeZ: pumdikotSouthGateZ,
+      awayTanX: 0,
+      awayTanZ: 1,
+      deckY: 0.032,
+      topY: 0.11,
+      distAlong: 5.05,
+    },
+    {
+      chainIdx: 1,
+      otherChainIdx: 0,
+      side: 1,
+      isEndOfRun: false,
+      ix: -46.80,
+      iz: pumdikotSouthGateZ,
+      ox: -46.54,
+      oz: pumdikotSouthGateZ,
+      edgeX: -46.78,
+      edgeZ: pumdikotSouthGateZ,
+      awayTanX: 0,
+      awayTanZ: 1,
+      deckY: 0.032,
+      topY: 0.11,
+      distAlong: 5.05,
+    },
+  ];
+  const allFilletCandidates = [...junctionStubs, ...virtualPumdikotStubs];
+
+  const pushUpJuncTri = (i0: number, i1: number, i2: number) => {
+    const x0 = juncPositions[i0 * 3], z0 = juncPositions[i0 * 3 + 2];
+    const x1 = juncPositions[i1 * 3], z1 = juncPositions[i1 * 3 + 2];
+    const x2 = juncPositions[i2 * 3], z2 = juncPositions[i2 * 3 + 2];
+    const e1x = x1 - x0, e1z = z1 - z0;
+    const e2x = x2 - x0, e2z = z2 - z0;
+    if (e1z * e2x - e1x * e2z > 0) juncIndices.push(i0, i1, i2);
+    else juncIndices.push(i0, i2, i1);
+  };
+
+  // Build smooth curved corner curb fillets & flush paved asphalt corner strips + fans at every T/Y junction
+  for (let i = 0; i < junctionStubs.length; i++) {
+    const a = junctionStubs[i];
+    if (a.used) continue;
+    let bestJ = -1;
+    let bestScore = Infinity;
+    for (let j = 0; j < allFilletCandidates.length; j++) {
+      if (i === j) continue;
+      const b = allFilletCandidates[j];
+      if (b.used || a.chainIdx === b.chainIdx) continue;
+      if (a.otherChainIdx !== b.chainIdx && b.otherChainIdx !== a.chainIdx) continue;
+      const d = Math.hypot(a.ix - b.ix, a.iz - b.iz);
+      if (d < 0.7 || d > 8.5) continue;
+      if (d < bestScore) {
+        bestScore = d;
+        bestJ = j;
+      }
+    }
+    if (bestJ === -1) continue;
+    const b = allFilletCandidates[bestJ];
+    a.used = true;
+    b.used = true;
+
+    // Intersect lines P_a + t * T_a and P_b + s * T_b to place smooth Bezier apex
+    const det = a.awayTanX * -b.awayTanZ - a.awayTanZ * -b.awayTanX;
+    let ctrlIx = (a.ix + b.ix) * 0.5;
+    let ctrlIz = (a.iz + b.iz) * 0.5;
+    let ctrlOx = (a.ox + b.ox) * 0.5;
+    let ctrlOz = (a.oz + b.oz) * 0.5;
+    if (Math.abs(det) > 0.12) {
+      const dxI = b.ix - a.ix;
+      const dzI = b.iz - a.iz;
+      const tParam = (dxI * -b.awayTanZ - dzI * -b.awayTanX) / det;
+      const sParam = (a.awayTanX * dzI - a.awayTanZ * dxI) / det;
+      if (tParam > 0.2 && tParam < 6.5 && sParam > 0.2 && sParam < 6.5) {
+        ctrlIx = a.ix + a.awayTanX * tParam;
+        ctrlIz = a.iz + a.awayTanZ * tParam;
+        ctrlOx = a.ox + a.awayTanX * tParam;
+        ctrlOz = a.oz + a.awayTanZ * tParam;
+      }
+    }
+
+    const filletSegs = 12;
+    const arcPts: Array<{
+      ix: number;
+      iz: number;
+      ox: number;
+      oz: number;
+      innerBaseY: number;
+      topY: number;
+      botY: number;
+      v: number;
+    }> = [];
+    for (let s = 0; s <= filletSegs; s++) {
+      const u = s / filletSegs;
+      const omt = 1 - u;
+      const ix = omt * omt * a.ix + 2 * omt * u * ctrlIx + u * u * b.ix;
+      const iz = omt * omt * a.iz + 2 * omt * u * ctrlIz + u * u * b.iz;
+      const ox = omt * omt * a.ox + 2 * omt * u * ctrlOx + u * u * b.ox;
+      const oz = omt * omt * a.oz + 2 * omt * u * ctrlOz + u * u * b.oz;
+      const yDeck = THREE.MathUtils.lerp(a.deckY, b.deckY, u);
+      const yTop = THREE.MathUtils.lerp(a.topY, b.topY, u);
+      arcPts.push({
+        ix,
+        iz,
+        ox,
+        oz,
+        innerBaseY: yDeck - 0.10,
+        topY: yTop,
+        botY: yDeck - 0.40,
+        v: u * 2.2,
+      });
+    }
+
+    // Ensure curb polygon winding matches outward normal of arcPts[0]
+    const p0 = arcPts[0];
+    const p1 = arcPts[1];
+    const tangX = p1.ix - p0.ix;
+    const tangZ = p1.iz - p0.iz;
+    const outAx = p0.ox - p0.ix;
+    const outAz = p0.oz - p0.iz;
+    const crossSide = tangZ * outAx - tangX * outAz;
+    appendCurbRibbon(arcPts, crossSide < 0, false, true);
+
+    // Emit seamless 3-ring curved corner strip carrying continuous concrete gutter (0.905..1.0)
+    // and continuous solid white shoulder line (0.790..0.838) connecting main road <-> branch road,
+    // plus an underlying triangle fan covering any exterior bare grass corner wedge.
+    const cornerPivotX = (a.edgeX + b.edgeX) * 0.5 - (ctrlOx - (a.edgeX + b.edgeX) * 0.5) * 0.85;
+    const cornerPivotZ = (a.edgeZ + b.edgeZ) * 0.5 - (ctrlOz - (a.edgeZ + b.edgeZ) * 0.5) * 0.85;
+    const pivotY = Math.min(a.deckY, b.deckY) - 0.004;
+    const pvtIdx = juncVertCount;
+    juncPositions.push(cornerPivotX, pivotY, cornerPivotZ);
+    juncUvs.push(cornerPivotX * 0.25, cornerPivotZ * 0.25);
+    juncCrossAttr.push(0.45);
+    juncDistAttr.push(a.distAlong);
+    juncMarkAttr.push(0, 0, 0);
+    juncVertCount++;
+
+    const ringVerts: number[] = [];
+    let arcDistAccum = a.distAlong;
+    for (let s = 0; s <= filletSegs; s++) {
+      const ap = arcPts[s];
+      if (s > 0) {
+        arcDistAccum += Math.hypot(ap.ix - arcPts[s - 1].ix, ap.iz - arcPts[s - 1].iz);
+      }
+      const yDeck = THREE.MathUtils.lerp(a.deckY, b.deckY, s / filletSegs);
+      const outLen = Math.hypot(ap.ox - ap.ix, ap.oz - ap.iz) || 1;
+      const inX = -(ap.ox - ap.ix) / outLen;
+      const inZ = -(ap.oz - ap.iz) / outLen;
+      const maxPivotDist = Math.hypot(cornerPivotX - ap.ix, cornerPivotZ - ap.iz);
+      const topOff = Math.min(0.56, maxPivotDist * 0.62); // covers white line (0.39..0.50m) + gutter (0..0.23m)
+      const botOff = Math.min(0.68, maxPivotDist * 0.78); // tucks 2mm underneath main/branch asphalt cleanly
+
+      const mTopX = ap.ix + inX * topOff;
+      const mTopZ = ap.iz + inZ * topOff;
+      const mBotX = ap.ix + inX * botOff;
+      const mBotZ = ap.iz + inZ * botOff;
+
+      const crossTop = 1.0 - topOff / 2.4;
+      const crossBot = 1.0 - botOff / 2.4;
+
+      const base = juncVertCount;
+      // 0: inner tucked lip (yDeck - 0.002)
+      juncPositions.push(mBotX, yDeck - 0.002, mBotZ);
+      juncUvs.push(mBotX * 0.25, mBotZ * 0.25);
+      juncCrossAttr.push(crossBot);
+      juncDistAttr.push(arcDistAccum);
+      juncMarkAttr.push(1, 0, 1);
+
+      // 1: raised corner shoulder edge carrying white stripe (yDeck + 0.002)
+      juncPositions.push(mTopX, yDeck + 0.002, mTopZ);
+      juncUvs.push(mTopX * 0.25, mTopZ * 0.25);
+      juncCrossAttr.push(crossTop);
+      juncDistAttr.push(arcDistAccum);
+      juncMarkAttr.push(1, 0, 1);
+
+      // 2: outer curb-toe edge carrying concrete gutter (yDeck + 0.002)
+      juncPositions.push(ap.ix, yDeck + 0.002, ap.iz);
+      juncUvs.push(ap.ix * 0.25, ap.iz * 0.25);
+      juncCrossAttr.push(1.0);
+      juncDistAttr.push(arcDistAccum);
+      juncMarkAttr.push(1, 0, 1);
+
+      juncVertCount += 3;
+      ringVerts.push(base);
+    }
+
+    for (let s = 0; s < filletSegs; s++) {
+      const r0 = ringVerts[s];
+      const r1 = ringVerts[s + 1];
+      // Outer gutter & white-stripe strip quad (r+1 <-> r+2)
+      pushUpJuncTri(r0 + 1, r0 + 2, r1 + 1);
+      pushUpJuncTri(r0 + 2, r1 + 2, r1 + 1);
+      // Inner transition lip quad (r+0 <-> r+1)
+      pushUpJuncTri(r0, r0 + 1, r1);
+      pushUpJuncTri(r0 + 1, r1 + 1, r1);
+      // Interior corner grass-seal triangle fan
+      pushUpJuncTri(pvtIdx, r0, r1);
+    }
+  }
+
+  if (juncPositions.length > 0) {
+    const juncGeo = new THREE.BufferGeometry();
+    juncGeo.setAttribute('position', new THREE.Float32BufferAttribute(juncPositions, 3));
+    juncGeo.setAttribute('uv', new THREE.Float32BufferAttribute(juncUvs, 2));
+    juncGeo.setAttribute('aRoadCross', new THREE.Float32BufferAttribute(juncCrossAttr, 1));
+    juncGeo.setAttribute('aRoadDist', new THREE.Float32BufferAttribute(juncDistAttr, 1));
+    juncGeo.setAttribute('aRoadMarkMask', new THREE.Float32BufferAttribute(juncMarkAttr, 3));
+    juncGeo.setIndex(juncIndices);
+    juncGeo.computeVertexNormals();
+    const juncMesh = new THREE.Mesh(juncGeo, roadRibbonMat);
+    juncMesh.receiveShadow = true;
+    group.add(juncMesh);
+  }
+
+  if (embPositions.length > 0) {
+    const embGeo = new THREE.BufferGeometry();
+    embGeo.setAttribute('position', new THREE.Float32BufferAttribute(embPositions, 3));
+    embGeo.setAttribute('uv', new THREE.Float32BufferAttribute(embUvs, 2));
+    embGeo.setAttribute('color', new THREE.Float32BufferAttribute(embColors, 3));
+    embGeo.setIndex(embIndices);
+    embGeo.computeVertexNormals();
+    const embMat = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      map: textures.meadowMap,
+      normalMap: textures.meadowNormal,
+      normalScale: new THREE.Vector2(0.75, 0.75),
+      roughness: 0.96,
+      metalness: 0.0,
+    });
+    const embMesh = new THREE.Mesh(embGeo, embMat);
+    embMesh.receiveShadow = true;
+    embMesh.userData.nonCollidable = true;
+    group.add(embMesh);
   }
 
   if (curbPositions.length > 0) {
@@ -4567,6 +5404,11 @@ export function createInstancedFoliage(
       for (const art of OUTER_TEMPLE_ARTIFACT_SPOTS) {
         if (Math.hypot(ux - art.x, uz - art.z) < 2.1) return true;
       }
+      const nDx = ux + 1.55;
+      const nDz = uz + 2.65;
+      const nLx = nDx * Math.cos(0.14) - nDz * Math.sin(0.14);
+      const nLz = nDx * Math.sin(0.14) + nDz * Math.cos(0.14);
+      if (Math.abs(nLx) <= 3.35 && Math.abs(nLz) <= 1.05) return true;
       if (minDistanceToRoadsFast(ux, uz, understoryRoadGrid) < roadClear) return true;
       return false;
     };

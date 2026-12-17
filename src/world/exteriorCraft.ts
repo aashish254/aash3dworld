@@ -539,7 +539,7 @@ export function createExteriorRoadsideCraft(
     { x: -11.5, z: 12.2, rotY: 0.72 }, // Spawn Meadow overlook facing south-east
     { x: 14.5, z: -26.5, rotY: -0.42 }, // River bridge western scenic pullout
     { x: -39.5, z: 62.5, rotY: 1.48 }, // Janaki East Boulevard meadow overlook
-    { x: -72.0, z: -13.5, rotY: 0.28 }, // Northern Heritage Boulevard rest
+    { x: -71.2, z: -14.8, rotY: 0.34 }, // Northern Heritage Boulevard rest (clear of curb)
     { x: -199.5, z: 122.0, rotY: -1.55 }, // East Scenic Park Corridor facing Lumbini
     { x: -97.8, z: 214.0, rotY: 1.56 }, // Pashupatinath Western Avenue shade stop
     { x: -158.0, z: 303.5, rotY: 0.05 }, // Boudhanath East Avenue rest overlooking meadow
@@ -791,8 +791,8 @@ export function createExteriorRoadsideCraft(
       ],
     },
     {
-      x: -46.0,
-      z: -13.2,
+      x: -45.4,
+      z: -12.4,
       rotY: 0.2,
       arms: [
         { text: 'PUMDIKOT SHIVA', dir: 'right', yaw: 0.08 },
@@ -818,7 +818,7 @@ export function createExteriorRoadsideCraft(
       ],
     },
     {
-      x: -201.5,
+      x: -199.8,
       z: 171.0,
       rotY: 0.15,
       arms: [
@@ -1039,17 +1039,17 @@ export function createExteriorRoadsideCraft(
   // 3. Stacked Himalayan Trail Cairns & Low Dry-Stone Verge Curblets (12 bends)
   // -------------------------------------------------------------------------
   const cairnSpecs: Array<{ x: number; z: number; rotY: number; hasCurblet: boolean }> = [
-    { x: -29.0, z: -15.5, rotY: 0.45, hasCurblet: true },
-    { x: -84.0, z: -1.5, rotY: -0.38, hasCurblet: true },
+    { x: -28.0, z: -17.2, rotY: -0.35, hasCurblet: true },
+    { x: -83.4, z: -0.2, rotY: -0.38, hasCurblet: true },
     { x: 18.8, z: -16.2, rotY: -0.82, hasCurblet: true },
-    { x: 46.5, z: -28.5, rotY: 0.12, hasCurblet: true },
+    { x: 47.4, z: -30.2, rotY: 0.12, hasCurblet: true },
     { x: -373.0, z: 166.0, rotY: 0.92, hasCurblet: true },
-    { x: -373.5, z: 32.0, rotY: -0.78, hasCurblet: true },
+    { x: -372.0, z: 33.2, rotY: -0.78, hasCurblet: true },
     { x: -214.0, z: 17.5, rotY: 0.08, hasCurblet: false },
     { x: -130.0, z: 179.0, rotY: 0.22, hasCurblet: true },
     { x: -27.5, z: 184.0, rotY: 1.18, hasCurblet: false },
-    { x: -228.0, z: 344.0, rotY: 0.55, hasCurblet: true },
-    { x: 184.0, z: -53.0, rotY: -0.75, hasCurblet: true },
+    { x: -226.2, z: 344.8, rotY: -1.12, hasCurblet: true },
+    { x: 183.0, z: -54.2, rotY: 0.68, hasCurblet: true },
     { x: 154.0, z: -183.0, rotY: 0.35, hasCurblet: true },
   ];
 

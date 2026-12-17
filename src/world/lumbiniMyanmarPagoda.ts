@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { BuddhaMaterials, createMonumentalSeatedBuddha } from './lumbiniBuddhaSculpt';
+import { createBotanicalSacredLotusCluster } from './janakiMandirCraft';
 
 const _m4 = new THREE.Matrix4();
 const _v3 = new THREE.Vector3();
@@ -1836,26 +1837,17 @@ export function buildDetailedCeramicOfferingPot(
   waterDisc.position.y = 0.258;
   potGroup.add(waterDisc);
 
-  const leafMat = new THREE.MeshStandardMaterial({ color: 0x2c6e3b, roughness: 0.45 });
-  const tinyPad = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.044, 0.004, 18), leafMat);
-  tinyPad.position.set(-0.018, 0.262, 0.014);
-  potGroup.add(tinyPad);
-
-  const petalMat = new THREE.MeshStandardMaterial({ color: 0xf7a8c4, roughness: 0.36 });
-  const lotusGroup = new THREE.Group();
-  lotusGroup.position.set(0.016, 0.262, -0.01);
-  for (let p = 0; p < 6; p++) {
-    const a = (p / 6) * Math.PI * 2;
-    const petal = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.028, 6), petalMat);
-    petal.position.set(Math.cos(a) * 0.013, 0.011, Math.sin(a) * 0.013);
-    petal.rotation.z = -Math.cos(a) * 0.48;
-    petal.rotation.x = Math.sin(a) * 0.48;
-    lotusGroup.add(petal);
-  }
-  const lotusCore = new THREE.Mesh(new THREE.SphereGeometry(0.010, 8, 6), accentGoldMat);
-  lotusCore.position.y = 0.014;
-  lotusGroup.add(lotusCore);
-  potGroup.add(lotusGroup);
+  const miniLotusCluster = createBotanicalSacredLotusCluster({
+    padRadius: 0.052,
+    hasBloom: true,
+    includeBuddyPad: false,
+    includeBud: false,
+    includeUnderwaterStem: false,
+    seed: 77,
+  });
+  miniLotusCluster.position.set(0.0, 0.260, 0.0);
+  miniLotusCluster.rotation.y = 0.65;
+  potGroup.add(miniLotusCluster);
 
   return potGroup;
 }

@@ -2765,38 +2765,39 @@ export function createSuspensionBridge(textures: ProceduralTextureSet): THREE.Gr
     return geo;
   };
 
-  // Bespoke dressed grey Himalayan granite map + bump (crystalline speckles, zero brick seams)
-  const graniteMap = getCachedTexture('jhulunge-granite-map-v2', () => {
+  // Bespoke dressed grey Himalayan granite map + bump (periodic seamless tiling, zero square seams)
+  const graniteMap = getCachedTexture('jhulunge-granite-map-v3', () => {
     const [c, ctx] = makeHeadlessSafeCanvas(512, 512);
-    const grad = ctx.createLinearGradient(0, 0, 512, 512);
-    grad.addColorStop(0, '#9fa5ac');
-    grad.addColorStop(0.5, '#9298a0');
-    grad.addColorStop(1, '#858b94');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 512, 512);
-
-    for (let i = 0; i < 420; i++) {
-      const x = ((Math.sin(i * 43.7) * 0.5 + 0.5) * 512);
-      const y = ((Math.cos(i * 71.3) * 0.5 + 0.5) * 512);
-      const r = 6 + (i % 19);
-      const v = 132 + (i % 34);
-      ctx.fillStyle = `rgba(${v}, ${v + 2}, ${v + 5}, 0.14)`;
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.fill();
+    const img = ctx.createImageData(512, 512);
+    const d = img.data;
+    const TWO_PI = Math.PI * 2;
+    for (let y = 0; y < 512; y++) {
+      const v = (y / 512) * TWO_PI;
+      for (let x = 0; x < 512; x++) {
+        const u = (x / 512) * TWO_PI;
+        // Multi-frequency periodic granite clouding so 512x512 wraps seamlessly across U & V
+        const cloud =
+          Math.sin(u * 2 + Math.cos(v * 3) * 0.7) * 5.0 +
+          Math.cos(v * 2 - Math.sin(u * 3) * 0.6) * 4.5 +
+          Math.sin(u * 5 + v * 4) * 2.5 +
+          Math.cos(u * 9 - v * 7) * 1.6;
+        // Deterministic high-frequency mineral grain
+        let h = Math.imul(x * 374761393 + y * 668265263, 1274126177) >>> 0;
+        h = (h ^ (h >>> 15)) >>> 0;
+        const rn = (h & 255) / 255;
+        let grain = 0;
+        if (rn < 0.14) grain = 24; // bright quartz fleck
+        else if (rn < 0.28) grain = -26; // biotite mica dark fleck
+        else grain = (rn - 0.5) * 14;
+        const base = 152 + cloud + grain;
+        const idx = (y * 512 + x) * 4;
+        d[idx] = Math.max(0, Math.min(255, base | 0));
+        d[idx + 1] = Math.max(0, Math.min(255, (base + 2) | 0));
+        d[idx + 2] = Math.max(0, Math.min(255, (base + 5) | 0));
+        d[idx + 3] = 255;
+      }
     }
-    for (let i = 0; i < 12000; i++) {
-      const x = ((Math.sin(i * 12.9898) * 43758.5453) % 1 + 1) % 1 * 512;
-      const y = ((Math.sin(i * 78.233) * 19341.123) % 1 + 1) % 1 * 512;
-      const pick = i % 5;
-      ctx.fillStyle =
-        pick === 0
-          ? 'rgba(242,244,248,0.34)'
-          : pick === 1
-            ? 'rgba(42,46,54,0.30)'
-            : 'rgba(195,198,202,0.22)';
-      ctx.fillRect(x, y, 1.5, 1.5);
-    }
+    ctx.putImageData(img, 0, 0);
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
     t.wrapS = THREE.RepeatWrapping;
@@ -2806,17 +2807,27 @@ export function createSuspensionBridge(textures: ProceduralTextureSet): THREE.Gr
     return t;
   });
 
-  const graniteBump = getCachedTexture('jhulunge-granite-bump-v2', () => {
+  const graniteBump = getCachedTexture('jhulunge-granite-bump-v3', () => {
     const [c, ctx] = makeHeadlessSafeCanvas(256, 256);
-    ctx.fillStyle = '#808080';
-    ctx.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 4800; i++) {
-      const x = ((Math.sin(i * 19.31) * 9182.13) % 1 + 1) % 1 * 256;
-      const y = ((Math.cos(i * 53.17) * 4819.71) % 1 + 1) % 1 * 256;
-      const s = 92 + (i % 72);
-      ctx.fillStyle = `rgba(${s},${s},${s},0.35)`;
-      ctx.fillRect(x, y, 1.8, 1.8);
+    const img = ctx.createImageData(256, 256);
+    const d = img.data;
+    const TWO_PI = Math.PI * 2;
+    for (let y = 0; y < 256; y++) {
+      const v = (y / 256) * TWO_PI;
+      for (let x = 0; x < 256; x++) {
+        const u = (x / 256) * TWO_PI;
+        const macro = Math.sin(u * 4 + v * 3) * 10 + Math.cos(u * 7 - v * 5) * 6;
+        let h = Math.imul(x * 1664525 + y * 1013904223, 2246822519) >>> 0;
+        h = (h ^ (h >>> 14)) >>> 0;
+        const val = Math.max(0, Math.min(255, (128 + macro + ((h & 255) / 255 - 0.5) * 44) | 0));
+        const idx = (y * 256 + x) * 4;
+        d[idx] = val;
+        d[idx + 1] = val;
+        d[idx + 2] = val;
+        d[idx + 3] = 255;
+      }
     }
+    ctx.putImageData(img, 0, 0);
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.NoColorSpace;
     t.wrapS = THREE.RepeatWrapping;
@@ -3309,23 +3320,37 @@ export function createSuspensionBridge(textures: ProceduralTextureSet): THREE.Gr
       }
     }
 
-    // 1b. Dressed Granite Approach Threshold Apron linking road smoothly to timber span
+    // 1b. Dressed Granite Approach Threshold Apron extending cleanly under first/last timber planks + bolted steel expansion threshold plate
     const thresholdSlab = new THREE.Mesh(
-      makeWorldBoxGeo(1.85, 0.28, 5.4, 1.3),
+      makeWorldBoxGeo(2.04, 0.34, 5.92, 1.4),
       graniteMat,
     );
-    thresholdSlab.position.set(towerX + bankSign * 0.90, deckY - 0.13, centerZ);
+    thresholdSlab.position.set(towerX + bankSign * 0.88, deckY - 0.155, centerZ);
     thresholdSlab.receiveShadow = true;
     thresholdSlab.castShadow = true;
     bridge.add(thresholdSlab);
 
+    // Armored galvanized steel expansion-joint transition apron + countersunk bolts sealing granite-to-plank seam
+    const expPlate = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.022, 5.66), trussSteelMat);
+    expPlate.position.set(towerX - bankSign * 0.04, deckY + 0.011, centerZ);
+    expPlate.receiveShadow = true;
+    expPlate.castShadow = true;
+    markNonCollidable(expPlate);
+    bridge.add(expPlate);
+    for (let bz = -2.5; bz <= 2.51; bz += 0.5) {
+      const expBolt = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 0.014, 6), ironMat);
+      expBolt.position.set(towerX - bankSign * 0.04, deckY + 0.024, centerZ + bz);
+      markNonCollidable(expBolt);
+      bridge.add(expBolt);
+    }
+
     if (isWest) {
       for (let st = 0; st < 2; st++) {
         const step = new THREE.Mesh(
-          makeWorldBoxGeo(0.68, 0.16, 4.9 - st * 0.15, 1.3),
+          makeWorldBoxGeo(0.84, 0.18, 5.45 - st * 0.25, 1.4),
           graniteMat,
         );
-        step.position.set(minX - 1.90 - st * 0.56, deckY - 0.15 - st * 0.11, centerZ);
+        step.position.set(minX - 2.10 - st * 0.68, deckY - 0.15 - st * 0.10, centerZ);
         step.receiveShadow = true;
         step.castShadow = true;
         bridge.add(step);
@@ -3760,12 +3785,12 @@ export function createSuspensionBridge(textures: ProceduralTextureSet): THREE.Gr
   const deckSegs = 28;
   const colPos: number[] = [];
   const colIdx: number[] = [];
-  const colHalfZ = 2.75;
+  const colHalfZ = 2.86;
   for (let s = 0; s <= deckSegs; s++) {
     const t = s / deckSegs;
     const px = minX + t * span;
-    const topY = deckSurfaceY(t) - 0.015;
-    const botY = topY - 0.08;
+    const topY = deckSurfaceY(t) - 0.008;
+    const botY = topY - 0.10;
     colPos.push(px, topY, centerZ - colHalfZ);
     colPos.push(px, topY, centerZ + colHalfZ);
     colPos.push(px, botY, centerZ - colHalfZ);
@@ -4440,19 +4465,19 @@ export function createInteractiveProps(textures: ProceduralTextureSet): Interact
   const crateH = 0.7;
 
   const placements: PropPlacement[] = [
-    // Spawn meadow crate stack & expedition toys
-    { x: -4.2, z: 4.0, kind: 'crate', stackLayer: 0 },
-    { x: -3.45, z: 3.1, kind: 'crate', stackLayer: 0 },
-    { x: -4.85, z: 3.15, kind: 'crate', stackLayer: 0 },
-    { x: -4.15, z: 3.55, kind: 'crate', stackLayer: 1, baseOffsetY: crateH },
-    { x: -6.4, z: 7.4, kind: 'block', stackLayer: 0, yaw: 0.22, variant: 0 },
-    { x: -7.35, z: 7.6, kind: 'block', stackLayer: 0, yaw: 0.22, variant: 1 },
-    { x: -6.88, z: 7.5, kind: 'block', stackLayer: 1, baseOffsetY: blockH, yaw: 0.22, variant: 0 },
-    { x: 4.8, z: 7.8, kind: 'ball' },
-    { x: -2.4, z: 9.2, kind: 'ball' },
-    { x: 3.4, z: 4.5, kind: 'pot' },
-    { x: 4.1, z: 3.7, kind: 'pot' },
-    { x: 2.3, z: 2.8, kind: 'cairn' },
+    // Spawn meadow crate stack & expedition toys (strictly outside circular plaza r=7.64m & clear of all roads and kiosk)
+    { x: 3.2, z: 15.8, kind: 'crate', stackLayer: 0 },
+    { x: 3.95, z: 14.9, kind: 'crate', stackLayer: 0 },
+    { x: 2.55, z: 14.95, kind: 'crate', stackLayer: 0 },
+    { x: 3.25, z: 15.35, kind: 'crate', stackLayer: 1, baseOffsetY: crateH },
+    { x: -10.2, z: 5.8, kind: 'block', stackLayer: 0, yaw: 0.22, variant: 0 },
+    { x: -11.15, z: 6.0, kind: 'block', stackLayer: 0, yaw: 0.22, variant: 1 },
+    { x: -10.68, z: 5.9, kind: 'block', stackLayer: 1, baseOffsetY: blockH, yaw: 0.22, variant: 0 },
+    { x: 5.2, z: 14.8, kind: 'ball' },
+    { x: 1.4, z: 15.6, kind: 'ball' },
+    { x: 5.9, z: 13.6, kind: 'pot' },
+    { x: 6.6, z: 12.7, kind: 'pot' },
+    { x: -9.6, z: 7.6, kind: 'cairn' },
 
     // Riverbank Bruno-Simon-style stacked architectural blocks & buoyant river barrels
     { x: 20.6, z: -13.6, kind: 'block', stackLayer: 0, yaw: -0.35, variant: 0 },
@@ -4461,7 +4486,7 @@ export function createInteractiveProps(textures: ProceduralTextureSet): Interact
     { x: 21.05, z: -13.78, kind: 'block', stackLayer: 1, baseOffsetY: blockH, yaw: -0.2, variant: 1 },
     { x: 21.3, z: -14.32, kind: 'block', stackLayer: 1, baseOffsetY: blockH, yaw: -0.45, variant: 0 },
     { x: 21.18, z: -14.05, kind: 'block', stackLayer: 2, baseOffsetY: blockH * 2, yaw: -0.1, variant: 0 },
-    { x: 19.6, z: -20.2, kind: 'barrel' },
+    { x: 19.4, z: -19.0, kind: 'barrel' },
     { x: 20.4, z: -19.5, kind: 'barrel' },
     { x: 21.8, z: -18.8, kind: 'ball' },
     { x: 40.4, z: -20.8, kind: 'barrel' },

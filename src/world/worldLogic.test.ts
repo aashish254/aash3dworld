@@ -460,8 +460,10 @@ test('world obstacles prevent walking through trees, boulders, lanterns, kiosks,
 
   // Spawn 3D name monument & trail kiosk block pass-through while spawn origin stays open
   assert.equal(isWalkablePosition(0, 6), true);
-  assert.equal(isWalkablePosition(-1.5, -1.2), false, 'Spawn name monument blocks pass-through');
-  assert.equal(isWalkablePosition(5.15, 3.2), false, 'Spawn valley kiosk blocks pass-through');
+  assert.equal(isWalkablePosition(-1.55, -2.65), false, 'Spawn name monument blocks pass-through');
+  assert.equal(isWalkablePosition(-1.5, -1.2), true, 'Former name monument position near plaza rim is clear');
+  assert.equal(isWalkablePosition(8.8, 9.2), false, 'Spawn valley kiosk blocks pass-through');
+  assert.equal(isWalkablePosition(5.15, 3.2), true, 'Former kiosk spot near NE road is open');
 
   // Former road lantern coordinates are unobstructed while trees/boulders still block pass-through
   assert.equal(ROAD_LANTERN_COORDS.length, 0);

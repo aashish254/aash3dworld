@@ -18,6 +18,7 @@ import {
   MeditationButterflyState,
   OUTER_TEMPLE_ARTIFACT_SPOTS,
   OuterTempleArtifactSpot,
+  PRAYER_FLAG_POLES,
   RIVER_EXTENT,
   SPAWN_POSITION,
   TimeLightingState,
@@ -1190,7 +1191,7 @@ export class WorldEngine {
 
     // Spawn Vista Landmarks: Carved Stone & Cast-Bronze Monument + Valley Trail Kiosk
     const nameSign = create3DNameSign(this.textures);
-    nameSign.position.set(-1.5, sampleTerrainMeshHeight(this.terrainMesh, -1.5, -1.2), -1.2);
+    nameSign.position.set(-1.55, sampleTerrainMeshHeight(this.terrainMesh, -1.55, -2.65), -2.65);
     nameSign.rotation.y = 0.14;
     this.scene.add(nameSign);
     if (Array.isArray(nameSign.userData.beaconLights)) {
@@ -1198,22 +1199,23 @@ export class WorldEngine {
     }
 
     const kiosk = createNoticeBoardKiosk(this.textures);
-    kiosk.position.set(5.15, sampleTerrainMeshHeight(this.terrainMesh, 5.15, 3.2), 3.2);
-    kiosk.rotation.y = -0.58;
+    kiosk.position.set(8.8, sampleTerrainMeshHeight(this.terrainMesh, 8.8, 9.2), 9.2);
+    kiosk.rotation.y = -1.18;
     this.scene.add(kiosk);
     if (Array.isArray(kiosk.userData.beaconLights)) {
       this.beaconLights.push(...(kiosk.userData.beaconLights as THREE.PointLight[]));
     }
 
     // Prayer flag lines across Pashupatinath Western Approach Plaza, Spawn vista, and Boudhanath mandala
+    const [p0, p1, p2, p3, p4, p5] = PRAYER_FLAG_POLES;
     const line1 = createPrayerFlagLine(
-      new THREE.Vector3(-96, getSurfaceHeightAt(-96, 284) + 3.2, 284),
-      new THREE.Vector3(-84, getSurfaceHeightAt(-84, 287) + 3.2, 287),
+      new THREE.Vector3(p0[0], getSurfaceHeightAt(p0[0], p0[1]) + 3.2, p0[1]),
+      new THREE.Vector3(p1[0], getSurfaceHeightAt(p1[0], p1[1]) + 3.2, p1[1]),
       10,
     );
     const line2 = createWavingPrayerFlagGarland(
-      new THREE.Vector3(-6.2, sampleTerrainMeshHeight(this.terrainMesh, -6.2, 0.5) + 4.0, 0.5),
-      new THREE.Vector3(4.2, sampleTerrainMeshHeight(this.terrainMesh, 4.2, -4.5) + 4.0, -4.5),
+      new THREE.Vector3(p2[0], sampleTerrainMeshHeight(this.terrainMesh, p2[0], p2[1]) + 4.0, p2[1]),
+      new THREE.Vector3(p3[0], sampleTerrainMeshHeight(this.terrainMesh, p3[0], p3[1]) + 4.0, p3[1]),
       {
         flagCount: 18,
         flagWidth: 0.44,
@@ -1225,8 +1227,8 @@ export class WorldEngine {
       },
     );
     const line3 = createPrayerFlagLine(
-      new THREE.Vector3(-114, sampleTerrainMeshHeight(this.terrainMesh, -114, 1) + 4.5, 1),
-      new THREE.Vector3(-101, sampleTerrainMeshHeight(this.terrainMesh, -101, 9) + 4.5, 9),
+      new THREE.Vector3(p4[0], sampleTerrainMeshHeight(this.terrainMesh, p4[0], p4[1]) + 4.5, p4[1]),
+      new THREE.Vector3(p5[0], sampleTerrainMeshHeight(this.terrainMesh, p5[0], p5[1]) + 4.5, p5[1]),
       12,
     );
     this.scene.add(line1.group, line2.group, line3.group);

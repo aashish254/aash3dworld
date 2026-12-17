@@ -338,13 +338,13 @@ export function createJanakiMandir(
   applyRealisticWaterShader(hitiWaterMat, waterUTime, {
     mode: 'pond',
     shape: 'circle',
-    innerRadius: 0.24,
-    maxRadius: 2.18,
+    innerRadius: 0.43,
+    maxRadius: 2.13,
     flowSpeed: 0.95,
     clearBasin: true,
     deepTint: 0x085c90,
     shallowTint: 0x26d2ea,
-    causticScale: 1.85,
+    causticScale: 2.25,
   });
   const waterShaderController = new THREE.Object3D();
   waterShaderController.userData.noMerge = true;
@@ -827,9 +827,15 @@ export function createJanakiMandir(
     goldMat,
     bronzeMat,
     hitiWaterMat,
+    {
+      animatedNodes,
+      terracottaMat: terracottaTrimMat,
+      flameMat: diyoGlowMat,
+    },
   );
   hiti.position.set(-14.5, plazaY, 34.0);
   markOccluder(hiti);
+  cameraOccluders.push(hiti);
   group.add(hiti);
 
   // Three Sacred Brick-and-Marble Peepal Chautara Platforms

@@ -3,14 +3,17 @@ import { JanakiMandirTextures } from './janakiMandirTextures';
 import { ProceduralTextureSet } from './proceduralTextures';
 import {
   createAnimatedWaterStreamMaterial,
+  createBotanicalSacredLotusCluster,
   createChowkChautaraTree,
   createChowkStoneBench,
   createCurvedBracketGeometry,
   createCuspedArchSpandrelGeo,
+  createDanaBirdFeederPedestal,
   createDetailedBrassSukundaDiyo,
   createDetailedDeepastambha,
   createDetailedGajurSpire,
   createDetailedTempleBell,
+  createFloatingLeafBoatDiya,
   createHangingBrassAkashdeep,
   createOnionDomeGeometry,
   createRealisticDiyoFireRig,
@@ -767,78 +770,47 @@ export function createJanakiMandirExterior({
   pondSurface.userData.noMerge = true;
   kund.add(pondSurface);
 
-  // Floating lotus pads, pink/gold lotus blossoms & sacred glowing leaf diyas across Ganga Sagar water
-  const lilyMat = new THREE.MeshStandardMaterial({
-    color: 0x2b6e3c,
-    roughness: 0.72,
-    side: THREE.DoubleSide,
-  });
-  const lotusPetalMat = new THREE.MeshStandardMaterial({
-    color: 0xe68496,
-    emissive: 0x5c1824,
-    emissiveIntensity: 0.18,
-    roughness: 0.52,
-  });
-  const lilyGeo = new THREE.CircleGeometry(0.42, 14, 0, Math.PI * 1.82);
-  lilyGeo.rotateX(-Math.PI / 2);
-  const lotusCoords: Array<[number, number, boolean]> = [
-    [-2.8, -4.4, true],
-    [2.4, -3.6, true],
-    [-3.2, 1.5, false],
-    [3.1, 2.2, true],
-    [-1.4, 5.2, true],
-    [2.6, 5.4, false],
-    [0.2, -1.2, true],
-    [-4.1, -2.0, false],
-    [4.0, -5.0, true],
+  // Botanical veined lily pads, multi-whorl cupped Nelumbo lotus blossoms, pointed buds & dew droplets
+  const lotusCoords: Array<[number, number, boolean, number]> = [
+    [-2.8, -4.4, true, 0.44],
+    [2.4, -3.6, true, 0.40],
+    [-3.2, 1.5, false, 0.36],
+    [3.1, 2.2, true, 0.46],
+    [-1.4, 5.2, true, 0.42],
+    [2.6, 5.4, false, 0.38],
+    [0.2, -1.2, true, 0.44],
+    [-4.1, -2.0, false, 0.37],
+    [4.0, -5.0, true, 0.41],
   ];
-  for (const [lx, lz, hasBloom] of lotusCoords) {
-    const pad = new THREE.Mesh(lilyGeo, lilyMat);
-    pad.position.set(lx, -0.055, lz);
-    pad.rotation.y = (lx + lz) * 1.7;
-    pad.userData.noMerge = true;
-    kund.add(pad);
-    if (hasBloom) {
-      const bloom = new THREE.Group();
-      bloom.position.set(lx, -0.04, lz);
-      bloom.userData.noMerge = true;
-      for (let p = 0; p < 6; p++) {
-        const a = (p / 6) * Math.PI * 2;
-        const pet = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.16, 5), lotusPetalMat);
-        pet.position.set(Math.sin(a) * 0.08, 0.06, Math.cos(a) * 0.08);
-        pet.rotation.x = 0.58;
-        pet.rotation.y = a;
-        bloom.add(pet);
-      }
-      const centerPod = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), goldMat);
-      centerPod.position.y = 0.06;
-      bloom.add(centerPod);
-      kund.add(bloom);
-    }
-  }
-
-  // Floating brass leaf diyas near East & South Ghat water steps
-  for (const [dx, dz] of [
-    [4.6, -1.6],
-    [4.5, 1.8],
-    [-1.2, 6.4],
-    [1.6, 6.2],
-  ] as Array<[number, number]>) {
-    const fLeaf = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.12, 0.04, 10), lilyMat);
-    fLeaf.position.set(dx, -0.06, dz);
-    fLeaf.userData.noMerge = true;
-    const fCup = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.06, 0.05, 10), bronzeMat);
-    fCup.position.set(dx, -0.02, dz);
-    fCup.userData.noMerge = true;
-    const fFlame = createRealisticDiyoFireRig({
-      flameRadius: 0.024,
-      flameHeight: 0.105,
-      includeGheeBowlRadius: 0.056,
-      haloScale: 0.85,
+  lotusCoords.forEach(([lx, lz, hasBloom, radius], idx) => {
+    const cluster = createBotanicalSacredLotusCluster({
+      padRadius: radius,
+      hasBloom,
+      includeBuddyPad: true,
+      includeBud: !hasBloom || idx % 3 === 0,
+      includeUnderwaterStem: true,
+      seed: idx + 11,
+      animatedNodes,
     });
-    fFlame.position.set(dx, 0.005, dz);
-    kund.add(fLeaf, fCup, fFlame);
-  }
+    cluster.position.set(lx, -0.075, lz);
+    cluster.rotation.y = (lx + lz) * 1.7;
+    kund.add(cluster);
+  });
+
+  // Floating sculpted lotus-leaf boat diyas with marigold petal rims & glowing flames near East & South Ghat steps
+  (
+    [
+      [4.6, -1.6],
+      [4.5, 1.8],
+      [-1.2, 6.4],
+      [1.6, 6.2],
+    ] as Array<[number, number]>
+  ).forEach(([dx, dz], dIdx) => {
+    const leafDiya = createFloatingLeafBoatDiya(goldMat, bronzeMat, dIdx + 1, animatedNodes);
+    leafDiya.position.set(dx, -0.082, dz);
+    leafDiya.rotation.y = dIdx * 1.4;
+    kund.add(leafDiya);
+  });
 
   // 4 Corner Ganga Sagar Ghat Deepa Pillars
   for (const sx of [-outerW / 2 - 0.1, outerW / 2 + 0.1]) {
@@ -881,57 +853,16 @@ export function createJanakiMandirExterior({
   markOccluder(kund);
   exterior.add(kund);
 
-  // Carved Stone Dana Bird-Feeding Pedestal & Bowl on Ganga Sagar East Apron (-35.2, 16.0)
-  const dana = new THREE.Group();
+  // Carved Stone Dana Bird-Feeding Pedestal & Living Temple Pigeons on Ganga Sagar East Apron (-35.2, 16.0)
+  const dana = createDanaBirdFeederPedestal({
+    tealMat: tealTrimMat,
+    goldMat,
+    bronzeMat,
+    terracottaMat: terracottaTrimMat,
+    marigoldMat,
+    animatedNodes,
+  });
   dana.position.set(-35.2, 0.016, 16.0);
-  const danaBase = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.2, 0.92), marbleWallMat);
-  danaBase.position.y = 0.1;
-  danaBase.castShadow = true;
-  const danaShaft = new THREE.Mesh(
-    new THREE.LatheGeometry(
-      [
-        new THREE.Vector2(0.0, 0.0),
-        new THREE.Vector2(0.28, 0.0),
-        new THREE.Vector2(0.18, 0.14),
-        new THREE.Vector2(0.12, 0.42),
-        new THREE.Vector2(0.18, 0.64),
-        new THREE.Vector2(0.13, 0.72),
-        new THREE.Vector2(0.46, 0.86),
-        new THREE.Vector2(0.52, 0.96),
-        new THREE.Vector2(0.44, 0.98),
-        new THREE.Vector2(0.38, 0.88),
-        new THREE.Vector2(0.0, 0.86),
-      ],
-      20,
-    ),
-    marbleWallMat,
-  );
-  danaShaft.position.y = 0.2;
-  danaShaft.castShadow = true;
-  const grainMound = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 8), saffronTrimMat);
-  grainMound.scale.set(1.0, 0.28, 1.0);
-  grainMound.position.y = 1.07;
-  dana.add(danaBase, danaShaft, grainMound);
-
-  const pigeonBodyMat = new THREE.MeshStandardMaterial({ color: 0x7c8791, roughness: 0.78 });
-  const pigeonNeckMat = new THREE.MeshStandardMaterial({ color: 0x45625e, roughness: 0.64 });
-  for (const [px, pz, rot] of [
-    [-0.36, 0.24, 0.8],
-    [0.32, -0.28, -2.1],
-  ] as Array<[number, number, number]>) {
-    const bird = new THREE.Group();
-    bird.position.set(px, 1.18, pz);
-    bird.rotation.y = rot;
-    const bTorso = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 8), pigeonBodyMat);
-    bTorso.scale.set(0.85, 0.9, 1.45);
-    const bNeck = new THREE.Mesh(new THREE.SphereGeometry(0.052, 8, 8), pigeonNeckMat);
-    bNeck.position.set(0, 0.075, 0.08);
-    const bBeak = new THREE.Mesh(new THREE.ConeGeometry(0.015, 0.04, 5), bronzeMat);
-    bBeak.rotation.x = Math.PI / 2;
-    bBeak.position.set(0, 0.075, 0.14);
-    bird.add(bTorso, bNeck, bBeak);
-    dana.add(bird);
-  }
   exterior.add(dana);
 
   // -------------------------------------------------------------------------

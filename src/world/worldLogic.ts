@@ -845,7 +845,7 @@ export const ROAD_PATHS: Array<Array<[number, number]>> = [
   // [2] Mid-Valley River Footbridge East Landing (43.5, 115) -> Experience & Credentials West Gate Apron (99.2, 146)
   [[43.5, 115.0], [58.0, 115.0], [82.0, 134.0], [93.0, 146.0], [99.2, 146.0]],
   // [3] Spawn -> West head of Suspension Bridge
-  [[0, 6], [11, -10], [19.0, -23.6], [22.5, -24]],
+  [[0, 6], [10.0, -8.5], [16.5, -21.5], [22.5, -24.0]],
   // [4] East head of Suspension Bridge -> Education Precinct (VIT Vellore & KMSS) West Gate Apron (74.2, -28)
   [[37.5, -24.0], [45.0, -25.4], [62.0, -28.0], [68.5, -28.0], [74.2, -28.0]],
   // [5] Education Precinct East Gate Apron (141.8, -28) -> Projects Foundry (8 Builds) West Gate Apron (228.2, -72)
@@ -857,7 +857,7 @@ export const ROAD_PATHS: Array<Array<[number, number]>> = [
   // [10] Continuous Janaki Chowk South Gate (-92, 149.5) -> Scenic Perimeter Boulevard cleanly outside expanded Lumbini Fence -> NW Crossroads (-108, 4)
   [[-92, 149.5], [-92, 158.0], [-92, 168.0], [-125, 174.0], [-170, 177.5], [-212, 178.5], [-250, 178.5], [-280, 178.5], [-320, 178.5], [-356, 178.5], [-376, 172.0], [-379, 140.0], [-379, 100.0], [-379, 60.0], [-376, 28.0], [-354, 21.0], [-315, 21.0], [-280, 21.0], [-245, 21.0], [-212, 21.0], [-176, 18.0], [-140, 15.5], [-108, 4]],
   // [11] East Scenic Park Corridor cleanly outside Lumbini East Fence (x = -216) and >= 54m clear of Janaki Mandir West Wall (x = -148.5)
-  [[-205.0, 176.5], [-205.0, 140.0], [-205.0, 108.0], [-205.0, 100.0], [-205.0, 72.0], [-205.0, 23.0]],
+  [[-205.0, 178.5], [-205.0, 140.0], [-205.0, 108.0], [-205.0, 100.0], [-205.0, 72.0], [-205.0, 23.0]],
   // [12] Pashupatinath Western Avenue straight south along x=-92 from Janaki Mandir South Gate -> Paschim Dwar Approach Plaza (-84, 300)
   [[-92.0, 168.0], [-92.0, 212.0], [-92.0, 256.0], [-92.0, 300.0], [-84.0, 300.0]],
   // [13] Pashupatinath North Gate Avenue from Janaki East Boulevard -> North Gate (-28, 236.5)
@@ -867,7 +867,7 @@ export const ROAD_PATHS: Array<Array<[number, number]>> = [
   // [15] Boudhanath North Gate Avenue from Lumbini South Boulevard
   [[-308.0, 178.5], [-308.0, 206.0], [-308.0, 230.0]],
   // [16] Boudhanath South Gate Avenue
-  [[-212.0, 301.0], [-228.0, 335.0], [-244.0, 374.0], [-276.0, 384.0], [-302.0, 382.0], [-308.0, 379.0], [-308.0, 375.0]],
+  [[-212.0, 301.0], [-228.0, 335.0], [-244.0, 372.0], [-276.0, 384.0], [-301.5, 382.0], [-308.0, 375.0]],
   // [17] Experience & Credentials East Gate Apron (164.8, 146) -> Far-East Open Source Sanctuary West Gate Apron (406.7, 96)
   [[164.8, 146.0], [190.0, 148.0], [240.0, 152.0], [326.0, 148.0], [372.0, 122.0], [392.0, 96.0], [406.7, 96.0]],
   // [18] Far-East Open Source Sanctuary North Gate Apron (488, 44.7) -> Projects Foundry South Gate Apron (268, -34.2)
@@ -883,10 +883,10 @@ export const ROAD_PATHS: Array<Array<[number, number]>> = [
 export const ROAD_LANTERN_COORDS: Array<[number, number]> = [];
 
 export const PRAYER_FLAG_POLES: Array<[number, number]> = [
-  [-96.0, 284.0],
+  [-98.0, 284.0],
   [-84.0, 287.0],
-  [-6.2, 0.5],
-  [4.2, -4.5],
+  [-5.5, -4.5],
+  [1.8, -4.6],
   [-114, 1],
   [-101, 9],
 ];
@@ -1817,16 +1817,7 @@ function getRoadDeckSamples(): Array<{ x: number; z: number; deckY: number }> {
           tx = px - catmullRomValue(p0[0], p1[0], p2[0], p3[0], tPrev);
           tz = pz - catmullRomValue(p0[1], p1[1], p2[1], p3[1], tPrev);
         }
-        const len = Math.hypot(tx, tz) || 1;
-        const dirX = -tz / len;
-        const dirZ = tx / len;
-        const halfW = 2.0;
-        let deckY =
-          Math.max(
-            groundHeightAt(px, pz),
-            groundHeightAt(px - dirX * halfW, pz - dirZ * halfW),
-            groundHeightAt(px + dirX * halfW, pz + dirZ * halfW),
-          ) + 0.022;
+        let deckY = groundHeightAt(px, pz) + 0.015;
         const spawnD = Math.hypot(px - SPAWN_POSITION.x, pz - SPAWN_POSITION.z);
         if (spawnD < 12.2) {
           const apronY = groundHeightAt(SPAWN_POSITION.x, SPAWN_POSITION.z) + 0.102;
@@ -2031,7 +2022,7 @@ export function getSurfaceHeightAt(x: number, z: number, refY = 0): number {
     const cs = roadGrid.cellSize;
     const gx = Math.floor(x / cs);
     const gz = Math.floor(z / cs);
-    let bestDist = 2.35;
+    let bestDist = 2.75;
     let bestDeckY = surfaceY;
     for (let dx = -1; dx <= 1; dx++) {
       for (let dz = -1; dz <= 1; dz++) {
@@ -2047,7 +2038,7 @@ export function getSurfaceHeightAt(x: number, z: number, refY = 0): number {
         }
       }
     }
-    if (bestDist < 2.35) {
+    if (bestDist < 2.75) {
       surfaceY = Math.max(surfaceY, bestDeckY);
     }
   }
@@ -2121,9 +2112,17 @@ export function isWalkablePosition(x: number, z: number, refY = 0): boolean {
     return false;
   }
 
-  // Spawn Plaza Monuments: 3D Name Sign (-1.5, -1.2) & Trail Kiosk (5.15, 3.2)
-  if (Math.abs(x + 1.5) <= 2.0 && Math.abs(z + 1.2) <= 0.7) return false;
-  if (Math.abs(x - 5.15) <= 1.35 && Math.abs(z - 3.2) <= 0.7) return false;
+  // Spawn Plaza Monuments: 3D Name Sign (-1.55, -2.65) & Trail Kiosk (8.8, 9.2)
+  const ndx = x + 1.55;
+  const ndz = z + 2.65;
+  const nlx = ndx * Math.cos(0.14) - ndz * Math.sin(0.14);
+  const nlz = ndx * Math.sin(0.14) + ndz * Math.cos(0.14);
+  if (Math.abs(nlx) <= 3.05 && Math.abs(nlz) <= 0.75) return false;
+  const kdx = x - 8.8;
+  const kdz = z - 9.2;
+  const klx = kdx * Math.cos(1.18) - kdz * Math.sin(1.18);
+  const klz = kdx * Math.sin(1.18) + kdz * Math.cos(1.18);
+  if (Math.abs(klx) <= 1.55 && Math.abs(klz) <= 0.72) return false;
 
   // Prayer flag poles
   for (const [fx, fz] of PRAYER_FLAG_POLES) {
@@ -3899,7 +3898,7 @@ export function getFootstepSurfaceKind(x: number, z: number, refY = 0): Footstep
     for (let i = 0; i < chain.length - 1; i++) {
       const [ax, az] = chain[i];
       const [bx, bz] = chain[i + 1];
-      if (pointToSegmentDist(x, z, ax, az, bx, bz) <= 2.35) {
+      if (pointToSegmentDist(x, z, ax, az, bx, bz) <= 2.75) {
         return 'stone';
       }
     }

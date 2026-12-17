@@ -32,6 +32,16 @@ export interface RoadHardwareSample {
   hasRightCurb: boolean;
   markMask: number; // 0..1 (1 on open road, 0 in intersections/plazas/gates)
   nearPlazaEdge: boolean;
+  inPond?: boolean;
+  /** Optional exact spline evaluator so manholes & studs have 0.000m chord drift on curves */
+  evalCenterAtDist?: (dist: number) => {
+    x: number;
+    z: number;
+    dirX: number;
+    dirZ: number;
+    tanX: number;
+    tanZ: number;
+  };
 }
 
 export interface RoadCrosswalkPlacement {
@@ -140,7 +150,7 @@ function buildNormalFromHeight(
       const idx = (y * size + x) * 4;
       d[idx] = clampByte(((-dx * invLen) * 0.5 + 0.5) * 255);
       d[idx + 1] = clampByte(((-dy * invLen) * 0.5 + 0.5) * 255);
-      d[idx + 2] = clampByte(((invLen) * 0.5 + 0.5) * 255);
+      d[idx + 2] = clampByte((invLen * 0.5 + 0.5) * 255);
       d[idx + 3] = 255;
     }
   }
@@ -191,7 +201,7 @@ export function createModernAsphaltTextures(): ModernAsphaltTextureSet {
     };
   }
 
-  // ---- 1. Modern Black Asphalt PBR (512x512 seamless, crisp aggregate + sealed cracks + subtle patch) ----
+  // ---- 1. Modern Black Asphalt PBR (512x512 seamless hot-mix basalt aggregate, zero harsh edges) ----
   const aSize = 512;
   const aHeight = new Float32Array(aSize * aSize);
   const aRough = new Float32Array(aSize * aSize);
@@ -201,7 +211,6 @@ export function createModernAsphaltTextures(): ModernAsphaltTextureSet {
   const aColorImg = aColorCtx.createImageData(aSize, aSize);
   const ac = aColorImg.data;
 
-  // Base multi-scale asphalt bitumen + crushed basalt/granite aggregate
   for (let y = 0; y < aSize; y++) {
     const v = y / aSize;
     for (let x = 0; x < aSize; x++) {
@@ -216,55 +225,46 @@ export function createModernAsphaltTextures(): ModernAsphaltTextureSet {
       const pixelGrain = hash2i(x, y, 89);
       const speckSeed = hash2i(x, y, 131);
 
-      // Fine realistic compacted HMA mineral aggregate (no harsh static or white glitter)
-      const stoneA = Math.pow(coarseChip, 1.22);
-      const stoneB = Math.pow(fineChip, 1.28);
-      const aggHeight = 0.24 * macro + 0.18 * mid + 0.28 * stoneA + 0.20 * stoneB + 0.10 * pixelGrain;
+      const stoneA = Math.pow(coarseChip, 1.24);
+      const stoneB = Math.pow(fineChip, 1.30);
+      const aggHeight = 0.22 * macro + 0.16 * mid + 0.30 * stoneA + 0.22 * stoneB + 0.10 * pixelGrain;
       aHeight[idx] = aggHeight;
 
-      // Rich modern satin-matte charcoal-black asphalt (#1f2227 - #2e3239)
-      let lum = 34 + (macro - 0.5) * 12 + (mid - 0.5) * 9 + (rollerStreak - 0.5) * 4;
-      lum += (stoneA - 0.40) * 13 + (stoneB - 0.38) * 10 + (pixelGrain - 0.5) * 7;
+      // Rich compacted HMA charcoal-black asphalt (#1d2025 - #2a2e34)
+      let lum = 31 + (macro - 0.5) * 9 + (mid - 0.5) * 7 + (rollerStreak - 0.5) * 3.5;
+      lum += (stoneA - 0.40) * 11 + (stoneB - 0.38) * 9 + (pixelGrain - 0.5) * 6;
 
       let rTint = 0;
       let gTint = 1;
-      let bTint = 3;
-      let rough = 0.78 - (stoneA - 0.40) * 0.08 + (0.5 - mid) * 0.06 + (pixelGrain - 0.5) * 0.05;
-      let ao = 0.78 + aggHeight * 0.24;
+      let bTint = 2.5;
+      let rough = 0.80 - (stoneA - 0.40) * 0.08 + (0.5 - mid) * 0.05 + (pixelGrain - 0.5) * 0.04;
+      let ao = 0.80 + aggHeight * 0.22;
 
-      if (speckSeed > 0.968) {
-        // Subtle crushed quartz/feldspar micro-chip (muted so sunlight never glitters)
-        lum += 14 + (speckSeed - 0.968) * 260;
-        rTint += 2;
-        gTint += 2;
+      if (speckSeed > 0.974) {
+        lum += 11 + (speckSeed - 0.974) * 190;
+        rTint += 1.5;
+        gTint += 1.5;
         bTint += 1;
-        rough -= 0.05;
-        aHeight[idx] += 0.06;
-      } else if (speckSeed > 0.915) {
-        // Mid-grey basalt/granite grain
-        lum += 8 + (speckSeed - 0.915) * 95;
-        rough -= 0.03;
-        aHeight[idx] += 0.04;
+        rough -= 0.04;
+        aHeight[idx] += 0.035;
+      } else if (speckSeed > 0.922) {
+        lum += 6 + (speckSeed - 0.922) * 75;
+        rough -= 0.025;
+        aHeight[idx] += 0.025;
       } else if (speckSeed < 0.07) {
-        // Dark bitumen binder pocket
-        lum -= 7;
-        rough -= 0.06;
-        ao -= 0.10;
-        aHeight[idx] -= 0.05;
+        lum -= 6;
+        rough -= 0.04;
+        ao -= 0.08;
+        aHeight[idx] -= 0.03;
       }
 
-      // Subtle blended resurfacing patch (soft feathered tonal shift, zero wireframe rim line)
-      const pu = (u - 0.29) / 0.13;
-      const pv = (v - 0.73) / 0.11;
-      const patchDist = Math.max(Math.abs(pu), Math.abs(pv));
-      if (patchDist < 1.0) {
-        const feather = Math.min(1, (1 - patchDist) * 4.5);
-        lum -= 4.5 * feather;
-        rough -= 0.05 * feather;
-      }
+      // Smooth organic aggregate tonal undulation (zero rectangular/wireframe patch seams)
+      const tonalWave = tileNoise(u, v, 2, 199);
+      lum += (tonalWave - 0.5) * 5;
+      rough += (0.5 - tonalWave) * 0.04;
 
-      aRough[idx] = Math.max(0.46, Math.min(0.95, rough));
-      aAo[idx] = Math.max(0.45, Math.min(1.0, ao));
+      aRough[idx] = Math.max(0.48, Math.min(0.95, rough));
+      aAo[idx] = Math.max(0.48, Math.min(1.0, ao));
 
       const p = idx * 4;
       ac[p] = clampByte(lum + rTint);
@@ -274,14 +274,14 @@ export function createModernAsphaltTextures(): ModernAsphaltTextureSet {
     }
   }
 
-  // Paint 2 very subtle natural bitumen-sealed hairline cracks (matte-satin, zero white edge sparkle)
+  // Paint 2 ultra-subtle feathered hairline cracks (zero harsh normal step rings!)
   const drawCrack = (startU: number, startV: number, angle: number, length: number, seed: number) => {
     let cu = startU;
     let cv = startV;
     let dir = angle;
     const steps = Math.floor(length);
     for (let s = 0; s < steps; s++) {
-      const wobble = (tileNoise(cu, cv, 14, seed) - 0.5) * 0.20;
+      const wobble = (tileNoise(cu, cv, 14, seed) - 0.5) * 0.22;
       dir += wobble;
       cu = (cu + Math.cos(dir) * 0.0020 + 1) % 1;
       cv = (cv + Math.sin(dir) * 0.0020 + 1) % 1;
@@ -290,27 +290,28 @@ export function createModernAsphaltTextures(): ModernAsphaltTextureSet {
       for (let oy = -2; oy <= 2; oy++) {
         for (let ox = -2; ox <= 2; ox++) {
           const dist = Math.hypot(ox, oy);
-          if (dist > 2.0) continue;
+          if (dist > 2.2) continue;
           const sx = (px + ox + aSize) % aSize;
           const sy = (py + oy + aSize) % aSize;
           const idx = sy * aSize + sx;
           const p = idx * 4;
-          const tarMask = Math.max(0, 1 - dist / 2.0);
-          ac[p] = clampByte(ac[p] * (1 - tarMask * 0.42) + 18 * tarMask * 0.42);
-          ac[p + 1] = clampByte(ac[p + 1] * (1 - tarMask * 0.42) + 19 * tarMask * 0.42);
-          ac[p + 2] = clampByte(ac[p + 2] * (1 - tarMask * 0.42) + 22 * tarMask * 0.42);
-          aRough[idx] = aRough[idx] * (1 - tarMask * 0.65) + 0.44 * tarMask * 0.65;
-          aHeight[idx] -= dist < 0.9 ? 0.05 : 0.0;
-          aAo[idx] *= 1 - tarMask * 0.20;
+          const t = 1 - dist / 2.2;
+          const tarMask = t * t * (3 - 2 * t);
+          ac[p] = clampByte(ac[p] * (1 - tarMask * 0.34) + 17 * tarMask * 0.34);
+          ac[p + 1] = clampByte(ac[p + 1] * (1 - tarMask * 0.34) + 18 * tarMask * 0.34);
+          ac[p + 2] = clampByte(ac[p + 2] * (1 - tarMask * 0.34) + 21 * tarMask * 0.34);
+          aRough[idx] = aRough[idx] * (1 - tarMask * 0.35) + 0.56 * tarMask * 0.35;
+          aHeight[idx] -= tarMask * 0.014;
+          aAo[idx] *= 1 - tarMask * 0.14;
         }
       }
     }
   };
-  drawCrack(0.62, 0.14, 1.38, 130, 211);
-  drawCrack(0.08, 0.34, 0.22, 95, 307);
+  drawCrack(0.62, 0.14, 1.38, 110, 211);
+  drawCrack(0.08, 0.34, 0.22, 80, 307);
 
   aColorCtx.putImageData(aColorImg, 0, 0);
-  const asphaltNormalCanvas = buildNormalFromHeight(aHeight, aSize, 1.45, true)!;
+  const asphaltNormalCanvas = buildNormalFromHeight(aHeight, aSize, 1.25, true)!;
   const asphaltRoughCanvas = buildGrayscaleCanvas(aRough, aSize)!;
   const asphaltAoCanvas = buildGrayscaleCanvas(aAo, aSize)!;
 
@@ -334,19 +335,17 @@ export function createModernAsphaltTextures(): ModernAsphaltTextureSet {
       const grain = hash2i(x, y, 547);
       const streak = tileNoise(u, v * 0.5, 16, 577);
 
-      let lum = 158 + (m - 0.5) * 26 + (f - 0.5) * 16 + (grain - 0.5) * 14;
-      // Subtle rainwater weathering streaks across top and face
-      lum -= (streak - 0.45) * 20;
+      let lum = 158 + (m - 0.5) * 24 + (f - 0.5) * 15 + (grain - 0.5) * 12;
+      lum -= (streak - 0.45) * 18;
 
-      // Subtle concrete air-bubble pinhole pores
-      let h = 0.5 + (m - 0.5) * 0.25 + (f - 0.5) * 0.18 + (grain - 0.5) * 0.12;
-      let ao = 0.88 + (f - 0.5) * 0.18;
-      let rough = 0.80 + (grain - 0.5) * 0.14;
+      let h = 0.5 + (m - 0.5) * 0.24 + (f - 0.5) * 0.16 + (grain - 0.5) * 0.10;
+      let ao = 0.89 + (f - 0.5) * 0.16;
+      let rough = 0.82 + (grain - 0.5) * 0.12;
 
-      if (hash2i(x, y, 613) > 0.985) {
-        lum -= 42;
-        h -= 0.35;
-        ao -= 0.35;
+      if (hash2i(x, y, 613) > 0.986) {
+        lum -= 38;
+        h -= 0.30;
+        ao -= 0.30;
         rough = 0.94;
       }
 
@@ -361,111 +360,124 @@ export function createModernAsphaltTextures(): ModernAsphaltTextureSet {
     }
   }
   cColorCtx.putImageData(cColorImg, 0, 0);
-  const curbNormalCanvas = buildNormalFromHeight(cHeight, cSize, 2.0, true)!;
+  const curbNormalCanvas = buildNormalFromHeight(cHeight, cSize, 1.85, true)!;
   const curbRoughCanvas = buildGrayscaleCanvas(cRough, cSize)!;
   const curbAoCanvas = buildGrayscaleCanvas(cAo, cSize)!;
 
-  // ---- 3. Municipal Cast-Iron Manhole Cover (256x256 circular relief) ----
-  const mSize = 256;
+  // ---- 3. High-Detail Cast-Iron Municipal Manhole Cover (512x512 full-bleed circular cap) ----
+  const mSize = 512;
   const mHeight = new Float32Array(mSize * mSize);
   const mColorCanvas = makeCanvas(mSize, mSize)!;
   const mCtx = mColorCanvas.getContext('2d')!;
-  mCtx.fillStyle = '#24262a';
+  mCtx.fillStyle = '#26292e';
   mCtx.fillRect(0, 0, mSize, mSize);
 
   const cx = mSize / 2;
   const cy = mSize / 2;
-  // Outer recessed dark collar ring
+
+  // Full-bleed cast-iron seat rim (CylinderGeometry top-cap UVs span radius 256)
   mCtx.beginPath();
-  mCtx.arc(cx, cy, 122, 0, Math.PI * 2);
-  mCtx.fillStyle = '#1b1d20';
+  mCtx.arc(cx, cy, 248, 0, Math.PI * 2);
+  mCtx.fillStyle = '#2a2d33';
   mCtx.fill();
-  // Cast-iron rim ring
+
+  // Outer seating groove & subtle road-dust/oxidized iron ring
   mCtx.beginPath();
-  mCtx.arc(cx, cy, 114, 0, Math.PI * 2);
-  mCtx.strokeStyle = '#3b3e44';
+  mCtx.arc(cx, cy, 240, 0, Math.PI * 2);
+  mCtx.strokeStyle = '#181a1e';
   mCtx.lineWidth = 10;
   mCtx.stroke();
-  // Subtle rust/road-dust patina in rim groove
+
   mCtx.beginPath();
-  mCtx.arc(cx, cy, 106, 0, Math.PI * 2);
-  mCtx.strokeStyle = 'rgba(110, 82, 58, 0.35)';
-  mCtx.lineWidth = 4;
+  mCtx.arc(cx, cy, 224, 0, Math.PI * 2);
+  mCtx.strokeStyle = '#484d55';
+  mCtx.lineWidth = 14;
+  mCtx.stroke();
+
+  mCtx.beginPath();
+  mCtx.arc(cx, cy, 212, 0, Math.PI * 2);
+  mCtx.strokeStyle = 'rgba(116, 86, 62, 0.32)';
+  mCtx.lineWidth = 6;
   mCtx.stroke();
 
   // Concentric ribbed rings
-  for (const r of [94, 72, 48, 26]) {
+  for (const r of [188, 146, 100, 56]) {
     mCtx.beginPath();
     mCtx.arc(cx, cy, r, 0, Math.PI * 2);
-    mCtx.strokeStyle = '#474b52';
-    mCtx.lineWidth = 4;
+    mCtx.strokeStyle = '#4c5159';
+    mCtx.lineWidth = 7;
     mCtx.stroke();
   }
-  // Radial spokes + diamond anti-slip lugs
-  for (let i = 0; i < 24; i++) {
-    const a = (i / 24) * Math.PI * 2;
+
+  // Radial stiffening ribs + staggered diamond anti-slip lugs
+  for (let i = 0; i < 32; i++) {
+    const a = (i / 32) * Math.PI * 2;
     mCtx.save();
     mCtx.translate(cx, cy);
     mCtx.rotate(a);
-    mCtx.fillStyle = i % 2 === 0 ? '#4d5159' : '#3a3d43';
-    mCtx.fillRect(52, -3, 18, 6);
-    mCtx.fillRect(76, -3.5, 16, 7);
-    if (i % 3 === 0) {
-      mCtx.fillRect(28, -2.5, 18, 5);
+    mCtx.fillStyle = i % 2 === 0 ? '#555b64' : '#40454d';
+    mCtx.fillRect(106, -5, 34, 10);
+    mCtx.fillRect(152, -5.5, 30, 11);
+    if (i % 2 === 0) {
+      mCtx.fillRect(62, -4, 32, 8);
     }
     mCtx.restore();
   }
-  // Cross-hatch waffle center
+
+  // Cross-hatch waffle anti-slip medallion center
   mCtx.save();
   mCtx.beginPath();
-  mCtx.arc(cx, cy, 25, 0, Math.PI * 2);
+  mCtx.arc(cx, cy, 52, 0, Math.PI * 2);
   mCtx.clip();
-  mCtx.fillStyle = '#2d3036';
-  mCtx.fillRect(cx - 28, cy - 28, 56, 56);
-  mCtx.strokeStyle = '#4e525a';
-  mCtx.lineWidth = 3;
-  for (let g = -24; g <= 24; g += 8) {
+  mCtx.fillStyle = '#2c3037';
+  mCtx.fillRect(cx - 56, cy - 56, 112, 112);
+  mCtx.strokeStyle = '#585e67';
+  mCtx.lineWidth = 5;
+  for (let g = -48; g <= 48; g += 16) {
     mCtx.beginPath();
-    mCtx.moveTo(cx + g, cy - 28);
-    mCtx.lineTo(cx + g, cy + 28);
+    mCtx.moveTo(cx + g, cy - 56);
+    mCtx.lineTo(cx + g, cy + 56);
     mCtx.stroke();
     mCtx.beginPath();
-    mCtx.moveTo(cx - 28, cy + g);
-    mCtx.lineTo(cx + 28, cy + g);
+    mCtx.moveTo(cx - 56, cy + g);
+    mCtx.lineTo(cx + 56, cy + g);
     mCtx.stroke();
   }
   mCtx.restore();
-  // Two rectangular lifting key slots
-  mCtx.fillStyle = '#0d0e10';
-  mCtx.fillRect(cx - 88, cy - 5, 14, 10);
-  mCtx.fillRect(cx + 74, cy - 5, 14, 10);
+
+  // Twin recessed lifting key slots + hinge boss
+  mCtx.fillStyle = '#0c0d10';
+  mCtx.fillRect(cx - 178, cy - 9, 26, 18);
+  mCtx.fillRect(cx + 152, cy - 9, 26, 18);
+  mCtx.fillStyle = '#525760';
+  mCtx.fillRect(cx - 18, cy - 234, 36, 16);
 
   const mImgData = mCtx.getImageData(0, 0, mSize, mSize).data;
   for (let i = 0; i < mSize * mSize; i++) {
     mHeight[i] = mImgData[i * 4] / 255;
   }
-  const manholeNormalCanvas = buildNormalFromHeight(mHeight, mSize, 3.2, false)!;
+  const manholeNormalCanvas = buildNormalFromHeight(mHeight, mSize, 3.0, false)!;
 
-  // ---- 4. Slotted Roadside Storm-Drain Grate (256x128) ----
-  const dw = 256;
-  const dh = 128;
+  // ---- 4. Heavy-Duty Slotted Roadside Storm-Drain Grate (512x256) ----
+  const dw = 512;
+  const dh = 256;
   const dCanvas = makeCanvas(dw, dh)!;
   const dCtx = dCanvas.getContext('2d')!;
-  dCtx.fillStyle = '#121315';
+  dCtx.fillStyle = '#0b0c0e';
   dCtx.fillRect(0, 0, dw, dh);
-  // Heavy iron outer frame
-  dCtx.strokeStyle = '#3c4046';
-  dCtx.lineWidth = 14;
-  dCtx.strokeRect(7, 7, dw - 14, dh - 14);
-  // Longitudinal center spine
-  dCtx.fillStyle = '#3b3f45';
-  dCtx.fillRect(10, dh / 2 - 6, dw - 20, 12);
-  // Heavy cast-iron transverse bars leaving dark deep drainage slots
-  for (let x = 22; x < dw - 22; x += 22) {
-    dCtx.fillStyle = '#484c53';
-    dCtx.fillRect(x, 12, 9, dh - 24);
-    dCtx.fillStyle = 'rgba(130, 102, 72, 0.25)';
-    dCtx.fillRect(x + 9, 12, 2, dh - 24);
+  // Heavy ductile-iron outer perimeter flange
+  dCtx.strokeStyle = '#3f444c';
+  dCtx.lineWidth = 24;
+  dCtx.strokeRect(12, 12, dw - 24, dh - 24);
+  // Center longitudinal load rib
+  dCtx.fillStyle = '#444951';
+  dCtx.fillRect(18, dh / 2 - 12, dw - 36, 24);
+  // Heavy transverse slotted bars with subtle gutter oxide patina
+  for (let x = 36; x < dw - 36; x += 40) {
+    dCtx.fillStyle = '#4e545d';
+    dCtx.fillRect(x, 22, 17, dh - 44);
+    dCtx.fillStyle = 'rgba(130, 102, 72, 0.24)';
+    dCtx.fillRect(x + 17, 22, 3, dh - 44);
   }
   const dNormalCanvas = makeCanvas(dw, dh)!;
   const dnCtx = dNormalCanvas.getContext('2d')!;
@@ -501,7 +513,6 @@ export function createModernAsphaltTextures(): ModernAsphaltTextureSet {
       const n1 = tileNoise(u, v, 8, 901);
       const n2 = tileNoise(u, v, 24, 929);
       const chip = hash2i(x, y, 977);
-      // Crisp warm-white road paint subtly scuffed by tires (shows tiny dark asphalt pits through paint)
       const edgeFade = Math.min(u, 1 - u) < 0.04 || Math.min(v, 1 - v) < 0.03 ? 0.72 : 1.0;
       let paintLum = 228 + (n1 - 0.5) * 18 + (n2 - 0.5) * 14;
       let alpha = 248 * edgeFade;
@@ -550,16 +561,16 @@ export function createModernAsphaltTextures(): ModernAsphaltTextureSet {
  * Photorealistic modern black asphalt shader with:
  * - World-space macro bitumen aging (eliminates visible tiling)
  * - Dual polished tire-track wear bands (darker + smoother specular sheen)
- * - Faint center oil-drip darkening & glossy tar-sealed macro hairline cracks
- * - Subtle rain-damp sheen patches & dark concrete gutter edge drainage strip
+ * - Faint center oil-drip darkening & subtle rain-damp sheen
+ * - Realistic precast concrete gutter drainage channel along curb toe
  * - Anti-aliased thermoplastic dashed amber centerline & solid white edge shoulder lines
- * - Subtle retroreflective night glow on road paint markings
+ *   positioned cleanly inside the gutter pan so drains never clip the white stripe
  */
 export function applyModernAsphaltShader(
   mat: THREE.MeshStandardMaterial,
   mode: 'ribbon' | 'apron',
 ): void {
-  mat.customProgramCacheKey = () => `modern-black-asphalt-${mode}-v1`;
+  mat.customProgramCacheKey = () => `modern-black-asphalt-${mode}-v3`;
   mat.onBeforeCompile = (shader) => {
     shader.vertexShader = `
       varying vec3 vAsphWorldPos;
@@ -569,9 +580,9 @@ export function applyModernAsphaltShader(
       ${
         mode === 'ribbon'
           ? `attribute float aRoadDist;
-             attribute float aRoadMarkMask;
+             attribute vec3 aRoadMarkMask;
              varying float vRoadDist;
-             varying float vRoadMarkMask;`
+             varying vec3 vRoadMarkMask;`
           : ''
       }
       ${shader.vertexShader}
@@ -588,7 +599,7 @@ export function applyModernAsphaltShader(
       varying vec3 vAsphWorldPos;
       varying vec2 vAsphUv;
       varying float vRoadCross;
-      ${mode === 'ribbon' ? 'varying float vRoadDist;\n      varying float vRoadMarkMask;' : ''}
+      ${mode === 'ribbon' ? 'varying float vRoadDist;\n      varying vec3 vRoadMarkMask;' : ''}
 
       float asphHash(vec2 p) {
         p = fract(p * vec2(127.1, 311.7));
@@ -632,79 +643,73 @@ export function applyModernAsphaltShader(
                float fineWear = asphNoise(wp * 2.1 + vec2(11.4, 2.7));
                float paintChatter = asphNoise(wp * 14.0);
 
-               // Subtle world-scale oxidation variation (fresh deep black vs slightly sun-aged dark slate)
                vec3 freshBlack = vec3(0.84, 0.86, 0.90);
                vec3 agedSlate = vec3(1.16, 1.15, 1.12);
                diffuseColor.rgb *= mix(freshBlack, agedSlate, macroAge);
 
                float absX = abs(vRoadCross);
 
-               // Dual wheel-track wear polish in both lanes (lane centers ~ +/-0.43, wheel tracks ~ +/-0.24 & +/-0.62)
-               float trackInner = exp(-pow((absX - 0.24) / 0.095, 2.0));
-               float trackOuter = exp(-pow((absX - 0.62) / 0.095, 2.0));
+               // Dual wheel-track wear polish in both lanes (lane centers ~ +/-0.40)
+               float trackInner = exp(-pow((absX - 0.22) / 0.09, 2.0));
+               float trackOuter = exp(-pow((absX - 0.56) / 0.09, 2.0));
                float wheelTrack = clamp(trackInner + trackOuter, 0.0, 1.0);
                diffuseColor.rgb *= mix(1.0, 0.84, wheelTrack * 0.72);
                asphRoughDelta -= wheelTrack * 0.16;
 
                // Faint oil-drip band right down the middle of each lane
-               float laneCenter = exp(-pow((absX - 0.43) / 0.065, 2.0));
+               float laneCenter = exp(-pow((absX - 0.39) / 0.065, 2.0));
                diffuseColor.rgb *= mix(1.0, 0.89, laneCenter * (0.4 + 0.6 * midPatch));
                asphRoughDelta -= laneCenter * 0.06 * midPatch;
 
-               // Very subtle smooth bitumen aging streaks (no glittery crack wires)
-               float crackField = abs(asphFbm(wp * 0.30 + vec2(18.0, 5.0)) - 0.50);
-               float crackLine = 1.0 - smoothstep(0.004, 0.015, crackField);
-               float crackGate = smoothstep(0.62, 0.78, midPatch);
-               float tarCrack = crackLine * crackGate * (1.0 - smoothstep(0.82, 0.90, absX));
-               diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.018, 0.019, 0.022), tarCrack * 0.42);
-               asphRoughDelta -= tarCrack * 0.16;
+               // Subtle damp low-spot satin sheen
+               float dampMask = smoothstep(0.68, 0.88, asphFbm(wp * 0.16 + vec2(41.3, 13.7)));
+               float edgeDamp = smoothstep(0.80, 0.97, absX) * 0.35;
+               float damp = clamp(dampMask * 0.42 + edgeDamp * midPatch, 0.0, 1.0);
+               diffuseColor.rgb *= mix(1.0, 0.84, damp * 0.46);
+               asphRoughDelta -= damp * 0.20;
 
-               // Subtle damp low-spot satin sheen (natural sky & streetlamp reflections without mirror glare)
-               float dampMask = smoothstep(0.66, 0.86, asphFbm(wp * 0.16 + vec2(41.3, 13.7)));
-               float edgeDamp = smoothstep(0.76, 0.96, absX) * 0.35;
-               float damp = clamp(dampMask * 0.45 + edgeDamp * midPatch, 0.0, 1.0);
-               diffuseColor.rgb *= mix(1.0, 0.82, damp * 0.48);
-               asphRoughDelta -= damp * 0.22;
+               // ---- Anti-aliased Thermoplastic Road Markings & Gutter Gates (L, Center, R) ----
+               float sideMask = vRoadCross < 0.0
+                 ? smoothstep(0.32, 0.68, vRoadMarkMask.x)
+                 : smoothstep(0.32, 0.68, vRoadMarkMask.z);
+               float centerGate = smoothstep(0.32, 0.68, vRoadMarkMask.y);
 
-               // ---- Anti-aliased Thermoplastic Road Markings Gate (also suppresses gutter at intersections!) ----
-               float markGate = smoothstep(0.22, 0.78, vRoadMarkMask);
-
-               // Concrete drainage gutter strip along curb shoulders (|vRoadCross| 0.875..1.0), cleanly open at junctions
-               float gutterMask = smoothstep(0.872, 0.902, absX) * markGate;
-               vec3 gutterCol = vec3(0.125, 0.128, 0.132) * mix(0.86, 1.12, fineWear);
-               // Dark trapped road grit shadow directly against the vertical curb toe
-               float curbToeAO = smoothstep(0.94, 1.0, absX);
-               gutterCol *= mix(1.0, 0.50, curbToeAO);
+               // Concrete drainage gutter pan along curb toe (|vRoadCross| 0.905..1.0 -> 2.17..2.40m on 4.8m road)
+               float gutterMask = smoothstep(0.896, 0.910, absX) * sideMask;
+               float gutterJoint = smoothstep(0.47, 0.498, abs(fract(vRoadDist / 1.15) - 0.5));
+               vec3 gutterCol = vec3(0.215, 0.220, 0.225) * mix(0.90, 1.10, fineWear);
+               gutterCol *= mix(1.0, 0.62, gutterJoint * 0.7);
+               float curbToeAO = smoothstep(0.962, 1.0, absX);
+               gutterCol *= mix(1.0, 0.48, curbToeAO);
                diffuseColor.rgb = mix(diffuseColor.rgb, gutterCol, gutterMask);
 
-               // Weathering chips so paint reads realistically bonded to textured asphalt
-               float paintWear = mix(0.82, 1.0, smoothstep(0.20, 0.58, paintChatter)) * (0.92 + 0.08 * fineWear);
+               float paintWear = mix(0.92, 1.0, smoothstep(0.20, 0.58, paintChatter)) * (0.96 + 0.04 * fineWear);
 
-               // Solid off-white shoulder edge lines (|vRoadCross| ~ 0.805..0.855, ~10cm wide)
-               float edgeAA = max(0.004, fwidth(absX) * 1.15);
+               // Solid off-white shoulder edge lines (|vRoadCross| 0.790..0.838 -> 1.90..2.01m, crisp 11.5cm band clear of gutter)
+               float edgeAA = max(0.0035, fwidth(absX) * 1.15);
                float edgeLine =
-                 smoothstep(0.798 - edgeAA, 0.798 + edgeAA, absX) *
-                 (1.0 - smoothstep(0.852 - edgeAA, 0.852 + edgeAA, absX));
-               float edgeAlpha = edgeLine * markGate * paintWear;
-               vec3 whitePaint = vec3(0.76, 0.75, 0.72);
-               diffuseColor.rgb = mix(diffuseColor.rgb, whitePaint, edgeAlpha * 0.92);
+                 smoothstep(0.790 - edgeAA, 0.790 + edgeAA, absX) *
+                 (1.0 - smoothstep(0.838 - edgeAA, 0.838 + edgeAA, absX));
+               float edgeAlpha = edgeLine * sideMask * paintWear;
+               vec3 whitePaint = vec3(0.87, 0.86, 0.83);
+               diffuseColor.rgb = mix(diffuseColor.rgb, whitePaint, edgeAlpha * 0.96);
                asphRoughDelta -= edgeAlpha * 0.16;
-               asphMarkGlow += whitePaint * edgeAlpha * 0.08;
+               asphMarkGlow += whitePaint * edgeAlpha * 0.10;
 
                // Crisp dashed golden-amber traffic centerline (2.8m dash / 3.0m gap -> 5.8m cycle)
-               float centerAA = max(0.003, fwidth(absX) * 1.15);
-               float centerStripe = 1.0 - smoothstep(0.029 - centerAA, 0.029 + centerAA, absX);
+               float centerAA = max(0.0025, fwidth(absX) * 1.15);
+               float centerStripe = 1.0 - smoothstep(0.025 - centerAA, 0.025 + centerAA, absX);
                float cycle = 5.8;
                float dashCoord = mod(vRoadDist, cycle);
                float dAA = max(0.025, fwidth(vRoadDist) * 1.2);
                float dashOn =
                  smoothstep(0.0, dAA, dashCoord) *
                  (1.0 - smoothstep(2.8 - dAA, 2.8 + dAA, dashCoord));
-               float centerAlpha = centerStripe * dashOn * markGate * paintWear;
-               vec3 yellowPaint = vec3(0.84, 0.58, 0.11);
-               diffuseColor.rgb = mix(diffuseColor.rgb, yellowPaint, centerAlpha * 0.95);
+               float centerAlpha = centerStripe * dashOn * centerGate * paintWear;
+               vec3 yellowPaint = vec3(0.90, 0.65, 0.14);
+               diffuseColor.rgb = mix(diffuseColor.rgb, yellowPaint, centerAlpha * 0.96);
                asphRoughDelta -= centerAlpha * 0.18;
-               asphMarkGlow += yellowPaint * centerAlpha * 0.11;
+               asphMarkGlow += yellowPaint * centerAlpha * 0.12;
              }`
           : `#include <color_fragment>
              float asphRoughDelta = 0.0;
@@ -714,7 +719,6 @@ export function applyModernAsphaltShader(
                float macroAge = asphFbm(wp * 0.09);
                float fineWear = asphNoise(wp * 2.2);
                diffuseColor.rgb *= mix(vec3(0.90, 0.92, 0.96), vec3(1.12, 1.10, 1.08), macroAge);
-               // Subtle honed dark basalt plaza ring sheen
                float rimFade = smoothstep(0.82, 1.0, abs(vRoadCross));
                diffuseColor.rgb *= mix(1.0, 0.72, rimFade * 0.6);
                asphRoughDelta -= (0.10 + 0.08 * fineWear);
@@ -738,7 +742,7 @@ export function applyModernAsphaltShader(
  * subtle per-block luminance variation, gutter splash grime at road toe, and grounded verge base.
  */
 export function applyModernCurbShader(mat: THREE.MeshStandardMaterial): void {
-  mat.customProgramCacheKey = () => 'modern-concrete-curb-v1';
+  mat.customProgramCacheKey = () => 'modern-concrete-curb-v2';
   mat.onBeforeCompile = (shader) => {
     shader.vertexShader = `
       varying vec3 vCurbWorldPos;
@@ -779,34 +783,34 @@ export function applyModernCurbShader(mat: THREE.MeshStandardMaterial): void {
       '#include <color_fragment>',
       `#include <color_fragment>
        {
-         // Precast concrete block joints every ~1.15m along road (uv.y is v = dist * 0.25)
-         float blockIdx = floor(vCurbUv.y * 3.45);
+         // Precast concrete block expansion joints every ~1.15m along road (uv.y = dist * 0.25)
+         float blockIdx = floor(vCurbUv.y * 3.478);
          float blockRand = curbHash(blockIdx + 17.3);
-         float blockFract = abs(fract(vCurbUv.y * 3.45) - 0.5);
-         float joint = smoothstep(0.468, 0.496, blockFract);
+         float blockFract = abs(fract(vCurbUv.y * 3.478) - 0.5);
+         float joint = smoothstep(0.472, 0.497, blockFract);
          float weather = curbNoise(vCurbWorldPos.xz * 1.1);
 
-         diffuseColor.rgb *= mix(0.91, 1.08, blockRand);
-         diffuseColor.rgb *= mix(0.93, 1.06, weather);
-         diffuseColor.rgb *= mix(1.0, 0.44, joint * 0.85);
+         diffuseColor.rgb *= mix(0.92, 1.07, blockRand);
+         diffuseColor.rgb *= mix(0.93, 1.05, weather);
+         diffuseColor.rgb *= mix(1.0, 0.42, joint * 0.85);
 
          // Road-splash grime & dark rubber scuff at the inner road-facing curb toe (uv.x -> 0)
-         float roadSplash = 1.0 - smoothstep(0.0, 0.28, vCurbUv.x);
-         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.14, 0.145, 0.15), roadSplash * 0.48);
+         float roadSplash = 1.0 - smoothstep(0.0, 0.24, vCurbUv.x);
+         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.14, 0.145, 0.15), roadSplash * 0.46);
 
          // Subtle mossy earth grounding on outer verge side (uv.x -> 1)
          float outerGrime = smoothstep(0.76, 1.0, vCurbUv.x);
-         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.24, 0.27, 0.20), outerGrime * 0.45);
+         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.22, 0.26, 0.18), outerGrime * 0.52);
        }`,
     );
   };
 }
 
 /**
- * Adds ultra-detailed instanced 3D modern road hardware in very few draw calls:
+ * Adds ultra-detailed instanced 3D modern road hardware in minimal draw calls:
  * - Raised cast-aluminum cat's-eye retroreflective studs (amber centerline + white edges)
- * - Cast-iron circular manhole covers & outer collars
- * - Roadside slotted cast-iron storm-drain grates flush in gutter channels
+ * - Exact spline-centered cast-iron circular manhole covers, beveled iron frames, and asphalt saw-cut collars
+ * - Gutter-contained cast-iron storm-drain frames & slotted grates (strictly clear of white edge lines)
  * - Weathered thermoplastic zebra crosswalk bars & stop lines at plaza approaches
  */
 export function buildModernRoadHardware(
@@ -847,9 +851,10 @@ export function buildModernRoadHardware(
     return dummy.matrix.clone();
   };
 
-  // Collect instance transforms with exact dash-gap phase interpolation (zero drift!)
-  const manholeMatrices: THREE.Matrix4[] = [];
+  const manholePatchMatrices: THREE.Matrix4[] = [];
   const manholeCollarMatrices: THREE.Matrix4[] = [];
+  const manholeMatrices: THREE.Matrix4[] = [];
+  const drainFrameMatrices: THREE.Matrix4[] = [];
   const drainMatrices: THREE.Matrix4[] = [];
   const studBodyMatrices: THREE.Matrix4[] = [];
   const amberLensMatrices: THREE.Matrix4[] = [];
@@ -861,14 +866,21 @@ export function buildModernRoadHardware(
   const lerpSample = (a: RoadHardwareSample, b: RoadHardwareSample, targetDist: number) => {
     const span = Math.max(1e-5, b.dist - a.dist);
     const t = Math.max(0, Math.min(1, (targetDist - a.dist) / span));
+    const exact = a.evalCenterAtDist?.(targetDist);
+    const tanX = exact ? exact.tanX : a.tanX + (b.tanX - a.tanX) * t;
+    const tanZ = exact ? exact.tanZ : a.tanZ + (b.tanZ - a.tanZ) * t;
+    const dirX = exact ? exact.dirX : a.dirX + (b.dirX - a.dirX) * t;
+    const dirZ = exact ? exact.dirZ : a.dirZ + (b.dirZ - a.dirZ) * t;
+    const tLen = Math.hypot(tanX, tanZ) || 1;
+    const dLen = Math.hypot(dirX, dirZ) || 1;
     return {
-      centerX: a.centerX + (b.centerX - a.centerX) * t,
-      centerZ: a.centerZ + (b.centerZ - a.centerZ) * t,
-      dirX: a.dirX + (b.dirX - a.dirX) * t,
-      dirZ: a.dirZ + (b.dirZ - a.dirZ) * t,
-      tanX: a.tanX + (b.tanX - a.tanX) * t,
+      centerX: exact ? exact.x : a.centerX + (b.centerX - a.centerX) * t,
+      centerZ: exact ? exact.z : a.centerZ + (b.centerZ - a.centerZ) * t,
+      dirX: dirX / dLen,
+      dirZ: dirZ / dLen,
+      tanX: tanX / tLen,
       tanY: a.tanY + (b.tanY - a.tanY) * t,
-      tanZ: a.tanZ + (b.tanZ - a.tanZ) * t,
+      tanZ: tanZ / tLen,
       deckY: a.deckY + (b.deckY - a.deckY) * t,
       crownLift: a.crownLift + (b.crownLift - a.crownLift) * t,
       width: a.width,
@@ -884,23 +896,22 @@ export function buildModernRoadHardware(
     const prev = samples[i - 1];
     const s = samples[i];
     if (s.dist < prev.dist || s.dist < prevDist) {
-      // New road chain boundary — skip cross-chain segment
       prevDist = s.dist;
       nextDrainDist = s.dist + 11 + (i % 7);
       chainGapIdx = 0;
       continue;
     }
     prevDist = s.dist;
-    if (s.deckY <= -0.1 || prev.deckY <= -0.1) continue;
+    if (s.inPond || prev.inPond) continue;
 
-    // 1 & 3. Exact dash-gap-centered manholes & retroreflective cat's-eye studs (zero drift onto yellow dashes!)
+    // 1. Exact spline-centered manholes & retroreflective cat's-eye studs inside yellow dash gaps
     const startCycle = Math.floor((prev.dist - GAP_CENTER_OFFSET) / DASH_CYCLE) + 1;
     const endCycle = Math.floor((s.dist - GAP_CENTER_OFFSET) / DASH_CYCLE);
     for (let cyc = startCycle; cyc <= endCycle; cyc++) {
       const gapDist = cyc * DASH_CYCLE + GAP_CENTER_OFFSET;
-      if (gapDist < prev.dist || gapDist > s.dist || gapDist < 4.0) continue;
+      if (gapDist < prev.dist || gapDist > s.dist || gapDist < 4.5) continue;
       const interp = lerpSample(prev, s, gapDist);
-      if (interp.deckY <= -0.1 || interp.markMask < 0.88) continue;
+      if (interp.markMask < 0.92) continue;
 
       const hasFullCurbs =
         prev.hasLeftCurb &&
@@ -908,13 +919,26 @@ export function buildModernRoadHardware(
         prev.hasRightCurb &&
         s.hasRightCurb;
 
-      // Every 6th dash gap (~35m) on curbed open road: place circular cast-iron manhole DEAD-CENTER
+      // Every 6th dash gap (~35m) on curbed open road: circular cast-iron manhole DEAD-CENTER on road crown
       const placeManhole = hasFullCurbs && chainGapIdx > 1 && chainGapIdx % 6 === 2;
       if (placeManhole) {
+        const crownY = interp.deckY + interp.crownLift;
+        manholePatchMatrices.push(
+          composeRoadMatrix(
+            interp.centerX,
+            crownY + 0.001,
+            interp.centerZ,
+            interp.dirX,
+            interp.dirZ,
+            interp.tanX,
+            interp.tanY,
+            interp.tanZ,
+          ),
+        );
         manholeCollarMatrices.push(
           composeRoadMatrix(
             interp.centerX,
-            interp.deckY + interp.crownLift + 0.004,
+            crownY + 0.004,
             interp.centerZ,
             interp.dirX,
             interp.dirZ,
@@ -926,7 +950,7 @@ export function buildModernRoadHardware(
         manholeMatrices.push(
           composeRoadMatrix(
             interp.centerX,
-            interp.deckY + interp.crownLift + 0.008,
+            crownY + 0.007,
             interp.centerZ,
             interp.dirX,
             interp.dirZ,
@@ -963,58 +987,73 @@ export function buildModernRoadHardware(
         );
       }
 
-      // White shoulder edge cat's-eyes every 2nd cycle ONLY where continuous curb exists
+      // White shoulder edge cat's-eyes aligned cleanly with the 0.814 white edge stripe
       if (chainGapIdx % 2 === 0 && hasFullCurbs) {
-        const edgeOff = interp.width * 0.5 * 0.825;
-        const edgeLift = interp.crownLift * 0.28;
+        const edgeOff = interp.width * 0.5 * 0.814;
+        const edgeLift = interp.crownLift * 0.36;
         for (const side of [-1, 1]) {
           const sx = interp.centerX + interp.dirX * side * edgeOff;
           const sz = interp.centerZ + interp.dirZ * side * edgeOff;
           studBodyMatrices.push(
-            composeRoadMatrix(sx, interp.deckY + edgeLift + 0.010, sz, interp.dirX, interp.dirZ, interp.tanX, interp.tanY, interp.tanZ),
+            composeRoadMatrix(
+              sx,
+              interp.deckY + edgeLift + 0.010,
+              sz,
+              interp.dirX,
+              interp.dirZ,
+              interp.tanX,
+              interp.tanY,
+              interp.tanZ,
+            ),
           );
           whiteLensMatrices.push(
-            composeRoadMatrix(sx, interp.deckY + edgeLift + 0.014, sz, interp.dirX, interp.dirZ, interp.tanX, interp.tanY, interp.tanZ),
+            composeRoadMatrix(
+              sx,
+              interp.deckY + edgeLift + 0.014,
+              sz,
+              interp.dirX,
+              interp.dirZ,
+              interp.tanX,
+              interp.tanY,
+              interp.tanZ,
+            ),
           );
         }
       }
       chainGapIdx++;
     }
 
-    // 2. Slotted cast-iron roadside storm-drain grates (require 3 consecutive curbed rings so ZERO overhang!)
+    // 2. Slotted cast-iron roadside storm-drain grates strictly tucked inside concrete gutter pan
+    const prev2 = i >= 2 && samples[i - 2].dist < prev.dist ? samples[i - 2] : null;
     const next = i + 1 < samples.length && samples[i + 1].dist > s.dist ? samples[i + 1] : null;
-    if (next && s.dist >= nextDrainDist && s.markMask > 0.82) {
-      const continuousLeft = prev.hasLeftCurb && s.hasLeftCurb && next.hasLeftCurb;
-      const continuousRight = prev.hasRightCurb && s.hasRightCurb && next.hasRightCurb;
-      const gutterOffset = s.width * 0.5 - 0.14;
+    const next2 = next && i + 2 < samples.length && samples[i + 2].dist > next.dist ? samples[i + 2] : null;
+    if (prev2 && next && next2 && s.dist >= nextDrainDist && s.markMask > 0.90 && next.markMask > 0.90) {
+      const continuousLeft =
+        prev2.hasLeftCurb && prev.hasLeftCurb && s.hasLeftCurb && next.hasLeftCurb && next2.hasLeftCurb;
+      const continuousRight =
+        prev2.hasRightCurb && prev.hasRightCurb && s.hasRightCurb && next.hasRightCurb && next2.hasRightCurb;
+      // Gutter spans [1.79..2.00m], curb toe starts at 1.98m -> center at 1.885m with width 0.18m ([1.795..1.975])
+      const gutterOffset = s.width * 0.5 - 0.115;
       let placed = false;
       if (continuousLeft) {
+        const dx = s.centerX - s.dirX * gutterOffset;
+        const dz = s.centerZ - s.dirZ * gutterOffset;
+        drainFrameMatrices.push(
+          composeRoadMatrix(dx, s.deckY + 0.002, dz, s.dirX, s.dirZ, s.tanX, s.tanY, s.tanZ),
+        );
         drainMatrices.push(
-          composeRoadMatrix(
-            s.centerX - s.dirX * gutterOffset,
-            s.deckY + 0.006,
-            s.centerZ - s.dirZ * gutterOffset,
-            s.dirX,
-            s.dirZ,
-            s.tanX,
-            s.tanY,
-            s.tanZ,
-          ),
+          composeRoadMatrix(dx, s.deckY + 0.005, dz, s.dirX, s.dirZ, s.tanX, s.tanY, s.tanZ),
         );
         placed = true;
       }
       if (continuousRight) {
+        const dx = s.centerX + s.dirX * gutterOffset;
+        const dz = s.centerZ + s.dirZ * gutterOffset;
+        drainFrameMatrices.push(
+          composeRoadMatrix(dx, s.deckY + 0.002, dz, -s.dirX, -s.dirZ, -s.tanX, -s.tanY, -s.tanZ),
+        );
         drainMatrices.push(
-          composeRoadMatrix(
-            s.centerX + s.dirX * gutterOffset,
-            s.deckY + 0.006,
-            s.centerZ + s.dirZ * gutterOffset,
-            -s.dirX,
-            -s.dirZ,
-            -s.tanX,
-            -s.tanY,
-            -s.tanZ,
-          ),
+          composeRoadMatrix(dx, s.deckY + 0.005, dz, -s.dirX, -s.dirZ, -s.tanX, -s.tanY, -s.tanZ),
         );
         placed = true;
       }
@@ -1024,16 +1063,34 @@ export function buildModernRoadHardware(
     }
   }
 
-  // ---- Instantiate Cast-Iron Manhole Collar Rings & Centered Ribbed Covers ----
-  if (manholeCollarMatrices.length > 0) {
-    const collarGeo = new THREE.CylinderGeometry(0.41, 0.43, 0.012, 28);
-    const collarMat = new THREE.MeshStandardMaterial({
-      color: 0x1a1c20,
-      roughness: 0.72,
-      metalness: 0.55,
+  // ---- Instantiate Asphalt Saw-Cut Patch Rings, Cast-Iron Frames & Dead-Center Ribbed Covers ----
+  if (manholePatchMatrices.length > 0) {
+    const patchGeo = new THREE.CylinderGeometry(0.47, 0.48, 0.006, 28);
+    const patchMat = new THREE.MeshStandardMaterial({
+      color: 0x15171b,
+      roughness: 0.62,
+      metalness: 0.05,
       polygonOffset: true,
       polygonOffsetFactor: -1,
       polygonOffsetUnits: -1,
+    });
+    const patchIm = new THREE.InstancedMesh(patchGeo, patchMat, manholePatchMatrices.length);
+    manholePatchMatrices.forEach((m, idx) => patchIm.setMatrixAt(idx, m));
+    patchIm.instanceMatrix.needsUpdate = true;
+    patchIm.receiveShadow = true;
+    patchIm.userData.nonCollidable = true;
+    group.add(patchIm);
+  }
+
+  if (manholeCollarMatrices.length > 0) {
+    const collarGeo = new THREE.CylinderGeometry(0.405, 0.425, 0.011, 28);
+    const collarMat = new THREE.MeshStandardMaterial({
+      color: 0x202328,
+      roughness: 0.58,
+      metalness: 0.68,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
     });
     const collarIm = new THREE.InstancedMesh(collarGeo, collarMat, manholeCollarMatrices.length);
     manholeCollarMatrices.forEach((m, idx) => collarIm.setMatrixAt(idx, m));
@@ -1044,17 +1101,17 @@ export function buildModernRoadHardware(
   }
 
   if (manholeMatrices.length > 0) {
-    const mhGeo = new THREE.CylinderGeometry(0.35, 0.365, 0.016, 28);
+    const mhGeo = new THREE.CylinderGeometry(0.35, 0.362, 0.013, 32);
     const mhMat = new THREE.MeshStandardMaterial({
       map: textures.manholeMap,
       normalMap: textures.manholeNormal,
-      normalScale: new THREE.Vector2(1.0, 1.0),
-      color: 0x9aa0a8,
-      roughness: 0.54,
-      metalness: 0.74,
+      normalScale: new THREE.Vector2(1.05, 1.05),
+      color: 0xa2a8b0,
+      roughness: 0.52,
+      metalness: 0.76,
       polygonOffset: true,
-      polygonOffsetFactor: -2,
-      polygonOffsetUnits: -2,
+      polygonOffsetFactor: -3,
+      polygonOffsetUnits: -3,
     });
     const mhIm = new THREE.InstancedMesh(mhGeo, mhMat, manholeMatrices.length);
     manholeMatrices.forEach((m, idx) => mhIm.setMatrixAt(idx, m));
@@ -1064,16 +1121,34 @@ export function buildModernRoadHardware(
     group.add(mhIm);
   }
 
-  // ---- Instantiate Slotted Storm-Drain Grates (tucked strictly inside gutter strip) ----
+  // ---- Instantiate Cast-Iron Gutter Drain Frames & Slotted Grates ----
+  if (drainFrameMatrices.length > 0) {
+    const dfGeo = new THREE.BoxGeometry(0.21, 0.009, 0.68);
+    const dfMat = new THREE.MeshStandardMaterial({
+      color: 0x1b1e23,
+      roughness: 0.64,
+      metalness: 0.62,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    });
+    const dfIm = new THREE.InstancedMesh(dfGeo, dfMat, drainFrameMatrices.length);
+    drainFrameMatrices.forEach((m, idx) => dfIm.setMatrixAt(idx, m));
+    dfIm.instanceMatrix.needsUpdate = true;
+    dfIm.receiveShadow = true;
+    dfIm.userData.nonCollidable = true;
+    group.add(dfIm);
+  }
+
   if (drainMatrices.length > 0) {
-    const drGeo = new THREE.BoxGeometry(0.24, 0.014, 0.64);
+    const drGeo = new THREE.BoxGeometry(0.18, 0.012, 0.62);
     const drMat = new THREE.MeshStandardMaterial({
       map: textures.drainMap,
       normalMap: textures.drainNormal,
-      normalScale: new THREE.Vector2(1.05, 1.05),
-      color: 0x9ea4ac,
-      roughness: 0.50,
-      metalness: 0.74,
+      normalScale: new THREE.Vector2(1.1, 1.1),
+      color: 0xa2a8b0,
+      roughness: 0.48,
+      metalness: 0.76,
       polygonOffset: true,
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -2,
@@ -1088,7 +1163,6 @@ export function buildModernRoadHardware(
 
   // ---- Instantiate Cat's-Eye Cast-Aluminum Stud Housings + Retroreflective Lenses ----
   if (studBodyMatrices.length > 0) {
-    // Low-profile beveled aluminum housing
     const bodyGeo = new THREE.BoxGeometry(0.11, 0.022, 0.095);
     const bodyPos = bodyGeo.attributes.position;
     for (let vi = 0; vi < bodyPos.count; vi++) {
@@ -1147,9 +1221,8 @@ export function buildModernRoadHardware(
   const stopBarMatrices: THREE.Matrix4[] = [];
 
   for (const cw of crosswalks) {
-    // 7 crisp weathered white zebra stripes across the inner carriageway
-    const barCount = 7;
-    const usableW = cw.width - 0.88;
+    const barCount = 8;
+    const usableW = cw.width - 1.24;
     for (let b = 0; b < barCount; b++) {
       const frac = barCount > 1 ? b / (barCount - 1) - 0.5 : 0;
       const offset = frac * usableW;
@@ -1169,8 +1242,7 @@ export function buildModernRoadHardware(
       );
     }
     if (cw.withStopBar) {
-      // Right-hand approaching stop bar slightly behind the crosswalk
-      const barOff = cw.width * 0.21;
+      const barOff = cw.width * 0.22;
       const barLift = cw.crownLift * 0.72;
       stopBarMatrices.push(
         composeRoadMatrix(
@@ -1213,7 +1285,7 @@ export function buildModernRoadHardware(
   }
 
   if (stopBarMatrices.length > 0) {
-    const stopGeo = new THREE.PlaneGeometry(1.52, 0.32);
+    const stopGeo = new THREE.PlaneGeometry(1.62, 0.32);
     stopGeo.rotateX(-Math.PI / 2);
     const stopIm = new THREE.InstancedMesh(stopGeo, paintMat, stopBarMatrices.length);
     stopBarMatrices.forEach((m, idx) => stopIm.setMatrixAt(idx, m));
