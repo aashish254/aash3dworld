@@ -2979,10 +2979,18 @@ export function createSuspensionBridge(textures: ProceduralTextureSet): THREE.Gr
   const ripRapStoneMat = new THREE.MeshStandardMaterial({
     map: textures.rockMap ?? graniteMap,
     normalMap: textures.rockNormal ?? textures.cobbleNormal,
-    normalScale: new THREE.Vector2(0.9, 0.9),
-    color: 0x777d84,
-    roughness: 0.92,
+    normalScale: new THREE.Vector2(1.05, 1.05),
+    color: 0xa2a8b0,
+    roughness: 0.90,
     metalness: 0.04,
+  });
+  const ripRapMossMat = new THREE.MeshStandardMaterial({
+    map: textures.rockMap ?? graniteMap,
+    normalMap: textures.rockNormal ?? textures.cobbleNormal,
+    normalScale: new THREE.Vector2(1.05, 1.05),
+    color: 0x8f9986,
+    roughness: 0.92,
+    metalness: 0.03,
   });
   const woodMat = new THREE.MeshStandardMaterial({
     map: textures.woodMap,
@@ -3225,7 +3233,7 @@ export function createSuspensionBridge(textures: ProceduralTextureSet): THREE.Gr
       for (let q = 0; q < 5; q++) {
         const longQuoin = q % 2 === 0;
         const quoin = new THREE.Mesh(
-          makeWorldBoxGeo(longQuoin ? 0.36 : 0.24, 0.24, longQuoin ? 0.34 : 0.46, 1.1),
+          makeWorldBoxGeo(longQuoin ? 0.38 : 0.26, 0.24, longQuoin ? 0.36 : 0.48, 1.1),
           graniteMat,
         );
         quoin.position.set(
@@ -3241,7 +3249,7 @@ export function createSuspensionBridge(textures: ProceduralTextureSet): THREE.Gr
 
       // Flush inner retaining shoulder bridging pier seamlessly into splayed wing wall (zero gap)
       const wingShoulder = new THREE.Mesh(
-        makeWorldBoxGeo(0.95, 2.05, 0.68, 1.15),
+        makeWorldBoxGeo(0.96, 2.05, 0.68, 1.15),
         stoneMat,
       );
       wingShoulder.position.set(
@@ -3253,20 +3261,29 @@ export function createSuspensionBridge(textures: ProceduralTextureSet): THREE.Gr
       wingShoulder.receiveShadow = true;
       bridge.add(wingShoulder);
 
+      const wingShoulderCornice = new THREE.Mesh(
+        makeWorldBoxGeo(1.00, 0.06, 0.74, 1.2),
+        stoneMat,
+      );
+      wingShoulderCornice.position.set(
+        towerX + bankSign * 0.88,
+        deckY + 0.06,
+        centerZ + side * (halfWidth + 0.62),
+      );
       const wingShoulderCap = new THREE.Mesh(
-        makeWorldBoxGeo(1.04, 0.14, 0.78, 1.25),
+        makeWorldBoxGeo(1.08, 0.13, 0.82, 1.25),
         graniteMat,
       );
       wingShoulderCap.position.set(
         towerX + bankSign * 0.88,
-        deckY + 0.15,
+        deckY + 0.155,
         centerZ + side * (halfWidth + 0.62),
       );
       wingShoulderCap.castShadow = true;
       wingShoulderCap.receiveShadow = true;
-      bridge.add(wingShoulderCap);
+      bridge.add(wingShoulderCornice, wingShoulderCap);
 
-      // 2-tier stepped splayed riverbank retaining wing walls hugging shoreline cleanly
+      // 2-tier stepped splayed riverbank retaining wing walls with coursed ashlar trim & end-newel piers
       const dirX = bankSign;
       const wingAngle = bankSign * side * 0.40;
       const cosW = Math.cos(wingAngle);
@@ -3289,30 +3306,97 @@ export function createSuspensionBridge(textures: ProceduralTextureSet): THREE.Gr
         wingWall.receiveShadow = true;
         bridge.add(wingWall);
 
-        const wingCap = new THREE.Mesh(
-          makeWorldBoxGeo(segLen + 0.12, 0.13, 0.66, 1.25),
+        // Protruding coursed ashlar stone belt & lower stepped plinth skirt along wing wall
+        const belt = new THREE.Mesh(
+          makeWorldBoxGeo(segLen + 0.06, 0.11, 0.62, 1.15),
           graniteMat,
         );
-        wingCap.position.set(wx, deckY + topOffset + 0.04, wz);
-        wingCap.rotation.y = wingAngle;
-        wingCap.castShadow = true;
-        wingCap.receiveShadow = true;
-        bridge.add(wingCap);
+        belt.position.set(wx, deckY + topOffset - 0.36, wz);
+        belt.rotation.y = wingAngle;
+        belt.castShadow = true;
+        belt.receiveShadow = true;
+        markNonCollidable(belt);
+        bridge.add(belt);
+
+        const underCornice = new THREE.Mesh(
+          makeWorldBoxGeo(segLen + 0.08, 0.055, 0.63, 1.2),
+          stoneMat,
+        );
+        underCornice.position.set(wx, deckY + topOffset - 0.03, wz);
+        underCornice.rotation.y = wingAngle;
+        markNonCollidable(underCornice);
+        bridge.add(underCornice);
+
+        // Segmented dressed granite coping stones with mortar shadow reveals
+        const segCount = 3;
+        const capSubLen = (segLen + 0.08) / segCount - 0.025;
+        for (let sc = 0; sc < segCount; sc++) {
+          const localOff = ((sc + 0.5) / segCount - 0.5) * (segLen + 0.08);
+          const capSlab = new THREE.Mesh(
+            makeWorldBoxGeo(capSubLen, 0.125, 0.70, 1.25),
+            graniteMat,
+          );
+          capSlab.position.set(
+            wx + Math.cos(wingAngle) * localOff,
+            deckY + topOffset + 0.05,
+            wz - Math.sin(wingAngle) * localOff,
+          );
+          capSlab.rotation.y = wingAngle;
+          capSlab.castShadow = true;
+          capSlab.receiveShadow = true;
+          bridge.add(capSlab);
+        }
+
+        // Outer shoreward end-newel cap pier + forged iron tie-rod rosette plate
+        if (tier === 1) {
+          const endOff = dirX * (segLen * 0.44);
+          const ex = wx + Math.cos(wingAngle) * endOff;
+          const ez = wz - Math.sin(wingAngle) * endOff;
+          const endPier = new THREE.Mesh(makeWorldBoxGeo(0.46, 0.28, 0.72, 1.15), graniteMat);
+          endPier.position.set(ex, deckY + topOffset + 0.12, ez);
+          endPier.rotation.y = wingAngle;
+          endPier.castShadow = true;
+          const endCap = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.12, 4), graniteMat);
+          endCap.position.set(ex, deckY + topOffset + 0.31, ez);
+          endCap.rotation.y = wingAngle + Math.PI / 4;
+          endCap.castShadow = true;
+          const tieStud = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.64, 8), ironMat);
+          tieStud.rotation.x = Math.PI / 2;
+          tieStud.rotation.z = -wingAngle;
+          tieStud.position.set(wx, deckY + topOffset - 0.22, wz);
+          markNonCollidable(endPier);
+          markNonCollidable(endCap);
+          markNonCollidable(tieStud);
+          bridge.add(endPier, endCap, tieStud);
+        }
       }
 
-      // Natural riverbank rip-rap scour boulders nestled organically around abutment toe
-      for (let bi = 0; bi < 4; bi++) {
-        const bRadius = 0.28 + ((bi * 7 + (isWest ? 1 : 3)) % 4) * 0.065;
+      // Sculpted angular fractured Himalayan river-granite & mossy rip-rap boulders along abutment toe
+      for (let bi = 0; bi < 5; bi++) {
+        const bRadius = 0.24 + ((bi * 7 + (isWest ? 1 : 3)) % 4) * 0.055;
+        const boulderGeo = new THREE.IcosahedronGeometry(bRadius, 2);
+        const bp = boulderGeo.attributes.position;
+        for (let vi = 0; vi < bp.count; vi++) {
+          const vx = bp.getX(vi);
+          const vy = bp.getY(vi);
+          const vz = bp.getZ(vi);
+          const ang =
+            0.84 +
+            0.14 * Math.sin(vx * 8.5 + bi * 2.1) * Math.cos(vz * 7.8 - bi * 1.4) +
+            0.08 * Math.cos(vy * 9.2 + vx * 6.4);
+          bp.setXYZ(vi, vx * ang, vy * ang * (vy < 0 ? 0.72 : 0.92), vz * ang);
+        }
+        boulderGeo.computeVertexNormals();
         const boulder = new THREE.Mesh(
-          new THREE.DodecahedronGeometry(bRadius, 1),
-          ripRapStoneMat,
+          boulderGeo,
+          bi % 2 === 0 ? ripRapStoneMat : ripRapMossMat,
         );
-        const bx = towerX + bankSign * (0.25 + bi * 0.48);
-        const bz = centerZ + side * (halfWidth + 0.85 + bi * 0.36);
+        const bx = towerX + bankSign * (0.18 + bi * 0.36);
+        const bz = centerZ + side * (halfWidth + 0.98 + (bi % 3) * 0.30);
         const bgY = groundHeightAt(bx, bz, { includeBridges: false });
-        boulder.position.set(bx, Math.max(bgY, -0.38) + bRadius * 0.32, bz);
-        boulder.scale.set(1.25, 0.72, 1.05);
-        boulder.rotation.set(bi * 0.6, (isWest ? 0.4 : 1.7) + bi * 1.1, bi * 0.3);
+        boulder.position.set(bx, Math.max(bgY, -0.38) + bRadius * 0.26, bz);
+        boulder.scale.set(1.22, 0.74, 1.04);
+        boulder.rotation.set(bi * 0.45, (isWest ? 0.4 : 1.7) + bi * 1.25, bi * 0.28);
         boulder.castShadow = true;
         boulder.receiveShadow = true;
         markNonCollidable(boulder);
@@ -3320,7 +3404,7 @@ export function createSuspensionBridge(textures: ProceduralTextureSet): THREE.Gr
       }
     }
 
-    // 1b. Dressed Granite Approach Threshold Apron extending cleanly under first/last timber planks + bolted steel expansion threshold plate
+    // 1b. Dressed Granite Approach Threshold Apron + Cobble Inlay + Ceremonial Stepped Stair
     const thresholdSlab = new THREE.Mesh(
       makeWorldBoxGeo(2.04, 0.34, 5.92, 1.4),
       graniteMat,
@@ -3329,6 +3413,16 @@ export function createSuspensionBridge(textures: ProceduralTextureSet): THREE.Gr
     thresholdSlab.receiveShadow = true;
     thresholdSlab.castShadow = true;
     bridge.add(thresholdSlab);
+
+    // Dressed stone threshold paving inlay bordered by raised granite edge bands
+    const thresholdInlay = new THREE.Mesh(
+      makeWorldBoxGeo(1.76, 0.03, 5.10, 0.9),
+      stoneMat,
+    );
+    thresholdInlay.position.set(towerX + bankSign * 0.92, deckY + 0.014, centerZ);
+    thresholdInlay.receiveShadow = true;
+    markNonCollidable(thresholdInlay);
+    bridge.add(thresholdInlay);
 
     // Armored galvanized steel expansion-joint transition apron + countersunk bolts sealing granite-to-plank seam
     const expPlate = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.022, 5.66), trussSteelMat);
@@ -3345,15 +3439,60 @@ export function createSuspensionBridge(textures: ProceduralTextureSet): THREE.Gr
     }
 
     if (isWest) {
-      for (let st = 0; st < 2; st++) {
-        const step = new THREE.Mesh(
-          makeWorldBoxGeo(0.84, 0.18, 5.45 - st * 0.25, 1.4),
+      // 3-tier chiseled granite ceremonial stair with bullnose overhang treads & stepped stone cheek-walls
+      for (let st = 0; st < 3; st++) {
+        const treadW = 5.45 - st * 0.22;
+        const sx = minX - 2.02 - st * 0.58;
+        const sy = deckY - 0.14 - st * 0.095;
+        const riser = new THREE.Mesh(
+          makeWorldBoxGeo(0.68, 0.14, treadW - 0.08, 1.15),
+          stoneMat,
+        );
+        riser.position.set(sx, sy - 0.055, centerZ);
+        riser.receiveShadow = true;
+        riser.castShadow = true;
+        const bullnose = new THREE.Mesh(
+          makeWorldBoxGeo(0.76, 0.075, treadW, 1.35),
           graniteMat,
         );
-        step.position.set(minX - 2.10 - st * 0.68, deckY - 0.15 - st * 0.10, centerZ);
-        step.receiveShadow = true;
-        step.castShadow = true;
-        bridge.add(step);
+        bullnose.position.set(sx - 0.03, sy + 0.025, centerZ);
+        bullnose.receiveShadow = true;
+        bullnose.castShadow = true;
+        bridge.add(riser, bullnose);
+      }
+      // Flanking stepped stone stair cheek-walls & entry corner newel caps with brass marker studs
+      for (const side of [-1, 1]) {
+        const cheek = new THREE.Mesh(
+          makeWorldBoxGeo(1.78, 0.42, 0.36, 1.15),
+          stoneMat,
+        );
+        cheek.position.set(minX - 2.66, deckY - 0.20, centerZ + side * 2.74);
+        cheek.castShadow = true;
+        cheek.receiveShadow = true;
+        const cheekCap = new THREE.Mesh(
+          makeWorldBoxGeo(1.86, 0.09, 0.44, 1.25),
+          graniteMat,
+        );
+        cheekCap.position.set(minX - 2.66, deckY + 0.02, centerZ + side * 2.74);
+        cheekCap.castShadow = true;
+        cheekCap.receiveShadow = true;
+        const newel = new THREE.Mesh(
+          makeWorldBoxGeo(0.42, 0.34, 0.48, 1.15),
+          graniteMat,
+        );
+        newel.position.set(minX - 3.38, deckY - 0.04, centerZ + side * 2.74);
+        newel.castShadow = true;
+        const newelCap = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.11, 4), graniteMat);
+        newelCap.position.set(minX - 3.38, deckY + 0.18, centerZ + side * 2.74);
+        newelCap.rotation.y = Math.PI / 4;
+        const newelStud = new THREE.Mesh(new THREE.SphereGeometry(0.038, 10, 8), brassMat);
+        newelStud.position.set(minX - 3.38, deckY + 0.245, centerZ + side * 2.74);
+        markNonCollidable(cheek);
+        markNonCollidable(cheekCap);
+        markNonCollidable(newel);
+        markNonCollidable(newelCap);
+        markNonCollidable(newelStud);
+        bridge.add(cheek, cheekCap, newel, newelCap, newelStud);
       }
     }
 
@@ -3614,9 +3753,15 @@ export function createSuspensionBridge(textures: ProceduralTextureSet): THREE.Gr
       markNonCollidable(kalash);
       bridge.add(kalash);
 
-      // Deep Stepped Deadman Stone Masonry Cable Anchor Block + Forged Clevis Shoe + U-Bolt Clamps
+      // Deep Stepped Deadman Stone Masonry Cable Anchor Block + Quoins + Forged Clevis Shoe + Anchor Bolts
       const groundAtAnchor = groundHeightAt(anchorX, pz, { includeBridges: false });
       const deadmanTopY = Math.max(groundAtAnchor + 0.48, deckY - 0.04);
+      const deadmanFooting = new THREE.Mesh(makeWorldBoxGeo(1.66, 0.42, 1.38, 1.2), graniteMat);
+      deadmanFooting.position.set(anchorX, deadmanTopY - 1.54, pz);
+      deadmanFooting.receiveShadow = true;
+      markNonCollidable(deadmanFooting);
+      bridge.add(deadmanFooting);
+
       const deadman = new THREE.Mesh(makeWorldBoxGeo(1.42, 1.75, 1.16, 1.15), stoneMat);
       deadman.position.set(anchorX, deadmanTopY - 0.85, pz);
       deadman.castShadow = true;
@@ -3624,31 +3769,64 @@ export function createSuspensionBridge(textures: ProceduralTextureSet): THREE.Gr
       markNonCollidable(deadman);
       bridge.add(deadman);
 
-      const deadmanCap = new THREE.Mesh(makeWorldBoxGeo(1.52, 0.14, 1.24, 1.25), graniteMat);
-      deadmanCap.position.set(anchorX, deadmanTopY + 0.05, pz);
+      // Dressed granite corner quoins & sub-cornice drip collar
+      for (const qx of [-0.66, 0.66]) {
+        for (const qz of [-0.53, 0.53]) {
+          for (let qy = 0; qy < 3; qy++) {
+            const quoin = new THREE.Mesh(makeWorldBoxGeo(0.24, 0.20, 0.22, 1.0), graniteMat);
+            quoin.position.set(anchorX + qx, deadmanTopY - 0.16 - qy * 0.28, pz + qz);
+            quoin.castShadow = true;
+            markNonCollidable(quoin);
+            bridge.add(quoin);
+          }
+        }
+      }
+
+      const deadmanCornice = new THREE.Mesh(makeWorldBoxGeo(1.48, 0.06, 1.20, 1.2), stoneMat);
+      deadmanCornice.position.set(anchorX, deadmanTopY - 0.04, pz);
+      const deadmanCap = new THREE.Mesh(makeWorldBoxGeo(1.56, 0.14, 1.28, 1.25), graniteMat);
+      deadmanCap.position.set(anchorX, deadmanTopY + 0.055, pz);
       deadmanCap.castShadow = true;
       deadmanCap.receiveShadow = true;
+      markNonCollidable(deadmanCornice);
       markNonCollidable(deadmanCap);
-      bridge.add(deadmanCap);
+      bridge.add(deadmanCornice, deadmanCap);
 
       const anchorEyeY = deadmanTopY + 0.18;
-      // Heavy inclined forged steel anchor shoe bolted onto deadman granite cap
-      const anchorShoe = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.12, 0.56), ironMat);
-      anchorShoe.position.set(anchorX - bankSign * 0.16, deadmanTopY + 0.14, pz);
+      // Heavy inclined forged steel anchor saddle plate + 6 hex anchor bolts + brass load plaque
+      const anchorShoe = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.11, 0.64), ironMat);
+      anchorShoe.position.set(anchorX - bankSign * 0.14, deadmanTopY + 0.14, pz);
       anchorShoe.castShadow = true;
       markNonCollidable(anchorShoe);
       bridge.add(anchorShoe);
+
+      for (const bxOff of [-0.20, 0, 0.20]) {
+        for (const bzOff of [-0.24, 0.24]) {
+          const aWasher = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.014, 6), brassMat);
+          aWasher.position.set(anchorX - bankSign * 0.14 + bxOff, deadmanTopY + 0.20, pz + bzOff);
+          const aBolt = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.020, 0.045, 6), ironMat);
+          aBolt.position.set(anchorX - bankSign * 0.14 + bxOff, deadmanTopY + 0.22, pz + bzOff);
+          markNonCollidable(aWasher);
+          markNonCollidable(aBolt);
+          bridge.add(aWasher, aBolt);
+        }
+      }
+
+      const loadPlaque = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.16, 0.34), brassMat);
+      loadPlaque.position.set(anchorX + bankSign * 0.72, deadmanTopY - 0.16, pz);
+      markNonCollidable(loadPlaque);
+      bridge.add(loadPlaque);
 
       for (const cOff of [-0.075, 0.075]) {
         const topAnchorPt = new THREE.Vector3(towerX, saddleY + 0.07, pz + cOff);
         const botAnchorPt = new THREE.Vector3(anchorX - bankSign * 0.22, anchorEyeY + 0.06, pz + cOff);
         const cableDir = new THREE.Vector3().subVectors(topAnchorPt, botAnchorPt).normalize();
 
-        // Forged clevis yoke & pin at anchor shoe
-        const clevis = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 0.11), ironMat);
+        // Forged clevis yoke, cheek gussets & bronze pin at anchor shoe
+        const clevis = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.15, 0.115), ironMat);
         clevis.position.copy(botAnchorPt);
         clevis.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), cableDir);
-        const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.14, 8), brassMat);
+        const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.15, 8), brassMat);
         pin.rotation.x = Math.PI / 2;
         pin.position.copy(botAnchorPt);
         markNonCollidable(clevis);
@@ -4182,6 +4360,12 @@ export function createSuspensionBridge(textures: ProceduralTextureSet): THREE.Gr
     for (const wx of [minX - 0.65, maxX + 0.65]) {
       const wg = groundHeightAt(wx, windAnchorZ, { includeBridges: false });
       const blockY = Math.max(wg + 0.30, 0.42);
+      const wPlinth = new THREE.Mesh(makeWorldBoxGeo(1.26, 0.36, 1.16, 1.15), graniteMat);
+      wPlinth.position.set(wx, blockY - 1.06, windAnchorZ);
+      wPlinth.receiveShadow = true;
+      markNonCollidable(wPlinth);
+      bridge.add(wPlinth);
+
       const wAnchor = new THREE.Mesh(makeWorldBoxGeo(1.06, 1.35, 0.96, 1.1), stoneMat);
       wAnchor.position.set(wx, blockY - 0.56, windAnchorZ);
       wAnchor.castShadow = true;
@@ -4189,27 +4373,60 @@ export function createSuspensionBridge(textures: ProceduralTextureSet): THREE.Gr
       markNonCollidable(wAnchor);
       bridge.add(wAnchor);
 
-      const wCap = new THREE.Mesh(makeWorldBoxGeo(1.14, 0.12, 1.04, 1.2), graniteMat);
+      // Dressed granite corner quoins & masonry belt course on wind-anchor block
+      for (const qx of [-0.47, 0.47]) {
+        for (const qz of [-0.42, 0.42]) {
+          for (let qy = 0; qy < 2; qy++) {
+            const wQuoin = new THREE.Mesh(makeWorldBoxGeo(0.20, 0.18, 0.20, 1.0), graniteMat);
+            wQuoin.position.set(wx + qx, blockY - 0.06 - qy * 0.26, windAnchorZ + qz);
+            wQuoin.castShadow = true;
+            markNonCollidable(wQuoin);
+            bridge.add(wQuoin);
+          }
+        }
+      }
+      const wCornice = new THREE.Mesh(makeWorldBoxGeo(1.12, 0.055, 1.02, 1.15), stoneMat);
+      wCornice.position.set(wx, blockY + 0.075, windAnchorZ);
+      const wCap = new THREE.Mesh(makeWorldBoxGeo(1.18, 0.12, 1.08, 1.2), graniteMat);
       wCap.position.set(wx, blockY + 0.16, windAnchorZ);
       wCap.castShadow = true;
       wCap.receiveShadow = true;
+      markNonCollidable(wCornice);
       markNonCollidable(wCap);
-      bridge.add(wCap);
+      bridge.add(wCornice, wCap);
 
-      // Forged anchor baseplate, eye-bolt clevis & turnbuckle on inner cheek of wind-anchor block
-      const eyePt = new THREE.Vector3(wx, blockY + 0.24, windAnchorZ - side * 0.34);
-      const wPlate = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.10, 0.30), ironMat);
-      wPlate.position.set(wx, blockY + 0.22, windAnchorZ - side * 0.28);
+      // Forged anchor baseplate, 4 corner anchor bolts, gusset lugs, eye-bolt clevis & bronze pin
+      const eyePt = new THREE.Vector3(wx, blockY + 0.25, windAnchorZ - side * 0.36);
+      const wPlate = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.085, 0.42), ironMat);
+      wPlate.position.set(wx, blockY + 0.23, windAnchorZ - side * 0.22);
+      wPlate.castShadow = true;
+      for (const bx of [-0.15, 0.15]) {
+        for (const bz of [-0.15, 0.15]) {
+          const wBolt = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.05, 6), brassMat);
+          wBolt.position.set(wx + bx, blockY + 0.28, windAnchorZ - side * 0.22 + bz);
+          markNonCollidable(wBolt);
+          bridge.add(wBolt);
+        }
+      }
+      for (const gSide of [-0.075, 0.075]) {
+        const gusset = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.12, 0.22), trussSteelMat);
+        gusset.position.set(wx + gSide, blockY + 0.27, windAnchorZ - side * 0.28);
+        markNonCollidable(gusset);
+        bridge.add(gusset);
+      }
       const wClevis = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.022, 8, 14), ironMat);
       wClevis.position.copy(eyePt);
       wClevis.rotation.y = Math.PI / 2;
-      const wPin = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.020, 0.14, 6), brassMat);
+      const wPin = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.16, 6), brassMat);
       wPin.rotation.z = Math.PI / 2;
       wPin.position.copy(eyePt);
+      const wSpecPlate = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.14, 0.03), brassMat);
+      wSpecPlate.position.set(wx, blockY - 0.12, windAnchorZ + side * 0.49);
       markNonCollidable(wPlate);
       markNonCollidable(wClevis);
       markNonCollidable(wPin);
-      bridge.add(wPlate, wClevis, wPin);
+      markNonCollidable(wSpecPlate);
+      bridge.add(wPlate, wClevis, wPin, wSpecPlate);
     }
 
     const westWingY = Math.max(groundHeightAt(minX - 0.65, windAnchorZ, { includeBridges: false }) + 0.54, 0.66);
@@ -4486,9 +4703,9 @@ export function createInteractiveProps(textures: ProceduralTextureSet): Interact
     { x: 21.05, z: -13.78, kind: 'block', stackLayer: 1, baseOffsetY: blockH, yaw: -0.2, variant: 1 },
     { x: 21.3, z: -14.32, kind: 'block', stackLayer: 1, baseOffsetY: blockH, yaw: -0.45, variant: 0 },
     { x: 21.18, z: -14.05, kind: 'block', stackLayer: 2, baseOffsetY: blockH * 2, yaw: -0.1, variant: 0 },
-    { x: 19.4, z: -19.0, kind: 'barrel' },
-    { x: 20.4, z: -19.5, kind: 'barrel' },
-    { x: 21.8, z: -18.8, kind: 'ball' },
+    { x: 19.55, z: -17.95, kind: 'barrel' },
+    { x: 20.38, z: -18.28, kind: 'barrel' },
+    { x: 21.35, z: -15.65, kind: 'ball' },
     { x: 40.4, z: -20.8, kind: 'barrel' },
     { x: 41.2, z: -20.1, kind: 'crate' },
 
@@ -4574,7 +4791,8 @@ export function createInteractiveProps(textures: ProceduralTextureSet): Interact
   const crateCornersGeo = mergeGeometries(cornerParts, false);
   cornerParts.forEach((p) => p.dispose());
 
-  // 3. Chamfered carved heritage ashlar masonry block (0.88 x 0.56 x 0.62) + relief trim
+  // 3. Carved Heritage Newari Ashlar Masonry Block (0.88 x 0.56 x 0.62)
+  //    Double-stepped recessed coffer frames + 8-petal lotus rosettes + corner pilasters + forged Lewis shackle
   const blkShape = new THREE.Shape();
   blkShape.moveTo(-0.415, -0.255);
   blkShape.lineTo(0.415, -0.255);
@@ -4589,28 +4807,172 @@ export function createInteractiveProps(textures: ProceduralTextureSet): Interact
     bevelSegments: 2,
   });
   blockGeo.center();
+
   const blockReliefParts: THREE.BufferGeometry[] = [];
+  const pushBoxPart = (w: number, h: number, d: number, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) => {
+    const p = new THREE.BoxGeometry(w, h, d).toNonIndexed();
+    p.applyMatrix4(
+      new THREE.Matrix4().compose(
+        new THREE.Vector3(x, y, z),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)),
+        new THREE.Vector3(1, 1, 1),
+      ),
+    );
+    blockReliefParts.push(p);
+  };
   for (const rz of [-1, 1]) {
-    const tRail = new THREE.BoxGeometry(0.68, 0.045, 0.025).toNonIndexed();
-    tRail.translate(0, 0.15, rz * 0.305);
-    const bRail = new THREE.BoxGeometry(0.68, 0.045, 0.025).toNonIndexed();
-    bRail.translate(0, -0.15, rz * 0.305);
-    const lRail = new THREE.BoxGeometry(0.045, 0.26, 0.025).toNonIndexed();
-    lRail.translate(-0.3175, 0, rz * 0.305);
-    const rRail = new THREE.BoxGeometry(0.045, 0.26, 0.025).toNonIndexed();
-    rRail.translate(0.3175, 0, rz * 0.305);
-    blockReliefParts.push(tRail, bRail, lRail, rRail);
+    // Outer & inner stepped coffer molding frames on front/back faces
+    pushBoxPart(0.70, 0.048, 0.026, 0, 0.165, rz * 0.306);
+    pushBoxPart(0.70, 0.048, 0.026, 0, -0.165, rz * 0.306);
+    pushBoxPart(0.048, 0.28, 0.026, -0.326, 0, rz * 0.306);
+    pushBoxPart(0.048, 0.28, 0.026, 0.326, 0, rz * 0.306);
+    pushBoxPart(0.56, 0.032, 0.020, 0, 0.115, rz * 0.312);
+    pushBoxPart(0.56, 0.032, 0.020, 0, -0.115, rz * 0.312);
+    pushBoxPart(0.032, 0.20, 0.020, -0.264, 0, rz * 0.312);
+    pushBoxPart(0.032, 0.20, 0.020, 0.264, 0, rz * 0.312);
+    // Central carved 8-petal lotus medallion boss
+    for (let pt = 0; pt < 4; pt++) {
+      pushBoxPart(0.16, 0.036, 0.022, 0, 0, rz * 0.314, 0, 0, (pt * Math.PI) / 4);
+    }
+    const bossRing = new THREE.CylinderGeometry(0.062, 0.068, 0.024, 12).toNonIndexed();
+    bossRing.rotateX(Math.PI / 2);
+    bossRing.translate(0, 0, rz * 0.316);
+    blockReliefParts.push(bossRing);
+  }
+  for (const rx of [-1, 1]) {
+    // Stepped side-cheek coffer molding + diamond boss
+    pushBoxPart(0.024, 0.046, 0.48, rx * 0.436, 0.16, 0);
+    pushBoxPart(0.024, 0.046, 0.48, rx * 0.436, -0.16, 0);
+    pushBoxPart(0.024, 0.28, 0.046, rx * 0.436, 0, -0.217);
+    pushBoxPart(0.024, 0.28, 0.046, rx * 0.436, 0, 0.217);
+    pushBoxPart(0.022, 0.11, 0.11, rx * 0.440, 0, 0, Math.PI / 4, 0, 0);
+  }
+  // Corner chamfered rustication bands
+  for (const cx of [-0.415, 0.415]) {
+    for (const cz of [-0.285, 0.285]) {
+      pushBoxPart(0.045, 0.46, 0.045, cx, 0, cz);
+    }
   }
   const blockReliefGeo = mergeGeometries(blockReliefParts, false);
   blockReliefParts.forEach((p) => p.dispose());
-  const blockLewisSlotGeo = new THREE.BoxGeometry(0.14, 0.018, 0.065);
 
-  // 4. Sculpted river-cobble geometry for balanced Himalayan cairn
+  // Top forged-iron Lewis lifting collar + bolts + raised shackle loop
+  const lewisIronParts: THREE.BufferGeometry[] = [];
+  const lPlate = new THREE.BoxGeometry(0.20, 0.022, 0.11).toNonIndexed();
+  lPlate.translate(0, 0.282, 0);
+  const lCollar = new THREE.BoxGeometry(0.11, 0.026, 0.06).toNonIndexed();
+  lCollar.translate(0, 0.294, 0);
+  const lEye = new THREE.TorusGeometry(0.036, 0.011, 6, 12).toNonIndexed();
+  lEye.translate(0, 0.322, 0);
+  lewisIronParts.push(lPlate, lCollar, lEye);
+  for (const bx of [-0.072, 0.072]) {
+    const lBolt = new THREE.CylinderGeometry(0.013, 0.013, 0.028, 6).toNonIndexed();
+    lBolt.translate(bx, 0.298, 0);
+    lewisIronParts.push(lBolt);
+  }
+  const blockLewisAssemblyGeo = mergeGeometries(lewisIronParts, false);
+  lewisIronParts.forEach((p) => p.dispose());
+
+  // 4. Sculpted river-cobble geometry + Coopered Oak Barrel (bowed stave body, stave ribs, 4 riveted hoops, bung & drop handles)
   const cobbleBaseGeo = new THREE.IcosahedronGeometry(1, 1);
-  const barrelBodyGeo = new THREE.CylinderGeometry(0.31, 0.31, 0.78, 18);
-  const barrelHoopGeo = new THREE.TorusGeometry(0.316, 0.02, 6, 20);
-  barrelHoopGeo.rotateX(Math.PI / 2);
+
+  const barrelLathePts = [
+    new THREE.Vector2(0.0, -0.348),
+    new THREE.Vector2(0.246, -0.348),
+    new THREE.Vector2(0.254, -0.388),
+    new THREE.Vector2(0.278, -0.388),
+    new THREE.Vector2(0.292, -0.28),
+    new THREE.Vector2(0.314, -0.14),
+    new THREE.Vector2(0.324, 0.0),
+    new THREE.Vector2(0.314, 0.14),
+    new THREE.Vector2(0.292, 0.28),
+    new THREE.Vector2(0.278, 0.388),
+    new THREE.Vector2(0.254, 0.388),
+    new THREE.Vector2(0.246, 0.348),
+    new THREE.Vector2(0.0, 0.348),
+  ];
+  const barrelBodyGeo = new THREE.LatheGeometry(barrelLathePts, 28);
+  barrelBodyGeo.computeVertexNormals();
+
+  // Recessed head cross-battens + 16 raised coopered stave seams + bung plug
+  const barrelWoodTrimParts: THREE.BufferGeometry[] = [];
+  for (const hy of [-0.354, 0.354]) {
+    const batten = new THREE.BoxGeometry(0.45, 0.022, 0.075).toNonIndexed();
+    batten.translate(0, hy, 0);
+    barrelWoodTrimParts.push(batten);
+    for (const ps of [-0.11, 0.11]) {
+      const seam = new THREE.BoxGeometry(0.44, 0.010, 0.012).toNonIndexed();
+      seam.translate(0, hy, ps);
+      barrelWoodTrimParts.push(seam);
+    }
+  }
+  const staveCount = 16;
+  for (let sv = 0; sv < staveCount; sv++) {
+    const sa = (sv / staveCount) * Math.PI * 2;
+    const staveRib = new THREE.CylinderGeometry(0.011, 0.011, 0.72, 4).toNonIndexed();
+    staveRib.scale(1.2, 1.0, 0.55);
+    staveRib.rotateY(-sa);
+    staveRib.translate(Math.cos(sa) * 0.305, 0, Math.sin(sa) * 0.305);
+    barrelWoodTrimParts.push(staveRib);
+  }
+  const bungPlug = new THREE.CylinderGeometry(0.028, 0.024, 0.036, 10).toNonIndexed();
+  bungPlug.rotateZ(Math.PI / 2);
+  bungPlug.translate(0.326, 0.0, 0.0);
+  barrelWoodTrimParts.push(bungPlug);
+  const barrelTrimGeo = mergeGeometries(barrelWoodTrimParts, false);
+  barrelWoodTrimParts.forEach((p) => p.dispose());
+
+  // 4 forged iron barrel hoops (2 chime hoops + 2 bilge hoops) with dome rivets & side drop handles
+  const barrelIronParts: THREE.BufferGeometry[] = [];
+  const hoopSpecs = [
+    { y: 0.305, r: 0.289, h: 0.044 },
+    { y: 0.125, r: 0.318, h: 0.040 },
+    { y: -0.125, r: 0.318, h: 0.040 },
+    { y: -0.305, r: 0.289, h: 0.044 },
+  ];
+  for (const hs of hoopSpecs) {
+    const band = new THREE.CylinderGeometry(hs.r, hs.r, hs.h, 28, 1, true).toNonIndexed();
+    band.translate(0, hs.y, 0);
+    const bandOuter = new THREE.TorusGeometry(hs.r, 0.010, 6, 28).toNonIndexed();
+    bandOuter.rotateX(Math.PI / 2);
+    bandOuter.translate(0, hs.y, 0);
+    barrelIronParts.push(band, bandOuter);
+    for (let rv = 0; rv < 10; rv++) {
+      const ra = (rv / 10) * Math.PI * 2;
+      const rivet = new THREE.SphereGeometry(0.011, 5, 4).toNonIndexed();
+      rivet.translate(Math.cos(ra) * (hs.r + 0.006), hs.y, Math.sin(ra) * (hs.r + 0.006));
+      barrelIronParts.push(rivet);
+    }
+  }
+  const bungCollar = new THREE.TorusGeometry(0.030, 0.007, 6, 12).toNonIndexed();
+  bungCollar.rotateY(Math.PI / 2);
+  bungCollar.translate(0.323, 0, 0);
+  barrelIronParts.push(bungCollar);
+  for (const hSide of [-1, 1]) {
+    const hPlate = new THREE.BoxGeometry(0.022, 0.075, 0.085).toNonIndexed();
+    hPlate.translate(0, 0.03, hSide * 0.324);
+    const hRing = new THREE.TorusGeometry(0.038, 0.009, 6, 12).toNonIndexed();
+    hRing.translate(0, 0.0, hSide * 0.335);
+    barrelIronParts.push(hPlate, hRing);
+  }
+  const barrelIronGeo = mergeGeometries(barrelIronParts, false);
+  barrelIronParts.forEach((p) => p.dispose());
+
   const ballGeo = new THREE.SphereGeometry(0.34, 28, 22);
+  const ballSeamParts: THREE.BufferGeometry[] = [];
+  for (const [rx, ry, rz] of [
+    [0, 0, 0],
+    [Math.PI / 2, 0, 0],
+    [0, Math.PI / 2, 0],
+  ] as Array<[number, number, number]>) {
+    const seam = new THREE.TorusGeometry(0.340, 0.0085, 6, 28).toNonIndexed();
+    seam.rotateX(rx);
+    seam.rotateY(ry);
+    seam.rotateZ(rz);
+    ballSeamParts.push(seam);
+  }
+  const ballSeamGeo = mergeGeometries(ballSeamParts, false);
+  ballSeamParts.forEach((p) => p.dispose());
 
   placements.forEach((pl, idx) => {
     const g = new THREE.Group();
@@ -4656,9 +5018,9 @@ export function createInteractiveProps(textures: ProceduralTextureSet): Interact
       const relief = new THREE.Mesh(blockReliefGeo, blkMat);
       relief.castShadow = true;
       relief.receiveShadow = true;
-      const slot = new THREE.Mesh(blockLewisSlotGeo, cairnSlateMat);
-      slot.position.y = 0.275;
-      visualGroup.add(mesh, relief, slot);
+      const lewis = new THREE.Mesh(blockLewisAssemblyGeo, barrelBandMat);
+      lewis.castShadow = true;
+      visualGroup.add(mesh, relief, lewis);
       shape = 'box';
       halfExtentX = 0.44;
       halfHeight = 0.28;
@@ -4732,16 +5094,17 @@ export function createInteractiveProps(textures: ProceduralTextureSet): Interact
       const body = new THREE.Mesh(barrelBodyGeo, barrelWoodMat);
       body.castShadow = true;
       body.receiveShadow = true;
-      const hoopTop = new THREE.Mesh(barrelHoopGeo, barrelBandMat);
-      hoopTop.position.y = 0.24;
-      const hoopBot = new THREE.Mesh(barrelHoopGeo, barrelBandMat);
-      hoopBot.position.y = -0.24;
-      visualGroup.add(body, hoopTop, hoopBot);
+      const woodTrim = new THREE.Mesh(barrelTrimGeo, crateFrameMat);
+      woodTrim.castShadow = true;
+      woodTrim.receiveShadow = true;
+      const ironHardware = new THREE.Mesh(barrelIronGeo, barrelBandMat);
+      ironHardware.castShadow = true;
+      visualGroup.add(body, woodTrim, ironHardware);
       shape = 'cylinder';
-      halfExtentX = 0.32;
+      halfExtentX = 0.325;
       halfHeight = 0.39;
-      halfExtentZ = 0.32;
-      halfWidth = 0.32;
+      halfExtentZ = 0.325;
+      halfWidth = 0.325;
       radius = 0.4;
       mass = 1.1;
       restitution = 0.42;
@@ -4751,7 +5114,10 @@ export function createInteractiveProps(textures: ProceduralTextureSet): Interact
       const sphere = new THREE.Mesh(ballGeo, ballMainMat);
       sphere.castShadow = true;
       sphere.receiveShadow = true;
-      visualGroup.add(sphere);
+      const seams = new THREE.Mesh(ballSeamGeo, hempMat);
+      const valve = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.014, 8), copperAccentMat);
+      valve.position.y = 0.338;
+      visualGroup.add(sphere, seams, valve);
       shape = 'sphere';
       halfExtentX = 0.34;
       halfHeight = 0.34;

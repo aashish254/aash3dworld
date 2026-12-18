@@ -1036,7 +1036,7 @@ export function createExteriorRoadsideCraft(
   }
 
   // -------------------------------------------------------------------------
-  // 3. Stacked Himalayan Trail Cairns & Low Dry-Stone Verge Curblets (12 bends)
+  // 3. Stacked Himalayan Mani Trail Cairns & Detailed Dry-Stone Verge Curblets (12 bends)
   // -------------------------------------------------------------------------
   const cairnSpecs: Array<{ x: number; z: number; rotY: number; hasCurblet: boolean }> = [
     { x: -28.0, z: -17.2, rotY: -0.35, hasCurblet: true },
@@ -1064,25 +1064,117 @@ export function createExteriorRoadsideCraft(
         0.84 +
         0.13 * Math.sin(vx * 3.4 + seed * 1.1) * Math.cos(vz * 3.1 - seed * 0.7) +
         0.07 * Math.cos(vy * 5.2 + vx * 2.9 + seed);
-      const flatTop = Math.abs(vy) > 0.65 ? 0.86 : 1.0;
+      const flatTop = Math.abs(vy) > 0.62 ? 0.82 : 1.0;
       p.setXYZ(i, vx * rx * disp, vy * ry * disp * flatTop, vz * rz * disp);
     }
     g.computeVertexNormals();
     return g;
   };
 
+  const cairnQuartzMat = getCachedMaterial(textures, 'ext-cairn-quartz-mat-v1', () =>
+    new THREE.MeshStandardMaterial({
+      map: textures.sandstoneMap,
+      normalMap: textures.sandstoneNormal,
+      normalScale: new THREE.Vector2(0.75, 0.75),
+      color: 0xe3ddd0,
+      roughness: 0.76,
+    }),
+  );
+  const cairnKhadaCrimsonMat = getCachedMaterial(textures, 'ext-cairn-khada-crimson-v1', () =>
+    new THREE.MeshStandardMaterial({
+      color: 0xa62a2a,
+      roughness: 0.84,
+      metalness: 0.02,
+    }),
+  );
+  const cairnKhadaGoldMat = getCachedMaterial(textures, 'ext-cairn-khada-gold-v1', () =>
+    new THREE.MeshStandardMaterial({
+      color: 0xd99e32,
+      roughness: 0.78,
+      metalness: 0.05,
+    }),
+  );
+  const maniTabletMat = getCachedMaterial(textures, 'ext-mani-tablet-mat-v1', () => {
+    const tex = getCachedTexture('ext-mani-tablet-tex-v1', () => {
+      const [c, ctx] = makeHeadlessSafeCanvas(256, 256);
+      ctx.fillStyle = '#5c6066';
+      ctx.fillRect(0, 0, 256, 256);
+      ctx.strokeStyle = '#d4a64a';
+      ctx.lineWidth = 6;
+      ctx.strokeRect(18, 18, 220, 220);
+      ctx.strokeStyle = '#a83428';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(128, 128, 68, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = '#e6c26e';
+      ctx.lineWidth = 3;
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.ellipse(128 + Math.cos(a) * 34, 128 + Math.sin(a) * 34, 22, 10, a, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#f0d68c';
+      ctx.beginPath();
+      ctx.arc(128, 128, 14, 0, Math.PI * 2);
+      ctx.fill();
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.needsUpdate = true;
+      return t;
+    });
+    return new THREE.MeshStandardMaterial({
+      map: tex,
+      roughness: 0.84,
+      metalness: 0.06,
+    });
+  });
+
   const cairnTiers = [
-    { rx: 0.38, ry: 0.085, rz: 0.34, y: 0.03 },
-    { rx: 0.30, ry: 0.078, rz: 0.27, y: 0.155 },
-    { rx: 0.23, ry: 0.068, rz: 0.21, y: 0.27 },
-    { rx: 0.165, ry: 0.056, rz: 0.15, y: 0.368 },
-    { rx: 0.105, ry: 0.048, rz: 0.095, y: 0.45 },
+    { rx: 0.41, ry: 0.088, rz: 0.37, y: 0.03 },
+    { rx: 0.34, ry: 0.080, rz: 0.30, y: 0.145 },
+    { rx: 0.27, ry: 0.072, rz: 0.24, y: 0.25 },
+    { rx: 0.21, ry: 0.064, rz: 0.19, y: 0.345 },
+    { rx: 0.16, ry: 0.056, rz: 0.145, y: 0.43 },
+    { rx: 0.115, ry: 0.048, rz: 0.105, y: 0.505 },
+    { rx: 0.078, ry: 0.052, rz: 0.072, y: 0.575 },
   ];
   const tierGeos = cairnTiers.map((t, idx) =>
     makeCraggyRiverStoneGeo(t.rx, t.ry, t.rz, 810 + idx * 19),
   );
-  const curbletBaseGeo = makeWorldBoxGeo(1.90, 0.36, 0.40, 0.85);
-  const curbletCapGeo = makeBeveledSlabGeo(2.00, 0.48, 0.105, 0.014, 0.75);
+  const plinthCobbleGeo = makeCraggyRiverStoneGeo(0.11, 0.055, 0.095, 945);
+  const maniSlabGeo = makeBeveledSlabGeo(0.28, 0.075, 0.34, 0.012, 0.4);
+  const maniFaceGeo = new THREE.PlaneGeometry(0.21, 0.25);
+  const offeringBowlGeo = new THREE.LatheGeometry(
+    [
+      new THREE.Vector2(0.0, 0.0),
+      new THREE.Vector2(0.038, 0.0),
+      new THREE.Vector2(0.032, 0.016),
+      new THREE.Vector2(0.064, 0.042),
+      new THREE.Vector2(0.068, 0.056),
+      new THREE.Vector2(0.056, 0.056),
+      new THREE.Vector2(0.025, 0.022),
+      new THREE.Vector2(0.0, 0.020),
+    ],
+    14,
+  );
+
+  // Detailed segmented dry-stone verge curblet geometries
+  const curbletCoreGeo = makeWorldBoxGeo(1.74, 0.34, 0.32, 0.85);
+  const curbletSubPlinthGeo = makeBeveledSlabGeo(2.26, 0.62, 0.075, 0.012, 0.85);
+  const curbletCourseBlockGeo = makeBeveledSlabGeo(0.32, 0.11, 0.145, 0.012, 0.55);
+  const curbletCorniceGeo = makeBeveledSlabGeo(1.88, 0.44, 0.045, 0.010, 0.75);
+  const curbletCapSegGeo = makeBeveledSlabGeo(0.58, 0.50, 0.088, 0.014, 0.75);
+  const curbletPilasterShaftGeo = makeWorldBoxGeo(0.34, 0.44, 0.46, 0.75);
+  const curbletPilasterCollarGeo = makeBeveledSlabGeo(0.40, 0.52, 0.06, 0.010, 0.65);
+  const curbletPilasterCapGeo = new THREE.ConeGeometry(0.24, 0.12, 4);
+  curbletPilasterCapGeo.rotateY(Math.PI / 4);
+  const curbletFinialStudGeo = new THREE.SphereGeometry(0.036, 10, 8);
+  const curbletPlaqueBackGeo = new THREE.BoxGeometry(0.36, 0.16, 0.03);
+  const curbletPlaquePlateGeo = new THREE.BoxGeometry(0.30, 0.11, 0.02);
+  const curbletTiePlateGeo = new THREE.BoxGeometry(0.09, 0.09, 0.022);
+  const curbletTieRingGeo = new THREE.TorusGeometry(0.036, 0.009, 6, 12);
 
   for (let i = 0; i < cairnSpecs.length; i++) {
     const cs = cairnSpecs[i];
@@ -1092,34 +1184,178 @@ export function createExteriorRoadsideCraft(
     cairn.rotation.y = cs.rotY;
     cairn.userData.lockXZ = true;
 
+    // Circular ring of 10 grounded river-cobble plinth stones cradling the cairn
+    for (let p = 0; p < 10; p++) {
+      const pa = (p / 10) * Math.PI * 2 + i * 0.37;
+      const pr = 0.39 + ((p + i) % 3) * 0.032;
+      const cobble = new THREE.Mesh(
+        plinthCobbleGeo,
+        p % 2 === 0 ? mats.mossRockMat : mats.graniteMat,
+      );
+      cobble.position.set(Math.cos(pa) * pr, -0.02, Math.sin(pa) * pr);
+      cobble.rotation.set(0.08 * Math.sin(p), pa + 0.5, 0.08 * Math.cos(p));
+      cobble.scale.set(0.95 + (p % 3) * 0.12, 0.9, 0.92);
+      cobble.castShadow = true;
+      cobble.receiveShadow = true;
+      cairn.add(cobble);
+    }
+
     cairnTiers.forEach((tier, tIdx) => {
-      const stone = new THREE.Mesh(
-        tierGeos[tIdx],
-        tIdx % 2 === 0 ? mats.mossRockMat : mats.graniteMat,
-      );
+      const mat =
+        tIdx === 2 || tIdx === 6
+          ? cairnQuartzMat
+          : tIdx % 2 === 0
+            ? mats.mossRockMat
+            : mats.graniteMat;
+      const stone = new THREE.Mesh(tierGeos[tIdx], mat);
       stone.position.set(
-        Math.sin(i * 1.3 + tIdx) * 0.022,
-        tier.y - 0.025,
-        Math.cos(i * 1.7 + tIdx) * 0.022,
+        Math.sin(i * 1.3 + tIdx) * 0.018,
+        tier.y - 0.02,
+        Math.cos(i * 1.7 + tIdx) * 0.018,
       );
-      stone.rotation.y = i * 0.8 + tIdx * 0.65;
+      stone.rotation.y = i * 0.8 + tIdx * 0.72;
       stone.castShadow = true;
       stone.receiveShadow = true;
       cairn.add(stone);
     });
 
+    // Folded crimson & gold Khada scarf wrapped neatly around tier 4 + draped ribbons
+    const khadaBand = new THREE.Mesh(
+      new THREE.TorusGeometry(0.195, 0.017, 6, 18),
+      i % 2 === 0 ? cairnKhadaCrimsonMat : cairnKhadaGoldMat,
+    );
+    khadaBand.rotation.x = Math.PI / 2;
+    khadaBand.position.set(Math.sin(i * 1.3 + 3) * 0.018, 0.325, Math.cos(i * 1.7 + 3) * 0.018);
+    cairn.add(khadaBand);
+
+    for (const tSide of [-1, 1]) {
+      const tail = new THREE.Mesh(
+        new THREE.BoxGeometry(0.036, 0.17, 0.012),
+        tSide < 0 ? cairnKhadaCrimsonMat : cairnKhadaGoldMat,
+      );
+      tail.position.set(tSide * 0.04, 0.25, 0.205);
+      tail.rotation.set(0.24, 0, tSide * 0.14);
+      cairn.add(tail);
+    }
+
+    // Carved Mani stone prayer tablet leaning against the base plinth + brass offering cup
+    const maniTablet = new THREE.Mesh(maniSlabGeo, mats.graniteMat);
+    maniTablet.position.set(-0.28, -0.02, 0.28);
+    maniTablet.rotation.set(-0.28, 0.48, 0);
+    maniTablet.castShadow = true;
+    maniTablet.receiveShadow = true;
+    const maniFace = new THREE.Mesh(maniFaceGeo, maniTabletMat);
+    maniFace.position.set(-0.262, 0.15, 0.312);
+    maniFace.rotation.set(-0.28, 0.48, 0);
+    cairn.add(maniTablet, maniFace);
+
+    const bowl = new THREE.Mesh(offeringBowlGeo, mats.brassMat);
+    bowl.position.set(0.16, 0.015, 0.39);
+    bowl.castShadow = true;
+    cairn.add(bowl);
+
     if (cs.hasCurblet) {
-      const wallBase = new THREE.Mesh(curbletBaseGeo, mats.dryStoneMat);
-      wallBase.position.set(1.28, 0.02, 0);
-      wallBase.castShadow = true;
-      wallBase.receiveShadow = true;
+      const curbletCenterX = 1.32;
 
-      const wallCap = new THREE.Mesh(curbletCapGeo, mats.graniteMat);
-      wallCap.position.set(1.28, 0.195, 0);
-      wallCap.castShadow = true;
-      wallCap.receiveShadow = true;
+      // Grounded stone footing apron
+      const subPlinth = new THREE.Mesh(curbletSubPlinthGeo, mats.mossRockMat);
+      subPlinth.position.set(curbletCenterX, -0.06, 0);
+      subPlinth.receiveShadow = true;
+      cairn.add(subPlinth);
 
-      cairn.add(wallBase, wallCap);
+      // Recessed mortar-core masonry spine
+      const wallCore = new THREE.Mesh(curbletCoreGeo, mats.dryStoneMat);
+      wallCore.position.set(curbletCenterX, 0.05, 0);
+      wallCore.castShadow = true;
+      wallCore.receiveShadow = true;
+      cairn.add(wallCore);
+
+      // 2 staggered courses of individual protruding dressed ashlar stone blocks on both faces
+      for (const faceSign of [-1, 1]) {
+        for (let row = 0; row < 2; row++) {
+          const cols = row === 0 ? 5 : 4;
+          const spanW = 1.54;
+          for (let col = 0; col < cols; col++) {
+            const frac = cols > 1 ? col / (cols - 1) - 0.5 : 0;
+            const bx = curbletCenterX + frac * (row === 0 ? spanW : spanW - 0.24);
+            const by = -0.02 + row * 0.155;
+            const bz = faceSign * (0.145 + ((col + row) % 2) * 0.012);
+            const block = new THREE.Mesh(
+              curbletCourseBlockGeo,
+              (col + row + i) % 3 === 0 ? mats.mossRockMat : mats.graniteMat,
+            );
+            block.position.set(bx, by, bz);
+            block.scale.set(row === 0 ? 0.94 : 1.02, 0.95, 1.0);
+            block.castShadow = true;
+            block.receiveShadow = true;
+            cairn.add(block);
+          }
+        }
+      }
+
+      // Twin carved granite end-pilasters with stepped plinths, pyramidal caps & brass finials
+      for (const endSign of [-1, 1]) {
+        const px = curbletCenterX + endSign * 0.96;
+        const pShaft = new THREE.Mesh(curbletPilasterShaftGeo, mats.dryStoneMat);
+        pShaft.position.set(px, 0.08, 0);
+        pShaft.castShadow = true;
+        pShaft.receiveShadow = true;
+
+        const pCollar = new THREE.Mesh(curbletPilasterCollarGeo, mats.graniteMat);
+        pCollar.position.set(px, 0.28, 0);
+        pCollar.castShadow = true;
+        pCollar.receiveShadow = true;
+
+        const pCap = new THREE.Mesh(curbletPilasterCapGeo, mats.graniteMat);
+        pCap.position.set(px, 0.395, 0);
+        pCap.castShadow = true;
+
+        const pStud = new THREE.Mesh(curbletFinialStudGeo, mats.brassMat);
+        pStud.position.set(px, 0.465, 0);
+        cairn.add(pShaft, pCollar, pCap, pStud);
+      }
+
+      // Chamfered sub-cornice drip molding + 3 segmented granite coping capstones
+      const cornice = new THREE.Mesh(curbletCorniceGeo, mats.mossRockMat);
+      cornice.position.set(curbletCenterX, 0.205, 0);
+      cornice.castShadow = true;
+      cornice.receiveShadow = true;
+      cairn.add(cornice);
+
+      for (const segOff of [-0.60, 0, 0.60]) {
+        const capSeg = new THREE.Mesh(curbletCapSegGeo, mats.graniteMat);
+        capSeg.position.set(curbletCenterX + segOff, 0.242, 0);
+        capSeg.castShadow = true;
+        capSeg.receiveShadow = true;
+        cairn.add(capSeg);
+      }
+
+      // Central forged-iron & brass heritage medallion plaque + twin iron tie-down rings on front face
+      const plaqueBack = new THREE.Mesh(curbletPlaqueBackGeo, mats.forgedIronMat);
+      plaqueBack.position.set(curbletCenterX, 0.11, 0.205);
+      const plaquePlate = new THREE.Mesh(curbletPlaquePlateGeo, mats.brassMat);
+      plaquePlate.position.set(curbletCenterX, 0.11, 0.214);
+      cairn.add(plaqueBack, plaquePlate);
+
+      for (const ringX of [-0.56, 0.56]) {
+        const tPlate = new THREE.Mesh(curbletTiePlateGeo, mats.forgedIronMat);
+        tPlate.position.set(curbletCenterX + ringX, 0.10, 0.202);
+        const tRing = new THREE.Mesh(curbletTieRingGeo, mats.brassMat);
+        tRing.position.set(curbletCenterX + ringX, 0.085, 0.218);
+        cairn.add(tPlate, tRing);
+      }
+
+      // Grounded river pebbles tucking curblet base cleanly into grass
+      for (let gp = 0; gp < 6; gp++) {
+        const px = curbletCenterX - 0.85 + gp * 0.34;
+        const pz = (gp % 2 === 0 ? 1 : -1) * 0.34;
+        const peb = new THREE.Mesh(plinthCobbleGeo, mats.mossRockMat);
+        peb.position.set(px, -0.035, pz);
+        peb.scale.set(0.75, 0.65, 0.72);
+        peb.rotation.y = gp * 1.1;
+        peb.receiveShadow = true;
+        cairn.add(peb);
+      }
     }
 
     group.add(cairn);

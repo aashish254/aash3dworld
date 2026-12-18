@@ -54,6 +54,8 @@ import {
   isInPumdikotPrecinct,
 } from './pumdikotData';
 import {
+  EAST_PORTFOLIO_PRECINCT_LIST,
+  OPEN_SOURCE_SANCTUARY_GATE_POS,
   isInEastPortfolioHardSurface,
   isInEastPortfolioPrecinct,
 } from './portfolioCampusData';
@@ -1809,11 +1811,11 @@ function trimPathBetweenPlazas(
     const [nx, nz] = res[dirIdx];
     for (const pl of plazas) {
       const dist = Math.hypot(px - pl.x, pz - pl.z);
-      if (dist < pl.r - 0.48) {
+      if (dist < pl.r - 0.15) {
         const dx = nx - px;
         const dz = nz - pz;
         const len = Math.hypot(dx, dz) || 1;
-        const push = Math.max(0, pl.r - 0.48 - dist);
+        const push = Math.max(0, pl.r - dist);
         res[idx][0] = px + (dx / len) * push;
         res[idx][1] = pz + (dz / len) * push;
         break;
@@ -1869,11 +1871,11 @@ export function createCurbedRoads(
   });
   applyModernAsphaltShader(roadRibbonMat, 'ribbon');
 
-  // Modern precast grey concrete curbing with expansion joints & road-splash grime
+  // Modern dressed granite-concrete curbing with 1.10m expansion joints & road-splash grime
   const curbMat = new THREE.MeshStandardMaterial({
     map: modernAsphalt.curbMap,
     normalMap: modernAsphalt.curbNormal,
-    normalScale: new THREE.Vector2(0.75, 0.75),
+    normalScale: new THREE.Vector2(0.78, 0.78),
     roughnessMap: modernAsphalt.curbRough,
     aoMap: modernAsphalt.curbAo,
     aoMapIntensity: 0.86,
@@ -1907,6 +1909,77 @@ export function createCurbedRoads(
     },
   ];
 
+  // Build exact gate threshold registry so roads dock perpendicularly & flush against every stone stair/apron
+  interface GateThresholdSpec {
+    x: number;
+    z: number;
+    deckY: number;
+    withHeaderSlab: boolean;
+  }
+  const gateThresholds: GateThresholdSpec[] = [];
+
+  for (const p of EAST_PORTFOLIO_PRECINCT_LIST) {
+    const outerDeckY = p.plazaY - 0.079; // flush with top of 3rd outer sandstone step (0.221m)
+    for (const side of p.connectedSides) {
+      const span =
+        p.id === 'agent-infra-monolith'
+          ? OPEN_SOURCE_SANCTUARY_GATE_POS[side]
+          : side === 'west' || side === 'east'
+            ? p.halfX
+            : p.halfZ;
+      const outerFaceDist = span + 6.37;
+      if (side === 'west') {
+        gateThresholds.push({ x: p.centerX - outerFaceDist, z: p.centerZ, deckY: outerDeckY, withHeaderSlab: true });
+      } else if (side === 'east') {
+        gateThresholds.push({ x: p.centerX + outerFaceDist, z: p.centerZ, deckY: outerDeckY, withHeaderSlab: true });
+      } else if (side === 'north') {
+        gateThresholds.push({ x: p.centerX, z: p.centerZ - outerFaceDist, deckY: outerDeckY, withHeaderSlab: true });
+      } else {
+        gateThresholds.push({ x: p.centerX, z: p.centerZ + outerFaceDist, deckY: outerDeckY, withHeaderSlab: true });
+      }
+    }
+  }
+
+  // Boudhanath North, East, South 3-step entrance aprons (halfSize + 8.21 = 74.21m)
+  const bOuterR = BOUDHA_COMPLEX.halfSize + 8.21;
+  gateThresholds.push(
+    { x: BOUDHA_COMPLEX.centerX, z: BOUDHA_COMPLEX.centerZ - bOuterR, deckY: 0.255, withHeaderSlab: true },
+    { x: BOUDHA_COMPLEX.centerX + bOuterR, z: BOUDHA_COMPLEX.centerZ, deckY: 0.255, withHeaderSlab: true },
+    { x: BOUDHA_COMPLEX.centerX, z: BOUDHA_COMPLEX.centerZ + bOuterR, deckY: 0.255, withHeaderSlab: true },
+  );
+
+  // Pashupatinath West Plaza edges, North Gate, East Bank Pandra Shivalaya
+  gateThresholds.push(
+    { x: -92.0, z: 282.0, deckY: PASHUPATI_COMPLEX.courtyardY, withHeaderSlab: true },
+    { x: -100.25, z: 299.1, deckY: PASHUPATI_COMPLEX.courtyardY, withHeaderSlab: true },
+    { x: -28.0, z: 232.4, deckY: PASHUPATI_COMPLEX.courtyardY, withHeaderSlab: true },
+    { x: 64.5, z: 300.0, deckY: PASHUPATI_COMPLEX.eastBankY, withHeaderSlab: true },
+  );
+
+  // Janaki Chowk East & South gates, Pumdikot South Gate, Lumbini NW Park end, River Footbridges
+  gateThresholds.push(
+    { x: -53.9, z: 128.5, deckY: 0.255, withHeaderSlab: true },
+    { x: -92.0, z: 149.5, deckY: 0.255, withHeaderSlab: true },
+    { x: -50.0, z: -22.5, deckY: 0.031, withHeaderSlab: false },
+    { x: -205.0, z: 23.0, deckY: 0.265, withHeaderSlab: true },
+    { x: 43.5, z: 115.0, deckY: 0.25, withHeaderSlab: false },
+    { x: 43.5, z: 435.0, deckY: 0.25, withHeaderSlab: false },
+  );
+
+  const findMatchingGate = (px: number, pz: number): GateThresholdSpec | null => {
+    let best: GateThresholdSpec | null = null;
+    let bestD = 3.2;
+    for (let i = 0; i < gateThresholds.length; i++) {
+      const g = gateThresholds[i];
+      const d = Math.hypot(px - g.x, pz - g.z);
+      if (d < bestD) {
+        bestD = d;
+        best = g;
+      }
+    }
+    return best;
+  };
+
   // Trim road chain ends cleanly outside the Suspension Bridge granite steps/threshold aprons
   const trimPathOutsideBridge = (raw: Array<[number, number]>): Array<[number, number]> => {
     const westEdge = BRIDGE_BOUNDS.minX - 3.16;
@@ -1932,12 +2005,118 @@ export function createCurbedRoads(
     return out;
   };
 
-  // Pre-sample every road chain with dense spatial & elevation data for seamless T/Y intersections
+  // Splice ROAD_PATHS[0] and reversed ROAD_PATHS[8] across (-108, 4) into ONE continuous trunk chain,
+  // soften sharp bends (Chain 7 Janaki approach), square angled gate approaches (Chain 14, Chain 16),
+  // and dock every chain terminus flush to Spawn Plaza or Gate Thresholds.
+  interface WorkingChainInput {
+    id: number; // original ROAD_PATHS index
+    pts: Array<[number, number]>;
+    startGate: GateThresholdSpec | null;
+    endGate: GateThresholdSpec | null;
+    startSpawnPlaza: boolean;
+    endSpawnPlaza: boolean;
+  }
+
+  const workingInputs: WorkingChainInput[] = [];
   const trimPlazas = [...aprons];
-  const preparedChains = ROAD_PATHS.map((rawPts) => {
-    const pts = trimPathOutsideBridge(trimPathBetweenPlazas(rawPts, trimPlazas));
+
+  for (let origIdx = 0; origIdx < ROAD_PATHS.length; origIdx++) {
+    if (origIdx === 8) continue; // merged into origIdx === 0
+
+    let pts: Array<[number, number]> =
+      origIdx === 0
+        ? [
+            ...ROAD_PATHS[0].map((p): [number, number] => [p[0], p[1]]),
+            ...ROAD_PATHS[8].slice(0, -1).reverse().map((p): [number, number] => [p[0], p[1]]),
+          ]
+        : ROAD_PATHS[origIdx].map((p): [number, number] => [p[0], p[1]]);
+
+    // Soften tight elbow at Janaki East Approach [-42, 122] -> [-46.5, 128.5] so curbs sweep with R > 4.2m
+    if (origIdx === 7 && pts.length >= 9) {
+      pts = [
+        [0, 6],
+        [-14, 24],
+        [-23.5, 42.0],
+        [-32, 62],
+        [-38, 94],
+        [-41.5, 118.0],
+        [-43.5, 125.0],
+        [-46.5, 128.5],
+        [-50.5, 128.5],
+        [-53.9, 128.5],
+      ];
+    }
+
+    // Smooth broad curve & square approach into Boudhanath South Gate (-308, 376.21)
+    if (origIdx === 14 && pts.length >= 6) {
+      pts = [
+        pts[0],
+        pts[1],
+        pts[2],
+        [-276.0, 386.0],
+        [-299.0, 387.5],
+        [-306.2, 384.5],
+        [-308.0, 380.5],
+        [-308.0, BOUDHA_COMPLEX.centerZ + bOuterR],
+      ];
+    }
+
+    // Smooth broad curve & square approach into AniFlow Studio South Gate (268, -33.63)
+    if (origIdx === 16 && pts.length >= 7) {
+      pts = [
+        pts[0],
+        pts[1],
+        pts[2],
+        pts[3],
+        [352.0, -26.0],
+        [286.0, -25.5],
+        [274.5, -26.8],
+        [269.5, -29.5],
+        [268.0, -33.63],
+      ];
+    }
+
+    // Clip Pashupati Western Ave & Boudhanath East Ave cleanly outside Pashupati West Plaza stone pavers
+    if (origIdx === 10 && pts.length >= 5) {
+      pts = pts.slice(0, -1);
+      pts[pts.length - 1] = [-92.0, 282.0];
+    }
+    if (origIdx === 12 && pts.length >= 2) {
+      pts[0] = [-100.25, 299.1];
+    }
+
+    pts = trimPathOutsideBridge(trimPathBetweenPlazas(pts, trimPlazas));
+
+    const first = pts[0];
+    const last = pts[pts.length - 1];
+    const startSpawnPlaza = Math.hypot(first[0] - aprons[0].x, first[1] - aprons[0].z) <= aprons[0].r + 0.6;
+    const endSpawnPlaza = Math.hypot(last[0] - aprons[0].x, last[1] - aprons[0].z) <= aprons[0].r + 0.6;
+
+    const startGate = startSpawnPlaza ? null : findMatchingGate(first[0], first[1]);
+    const endGate = endSpawnPlaza ? null : findMatchingGate(last[0], last[1]);
+
+    if (startGate) pts[0] = [startGate.x, startGate.z];
+    if (endGate) pts[pts.length - 1] = [endGate.x, endGate.z];
+
+    workingInputs.push({
+      id: origIdx,
+      pts,
+      startGate,
+      endGate,
+      startSpawnPlaza,
+      endSpawnPlaza,
+    });
+  }
+
+  const indexByOrigId = new Map<number, number>();
+  workingInputs.forEach((wi, idx) => indexByOrigId.set(wi.id, idx));
+
+  const preparedChains = workingInputs.map((wi) => {
     const curve = new THREE.CatmullRomCurve3(
-      pts.map(([x, z]) => new THREE.Vector3(x, sampleTerrainMeshHeight(terrainMesh, x, z), z)),
+      wi.pts.map(([x, z]) => new THREE.Vector3(x, sampleTerrainMeshHeight(terrainMesh, x, z), z)),
+      false,
+      'centripetal',
+      0.5,
     );
     const len = curve.getLength();
     const samples: Array<{ x: number; z: number; dist: number; tanX: number; tanZ: number }> = [];
@@ -1951,7 +2130,7 @@ export function createCurbedRoads(
         samples.push({ x: pt.x, z: pt.z, dist: u * len, tanX: tn.x / tLen, tanZ: tn.z / tLen });
       }
     }
-    return { curve, len, samples };
+    return { wi, curve, len, samples };
   });
 
   const minDistToOtherRoad = (skipChainIdx: number, px: number, pz: number): number => {
@@ -1969,96 +2148,28 @@ export function createCurbedRoads(
     return Math.sqrt(minD2);
   };
 
-  const nearestOtherChainInfo = (skipChainIdx: number, px: number, pz: number) => {
-    let minD2 = Infinity;
-    let otherIdx = -1;
-    let nearestSampleIdx = 0;
-    for (let ci = 0; ci < preparedChains.length; ci++) {
-      if (ci === skipChainIdx) continue;
-      const samples = preparedChains[ci].samples;
-      for (let si = 0; si < samples.length; si++) {
-        const dx = px - samples[si].x;
-        const dz = pz - samples[si].z;
-        const d2 = dx * dx + dz * dz;
-        if (d2 < minD2) {
-          minD2 = d2;
-          otherIdx = ci;
-          nearestSampleIdx = si;
-        }
-      }
-    }
-    return { dist: Math.sqrt(minD2), otherIdx, sampleIdx: nearestSampleIdx };
-  };
-
-  // Direction-aware check: only open a curb on `side` when the crossing/branching road actually enters or exits on that side!
-  // Keeps the opposite curb 100% continuous at T-junctions (e.g. south side of Pumdikot junction).
-  const shouldOpenCurbForOtherRoad = (
-    chainIdx: number,
-    cx: number,
-    cz: number,
-    bx: number,
-    bz: number,
-    outX: number,
-    outZ: number,
-  ): { open: boolean; otherIdx: number } => {
-    let nearestOther = -1;
-    let nearestD = Infinity;
-    for (let ci = 0; ci < preparedChains.length; ci++) {
-      if (ci === chainIdx) continue;
-      const samples = preparedChains[ci].samples;
-      let minBaseD2 = Infinity;
-      for (let si = 0; si < samples.length; si++) {
-        const dx = bx - samples[si].x;
-        const dz = bz - samples[si].z;
-        const d2 = dx * dx + dz * dz;
-        if (d2 < minBaseD2) minBaseD2 = d2;
-      }
-      const minBaseD = Math.sqrt(minBaseD2);
-      if (minBaseD >= 3.05) continue;
-
-      // Verify other road physically extends onto this `side` of our centerline (dot > 0.45m)
-      let entersThisSide = false;
-      for (let si = 0; si < samples.length; si++) {
-        const sx = samples[si].x;
-        const sz = samples[si].z;
-        if (Math.hypot(sx - cx, sz - cz) < 5.6) {
-          const proj = (sx - cx) * outX + (sz - cz) * outZ;
-          if (proj > 0.45) {
-            entersThisSide = true;
-            break;
-          }
-        }
-      }
-      if (entersThisSide && minBaseD < nearestD) {
-        nearestD = minBaseD;
-        nearestOther = ci;
-      }
-    }
-    return { open: nearestOther !== -1, otherIdx: nearestOther };
-  };
-
   const curbPositions: number[] = [];
   const curbUvs: number[] = [];
   const curbIndices: number[] = [];
   let curbVertCount = 0;
 
-  // Compacted meadow-turf abutment slope shoulder ONLY where ramps rise high above riverbanks (e.g. bridge approaches)
   const embPositions: number[] = [];
   const embUvs: number[] = [];
   const embColors: number[] = [];
   const embIndices: number[] = [];
   let embVertCount = 0;
 
-  // Single-surface paved asphalt corner fillet apron triangles at T/Y junctions
+  // Junction throat & curved corner-return asphalt geometry (requires identical attrs to roadGeo!)
   const juncPositions: number[] = [];
   const juncUvs: number[] = [];
   const juncCrossAttr: number[] = [];
   const juncDistAttr: number[] = [];
+  const juncHalfWAttr: number[] = [];
   const juncMarkAttr: number[] = [];
   const juncIndices: number[] = [];
   let juncVertCount = 0;
 
-  // Watertight 5-vertex chamfered concrete curb ribbon grounded below actual terrain triangles + embankment verge skirt
+  // Watertight 6-point bullnose chamfered concrete curb ribbon grounded below terrain triangles
   const appendCurbRibbon = (
     points: Array<{
       ix: number;
@@ -2066,6 +2177,7 @@ export function createCurbedRoads(
       ox: number;
       oz: number;
       innerBaseY: number;
+      deckY: number;
       topY: number;
       botY: number;
       v: number;
@@ -2081,7 +2193,7 @@ export function createCurbedRoads(
       const tyOut = terrainMesh ? sampleTerrainMeshHeight(terrainMesh, pt.ox, pt.oz) : groundHeightAt(pt.ox, pt.oz);
       const safeBotY = Math.min(pt.botY, tyOut - 0.28);
       const safeInnerBaseY = Math.min(pt.innerBaseY, tyIn - 0.14);
-      const safeTopY = Math.max(pt.topY, tyOut + 0.028);
+      const safeTopY = Math.max(pt.topY, pt.deckY + 0.068, tyOut + 0.024);
       return { ...pt, innerBaseY: safeInnerBaseY, botY: safeBotY, topY: safeTopY, tyOut };
     });
 
@@ -2093,20 +2205,23 @@ export function createCurbedRoads(
       const ux = outX / outLen;
       const uz = outZ / outLen;
       const ringStart = curbVertCount;
-      // 4-point solid chamfered precast concrete cross-section
+      const batterTopY = pt.topY - 0.014;
+      // 6-point bullnose precast curb cross-section: gutter base -> vertical face -> chamfer -> crown -> outer arris -> buried toe
       curbPositions.push(
         pt.ix, pt.innerBaseY, pt.iz,
-        pt.ix + ux * 0.036, pt.topY, pt.iz + uz * 0.036,
-        pt.ox - ux * 0.038, pt.topY, pt.oz - uz * 0.038,
+        pt.ix + ux * 0.014, pt.deckY + 0.018, pt.iz + uz * 0.014,
+        pt.ix + ux * 0.042, pt.topY, pt.iz + uz * 0.042,
+        pt.ox - ux * 0.048, pt.topY, pt.oz - uz * 0.048,
+        pt.ox - ux * 0.016, batterTopY, pt.oz - uz * 0.016,
         pt.ox, pt.botY, pt.oz,
       );
-      curbUvs.push(0, pt.v, 0.28, pt.v, 0.72, pt.v, 1, pt.v);
-      curbVertCount += 4;
+      curbUvs.push(0, pt.v, 0.12, pt.v, 0.28, pt.v, 0.72, pt.v, 0.88, pt.v, 1.0, pt.v);
+      curbVertCount += 6;
       ringStarts.push(ringStart);
 
       if (i > 0) {
         const prevRingStart = ringStarts[i - 1];
-        for (let s = 0; s < 3; s++) {
+        for (let s = 0; s < 5; s++) {
           const a = prevRingStart + s;
           const b = prevRingStart + s + 1;
           const c = ringStart + s;
@@ -2120,33 +2235,37 @@ export function createCurbedRoads(
       }
     }
 
-    // Close open cross-section ends so curbs never appear hollow from side/junction angles
     const capStart = typeof withEndCaps === 'boolean' ? withEndCaps : withEndCaps.start;
     const capEnd = typeof withEndCaps === 'boolean' ? withEndCaps : withEndCaps.end;
     if ((capStart || capEnd) && ringStarts.length >= 2) {
       const pushCap = (rs: number, invert: boolean) => {
         const base = curbVertCount;
-        for (let k = 0; k < 4; k++) {
+        for (let k = 0; k < 6; k++) {
           const idx3 = (rs + k) * 3;
-          curbPositions.push(
-            curbPositions[idx3],
-            curbPositions[idx3 + 1],
-            curbPositions[idx3 + 2],
-          );
+          curbPositions.push(curbPositions[idx3], curbPositions[idx3 + 1], curbPositions[idx3 + 2]);
         }
-        curbUvs.push(0, 0, 0.28, 0.2, 0.72, 0.2, 1, 0);
-        curbVertCount += 4;
+        curbUvs.push(0, 0, 0.12, 0.05, 0.28, 0.2, 0.72, 0.2, 0.88, 0.05, 1, 0);
+        curbVertCount += 6;
         if (invert) {
-          curbIndices.push(base, base + 2, base + 1, base, base + 3, base + 2);
+          curbIndices.push(
+            base, base + 2, base + 1,
+            base, base + 3, base + 2,
+            base, base + 4, base + 3,
+            base, base + 5, base + 4,
+          );
         } else {
-          curbIndices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+          curbIndices.push(
+            base, base + 1, base + 2,
+            base, base + 2, base + 3,
+            base, base + 3, base + 4,
+            base, base + 4, base + 5,
+          );
         }
       };
       if (capStart) pushCap(ringStarts[0], !flipWinding);
       if (capEnd) pushCap(ringStarts[ringStarts.length - 1], flipWinding);
     }
 
-    // Meadow-textured turf abutment slope ONLY where bridges/ramps rise well above meadow grade (> 0.24m)
     if (withEmbankment && groundedPts.length >= 2) {
       let maxDrop = 0;
       for (let i = 0; i < groundedPts.length; i++) {
@@ -2187,9 +2306,24 @@ export function createCurbedRoads(
     }
   };
 
+  const pushUpJuncTri = (i0: number, i1: number, i2: number) => {
+    const x0 = juncPositions[i0 * 3], z0 = juncPositions[i0 * 3 + 2];
+    const x1 = juncPositions[i1 * 3], z1 = juncPositions[i1 * 3 + 2];
+    const x2 = juncPositions[i2 * 3], z2 = juncPositions[i2 * 3 + 2];
+    const e1x = x1 - x0, e1z = z1 - z0;
+    const e2x = x2 - x0, e2z = z2 - z0;
+    const area2 = e1z * e2x - e1x * e2z;
+    if (Math.abs(area2) < 1e-7) return;
+    if (area2 > 0) juncIndices.push(i0, i1, i2);
+    else juncIndices.push(i0, i2, i1);
+  };
+
+  const SPAWN_PLAZA_CURB_OPEN_HALF_DIST = 3.55; // opens wide enough for 1.15m smooth circular corner return fillets
+
+  // ---- Pass 1: Build Spawn Plaza Hub + Continuous Perimeter Curbing ----
   for (const ap of aprons) {
     const y = ap.y;
-    const padGeo = new THREE.CylinderGeometry(ap.r, ap.r + 0.35, 0.26, 56);
+    const padGeo = new THREE.CylinderGeometry(ap.r, ap.r + 0.35, 0.26, 72);
     const padPos = padGeo.attributes.position;
     const padCross = new Float32Array(padPos.count);
     for (let vi = 0; vi < padPos.count; vi++) {
@@ -2201,7 +2335,6 @@ export function createCurbedRoads(
     pad.receiveShadow = true;
     group.add(pad);
 
-    // Dressed stone perimeter inlay collar + dark basalt fillet & lotus compass medallion for Spawn courtyard
     const basaltFilletMat = new THREE.MeshStandardMaterial({
       map: textures.basaltCarvedMap ?? textures.cobbleMap,
       normalMap: textures.basaltCarvedNormal ?? textures.cobbleNormal,
@@ -2213,14 +2346,15 @@ export function createCurbedRoads(
       polygonOffsetFactor: -1,
       polygonOffsetUnits: -1,
     });
-    const outerInlayGeo = new THREE.RingGeometry(ap.r - 0.56, ap.r - 0.12, 64);
+    // Extend outer sandstone inlay right to ap.r - 0.04 so zero dark gap appears beside the circular curb
+    const outerInlayGeo = new THREE.RingGeometry(ap.r - 0.56, ap.r - 0.04, 72);
     outerInlayGeo.rotateX(-Math.PI / 2);
     const outerInlay = new THREE.Mesh(outerInlayGeo, sandstonePlazaMat);
     outerInlay.position.set(ap.x, y + 0.106, ap.z);
     outerInlay.receiveShadow = true;
     group.add(outerInlay);
 
-    const outerFilletGeo = new THREE.RingGeometry(ap.r - 0.63, ap.r - 0.56, 64);
+    const outerFilletGeo = new THREE.RingGeometry(ap.r - 0.63, ap.r - 0.56, 72);
     outerFilletGeo.rotateX(-Math.PI / 2);
     const outerFillet = new THREE.Mesh(outerFilletGeo, basaltFilletMat);
     outerFillet.position.set(ap.x, y + 0.107, ap.z);
@@ -2229,7 +2363,6 @@ export function createCurbedRoads(
 
     const isSpawnPlaza = Math.hypot(ap.x - SPAWN_POSITION.x, ap.z - SPAWN_POSITION.z) < 2;
     if (isSpawnPlaza) {
-      // Sculpted lotus & compass rose stone inlay medallion in the heart of the trailhead plaza
       const mandalaTex = textures.courtyardMandalaMap ?? textures.sandstoneMap;
       const mandalaNormal = textures.courtyardMandalaNormal ?? textures.sandstoneNormal;
       const mandalaMat = new THREE.MeshStandardMaterial({
@@ -2248,7 +2381,6 @@ export function createCurbedRoads(
       mandalaMesh.receiveShadow = true;
       group.add(mandalaMesh);
 
-      // Chamfered carved sandstone border ring framing the medallion
       const collarPts = [
         new THREE.Vector2(2.24, 0.0),
         new THREE.Vector2(2.24, 0.020),
@@ -2264,12 +2396,10 @@ export function createCurbedRoads(
       group.add(collarMesh);
     }
 
-    // Open-gateway segmented granite perimeter curbing around circular plazas (meets road curbs flush with zero gap)
     const ringSegs = 360;
     const apronTopY = y + 0.10;
     const curbInnerR = ap.r - 0.06;
     const curbOuterR = ap.r + 0.24;
-    const roadOpenHalfDist = 2.40;
     const makeCircularCurbPt = (ang: number) => {
       const cosA = Math.cos(ang);
       const sinA = Math.sin(ang);
@@ -2279,25 +2409,23 @@ export function createCurbedRoads(
         ox: ap.x + cosA * curbOuterR,
         oz: ap.z + sinA * curbOuterR,
         innerBaseY: apronTopY - 0.04,
-        topY: apronTopY + 0.068,
+        deckY: apronTopY,
+        topY: apronTopY + 0.072,
         botY: apronTopY - 0.22,
-        v: ang * ap.r * 0.28,
+        v: ang * ap.r * 0.25,
       };
     };
     const roadDistAtAngle = (ang: number) => {
       const cosA = Math.cos(ang);
       const sinA = Math.sin(ang);
-      return Math.min(
-        minDistToOtherRoad(-1, ap.x + cosA * curbInnerR, ap.z + sinA * curbInnerR),
-        minDistToOtherRoad(-1, ap.x + cosA * curbOuterR, ap.z + sinA * curbOuterR),
-      );
+      return minDistToOtherRoad(-1, ap.x + cosA * ap.r, ap.z + sinA * ap.r);
     };
     const bisectCurbRoadBoundary = (angClosed: number, angOpen: number) => {
       let lo = angClosed;
       let hi = angOpen;
-      for (let bi = 0; bi < 8; bi++) {
+      for (let bi = 0; bi < 10; bi++) {
         const mid = (lo + hi) * 0.5;
-        if (roadDistAtAngle(mid) < roadOpenHalfDist) hi = mid;
+        if (roadDistAtAngle(mid) < SPAWN_PLAZA_CURB_OPEN_HALF_DIST) hi = mid;
         else lo = mid;
       }
       return lo;
@@ -2306,10 +2434,10 @@ export function createCurbedRoads(
     const curbBlockTransforms: THREE.Matrix4[] = [];
     let arcPts: Array<ReturnType<typeof makeCircularCurbPt>> = [];
     let prevAng = 0;
-    let prevOpen = roadDistAtAngle(0) < roadOpenHalfDist;
+    let prevOpen = roadDistAtAngle(0) < SPAWN_PLAZA_CURB_OPEN_HALF_DIST;
     for (let si = 0; si <= ringSegs; si++) {
       const ang = (si / ringSegs) * Math.PI * 2;
-      const nearIncomingRoad = roadDistAtAngle(ang) < roadOpenHalfDist;
+      const nearIncomingRoad = roadDistAtAngle(ang) < SPAWN_PLAZA_CURB_OPEN_HALF_DIST;
       if (si > 0 && nearIncomingRoad !== prevOpen) {
         const boundaryAng = nearIncomingRoad
           ? bisectCurbRoadBoundary(prevAng, ang)
@@ -2332,6 +2460,8 @@ export function createCurbedRoads(
     if (arcPts.length >= 2) {
       appendCurbRibbon(arcPts, false, false, false);
     }
+
+    // Hand-cut granite coping stones strictly behind the curved corner returns (zero mouth overhang)
     if (isSpawnPlaza) {
       const blockCount = 96;
       for (let si = 0; si < blockCount; si++) {
@@ -2342,16 +2472,18 @@ export function createCurbedRoads(
         const tanZ = cosB;
         const bx = ap.x + cosB * (ap.r + 0.09);
         const bz = ap.z + sinB * (ap.r + 0.09);
-        // Keep full coping stone ends (half-width 0.30m) behind curb corner so square stones never overhang asphalt lanes
         if (
-          minDistToOtherRoad(-1, bx, bz) >= 2.46 &&
-          minDistToOtherRoad(-1, bx - tanX * 0.30, bz - tanZ * 0.30) >= 2.44 &&
-          minDistToOtherRoad(-1, bx + tanX * 0.30, bz + tanZ * 0.30) >= 2.44
+          minDistToOtherRoad(-1, bx, bz) >= 3.95 &&
+          minDistToOtherRoad(-1, bx - tanX * 0.32, bz - tanZ * 0.32) >= 3.85 &&
+          minDistToOtherRoad(-1, bx + tanX * 0.32, bz + tanZ * 0.32) >= 3.85
         ) {
           const m = new THREE.Matrix4();
-          const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -blkAng + Math.PI / 2);
+          const q = new THREE.Quaternion().setFromAxisAngle(
+            new THREE.Vector3(0, 1, 0),
+            -blkAng + Math.PI / 2,
+          );
           m.compose(
-            new THREE.Vector3(bx, apronTopY + 0.045, bz),
+            new THREE.Vector3(bx, apronTopY + 0.044, bz),
             q,
             new THREE.Vector3(1, 0.96 + ((si % 3) - 1) * 0.04, 1),
           );
@@ -2360,7 +2492,6 @@ export function createCurbedRoads(
       }
     }
     if (isSpawnPlaza && curbBlockTransforms.length > 0) {
-      // Individual chamfered hand-cut granite coping stones along the plaza edge
       const blkShape = new THREE.Shape();
       blkShape.moveTo(-0.31, -0.14);
       blkShape.lineTo(0.31, -0.14);
@@ -2386,10 +2517,10 @@ export function createCurbedRoads(
     }
   }
 
-  // Pass 1: Precompute every chain's elevation profile so intersecting chains align smoothly with zero Z-fighting
-  interface ChainRingBase {
-    t: number;
+  // ---- Pass 2: Precompute Dense Centerlines & Elevations for Every Chain ----
+  interface ChainSample {
     dist: number;
+    t: number;
     centerX: number;
     centerZ: number;
     tanX: number;
@@ -2399,679 +2530,1050 @@ export function createCurbedRoads(
     halfW: number;
     lx: number;
     lz: number;
-    lmx: number;
-    lmz: number;
-    rmx: number;
-    rmz: number;
     rxp: number;
     rzp: number;
     deckY: number;
     crownLift: number;
     inPond: boolean;
-    plazaEdgeFade: number;
-    plazaCenterFade: number;
-    nearPlazaEdge: boolean;
     pinnedY: boolean;
   }
 
-  const allChainRings: ChainRingBase[][] = preparedChains.map(({ curve, len }, chainIdx) => {
-    if (len < 1.5) return [];
-    const steps = Math.max(24, Math.min(680, Math.floor(len * 1.75)));
-    const isPumdikotSpur = chainIdx === 1;
-    const rings: ChainRingBase[] = [];
+  const evalChainAt = (chainIdx: number, dist: number): ChainSample => {
+    const { wi, curve, len } = preparedChains[chainIdx];
+    const t = THREE.MathUtils.clamp(dist / Math.max(1e-4, len), 0, 1);
+    const p = curve.getPointAt(t);
+    const tan = curve.getTangentAt(t);
+    const tLen = Math.hypot(tan.x, tan.z) || 1;
+    const tanX = tan.x / tLen;
+    const tanZ = tan.z / tLen;
+    const dirX = -tanZ;
+    const dirZ = tanX;
+    const isPumdikotSpur = wi.id === 1;
+    const halfW = isPumdikotSpur
+      ? THREE.MathUtils.lerp(2.4, 3.22, THREE.MathUtils.smoothstep(t, 0.35, 1.0))
+      : 2.4;
+    const lx = p.x - dirX * halfW;
+    const lz = p.z - dirZ * halfW;
+    const rxp = p.x + dirX * halfW;
+    const rzp = p.z + dirZ * halfW;
 
-    for (let i = 0; i <= steps; i++) {
-      const t = i / steps;
-      const dist = t * len;
-      const p = curve.getPointAt(t);
-      const tan = curve.getTangentAt(t);
-      const tHorizLen = Math.hypot(tan.x, tan.z) || 1;
-      const tanX = tan.x / tHorizLen;
-      const tanZ = tan.z / tHorizLen;
-      const dirX = -tanZ;
-      const dirZ = tanX;
+    const midW = halfW * 0.5;
+    const lmx = p.x - dirX * midW;
+    const lmz = p.z - dirZ * midW;
+    const rmx = p.x + dirX * midW;
+    const rmz = p.z + dirZ * midW;
 
-      // Pumdikot gate spur widens seamlessly from 4.8m carriageway to 6.44m gate stone apron
-      const halfW = isPumdikotSpur
-        ? THREE.MathUtils.lerp(2.4, 3.22, THREE.MathUtils.smoothstep(t, 0.38, 1.0))
-        : 2.4;
-      const midW = halfW * 0.5;
+    const terrCenterY = terrainMesh
+      ? Math.max(
+          sampleTerrainMeshHeight(terrainMesh, p.x, p.z),
+          sampleTerrainMeshHeight(terrainMesh, lmx, lmz),
+          sampleTerrainMeshHeight(terrainMesh, rmx, rmz),
+        )
+      : groundHeightAt(p.x, p.z);
+    const terrEdgeY = terrainMesh
+      ? Math.max(
+          sampleTerrainMeshHeight(terrainMesh, lx, lz),
+          sampleTerrainMeshHeight(terrainMesh, rxp, rzp),
+        )
+      : terrCenterY;
+    let deckY = Math.max(terrCenterY + 0.038, terrEdgeY + 0.026);
+    let crownLift = isPumdikotSpur ? 0.0 : 0.028;
+    let pinnedY = false;
 
-      const lx = p.x - dirX * halfW;
-      const lz = p.z - dirZ * halfW;
-      const lmx = p.x - dirX * midW;
-      const lmz = p.z - dirZ * midW;
-      const rmx = p.x + dirX * midW;
-      const rmz = p.z + dirZ * midW;
-      const rxp = p.x + dirX * halfW;
-      const rzp = p.z + dirZ * halfW;
-
-      // Hug graded roadbed terrain flush (~3.5cm above sub-grade) so roads ride naturally along the ground
-      const terrCenterY = terrainMesh
-        ? Math.max(
-            sampleTerrainMeshHeight(terrainMesh, p.x, p.z),
-            sampleTerrainMeshHeight(terrainMesh, lmx, lmz),
-            sampleTerrainMeshHeight(terrainMesh, rmx, rmz),
-          )
-        : groundHeightAt(p.x, p.z);
-      const terrEdgeY = terrainMesh
-        ? Math.max(
-            sampleTerrainMeshHeight(terrainMesh, lx, lz),
-            sampleTerrainMeshHeight(terrainMesh, rxp, rzp),
-          )
-        : terrCenterY;
-      let deckY = Math.max(terrCenterY + 0.038, terrEdgeY + 0.026);
-
-      let crownLift = isPumdikotSpur ? 0.0 : 0.026;
-      let plazaEdgeFade = isPumdikotSpur ? 0.0 : 1.0;
-      let plazaCenterFade = isPumdikotSpur ? 0.0 : 1.0;
-      let nearPlazaEdge = false;
-      let pinnedY = false;
-
-      for (let ai = 0; ai < aprons.length; ai++) {
-        const ap = aprons[ai];
-        const distAp = Math.hypot(p.x - ap.x, p.z - ap.z);
-        if (distAp < ap.r + 5.0) {
-          const rampBlend = THREE.MathUtils.smoothstep(distAp, ap.r - 0.20, ap.r + 5.0);
-          deckY = THREE.MathUtils.lerp(ap.y + 0.1005, deckY, rampBlend);
-          crownLift *= rampBlend;
-          if (rampBlend < 0.05) pinnedY = true;
-        }
-        if (distAp < ap.r + 0.45) {
-          plazaEdgeFade = Math.min(plazaEdgeFade, THREE.MathUtils.smoothstep(distAp, ap.r - 0.15, ap.r + 0.45));
-        }
-        if (distAp < ap.r + 3.45) {
-          plazaCenterFade = Math.min(plazaCenterFade, THREE.MathUtils.smoothstep(distAp, ap.r + 2.85, ap.r + 3.45));
-        }
-        if (distAp >= ap.r + 1.5 && distAp <= ap.r + 2.8) {
-          nearPlazaEdge = true;
-        }
+    for (let ai = 0; ai < aprons.length; ai++) {
+      const ap = aprons[ai];
+      const distAp = Math.hypot(p.x - ap.x, p.z - ap.z);
+      if (distAp < ap.r + 5.2) {
+        const rampBlend = THREE.MathUtils.smoothstep(distAp, ap.r - 0.04, ap.r + 5.2);
+        deckY = THREE.MathUtils.lerp(ap.y + 0.1005, deckY, rampBlend);
+        crownLift *= rampBlend;
+        if (rampBlend < 0.08) pinnedY = true;
       }
-
-      const inPond = isInLumbiniSurroundingPond(p.x, p.z) || isOnLumbiniSacredBridge(p.x, p.z);
-      if (inPond) {
-        deckY = -0.55;
-        pinnedY = true;
-      }
-
-      // Smoothly match Pumdikot gate approach apron (y = 0.032 at z = -22.55)
-      if (isPumdikotSpur) {
-        const gateBlend = THREE.MathUtils.smoothstep(t, 0.25, 1.0);
-        deckY = THREE.MathUtils.lerp(deckY, 0.032, gateBlend);
-        pinnedY = true;
-      } else if (
-        Math.abs(p.x - PUMDIKOT_COMPLEX.centerX) <= 3.6 &&
-        p.z >= PUMDIKOT_COMPLEX.centerZ + PUMDIKOT_COMPLEX.southGateLocalZ - 0.5 &&
-        p.z < PUMDIKOT_COMPLEX.centerZ + PUMDIKOT_COMPLEX.southGateLocalZ + 5.48
-      ) {
-        deckY = Math.min(deckY, 0.025);
-      }
-
-      // Smoothly ramp road deck flush against Suspension Bridge stone approach steps/apron
-      if (
-        p.x >= BRIDGE_BOUNDS.minX - 6.8 &&
-        p.x <= BRIDGE_BOUNDS.minX - 3.0 &&
-        Math.abs(p.z - BRIDGE_BOUNDS.centerZ) <= 4.5
-      ) {
-        const ramp = THREE.MathUtils.smoothstep(p.x, BRIDGE_BOUNDS.minX - 6.8, BRIDGE_BOUNDS.minX - 3.16);
-        deckY = THREE.MathUtils.lerp(deckY, BRIDGE_BOUNDS.deckY - 0.165, ramp);
-        crownLift *= 1 - ramp;
-        if (ramp > 0.92) pinnedY = true;
-      } else if (
-        p.x >= BRIDGE_BOUNDS.maxX + 1.75 &&
-        p.x <= BRIDGE_BOUNDS.maxX + 5.4 &&
-        Math.abs(p.z - BRIDGE_BOUNDS.centerZ) <= 4.5
-      ) {
-        const ramp = 1 - THREE.MathUtils.smoothstep(p.x, BRIDGE_BOUNDS.maxX + 1.88, BRIDGE_BOUNDS.maxX + 5.4);
-        deckY = THREE.MathUtils.lerp(deckY, BRIDGE_BOUNDS.deckY + 0.010, ramp);
-        crownLift *= 1 - ramp;
-        if (ramp > 0.92) pinnedY = true;
-      }
-
-      rings.push({
-        t,
-        dist,
-        centerX: p.x,
-        centerZ: p.z,
-        tanX,
-        tanZ,
-        dirX,
-        dirZ,
-        halfW,
-        lx,
-        lz,
-        lmx,
-        lmz,
-        rmx,
-        rmz,
-        rxp,
-        rzp,
-        deckY,
-        crownLift,
-        inPond,
-        plazaEdgeFade,
-        plazaCenterFade,
-        nearPlazaEdge,
-        pinnedY,
-      });
     }
 
-    // Light smoothing pass over terrain grid steps so road profiles flow smoothly over hills
+    const inPond = isInLumbiniSurroundingPond(p.x, p.z) || isOnLumbiniSacredBridge(p.x, p.z);
+    if (inPond) {
+      deckY = -0.55;
+      pinnedY = true;
+    }
+
+    if (isPumdikotSpur) {
+      const gateBlend = THREE.MathUtils.smoothstep(t, 0.25, 1.0);
+      deckY = THREE.MathUtils.lerp(deckY, 0.031, gateBlend);
+      pinnedY = true;
+    }
+
+    if (wi.startGate && dist < 5.5) {
+      const b = 1 - THREE.MathUtils.smoothstep(dist, 0.0, 5.5);
+      deckY = THREE.MathUtils.lerp(deckY, wi.startGate.deckY, b);
+      crownLift *= 1 - b * 0.85;
+      if (b > 0.85) pinnedY = true;
+    }
+    if (wi.endGate && len - dist < 5.5) {
+      const b = 1 - THREE.MathUtils.smoothstep(len - dist, 0.0, 5.5);
+      deckY = THREE.MathUtils.lerp(deckY, wi.endGate.deckY, b);
+      crownLift *= 1 - b * 0.85;
+      if (b > 0.85) pinnedY = true;
+    }
+
+    if (
+      p.x >= BRIDGE_BOUNDS.minX - 6.8 &&
+      p.x <= BRIDGE_BOUNDS.minX - 3.0 &&
+      Math.abs(p.z - BRIDGE_BOUNDS.centerZ) <= 4.5
+    ) {
+      const ramp = THREE.MathUtils.smoothstep(p.x, BRIDGE_BOUNDS.minX - 6.8, BRIDGE_BOUNDS.minX - 3.16);
+      deckY = THREE.MathUtils.lerp(deckY, BRIDGE_BOUNDS.deckY - 0.165, ramp);
+      crownLift *= 1 - ramp;
+      if (ramp > 0.90) pinnedY = true;
+    } else if (
+      p.x >= BRIDGE_BOUNDS.maxX + 1.75 &&
+      p.x <= BRIDGE_BOUNDS.maxX + 5.4 &&
+      Math.abs(p.z - BRIDGE_BOUNDS.centerZ) <= 4.5
+    ) {
+      const ramp = 1 - THREE.MathUtils.smoothstep(p.x, BRIDGE_BOUNDS.maxX + 1.88, BRIDGE_BOUNDS.maxX + 5.4);
+      deckY = THREE.MathUtils.lerp(deckY, BRIDGE_BOUNDS.deckY + 0.010, ramp);
+      crownLift *= 1 - ramp;
+      if (ramp > 0.90) pinnedY = true;
+    }
+
+    return {
+      dist,
+      t,
+      centerX: p.x,
+      centerZ: p.z,
+      tanX,
+      tanZ,
+      dirX,
+      dirZ,
+      halfW,
+      lx,
+      lz,
+      rxp,
+      rzp,
+      deckY,
+      crownLift,
+      inPond,
+      pinnedY,
+    };
+  };
+
+  const denseChains: ChainSample[][] = preparedChains.map(({ len }, chainIdx) => {
+    if (len < 1.5) return [];
+    const steps = Math.max(32, Math.min(1200, Math.ceil(len * 2.0)));
+    const arr: ChainSample[] = [];
+    for (let i = 0; i <= steps; i++) {
+      arr.push(evalChainAt(chainIdx, (i / steps) * len));
+    }
     for (let pass = 0; pass < 2; pass++) {
-      const copy = rings.map((r) => r.deckY);
-      for (let i = 1; i < rings.length - 1; i++) {
-        if (rings[i].pinnedY) continue;
-        rings[i].deckY = copy[i - 1] * 0.22 + copy[i] * 0.56 + copy[i + 1] * 0.22;
+      const copy = arr.map((r) => r.deckY);
+      for (let i = 1; i < arr.length - 1; i++) {
+        if (arr[i].pinnedY) continue;
+        arr[i].deckY = copy[i - 1] * 0.22 + copy[i] * 0.56 + copy[i + 1] * 0.22;
       }
     }
     if (terrainMesh) {
-      for (let i = 0; i < rings.length; i++) {
-        const r = rings[i];
+      for (let i = 0; i < arr.length; i++) {
+        const r = arr[i];
         if (r.inPond || r.pinnedY) continue;
         const tMax = Math.max(
           sampleTerrainMeshHeight(terrainMesh, r.lx, r.lz),
           sampleTerrainMeshHeight(terrainMesh, r.centerX, r.centerZ),
           sampleTerrainMeshHeight(terrainMesh, r.rxp, r.rzp),
         );
-        if (r.deckY < tMax + 0.018) {
-          r.deckY = tMax + 0.018;
+        if (r.deckY < tMax + 0.018) r.deckY = tMax + 0.018;
+      }
+    }
+    return arr;
+  });
+
+  const sampleSmoothAtDist = (chainIdx: number, dist: number): ChainSample => {
+    const arr = denseChains[chainIdx];
+    const len = preparedChains[chainIdx].len;
+    const clampedD = THREE.MathUtils.clamp(dist, 0, len);
+    const exact = evalChainAt(chainIdx, clampedD);
+    if (arr.length >= 2 && len > 1e-4) {
+      const fIdx = (clampedD / len) * (arr.length - 1);
+      const i0 = Math.max(0, Math.min(arr.length - 2, Math.floor(fIdx)));
+      const frac = fIdx - i0;
+      exact.deckY = THREE.MathUtils.lerp(arr[i0].deckY, arr[i0 + 1].deckY, frac);
+    }
+    return exact;
+  };
+
+  // ---- Pass 3: Exact Geometric Resolution of All T/Y Junctions (Trunk <-> Branch) ----
+  interface JunctionCornerPlan {
+    sideOnTrunk: -1 | 1;
+    sideOnBranch: -1 | 1;
+    sTrunkStop: number;
+    uBranchStart: number;
+    trunkPt: ChainSample;
+    branchPt: ChainSample;
+    ctrlIx: number;
+    ctrlIz: number;
+  }
+
+  interface JunctionPlan {
+    trunkIdx: number;
+    branchIdx: number;
+    branchAtStart: boolean;
+    sTrunkCenter: number;
+    faceSideOnTrunk: -1 | 1;
+    trunkThroatStart: number;
+    trunkThroatEnd: number;
+    uBranchMouth: number;
+    backCorner: JunctionCornerPlan;
+    fwdCorner: JunctionCornerPlan;
+  }
+
+  const junctionSpecs: Array<{ trunkOrigId: number; branchOrigId: number; branchAtStart: boolean }> = [
+    { trunkOrigId: 0, branchOrigId: 1, branchAtStart: true }, // Pumdikot Gate (-50, -17.5)
+    { trunkOrigId: 2, branchOrigId: 6, branchAtStart: false }, // Mid-Valley Y-Junction (58, 115)
+    { trunkOrigId: 7, branchOrigId: 11, branchAtStart: true }, // Janaki East Junction (-46.5, 128.5)
+    { trunkOrigId: 0, branchOrigId: 9, branchAtStart: true }, // Lumbini SE Park Corridor (-205, 178.5)
+    { trunkOrigId: 0, branchOrigId: 10, branchAtStart: true }, // Janaki South / Pashupati Y-Junction (-92, 168)
+    { trunkOrigId: 0, branchOrigId: 13, branchAtStart: true }, // Boudha North Junction (-308, 178.5)
+    { trunkOrigId: 12, branchOrigId: 14, branchAtStart: true }, // Boudha E/S Y-Junction (-212, 301)
+  ];
+
+  const intersect2DEdges = (
+    ptsA: Array<{ x: number; z: number; d: number }>,
+    ptsB: Array<{ x: number; z: number; d: number }>,
+  ): { x: number; z: number; dA: number; dB: number } | null => {
+    let best: { x: number; z: number; dA: number; dB: number; score: number } | null = null;
+    for (let i = 0; i < ptsA.length - 1; i++) {
+      const a0 = ptsA[i], a1 = ptsA[i + 1];
+      const ax = a1.x - a0.x, az = a1.z - a0.z;
+      for (let j = 0; j < ptsB.length - 1; j++) {
+        const b0 = ptsB[j], b1 = ptsB[j + 1];
+        const bx = b1.x - b0.x, bz = b1.z - b0.z;
+        const denom = ax * bz - az * bx;
+        if (Math.abs(denom) < 1e-6) continue;
+        const dx = b0.x - a0.x, dz = b0.z - a0.z;
+        const t = (dx * bz - dz * bx) / denom;
+        const u = (dx * az - dz * ax) / denom;
+        if (t >= -0.02 && t <= 1.02 && u >= -0.02 && u <= 1.02) {
+          const tc = THREE.MathUtils.clamp(t, 0, 1);
+          const uc = THREE.MathUtils.clamp(u, 0, 1);
+          const dA = THREE.MathUtils.lerp(a0.d, a1.d, tc);
+          const dB = THREE.MathUtils.lerp(b0.d, b1.d, uc);
+          const score = dB;
+          if (!best || score < best.score) {
+            best = {
+              x: a0.x + ax * tc,
+              z: a0.z + az * tc,
+              dA,
+              dB,
+              score,
+            };
+          }
         }
       }
     }
-    return rings;
-  });
+    return best ? { x: best.x, z: best.z, dA: best.dA, dB: best.dB } : null;
+  };
 
-  // Helper to query exact deckY on another chain
-  const otherChainDeckYAt = (otherIdx: number, px: number, pz: number): number => {
-    const oRings = allChainRings[otherIdx];
-    if (!oRings || oRings.length === 0) return 0;
+  const junctionPlans: JunctionPlan[] = [];
+  const trunkOpenSpans = new Map<number, Array<{ s0: number; s1: number; side: -1 | 1 }>>();
+  const branchClipBounds = new Map<number, { startU: number; endU: number }>();
+
+  for (const js of junctionSpecs) {
+    const trunkIdx = indexByOrigId.get(js.trunkOrigId);
+    const branchIdx = indexByOrigId.get(js.branchOrigId);
+    if (trunkIdx === undefined || branchIdx === undefined) continue;
+
+    const trunkArr = denseChains[trunkIdx];
+    const branchLen = preparedChains[branchIdx].len;
+    const endSample = evalChainAt(branchIdx, js.branchAtStart ? 0 : branchLen);
+
+    let sCenter = 0;
     let bestD2 = Infinity;
-    let bestY = oRings[0].deckY;
-    for (let k = 0; k < oRings.length; k++) {
-      const dx = px - oRings[k].centerX;
-      const dz = pz - oRings[k].centerZ;
+    for (let k = 0; k < trunkArr.length; k++) {
+      const dx = trunkArr[k].centerX - endSample.centerX;
+      const dz = trunkArr[k].centerZ - endSample.centerZ;
       const d2 = dx * dx + dz * dz;
       if (d2 < bestD2) {
         bestD2 = d2;
-        bestY = oRings[k].deckY;
+        sCenter = trunkArr[k].dist;
       }
     }
-    return bestY;
-  };
+    const trunkCenterSample = sampleSmoothAtDist(trunkIdx, sCenter);
+    const probeDist = Math.min(3.5, branchLen * 0.6);
+    const branchOutSample = sampleSmoothAtDist(
+      branchIdx,
+      js.branchAtStart ? probeDist : branchLen - probeDist,
+    );
+    const outVecX = branchOutSample.centerX - trunkCenterSample.centerX;
+    const outVecZ = branchOutSample.centerZ - trunkCenterSample.centerZ;
+    const faceSideOnTrunk: -1 | 1 =
+      outVecX * trunkCenterSample.dirX + outVecZ * trunkCenterSample.dirZ >= 0 ? 1 : -1;
 
-  interface CurbJunctionStub {
-    chainIdx: number;
-    otherChainIdx: number;
-    side: -1 | 1;
-    isEndOfRun: boolean;
-    ix: number;
-    iz: number;
-    ox: number;
-    oz: number;
-    edgeX: number;
-    edgeZ: number;
-    awayTanX: number; // tangent pointing OUT of the curb run toward the intersection corner
-    awayTanZ: number;
-    deckY: number;
-    topY: number;
-    distAlong: number;
-    used?: boolean;
+    const trunkWin: Array<{ x: number; z: number; d: number }> = [];
+    const sMin = Math.max(0.4, sCenter - 9.5);
+    const sMax = Math.min(preparedChains[trunkIdx].len - 0.4, sCenter + 9.5);
+    for (let s = sMin; s <= sMax; s += 0.25) {
+      const sp = sampleSmoothAtDist(trunkIdx, s);
+      trunkWin.push({
+        x: sp.centerX + sp.dirX * faceSideOnTrunk * sp.halfW,
+        z: sp.centerZ + sp.dirZ * faceSideOnTrunk * sp.halfW,
+        d: s,
+      });
+    }
+
+    const branchMaxSearch = Math.min(branchLen - 0.3, 9.5);
+    const makeBranchEdgePts = (bSide: -1 | 1) => {
+      const pts: Array<{ x: number; z: number; d: number }> = [];
+      for (let w = 0; w <= branchMaxSearch; w += 0.22) {
+        const u = js.branchAtStart ? w : branchLen - w;
+        const sp = sampleSmoothAtDist(branchIdx, u);
+        pts.push({
+          x: sp.centerX + sp.dirX * bSide * sp.halfW,
+          z: sp.centerZ + sp.dirZ * bSide * sp.halfW,
+          d: w,
+        });
+      }
+      return pts;
+    };
+
+    const branchLeftPts = makeBranchEdgePts(-1);
+    const branchRightPts = makeBranchEdgePts(1);
+
+    const backBranchSide: -1 | 1 =
+      -(branchOutSample.dirX * trunkCenterSample.tanX + branchOutSample.dirZ * trunkCenterSample.tanZ) < 0
+        ? -1
+        : 1;
+    const fwdBranchSide: -1 | 1 = (-backBranchSide) as -1 | 1;
+
+    const buildCornerPlan = (isForwardCorner: boolean, bSide: -1 | 1): JunctionCornerPlan => {
+      const edgePts = bSide === -1 ? branchLeftPts : branchRightPts;
+      const trunkHalfWin = trunkWin.filter((pt) =>
+        isForwardCorner ? pt.d >= sCenter - 2.0 : pt.d <= sCenter + 2.0,
+      );
+      const hit = intersect2DEdges(trunkHalfWin, edgePts);
+
+      const isShortSpur = branchLen < 8.0;
+      const desiredSetback = isShortSpur ? 1.15 : 2.15;
+
+      let sHit = sCenter + (isForwardCorner ? 2.4 : -2.4);
+      let uHitFromEnd = 2.4;
+      let hitX = trunkCenterSample.centerX;
+      let hitZ = trunkCenterSample.centerZ;
+
+      if (hit) {
+        sHit = hit.dA;
+        uHitFromEnd = hit.dB;
+        hitX = hit.x;
+        hitZ = hit.z;
+      } else {
+        let minD2 = Infinity;
+        for (const tp of trunkHalfWin) {
+          for (const bp of edgePts) {
+            const d2 = (tp.x - bp.x) ** 2 + (tp.z - bp.z) ** 2;
+            if (d2 < minD2) {
+              minD2 = d2;
+              sHit = tp.d;
+              uHitFromEnd = bp.d;
+              hitX = (tp.x + bp.x) * 0.5;
+              hitZ = (tp.z + bp.z) * 0.5;
+            }
+          }
+        }
+      }
+
+      const maxBranchStop = Math.max(0.6, branchLen - (isShortSpur ? 0.55 : 2.2));
+      const uFromEndStop = Math.min(maxBranchStop, Math.max(uHitFromEnd + desiredSetback, 2.7));
+      const actualSetback = Math.max(0.75, uFromEndStop - uHitFromEnd);
+
+      const sStop = isForwardCorner
+        ? Math.min(preparedChains[trunkIdx].len - 0.5, sHit + actualSetback)
+        : Math.max(0.5, sHit - actualSetback);
+
+      const uBranchDist = js.branchAtStart ? uFromEndStop : branchLen - uFromEndStop;
+      const trunkPt = sampleSmoothAtDist(trunkIdx, sStop);
+      const branchPt = sampleSmoothAtDist(branchIdx, uBranchDist);
+
+      const awayTrunkX = isForwardCorner ? -trunkPt.tanX : trunkPt.tanX;
+      const awayTrunkZ = isForwardCorner ? -trunkPt.tanZ : trunkPt.tanZ;
+      const intoBranchX = js.branchAtStart ? -branchPt.tanX : branchPt.tanX;
+      const intoBranchZ = js.branchAtStart ? -branchPt.tanZ : branchPt.tanZ;
+
+      const tEdgeX = trunkPt.centerX + trunkPt.dirX * faceSideOnTrunk * trunkPt.halfW;
+      const tEdgeZ = trunkPt.centerZ + trunkPt.dirZ * faceSideOnTrunk * trunkPt.halfW;
+      const bEdgeX = branchPt.centerX + branchPt.dirX * bSide * branchPt.halfW;
+      const bEdgeZ = branchPt.centerZ + branchPt.dirZ * bSide * branchPt.halfW;
+
+      let ctrlIx = hitX;
+      let ctrlIz = hitZ;
+      const det = awayTrunkX * -intoBranchZ - awayTrunkZ * -intoBranchX;
+      if (Math.abs(det) > 0.14) {
+        const dxI = bEdgeX - tEdgeX;
+        const dzI = bEdgeZ - tEdgeZ;
+        const tP = (dxI * -intoBranchZ - dzI * -intoBranchX) / det;
+        const sP = (awayTrunkX * dzI - awayTrunkZ * dxI) / det;
+        if (tP > 0.25 && tP < 5.5 && sP > 0.25 && sP < 5.5) {
+          ctrlIx = tEdgeX + awayTrunkX * tP;
+          ctrlIz = tEdgeZ + awayTrunkZ * tP;
+        }
+      }
+
+      return {
+        sideOnTrunk: faceSideOnTrunk,
+        sideOnBranch: bSide,
+        sTrunkStop: sStop,
+        uBranchStart: uBranchDist,
+        trunkPt,
+        branchPt,
+        ctrlIx,
+        ctrlIz,
+      };
+    };
+
+    const backCorner = buildCornerPlan(false, backBranchSide);
+    const fwdCorner = buildCornerPlan(true, fwdBranchSide);
+
+    const uMouth = js.branchAtStart
+      ? Math.max(backCorner.uBranchStart, fwdCorner.uBranchStart)
+      : Math.min(backCorner.uBranchStart, fwdCorner.uBranchStart);
+
+    const existingSpans = trunkOpenSpans.get(trunkIdx) ?? [];
+    existingSpans.push({
+      s0: Math.min(backCorner.sTrunkStop, fwdCorner.sTrunkStop),
+      s1: Math.max(backCorner.sTrunkStop, fwdCorner.sTrunkStop),
+      side: faceSideOnTrunk,
+    });
+    trunkOpenSpans.set(trunkIdx, existingSpans);
+
+    const curClip = branchClipBounds.get(branchIdx) ?? { startU: 0, endU: branchLen };
+    if (js.branchAtStart) curClip.startU = Math.max(curClip.startU, uMouth);
+    else curClip.endU = Math.min(curClip.endU, uMouth);
+    branchClipBounds.set(branchIdx, curClip);
+
+    junctionPlans.push({
+      trunkIdx,
+      branchIdx,
+      branchAtStart: js.branchAtStart,
+      sTrunkCenter: sCenter,
+      faceSideOnTrunk,
+      trunkThroatStart: Math.min(backCorner.sTrunkStop, fwdCorner.sTrunkStop),
+      trunkThroatEnd: Math.max(backCorner.sTrunkStop, fwdCorner.sTrunkStop),
+      uBranchMouth: uMouth,
+      backCorner,
+      fwdCorner,
+    });
   }
-  const junctionStubs: CurbJunctionStub[] = [];
 
+  // ---- Pass 4: Determine Crosswalks, Yellow Dash Intervals, Curbs & Build Every Chain Ribbon ----
   const hardwareSamples: RoadHardwareSample[] = [];
   const crosswalkPlacements: RoadCrosswalkPlacement[] = [];
   const addCrosswalkUnique = (cw: RoadCrosswalkPlacement) => {
     for (let k = 0; k < crosswalkPlacements.length; k++) {
       const existing = crosswalkPlacements[k];
-      if (Math.hypot(existing.x - cw.x, existing.z - cw.z) < 8.5) return;
+      if (Math.hypot(existing.x - cw.x, existing.z - cw.z) < 9.5) return;
     }
     crosswalkPlacements.push(cw);
   };
 
+  const chainCrosswalks: Array<Array<{ dist: number; withStopBar: boolean }>> = preparedChains.map(
+    ({ wi, len }, chainIdx) => {
+      const list: Array<{ dist: number; withStopBar: boolean }> = [];
+      if (len < 12) return list;
+
+      const clip = branchClipBounds.get(chainIdx) ?? { startU: 0, endU: len };
+      const usableStart = clip.startU;
+      const usableEnd = clip.endU;
+      if (usableEnd - usableStart < 8.0) return list;
+
+      if (wi.startSpawnPlaza) {
+        list.push({ dist: Math.min(usableEnd - 2.0, usableStart + 2.8), withStopBar: false });
+      }
+      if (wi.endSpawnPlaza) {
+        list.push({ dist: Math.max(usableStart + 2.0, usableEnd - 2.8), withStopBar: false });
+      }
+      if (wi.startGate && usableEnd - usableStart > 14.0) {
+        list.push({ dist: usableStart + 3.2, withStopBar: true });
+      }
+      if (wi.endGate && usableEnd - usableStart > 14.0) {
+        list.push({ dist: usableEnd - 3.2, withStopBar: true });
+      }
+      for (const jp of junctionPlans) {
+        if (jp.branchIdx === chainIdx && usableEnd - usableStart > 16.0) {
+          const dCw = jp.branchAtStart ? jp.uBranchMouth + 4.2 : jp.uBranchMouth - 4.2;
+          if (dCw > usableStart + 1.5 && dCw < usableEnd - 1.5) {
+            list.push({ dist: dCw, withStopBar: true });
+          }
+        }
+      }
+      return list;
+    },
+  );
+
   for (let chainIdx = 0; chainIdx < preparedChains.length; chainIdx++) {
-    const { curve, len } = preparedChains[chainIdx];
-    const baseRings = allChainRings[chainIdx];
-    if (len < 1.5 || baseRings.length < 2) continue;
-    const steps = baseRings.length - 1;
-    const uvScale = 0.25; // exact 1.0 UV tile per 4.0m standard road width
+    for (const cwSpec of chainCrosswalks[chainIdx]) {
+      const sPrev = sampleSmoothAtDist(chainIdx, Math.max(0, cwSpec.dist - 0.5));
+      const sCur = sampleSmoothAtDist(chainIdx, cwSpec.dist);
+      const sNext = sampleSmoothAtDist(
+        chainIdx,
+        Math.min(preparedChains[chainIdx].len, cwSpec.dist + 0.5),
+      );
+      if (sCur.inPond) continue;
+      const tanY = (sNext.deckY - sPrev.deckY) / Math.max(0.1, sNext.dist - sPrev.dist);
+      addCrosswalkUnique({
+        x: sCur.centerX,
+        z: sCur.centerZ,
+        y: sCur.deckY,
+        tanX: sCur.tanX,
+        tanY,
+        tanZ: sCur.tanZ,
+        dirX: sCur.dirX,
+        dirZ: sCur.dirZ,
+        width: sCur.halfW * 2,
+        crownLift: sCur.crownLift,
+        withStopBar: cwSpec.withStopBar,
+      });
+    }
+  }
 
-    const positions: number[] = [];
-    const uvs: number[] = [];
-    const crossAttr: number[] = [];
-    const distAttr: number[] = [];
-    const markMaskAttr: number[] = [];
-    const indices: number[] = [];
+  // Emit flush dressed-granite threshold header beam across gated road termini
+  const emitGraniteThresholdSlab = (
+    cx: number,
+    cz: number,
+    tanX: number,
+    tanZ: number,
+    deckY: number,
+    halfW: number,
+  ) => {
+    const slabGeo = new THREE.BoxGeometry(halfW * 2 + 0.56, 0.14, 0.36);
+    const slab = new THREE.Mesh(slabGeo, curbMat);
+    slab.position.set(cx, deckY - 0.055, cz);
+    slab.rotation.y = Math.atan2(tanX, tanZ);
+    slab.receiveShadow = true;
+    slab.castShadow = true;
+    slab.userData.nonCollidable = true;
+    group.add(slab);
+  };
 
-    const ringMeta: Array<{
-      lx: number;
-      lz: number;
-      rxp: number;
-      rzp: number;
-      halfW: number;
-      dirX: number;
-      dirZ: number;
-      tanX: number;
-      tanZ: number;
-      deckY: number;
+  // Emit flush Spawn Plaza corner curb return fillets + asphalt fan wedges
+  const buildSpawnPlazaCornerReturns = (
+    chainIdx: number,
+    atStart: boolean,
+    ap: (typeof aprons)[number],
+  ) => {
+    const len = preparedChains[chainIdx].len;
+    const sEdge = atStart ? 0.0 : len;
+    const sStartCurb = atStart ? Math.min(len * 0.4, 1.55) : Math.max(len * 0.6, len - 1.55);
+    const spEdge = sampleSmoothAtDist(chainIdx, sEdge);
+    const spJoin = sampleSmoothAtDist(chainIdx, sStartCurb);
+    const intoRoadX = atStart ? spEdge.tanX : -spEdge.tanX;
+    const intoRoadZ = atStart ? spEdge.tanZ : -spEdge.tanZ;
+
+    emitGraniteThresholdSlab(
+      spEdge.centerX,
+      spEdge.centerZ,
+      intoRoadX,
+      intoRoadZ,
+      ap.y + 0.102,
+      spEdge.halfW,
+    );
+
+    const apronTopY = ap.y + 0.10;
+    const radAngle = Math.atan2(spEdge.centerZ - ap.z, spEdge.centerX - ap.x);
+    const curbInnerR = ap.r - 0.06;
+
+    for (const side of [-1, 1] as const) {
+      const outX = spJoin.dirX * side;
+      const outZ = spJoin.dirZ * side;
+      const bEdgeX = spJoin.centerX + outX * spJoin.halfW;
+      const bEdgeZ = spJoin.centerZ + outZ * spJoin.halfW;
+
+      const angStep = (side * (atStart ? 1 : -1)) * 0.015;
+      let prevA = radAngle;
+      let bestAng = radAngle;
+      for (let step = 1; step <= 50; step++) {
+        const testA = radAngle + step * angStep;
+        const pxT = ap.x + Math.cos(testA) * ap.r;
+        const pzT = ap.z + Math.sin(testA) * ap.r;
+        const roadD = minDistToOtherRoad(-1, pxT, pzT);
+        if (roadD >= SPAWN_PLAZA_CURB_OPEN_HALF_DIST) {
+          let lo = testA;
+          let hi = prevA;
+          for (let bi = 0; bi < 10; bi++) {
+            const mid = (lo + hi) * 0.5;
+            const dMid = minDistToOtherRoad(-1, ap.x + Math.cos(mid) * ap.r, ap.z + Math.sin(mid) * ap.r);
+            if (dMid < SPAWN_PLAZA_CURB_OPEN_HALF_DIST) hi = mid;
+            else lo = mid;
+          }
+          bestAng = lo;
+          break;
+        }
+        prevA = testA;
+      }
+
+      const px = ap.x + Math.cos(bestAng) * curbInnerR;
+      const pz = ap.z + Math.sin(bestAng) * curbInnerR;
+      const pOutX = Math.cos(bestAng);
+      const pOutZ = Math.sin(bestAng);
+
+      const ctrlX = spEdge.centerX + outX * (spEdge.halfW + 0.55);
+      const ctrlZ = spEdge.centerZ + outZ * (spEdge.halfW + 0.55);
+      const segs = 10;
+      const arcPts: Array<{
+        ix: number;
+        iz: number;
+        ox: number;
+        oz: number;
+        innerBaseY: number;
+        deckY: number;
+        topY: number;
+        botY: number;
+        v: number;
+      }> = [];
+      let arcLen = 0;
+      let prevIx = px;
+      let prevIz = pz;
+      for (let k = 0; k <= segs; k++) {
+        const u = k / segs;
+        const omt = 1 - u;
+        const ix = omt * omt * px + 2 * omt * u * ctrlX + u * u * bEdgeX;
+        const iz = omt * omt * pz + 2 * omt * u * ctrlZ + u * u * bEdgeZ;
+        if (k > 0) arcLen += Math.hypot(ix - prevIx, iz - prevIz);
+        prevIx = ix;
+        prevIz = iz;
+        const nX = THREE.MathUtils.lerp(pOutX, outX, u);
+        const nZ = THREE.MathUtils.lerp(pOutZ, outZ, u);
+        const nL = Math.hypot(nX, nZ) || 1;
+        const ux = nX / nL;
+        const uz = nZ / nL;
+        const yD = THREE.MathUtils.lerp(apronTopY, spJoin.deckY, u);
+        arcPts.push({
+          ix: ix - ux * 0.02,
+          iz: iz - uz * 0.02,
+          ox: ix + ux * 0.28,
+          oz: iz + uz * 0.28,
+          innerBaseY: yD - 0.10,
+          deckY: yD,
+          topY: THREE.MathUtils.lerp(apronTopY + 0.072, spJoin.deckY + 0.072, u),
+          botY: yD - 0.34,
+          v: (sStartCurb + arcLen) * 0.25,
+        });
+      }
+      const t0x = arcPts[1].ix - arcPts[0].ix;
+      const t0z = arcPts[1].iz - arcPts[0].iz;
+      const o0x = arcPts[0].ox - arcPts[0].ix;
+      const o0z = arcPts[0].oz - arcPts[0].iz;
+      appendCurbRibbon(arcPts, t0z * o0x - t0x * o0z < 0, false, false);
+
+      const rEdgePtX = spEdge.centerX + spEdge.dirX * side * spEdge.halfW;
+      const rEdgePtZ = spEdge.centerZ + spEdge.dirZ * side * spEdge.halfW;
+      const pivotX = (spEdge.centerX + spJoin.centerX) * 0.5 + spEdge.dirX * side * (spEdge.halfW - 0.9);
+      const pivotZ = (spEdge.centerZ + spJoin.centerZ) * 0.5 + spEdge.dirZ * side * (spEdge.halfW - 0.9);
+      const pvtIdx = juncVertCount;
+      juncPositions.push(pivotX, spEdge.deckY - 0.002, pivotZ);
+      juncUvs.push(pivotX * 0.25, pivotZ * 0.25);
+      juncCrossAttr.push(0.2);
+      juncDistAttr.push(0);
+      juncHalfWAttr.push(2.4);
+      juncMarkAttr.push(0, 0, 0);
+      juncVertCount++;
+
+      const ringVerts: number[] = [];
+      let sDist = 0;
+      for (let k = 0; k <= segs; k++) {
+        const pt = arcPts[k];
+        if (k > 0) sDist += Math.hypot(pt.ix - arcPts[k - 1].ix, pt.iz - arcPts[k - 1].iz);
+        const oL = Math.hypot(pt.ox - pt.ix, pt.oz - pt.iz) || 1;
+        const inX = -(pt.ox - pt.ix) / oL;
+        const inZ = -(pt.oz - pt.iz) / oL;
+        const shoulderW = 0.68;
+        const mInX = pt.ix + inX * shoulderW;
+        const mInZ = pt.iz + inZ * shoulderW;
+        const yFlush = pt.deckY + (k === 0 || k === segs ? 0.0005 : 0.0015);
+        const base = juncVertCount;
+        juncPositions.push(mInX, yFlush, mInZ);
+        juncUvs.push(mInX * 0.25, mInZ * 0.25);
+        juncCrossAttr.push(1.0 - shoulderW / 2.4);
+        juncDistAttr.push(sDist);
+        juncHalfWAttr.push(2.4);
+        juncMarkAttr.push(1, 0, 1);
+
+        juncPositions.push(pt.ix, yFlush, pt.iz);
+        juncUvs.push(pt.ix * 0.25, pt.iz * 0.25);
+        juncCrossAttr.push(1.0);
+        juncDistAttr.push(sDist);
+        juncHalfWAttr.push(2.4);
+        juncMarkAttr.push(1, 0, 1);
+        juncVertCount += 2;
+        ringVerts.push(base);
+      }
+      for (let k = 0; k < segs; k++) {
+        const r0 = ringVerts[k];
+        const r1 = ringVerts[k + 1];
+        pushUpJuncTri(r0, r0 + 1, r1);
+        pushUpJuncTri(r0 + 1, r1 + 1, r1);
+        pushUpJuncTri(pvtIdx, r0, r1);
+      }
+      const edgeIdx = juncVertCount;
+      juncPositions.push(rEdgePtX, spEdge.deckY - 0.001, rEdgePtZ);
+      juncUvs.push(rEdgePtX * 0.25, rEdgePtZ * 0.25);
+      juncCrossAttr.push(0.5);
+      juncDistAttr.push(0);
+      juncHalfWAttr.push(2.4);
+      juncMarkAttr.push(0, 0, 0);
+      juncVertCount++;
+      pushUpJuncTri(pvtIdx, edgeIdx, ringVerts[0]);
+    }
+  };
+
+  for (let chainIdx = 0; chainIdx < preparedChains.length; chainIdx++) {
+    const { wi, curve, len } = preparedChains[chainIdx];
+    if (len < 1.5) continue;
+    const uvScale = 0.25;
+    const clip = branchClipBounds.get(chainIdx) ?? { startU: 0, endU: len };
+    if (clip.endU - clip.startU < 0.8) continue;
+
+    const openSpans = trunkOpenSpans.get(chainIdx) ?? [];
+    const exactAnchors = new Set<number>([clip.startU, clip.endU]);
+    for (const sp of openSpans) {
+      if (sp.s0 > clip.startU + 0.03 && sp.s0 < clip.endU - 0.03) exactAnchors.add(sp.s0);
+      if (sp.s1 > clip.startU + 0.03 && sp.s1 < clip.endU - 0.03) exactAnchors.add(sp.s1);
+    }
+    if (wi.startSpawnPlaza) {
+      const sJoin = Math.min(clip.endU - 0.2, clip.startU + 1.55);
+      if (sJoin > clip.startU + 0.03) exactAnchors.add(sJoin);
+      buildSpawnPlazaCornerReturns(chainIdx, true, aprons[0]);
+    }
+    if (wi.endSpawnPlaza) {
+      const sJoin = Math.max(clip.startU + 0.2, clip.endU - 1.55);
+      if (sJoin < clip.endU - 0.03) exactAnchors.add(sJoin);
+      buildSpawnPlazaCornerReturns(chainIdx, false, aprons[0]);
+    }
+
+    const anchorArr = Array.from(exactAnchors).sort((a, b) => a - b);
+    const splitSet = new Set<number>(anchorArr);
+    const stepCount = Math.max(24, Math.min(1100, Math.ceil((clip.endU - clip.startU) * 1.8)));
+    for (let i = 1; i < stepCount; i++) {
+      const dg = THREE.MathUtils.lerp(clip.startU, clip.endU, i / stepCount);
+      // Never place a uniform grid step within 6cm of an exact boundary anchor so anchors are never dropped
+      if (anchorArr.some((a) => Math.abs(dg - a) < 0.06)) continue;
+      splitSet.add(dg);
+    }
+    if (wi.startGate && wi.startGate.withHeaderSlab) {
+      const s0 = sampleSmoothAtDist(chainIdx, clip.startU);
+      emitGraniteThresholdSlab(
+        s0.centerX,
+        s0.centerZ,
+        s0.tanX,
+        s0.tanZ,
+        wi.startGate.deckY + 0.008,
+        s0.halfW,
+      );
+    }
+    if (wi.endGate && wi.endGate.withHeaderSlab) {
+      const s1 = sampleSmoothAtDist(chainIdx, clip.endU);
+      emitGraniteThresholdSlab(
+        s1.centerX,
+        s1.centerZ,
+        s1.tanX,
+        s1.tanZ,
+        wi.endGate.deckY + 0.008,
+        s1.halfW,
+      );
+    }
+
+    const sortedDists = Array.from(splitSet)
+      .sort((a, b) => a - b)
+      .filter((d, idx, arr) => idx === 0 || exactAnchors.has(d) || d - arr[idx - 1] > 0.02);
+
+    if (sortedDists.length < 2) continue;
+
+    interface RingMeta {
+      sample: ChainSample;
       renderDeckY: number;
       crownLift: number;
-      dist: number;
-      v: number;
-      inPond: boolean;
-      centerInPrecinct: boolean;
-      centerMark: number;
-      leftMark: number;
-      rightMark: number;
-      centerX: number;
-      centerZ: number;
-      otherRoadDist: number;
-      isNearEndpointOverlap: boolean;
       hasLeftCurb: boolean;
       hasRightCurb: boolean;
-      skipLeftReason: string;
-      skipRightReason: string;
+      centerMark: number;
+      skipLeft: boolean;
+      skipRight: boolean;
       nearPlazaEdge: boolean;
-    }> = [];
+      v: number;
+    }
 
-    for (let i = 0; i <= steps; i++) {
-      const br = baseRings[i];
-      const otherInfo = nearestOtherChainInfo(chainIdx, br.centerX, br.centerZ);
-      const otherRoadDist = otherInfo.dist;
+    const rings: RingMeta[] = [];
+    for (let i = 0; i < sortedDists.length; i++) {
+      const d = sortedDists[i];
+      const sp = sampleSmoothAtDist(chainIdx, d);
 
-      let deckY = br.deckY;
-      let crownLift = br.crownLift;
-      if (otherRoadDist < 5.5 && otherInfo.otherIdx !== -1) {
-        const flatten = THREE.MathUtils.smoothstep(otherRoadDist, 1.8, 5.5);
-        crownLift *= flatten;
-        // Blend branch endpoint elevations smoothly to the through-road elevation (eliminates junction steps/Z-fighting)
-        const distToChainEnd = Math.min(br.dist, len - br.dist);
-        if (distToChainEnd < 5.0 && chainIdx > 0) {
-          const targetY = otherChainDeckYAt(otherInfo.otherIdx, br.centerX, br.centerZ);
-          const yBlend = 1 - THREE.MathUtils.smoothstep(otherRoadDist, 2.2, 5.0);
-          deckY = THREE.MathUtils.lerp(deckY, targetY, yBlend * 0.92);
+      let skipLeft = false;
+      let skipRight = false;
+      for (const op of openSpans) {
+        if (d > op.s0 + 0.01 && d < op.s1 - 0.01) {
+          if (op.side === -1) skipLeft = true;
+          else skipRight = true;
+        }
+      }
+      if (wi.startSpawnPlaza && d < clip.startU + 1.54) {
+        skipLeft = true;
+        skipRight = true;
+      }
+      if (wi.endSpawnPlaza && d > clip.endU - 1.54) {
+        skipLeft = true;
+        skipRight = true;
+      }
+      if (wi.id === 1 && sp.centerZ <= -22.48) {
+        skipLeft = true;
+        skipRight = true;
+      }
+      const insideBridge =
+        sp.centerX > BRIDGE_BOUNDS.minX - 3.12 &&
+        sp.centerX < BRIDGE_BOUNDS.maxX + 1.84 &&
+        Math.abs(sp.centerZ - BRIDGE_BOUNDS.centerZ) <= 4.5;
+      if (insideBridge || sp.inPond) {
+        skipLeft = true;
+        skipRight = true;
+      }
+
+      let nearCw = false;
+      for (const cw of crosswalkPlacements) {
+        if (Math.hypot(sp.centerX - cw.x, sp.centerZ - cw.z) < 2.65) {
+          nearCw = true;
+          break;
         }
       }
 
-      // Depress penetrating branch overlap -5mm cleanly underneath through-road to guarantee zero Z-fighting
-      const distToChainEnd = Math.min(br.dist, len - br.dist);
-      const isNearEndpointOverlap =
-        distToChainEnd < 3.6 && otherRoadDist < 2.28 && chainIdx !== 0 && chainIdx !== 8 && chainIdx !== 10;
-      if (!br.inPond && !br.pinnedY && !isNearEndpointOverlap && terrainMesh) {
-        const ringGroundMax = Math.max(
-          sampleTerrainMeshHeight(terrainMesh, br.lx, br.lz),
-          sampleTerrainMeshHeight(terrainMesh, br.centerX, br.centerZ),
-          sampleTerrainMeshHeight(terrainMesh, br.rxp, br.rzp),
-        );
-        if (deckY < ringGroundMax + 0.015) {
-          deckY = ringGroundMax + 0.015;
+      let nearJunc = false;
+      for (const jp of junctionPlans) {
+        if (jp.trunkIdx === chainIdx && d >= jp.trunkThroatStart - 1.2 && d <= jp.trunkThroatEnd + 1.2) {
+          nearJunc = true;
+          break;
+        }
+        if (
+          jp.branchIdx === chainIdx &&
+          ((jp.branchAtStart && d <= jp.uBranchMouth + 1.2) ||
+            (!jp.branchAtStart && d >= jp.uBranchMouth - 1.2))
+        ) {
+          nearJunc = true;
+          break;
         }
       }
-      const zFightDepression =
-        distToChainEnd < 3.9 && otherRoadDist < 2.42 && chainIdx !== 0 && chainIdx !== 8 && chainIdx !== 10
-          ? -0.005 * (1 - THREE.MathUtils.smoothstep(otherRoadDist, 2.08, 2.42))
-          : 0;
-      const renderDeckY = deckY + zFightDepression;
 
-      const junctionCenterFade = THREE.MathUtils.smoothstep(otherRoadDist, 2.45, 3.15);
-      const centerInPrecinct =
-        (br.centerX > -131.5 && br.centerX < -53.0 && br.centerZ > 70 && br.centerZ < 150.4) ||
-        (br.centerX > LUMBINI_FENCE_BOUNDS.minX - 0.5 &&
-          br.centerX < LUMBINI_FENCE_BOUNDS.maxX + 0.5 &&
-          br.centerZ > LUMBINI_FENCE_BOUNDS.minZ - 0.5 &&
-          br.centerZ < LUMBINI_FENCE_BOUNDS.maxZ + 0.5) ||
-        isInBoudhaPrecinct(br.centerX, br.centerZ, 4.5) ||
-        isInPumdikotPrecinct(br.centerX, br.centerZ, 3.0) ||
-        isInEastPortfolioPrecinct(br.centerX, br.centerZ, 4.2) ||
-        (br.centerX >= -100.5 && br.centerX <= -79.0 && br.centerZ >= 281.5 && br.centerZ <= 318.5) ||
-        (br.centerX >= BRIDGE_BOUNDS.minX - 3.6 &&
-          br.centerX <= BRIDGE_BOUNDS.maxX + 2.6 &&
-          Math.abs(br.centerZ - BRIDGE_BOUNDS.centerZ) <= 4.5);
-      const centerMark = br.inPond || centerInPrecinct ? 0.0 : junctionCenterFade * br.plazaCenterFade;
+      let crownLift = sp.crownLift;
+      if (nearJunc) {
+        crownLift = 0.0;
+      } else {
+        const otherD = minDistToOtherRoad(chainIdx, sp.centerX, sp.centerZ);
+        if (otherD < 5.2) {
+          crownLift *= THREE.MathUtils.smoothstep(otherD, 1.8, 5.2);
+        }
+      }
 
-      const v = br.dist * uvScale;
-      ringMeta.push({
-        lx: br.lx,
-        lz: br.lz,
-        rxp: br.rxp,
-        rzp: br.rzp,
-        halfW: br.halfW,
-        dirX: br.dirX,
-        dirZ: br.dirZ,
-        tanX: br.tanX,
-        tanZ: br.tanZ,
-        deckY,
-        renderDeckY,
+      const rawCenterOk =
+        !sp.inPond &&
+        !insideBridge &&
+        !nearCw &&
+        !nearJunc &&
+        wi.id !== 1 &&
+        d > clip.startU + 1.5 &&
+        d < clip.endU - 1.5;
+
+      const nearPlazaEdge = aprons.some((ap) => {
+        const da = Math.hypot(sp.centerX - ap.x, sp.centerZ - ap.z);
+        return da >= ap.r + 1.6 && da <= ap.r + 2.9;
+      });
+
+      rings.push({
+        sample: sp,
+        renderDeckY: sp.deckY,
         crownLift,
-        dist: br.dist,
-        v,
-        inPond: br.inPond,
-        centerInPrecinct,
-        centerMark,
-        leftMark: br.inPond || centerInPrecinct ? 0.0 : br.plazaEdgeFade,
-        rightMark: br.inPond || centerInPrecinct ? 0.0 : br.plazaEdgeFade,
-        centerX: br.centerX,
-        centerZ: br.centerZ,
-        otherRoadDist,
-        isNearEndpointOverlap,
         hasLeftCurb: false,
         hasRightCurb: false,
-        skipLeftReason: '',
-        skipRightReason: '',
-        nearPlazaEdge: br.nearPlazaEdge,
+        centerMark: rawCenterOk ? 1.0 : 0.0,
+        skipLeft,
+        skipRight,
+        nearPlazaEdge,
+        v: d * uvScale,
       });
     }
 
-    // Solid terrain-anchored precast concrete curb ribbons with curved junction fillet stubs
+    // Integer-Dash Phase Locking for Yellow Centerline (only complete 2.8m dashes, zero chopped/blurry ends)
+    const DASH_CYCLE = 5.8;
+    const DASH_LEN = 2.8;
+    const rawOkFlags = rings.map((r) => r.centerMark > 0.5);
+    rings.forEach((r) => {
+      r.centerMark = 0.0;
+    });
+    let rStart = -1;
+    for (let i = 0; i <= rings.length; i++) {
+      const ok = i < rings.length && rawOkFlags[i];
+      if (ok && rStart === -1) rStart = i;
+      if ((!ok || i === rings.length) && rStart !== -1) {
+        const rEnd = i - 1;
+        const distA = rings[rStart].sample.dist;
+        const distB = rings[rEnd].sample.dist;
+        const firstK = Math.ceil((distA + 1.15) / DASH_CYCLE);
+        const lastK = Math.floor((distB - 1.15 - DASH_LEN) / DASH_CYCLE);
+        if (lastK >= firstK) {
+          const onStart = firstK * DASH_CYCLE - 1.10;
+          const onEnd = lastK * DASH_CYCLE + DASH_LEN + 1.10;
+          for (let j = rStart; j <= rEnd; j++) {
+            const dj = rings[j].sample.dist;
+            if (dj >= onStart && dj <= onEnd) {
+              rings[j].centerMark = 1.0;
+            }
+          }
+        }
+        rStart = -1;
+      }
+    }
+
     const curbW = 0.28;
     const curbTop = 0.072;
     const curbBot = -0.38;
     const curbInnerBase = -0.09;
-    type CurbRunPt = {
-      ringIdx: number;
-      ix: number;
-      iz: number;
-      ox: number;
-      oz: number;
-      edgeX: number;
-      edgeZ: number;
-      deckY: number;
-      v: number;
-      dist: number;
-    };
-    const flushCurbRun = (
-      run: CurbRunPt[],
-      side: -1 | 1,
-      startReason: string,
-      endReason: string,
-      startOtherIdx: number,
-      endOtherIdx: number,
-    ) => {
-      if (run.length < 4) return;
-      const runLen = run[run.length - 1].dist - run[0].dist;
-      if (runLen < 1.8) return;
-      const taperStart = startReason === 'otherRoad' || startReason === 'plaza' ? 0 : Math.min(0.85, runLen * 0.22);
-      const taperEnd = endReason === 'otherRoad' || endReason === 'plaza' ? 0 : Math.min(0.85, runLen * 0.22);
-      const pts = run.map((pt, idx) => {
-        const dStart = pt.dist - run[0].dist;
-        const dEnd = run[run.length - 1].dist - pt.dist;
-        let taper = 1.0;
-        if (taperStart > 0 && dStart < taperStart) taper = Math.min(taper, THREE.MathUtils.smoothstep(dStart, 0.0, taperStart));
-        if (taperEnd > 0 && dEnd < taperEnd) taper = Math.min(taper, THREE.MathUtils.smoothstep(dEnd, 0.0, taperEnd));
-        let localTop = THREE.MathUtils.lerp(0.016, curbTop, taper);
-        if (startReason === 'plaza' && idx === 0) localTop = 0.068;
-        if (endReason === 'plaza' && idx === run.length - 1) localTop = 0.068;
-        return {
-          ix: pt.ix,
-          iz: pt.iz,
-          ox: pt.ox,
-          oz: pt.oz,
-          innerBaseY: pt.deckY + curbInnerBase,
-          topY: pt.deckY + localTop,
-          botY: pt.deckY + curbBot,
-          v: pt.v,
-        };
-      });
-      appendCurbRibbon(
-        pts,
-        side === 1,
-        { start: startReason !== 'plaza', end: endReason !== 'plaza' },
-        true,
-      );
-      for (let k = 0; k < run.length; k++) {
-        if (side === -1) ringMeta[run[k].ringIdx].hasLeftCurb = true;
-        else ringMeta[run[k].ringIdx].hasRightCurb = true;
-      }
-
-      if (startReason === 'otherRoad' && startOtherIdx !== -1) {
-        const r0 = run[0];
-        const rm0 = ringMeta[r0.ringIdx];
-        junctionStubs.push({
-          chainIdx,
-          otherChainIdx: startOtherIdx,
-          side,
-          isEndOfRun: false,
-          ix: r0.ix,
-          iz: r0.iz,
-          ox: r0.ox,
-          oz: r0.oz,
-          edgeX: r0.edgeX,
-          edgeZ: r0.edgeZ,
-          awayTanX: -rm0.tanX,
-          awayTanZ: -rm0.tanZ,
-          deckY: r0.deckY,
-          topY: r0.deckY + curbTop,
-          distAlong: r0.dist,
-        });
-      }
-      if (endReason === 'otherRoad' && endOtherIdx !== -1) {
-        const r1 = run[run.length - 1];
-        const rm1 = ringMeta[r1.ringIdx];
-        junctionStubs.push({
-          chainIdx,
-          otherChainIdx: endOtherIdx,
-          side,
-          isEndOfRun: true,
-          ix: r1.ix,
-          iz: r1.iz,
-          ox: r1.ox,
-          oz: r1.oz,
-          edgeX: r1.edgeX,
-          edgeZ: r1.edgeZ,
-          awayTanX: rm1.tanX,
-          awayTanZ: rm1.tanZ,
-          deckY: r1.deckY,
-          topY: r1.deckY + curbTop,
-          distAlong: r1.dist,
-        });
-      }
-    };
-
-    const makeInterpolatedPlazaCurbPt = (
-      side: -1 | 1,
-      iInside: number,
-      iOutside: number,
-      ap: (typeof aprons)[number],
-    ): CurbRunPt => {
-      const rIn = ringMeta[iInside];
-      const rOut = ringMeta[iOutside];
-      const bxIn = side === -1 ? rIn.lx : rIn.rxp;
-      const bzIn = side === -1 ? rIn.lz : rIn.rzp;
-      const bxOut = side === -1 ? rOut.lx : rOut.rxp;
-      const bzOut = side === -1 ? rOut.lz : rOut.rzp;
-      const targetR = ap.r - 0.04;
-      let lo = 0;
-      let hi = 1;
-      for (let bi = 0; bi < 10; bi++) {
-        const u = (lo + hi) * 0.5;
-        const px = bxIn + (bxOut - bxIn) * u;
-        const pz = bzIn + (bzOut - bzIn) * u;
-        if (Math.hypot(px - ap.x, pz - ap.z) < targetR) lo = u;
-        else hi = u;
-      }
-      const u = (lo + hi) * 0.5;
-      const edgeX = bxIn + (bxOut - bxIn) * u;
-      const edgeZ = bzIn + (bzOut - bzIn) * u;
-      const dirX = rIn.dirX + (rOut.dirX - rIn.dirX) * u;
-      const dirZ = rIn.dirZ + (rOut.dirZ - rIn.dirZ) * u;
-      const dLen = Math.hypot(dirX, dirZ) || 1;
-      const outX = (dirX / dLen) * side;
-      const outZ = (dirZ / dLen) * side;
-      return {
-        ringIdx: iOutside,
-        ix: edgeX - outX * 0.02,
-        iz: edgeZ - outZ * 0.02,
-        ox: edgeX + outX * curbW,
-        oz: edgeZ + outZ * curbW,
-        edgeX,
-        edgeZ,
-        deckY: ap.y + 0.10,
-        v: rIn.v + (rOut.v - rIn.v) * u,
-        dist: rIn.dist + (rOut.dist - rIn.dist) * u,
-      };
-    };
 
     for (const side of [-1, 1] as const) {
-      let currentRun: CurbRunPt[] = [];
-      let startReason = 'start';
-      let startOtherIdx = -1;
-      let startPlazaApron: (typeof aprons)[number] | null = null;
-      for (let i = 0; i <= steps; i++) {
-        const rm = ringMeta[i];
-        const baseX = side === -1 ? rm.lx : rm.rxp;
-        const baseZ = side === -1 ? rm.lz : rm.rzp;
-        const outX = rm.dirX * side;
-        const outZ = rm.dirZ * side;
+      let runPts: Array<{
+        ringIdx: number;
+        ix: number;
+        iz: number;
+        ox: number;
+        oz: number;
+        deckY: number;
+        v: number;
+      }> = [];
+      let endsAtJunction = { start: false, end: false };
 
-        const inChowk =
-          baseX > -131.5 && baseX < -53.0 && baseZ > 70 && baseZ < 150.4;
-        const inLumbini =
-          baseX > LUMBINI_FENCE_BOUNDS.minX - 0.5 &&
-          baseX < LUMBINI_FENCE_BOUNDS.maxX + 0.5 &&
-          baseZ > LUMBINI_FENCE_BOUNDS.minZ - 0.5 &&
-          baseZ < LUMBINI_FENCE_BOUNDS.maxZ + 0.5;
-        const inBoudhaGate = isInBoudhaPrecinct(baseX, baseZ, 4.5);
-        // For Pumdikot spur (chainIdx === 1), curbs stop cleanly right at the gate cheek curbs (z = -22.55)
-        const inPumdikotGate = chainIdx === 1 ? baseZ <= -22.48 : isInPumdikotPrecinct(baseX, baseZ, 3.0);
-        const inEastPortfolioGate = isInEastPortfolioPrecinct(baseX, baseZ, 4.2);
-        const inPashupatiWestPlaza =
-          baseX >= -100.5 && baseX <= -79.0 && baseZ >= 281.5 && baseZ <= 318.5;
-        const nearSuspensionBridge =
-          baseX >= BRIDGE_BOUNDS.minX - 3.3 &&
-          baseX <= BRIDGE_BOUNDS.maxX + 2.4 &&
-          Math.abs(baseZ - BRIDGE_BOUNDS.centerZ) <= 4.6;
-        const otherCheck = shouldOpenCurbForOtherRoad(chainIdx, rm.centerX, rm.centerZ, baseX, baseZ, outX, outZ);
-        let hitPlazaApron: (typeof aprons)[number] | null = null;
-        for (let ai = 0; ai < aprons.length; ai++) {
-          const ap = aprons[ai];
-          if (Math.hypot(baseX - ap.x, baseZ - ap.z) < ap.r - 0.02) {
-            hitPlazaApron = ap;
-            break;
+      const flush = (endJunc: boolean) => {
+        endsAtJunction.end = endJunc;
+        if (runPts.length >= 2) {
+          const mapped = runPts.map((pt) => ({
+            ix: pt.ix,
+            iz: pt.iz,
+            ox: pt.ox,
+            oz: pt.oz,
+            innerBaseY: pt.deckY + curbInnerBase,
+            deckY: pt.deckY,
+            topY: pt.deckY + curbTop,
+            botY: pt.deckY + curbBot,
+            v: pt.v,
+          }));
+          appendCurbRibbon(
+            mapped,
+            side === 1,
+            { start: !endsAtJunction.start, end: !endsAtJunction.end },
+            true,
+          );
+          for (const pt of runPts) {
+            if (side === -1) rings[pt.ringIdx].hasLeftCurb = true;
+            else rings[pt.ringIdx].hasRightCurb = true;
           }
         }
-        let skipReason = '';
-        if (inChowk) skipReason = 'chowk';
-        else if (inLumbini) skipReason = 'lumbini';
-        else if (inBoudhaGate) skipReason = 'boudha';
-        else if (inPumdikotGate) skipReason = 'pumdikot';
-        else if (inEastPortfolioGate) skipReason = 'eastPort';
-        else if (inPashupatiWestPlaza) skipReason = 'pashupati';
-        else if (nearSuspensionBridge) skipReason = 'bridge';
-        else if (otherCheck.open) skipReason = 'otherRoad';
-        else if (hitPlazaApron) skipReason = 'plaza';
-        else if (rm.inPond) skipReason = 'pond';
+        runPts = [];
+      };
 
-        if (side === -1) rm.skipLeftReason = skipReason;
-        else rm.skipRightReason = skipReason;
-
-        if (skipReason) {
-          if (currentRun.length > 0) {
-            if (skipReason === 'plaza' && hitPlazaApron && i > 0) {
-              currentRun.push(makeInterpolatedPlazaCurbPt(side, i, i - 1, hitPlazaApron));
-            }
-            flushCurbRun(currentRun, side, startReason, skipReason, startOtherIdx, otherCheck.otherIdx);
-            currentRun = [];
-          }
-          startReason = skipReason;
-          startOtherIdx = otherCheck.otherIdx;
-          startPlazaApron = hitPlazaApron;
+      for (let i = 0; i < rings.length; i++) {
+        const rm = rings[i];
+        const skip = side === -1 ? rm.skipLeft : rm.skipRight;
+        if (skip) {
+          if (runPts.length > 0) flush(true);
+          endsAtJunction.start = true;
           continue;
         }
-        if (currentRun.length === 0 && startReason === 'plaza' && startPlazaApron && i > 0) {
-          currentRun.push(makeInterpolatedPlazaCurbPt(side, i - 1, i, startPlazaApron));
-        }
-        currentRun.push({
+        const sp = rm.sample;
+        const outX = sp.dirX * side;
+        const outZ = sp.dirZ * side;
+        const bx = side === -1 ? sp.lx : sp.rxp;
+        const bz = side === -1 ? sp.lz : sp.rzp;
+        runPts.push({
           ringIdx: i,
-          ix: baseX - outX * 0.02,
-          iz: baseZ - outZ * 0.02,
-          ox: baseX + outX * curbW,
-          oz: baseZ + outZ * curbW,
-          edgeX: baseX,
-          edgeZ: baseZ,
-          deckY: rm.deckY,
+          ix: bx - outX * 0.02,
+          iz: bz - outZ * 0.02,
+          ox: bx + outX * curbW,
+          oz: bz + outZ * curbW,
+          deckY: rm.renderDeckY,
           v: rm.v,
-          dist: rm.dist,
         });
       }
-      if (currentRun.length > 0) {
-        flushCurbRun(currentRun, side, startReason, 'end', startOtherIdx, -1);
-      }
+      if (runPts.length > 0) flush(false);
     }
 
-    // Build road surface geometry AFTER curb continuity is resolved so left/right gutters & shoulder stripes
-    // run 100% uninterrupted on through-sides at T-junctions and drop cleanly at open branch throats where curved fillets take over.
-    for (let i = 0; i <= steps; i++) {
-      const br = baseRings[i];
-      const rm = ringMeta[i];
-      if (!rm.hasLeftCurb && rm.skipLeftReason !== '') {
-        rm.leftMark = 0.0;
-      }
-      if (!rm.hasRightCurb && rm.skipRightReason !== '') {
-        rm.rightMark = 0.0;
-      }
+    // 7-vertex cross-section asphalt ribbon with split vertices at mark-mask transitions
+    const positions: number[] = [];
+    const uvs: number[] = [];
+    const crossAttr: number[] = [];
+    const distAttr: number[] = [];
+    const halfWAttr: number[] = [];
+    const markMaskAttr: number[] = [];
+    const indices: number[] = [];
+    const crossOffsets = [-1.0, -0.82, -0.45, 0.0, 0.45, 0.82, 1.0];
 
-      const centerY = rm.renderDeckY + rm.crownLift;
-      const midY = rm.renderDeckY + rm.crownLift * 0.72;
-      const dist = rm.dist;
-
-      positions.push(
-        br.lx, rm.renderDeckY, br.lz,
-        br.lmx, midY, br.lmz,
-        br.centerX, centerY, br.centerZ,
-        br.rmx, midY, br.rmz,
-        br.rxp, rm.renderDeckY, br.rzp,
-      );
-      crossAttr.push(-1.0, -0.5, 0.0, 0.5, 1.0);
-      distAttr.push(dist, dist, dist, dist, dist);
-      for (let vIdx = 0; vIdx < 5; vIdx++) {
-        markMaskAttr.push(rm.leftMark, rm.centerMark, rm.rightMark);
-      }
-
+    const pushRibbonRing = (
+      rm: RingMeta,
+      lMark: number,
+      cMark: number,
+      rMark: number,
+    ): number => {
+      const sp = rm.sample;
+      const baseVert = positions.length / 3;
       const v = rm.v;
-      uvs.push(
-        0, v,
-        br.halfW * 0.5 * uvScale, v,
-        br.halfW * uvScale, v,
-        br.halfW * 1.5 * uvScale, v,
-        br.halfW * 2.0 * uvScale, v,
-      );
+      for (let cIdx = 0; cIdx < crossOffsets.length; cIdx++) {
+        const cf = crossOffsets[cIdx];
+        const absC = Math.abs(cf);
+        const px = sp.centerX + sp.dirX * cf * sp.halfW;
+        const pz = sp.centerZ + sp.dirZ * cf * sp.halfW;
+        const lift = rm.crownLift * Math.max(0, 1 - absC * absC);
+        positions.push(px, rm.renderDeckY + lift, pz);
+        uvs.push((1 + cf) * sp.halfW * uvScale, v);
+        crossAttr.push(cf);
+        distAttr.push(sp.dist);
+        halfWAttr.push(sp.halfW);
+        markMaskAttr.push(lMark, cMark, rMark);
+      }
+      return baseVert;
+    };
 
-      const insideBridgeSpan =
-        br.centerX > BRIDGE_BOUNDS.minX - 3.12 &&
-        br.centerX < BRIDGE_BOUNDS.maxX + 1.84 &&
-        Math.abs(br.centerZ - BRIDGE_BOUNDS.centerZ) <= 4.5;
-      const nextRing = i < steps ? baseRings[i + 1] : null;
-      const nextInsideBridgeSpan = nextRing
-        ? nextRing.centerX > BRIDGE_BOUNDS.minX - 3.12 &&
-          nextRing.centerX < BRIDGE_BOUNDS.maxX + 1.84 &&
-          Math.abs(nextRing.centerZ - BRIDGE_BOUNDS.centerZ) <= 4.5
-        : false;
-      const skipOverlapQuad = rm.isNearEndpointOverlap && i > 0 && ringMeta[i - 1]?.isNearEndpointOverlap;
+    for (let i = 0; i < rings.length - 1; i++) {
+      const rm0 = rings[i];
+      const rm1 = rings[i + 1];
+      const sp0 = rm0.sample;
+      const sp1 = rm1.sample;
 
-      if (i < steps && !insideBridgeSpan && !nextInsideBridgeSpan && !skipOverlapQuad) {
-        const base = i * 5;
-        const next = base + 5;
-        for (let seg = 0; seg < 4; seg++) {
-          indices.push(base + seg, base + seg + 1, next + seg);
-          indices.push(base + seg + 1, next + seg + 1, next + seg);
-        }
+      const insideBridge0 =
+        sp0.centerX > BRIDGE_BOUNDS.minX - 3.12 &&
+        sp0.centerX < BRIDGE_BOUNDS.maxX + 1.84 &&
+        Math.abs(sp0.centerZ - BRIDGE_BOUNDS.centerZ) <= 4.5;
+      const insideBridge1 =
+        sp1.centerX > BRIDGE_BOUNDS.minX - 3.12 &&
+        sp1.centerX < BRIDGE_BOUNDS.maxX + 1.84 &&
+        Math.abs(sp1.centerZ - BRIDGE_BOUNDS.centerZ) <= 4.5;
+      if ((insideBridge0 && insideBridge1) || (sp0.inPond && sp1.inPond)) continue;
+
+      const qLeft = !rm0.skipLeft && !rm1.skipLeft ? 1.0 : 0.0;
+      const qRight = !rm0.skipRight && !rm1.skipRight ? 1.0 : 0.0;
+      const qCenter = rm0.centerMark > 0.5 && rm1.centerMark > 0.5 ? 1.0 : 0.0;
+
+      const v0 = pushRibbonRing(rm0, qLeft, qCenter, qRight);
+      const v1 = pushRibbonRing(rm1, qLeft, qCenter, qRight);
+
+      for (let seg = 0; seg < crossOffsets.length - 1; seg++) {
+        indices.push(v0 + seg, v0 + seg + 1, v1 + seg);
+        indices.push(v0 + seg + 1, v1 + seg + 1, v1 + seg);
       }
     }
 
-    const roadGeo = new THREE.BufferGeometry();
-    roadGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    roadGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-    roadGeo.setAttribute('aRoadCross', new THREE.Float32BufferAttribute(crossAttr, 1));
-    roadGeo.setAttribute('aRoadDist', new THREE.Float32BufferAttribute(distAttr, 1));
-    roadGeo.setAttribute('aRoadMarkMask', new THREE.Float32BufferAttribute(markMaskAttr, 3));
-    roadGeo.setIndex(indices);
-    roadGeo.computeVertexNormals();
-    const roadMesh = new THREE.Mesh(roadGeo, roadRibbonMat);
-    roadMesh.receiveShadow = true;
-    group.add(roadMesh);
+    if (indices.length > 0) {
+      const roadGeo = new THREE.BufferGeometry();
+      roadGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      roadGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      roadGeo.setAttribute('aRoadCross', new THREE.Float32BufferAttribute(crossAttr, 1));
+      roadGeo.setAttribute('aRoadDist', new THREE.Float32BufferAttribute(distAttr, 1));
+      roadGeo.setAttribute('aRoadHalfW', new THREE.Float32BufferAttribute(halfWAttr, 1));
+      roadGeo.setAttribute('aRoadMarkMask', new THREE.Float32BufferAttribute(markMaskAttr, 3));
+      roadGeo.setIndex(indices);
+      roadGeo.computeVertexNormals();
+      const roadMesh = new THREE.Mesh(roadGeo, roadRibbonMat);
+      roadMesh.receiveShadow = true;
+      group.add(roadMesh);
+    }
 
-    // Populate slope-aligned hardware samples & zebra crosswalk placements with exact spline evaluation
-    let chainPlazaCrosswalkAdded = false;
     const evalCenterAtDist = (d: number) => {
       const u = THREE.MathUtils.clamp(d / len, 0, 1);
       const pt = curve.getPointAt(u);
@@ -3089,286 +3591,341 @@ export function createCurbedRoads(
       };
     };
 
-    for (let i = 0; i < ringMeta.length; i++) {
-      const rm = ringMeta[i];
-      const prev = ringMeta[Math.max(0, i - 1)];
-      const next = ringMeta[Math.min(ringMeta.length - 1, i + 1)];
+    for (let i = 0; i < rings.length; i++) {
+      const rm = rings[i];
+      const sp = rm.sample;
+      const prev = rings[Math.max(0, i - 1)].sample;
+      const next = rings[Math.min(rings.length - 1, i + 1)].sample;
       const dDist = Math.max(0.05, next.dist - prev.dist);
       const tanY = (next.deckY - prev.deckY) / dDist;
-      const roadW = rm.halfW * 2;
       hardwareSamples.push({
-        centerX: rm.centerX,
-        centerZ: rm.centerZ,
-        dirX: rm.dirX,
-        dirZ: rm.dirZ,
-        tanX: rm.tanX,
+        centerX: sp.centerX,
+        centerZ: sp.centerZ,
+        dirX: sp.dirX,
+        dirZ: sp.dirZ,
+        tanX: sp.tanX,
         tanY,
-        tanZ: rm.tanZ,
-        deckY: rm.deckY,
+        tanZ: sp.tanZ,
+        deckY: rm.renderDeckY,
         crownLift: rm.crownLift,
-        dist: rm.dist,
-        width: roadW,
+        dist: sp.dist,
+        width: sp.halfW * 2,
         hasLeftCurb: rm.hasLeftCurb,
         hasRightCurb: rm.hasRightCurb,
         markMask: rm.centerMark,
         nearPlazaEdge: rm.nearPlazaEdge,
-        inPond: rm.inPond,
+        inPond: sp.inPond,
         evalCenterAtDist,
       });
+    }
+  }
 
-      if (!chainPlazaCrosswalkAdded && rm.nearPlazaEdge && !rm.inPond) {
-        addCrosswalkUnique({
-          x: rm.centerX,
-          z: rm.centerZ,
-          y: rm.deckY,
-          tanX: rm.tanX,
-          tanY,
-          tanZ: rm.tanZ,
-          dirX: rm.dirX,
-          dirZ: rm.dirZ,
-          width: roadW,
-          crownLift: rm.crownLift,
-          withStopBar: false,
+  // ---- Pass 5: Build Watertight Junction Throat Polygons & Tangent Curved Corner Fillets ----
+  for (const jp of junctionPlans) {
+    const filletSegs = 14;
+    const faceSide = jp.faceSideOnTrunk;
+
+    const buildCornerFillet = (corner: JunctionCornerPlan) => {
+      const tSp = corner.trunkPt;
+      const bSp = corner.branchPt;
+      const tOutX = tSp.dirX * corner.sideOnTrunk;
+      const tOutZ = tSp.dirZ * corner.sideOnTrunk;
+      const bOutX = bSp.dirX * corner.sideOnBranch;
+      const bOutZ = bSp.dirZ * corner.sideOnBranch;
+
+      const aIx = tSp.centerX + tOutX * tSp.halfW - tOutX * 0.02;
+      const aIz = tSp.centerZ + tOutZ * tSp.halfW - tOutZ * 0.02;
+      const aOx = tSp.centerX + tOutX * (tSp.halfW + 0.28);
+      const aOz = tSp.centerZ + tOutZ * (tSp.halfW + 0.28);
+
+      const bIx = bSp.centerX + bOutX * bSp.halfW - bOutX * 0.02;
+      const bIz = bSp.centerZ + bOutZ * bSp.halfW - bOutZ * 0.02;
+      const bOx = bSp.centerX + bOutX * (bSp.halfW + 0.28);
+      const bOz = bSp.centerZ + bOutZ * (bSp.halfW + 0.28);
+
+      const midOutX = (tOutX + bOutX) * 0.5;
+      const midOutZ = (tOutZ + bOutZ) * 0.5;
+      const midOutLen = Math.hypot(midOutX, midOutZ) || 1;
+      const ctrlOx = corner.ctrlIx + (midOutX / midOutLen) * 0.30;
+      const ctrlOz = corner.ctrlIz + (midOutZ / midOutLen) * 0.30;
+
+      const arcPts: Array<{
+        ix: number;
+        iz: number;
+        ox: number;
+        oz: number;
+        edgeX: number;
+        edgeZ: number;
+        inNormX: number;
+        inNormZ: number;
+        deckY: number;
+        halfW: number;
+        v: number;
+        arcDist: number;
+      }> = [];
+
+      let cumArc = 0;
+      const baseV = tSp.dist * 0.25;
+      for (let s = 0; s <= filletSegs; s++) {
+        const u = s / filletSegs;
+        const omt = 1 - u;
+        const edgeX = omt * omt * (aIx + tOutX * 0.02) + 2 * omt * u * corner.ctrlIx + u * u * (bIx + bOutX * 0.02);
+        const edgeZ = omt * omt * (aIz + tOutZ * 0.02) + 2 * omt * u * corner.ctrlIz + u * u * (bIz + bOutZ * 0.02);
+        const ox = omt * omt * aOx + 2 * omt * u * ctrlOx + u * u * bOx;
+        const oz = omt * omt * aOz + 2 * omt * u * ctrlOz + u * u * bOz;
+
+        const outVX = ox - edgeX;
+        const outVZ = oz - edgeZ;
+        const outLen = Math.hypot(outVX, outVZ) || 1;
+        const ux = outVX / outLen;
+        const uz = outVZ / outLen;
+
+        if (s > 0) {
+          cumArc += Math.hypot(edgeX - arcPts[s - 1].edgeX, edgeZ - arcPts[s - 1].edgeZ);
+        }
+        const deckY = THREE.MathUtils.lerp(tSp.deckY, bSp.deckY, u * u * (3 - 2 * u));
+        arcPts.push({
+          ix: edgeX - ux * 0.02,
+          iz: edgeZ - uz * 0.02,
+          ox: edgeX + ux * 0.28,
+          oz: edgeZ + uz * 0.28,
+          edgeX,
+          edgeZ,
+          inNormX: -ux,
+          inNormZ: -uz,
+          deckY,
+          halfW: THREE.MathUtils.lerp(tSp.halfW, bSp.halfW, u),
+          v: baseV + cumArc * 0.25,
+          arcDist: cumArc,
         });
-        chainPlazaCrosswalkAdded = true;
       }
 
-      // Crosswalks at major precinct/junction mouths where markings transition from open road to courtyard/junction
-      if (i > 4 && i < ringMeta.length - 4 && !rm.inPond && prev.centerMark >= 0.72 && rm.centerMark < 0.45) {
-        addCrosswalkUnique({
-          x: prev.centerX,
-          z: prev.centerZ,
-          y: prev.deckY,
-          tanX: prev.tanX,
-          tanY,
-          tanZ: prev.tanZ,
-          dirX: prev.dirX,
-          dirZ: prev.dirZ,
-          width: roadW,
-          crownLift: prev.crownLift,
-          withStopBar: true,
-        });
+      // If this corner's uBranchStart sits earlier than uBranchMouth on an angled Y-junction,
+      // extend both curb & white shoulder straight along the branch edge flush to uBranchMouth (0.000m gap!)
+      const uGap = jp.uBranchMouth - corner.uBranchStart;
+      if (Math.abs(uGap) > 0.005) {
+        const extSteps = Math.max(2, Math.ceil(Math.abs(uGap) / 0.45));
+        for (let es = 1; es <= extSteps; es++) {
+          const uExt = THREE.MathUtils.lerp(corner.uBranchStart, jp.uBranchMouth, es / extSteps);
+          const sp = sampleSmoothAtDist(jp.branchIdx, uExt);
+          const ux = sp.dirX * corner.sideOnBranch;
+          const uz = sp.dirZ * corner.sideOnBranch;
+          const edgeX = sp.centerX + ux * sp.halfW;
+          const edgeZ = sp.centerZ + uz * sp.halfW;
+          cumArc += Math.hypot(edgeX - arcPts[arcPts.length - 1].edgeX, edgeZ - arcPts[arcPts.length - 1].edgeZ);
+          arcPts.push({
+            ix: edgeX - ux * 0.02,
+            iz: edgeZ - uz * 0.02,
+            ox: edgeX + ux * 0.28,
+            oz: edgeZ + uz * 0.28,
+            edgeX,
+            edgeZ,
+            inNormX: -ux,
+            inNormZ: -uz,
+            deckY: sp.deckY,
+            halfW: sp.halfW,
+            v: uExt * 0.25,
+            arcDist: cumArc,
+          });
+        }
+      }
+
+      const curbPts = arcPts.map((ap) => ({
+        ix: ap.ix,
+        iz: ap.iz,
+        ox: ap.ox,
+        oz: ap.oz,
+        innerBaseY: ap.deckY - 0.10,
+        deckY: ap.deckY,
+        topY: ap.deckY + 0.072,
+        botY: ap.deckY - 0.38,
+        v: ap.v,
+      }));
+      const p0 = curbPts[0], p1 = curbPts[1];
+      const tangX = p1.ix - p0.ix;
+      const tangZ = p1.iz - p0.iz;
+      const oAx = p0.ox - p0.ix;
+      const oAz = p0.oz - p0.iz;
+      appendCurbRibbon(curbPts, tangZ * oAx - tangX * oAz < 0, false, true);
+
+      const shoulderW = 0.70;
+      const ringVerts: number[] = [];
+      for (let s = 0; s < arcPts.length; s++) {
+        const ap = arcPts[s];
+        const inX = ap.edgeX + ap.inNormX * shoulderW;
+        const inZ = ap.edgeZ + ap.inNormZ * shoulderW;
+        const base = juncVertCount;
+        const endFeather = s === 0 || s === arcPts.length - 1 ? 0.0 : Math.sin((s / (arcPts.length - 1)) * Math.PI) * 0.0015;
+        const yS = ap.deckY + endFeather;
+
+        juncPositions.push(inX, yS, inZ);
+        juncUvs.push(inX * 0.25, inZ * 0.25);
+        juncCrossAttr.push(1.0 - shoulderW / ap.halfW);
+        juncDistAttr.push(tSp.dist + ap.arcDist);
+        juncHalfWAttr.push(ap.halfW);
+        juncMarkAttr.push(1, 0, 1);
+
+        juncPositions.push(ap.edgeX, yS, ap.edgeZ);
+        juncUvs.push(ap.edgeX * 0.25, ap.edgeZ * 0.25);
+        juncCrossAttr.push(1.0);
+        juncDistAttr.push(tSp.dist + ap.arcDist);
+        juncHalfWAttr.push(ap.halfW);
+        juncMarkAttr.push(1, 0, 1);
+
+        juncVertCount += 2;
+        ringVerts.push(base);
+      }
+      for (let s = 0; s < ringVerts.length - 1; s++) {
+        const r0 = ringVerts[s], r1 = ringVerts[s + 1];
+        pushUpJuncTri(r0, r0 + 1, r1);
+        pushUpJuncTri(r0 + 1, r1 + 1, r1);
+      }
+      return arcPts;
+    };
+
+    const backArc = buildCornerFillet(jp.backCorner);
+    const fwdArc = buildCornerFillet(jp.fwdCorner);
+
+    const mouthSp = sampleSmoothAtDist(jp.branchIdx, jp.uBranchMouth);
+    const backMouthEdgeX = mouthSp.centerX + mouthSp.dirX * jp.backCorner.sideOnBranch * mouthSp.halfW;
+    const backMouthEdgeZ = mouthSp.centerZ + mouthSp.dirZ * jp.backCorner.sideOnBranch * mouthSp.halfW;
+
+    const polyPts: Array<{ x: number; z: number; y: number }> = [];
+    const tBackSp = sampleSmoothAtDist(jp.trunkIdx, jp.backCorner.sTrunkStop);
+    const tMidSp = sampleSmoothAtDist(jp.trunkIdx, jp.sTrunkCenter);
+    const tFwdSp = sampleSmoothAtDist(jp.trunkIdx, jp.fwdCorner.sTrunkStop);
+    // Start at backCorner trunk edge, tuck intermediate chord slightly inside trunk edge so zero boundary sliver needles form
+    polyPts.push({
+      x: tBackSp.centerX + tBackSp.dirX * faceSide * tBackSp.halfW,
+      z: tBackSp.centerZ + tBackSp.dirZ * faceSide * tBackSp.halfW,
+      y: tBackSp.deckY - 0.001,
+    });
+    polyPts.push({
+      x: tMidSp.centerX + tMidSp.dirX * faceSide * (tMidSp.halfW - 0.08),
+      z: tMidSp.centerZ + tMidSp.dirZ * faceSide * (tMidSp.halfW - 0.08),
+      y: tMidSp.deckY - 0.002,
+    });
+    polyPts.push({
+      x: tFwdSp.centerX + tFwdSp.dirX * faceSide * tFwdSp.halfW,
+      z: tFwdSp.centerZ + tFwdSp.dirZ * faceSide * tFwdSp.halfW,
+      y: tFwdSp.deckY - 0.001,
+    });
+    for (let k = 1; k < fwdArc.length; k++) {
+      polyPts.push({ x: fwdArc[k].edgeX, z: fwdArc[k].edgeZ, y: fwdArc[k].deckY - 0.001 });
+    }
+    polyPts.push({ x: mouthSp.centerX, z: mouthSp.centerZ, y: mouthSp.deckY - 0.001 });
+    polyPts.push({ x: backMouthEdgeX, z: backMouthEdgeZ, y: mouthSp.deckY - 0.001 });
+    for (let k = backArc.length - 2; k >= 1; k--) {
+      polyPts.push({ x: backArc[k].edgeX, z: backArc[k].edgeZ, y: backArc[k].deckY - 0.001 });
+    }
+
+    const cleanPoly: Array<{ x: number; z: number; y: number }> = [];
+    for (const pt of polyPts) {
+      const prev = cleanPoly[cleanPoly.length - 1];
+      if (!prev || Math.hypot(pt.x - prev.x, pt.z - prev.z) > 0.04) {
+        cleanPoly.push(pt);
+      }
+    }
+    if (cleanPoly.length >= 3) {
+      const first = cleanPoly[0];
+      const last = cleanPoly[cleanPoly.length - 1];
+      if (Math.hypot(first.x - last.x, first.z - last.z) <= 0.04) {
+        cleanPoly.pop();
+      }
+    }
+    if (cleanPoly.length >= 3) {
+      const trunkEdgeMidX = tMidSp.centerX + tMidSp.dirX * faceSide * tMidSp.halfW;
+      const trunkEdgeMidZ = tMidSp.centerZ + tMidSp.dirZ * faceSide * tMidSp.halfW;
+      let cxSum = 0, czSum = 0, cySum = 0;
+      for (const pt of cleanPoly) { cxSum += pt.x; czSum += pt.z; cySum += pt.y; }
+      const nP = cleanPoly.length;
+      const candidateHubs = [
+        { x: cxSum / nP, z: czSum / nP, y: cySum / nP },
+        {
+          x: THREE.MathUtils.lerp(trunkEdgeMidX, mouthSp.centerX, 0.50),
+          z: THREE.MathUtils.lerp(trunkEdgeMidZ, mouthSp.centerZ, 0.50),
+          y: THREE.MathUtils.lerp(tMidSp.deckY, mouthSp.deckY, 0.50) - 0.001,
+        },
+        {
+          x: THREE.MathUtils.lerp(trunkEdgeMidX, mouthSp.centerX, 0.35),
+          z: THREE.MathUtils.lerp(trunkEdgeMidZ, mouthSp.centerZ, 0.35),
+          y: THREE.MathUtils.lerp(tMidSp.deckY, mouthSp.deckY, 0.35) - 0.001,
+        },
+        {
+          x: THREE.MathUtils.lerp(trunkEdgeMidX, mouthSp.centerX, 0.68),
+          z: THREE.MathUtils.lerp(trunkEdgeMidZ, mouthSp.centerZ, 0.68),
+          y: THREE.MathUtils.lerp(tMidSp.deckY, mouthSp.deckY, 0.68) - 0.001,
+        },
+      ];
+
+      let validHub: { x: number; z: number; y: number } | null = null;
+      for (const ch of candidateHubs) {
+        let sign = 0;
+        let ok = true;
+        for (let k = 0; k < cleanPoly.length; k++) {
+          const a = cleanPoly[k];
+          const b = cleanPoly[(k + 1) % cleanPoly.length];
+          const cross = (a.x - ch.x) * (b.z - ch.z) - (a.z - ch.z) * (b.x - ch.x);
+          if (Math.abs(cross) < 1e-5) { ok = false; break; }
+          const s = cross > 0 ? 1 : -1;
+          if (sign === 0) sign = s;
+          else if (sign !== s) { ok = false; break; }
+        }
+        if (ok) { validHub = ch; break; }
+      }
+
+      if (validHub) {
+        const hubIdx = juncVertCount;
+        juncPositions.push(validHub.x, validHub.y, validHub.z);
+        juncUvs.push(validHub.x * 0.25, validHub.z * 0.25);
+        juncCrossAttr.push(0.20);
+        juncDistAttr.push(jp.sTrunkCenter);
+        juncHalfWAttr.push(2.4);
+        juncMarkAttr.push(0, 0, 0);
+        juncVertCount++;
+
+        const ringStart = juncVertCount;
+        for (const pt of cleanPoly) {
+          juncPositions.push(pt.x, pt.y, pt.z);
+          juncUvs.push(pt.x * 0.25, pt.z * 0.25);
+          juncCrossAttr.push(0.25);
+          juncDistAttr.push(jp.sTrunkCenter);
+          juncHalfWAttr.push(2.4);
+          juncMarkAttr.push(0, 0, 0);
+          juncVertCount++;
+        }
+        for (let k = 0; k < cleanPoly.length; k++) {
+          const iA = ringStart + k;
+          const iB = ringStart + ((k + 1) % cleanPoly.length);
+          pushUpJuncTri(hubIdx, iA, iB);
+        }
+      } else {
+        const vec2Contour = cleanPoly.map((pt) => new THREE.Vector2(pt.x, pt.z));
+        const tris = THREE.ShapeUtils.triangulateShape(vec2Contour, []);
+        const polyStart = juncVertCount;
+        for (const pt of cleanPoly) {
+          juncPositions.push(pt.x, pt.y, pt.z);
+          juncUvs.push(pt.x * 0.25, pt.z * 0.25);
+          juncCrossAttr.push(0.25);
+          juncDistAttr.push(jp.sTrunkCenter);
+          juncHalfWAttr.push(2.4);
+          juncMarkAttr.push(0, 0, 0);
+          juncVertCount++;
+        }
+        for (const [ia, ib, ic] of tris) {
+          pushUpJuncTri(polyStart + ia, polyStart + ib, polyStart + ic);
+        }
       }
     }
   }
 
-  // Synthesize virtual destination stubs for Pumdikot Gate cheek curbs so road[0] north curbs curve seamlessly right into the stone gate!
-  const pumdikotSouthGateZ = PUMDIKOT_COMPLEX.centerZ + PUMDIKOT_COMPLEX.southGateLocalZ + 5.50; // -22.50
-  const virtualPumdikotStubs: CurbJunctionStub[] = [
-    {
-      chainIdx: 1,
-      otherChainIdx: 0,
-      side: -1,
-      isEndOfRun: false,
-      ix: -53.20,
-      iz: pumdikotSouthGateZ,
-      ox: -53.46,
-      oz: pumdikotSouthGateZ,
-      edgeX: -53.22,
-      edgeZ: pumdikotSouthGateZ,
-      awayTanX: 0,
-      awayTanZ: 1,
-      deckY: 0.032,
-      topY: 0.11,
-      distAlong: 5.05,
-    },
-    {
-      chainIdx: 1,
-      otherChainIdx: 0,
-      side: 1,
-      isEndOfRun: false,
-      ix: -46.80,
-      iz: pumdikotSouthGateZ,
-      ox: -46.54,
-      oz: pumdikotSouthGateZ,
-      edgeX: -46.78,
-      edgeZ: pumdikotSouthGateZ,
-      awayTanX: 0,
-      awayTanZ: 1,
-      deckY: 0.032,
-      topY: 0.11,
-      distAlong: 5.05,
-    },
-  ];
-  const allFilletCandidates = [...junctionStubs, ...virtualPumdikotStubs];
-
-  const pushUpJuncTri = (i0: number, i1: number, i2: number) => {
-    const x0 = juncPositions[i0 * 3], z0 = juncPositions[i0 * 3 + 2];
-    const x1 = juncPositions[i1 * 3], z1 = juncPositions[i1 * 3 + 2];
-    const x2 = juncPositions[i2 * 3], z2 = juncPositions[i2 * 3 + 2];
-    const e1x = x1 - x0, e1z = z1 - z0;
-    const e2x = x2 - x0, e2z = z2 - z0;
-    if (e1z * e2x - e1x * e2z > 0) juncIndices.push(i0, i1, i2);
-    else juncIndices.push(i0, i2, i1);
-  };
-
-  // Build smooth curved corner curb fillets & flush paved asphalt corner strips + fans at every T/Y junction
-  for (let i = 0; i < junctionStubs.length; i++) {
-    const a = junctionStubs[i];
-    if (a.used) continue;
-    let bestJ = -1;
-    let bestScore = Infinity;
-    for (let j = 0; j < allFilletCandidates.length; j++) {
-      if (i === j) continue;
-      const b = allFilletCandidates[j];
-      if (b.used || a.chainIdx === b.chainIdx) continue;
-      if (a.otherChainIdx !== b.chainIdx && b.otherChainIdx !== a.chainIdx) continue;
-      const d = Math.hypot(a.ix - b.ix, a.iz - b.iz);
-      if (d < 0.7 || d > 8.5) continue;
-      if (d < bestScore) {
-        bestScore = d;
-        bestJ = j;
-      }
-    }
-    if (bestJ === -1) continue;
-    const b = allFilletCandidates[bestJ];
-    a.used = true;
-    b.used = true;
-
-    // Intersect lines P_a + t * T_a and P_b + s * T_b to place smooth Bezier apex
-    const det = a.awayTanX * -b.awayTanZ - a.awayTanZ * -b.awayTanX;
-    let ctrlIx = (a.ix + b.ix) * 0.5;
-    let ctrlIz = (a.iz + b.iz) * 0.5;
-    let ctrlOx = (a.ox + b.ox) * 0.5;
-    let ctrlOz = (a.oz + b.oz) * 0.5;
-    if (Math.abs(det) > 0.12) {
-      const dxI = b.ix - a.ix;
-      const dzI = b.iz - a.iz;
-      const tParam = (dxI * -b.awayTanZ - dzI * -b.awayTanX) / det;
-      const sParam = (a.awayTanX * dzI - a.awayTanZ * dxI) / det;
-      if (tParam > 0.2 && tParam < 6.5 && sParam > 0.2 && sParam < 6.5) {
-        ctrlIx = a.ix + a.awayTanX * tParam;
-        ctrlIz = a.iz + a.awayTanZ * tParam;
-        ctrlOx = a.ox + a.awayTanX * tParam;
-        ctrlOz = a.oz + a.awayTanZ * tParam;
-      }
-    }
-
-    const filletSegs = 12;
-    const arcPts: Array<{
-      ix: number;
-      iz: number;
-      ox: number;
-      oz: number;
-      innerBaseY: number;
-      topY: number;
-      botY: number;
-      v: number;
-    }> = [];
-    for (let s = 0; s <= filletSegs; s++) {
-      const u = s / filletSegs;
-      const omt = 1 - u;
-      const ix = omt * omt * a.ix + 2 * omt * u * ctrlIx + u * u * b.ix;
-      const iz = omt * omt * a.iz + 2 * omt * u * ctrlIz + u * u * b.iz;
-      const ox = omt * omt * a.ox + 2 * omt * u * ctrlOx + u * u * b.ox;
-      const oz = omt * omt * a.oz + 2 * omt * u * ctrlOz + u * u * b.oz;
-      const yDeck = THREE.MathUtils.lerp(a.deckY, b.deckY, u);
-      const yTop = THREE.MathUtils.lerp(a.topY, b.topY, u);
-      arcPts.push({
-        ix,
-        iz,
-        ox,
-        oz,
-        innerBaseY: yDeck - 0.10,
-        topY: yTop,
-        botY: yDeck - 0.40,
-        v: u * 2.2,
-      });
-    }
-
-    // Ensure curb polygon winding matches outward normal of arcPts[0]
-    const p0 = arcPts[0];
-    const p1 = arcPts[1];
-    const tangX = p1.ix - p0.ix;
-    const tangZ = p1.iz - p0.iz;
-    const outAx = p0.ox - p0.ix;
-    const outAz = p0.oz - p0.iz;
-    const crossSide = tangZ * outAx - tangX * outAz;
-    appendCurbRibbon(arcPts, crossSide < 0, false, true);
-
-    // Emit seamless 3-ring curved corner strip carrying continuous concrete gutter (0.905..1.0)
-    // and continuous solid white shoulder line (0.790..0.838) connecting main road <-> branch road,
-    // plus an underlying triangle fan covering any exterior bare grass corner wedge.
-    const cornerPivotX = (a.edgeX + b.edgeX) * 0.5 - (ctrlOx - (a.edgeX + b.edgeX) * 0.5) * 0.85;
-    const cornerPivotZ = (a.edgeZ + b.edgeZ) * 0.5 - (ctrlOz - (a.edgeZ + b.edgeZ) * 0.5) * 0.85;
-    const pivotY = Math.min(a.deckY, b.deckY) - 0.004;
-    const pvtIdx = juncVertCount;
-    juncPositions.push(cornerPivotX, pivotY, cornerPivotZ);
-    juncUvs.push(cornerPivotX * 0.25, cornerPivotZ * 0.25);
-    juncCrossAttr.push(0.45);
-    juncDistAttr.push(a.distAlong);
-    juncMarkAttr.push(0, 0, 0);
-    juncVertCount++;
-
-    const ringVerts: number[] = [];
-    let arcDistAccum = a.distAlong;
-    for (let s = 0; s <= filletSegs; s++) {
-      const ap = arcPts[s];
-      if (s > 0) {
-        arcDistAccum += Math.hypot(ap.ix - arcPts[s - 1].ix, ap.iz - arcPts[s - 1].iz);
-      }
-      const yDeck = THREE.MathUtils.lerp(a.deckY, b.deckY, s / filletSegs);
-      const outLen = Math.hypot(ap.ox - ap.ix, ap.oz - ap.iz) || 1;
-      const inX = -(ap.ox - ap.ix) / outLen;
-      const inZ = -(ap.oz - ap.iz) / outLen;
-      const maxPivotDist = Math.hypot(cornerPivotX - ap.ix, cornerPivotZ - ap.iz);
-      const topOff = Math.min(0.56, maxPivotDist * 0.62); // covers white line (0.39..0.50m) + gutter (0..0.23m)
-      const botOff = Math.min(0.68, maxPivotDist * 0.78); // tucks 2mm underneath main/branch asphalt cleanly
-
-      const mTopX = ap.ix + inX * topOff;
-      const mTopZ = ap.iz + inZ * topOff;
-      const mBotX = ap.ix + inX * botOff;
-      const mBotZ = ap.iz + inZ * botOff;
-
-      const crossTop = 1.0 - topOff / 2.4;
-      const crossBot = 1.0 - botOff / 2.4;
-
-      const base = juncVertCount;
-      // 0: inner tucked lip (yDeck - 0.002)
-      juncPositions.push(mBotX, yDeck - 0.002, mBotZ);
-      juncUvs.push(mBotX * 0.25, mBotZ * 0.25);
-      juncCrossAttr.push(crossBot);
-      juncDistAttr.push(arcDistAccum);
-      juncMarkAttr.push(1, 0, 1);
-
-      // 1: raised corner shoulder edge carrying white stripe (yDeck + 0.002)
-      juncPositions.push(mTopX, yDeck + 0.002, mTopZ);
-      juncUvs.push(mTopX * 0.25, mTopZ * 0.25);
-      juncCrossAttr.push(crossTop);
-      juncDistAttr.push(arcDistAccum);
-      juncMarkAttr.push(1, 0, 1);
-
-      // 2: outer curb-toe edge carrying concrete gutter (yDeck + 0.002)
-      juncPositions.push(ap.ix, yDeck + 0.002, ap.iz);
-      juncUvs.push(ap.ix * 0.25, ap.iz * 0.25);
-      juncCrossAttr.push(1.0);
-      juncDistAttr.push(arcDistAccum);
-      juncMarkAttr.push(1, 0, 1);
-
-      juncVertCount += 3;
-      ringVerts.push(base);
-    }
-
-    for (let s = 0; s < filletSegs; s++) {
-      const r0 = ringVerts[s];
-      const r1 = ringVerts[s + 1];
-      // Outer gutter & white-stripe strip quad (r+1 <-> r+2)
-      pushUpJuncTri(r0 + 1, r0 + 2, r1 + 1);
-      pushUpJuncTri(r0 + 2, r1 + 2, r1 + 1);
-      // Inner transition lip quad (r+0 <-> r+1)
-      pushUpJuncTri(r0, r0 + 1, r1);
-      pushUpJuncTri(r0 + 1, r1 + 1, r1);
-      // Interior corner grass-seal triangle fan
-      pushUpJuncTri(pvtIdx, r0, r1);
-    }
-  }
-
-  if (juncPositions.length > 0) {
+  if (juncPositions.length > 0 && juncIndices.length > 0) {
     const juncGeo = new THREE.BufferGeometry();
     juncGeo.setAttribute('position', new THREE.Float32BufferAttribute(juncPositions, 3));
     juncGeo.setAttribute('uv', new THREE.Float32BufferAttribute(juncUvs, 2));
     juncGeo.setAttribute('aRoadCross', new THREE.Float32BufferAttribute(juncCrossAttr, 1));
     juncGeo.setAttribute('aRoadDist', new THREE.Float32BufferAttribute(juncDistAttr, 1));
+    juncGeo.setAttribute('aRoadHalfW', new THREE.Float32BufferAttribute(juncHalfWAttr, 1));
     juncGeo.setAttribute('aRoadMarkMask', new THREE.Float32BufferAttribute(juncMarkAttr, 3));
     juncGeo.setIndex(juncIndices);
     juncGeo.computeVertexNormals();
@@ -5364,7 +5921,7 @@ export function createInstancedFoliage(
     });
   }
 
-  // Lush Botanical Understory Ferns & Flowering Roadside/Woodland Shrubs (non-collidable, placed strictly BEFORE rocks)
+  // Flowering Roadside & Woodland Shrubs (non-collidable, placed strictly BEFORE rocks)
   {
     const understoryRoadSamples = sampleRoadPoints();
     const understoryRoadGrid = buildRoadSampleGrid(understoryRoadSamples, 10);
@@ -5413,94 +5970,7 @@ export function createInstancedFoliage(
       return false;
     };
 
-    // 1) Sculpted 6-frond arching woodland fern rosette geometry
-    const fernCardGeo = new THREE.PlaneGeometry(0.62, 0.72, 2, 4);
-    const fcPos = fernCardGeo.attributes.position;
-    const fcOcc = new Float32Array(fcPos.count);
-    const fcTw = new Float32Array(fcPos.count);
-    for (let vi = 0; vi < fcPos.count; vi++) {
-      const fx = fcPos.getX(vi);
-      const fy = fcPos.getY(vi) + 0.36;
-      const t = THREE.MathUtils.clamp(fy / 0.72, 0, 1);
-      const archY = Math.sin(t * Math.PI * 0.74) * 0.44 - t * t * 0.14 - 0.04;
-      const outZ = t * 0.42;
-      fcPos.setXYZ(vi, fx, archY - Math.abs(fx) * 0.08, outZ);
-      fcOcc[vi] = 0.58 + t * 0.46;
-      fcTw[vi] = Math.pow(t, 1.15);
-    }
-    fernCardGeo.setAttribute('aCrownOcc', new THREE.BufferAttribute(fcOcc, 1));
-    fernCardGeo.setAttribute('aTwigWeight', new THREE.BufferAttribute(fcTw, 1));
-    fernCardGeo.computeVertexNormals();
-
-    const fernParts: THREE.BufferGeometry[] = [];
-    for (let f = 0; f < 6; f++) {
-      const fg = fernCardGeo.clone();
-      fg.rotateX(f % 2 === 0 ? 0.12 : -0.14);
-      fg.rotateY((f / 6) * Math.PI * 2 + (f % 2) * 0.18);
-      fernParts.push(fg);
-    }
-    const fernRosetteGeo = mergeStaticGeometries(fernParts);
-    const fernMat = makeFoliageMat(textures.fernFrondMap ?? textures.broadleafFoliageMap, 0.76);
-
-    const fernPlacements: Array<{ x: number; z: number; s: number; r: number; c: number }> = [];
-    // Tuck ferns naturally around tree bases & riverbanks + scenic road verges
-    for (let i = 0; i < treeSpots.length && fernPlacements.length < 1100; i++) {
-      const tr = treeSpots[i];
-      for (let k = 0; k < 2; k++) {
-        const ang = i * 2.17 + k * 2.4;
-        const dist = 0.68 + ((i + k) % 3) * 0.42;
-        const fx = tr.x + Math.cos(ang) * dist;
-        const fz = tr.z + Math.sin(ang) * dist;
-        if (!isUnderstoryExcluded(fx, fz, 2.95)) {
-          fernPlacements.push({
-            x: fx,
-            z: fz,
-            s: 0.72 + ((i * 13 + k * 7) % 44) / 100,
-            r: (i + k * 1.9) % (Math.PI * 2),
-            c: (i + k) % 3,
-          });
-        }
-      }
-    }
-    for (let i = 0; i < understoryRoadSamples.length && fernPlacements.length < 1750; i += 6) {
-      const rs = understoryRoadSamples[i];
-      const side = i % 2 === 0 ? 1 : -1;
-      const fx = rs.x + Math.cos(i * 0.7) * 3.25 * side;
-      const fz = rs.z + Math.sin(i * 0.9) * 3.25 * side;
-      if (!isUnderstoryExcluded(fx, fz, 2.95)) {
-        fernPlacements.push({
-          x: fx,
-          z: fz,
-          s: 0.65 + ((i * 17) % 38) / 100,
-          r: (i * 1.3) % (Math.PI * 2),
-          c: i % 3,
-        });
-      }
-    }
-
-    if (fernPlacements.length > 0) {
-      const fernMesh = new THREE.InstancedMesh(fernRosetteGeo, fernMat, fernPlacements.length);
-      fernMesh.userData.nonCollidable = true;
-      fernMesh.castShadow = false;
-      fernMesh.receiveShadow = true;
-      const fernCols = [0xeef7e4, 0xe2efd6, 0xf6faef];
-      fernPlacements.forEach((fp, idx) => {
-        const fy = sampleTerrainMeshHeight(terrainMesh, fp.x, fp.z) - 0.04;
-        _vec3.set(fp.x, fy, fp.z);
-        _quat.setFromEuler(_euler.set(0.05 * Math.sin(idx), fp.r, 0.05 * Math.cos(idx)));
-        _scale.setScalar(fp.s);
-        _mat4.compose(_vec3, _quat, _scale);
-        fernMesh.setMatrixAt(idx, _mat4);
-        _color.setHex(fernCols[fp.c % fernCols.length]);
-        fernMesh.setColorAt(idx, _color);
-      });
-      fernMesh.instanceMatrix.needsUpdate = true;
-      if (fernMesh.instanceColor) fernMesh.instanceColor.needsUpdate = true;
-      fernMesh.computeBoundingSphere();
-      group.add(fernMesh);
-    }
-
-    // 2) Sculpted Multi-Card Flowering Roadside & Woodland Shrub Bushes (base-pivoted at y=0 so stems root in terrain)
+    // Sculpted Multi-Card Flowering Roadside & Woodland Shrub Bushes (base-pivoted at y=0 so stems root in terrain)
     const shrubCard = new THREE.PlaneGeometry(0.95, 0.88, 2, 3);
     shrubCard.translate(0, 0.44, 0);
     const scPos = shrubCard.attributes.position;
@@ -5519,20 +5989,44 @@ export function createInstancedFoliage(
     shrubCard.computeVertexNormals();
 
     const shrubParts: THREE.BufferGeometry[] = [];
-    for (let c = 0; c < 5; c++) {
+    for (let c = 0; c < 6; c++) {
       const cg = shrubCard.clone();
-      cg.rotateX(0.28 + (c % 2) * 0.12);
-      cg.rotateY((c / 5) * Math.PI * 2);
-      cg.translate(Math.cos((c / 5) * Math.PI * 2) * 0.06, 0, Math.sin((c / 5) * Math.PI * 2) * 0.06);
+      const ang = (c / 6) * Math.PI * 2;
+      cg.rotateX(0.32 + (c % 2) * 0.14);
+      cg.rotateY(ang);
+      cg.translate(Math.cos(ang) * 0.085, 0, Math.sin(ang) * 0.085);
       shrubParts.push(cg);
     }
+    for (let ic = 0; ic < 3; ic++) {
+      const ig = shrubCard.clone();
+      const ang = (ic / 3) * Math.PI * 2 + 0.52;
+      ig.scale(0.76, 0.86, 0.76);
+      ig.rotateX(0.16);
+      ig.rotateY(ang);
+      ig.translate(Math.cos(ang) * 0.04, 0.08, Math.sin(ang) * 0.04);
+      shrubParts.push(ig);
+    }
     const shrubTop = shrubCard.clone();
-    shrubTop.rotateX(0.12);
-    shrubTop.translate(0, 0.05, 0);
+    shrubTop.scale(0.72, 0.78, 0.72);
+    shrubTop.rotateX(0.10);
+    shrubTop.translate(0, 0.12, 0);
     shrubParts.push(shrubTop);
     const shrubBushGeo = mergeStaticGeometries(shrubParts);
     const greenShrubMat = makeFoliageMat(textures.broadleafFoliageMap, 0.78);
     const bloomShrubMat = makeFoliageMat(textures.gulmoharBloomMap ?? textures.sakuraBlossomMap, 0.72);
+
+    // Sculpted 5-stem woody root-crown geometry anchoring every roadside & woodland shrub into terrain
+    const shrubStemParts: THREE.BufferGeometry[] = [];
+    for (let st = 0; st < 5; st++) {
+      const sa = (st / 5) * Math.PI * 2 + 0.35;
+      const stem = new THREE.CylinderGeometry(0.011, 0.024, 0.42 + (st % 2) * 0.06, 5);
+      stem.translate(0, 0.18, 0);
+      stem.rotateZ(0.26 + (st % 2) * 0.10);
+      stem.rotateY(sa);
+      stem.translate(Math.cos(sa) * 0.03, 0, Math.sin(sa) * 0.03);
+      shrubStemParts.push(stem);
+    }
+    const shrubStemGeo = mergeStaticGeometries(shrubStemParts);
 
     const greenShrubSpots: Array<{ x: number; z: number; s: number; r: number }> = [];
     const bloomShrubSpots: Array<{ x: number; z: number; s: number; r: number }> = [];
@@ -5566,6 +6060,8 @@ export function createInstancedFoliage(
       }
     }
 
+    const allShrubMatrices: THREE.Matrix4[] = [];
+
     if (greenShrubSpots.length > 0) {
       const greenShrubMesh = new THREE.InstancedMesh(shrubBushGeo, greenShrubMat, greenShrubSpots.length);
       greenShrubMesh.userData.nonCollidable = true;
@@ -5579,6 +6075,7 @@ export function createInstancedFoliage(
         _scale.set(sp.s * 1.15, sp.s * 0.92, sp.s * 1.15);
         _mat4.compose(_vec3, _quat, _scale);
         greenShrubMesh.setMatrixAt(idx, _mat4);
+        allShrubMatrices.push(_mat4.clone());
         _color.setHex(sCols[idx % sCols.length]);
         greenShrubMesh.setColorAt(idx, _color);
       });
@@ -5601,6 +6098,7 @@ export function createInstancedFoliage(
         _scale.set(sp.s * 1.05, sp.s * 0.88, sp.s * 1.05);
         _mat4.compose(_vec3, _quat, _scale);
         bloomShrubMesh.setMatrixAt(idx, _mat4);
+        allShrubMatrices.push(_mat4.clone());
         _color.setHex(bCols[idx % bCols.length]);
         bloomShrubMesh.setColorAt(idx, _color);
       });
@@ -5608,6 +6106,17 @@ export function createInstancedFoliage(
       if (bloomShrubMesh.instanceColor) bloomShrubMesh.instanceColor.needsUpdate = true;
       bloomShrubMesh.computeBoundingSphere();
       group.add(bloomShrubMesh);
+    }
+
+    if (allShrubMatrices.length > 0) {
+      const shrubStemMesh = new THREE.InstancedMesh(shrubStemGeo, barkMat, allShrubMatrices.length);
+      shrubStemMesh.userData.nonCollidable = true;
+      shrubStemMesh.castShadow = true;
+      shrubStemMesh.receiveShadow = true;
+      allShrubMatrices.forEach((m, idx) => shrubStemMesh.setMatrixAt(idx, m));
+      shrubStemMesh.instanceMatrix.needsUpdate = true;
+      shrubStemMesh.computeBoundingSphere();
+      group.add(shrubStemMesh);
     }
   }
 
