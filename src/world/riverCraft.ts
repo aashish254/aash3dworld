@@ -4213,11 +4213,11 @@ export function createDetailedRiverEcosystem(
 
   // Initialize non-zero instance matrices immediately before renderer.compile() & initial render
   applyDynamicTransforms(0);
-  splinterInst.computeBoundingSphere();
-  dripRings.computeBoundingSphere();
-  mistInst.computeBoundingSphere();
-  vaporInst.computeBoundingSphere();
-  floatingLeaves.computeBoundingSphere();
+  for (const dynInst of [splinterInst, dripRings, mistInst, vaporInst, floatingLeaves]) {
+    dynInst.userData.isDynamic = true;
+    dynInst.userData.noChunk = true;
+    dynInst.computeBoundingSphere();
+  }
 
   return {
     group,

@@ -334,3 +334,307 @@ export function mergeStaticMeshesByMaterial(
 
   return mergedMeshes;
 }
+
+export interface ChunkInstancedMeshesOptions {
+  skipObjects?: Set<THREE.Object3D>;
+  cellSize?: number;
+  minHorizontalSpan?: number;
+  minInstances?: number;
+}
+
+export interface ChunkInstancedMeshesReport {
+  splitCount: number;
+  addedChunks: number;
+  removedOriginals: number;
+}
+
+const _chunkInstMat = new THREE.Matrix4();
+const _chunkWorldMat = new THREE.Matrix4();
+const _chunkWorldPos = new THREE.Vector3();
+const _chunkColor = new THREE.Color();
+const _chunkLocalBox = new THREE.Box3();
+const _chunkWorldBox = new THREE.Box3();
+
+function isInsideNoChunkSubtree(obj: THREE.Object3D): boolean {
+  let cur: THREE.Object3D | null = obj;
+  while (cur) {
+    const ud = cur.userData;
+    if (
+      ud &&
+      (ud.noChunk ||
+        ud.isDynamic ||
+        ud.isAnimated ||
+        ud.isInteractiveProp ||
+        ud.isReflectiveWater)
+    ) {
+      return true;
+    }
+    cur = cur.parent;
+  }
+  return false;
+}
+
+/**
+ * Splits static world-spanning InstancedMeshes into spatial grid chunks sharing the exact same
+ * BufferGeometry and Material. Preserves every instance transform, color, shader uniform, and
+ * shadow identically while unlocking per-chunk camera frustum and shadow-frustum culling.
+ */
+export function chunkStaticWorldInstancedMeshes(
+  roots: THREE.Object3D[],
+  options: ChunkInstancedMeshesOptions = {},
+): ChunkInstancedMeshesReport {
+  const skipObjects = options.skipObjects;
+  const cellSize = options.cellSize ?? 84;
+  const minHorizontalSpan = options.minHorizontalSpan ?? 120;
+  const minInstances = options.minInstances ?? 16;
+
+  const candidates: THREE.InstancedMesh[] = [];
+  for (const root of roots) {
+    if (!root) continue;
+    root.updateMatrixWorld(true);
+    root.traverse((obj) => {
+      if (!(obj as THREE.InstancedMesh).isInstancedMesh) return;
+      const im = obj as THREE.InstancedMesh;
+      if (
+        !im.parent ||
+        im.count < minInstances ||
+        im.layers.mask !== 1 ||
+        skipObjects?.has(im) ||
+        isInsideNoChunkSubtree(im) ||
+        Object.prototype.hasOwnProperty.call(im, 'onBeforeRender') ||
+        !im.geometry
+      ) {
+        return;
+      }
+      if (!im.boundingBox) im.computeBoundingBox();
+      if (!im.boundingBox || im.boundingBox.isEmpty()) return;
+      _chunkLocalBox.copy(im.boundingBox);
+      _chunkWorldBox.copy(_chunkLocalBox).applyMatrix4(im.matrixWorld);
+      const spanX = _chunkWorldBox.max.x - _chunkWorldBox.min.x;
+      const spanZ = _chunkWorldBox.max.z - _chunkWorldBox.min.z;
+      if (Math.max(spanX, spanZ) < minHorizontalSpan) return;
+      candidates.push(im);
+    });
+  }
+
+  let splitCount = 0;
+  let addedChunks = 0;
+  let removedOriginals = 0;
+
+  for (const im of candidates) {
+    const parent = im.parent;
+    if (!parent) continue;
+
+    const buckets = new Map<string, number[]>();
+    for (let i = 0; i < im.count; i++) {
+      im.getMatrixAt(i, _chunkInstMat);
+      _chunkWorldMat.multiplyMatrices(im.matrixWorld, _chunkInstMat);
+      _chunkWorldPos.setFromMatrixPosition(_chunkWorldMat);
+      const cx = Math.floor(_chunkWorldPos.x / cellSize);
+      const cz = Math.floor(_chunkWorldPos.z / cellSize);
+      const key = `${cx}_${cz}`;
+      let list = buckets.get(key);
+      if (!list) {
+        list = [];
+        buckets.set(key, list);
+      }
+      list.push(i);
+    }
+
+    if (buckets.size < 2) continue;
+
+    const hasColors = Boolean(im.instanceColor);
+    const created: THREE.InstancedMesh[] = [];
+    for (const indices of buckets.values()) {
+      const chunk = new THREE.InstancedMesh(im.geometry, im.material, indices.length);
+      chunk.name = im.name;
+      chunk.position.copy(im.position);
+      chunk.quaternion.copy(im.quaternion);
+      chunk.scale.copy(im.scale);
+      chunk.castShadow = im.castShadow;
+      chunk.receiveShadow = im.receiveShadow;
+      chunk.renderOrder = im.renderOrder;
+      chunk.frustumCulled = im.frustumCulled;
+      chunk.layers.mask = im.layers.mask;
+      chunk.userData = { ...im.userData, isSpatialChunk: true };
+
+      for (let j = 0; j < indices.length; j++) {
+        const srcIdx = indices[j];
+        im.getMatrixAt(srcIdx, _chunkInstMat);
+        chunk.setMatrixAt(j, _chunkInstMat);
+        if (hasColors) {
+          im.getColorAt(srcIdx, _chunkColor);
+          chunk.setColorAt(j, _chunkColor);
+        }
+      }
+      chunk.instanceMatrix.needsUpdate = true;
+      if (chunk.instanceColor) chunk.instanceColor.needsUpdate = true;
+      chunk.computeBoundingBox();
+      chunk.computeBoundingSphere();
+      created.push(chunk);
+    }
+
+    for (const chunk of created) {
+      parent.add(chunk);
+      addedChunks++;
+    }
+    parent.remove(im);
+    // Intentionally do NOT dispose shared geometry/material because all chunks reuse them.
+    im.dispose();
+    splitCount++;
+    removedOriginals++;
+  }
+
+  return { splitCount, addedChunks, removedOriginals };
+}
+
+function isInsideDynamicOpacitySubtree(obj: THREE.Object3D): boolean {
+  let cur: THREE.Object3D | null = obj;
+  while (cur) {
+    const ud = cur.userData;
+    if (
+      ud &&
+      (ud.noMerge ||
+        ud.isDynamic ||
+        ud.isAnimated ||
+        ud.isInteractiveProp ||
+        ud.isDiyoFireRig ||
+        ud.isReflectiveWater)
+    ) {
+      return true;
+    }
+    cur = cur.parent;
+  }
+  return false;
+}
+
+/**
+ * Turns `transparent = false` on MeshStandard/MeshPhysical materials that are provably
+ * 100% opaque (NormalBlending, opacity >= 0.999, no map/alphaMap/vertexColors/alphaTest,
+ * default onBeforeCompile, no transmission, not referenced by any dynamic/animated subtree).
+ * Mathematically pixel-identical while removing wasted CPU transparent sorting and enabling early-Z.
+ */
+export function fixOpaqueTransparentMaterials(
+  root: THREE.Object3D,
+  skipMaterials?: Set<THREE.Material>,
+): number {
+  const candidateMats = new Set<THREE.MeshStandardMaterial>();
+  const unsafeMats = new Set<THREE.Material>();
+
+  root.traverse((obj) => {
+    if (!(obj as THREE.Mesh).isMesh) return;
+    const mesh = obj as THREE.Mesh;
+    const matField = mesh.material;
+    const mats = Array.isArray(matField) ? matField : [matField];
+    const isDynamicMesh =
+      isInsideDynamicOpacitySubtree(mesh) ||
+      Object.prototype.hasOwnProperty.call(mesh, 'onBeforeRender');
+
+    for (const mat of mats) {
+      if (!mat) continue;
+      if (isDynamicMesh) {
+        unsafeMats.add(mat);
+        continue;
+      }
+      if (!mat.transparent) continue;
+      if (skipMaterials?.has(mat)) {
+        unsafeMats.add(mat);
+        continue;
+      }
+      const std = mat as THREE.MeshStandardMaterial & { transmission?: number };
+      if (!std.isMeshStandardMaterial) {
+        unsafeMats.add(mat);
+        continue;
+      }
+      const hasCustomShader =
+        std.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile ||
+        Boolean(std.customProgramCacheKey && std.customProgramCacheKey !== THREE.Material.prototype.customProgramCacheKey);
+      const isProvablyOpaque =
+        std.blending === THREE.NormalBlending &&
+        std.opacity >= 0.999 &&
+        !std.map &&
+        !std.alphaMap &&
+        !std.vertexColors &&
+        std.alphaTest === 0 &&
+        std.depthWrite === true &&
+        !hasCustomShader &&
+        !(typeof std.transmission === 'number' && std.transmission > 0) &&
+        !std.userData?.allowTransparent &&
+        !std.userData?.isDynamicOpacity;
+
+      if (isProvablyOpaque) {
+        candidateMats.add(std);
+      } else {
+        unsafeMats.add(mat);
+      }
+    }
+  });
+
+  let fixed = 0;
+  for (const mat of candidateMats) {
+    if (unsafeMats.has(mat)) continue;
+    mat.transparent = false;
+    mat.needsUpdate = true;
+    fixed++;
+  }
+  return fixed;
+}
+
+/**
+ * Freezes `matrixAutoUpdate` and `matrixWorldAutoUpdate` on all strictly-static Object3D nodes
+ * after updating world matrices once. Every dynamic object and all of its ancestors remain
+ * unfrozen so moving/rotating nodes update cleanly while static subtrees skip per-frame traversal.
+ */
+export function freezeStaticSceneTransforms(
+  root: THREE.Object3D,
+  dynamicObjects: Iterable<THREE.Object3D | null | undefined>,
+): number {
+  root.updateMatrixWorld(true);
+
+  const protectedNodes = new Set<THREE.Object3D>();
+  const protectWithAncestors = (node: THREE.Object3D) => {
+    let cur: THREE.Object3D | null = node;
+    while (cur && !protectedNodes.has(cur)) {
+      protectedNodes.add(cur);
+      cur = cur.parent;
+    }
+  };
+  const protectSubtree = (node: THREE.Object3D) => {
+    protectWithAncestors(node);
+    node.traverse((child) => {
+      protectedNodes.add(child);
+    });
+  };
+
+  for (const obj of dynamicObjects) {
+    if (obj) protectSubtree(obj);
+  }
+
+  root.traverse((obj) => {
+    const ud = obj.userData;
+    const isDynamic =
+      Boolean(
+        ud &&
+          (ud.isDynamic ||
+            ud.isAnimated ||
+            ud.isInteractiveProp ||
+            ud.isDiyoFireRig ||
+            ud.noFreeze ||
+            typeof ud.onFlickerUpdate === 'function' ||
+            typeof ud.onEnvironmentUpdate === 'function'),
+      ) || Object.prototype.hasOwnProperty.call(obj, 'onBeforeRender');
+    if (isDynamic) {
+      protectSubtree(obj);
+    }
+  });
+
+  let frozenCount = 0;
+  root.traverse((obj) => {
+    if (obj === root || protectedNodes.has(obj)) return;
+    obj.matrixAutoUpdate = false;
+    obj.matrixWorldAutoUpdate = false;
+    frozenCount++;
+  });
+  return frozenCount;
+}
+

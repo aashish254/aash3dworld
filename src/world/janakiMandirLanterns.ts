@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { GLTF, GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { JanakiMandirTextures } from './janakiMandirTextures';
 import { seededUnit } from './mathCraft';
 import {
@@ -17,18 +16,209 @@ export interface JanakiCourtyardLanternParams {
   onAssetLoaded?: () => void;
 }
 
-const LANTERN_GLB_URL = '/assets/models/nepali_brass_lanterns.glb';
-let cachedGltfPromise: Promise<GLTF> | null = null;
+function buildStandingPanasaTemplate(
+  plinthStoneMat: THREE.Material,
+  antiqueBrassMat: THREE.Material,
+  goldMat: THREE.Material,
+  glassMat: THREE.Material,
+  flameMat: THREE.Material,
+): { root: THREE.Group; flameMesh: THREE.Mesh } {
+  const root = new THREE.Group();
+  root.name = 'StandingPanasaLantern';
 
-function loadNepaliLanternGltf(): Promise<GLTF> {
-  if (!cachedGltfPromise) {
-    const loader = new GLTFLoader();
-    cachedGltfPromise = loader.loadAsync(LANTERN_GLB_URL).catch((err) => {
-      cachedGltfPromise = null;
-      throw err;
-    });
+  // Stepped Newari stone plinth (y = 0 .. 0.46m)
+  const plinthBase = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.16, 0.62), plinthStoneMat);
+  plinthBase.position.y = 0.08;
+  plinthBase.castShadow = true;
+  plinthBase.receiveShadow = true;
+  root.add(plinthBase);
+
+  const plinthMid = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.16, 0.48), plinthStoneMat);
+  plinthMid.position.y = 0.24;
+  plinthMid.castShadow = true;
+  plinthMid.receiveShadow = true;
+  root.add(plinthMid);
+
+  const plinthCap = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.14, 0.40), plinthStoneMat);
+  plinthCap.position.y = 0.39;
+  plinthCap.castShadow = true;
+  plinthCap.receiveShadow = true;
+  root.add(plinthCap);
+
+  // Turned antique brass Panasa pedestal shaft & lotus collars (y = 0.46 .. 1.54m)
+  const shaftProfile = [
+    new THREE.Vector2(0.0, 0.46),
+    new THREE.Vector2(0.18, 0.46),
+    new THREE.Vector2(0.16, 0.54),
+    new THREE.Vector2(0.10, 0.62),
+    new THREE.Vector2(0.13, 0.72),
+    new THREE.Vector2(0.08, 0.84),
+    new THREE.Vector2(0.065, 1.18),
+    new THREE.Vector2(0.11, 1.28),
+    new THREE.Vector2(0.075, 1.38),
+    new THREE.Vector2(0.15, 1.46),
+    new THREE.Vector2(0.20, 1.54),
+    new THREE.Vector2(0.0, 1.54),
+  ];
+  const shaft = new THREE.Mesh(new THREE.LatheGeometry(shaftProfile, 14), antiqueBrassMat);
+  shaft.castShadow = true;
+  shaft.receiveShadow = true;
+  root.add(shaft);
+
+  // Lantern oil tray & rim (y = 1.54 .. 1.62m)
+  const tray = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.19, 0.08, 8), antiqueBrassMat);
+  tray.position.y = 1.58;
+  tray.castShadow = true;
+  tray.receiveShadow = true;
+  root.add(tray);
+
+  // Frosted amber mica glass chamber centered around y = 1.80m
+  const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.155, 0.36, 8), glassMat);
+  glass.position.y = 1.80;
+  glass.castShadow = false;
+  root.add(glass);
+
+  // 8 corner brass cage mullions around the glass housing
+  const strutGeo = new THREE.CylinderGeometry(0.011, 0.011, 0.38, 6);
+  for (let i = 0; i < 8; i++) {
+    const ang = (i / 8) * Math.PI * 2;
+    const strut = new THREE.Mesh(strutGeo, antiqueBrassMat);
+    strut.position.set(Math.cos(ang) * 0.162, 1.80, Math.sin(ang) * 0.162);
+    strut.castShadow = true;
+    root.add(strut);
   }
-  return cachedGltfPromise;
+
+  // Sculpted diyo flame core centered at y = 1.80m (matches flameLocalY = 1.8)
+  const flameProfile = [
+    new THREE.Vector2(0.0, -0.07),
+    new THREE.Vector2(0.036, -0.03),
+    new THREE.Vector2(0.044, 0.01),
+    new THREE.Vector2(0.022, 0.065),
+    new THREE.Vector2(0.0, 0.11),
+  ];
+  const flameMesh = new THREE.Mesh(new THREE.LatheGeometry(flameProfile, 10), flameMat);
+  flameMesh.name = 'LanternFlame';
+  flameMesh.position.y = 1.80;
+  flameMesh.castShadow = false;
+  root.add(flameMesh);
+
+  // Flared Nepali pagoda eaves aligned with incense ventY = 2.02m
+  const lowerEave = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.29, 0.12, 8), antiqueBrassMat);
+  lowerEave.position.y = 2.03;
+  lowerEave.castShadow = true;
+  lowerEave.receiveShadow = true;
+  root.add(lowerEave);
+
+  const upperNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.12, 0.09, 8), antiqueBrassMat);
+  upperNeck.position.y = 2.13;
+  upperNeck.castShadow = true;
+  root.add(upperNeck);
+
+  const upperEave = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.19, 0.10, 8), antiqueBrassMat);
+  upperEave.position.y = 2.21;
+  upperEave.castShadow = true;
+  root.add(upperEave);
+
+  // Polished gold Gajur pinnacle (y = 2.26 .. 2.52m)
+  const gajurProfile = [
+    new THREE.Vector2(0.0, 2.26),
+    new THREE.Vector2(0.06, 2.26),
+    new THREE.Vector2(0.052, 2.31),
+    new THREE.Vector2(0.03, 2.36),
+    new THREE.Vector2(0.04, 2.40),
+    new THREE.Vector2(0.015, 2.46),
+    new THREE.Vector2(0.0, 2.52),
+  ];
+  const gajur = new THREE.Mesh(new THREE.LatheGeometry(gajurProfile, 10), goldMat);
+  gajur.castShadow = true;
+  root.add(gajur);
+
+  return { root, flameMesh };
+}
+
+function buildHangingAkashdeepTemplate(
+  antiqueBrassMat: THREE.Material,
+  goldMat: THREE.Material,
+  glassMat: THREE.Material,
+  flameMat: THREE.Material,
+): { root: THREE.Group; flameMesh: THREE.Mesh } {
+  const root = new THREE.Group();
+  root.name = 'HangingAkashdeepLantern';
+
+  // Soffit mount plate & suspension chain (y = 0 .. -0.44m)
+  const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.10, 0.04, 10), antiqueBrassMat);
+  plate.position.y = -0.02;
+  plate.castShadow = true;
+  root.add(plate);
+
+  const linkGeo = new THREE.TorusGeometry(0.026, 0.007, 6, 10);
+  for (let i = 0; i < 6; i++) {
+    const link = new THREE.Mesh(linkGeo, antiqueBrassMat);
+    link.position.y = -0.08 - i * 0.055;
+    link.rotation.y = (i % 2) * (Math.PI * 0.5);
+    root.add(link);
+  }
+
+  // Hanging gold suspension knob
+  const topKnob = new THREE.Mesh(new THREE.SphereGeometry(0.04, 10, 8), goldMat);
+  topKnob.position.y = -0.45;
+  topKnob.castShadow = true;
+  root.add(topKnob);
+
+  // Tiered pagoda canopy above lantern cage (ventY = -0.63m)
+  const capTier1 = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.16, 0.09, 6), antiqueBrassMat);
+  capTier1.position.y = -0.51;
+  capTier1.castShadow = true;
+  root.add(capTier1);
+
+  const capTier2 = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.25, 0.11, 6), antiqueBrassMat);
+  capTier2.position.y = -0.61;
+  capTier2.castShadow = true;
+  capTier2.receiveShadow = true;
+  root.add(capTier2);
+
+  // Hexagonal amber mica glass housing centered at y = -0.80m
+  const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.125, 0.28, 6), glassMat);
+  glass.position.y = -0.80;
+  glass.castShadow = false;
+  root.add(glass);
+
+  const strutGeo = new THREE.CylinderGeometry(0.01, 0.01, 0.30, 6);
+  for (let i = 0; i < 6; i++) {
+    const ang = (i / 6) * Math.PI * 2;
+    const strut = new THREE.Mesh(strutGeo, antiqueBrassMat);
+    strut.position.set(Math.cos(ang) * 0.145, -0.80, Math.sin(ang) * 0.145);
+    strut.castShadow = true;
+    root.add(strut);
+  }
+
+  // Diyo flame core centered at y = -0.80m (matches flameLocalY = -0.8)
+  const flameProfile = [
+    new THREE.Vector2(0.0, -0.06),
+    new THREE.Vector2(0.032, -0.025),
+    new THREE.Vector2(0.038, 0.01),
+    new THREE.Vector2(0.018, 0.055),
+    new THREE.Vector2(0.0, 0.095),
+  ];
+  const flameMesh = new THREE.Mesh(new THREE.LatheGeometry(flameProfile, 10), flameMat);
+  flameMesh.name = 'LanternFlame';
+  flameMesh.position.y = -0.80;
+  flameMesh.castShadow = false;
+  root.add(flameMesh);
+
+  // Lower brass drip bowl & gold drop finial
+  const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.09, 0.08, 6), antiqueBrassMat);
+  bowl.position.y = -0.98;
+  bowl.castShadow = true;
+  root.add(bowl);
+
+  const dropFinial = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.15, 8), goldMat);
+  dropFinial.rotation.x = Math.PI;
+  dropFinial.position.y = -1.095;
+  dropFinial.castShadow = true;
+  root.add(dropFinial);
+
+  return { root, flameMesh };
 }
 
 function organicCandleFlicker(elapsed: number, phase: number, amp = 0.14): number {
@@ -402,51 +592,26 @@ export function createJanakiCourtyardLanterns({
   lanternsRoot.add(flickerController);
   animatedNodes.push(flickerController);
 
-  // Load non-procedural glTF 2.0 (.glb) traditional Nepali brass lantern asset asynchronously
-  loadNepaliLanternGltf()
-    .then((gltf) => {
-      const standingTemplate = gltf.scene.getObjectByName('StandingPanasaLantern');
-      const hangingTemplate = gltf.scene.getObjectByName('HangingAkashdeepLantern');
-      if (!standingTemplate || !hangingTemplate) return;
+  // Mount sculpted traditional Nepali brass lanterns synchronously (zero external .glb fetch failures)
+  for (const { anchor, spec, ch } of anchorGroups) {
+    const built =
+      spec.kind === 'standing'
+        ? buildStandingPanasaTemplate(
+            plinthStoneMat,
+            antiqueBrassMat,
+            goldMat,
+            ch.glassMat,
+            ch.flameMat,
+          )
+        : buildHangingAkashdeepTemplate(
+            antiqueBrassMat,
+            goldMat,
+            ch.glassMat,
+            ch.flameMat,
+          );
+    ch.flameMeshes.push(built.flameMesh);
+    anchor.add(built.root);
+  }
 
-      for (const { anchor, spec, ch } of anchorGroups) {
-        const template = spec.kind === 'standing' ? standingTemplate : hangingTemplate;
-        const instance = template.clone(true);
-
-        instance.traverse((node) => {
-          if (!(node as THREE.Mesh).isMesh) return;
-          const mesh = node as THREE.Mesh;
-          const origMat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
-          const matName = origMat?.name ?? '';
-
-          if (matName === 'NewariStonePlinth') {
-            mesh.material = plinthStoneMat;
-            mesh.castShadow = true;
-            mesh.receiveShadow = true;
-          } else if (matName === 'PolishedGajurGold') {
-            mesh.material = goldMat;
-            mesh.castShadow = true;
-          } else if (matName === 'AmberMicaGlass') {
-            mesh.material = ch.glassMat;
-            mesh.castShadow = false;
-          } else if (matName === 'DiyoFlameCore' || mesh.name === 'LanternFlame') {
-            mesh.material = ch.flameMat;
-            mesh.castShadow = false;
-            ch.flameMeshes.push(mesh);
-          } else {
-            mesh.material = antiqueBrassMat;
-            mesh.castShadow = true;
-            mesh.receiveShadow = true;
-          }
-        });
-
-        anchor.add(instance);
-      }
-
-      lanternsRoot.userData.loaded = true;
-      onAssetLoaded?.();
-    })
-    .catch((err) => {
-      console.error('Failed to load Nepali brass lantern glTF model:', err);
-    });
+  lanternsRoot.userData.loaded = true;
 }

@@ -93,7 +93,12 @@ import {
 import { createExteriorRoadsideCraft } from './exteriorCraft';
 import { HIMALAYA_TERRAIN_UNIFORMS } from './himalayaAmphitheater';
 import { createEverestMassif } from './himalayaEverestMassif';
-import { REFLECTIVE_WATER_ENV_UNIFORMS, triggerWaterRipple } from './waterShader';
+import {
+  REFLECTIVE_WATER_ENV_UNIFORMS,
+  hasActiveReflectorNear,
+  resetRegisteredReflectors,
+  triggerWaterRipple,
+} from './waterShader';
 import { updateSacredFlameTime } from './janakiMandirCraft';
 import { updateBotanicalCraftTime } from './botanicalCraft';
 import { buildMeditationButterflyAssets } from './butterflyCraft';
@@ -153,6 +158,9 @@ import {
   sanitizeSceneGeometry,
 } from './physicsBvh';
 import {
+  chunkStaticWorldInstancedMeshes,
+  fixOpaqueTransparentMaterials,
+  freezeStaticSceneTransforms,
   getCachedMaterial,
   getCachedTexture,
   mergeStaticMeshesByMaterial,
@@ -313,6 +321,17 @@ export class WorldEngine {
     objects: THREE.Object3D[];
     visible: boolean;
   }> = [];
+  private complexCullEntries: Array<{
+    root: THREE.Object3D;
+    sphere: THREE.Sphere;
+    shadowSphere: THREE.Sphere;
+    shadowCasters: THREE.Object3D[];
+    shadowsEnabled: boolean;
+    visible: boolean;
+  }> = [];
+  private camFrustum = new THREE.Frustum();
+  private camProjScreenMat = new THREE.Matrix4();
+  private dynamicObjectsFrozen = false;
   private microLodTmpBox = new THREE.Box3();
   private microLodLocalBox = new THREE.Box3();
   private lastEmissiveScale = -1;
@@ -673,6 +692,7 @@ export class WorldEngine {
     this.buildPhysicsBvhAndSnapAssets();
     this.poolBeaconPointLights();
     this.collectEmissiveMaterials();
+    this.optimizeStaticWorldPipeline();
     this.bindEvents();
 
     if (!this.isSoftwareGl) {
@@ -843,6 +863,7 @@ export class WorldEngine {
       this.skyDomeMesh.position.copy(this.camera.position);
     }
     this.applyUnderwaterCameraAtmosphere();
+    this.updateComplexFrustumVisibility();
     this.renderer.info.autoReset = false;
     this.renderer.info.reset();
     if (!this.isSoftwareGl && this.composer) {
@@ -851,7 +872,9 @@ export class WorldEngine {
       this.renderer.render(this.scene, this.camera);
     }
     this.renderFrameCount++;
-    this.writeDataset('renderFrame', String(this.renderFrameCount));
+    if (this.renderFrameCount === 1 || this.renderFrameCount % 10 === 0) {
+      this.writeDataset('renderFrame', String(this.renderFrameCount));
+    }
 
     const drawCalls = this.renderer.info.render.calls;
     const triangles = this.renderer.info.render.triangles;
@@ -991,7 +1014,10 @@ export class WorldEngine {
         this.weather,
       );
       this.bloomPass = new UnrealBloomPass(
-        new THREE.Vector2(width, height),
+        new THREE.Vector2(
+          Math.max(1, Math.floor(width * 0.5)),
+          Math.max(1, Math.floor(height * 0.5)),
+        ),
         initialBloom.bloomStrength,
         initialBloom.bloomRadius,
         initialBloom.bloomThreshold,
@@ -1593,6 +1619,7 @@ export class WorldEngine {
         lm.id === 'recruiter-beacon'
       ) {
         this.registerComplexMicroDetails(built.group, lm.position.x, lm.position.z);
+        this.registerComplexCullEntry(built.group);
       }
     }
   }
@@ -1680,6 +1707,166 @@ export class WorldEngine {
         objects: flameObjects,
         visible: true,
       });
+    }
+  }
+
+  private registerComplexCullEntry(rootGroup: THREE.Object3D): void {
+    rootGroup.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(rootGroup);
+    if (box.isEmpty()) return;
+    const sphere = box.getBoundingSphere(new THREE.Sphere());
+    const cullSphere = new THREE.Sphere(sphere.center.clone(), sphere.radius + 24);
+    const shadowSphere = new THREE.Sphere(sphere.center.clone(), sphere.radius + 38);
+    const shadowCasters: THREE.Object3D[] = [];
+    rootGroup.traverse((obj) => {
+      if ((obj as THREE.Mesh).isMesh && obj.castShadow) {
+        shadowCasters.push(obj);
+      }
+    });
+    this.complexCullEntries.push({
+      root: rootGroup,
+      sphere: cullSphere,
+      shadowSphere,
+      shadowCasters,
+      shadowsEnabled: true,
+      visible: true,
+    });
+  }
+
+  private collectDynamicObjectsForFreeze(): THREE.Object3D[] {
+    const dynamic: THREE.Object3D[] = [
+      this.character?.root,
+      this.skyDomeMesh,
+      this.starsPoints,
+      this.milkyWayPoints,
+      this.cloudController?.group,
+      this.walkMarkerMesh,
+      this.customWaypointGroup,
+      this.weatherParticles?.points,
+      this.lumbiniFireflies?.points,
+      this.lumbiniIncenseSmoke?.points,
+      this.sakuraPetalsPoints,
+      this.atmospherePoints,
+      this.footstepPoints,
+      this.footprintInst,
+      this.worldBurstPoints,
+      this.butterflyWingInst,
+      this.butterflyBodyInst,
+      this.sunLight,
+      this.sunLight?.target,
+      this.babyRitualLampLight,
+      this.boudhaKoraBrassInst,
+      this.pashupatiPigeonGroup,
+      this.grassController?.group,
+      ...this.pooledPointLights,
+      ...this.animatedLandmarkNodes,
+      ...this.prayerFlags,
+      ...Array.from(this.landmarkRings.values()),
+    ].filter((o): o is THREE.Object3D => Boolean(o));
+
+    for (const entry of this.prayerWheelEntries) {
+      dynamic.push(entry.mesh);
+    }
+    for (const entry of this.templeBellEntries) {
+      dynamic.push(entry.bellGroup, entry.swingPivot);
+      if (entry.clapperPivot) dynamic.push(entry.clapperPivot);
+    }
+    for (const entry of this.butterLampEntries) {
+      dynamic.push(entry.flameGroup, entry.haloMesh);
+    }
+    for (const prop of this.interactiveProps) {
+      dynamic.push(prop.mesh);
+    }
+    for (const pebble of this.activeTossedPebbles) {
+      dynamic.push(pebble.mesh);
+    }
+    return dynamic;
+  }
+
+  private optimizeStaticWorldPipeline(): void {
+    const skipChunk = new Set<THREE.Object3D>();
+    if (this.boudhaKoraBrassInst) skipChunk.add(this.boudhaKoraBrassInst);
+    if (this.footprintInst) skipChunk.add(this.footprintInst);
+    if (this.butterflyWingInst) skipChunk.add(this.butterflyWingInst);
+    if (this.butterflyBodyInst) skipChunk.add(this.butterflyBodyInst);
+
+    chunkStaticWorldInstancedMeshes(
+      [this.foliageController.group, this.riverController.group],
+      {
+        skipObjects: skipChunk,
+        cellSize: 140,
+        minHorizontalSpan: 200,
+        minInstances: 24,
+      },
+    );
+
+    const skipOpaqueMats = new Set<THREE.Material>();
+    for (const entry of this.emissiveRegistry) {
+      skipOpaqueMats.add(entry.mat);
+    }
+    for (const ring of this.landmarkRings.values()) {
+      const m = ring.material;
+      if (!Array.isArray(m)) skipOpaqueMats.add(m);
+    }
+    if (this.skyDomeMat) skipOpaqueMats.add(this.skyDomeMat);
+    for (const lamp of this.butterLampEntries) {
+      const m = lamp.haloMesh.material;
+      if (!Array.isArray(m)) skipOpaqueMats.add(m);
+    }
+    fixOpaqueTransparentMaterials(this.scene, skipOpaqueMats);
+
+    freezeStaticSceneTransforms(this.scene, this.collectDynamicObjectsForFreeze());
+    this.dynamicObjectsFrozen = true;
+  }
+
+  private updateComplexShadowCasters(snapLx: number, snapLz: number): void {
+    // Sun shadow frustum covers ±68m around (snapLx, snapLz); shadowSphere already includes +38m margin.
+    const halfBox = 68;
+    for (let i = 0; i < this.complexCullEntries.length; i++) {
+      const entry = this.complexCullEntries[i];
+      const s = entry.shadowSphere;
+      const inRange =
+        Math.abs(s.center.x - snapLx) <= halfBox + s.radius &&
+        Math.abs(s.center.z - snapLz) <= halfBox + s.radius;
+      if (inRange !== entry.shadowsEnabled) {
+        entry.shadowsEnabled = inRange;
+        for (let k = 0; k < entry.shadowCasters.length; k++) {
+          entry.shadowCasters[k].castShadow = inRange;
+        }
+      }
+    }
+  }
+
+  private updateComplexFrustumVisibility(): void {
+    if (this.complexCullEntries.length === 0) return;
+    const reflectorNear = hasActiveReflectorNear(this.camera.position);
+    if (reflectorNear) {
+      for (let i = 0; i < this.complexCullEntries.length; i++) {
+        const entry = this.complexCullEntries[i];
+        if (!entry.visible) {
+          entry.visible = true;
+          entry.root.visible = true;
+        }
+      }
+      return;
+    }
+
+    this.camera.updateMatrixWorld();
+    this.camProjScreenMat.multiplyMatrices(
+      this.camera.projectionMatrix,
+      this.camera.matrixWorldInverse,
+    );
+    this.camFrustum.setFromProjectionMatrix(this.camProjScreenMat);
+
+    for (let i = 0; i < this.complexCullEntries.length; i++) {
+      const entry = this.complexCullEntries[i];
+      // Keep any complex visible if it can cast shadows into the active shadow box or intersect the camera frustum.
+      const shouldBeVisible =
+        entry.shadowsEnabled || this.camFrustum.intersectsSphere(entry.sphere);
+      if (shouldBeVisible !== entry.visible) {
+        entry.visible = shouldBeVisible;
+        entry.root.visible = shouldBeVisible;
+      }
     }
   }
 
@@ -3714,6 +3901,13 @@ export class WorldEngine {
         this.writeDataset('snappedAssets', String(this.snappedAssetsCount));
       }
       this.registerComplexMicroDetails(lanternsRoot, -92, 92);
+      if (this.dynamicObjectsFrozen) {
+        const skipOpaqueMats = new Set<THREE.Material>();
+        for (const entry of this.emissiveRegistry) skipOpaqueMats.add(entry.mat);
+        fixOpaqueTransparentMaterials(lanternsRoot, skipOpaqueMats);
+        freezeStaticSceneTransforms(lanternsRoot, this.collectDynamicObjectsForFreeze());
+      }
+      this.registerComplexCullEntry(lanternsRoot);
     }
     this.shadowForceDirty = true;
     this.writeDataset('lanternsLoaded', 'true');
@@ -4077,7 +4271,10 @@ export class WorldEngine {
         this.composer.setSize(w, h);
       }
       if (this.bloomPass) {
-        this.bloomPass.resolution.set(w, h);
+        this.bloomPass.resolution.set(
+          Math.max(1, Math.floor(w * 0.5)),
+          Math.max(1, Math.floor(h * 0.5)),
+        );
       }
       if (this.atmosphereMat) {
         this.atmosphereMat.uniforms.uPixelScale.value =
@@ -5576,6 +5773,7 @@ export class WorldEngine {
           3.5,
         )
       ) {
+        this.updateComplexShadowCasters(snapLx, snapLz);
         this.renderer.shadowMap.needsUpdate = true;
         this.lastShadowTargetY = ly;
         if (!this.shadowPrevState) {
@@ -7351,6 +7549,7 @@ export class WorldEngine {
 
   public dispose(): void {
     this.disposed = true;
+    resetRegisteredReflectors();
     soundEngine.dispose();
     if (this.isTimeoutFrame) {
       clearTimeout(this.frameId);

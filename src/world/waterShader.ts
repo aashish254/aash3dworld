@@ -52,6 +52,25 @@ let isRenderingPlanarReflection = false;
 let nextSoftReflectorSlot = 0;
 let lastSoftReflectorRenderMs = -1000;
 const _camDeltaPos = new THREE.Vector3();
+const registeredReflectors: Array<{ anchorPos: THREE.Vector3; maxActiveDistSq: number }> = [];
+
+/**
+ * Returns true if any planar Reflector water surface is within its active rendering distance
+ * of the camera, so callers can avoid hiding off-camera geometry that may appear in reflections.
+ */
+export function hasActiveReflectorNear(cameraPos: THREE.Vector3): boolean {
+  for (let i = 0; i < registeredReflectors.length; i++) {
+    const entry = registeredReflectors[i];
+    if (cameraPos.distanceToSquared(entry.anchorPos) <= entry.maxActiveDistSq) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function resetRegisteredReflectors(): void {
+  registeredReflectors.length = 0;
+}
 
 /**
  * Shared GLSL Voronoi cellular water caustic & optical refraction functions.
@@ -581,9 +600,13 @@ export function createReflectivePondSurface(
   const lastCamPos = new THREE.Vector3(1e6, 1e6, 1e6);
   const lastCamQuat = new THREE.Quaternion();
 
+  const maxActiveDistSq = maxActiveDist * maxActiveDist;
+  const reflectorEntry = { anchorPos, maxActiveDistSq };
+  registeredReflectors.push(reflectorEntry);
+
   reflector.onBeforeRender = function (renderer, scene, camera, ...rest) {
     if (isRenderingPlanarReflection) return;
-    if (camera.position.distanceTo(anchorPos) > maxActiveDist) return;
+    if (camera.position.distanceToSquared(anchorPos) > maxActiveDistSq) return;
 
     frameCounter++;
     const camPosDeltaSq = _camDeltaPos.subVectors(camera.position, lastCamPos).lengthSq();
@@ -609,6 +632,8 @@ export function createReflectivePondSurface(
     }
 
     isRenderingPlanarReflection = true;
+    const prevShadowAutoUpdate = renderer.shadowMap.autoUpdate;
+    renderer.shadowMap.autoUpdate = false;
     try {
       (
         baseOnBeforeRender as (
@@ -622,6 +647,7 @@ export function createReflectivePondSurface(
       lastCamPos.copy(camera.position);
       lastCamQuat.copy(camera.quaternion);
     } finally {
+      renderer.shadowMap.autoUpdate = prevShadowAutoUpdate;
       isRenderingPlanarReflection = false;
     }
   };
