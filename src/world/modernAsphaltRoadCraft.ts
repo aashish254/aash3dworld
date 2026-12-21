@@ -44,6 +44,16 @@ export interface RoadHardwareSample {
   };
 }
 
+export interface RoadStopBarPaint {
+  halfW: number;
+  /** Normalized cross-road fractions (offset / halfW) for each paint column. */
+  cross: number[];
+  /** Texture U coordinate for each paint column. */
+  u: number[];
+  /** Two longitudinal samples (back, front) along the ribbon that the bar conforms to. */
+  rows: Array<{ x: number; y: number; z: number; dirX: number; dirZ: number; crownLift: number }>;
+}
+
 export interface RoadCrosswalkPlacement {
   x: number;
   z: number;
@@ -56,6 +66,7 @@ export interface RoadCrosswalkPlacement {
   width: number;
   crownLift: number;
   withStopBar: boolean;
+  stopBar?: RoadStopBarPaint;
 }
 
 // Fast deterministic integer hash returning [0, 1)
@@ -1267,9 +1278,12 @@ export function buildModernRoadHardware(
     group.add(whiteIm);
   }
 
-  // ---- Instantiate Zebra Crosswalk Bars & Transverse Stop Lines ----
+  // ---- Instantiate Zebra Crosswalk Bars & Conforming Transverse Stop Lines ----
   const zebraMatrices: THREE.Matrix4[] = [];
-  const stopBarMatrices: THREE.Matrix4[] = [];
+  const stopPos: number[] = [];
+  const stopUv: number[] = [];
+  const stopNorm: number[] = [];
+  const stopIdx: number[] = [];
 
   for (const cw of crosswalks) {
     const barCount = 8;
@@ -1293,21 +1307,30 @@ export function buildModernRoadHardware(
         ),
       );
     }
-    if (cw.withStopBar) {
-      const barOff = (cw.width * 0.5 - 0.55) * 0.5;
-      const barLift = cw.crownLift * 0.72;
-      stopBarMatrices.push(
-        composeRoadMatrix(
-          cw.x - cw.tanX * 1.48 + cw.dirX * barOff,
-          cw.y + barLift + 0.008,
-          cw.z - cw.tanZ * 1.48 + cw.dirZ * barOff,
-          cw.dirX,
-          cw.dirZ,
-          cw.tanX,
-          cw.tanY,
-          cw.tanZ,
-        ),
-      );
+    if (cw.withStopBar && cw.stopBar) {
+      // Stop bar is a small grid that follows the exact ribbon surface (slope + crown),
+      // so it never sinks under the asphalt or gets clipped diagonally by a ring edge.
+      const sb = cw.stopBar;
+      const cols = sb.cross.length;
+      const base = stopPos.length / 3;
+      for (let r = 0; r < sb.rows.length; r++) {
+        const row = sb.rows[r];
+        for (let c = 0; c < cols; c++) {
+          const cf = sb.cross[c];
+          const off = cf * sb.halfW;
+          const y = row.y + row.crownLift * Math.max(0, 1 - cf * cf) + 0.008;
+          stopPos.push(row.x + row.dirX * off, y, row.z + row.dirZ * off);
+          stopUv.push(sb.u[c], r === 0 ? 0 : 1);
+          stopNorm.push(0, 1, 0);
+        }
+      }
+      for (let c = 0; c < cols - 1; c++) {
+        const a = base + c;
+        const b = base + c + 1;
+        const d = base + cols + c;
+        const e = base + cols + c + 1;
+        stopIdx.push(a, b, d, b, e, d);
+      }
     }
   }
 
@@ -1336,14 +1359,15 @@ export function buildModernRoadHardware(
     group.add(zebraIm);
   }
 
-  if (stopBarMatrices.length > 0) {
-    const stopGeo = new THREE.PlaneGeometry(1.56, 0.30);
-    stopGeo.rotateX(-Math.PI / 2);
-    const stopIm = new THREE.InstancedMesh(stopGeo, paintMat, stopBarMatrices.length);
-    stopBarMatrices.forEach((m, idx) => stopIm.setMatrixAt(idx, m));
-    stopIm.instanceMatrix.needsUpdate = true;
-    stopIm.receiveShadow = true;
-    stopIm.userData.nonCollidable = true;
-    group.add(stopIm);
+  if (stopIdx.length > 0) {
+    const stopGeo = new THREE.BufferGeometry();
+    stopGeo.setAttribute('position', new THREE.Float32BufferAttribute(stopPos, 3));
+    stopGeo.setAttribute('normal', new THREE.Float32BufferAttribute(stopNorm, 3));
+    stopGeo.setAttribute('uv', new THREE.Float32BufferAttribute(stopUv, 2));
+    stopGeo.setIndex(stopIdx);
+    const stopMesh = new THREE.Mesh(stopGeo, paintMat);
+    stopMesh.receiveShadow = true;
+    stopMesh.userData.nonCollidable = true;
+    group.add(stopMesh);
   }
 }

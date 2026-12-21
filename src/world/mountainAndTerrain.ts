@@ -464,6 +464,29 @@ function buildRoadCurves(): THREE.CatmullRomCurve3[] {
   );
 }
 
+// Final road centrelines actually rendered by createCurbedRoads (spliced / smoothed / plaza-trimmed).
+// Flora & pebble placement must use these instead of the raw ROAD_PATHS curves, otherwise bushes
+// land on rerouted road sections (e.g. Boudhanath South Gate avenue, AniFlow south gate).
+let finalizedRoadCurves: THREE.CatmullRomCurve3[] | null = null;
+
+function getPlacementRoadCurves(): THREE.CatmullRomCurve3[] {
+  return finalizedRoadCurves ?? buildRoadCurves();
+}
+
+// West head of the suspension bridge: the ceremonial granite stairs' bottom bullnose front face sits
+// at x = BRIDGE_BOUNDS.minX - 3.59 (18.91) with its tread top at 0.7825. Asphalt is clipped at the
+// step front plane so the ribbon terminates square against the stairs instead of riding up over
+// them, and the approach ramp lands flush with the bottom tread.
+const BRIDGE_WEST_STEP_FRONT_X = BRIDGE_BOUNDS.minX - 3.60; // 18.90
+const BRIDGE_WEST_LANDING_Y = BRIDGE_BOUNDS.deckY - 0.28; // 0.77
+function clampBridgeWestHeadX(x: number, z: number): number {
+  return x > BRIDGE_WEST_STEP_FRONT_X &&
+    x < BRIDGE_BOUNDS.maxX &&
+    Math.abs(z - BRIDGE_BOUNDS.centerZ) <= 4.0
+    ? BRIDGE_WEST_STEP_FRONT_X
+    : x;
+}
+
 interface RoadSampleGrid {
   cellSize: number;
   buckets: Map<number, number[]>;
@@ -529,7 +552,7 @@ function minDistanceToRoadsFast(
 function sampleRoadPoints(): Array<{ x: number; z: number; y: number }> {
   const pts: Array<{ x: number; z: number; y: number }> = [];
   const spawnApronTargetY = groundHeightAt(SPAWN_POSITION.x, SPAWN_POSITION.z, { includeBridges: false }) + 0.085;
-  for (const curve of buildRoadCurves()) {
+  for (const curve of getPlacementRoadCurves()) {
     const count = Math.ceil(curve.getLength() * 1.8);
     const chainPts: Array<{ x: number; z: number; y: number; pinned: boolean }> = [];
     for (let i = 0; i <= count; i++) {
@@ -2047,12 +2070,15 @@ export function createCurbedRoads(
       ];
     }
 
-    // Smooth broad curve & square approach into Boudhanath South Gate (-308, 376.21)
+    // Smooth broad curve & square approach into Boudhanath South Gate (-308, 376.21).
+    // The bend waypoint is swung out to (-243, 378) so the avenue clears the Kora Plaza SE corner
+    // fence pillar at (-242, 368) with a grass verge instead of running through it (previous
+    // waypoint (-244, 372) put the centreline 1.0m from the corner, i.e. inside the carriageway).
     if (origIdx === 14 && pts.length >= 6) {
       pts = [
         pts[0],
         pts[1],
-        pts[2],
+        [-243.0, 378.0],
         [-276.0, 386.0],
         [-299.0, 387.5],
         [-306.2, 384.5],
@@ -2132,6 +2158,8 @@ export function createCurbedRoads(
     }
     return { wi, curve, len, samples };
   });
+  // Publish the rendered centrelines so later flora/pebble placement clears the real road layout.
+  finalizedRoadCurves = preparedChains.map((c) => c.curve);
 
   const minDistToOtherRoad = (skipChainIdx: number, px: number, pz: number): number => {
     let minD2 = Infinity;
@@ -2335,6 +2363,19 @@ export function createCurbedRoads(
     pad.receiveShadow = true;
     group.add(pad);
 
+    // Flush flat rim flange from the pad's top edge out to the curb's outer radius (no skirt here):
+    // road mouths are clipped along a chord across the rim, so the wedge between that chord and the
+    // pad circle would otherwise expose the pad's sloped skirt / ground grass as a green sliver.
+    const rimFlangeGeo = new THREE.RingGeometry(ap.r - 0.02, ap.r + 0.24, 72, 1);
+    rimFlangeGeo.rotateX(-Math.PI / 2);
+    const flangeCross = new Float32Array(rimFlangeGeo.attributes.position.count);
+    flangeCross.fill(1);
+    rimFlangeGeo.setAttribute('aRoadCross', new THREE.BufferAttribute(flangeCross, 1));
+    const rimFlange = new THREE.Mesh(rimFlangeGeo, ap.mat);
+    rimFlange.position.set(ap.x, y + 0.099, ap.z);
+    rimFlange.receiveShadow = true;
+    group.add(rimFlange);
+
     const basaltFilletMat = new THREE.MeshStandardMaterial({
       map: textures.basaltCarvedMap ?? textures.cobbleMap,
       normalMap: textures.basaltCarvedNormal ?? textures.cobbleNormal,
@@ -2346,21 +2387,6 @@ export function createCurbedRoads(
       polygonOffsetFactor: -1,
       polygonOffsetUnits: -1,
     });
-    // Extend outer sandstone inlay right to ap.r - 0.04 so zero dark gap appears beside the circular curb
-    const outerInlayGeo = new THREE.RingGeometry(ap.r - 0.56, ap.r - 0.04, 72);
-    outerInlayGeo.rotateX(-Math.PI / 2);
-    const outerInlay = new THREE.Mesh(outerInlayGeo, sandstonePlazaMat);
-    outerInlay.position.set(ap.x, y + 0.106, ap.z);
-    outerInlay.receiveShadow = true;
-    group.add(outerInlay);
-
-    const outerFilletGeo = new THREE.RingGeometry(ap.r - 0.63, ap.r - 0.56, 72);
-    outerFilletGeo.rotateX(-Math.PI / 2);
-    const outerFillet = new THREE.Mesh(outerFilletGeo, basaltFilletMat);
-    outerFillet.position.set(ap.x, y + 0.107, ap.z);
-    outerFillet.receiveShadow = true;
-    group.add(outerFillet);
-
     const isSpawnPlaza = Math.hypot(ap.x - SPAWN_POSITION.x, ap.z - SPAWN_POSITION.z) < 2;
     if (isSpawnPlaza) {
       const mandalaTex = textures.courtyardMandalaMap ?? textures.sandstoneMap;
@@ -2435,6 +2461,11 @@ export function createCurbedRoads(
     let arcPts: Array<ReturnType<typeof makeCircularCurbPt>> = [];
     let prevAng = 0;
     let prevOpen = roadDistAtAngle(0) < SPAWN_PLAZA_CURB_OPEN_HALF_DIST;
+    // Closed angular spans of the rim curb (everything except the road mouths); the outer
+    // sandstone inlay & basalt fillet rings are built only over these so they never bridge across
+    // a mouth (where the road ramps below the ring plane and would be sliced by tan z-fight wedges).
+    const closedRimSpans: Array<[number, number]> = [];
+    let closedSpanStart: number | null = prevOpen ? null : 0;
     for (let si = 0; si <= ringSegs; si++) {
       const ang = (si / ringSegs) * Math.PI * 2;
       const nearIncomingRoad = roadDistAtAngle(ang) < SPAWN_PLAZA_CURB_OPEN_HALF_DIST;
@@ -2443,12 +2474,15 @@ export function createCurbedRoads(
           ? bisectCurbRoadBoundary(prevAng, ang)
           : bisectCurbRoadBoundary(ang, prevAng);
         if (nearIncomingRoad) {
+          if (closedSpanStart !== null) closedRimSpans.push([closedSpanStart, boundaryAng]);
+          closedSpanStart = null;
           arcPts.push(makeCircularCurbPt(boundaryAng));
           if (arcPts.length >= 2) {
             appendCurbRibbon(arcPts, false, false, false);
           }
           arcPts = [];
         } else {
+          closedSpanStart = boundaryAng;
           arcPts.push(makeCircularCurbPt(boundaryAng));
         }
       }
@@ -2460,6 +2494,50 @@ export function createCurbedRoads(
     if (arcPts.length >= 2) {
       appendCurbRibbon(arcPts, false, false, false);
     }
+    if (closedSpanStart !== null) closedRimSpans.push([closedSpanStart, Math.PI * 2]);
+
+    const buildRimRingBand = (rIn: number, rOut: number) => {
+      const pos: number[] = [];
+      const uv: number[] = [];
+      const idx: number[] = [];
+      const step = (Math.PI * 2) / 120;
+      for (const [a0, a1] of closedRimSpans) {
+        const span = a1 - a0;
+        if (span < 0.012) continue;
+        const n = Math.max(1, Math.ceil(span / step));
+        const base = pos.length / 3;
+        for (let i = 0; i <= n; i++) {
+          const a = a0 + (span * i) / n;
+          const c = Math.cos(a);
+          const s = Math.sin(a);
+          pos.push(c * rIn, 0, s * rIn, c * rOut, 0, s * rOut);
+          uv.push(0.5 + (c * rIn) / (rOut * 2), 0.5 - (s * rIn) / (rOut * 2));
+          uv.push(0.5 + (c * rOut) / (rOut * 2), 0.5 - (s * rOut) / (rOut * 2));
+        }
+        for (let i = 0; i < n; i++) {
+          const a = base + i * 2;
+          const b = a + 2;
+          idx.push(a, b, a + 1, b, b + 1, a + 1);
+        }
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      g.setIndex(idx);
+      g.computeVertexNormals();
+      return g;
+    };
+
+    // Extend outer sandstone inlay right to ap.r - 0.04 so zero dark gap appears beside the circular curb
+    const outerInlay = new THREE.Mesh(buildRimRingBand(ap.r - 0.56, ap.r - 0.04), sandstonePlazaMat);
+    outerInlay.position.set(ap.x, y + 0.106, ap.z);
+    outerInlay.receiveShadow = true;
+    group.add(outerInlay);
+
+    const outerFillet = new THREE.Mesh(buildRimRingBand(ap.r - 0.63, ap.r - 0.56), basaltFilletMat);
+    outerFillet.position.set(ap.x, y + 0.107, ap.z);
+    outerFillet.receiveShadow = true;
+    group.add(outerFillet);
 
     // Hand-cut granite coping stones strictly behind the curved corner returns (zero mouth overhang)
     if (isSpawnPlaza) {
@@ -2622,7 +2700,7 @@ export function createCurbedRoads(
       Math.abs(p.z - BRIDGE_BOUNDS.centerZ) <= 4.5
     ) {
       const ramp = THREE.MathUtils.smoothstep(p.x, BRIDGE_BOUNDS.minX - 6.8, BRIDGE_BOUNDS.minX - 3.16);
-      deckY = THREE.MathUtils.lerp(deckY, BRIDGE_BOUNDS.deckY - 0.165, ramp);
+      deckY = THREE.MathUtils.lerp(deckY, BRIDGE_WEST_LANDING_Y, ramp);
       crownLift *= 1 - ramp;
       if (ramp > 0.90) pinnedY = true;
     } else if (
@@ -3016,6 +3094,68 @@ export function createCurbedRoads(
       );
       if (sCur.inPond) continue;
       const tanY = (sNext.deckY - sPrev.deckY) / Math.max(0.1, sNext.dist - sPrev.dist);
+
+      // Conforming stop bar paint: sample the ribbon exactly where the bar sits
+      // (1.48m ahead of the crosswalk, two rows along the road, five columns across)
+      // and use the same junction / road-overlap crown reduction as the ribbon.
+      let stopBar: RoadCrosswalkPlacement['stopBar'];
+      if (cwSpec.withStopBar) {
+        const dBar = cwSpec.dist - 1.48;
+        const barCrownAt = (sp: ChainSample, d: number): number => {
+          let onJunction = false;
+          for (const jp of junctionPlans) {
+            if (jp.trunkIdx === chainIdx && d >= jp.trunkThroatStart - 1.2 && d <= jp.trunkThroatEnd + 1.2) {
+              onJunction = true;
+              break;
+            }
+            if (
+              jp.branchIdx === chainIdx &&
+              ((jp.branchAtStart && d <= jp.uBranchMouth + 1.2) ||
+                (!jp.branchAtStart && d >= jp.uBranchMouth - 1.2))
+            ) {
+              onJunction = true;
+              break;
+            }
+          }
+          if (onJunction) return 0.0;
+          let lift = sp.crownLift;
+          const otherD = minDistToOtherRoad(chainIdx, sp.centerX, sp.centerZ);
+          if (otherD < 5.2) lift *= THREE.MathUtils.smoothstep(otherD, 1.8, 5.2);
+          return lift;
+        };
+        const halfW = sCur.halfW;
+        const barOff = (halfW - 0.55) * 0.5;
+        const innerOff = barOff - 0.78;
+        const outerOff = barOff + 0.78;
+        const cross: number[] = [];
+        const u: number[] = [];
+        for (let c = 0; c < 5; c++) {
+          const f = c / 4;
+          const off = innerOff + (outerOff - innerOff) * f;
+          cross.push(THREE.MathUtils.clamp(off / halfW, -0.94, 0.94));
+          u.push(f);
+        }
+        const rows: NonNullable<RoadCrosswalkPlacement['stopBar']>['rows'] = [];
+        let barValid = dBar > 0.5;
+        for (const ds of [-0.15, 0.15]) {
+          const sp = sampleSmoothAtDist(chainIdx, Math.max(0, dBar + ds));
+          const inBridgeZone =
+            sp.centerX > BRIDGE_BOUNDS.minX - 3.12 &&
+            sp.centerX < BRIDGE_BOUNDS.maxX + 1.84 &&
+            Math.abs(sp.centerZ - BRIDGE_BOUNDS.centerZ) <= 4.5;
+          if (sp.inPond || inBridgeZone) barValid = false;
+          rows.push({
+            x: sp.centerX,
+            y: sp.deckY,
+            z: sp.centerZ,
+            dirX: sp.dirX,
+            dirZ: sp.dirZ,
+            crownLift: barCrownAt(sp, dBar + ds),
+          });
+        }
+        if (barValid) stopBar = { halfW, cross, u, rows };
+      }
+
       addCrosswalkUnique({
         x: sCur.centerX,
         z: sCur.centerZ,
@@ -3028,6 +3168,7 @@ export function createCurbedRoads(
         width: sCur.halfW * 2,
         crownLift: sCur.crownLift,
         withStopBar: cwSpec.withStopBar,
+        stopBar,
       });
     }
   }
@@ -3062,18 +3203,6 @@ export function createCurbedRoads(
     const sStartCurb = atStart ? Math.min(len * 0.4, 1.55) : Math.max(len * 0.6, len - 1.55);
     const spEdge = sampleSmoothAtDist(chainIdx, sEdge);
     const spJoin = sampleSmoothAtDist(chainIdx, sStartCurb);
-    const intoRoadX = atStart ? spEdge.tanX : -spEdge.tanX;
-    const intoRoadZ = atStart ? spEdge.tanZ : -spEdge.tanZ;
-
-    emitGraniteThresholdSlab(
-      spEdge.centerX,
-      spEdge.centerZ,
-      intoRoadX,
-      intoRoadZ,
-      ap.y + 0.102,
-      spEdge.halfW,
-    );
-
     const apronTopY = ap.y + 0.10;
     const radAngle = Math.atan2(spEdge.centerZ - ap.z, spEdge.centerX - ap.x);
     const curbInnerR = ap.r - 0.06;
@@ -3112,8 +3241,51 @@ export function createCurbedRoads(
       const pOutX = Math.cos(bestAng);
       const pOutZ = Math.sin(bestAng);
 
-      const ctrlX = spEdge.centerX + outX * (spEdge.halfW + 0.55);
-      const ctrlZ = spEdge.centerZ + outZ * (spEdge.halfW + 0.55);
+      // Control point = intersection of the plaza-rim tangent at P (heading into the mouth) with the
+      // road-edge tangent at B, so the corner return is a true rounded arc (G1 at both ends) instead
+      // of a near-straight bar along the chord.
+      let ctrlX = spEdge.centerX + outX * (spEdge.halfW + 0.55);
+      let ctrlZ = spEdge.centerZ + outZ * (spEdge.halfW + 0.55);
+      {
+        const dAng = Math.atan2(Math.sin(radAngle - bestAng), Math.cos(radAngle - bestAng));
+        const rimSgn = dAng >= 0 ? 1 : -1;
+        const rimTx = rimSgn * -Math.sin(bestAng);
+        const rimTz = rimSgn * Math.cos(bestAng);
+        const spAhead = sampleSmoothAtDist(
+          chainIdx,
+          THREE.MathUtils.clamp(atStart ? sStartCurb + 0.4 : sStartCurb - 0.4, 0, len),
+        );
+        const b2X = spAhead.centerX + spAhead.dirX * side * spAhead.halfW;
+        const b2Z = spAhead.centerZ + spAhead.dirZ * side * spAhead.halfW;
+        let roadTx = b2X - bEdgeX;
+        let roadTz = b2Z - bEdgeZ;
+        const roadTLen = Math.hypot(roadTx, roadTz);
+        if (roadTLen > 1e-4) {
+          roadTx /= roadTLen;
+          roadTz /= roadTLen;
+          const denom = rimTx * roadTz - rimTz * roadTx;
+          if (Math.abs(denom) > 0.08) {
+            const uHit = ((bEdgeX - px) * roadTz - (bEdgeZ - pz) * roadTx) / denom;
+            if (uHit > 0.05 && uHit < 14) {
+              ctrlX = px + rimTx * uHit;
+              ctrlZ = pz + rimTz * uHit;
+            }
+          }
+        }
+      }
+      // The straight road ribbon keeps its crowned 7-vertex cross-section right up to the plaza rim,
+      // but its edge strip is mark-gated inside the mouth (skipLeft/skipRight). Measure the ribbon's
+      // actual rendered surface height so the corner-return fan, gutter & white edge line always sit
+      // proud of it — otherwise the crown buries the fan mid-arc and the edge line breaks.
+      const ribbonSurfaceY = (x: number, z: number, sDist: number) => {
+        const sp = sampleSmoothAtDist(chainIdx, THREE.MathUtils.clamp(sDist, 0.05, len - 0.05));
+        const lat = (x - sp.centerX) * sp.dirX + (z - sp.centerZ) * sp.dirZ;
+        const cf = THREE.MathUtils.clamp(lat / sp.halfW, -1, 1);
+        let crown = sp.crownLift;
+        const otherD = minDistToOtherRoad(chainIdx, sp.centerX, sp.centerZ);
+        if (otherD < 5.2) crown *= THREE.MathUtils.smoothstep(otherD, 1.8, 5.2);
+        return sp.deckY + crown * Math.max(0, 1 - cf * cf);
+      };
       const segs = 10;
       const arcPts: Array<{
         ix: number;
@@ -3125,7 +3297,10 @@ export function createCurbedRoads(
         topY: number;
         botY: number;
         v: number;
+        fanY: number;
+        fanYIn: number;
       }> = [];
+      const rawArc: Array<{ ix: number; iz: number; ux: number; uz: number; u: number; arcLen: number }> = [];
       let arcLen = 0;
       let prevIx = px;
       let prevIz = pz;
@@ -3140,9 +3315,18 @@ export function createCurbedRoads(
         const nX = THREE.MathUtils.lerp(pOutX, outX, u);
         const nZ = THREE.MathUtils.lerp(pOutZ, outZ, u);
         const nL = Math.hypot(nX, nZ) || 1;
-        const ux = nX / nL;
-        const uz = nZ / nL;
+        rawArc.push({ ix, iz, ux: nX / nL, uz: nZ / nL, u, arcLen });
+      }
+      const arcTotalLen = Math.max(1e-4, arcLen);
+      for (let k = 0; k <= segs; k++) {
+        const { ix, iz, ux, uz, u, arcLen: sHere } = rawArc[k];
         const yD = THREE.MathUtils.lerp(apronTopY, spJoin.deckY, u);
+        // Fan surface: proud of both the linear apron→join ramp and the ribbon's real crowned deck
+        const sDist = THREE.MathUtils.lerp(sEdge, sStartCurb, sHere / arcTotalLen);
+        const lift = k === 0 || k === segs ? 0.006 : 0.010;
+        const baseY = THREE.MathUtils.lerp(apronTopY, spJoin.deckY, u);
+        const fanY = Math.max(baseY, ribbonSurfaceY(ix, iz, sDist)) + lift;
+        const fanYIn = Math.max(baseY, ribbonSurfaceY(ix - ux * 0.70, iz - uz * 0.70, sDist)) + lift;
         arcPts.push({
           ix: ix - ux * 0.02,
           iz: iz - uz * 0.02,
@@ -3152,7 +3336,9 @@ export function createCurbedRoads(
           deckY: yD,
           topY: THREE.MathUtils.lerp(apronTopY + 0.072, spJoin.deckY + 0.072, u),
           botY: yD - 0.34,
-          v: (sStartCurb + arcLen) * 0.25,
+          v: (sStartCurb + sHere) * 0.25,
+          fanY,
+          fanYIn,
         });
       }
       const t0x = arcPts[1].ix - arcPts[0].ix;
@@ -3185,9 +3371,11 @@ export function createCurbedRoads(
         const shoulderW = 0.68;
         const mInX = pt.ix + inX * shoulderW;
         const mInZ = pt.iz + inZ * shoulderW;
-        const yFlush = pt.deckY + (k === 0 || k === segs ? 0.0005 : 0.0015);
+        // Keep the corner-return fan & shoulder proud of the road ribbon's crowned deck (see arcPts)
+        const yFlushIn = pt.fanYIn;
+        const yFlush = pt.fanY;
         const base = juncVertCount;
-        juncPositions.push(mInX, yFlush, mInZ);
+        juncPositions.push(mInX, yFlushIn, mInZ);
         juncUvs.push(mInX * 0.25, mInZ * 0.25);
         juncCrossAttr.push(1.0 - shoulderW / 2.4);
         juncDistAttr.push(sDist);
@@ -3281,7 +3469,6 @@ export function createCurbedRoads(
     const sortedDists = Array.from(splitSet)
       .sort((a, b) => a - b)
       .filter((d, idx, arr) => idx === 0 || exactAnchors.has(d) || d - arr[idx - 1] > 0.02);
-
     if (sortedDists.length < 2) continue;
 
     interface RingMeta {
@@ -3471,22 +3658,25 @@ export function createCurbedRoads(
 
       for (let i = 0; i < rings.length; i++) {
         const rm = rings[i];
+        const sp = rm.sample;
         const skip = side === -1 ? rm.skipLeft : rm.skipRight;
-        if (skip) {
+        const bx = side === -1 ? sp.lx : sp.rxp;
+        const bz = side === -1 ? sp.lz : sp.rzp;
+        // Kerb runs stop at the bridge west stair front plane (see clampBridgeWestHeadX)
+        const endsAtWestStep =
+          !skip && bx > BRIDGE_WEST_STEP_FRONT_X - 0.01 && bx < BRIDGE_BOUNDS.maxX && Math.abs(bz - BRIDGE_BOUNDS.centerZ) <= 4.0;
+        if (skip || endsAtWestStep) {
           if (runPts.length > 0) flush(true);
           endsAtJunction.start = true;
           continue;
         }
-        const sp = rm.sample;
         const outX = sp.dirX * side;
         const outZ = sp.dirZ * side;
-        const bx = side === -1 ? sp.lx : sp.rxp;
-        const bz = side === -1 ? sp.lz : sp.rzp;
         runPts.push({
           ringIdx: i,
-          ix: bx - outX * 0.02,
+          ix: clampBridgeWestHeadX(bx - outX * 0.02, bz),
           iz: bz - outZ * 0.02,
-          ox: bx + outX * curbW,
+          ox: clampBridgeWestHeadX(bx + outX * curbW, bz),
           oz: bz + outZ * curbW,
           deckY: rm.renderDeckY,
           v: rm.v,
@@ -3520,7 +3710,7 @@ export function createCurbedRoads(
         const px = sp.centerX + sp.dirX * cf * sp.halfW;
         const pz = sp.centerZ + sp.dirZ * cf * sp.halfW;
         const lift = rm.crownLift * Math.max(0, 1 - absC * absC);
-        positions.push(px, rm.renderDeckY + lift, pz);
+        positions.push(clampBridgeWestHeadX(px, pz), rm.renderDeckY + lift, pz);
         uvs.push((1 + cf) * sp.halfW * uvScale, v);
         crossAttr.push(cf);
         distAttr.push(sp.dist);
@@ -3625,7 +3815,7 @@ export function createCurbedRoads(
     const filletSegs = 14;
     const faceSide = jp.faceSideOnTrunk;
 
-    const buildCornerFillet = (corner: JunctionCornerPlan) => {
+    const buildCornerFillet = (corner: JunctionCornerPlan, trunkDir: 1 | -1) => {
       const tSp = corner.trunkPt;
       const bSp = corner.branchPt;
       const tOutX = tSp.dirX * corner.sideOnTrunk;
@@ -3643,11 +3833,17 @@ export function createCurbedRoads(
       const bOx = bSp.centerX + bOutX * (bSp.halfW + 0.28);
       const bOz = bSp.centerZ + bOutZ * (bSp.halfW + 0.28);
 
-      const midOutX = (tOutX + bOutX) * 0.5;
-      const midOutZ = (tOutZ + bOutZ) * 0.5;
-      const midOutLen = Math.hypot(midOutX, midOutZ) || 1;
-      const ctrlOx = corner.ctrlIx + (midOutX / midOutLen) * 0.30;
-      const ctrlOz = corner.ctrlIz + (midOutZ / midOutLen) * 0.30;
+      // Outer-curve control point = intersection of the two curb outer-face offset lines, so the
+      // fillet leaves the trunk and arrives at the branch with cross-sections flush to both curbs
+      // (no wedge crack where the arc meets the straight branch curb).
+      const bisX = tOutX + bOutX;
+      const bisZ = tOutZ + bOutZ;
+      const bisLen = Math.hypot(bisX, bisZ);
+      const cosHalf = Math.min(1, bisLen * 0.5);
+      const sinHalf = Math.sqrt(Math.max(0.02, 1 - cosHalf * cosHalf));
+      const ctrlOutDist = Math.min(2.4, 0.30 / sinHalf);
+      const ctrlOx = corner.ctrlIx + (bisLen > 0.05 ? (bisX / bisLen) * ctrlOutDist : 0);
+      const ctrlOz = corner.ctrlIz + (bisLen > 0.05 ? (bisZ / bisLen) * ctrlOutDist : 0);
 
       const arcPts: Array<{
         ix: number;
@@ -3683,7 +3879,25 @@ export function createCurbedRoads(
         if (s > 0) {
           cumArc += Math.hypot(edgeX - arcPts[s - 1].edgeX, edgeZ - arcPts[s - 1].edgeZ);
         }
-        const deckY = THREE.MathUtils.lerp(tSp.deckY, bSp.deckY, u * u * (3 - 2 * u));
+        const blend = u * u * (3 - 2 * u);
+        let deckY = THREE.MathUtils.lerp(tSp.deckY, bSp.deckY, blend);
+        // The straight trunk ribbon keeps climbing through the throat while the smoothstep deck blend
+        // starts flat. Clamp the fillet deck to the trunk deck it actually overlays, otherwise the
+        // first stretch of the corner shoulder (white edge line, gutter pan, curb toe) sinks under the
+        // trunk asphalt and vanishes, leaving a black notch between the straight curb and the arc.
+        {
+          const trunkLen = preparedChains[jp.trunkIdx].len;
+          const deckAt = (px: number, pz: number) => {
+            const proj = ((px - tSp.centerX) * tSp.tanX + (pz - tSp.centerZ) * tSp.tanZ) * trunkDir;
+            const sd = THREE.MathUtils.clamp(
+              corner.sTrunkStop + trunkDir * Math.max(0, proj),
+              0.05,
+              trunkLen - 0.05,
+            );
+            return sampleSmoothAtDist(jp.trunkIdx, sd).deckY;
+          };
+          deckY = Math.max(deckY, deckAt(edgeX, edgeZ), deckAt(edgeX - ux * 0.70, edgeZ - uz * 0.70));
+        }
         arcPts.push({
           ix: edgeX - ux * 0.02,
           iz: edgeZ - uz * 0.02,
@@ -3755,7 +3969,9 @@ export function createCurbedRoads(
         const inX = ap.edgeX + ap.inNormX * shoulderW;
         const inZ = ap.edgeZ + ap.inNormZ * shoulderW;
         const base = juncVertCount;
-        const endFeather = s === 0 || s === arcPts.length - 1 ? 0.0 : Math.sin((s / (arcPts.length - 1)) * Math.PI) * 0.0015;
+        // Hold the fillet shoulder a few mm proud of the overlapping road ribbons so the gutter pan
+        // and white edge line never z-fight with the straight trunk/branch asphalt underneath.
+        const endFeather = 0.006 + Math.sin((s / (arcPts.length - 1)) * Math.PI) * 0.006;
         const yS = ap.deckY + endFeather;
 
         juncPositions.push(inX, yS, inZ);
@@ -3783,8 +3999,8 @@ export function createCurbedRoads(
       return arcPts;
     };
 
-    const backArc = buildCornerFillet(jp.backCorner);
-    const fwdArc = buildCornerFillet(jp.fwdCorner);
+    const backArc = buildCornerFillet(jp.backCorner, 1);
+    const fwdArc = buildCornerFillet(jp.fwdCorner, -1);
 
     const mouthSp = sampleSmoothAtDist(jp.branchIdx, jp.uBranchMouth);
     const backMouthEdgeX = mouthSp.centerX + mouthSp.dirX * jp.backCorner.sideOnBranch * mouthSp.halfW;
@@ -6039,10 +6255,11 @@ export function createInstancedFoliage(
       const nx = -tz / tLen;
       const nz = tx / tLen;
       const side = i % 2 === 0 ? 1 : -1;
-      const lat = (3.35 + ((i * 19) % 24) * 0.08) * side;
+      // Road half-width 2.4 m + curb 0.28 m + white line ≈ 2.9 m, plus shrub canopy reach (~0.7 m).
+      const lat = (3.9 + ((i * 19) % 24) * 0.08) * side;
       const sx = rs.x + nx * lat;
       const sz = rs.z + nz * lat;
-      if (isUnderstoryExcluded(sx, sz, 3.2)) continue;
+      if (isUnderstoryExcluded(sx, sz, 3.7)) continue;
       const spot = { x: sx, z: sz, s: 0.72 + ((i * 23) % 45) / 100, r: (i * 1.7) % (Math.PI * 2) };
       if (i % 4 === 0 && bloomShrubSpots.length < 220) {
         bloomShrubSpots.push(spot);
@@ -6055,7 +6272,7 @@ export function createInstancedFoliage(
       const tr = treeSpots[i];
       const sx = tr.x + Math.cos(i * 1.3) * 1.5;
       const sz = tr.z + Math.sin(i * 1.3) * 1.5;
-      if (!isUnderstoryExcluded(sx, sz, 3.2)) {
+      if (!isUnderstoryExcluded(sx, sz, 3.7)) {
         greenShrubSpots.push({ x: sx, z: sz, s: 0.78 + ((i * 11) % 45) / 100, r: (i * 0.9) % (Math.PI * 2) });
       }
     }
