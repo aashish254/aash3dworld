@@ -844,8 +844,8 @@ export const ROAD_PATHS: Array<Array<[number, number]>> = [
   [[-50, -17.5], [-50, -20.0], [-50, -22.55]],
   // [2] Mid-Valley River Footbridge East Landing (43.5, 115) -> Experience & Credentials West Gate Apron (99.2, 146)
   [[43.5, 115.0], [58.0, 115.0], [82.0, 134.0], [93.0, 146.0], [99.2, 146.0]],
-  // [3] Spawn -> West head of Suspension Bridge
-  [[0, 6], [10.0, -8.5], [16.5, -21.5], [22.5, -24.0]],
+  // [3] Spawn -> West head of Suspension Bridge (sweeps smoothly into a dead-square z=-24.0 approach)
+  [[0, 6], [9.4, -7.6], [12.8, -16.8], [15.0, -21.6], [17.0, -23.5], [18.1, -24.0], [22.5, -24.0]],
   // [4] East head of Suspension Bridge -> Education Precinct (VIT Vellore & KMSS) West Gate Apron (74.2, -28)
   [[37.5, -24.0], [45.0, -25.4], [62.0, -28.0], [68.5, -28.0], [74.2, -28.0]],
   // [5] Education Precinct East Gate Apron (141.8, -28) -> Projects Foundry (8 Builds) West Gate Apron (228.2, -72)

@@ -473,10 +473,9 @@ function getPlacementRoadCurves(): THREE.CatmullRomCurve3[] {
   return finalizedRoadCurves ?? buildRoadCurves();
 }
 
-// West head of the suspension bridge: the ceremonial granite stairs' bottom bullnose front face sits
-// at x = BRIDGE_BOUNDS.minX - 3.59 (18.91) with its tread top at 0.7825. Asphalt is clipped at the
-// step front plane so the ribbon terminates square against the stairs instead of riding up over
-// them, and the approach ramp lands flush with the bottom tread.
+// West head of the suspension bridge: the flush granite road-header apron and trench drain sit at
+// x = BRIDGE_BOUNDS.minX - 3.60 (18.90) with top at 0.77m. Asphalt terminates square against the
+// granite header band with zero crown offset or degenerate fold.
 const BRIDGE_WEST_STEP_FRONT_X = BRIDGE_BOUNDS.minX - 3.60; // 18.90
 const BRIDGE_WEST_LANDING_Y = BRIDGE_BOUNDS.deckY - 0.28; // 0.77
 function clampBridgeWestHeadX(x: number, z: number): number {
@@ -1979,12 +1978,12 @@ export function createCurbedRoads(
     { x: 64.5, z: 300.0, deckY: PASHUPATI_COMPLEX.eastBankY, withHeaderSlab: true },
   );
 
-  // Janaki Chowk East & South gates, Pumdikot South Gate, Lumbini NW Park end, River Footbridges
+  // Janaki Chowk East & South gates, Pumdikot South Gate, River Footbridges
+  // (Note: (-205, 23) is the north T-junction of East Scenic Park Corridor onto Perimeter Boulevard, not a gate.)
   gateThresholds.push(
     { x: -53.9, z: 128.5, deckY: 0.255, withHeaderSlab: true },
     { x: -92.0, z: 149.5, deckY: 0.255, withHeaderSlab: true },
     { x: -50.0, z: -22.5, deckY: 0.031, withHeaderSlab: false },
-    { x: -205.0, z: 23.0, deckY: 0.265, withHeaderSlab: true },
     { x: 43.5, z: 115.0, deckY: 0.25, withHeaderSlab: false },
     { x: 43.5, z: 435.0, deckY: 0.25, withHeaderSlab: false },
   );
@@ -2005,7 +2004,7 @@ export function createCurbedRoads(
 
   // Trim road chain ends cleanly outside the Suspension Bridge granite steps/threshold aprons
   const trimPathOutsideBridge = (raw: Array<[number, number]>): Array<[number, number]> => {
-    const westEdge = BRIDGE_BOUNDS.minX - 3.16;
+    const westEdge = BRIDGE_WEST_STEP_FRONT_X + 0.02;
     const eastEdge = BRIDGE_BOUNDS.maxX + 1.88;
     const bridgeHalfZ = 4.6;
     const inBridge = (x: number, z: number) =>
@@ -2070,6 +2069,20 @@ export function createCurbedRoads(
       ];
     }
 
+    // Square the curved road approach into the Jhulunge Pul west granite header (dead-center z=-24.0, 0° tangent)
+    if (origIdx === 3 && pts.length >= 4) {
+      pts = [
+        [0, 6],
+        [9.4, -7.6],
+        [12.8, -16.8],
+        [15.0, -21.6],
+        [17.0, -23.5],
+        [18.1, -24.0],
+        [BRIDGE_WEST_STEP_FRONT_X + 0.15, -24.0],
+        [BRIDGE_BOUNDS.minX, -24.0],
+      ];
+    }
+
     // Smooth broad curve & square approach into Boudhanath South Gate (-308, 376.21).
     // The bend waypoint is swung out to (-243, 378) so the avenue clears the Kora Plaza SE corner
     // fence pillar at (-242, 368) with a grass verge instead of running through it (previous
@@ -2097,9 +2110,15 @@ export function createCurbedRoads(
         [352.0, -26.0],
         [286.0, -25.5],
         [274.5, -26.8],
-        [269.5, -29.5],
+        [269.5, -29.2],
+        [268.0, -31.2],
         [268.0, -33.63],
       ];
+    }
+
+    // Extend East Scenic Park Corridor north end cleanly onto Perimeter Boulevard centerline for a watertight T-junction
+    if (origIdx === 9 && pts.length >= 2) {
+      pts[pts.length - 1] = [-205.0, 20.43];
     }
 
     // Clip Pashupati Western Ave & Boudhanath East Ave cleanly outside Pashupati West Plaza stone pavers
@@ -2684,25 +2703,29 @@ export function createCurbedRoads(
     if (wi.startGate && dist < 5.5) {
       const b = 1 - THREE.MathUtils.smoothstep(dist, 0.0, 5.5);
       deckY = THREE.MathUtils.lerp(deckY, wi.startGate.deckY, b);
-      crownLift *= 1 - b * 0.85;
+      crownLift *= 1 - b;
       if (b > 0.85) pinnedY = true;
     }
     if (wi.endGate && len - dist < 5.5) {
       const b = 1 - THREE.MathUtils.smoothstep(len - dist, 0.0, 5.5);
       deckY = THREE.MathUtils.lerp(deckY, wi.endGate.deckY, b);
-      crownLift *= 1 - b * 0.85;
+      crownLift *= 1 - b;
       if (b > 0.85) pinnedY = true;
     }
 
     if (
-      p.x >= BRIDGE_BOUNDS.minX - 6.8 &&
+      p.x >= BRIDGE_BOUNDS.minX - 8.2 &&
       p.x <= BRIDGE_BOUNDS.minX - 3.0 &&
       Math.abs(p.z - BRIDGE_BOUNDS.centerZ) <= 4.5
     ) {
-      const ramp = THREE.MathUtils.smoothstep(p.x, BRIDGE_BOUNDS.minX - 6.8, BRIDGE_BOUNDS.minX - 3.16);
+      const ramp = THREE.MathUtils.smoothstep(
+        p.x,
+        BRIDGE_BOUNDS.minX - 8.2,
+        BRIDGE_WEST_STEP_FRONT_X - 0.18,
+      );
       deckY = THREE.MathUtils.lerp(deckY, BRIDGE_WEST_LANDING_Y, ramp);
       crownLift *= 1 - ramp;
-      if (ramp > 0.90) pinnedY = true;
+      if (ramp > 0.85) pinnedY = true;
     } else if (
       p.x >= BRIDGE_BOUNDS.maxX + 1.75 &&
       p.x <= BRIDGE_BOUNDS.maxX + 5.4 &&
@@ -2808,6 +2831,7 @@ export function createCurbedRoads(
     { trunkOrigId: 2, branchOrigId: 6, branchAtStart: false }, // Mid-Valley Y-Junction (58, 115)
     { trunkOrigId: 7, branchOrigId: 11, branchAtStart: true }, // Janaki East Junction (-46.5, 128.5)
     { trunkOrigId: 0, branchOrigId: 9, branchAtStart: true }, // Lumbini SE Park Corridor (-205, 178.5)
+    { trunkOrigId: 0, branchOrigId: 9, branchAtStart: false }, // Lumbini NE Park Corridor (-205, 20.43)
     { trunkOrigId: 0, branchOrigId: 10, branchAtStart: true }, // Janaki South / Pashupati Y-Junction (-92, 168)
     { trunkOrigId: 0, branchOrigId: 13, branchAtStart: true }, // Boudha North Junction (-308, 178.5)
     { trunkOrigId: 12, branchOrigId: 14, branchAtStart: true }, // Boudha E/S Y-Junction (-212, 301)
@@ -3050,9 +3074,9 @@ export function createCurbedRoads(
     crosswalkPlacements.push(cw);
   };
 
-  const chainCrosswalks: Array<Array<{ dist: number; withStopBar: boolean }>> = preparedChains.map(
+  const chainCrosswalks: Array<Array<{ dist: number; withStopBar: boolean; approachDir: 1 | -1 }>> = preparedChains.map(
     ({ wi, len }, chainIdx) => {
-      const list: Array<{ dist: number; withStopBar: boolean }> = [];
+      const list: Array<{ dist: number; withStopBar: boolean; approachDir: 1 | -1 }> = [];
       if (len < 12) return list;
 
       const clip = branchClipBounds.get(chainIdx) ?? { startU: 0, endU: len };
@@ -3061,22 +3085,22 @@ export function createCurbedRoads(
       if (usableEnd - usableStart < 8.0) return list;
 
       if (wi.startSpawnPlaza) {
-        list.push({ dist: Math.min(usableEnd - 2.0, usableStart + 2.8), withStopBar: false });
+        list.push({ dist: Math.min(usableEnd - 2.0, usableStart + 2.8), withStopBar: false, approachDir: -1 });
       }
       if (wi.endSpawnPlaza) {
-        list.push({ dist: Math.max(usableStart + 2.0, usableEnd - 2.8), withStopBar: false });
+        list.push({ dist: Math.max(usableStart + 2.0, usableEnd - 2.8), withStopBar: false, approachDir: 1 });
       }
       if (wi.startGate && usableEnd - usableStart > 14.0) {
-        list.push({ dist: usableStart + 3.2, withStopBar: true });
+        list.push({ dist: usableStart + 3.2, withStopBar: true, approachDir: -1 });
       }
       if (wi.endGate && usableEnd - usableStart > 14.0) {
-        list.push({ dist: usableEnd - 3.2, withStopBar: true });
+        list.push({ dist: usableEnd - 3.2, withStopBar: true, approachDir: 1 });
       }
       for (const jp of junctionPlans) {
         if (jp.branchIdx === chainIdx && usableEnd - usableStart > 16.0) {
           const dCw = jp.branchAtStart ? jp.uBranchMouth + 4.2 : jp.uBranchMouth - 4.2;
           if (dCw > usableStart + 1.5 && dCw < usableEnd - 1.5) {
-            list.push({ dist: dCw, withStopBar: true });
+            list.push({ dist: dCw, withStopBar: true, approachDir: jp.branchAtStart ? -1 : 1 });
           }
         }
       }
@@ -3095,12 +3119,12 @@ export function createCurbedRoads(
       if (sCur.inPond) continue;
       const tanY = (sNext.deckY - sPrev.deckY) / Math.max(0.1, sNext.dist - sPrev.dist);
 
-      // Conforming stop bar paint: sample the ribbon exactly where the bar sits
-      // (1.48m ahead of the crosswalk, two rows along the road, five columns across)
-      // and use the same junction / road-overlap crown reduction as the ribbon.
+      // Conforming stop bar paint: placed on the approaching side of the crosswalk
+      // (1.90m center-to-center = 0.86m clear gap past zebra bars), spanning cleanly from
+      // the centerline (0.08m) flush to the inner edge of the white shoulder line (halfW - 0.515m).
       let stopBar: RoadCrosswalkPlacement['stopBar'];
       if (cwSpec.withStopBar) {
-        const dBar = cwSpec.dist - 1.48;
+        const dBar = cwSpec.dist - cwSpec.approachDir * 1.90;
         const barCrownAt = (sp: ChainSample, d: number): number => {
           let onJunction = false;
           for (const jp of junctionPlans) {
@@ -3123,10 +3147,16 @@ export function createCurbedRoads(
           if (otherD < 5.2) lift *= THREE.MathUtils.smoothstep(otherD, 1.8, 5.2);
           return lift;
         };
-        const halfW = sCur.halfW;
-        const barOff = (halfW - 0.55) * 0.5;
-        const innerOff = barOff - 0.78;
-        const outerOff = barOff + 0.78;
+        const sBar = sampleSmoothAtDist(
+          chainIdx,
+          THREE.MathUtils.clamp(dBar, 0, preparedChains[chainIdx].len),
+        );
+        const halfW = sBar.halfW;
+        const laneIn = cwSpec.approachDir * 0.08;
+        const laneOut = cwSpec.approachDir * Math.max(0.6, halfW - 0.515);
+        // Always sort cross ascending so triangle winding stays +Y (upward).
+        const innerOff = Math.min(laneIn, laneOut);
+        const outerOff = Math.max(laneIn, laneOut);
         const cross: number[] = [];
         const u: number[] = [];
         for (let c = 0; c < 5; c++) {
@@ -3136,20 +3166,23 @@ export function createCurbedRoads(
           u.push(f);
         }
         const rows: NonNullable<RoadCrosswalkPlacement['stopBar']>['rows'] = [];
-        let barValid = dBar > 0.5;
-        for (const ds of [-0.15, 0.15]) {
-          const sp = sampleSmoothAtDist(chainIdx, Math.max(0, dBar + ds));
+        let barValid = dBar > 0.5 && dBar < preparedChains[chainIdx].len - 0.5;
+        for (const ds of [-0.16, 0.16]) {
+          const sp = sampleSmoothAtDist(
+            chainIdx,
+            THREE.MathUtils.clamp(dBar + ds, 0, preparedChains[chainIdx].len),
+          );
           const inBridgeZone =
             sp.centerX > BRIDGE_BOUNDS.minX - 3.12 &&
             sp.centerX < BRIDGE_BOUNDS.maxX + 1.84 &&
             Math.abs(sp.centerZ - BRIDGE_BOUNDS.centerZ) <= 4.5;
           if (sp.inPond || inBridgeZone) barValid = false;
           rows.push({
-            x: sp.centerX,
+            x: sBar.centerX + sBar.tanX * ds,
             y: sp.deckY,
-            z: sp.centerZ,
-            dirX: sp.dirX,
-            dirZ: sp.dirZ,
+            z: sBar.centerZ + sBar.tanZ * ds,
+            dirX: sBar.dirX,
+            dirZ: sBar.dirZ,
             crownLift: barCrownAt(sp, dBar + ds),
           });
         }
@@ -3182,9 +3215,9 @@ export function createCurbedRoads(
     deckY: number,
     halfW: number,
   ) => {
-    const slabGeo = new THREE.BoxGeometry(halfW * 2 + 0.56, 0.14, 0.36);
+    const slabGeo = new THREE.BoxGeometry(halfW * 2 + 0.56, 0.14, 0.32);
     const slab = new THREE.Mesh(slabGeo, curbMat);
-    slab.position.set(cx, deckY - 0.055, cz);
+    slab.position.set(cx, deckY - 0.056, cz);
     slab.rotation.y = Math.atan2(tanX, tanZ);
     slab.receiveShadow = true;
     slab.castShadow = true;
@@ -3662,9 +3695,12 @@ export function createCurbedRoads(
         const skip = side === -1 ? rm.skipLeft : rm.skipRight;
         const bx = side === -1 ? sp.lx : sp.rxp;
         const bz = side === -1 ? sp.lz : sp.rzp;
-        // Kerb runs stop at the bridge west stair front plane (see clampBridgeWestHeadX)
+        // Kerb runs stop squarely at the bridge west granite header/anchor piers
         const endsAtWestStep =
-          !skip && bx > BRIDGE_WEST_STEP_FRONT_X - 0.01 && bx < BRIDGE_BOUNDS.maxX && Math.abs(bz - BRIDGE_BOUNDS.centerZ) <= 4.0;
+          !skip &&
+          bx > BRIDGE_WEST_STEP_FRONT_X - 0.10 &&
+          bx < BRIDGE_BOUNDS.maxX &&
+          Math.abs(bz - BRIDGE_BOUNDS.centerZ) <= 4.0;
         if (skip || endsAtWestStep) {
           if (runPts.length > 0) flush(true);
           endsAtJunction.start = true;
@@ -3727,11 +3763,11 @@ export function createCurbedRoads(
       const sp1 = rm1.sample;
 
       const insideBridge0 =
-        sp0.centerX > BRIDGE_BOUNDS.minX - 3.12 &&
+        sp0.centerX > BRIDGE_WEST_STEP_FRONT_X + 0.01 &&
         sp0.centerX < BRIDGE_BOUNDS.maxX + 1.84 &&
         Math.abs(sp0.centerZ - BRIDGE_BOUNDS.centerZ) <= 4.5;
       const insideBridge1 =
-        sp1.centerX > BRIDGE_BOUNDS.minX - 3.12 &&
+        sp1.centerX > BRIDGE_WEST_STEP_FRONT_X + 0.01 &&
         sp1.centerX < BRIDGE_BOUNDS.maxX + 1.84 &&
         Math.abs(sp1.centerZ - BRIDGE_BOUNDS.centerZ) <= 4.5;
       if ((insideBridge0 && insideBridge1) || (sp0.inPond && sp1.inPond)) continue;
