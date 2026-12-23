@@ -57,14 +57,14 @@ export function buildBoudhanathPlazaAndGompa(mats: StupaPbrMaterials): BoudhaPla
   // 1. GRANITE KORA PLAZA DECK & GATE ENTRANCE APRONS
   // =========================================================================
   const plazaSlab = new THREE.Mesh(
-    new THREE.BoxGeometry(c.halfSize * 2, 0.22, c.halfSize * 2),
+    new THREE.BoxGeometry(c.halfSize * 2, 0.90, c.halfSize * 2),
     mats.graniteFlagstoneMat,
   );
-  plazaSlab.position.set(0, c.plazaY - 0.11, 0);
+  plazaSlab.position.set(0, c.plazaY - 0.45, 0);
   plazaSlab.receiveShadow = true;
   staticGroup.add(plazaSlab);
 
-  // Outer stone approach aprons cleanly bridging roads to South Kora Dwar, East & North gates (flush at ±58.0 with zero overlap)
+  // Outer stone approach aprons cleanly bridging roads to South Kora Dwar, East & North gates (flush at ±66.0 with zero overlap)
   const aprons: Array<[number, number, number, number]> = [
     [0, c.halfSize + 3.252, 9.2, 6.5],
     [c.halfSize + 3.252, 0, 6.5, 8.4],
@@ -72,10 +72,10 @@ export function buildBoudhanathPlazaAndGompa(mats: StupaPbrMaterials): BoudhaPla
   ];
   for (const [ax, az, aw, ad] of aprons) {
     const apron = new THREE.Mesh(
-      createUvScaledBox(aw, 0.22, ad, 2.4, 2.4),
+      createUvScaledBox(aw, 0.90, ad, 2.4, 2.4),
       mats.graniteFlagstoneMat,
     );
-    apron.position.set(ax, c.plazaY - 0.11, az);
+    apron.position.set(ax, c.plazaY - 0.45, az);
     apron.receiveShadow = true;
     staticGroup.add(apron);
   }

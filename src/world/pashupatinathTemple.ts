@@ -70,9 +70,10 @@ function addSegmentedPlinthRing(
     sz: number,
     trimRimX: number,
   ) => {
-    const bodyH = Math.max(0.1, height - 0.10);
-    const slab = new THREE.Mesh(new THREE.BoxGeometry(sx, bodyH, sz), bodyMat);
-    slab.position.set(cx, yBot + bodyH * 0.5, cz);
+    const rawBodyH = Math.max(0.1, height - 0.10);
+    const bodyEmbed = 0.18;
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(sx, rawBodyH + bodyEmbed, sz), bodyMat);
+    slab.position.set(cx, yBot + rawBodyH * 0.5 - bodyEmbed * 0.5, cz);
     slab.castShadow = true;
     slab.receiveShadow = true;
 
@@ -193,11 +194,12 @@ export function buildPashupatinathMainPagoda(
   // =========================================================================
   // Central square upper deck base (top sits 5cm below sanctumDeck to avoid Z-fighting)
   const coreH = c.plinthDeckY - c.courtyardY - 0.05;
+  const coreEmbed = 0.18;
   const coreSlab = new THREE.Mesh(
-    new THREE.BoxGeometry(c.plinthDeckHalf * 2, coreH, c.plinthDeckHalf * 2),
+    new THREE.BoxGeometry(c.plinthDeckHalf * 2, coreH + coreEmbed, c.plinthDeckHalf * 2),
     mats.granitePlinthMat,
   );
-  coreSlab.position.y = c.courtyardY + coreH * 0.5;
+  coreSlab.position.y = c.courtyardY + coreH * 0.5 - coreEmbed * 0.5;
   coreSlab.receiveShadow = true;
   coreSlab.castShadow = true;
   group.add(coreSlab);

@@ -2144,9 +2144,9 @@ export function addMandalaTierMoldings(
     geo.computeVertexNormals();
   };
 
-  // 1. Chamfered granite water-table foot skirt at bottom of Mandala plinth (yBottom .. yBottom + 0.17)
+  // 1. Chamfered granite water-table foot skirt seated solidly into slab below (yBottom - 0.02 .. yBottom + 0.17)
   const baseSkirtGeo = new THREE.ExtrudeGeometry(shape, {
-    depth: 0.13,
+    depth: 0.15,
     bevelEnabled: true,
     bevelThickness: 0.02,
     bevelSize: 0.12,
@@ -2155,7 +2155,7 @@ export function addMandalaTierMoldings(
   baseSkirtGeo.rotateX(-Math.PI * 0.5);
   applyPerimeterUv(baseSkirtGeo, 2.5, 0.25);
   const baseSkirt = addCleanStaticMesh(group, baseSkirtGeo, mats.graniteCurbMat, false, true, true);
-  baseSkirt.position.y = yBottom + 0.02;
+  baseSkirt.position.y = yBottom;
 
   // Strictly disjoint, monotonically corbeled upper molding courses (zero bevel intersections or Z-fighting!)
   // 2. Dachi brick-red terracotta stringcourse frieze (yTop - 0.285 .. yTop - 0.215, +0.028m proud)

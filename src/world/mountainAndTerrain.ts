@@ -389,6 +389,237 @@ export function applyTerrainMultiLayerShader(
   };
 }
 
+/**
+ * Dedicated world-space multi-layer PBR shader for road embankments and gravel shoulders.
+ * Matches the main valley terrain's exact world-space grass UVs, noise breakup, roughness, AO,
+ * and aerial haze so the embankment blends seamlessly with zero mipmap flattening or hard edges.
+ */
+function applyRoadEmbankmentShader(
+  mat: THREE.MeshStandardMaterial,
+  textures: ProceduralTextureSet,
+): void {
+  mat.customProgramCacheKey = () => 'road-embankment-multilayer-v1';
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uHazeColor = WORLD_HAZE_UNIFORMS.uHazeColor;
+    shader.uniforms.uSunDir = WORLD_HAZE_UNIFORMS.uSunDir;
+    shader.uniforms.uSunColor = WORLD_HAZE_UNIFORMS.uSunColor;
+    shader.uniforms.uHazeDensity = WORLD_HAZE_UNIFORMS.uHazeDensity;
+    shader.uniforms.uHeightFalloff = WORLD_HAZE_UNIFORMS.uHeightFalloff;
+    shader.uniforms.uMaxHaze = WORLD_HAZE_UNIFORMS.uMaxHaze;
+
+    shader.uniforms.uGrassMap = { value: textures.meadowMap };
+    shader.uniforms.uGrassNormal = { value: textures.meadowNormal };
+    shader.uniforms.uGrassRough = { value: textures.meadowRough };
+    shader.uniforms.uGrassAo = { value: textures.meadowAo ?? textures.meadowRough };
+
+    shader.uniforms.uPebbleMap = { value: textures.pebbleMap ?? textures.meadowMap };
+    shader.uniforms.uPebbleNormal = { value: textures.pebbleNormal ?? textures.rockNormal };
+    shader.uniforms.uPebbleRough = { value: textures.pebbleRough ?? textures.meadowRough };
+    shader.uniforms.uPebbleAo = { value: textures.pebbleAo ?? textures.rockAo };
+
+    shader.uniforms.uRockMap = { value: textures.rockMap ?? textures.meadowMap };
+    shader.uniforms.uRockNormal = { value: textures.rockNormal };
+    shader.uniforms.uRockRough = { value: textures.rockRough ?? textures.meadowRough };
+    shader.uniforms.uRockAo = { value: textures.rockAo };
+
+    shader.vertexShader = `
+      attribute float aEmbCross;
+      attribute float aEmbDrop;
+      varying vec3 vHazeWorldPos;
+      varying vec3 vEmbWorldPos;
+      varying float vEmbCross;
+      varying float vEmbDrop;
+      ${shader.vertexShader}
+    `.replace(
+      '#include <project_vertex>',
+      `vEmbCross = aEmbCross;
+       vEmbDrop = aEmbDrop;
+       vHazeWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
+       vEmbWorldPos = vHazeWorldPos;
+       #include <project_vertex>`,
+    );
+
+    shader.fragmentShader = `
+      uniform vec3 uHazeColor;
+      uniform vec3 uSunDir;
+      uniform vec3 uSunColor;
+      uniform float uHazeDensity;
+      uniform float uHeightFalloff;
+      uniform float uMaxHaze;
+
+      uniform sampler2D uGrassMap;
+      uniform sampler2D uGrassNormal;
+      uniform sampler2D uGrassRough;
+      uniform sampler2D uGrassAo;
+
+      uniform sampler2D uPebbleMap;
+      uniform sampler2D uPebbleNormal;
+      uniform sampler2D uPebbleRough;
+      uniform sampler2D uPebbleAo;
+
+      uniform sampler2D uRockMap;
+      uniform sampler2D uRockNormal;
+      uniform sampler2D uRockRough;
+      uniform sampler2D uRockAo;
+
+      varying vec3 vHazeWorldPos;
+      varying vec3 vEmbWorldPos;
+      varying float vEmbCross;
+      varying float vEmbDrop;
+
+      float embHash21(vec2 p) {
+        p = fract(p * vec2(123.34, 456.21));
+        p += dot(p, p + 45.32);
+        return fract(p.x * p.y);
+      }
+
+      float embVNoise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        float a = embHash21(i);
+        float b = embHash21(i + vec2(1.0, 0.0));
+        float c = embHash21(i + vec2(0.0, 1.0));
+        float d = embHash21(i + vec2(1.0, 1.0));
+        return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+      }
+
+      float embFbm2(vec2 p) {
+        float v = embVNoise(p) * 0.62;
+        v += embVNoise(p * 2.13 + vec2(7.4, 3.1)) * 0.28;
+        v += embVNoise(p * 4.57 + vec2(1.9, 13.7)) * 0.10;
+        return v;
+      }
+
+      vec2 embRot2(vec2 p, float a) {
+        float c = cos(a);
+        float s = sin(a);
+        return vec2(c * p.x - s * p.y, s * p.x + c * p.y);
+      }
+      ${shader.fragmentShader}
+    `
+      .replace(
+        '#include <map_fragment>',
+        `float embBlendRough = 0.92;
+         vec3 embBlendMapN = vec3(0.0, 0.0, 1.0);
+         float embBlendAo = 1.0;
+         {
+           vec2 tPos = vec2(vEmbWorldPos.x, -vEmbWorldPos.z);
+           float macroVar = embFbm2(tPos * 0.085);
+           float sunDapple = embFbm2(tPos * 0.031 + vec2(3.1, 7.7));
+           float cloverVar = embFbm2(tPos * 0.23 + vec2(11.2, 5.4));
+           float detailBreak = embFbm2(tPos * 0.44 + vec2(17.3, 9.1));
+           float gravelBreak = embFbm2(tPos * 1.95 + vec2(5.7, 23.4));
+           float fineGrit = embVNoise(tPos * 6.8);
+
+           // Exact world-space grass sampling matching main terrain shader
+           vec2 uvGrassA = tPos * 0.175;
+           vec2 uvGrassB = embRot2(tPos * 0.068, 0.58) + vec2(0.37, 0.71);
+           vec3 gAlb = mix(texture2D(uGrassMap, uvGrassA).rgb, texture2D(uGrassMap, uvGrassB).rgb, 0.36);
+           gAlb *= mix(0.86, 1.18, sunDapple) * mix(0.91, 1.09, cloverVar) * mix(0.92, 1.08, macroVar);
+           vec3 gNorm = normalize(mix(texture2D(uGrassNormal, uvGrassA).xyz * 2.0 - 1.0, texture2D(uGrassNormal, uvGrassB).xyz * 2.0 - 1.0, 0.34));
+           float gRough = mix(texture2D(uGrassRough, uvGrassA).g, texture2D(uGrassRough, uvGrassB).g, 0.34);
+           float gAo = mix(texture2D(uGrassAo, uvGrassA).r, texture2D(uGrassAo, uvGrassB).r, 0.34);
+
+           // High-detail crushed Himalayan granite-shingle drainage shoulder
+           vec2 uvPebA = tPos * 1.15 + vec2(detailBreak - 0.5, macroVar - 0.5) * 0.10;
+           vec2 uvPebB = embRot2(tPos * 0.68, 0.72) + vec2(0.41, 0.27);
+           vec3 pAlb = mix(texture2D(uPebbleMap, uvPebA).rgb, texture2D(uPebbleMap, uvPebB).rgb, 0.44);
+           pAlb *= mix(vec3(0.92, 0.90, 0.86), vec3(1.14, 1.11, 1.06), fineGrit);
+           vec3 pNorm = normalize(mix(texture2D(uPebbleNormal, uvPebA).xyz * 2.0 - 1.0, texture2D(uPebbleNormal, uvPebB).xyz * 2.0 - 1.0, 0.44));
+           float pRough = mix(texture2D(uPebbleRough, uvPebA).g, texture2D(uPebbleRough, uvPebB).g, 0.44);
+           float pAo = mix(texture2D(uPebbleAo, uvPebA).r, texture2D(uPebbleAo, uvPebB).r, 0.44);
+
+           // Exposed weathered limestone & alpine bank subsoil for steeper road ramps
+           vec2 uvRockA = tPos * 0.22;
+           vec2 uvRockB = embRot2(tPos * 0.11, -0.48) + vec2(0.19, 0.63);
+           vec3 rAlb = mix(texture2D(uRockMap, uvRockA).rgb, texture2D(uRockMap, uvRockB).rgb, 0.42);
+           rAlb *= vec3(0.96, 0.93, 0.86);
+           vec3 rNorm = normalize(mix(texture2D(uRockNormal, uvRockA).xyz * 2.0 - 1.0, texture2D(uRockNormal, uvRockB).xyz * 2.0 - 1.0, 0.42));
+           float rRough = mix(texture2D(uRockRough, uvRockA).g, texture2D(uRockRough, uvRockB).g, 0.42);
+           float rAo = mix(texture2D(uRockAo, uvRockA).r, texture2D(uRockAo, uvRockB).r, 0.42);
+
+           // Ragged organic shoulder edge breakup so gravel naturally spills into grass
+           float raggedCross = vEmbCross + (gravelBreak - 0.5) * 0.18 + (detailBreak - 0.5) * 0.10;
+           float shoulderMask = 1.0 - smoothstep(0.17, 0.36, raggedCross);
+           // Subsoil & alpine rock strata peek through on taller, steeper embankment cuts
+           float steepFactor = smoothstep(0.32, 0.88, vEmbDrop);
+           float screeBand =
+             smoothstep(0.24, 0.44, raggedCross) *
+             (1.0 - smoothstep(0.56, 0.82, raggedCross)) *
+             steepFactor *
+             smoothstep(0.32, 0.72, detailBreak + (gravelBreak - 0.5) * 0.35);
+
+           // Blend gravel -> scree -> exact world-matched valley meadow turf
+           vec3 col = mix(gAlb, rAlb, screeBand * 0.72);
+           vec3 nrm = mix(gNorm, rNorm, screeBand * 0.72);
+           float rgh = mix(gRough, rRough, screeBand * 0.72);
+           float ao = mix(gAo, rAo, screeBand * 0.72);
+
+           col = mix(col, pAlb, shoulderMask * 0.92);
+           nrm = mix(nrm, pNorm, shoulderMask * 0.92);
+           rgh = mix(rgh, pRough, shoulderMask * 0.92);
+           ao = mix(ao, pAo, shoulderMask * 0.92);
+
+           // Subtle damp moss & concrete curb-heel contact shadow right behind curb wall
+           float curbHeel = 1.0 - smoothstep(0.0, 0.14, vEmbCross);
+           float mossPocket = smoothstep(0.42, 0.78, gravelBreak) * (1.0 - smoothstep(0.05, 0.28, vEmbCross));
+           col = mix(col, col * vec3(0.54, 0.62, 0.44), mossPocket * 0.55);
+           col *= mix(1.0, 0.66, curbHeel * 0.65);
+           ao *= mix(1.0, 0.58, curbHeel * 0.78);
+
+           // Subtle grass edge lip shading only near curb transition; outer toe matches terrain 1:1
+           float toeBlend = smoothstep(0.76, 1.0, vEmbCross);
+           embBlendRough = clamp(mix(rgh, gRough, toeBlend), 0.25, 0.99);
+           embBlendMapN = normalize(mix(nrm, gNorm, toeBlend));
+           embBlendAo = clamp(mix(ao, gAo, toeBlend), 0.28, 1.0);
+           diffuseColor.rgb *= mix(col, gAlb, toeBlend * 0.85);
+         }`,
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `float roughnessFactor = roughness * embBlendRough;`,
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#if defined( USE_NORMALMAP_TANGENTSPACE )
+           vec3 mapN = embBlendMapN;
+           mapN.xy *= normalScale;
+           normal = normalize( tbn * mapN );
+         #endif`,
+      )
+      .replace(
+        '#include <aomap_fragment>',
+        `#ifdef USE_AOMAP
+           float ambientOcclusion = ( embBlendAo - 1.0 ) * aoMapIntensity + 1.0;
+           reflectedLight.indirectDiffuse *= ambientOcclusion;
+           #if defined( USE_ENVMAP ) && defined( STANDARD )
+             float dotNV = saturate( dot( geometryNormal, geometryViewDir ) );
+             reflectedLight.indirectSpecular *= computeSpecularOcclusion( dotNV, ambientOcclusion, material.roughness );
+           #endif
+         #endif`,
+      )
+      .replace(
+        '#include <fog_fragment>',
+        `#include <fog_fragment>
+        {
+          vec3 toFrag = vHazeWorldPos - cameraPosition;
+          float fragDist = length(toFrag);
+          vec3 rayDir = toFrag / max(fragDist, 0.0001);
+          float camH = max(cameraPosition.y, -2.0);
+          float fragH = max(vHazeWorldPos.y, -2.0);
+          float avgH = mix(camH, fragH, 0.48);
+          float heightAtten = exp(-max(0.0, avgH + 1.5) * uHeightFalloff);
+          float opticalDepth = max(0.0, fragDist - 18.0) * uHazeDensity * (0.34 + 0.66 * heightAtten);
+          float hazeFactor = clamp(1.0 - exp(-opticalDepth), 0.0, uMaxHaze);
+          float sunScatter = pow(max(dot(rayDir, normalize(uSunDir)), 0.0001), 5.0);
+          vec3 aerialTint = mix(uHazeColor, mix(uHazeColor, uSunColor, 0.42), sunScatter * 0.65);
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, aerialTint, hazeFactor);
+        }`,
+      );
+  };
+}
+
 export interface AnimatedWaterController {
   group: THREE.Group;
   update: (elapsed: number) => void;
@@ -473,17 +704,22 @@ function getPlacementRoadCurves(): THREE.CatmullRomCurve3[] {
   return finalizedRoadCurves ?? buildRoadCurves();
 }
 
-// West head of the suspension bridge: the flush granite road-header apron and trench drain sit at
-// x = BRIDGE_BOUNDS.minX - 3.60 (18.90) with top at 0.77m. Asphalt terminates square against the
-// granite header band with zero crown offset or degenerate fold.
+// West and East heads of the suspension bridge:
+// - West flush granite road-header apron & trench drain sit at x = BRIDGE_BOUNDS.minX - 3.60 (18.90), top 0.77m.
+// - East flush granite threshold apron sits at x = BRIDGE_BOUNDS.maxX + 1.88, top deckY + 0.010m.
+// Asphalt & curbing terminate square against both granite header bands with zero gaps or degenerate folds.
 const BRIDGE_WEST_STEP_FRONT_X = BRIDGE_BOUNDS.minX - 3.60; // 18.90
+const BRIDGE_EAST_HEAD_X = BRIDGE_BOUNDS.maxX + 1.88;
 const BRIDGE_WEST_LANDING_Y = BRIDGE_BOUNDS.deckY - 0.28; // 0.77
 function clampBridgeWestHeadX(x: number, z: number): number {
-  return x > BRIDGE_WEST_STEP_FRONT_X &&
-    x < BRIDGE_BOUNDS.maxX &&
-    Math.abs(z - BRIDGE_BOUNDS.centerZ) <= 4.0
-    ? BRIDGE_WEST_STEP_FRONT_X
-    : x;
+  if (Math.abs(z - BRIDGE_BOUNDS.centerZ) > 4.0) return x;
+  if (x > BRIDGE_WEST_STEP_FRONT_X && x < (BRIDGE_BOUNDS.minX + BRIDGE_BOUNDS.maxX) * 0.5) {
+    return BRIDGE_WEST_STEP_FRONT_X;
+  }
+  if (x >= (BRIDGE_BOUNDS.minX + BRIDGE_BOUNDS.maxX) * 0.5 && x < BRIDGE_EAST_HEAD_X) {
+    return BRIDGE_EAST_HEAD_X;
+  }
+  return x;
 }
 
 interface RoadSampleGrid {
@@ -1610,24 +1846,44 @@ export function createInstancedGrassField(terrainMesh?: THREE.Mesh): AnimatedGra
   }
 
   if (pebbleSpots.length > 0) {
-    const pebGeo = new THREE.IcosahedronGeometry(0.14, 1);
+    const pebGeo = new THREE.IcosahedronGeometry(0.145, 2);
+    const pPos = pebGeo.attributes.position;
+    for (let vi = 0; vi < pPos.count; vi++) {
+      const vx = pPos.getX(vi);
+      const vy = pPos.getY(vi);
+      const vz = pPos.getZ(vi);
+      const facet =
+        0.84 +
+        0.18 * Math.sin(vx * 24.0 + vy * 19.0) * Math.cos(vz * 21.0 - vx * 11.0) +
+        0.09 * Math.cos(vy * 33.0 + vz * 27.0);
+      const baseFlatten = vy < 0 ? 0.56 : 0.92;
+      pPos.setXYZ(vi, vx * facet, vy * facet * baseFlatten, vz * facet);
+    }
+    pebGeo.computeVertexNormals();
     const pebMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      roughness: 0.85,
+      color: 0xc2beb6,
+      roughness: 0.91,
+      metalness: 0.04,
+      flatShading: true,
     });
     const pebMesh = new THREE.InstancedMesh(pebGeo, pebMat, pebbleSpots.length);
     pebbleSpots.forEach((pb, idx) => {
       const y = sampleTerrainMeshHeight(terrainMesh, pb.x, pb.z);
-      _vec3.set(pb.x, y - 0.008, pb.z);
-      _quat.setFromEuler(_euler.set(idx * 0.3, pb.rot, idx * 0.2));
-      _scale.set(pb.scale * 1.25, pb.scale * 0.45, pb.scale * 0.95);
+      _vec3.set(pb.x, y - 0.012, pb.z);
+      _quat.setFromEuler(_euler.set((idx % 5 - 2) * 0.08, pb.rot, ((idx * 3) % 5 - 2) * 0.08));
+      _scale.set(pb.scale * 1.18, pb.scale * 0.52, pb.scale * 0.92);
       _mat4.compose(_vec3, _quat, _scale);
       pebMesh.setMatrixAt(idx, _mat4);
-      _color.setHex(idx % 2 === 0 ? 0x7a7e82 : 0x8a8175);
+      const tone = idx % 4;
+      _color.setHex(
+        tone === 0 ? 0x8f949a : tone === 1 ? 0x9b9284 : tone === 2 ? 0x838a7c : 0xa39b8e,
+      );
       pebMesh.setColorAt(idx, _color);
     });
     pebMesh.instanceMatrix.needsUpdate = true;
     if (pebMesh.instanceColor) pebMesh.instanceColor.needsUpdate = true;
+    pebMesh.castShadow = true;
+    pebMesh.receiveShadow = true;
     pebMesh.computeBoundingSphere();
     group.add(pebMesh);
   }
@@ -2202,9 +2458,14 @@ export function createCurbedRoads(
 
   const embPositions: number[] = [];
   const embUvs: number[] = [];
-  const embColors: number[] = [];
+  const embCrossAttr: number[] = [];
+  const embDropAttr: number[] = [];
   const embIndices: number[] = [];
   let embVertCount = 0;
+
+  const embShoulderStones: Array<{ x: number; y: number; z: number; sx: number; sy: number; sz: number; yaw: number; tone: number }> = [];
+  const embGrassTufts: Array<{ x: number; y: number; z: number; s: number; yaw: number; tilt: number; tint: number }> = [];
+  const embWildflowers: Array<{ x: number; y: number; z: number; s: number; yaw: number; isGold: boolean }> = [];
 
   // Junction throat & curved corner-return asphalt geometry (requires identical attrs to roadGeo!)
   const juncPositions: number[] = [];
@@ -2318,35 +2579,181 @@ export function createCurbedRoads(
       for (let i = 0; i < groundedPts.length; i++) {
         maxDrop = Math.max(maxDrop, groundedPts[i].topY - 0.08 - groundedPts[i].tyOut);
       }
-      if (maxDrop > 0.24) {
+      if (maxDrop > 0.14) {
         const embStarts: number[] = [];
+        let lastDetailDist = -999;
+        let runDist = 0;
         for (let i = 0; i < groundedPts.length; i++) {
           const pt = groundedPts[i];
+          if (i > 0) {
+            runDist += Math.hypot(pt.ox - groundedPts[i - 1].ox, pt.oz - groundedPts[i - 1].oz);
+          }
           const outX = pt.ox - pt.ix;
           const outZ = pt.oz - pt.iz;
           const outLen = Math.hypot(outX, outZ) || 1;
           const ux = outX / outLen;
           const uz = outZ / outLen;
+
           const drop = Math.max(0, pt.topY - 0.08 - pt.tyOut);
-          const bermW = Math.min(1.65, 0.45 + drop * 1.65);
-          const topBermY = Math.max(pt.tyOut + 0.015, pt.topY - 0.075);
-          const toeX = pt.ox + ux * bermW;
-          const toeZ = pt.oz + uz * bermW;
-          const tyToe = terrainMesh ? sampleTerrainMeshHeight(terrainMesh, toeX, toeZ) : groundHeightAt(toeX, toeZ);
-          const toeY = tyToe - 0.14;
-          const es = embVertCount;
+          // Organic waviness along the outer meadow seam so the verge never cuts a ruler-straight line
+          const edgeWave =
+            Math.sin(pt.ox * 0.62 + pt.oz * 0.49) * 0.22 +
+            Math.cos(pt.ox * 1.18 - pt.oz * 0.91) * 0.11;
+          const shoulderW = THREE.MathUtils.clamp(0.32 + edgeWave * 0.18, 0.24, 0.46);
+          const bermW = THREE.MathUtils.clamp(0.95 + drop * 2.05 + edgeWave, 0.82, 2.55);
+          const midW = THREE.MathUtils.lerp(shoulderW, bermW, 0.48);
+
           const ox0 = pt.ox - ux * 0.04;
           const oz0 = pt.oz - uz * 0.04;
-          embPositions.push(ox0, topBermY, oz0, toeX, toeY, toeZ);
-          embUvs.push(ox0 / 7.58, oz0 / 7.58, toeX / 7.58, toeZ / 7.58);
-          embColors.push(0.84, 0.92, 0.78, 0.84, 0.92, 0.78);
-          embVertCount += 2;
+          const shX = pt.ox + ux * shoulderW;
+          const shZ = pt.oz + uz * shoulderW;
+          const mdX = pt.ox + ux * midW;
+          const mdZ = pt.oz + uz * midW;
+          const toeX = pt.ox + ux * bermW;
+          const toeZ = pt.oz + uz * bermW;
+
+          const tySh = terrainMesh ? sampleTerrainMeshHeight(terrainMesh, shX, shZ) : groundHeightAt(shX, shZ);
+          const tyMid = terrainMesh ? sampleTerrainMeshHeight(terrainMesh, mdX, mdZ) : groundHeightAt(mdX, mdZ);
+          const tyToe = terrainMesh ? sampleTerrainMeshHeight(terrainMesh, toeX, toeZ) : groundHeightAt(toeX, toeZ);
+
+          // 4-row concave civil-engineering bank profile:
+          // curb heel -> slight-slope crushed gravel shoulder -> organic S-curved turf slope -> flush feathered meadow toe
+          const topBermY = Math.max(pt.tyOut + 0.012, pt.topY - 0.068);
+          const shY = Math.max(tySh + 0.008, THREE.MathUtils.lerp(topBermY - 0.022, tySh + 0.012, 0.16));
+          const midBlend = 0.56;
+
+          // Guard junction embankment skirts from poking into neighboring road decks
+          const toeClearD = minDistToOtherRoad(-1, toeX, toeZ);
+          const nearAdjacentRoad = toeClearD < 2.25;
+          const safeBermW = nearAdjacentRoad
+            ? Math.max(0.28, bermW - (2.25 - toeClearD) * 0.95)
+            : bermW;
+          const safeMidW = THREE.MathUtils.lerp(shoulderW, safeBermW, 0.48);
+          const sMdX = pt.ox + ux * safeMidW;
+          const sMdZ = pt.oz + uz * safeMidW;
+          const sToeX = pt.ox + ux * safeBermW;
+          const sToeZ = pt.oz + uz * safeBermW;
+          const sTyMid = nearAdjacentRoad
+            ? terrainMesh ? sampleTerrainMeshHeight(terrainMesh, sMdX, sMdZ) : groundHeightAt(sMdX, sMdZ)
+            : tyMid;
+          const sTyToe = nearAdjacentRoad
+            ? terrainMesh ? sampleTerrainMeshHeight(terrainMesh, sToeX, sToeZ) : groundHeightAt(sToeX, sToeZ)
+            : tyToe;
+          const sMidY = Math.max(
+            sTyMid + 0.004,
+            THREE.MathUtils.lerp(shY, sTyToe, midBlend) + Math.min(0.06, drop * 0.08),
+          );
+          const sToeY = sTyToe - 0.032;
+
+          const es = embVertCount;
+          embPositions.push(
+            ox0, topBermY, oz0,
+            shX, shY, shZ,
+            sMdX, sMidY, sMdZ,
+            sToeX, sToeY, sToeZ,
+          );
+          // Exact 1/5.714 world-scale UVs matching terrain uGrassMap frequency (0.175)
+          embUvs.push(
+            ox0 * 0.175, -oz0 * 0.175,
+            shX * 0.175, -shZ * 0.175,
+            sMdX * 0.175, -sMdZ * 0.175,
+            sToeX * 0.175, -sToeZ * 0.175,
+          );
+          embCrossAttr.push(0.0, 0.26, 0.64, 1.0);
+          embDropAttr.push(drop, drop, drop, drop);
+          embVertCount += 4;
           embStarts.push(es);
+
           if (i > 0) {
             const pe = embStarts[i - 1];
-            const a = pe, b = pe + 1, c = es, d = es + 1;
-            if (flipWinding) embIndices.push(a, b, c, b, d, c);
-            else embIndices.push(a, c, b, b, c, d);
+            for (let s = 0; s < 3; s++) {
+              const a = pe + s;
+              const b = pe + s + 1;
+              const c = es + s;
+              const d = es + s + 1;
+              if (flipWinding) embIndices.push(a, b, c, b, d, c);
+              else embIndices.push(a, c, b, b, c, d);
+            }
+          }
+
+          // Scatter grounded roadside micro-detail (granite shoulder cobbles, curved grass tufts & wildflowers)
+          const nearBridgeAbutment =
+            pt.ox > BRIDGE_WEST_STEP_FRONT_X - 0.55 &&
+            pt.ox < BRIDGE_EAST_HEAD_X + 0.55 &&
+            Math.abs(pt.oz - BRIDGE_BOUNDS.centerZ) <= 5.4;
+          if (!nearBridgeAbutment && !nearAdjacentRoad && runDist - lastDetailDist >= 0.62) {
+            lastDetailDist = runDist;
+            const h0 = Math.abs(Math.sin(pt.ox * 12.9898 + pt.oz * 78.233) * 43758.5453) % 1;
+            const h1 = Math.abs(Math.sin(pt.ox * 39.3468 - pt.oz * 11.135) * 28471.331) % 1;
+            const h2 = Math.abs(Math.sin(pt.ox * 73.156 + pt.oz * 52.235) * 19283.719) % 1;
+
+            // 1. Crushed granite shoulder cobble tucked along gravel verge (0.09..0.38m outside curb)
+            if (embShoulderStones.length < 3200 && h0 > 0.24) {
+              const stoneF = 0.08 + h1 * 0.30;
+              const sx = pt.ox + ux * stoneF;
+              const sz = pt.oz + uz * stoneF;
+              const stT = stoneF / Math.max(shoulderW, 0.05);
+              const sy =
+                stT <= 1.0
+                  ? THREE.MathUtils.lerp(topBermY, shY, stT)
+                  : THREE.MathUtils.lerp(shY, sMidY, Math.min(1, (stoneF - shoulderW) / Math.max(midW - shoulderW, 0.1)));
+              const baseS = 0.055 + h2 * 0.095;
+              embShoulderStones.push({
+                x: sx,
+                y: sy - baseS * 0.22,
+                z: sz,
+                sx: baseS * (1.0 + h0 * 0.55),
+                sy: baseS * (0.48 + h1 * 0.28),
+                sz: baseS * (0.85 + h2 * 0.45),
+                yaw: h0 * Math.PI * 2,
+                tone: Math.floor(h1 * 4),
+              });
+            }
+
+            // 2. Curved multi-blade 3D meadow grass tufts hugging gravel-to-turf seam & bank slope
+            if (embGrassTufts.length < 4800) {
+              const tuftCount = h1 > 0.42 ? 2 : 1;
+              for (let tk = 0; tk < tuftCount; tk++) {
+                const ht = (h0 + h2 * 0.7 + tk * 0.37) % 1;
+                const gFrac = tk === 0 ? 0.24 + ht * 0.32 : 0.48 + ht * 0.44;
+                const gx = pt.ox + ux * (bermW * gFrac) + uz * ((ht - 0.5) * 0.34);
+                const gz = pt.oz + uz * (bermW * gFrac) - ux * ((ht - 0.5) * 0.34);
+                const gy =
+                  gFrac < 0.30
+                    ? THREE.MathUtils.lerp(topBermY, shY, gFrac / 0.30)
+                    : gFrac < 0.64
+                      ? THREE.MathUtils.lerp(shY, sMidY, (gFrac - 0.30) / 0.34)
+                      : THREE.MathUtils.lerp(sMidY, sToeY + 0.032, (gFrac - 0.64) / 0.36);
+                embGrassTufts.push({
+                  x: gx,
+                  y: gy - 0.015,
+                  z: gz,
+                  s: 0.72 + ((ht * 1.9 + h1) % 0.65),
+                  yaw: ht * Math.PI * 2,
+                  tilt: (h2 - 0.5) * 0.22,
+                  tint: Math.floor(((ht + h0) % 1) * 4),
+                });
+              }
+            }
+
+            // 3. Occasional tiny roadside daisy / buttercup clover blossoms on lower meadow slope
+            if (embWildflowers.length < 700 && h2 > 0.76) {
+              const fFrac = 0.50 + h0 * 0.40;
+              const fx = pt.ox + ux * (bermW * fFrac);
+              const fz = pt.oz + uz * (bermW * fFrac);
+              const fy =
+                fFrac < 0.64
+                  ? THREE.MathUtils.lerp(shY, sMidY, (fFrac - 0.30) / 0.34)
+                  : THREE.MathUtils.lerp(sMidY, sToeY + 0.032, (fFrac - 0.64) / 0.36);
+              embWildflowers.push({
+                x: fx,
+                y: fy + 0.055,
+                z: fz,
+                s: 0.8 + h1 * 0.55,
+                yaw: h0 * Math.PI * 2,
+                isGold: h1 > 0.55,
+              });
+            }
           }
         }
       }
@@ -3215,14 +3622,53 @@ export function createCurbedRoads(
     deckY: number,
     halfW: number,
   ) => {
-    const slabGeo = new THREE.BoxGeometry(halfW * 2 + 0.56, 0.14, 0.32);
-    const slab = new THREE.Mesh(slabGeo, curbMat);
-    slab.position.set(cx, deckY - 0.056, cz);
-    slab.rotation.y = Math.atan2(tanX, tanZ);
-    slab.receiveShadow = true;
-    slab.castShadow = true;
-    slab.userData.nonCollidable = true;
-    group.add(slab);
+    const yaw = Math.atan2(tanX, tanZ);
+    const holder = new THREE.Group();
+    holder.position.set(cx, deckY, cz);
+    holder.rotation.y = yaw;
+
+    const totalW = halfW * 2 + 0.58;
+    // Deeply grounded footing slab so zero floating edge shows on sloped precinct approaches
+    const footing = new THREE.Mesh(new THREE.BoxGeometry(totalW, 0.42, 0.36), curbMat);
+    footing.position.y = -0.206;
+    footing.receiveShadow = true;
+    footing.castShadow = true;
+    footing.userData.nonCollidable = true;
+    holder.add(footing);
+
+    // Segmented dressed granite header capping stones
+    const segCount = Math.max(4, Math.round(totalW / 0.85));
+    const segW = totalW / segCount;
+    for (let si = 0; si < segCount; si++) {
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(segW - 0.018, 0.036, 0.30), curbMat);
+      cap.position.set(-totalW * 0.5 + (si + 0.5) * segW, -0.004, 0);
+      cap.receiveShadow = true;
+      cap.userData.nonCollidable = true;
+      holder.add(cap);
+    }
+
+    // Dark recessed neoprene expansion seal strip flush at the asphalt edge
+    const sealMat = new THREE.MeshStandardMaterial({
+      color: 0x181a1f,
+      roughness: 0.92,
+      metalness: 0.05,
+    });
+    const seal = new THREE.Mesh(new THREE.BoxGeometry(halfW * 2 + 0.04, 0.022, 0.048), sealMat);
+    seal.position.set(0, 0.005, -0.155);
+    seal.userData.nonCollidable = true;
+    holder.add(seal);
+
+    // Twin chamfered granite cheek end-stops capping left/right road curb terminations
+    for (const s of [-1, 1]) {
+      const endStop = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.16, 0.42), curbMat);
+      endStop.position.set(s * (halfW + 0.14), 0.045, 0);
+      endStop.castShadow = true;
+      endStop.receiveShadow = true;
+      endStop.userData.nonCollidable = true;
+      holder.add(endStop);
+    }
+
+    group.add(holder);
   };
 
   // Emit flush Spawn Plaza corner curb return fillets + asphalt fan wedges
@@ -3689,22 +4135,89 @@ export function createCurbedRoads(
         runPts = [];
       };
 
+      let prevEndedAtBridge = false;
       for (let i = 0; i < rings.length; i++) {
         const rm = rings[i];
         const sp = rm.sample;
         const skip = side === -1 ? rm.skipLeft : rm.skipRight;
         const bx = side === -1 ? sp.lx : sp.rxp;
         const bz = side === -1 ? sp.lz : sp.rzp;
-        // Kerb runs stop squarely at the bridge west granite header/anchor piers
-        const endsAtWestStep =
+        // Kerb runs stop squarely and watertightly against BOTH west & east bridge granite headers
+        const insideBridgeSpan =
           !skip &&
-          bx > BRIDGE_WEST_STEP_FRONT_X - 0.10 &&
-          bx < BRIDGE_BOUNDS.maxX &&
+          bx > BRIDGE_WEST_STEP_FRONT_X - 0.02 &&
+          bx < BRIDGE_EAST_HEAD_X + 0.02 &&
           Math.abs(bz - BRIDGE_BOUNDS.centerZ) <= 4.0;
-        if (skip || endsAtWestStep) {
+        if (insideBridgeSpan) {
+          if (runPts.length > 0 && i > 0) {
+            const prevRm = rings[i - 1];
+            const psp = prevRm.sample;
+            const pbx = side === -1 ? psp.lx : psp.rxp;
+            const pbz = side === -1 ? psp.lz : psp.rzp;
+            const dx = bx - pbx;
+            const targetX =
+              pbx < (BRIDGE_WEST_STEP_FRONT_X + BRIDGE_EAST_HEAD_X) * 0.5
+                ? BRIDGE_WEST_STEP_FRONT_X
+                : BRIDGE_EAST_HEAD_X;
+            if (Math.abs(dx) > 1e-4) {
+              const tHit = THREE.MathUtils.clamp((targetX - pbx) / dx, 0, 1);
+              const hitZ = pbz + (bz - pbz) * tHit;
+              const hitDirX = psp.dirX + (sp.dirX - psp.dirX) * tHit;
+              const hitDirZ = psp.dirZ + (sp.dirZ - psp.dirZ) * tHit;
+              const dLen = Math.hypot(hitDirX, hitDirZ) || 1;
+              const hOutZ = (hitDirZ / dLen) * side;
+              runPts.push({
+                ringIdx: i,
+                ix: targetX,
+                iz: hitZ - hOutZ * 0.02,
+                ox: targetX,
+                oz: hitZ + hOutZ * curbW,
+                deckY: THREE.MathUtils.lerp(prevRm.renderDeckY, rm.renderDeckY, tHit),
+                v: THREE.MathUtils.lerp(prevRm.v, rm.v, tHit),
+              });
+            }
+            flush(false);
+          }
+          prevEndedAtBridge = true;
+          endsAtJunction.start = false;
+          continue;
+        }
+        if (skip) {
           if (runPts.length > 0) flush(true);
+          prevEndedAtBridge = false;
           endsAtJunction.start = true;
           continue;
+        }
+        // When exiting the bridge header span onto the approach road, emit a capped terminal ring flush on the header
+        if (prevEndedAtBridge && runPts.length === 0 && i > 0) {
+          const prevRm = rings[i - 1];
+          const psp = prevRm.sample;
+          const pbx = side === -1 ? psp.lx : psp.rxp;
+          const pbz = side === -1 ? psp.lz : psp.rzp;
+          const dx = bx - pbx;
+          const targetX =
+            bx < (BRIDGE_WEST_STEP_FRONT_X + BRIDGE_EAST_HEAD_X) * 0.5
+              ? BRIDGE_WEST_STEP_FRONT_X
+              : BRIDGE_EAST_HEAD_X;
+          if (Math.abs(dx) > 1e-4) {
+            const tHit = THREE.MathUtils.clamp((targetX - pbx) / dx, 0, 1);
+            const hitZ = pbz + (bz - pbz) * tHit;
+            const hitDirX = psp.dirX + (sp.dirX - psp.dirX) * tHit;
+            const hitDirZ = psp.dirZ + (sp.dirZ - psp.dirZ) * tHit;
+            const dLen = Math.hypot(hitDirX, hitDirZ) || 1;
+            const hOutZ = (hitDirZ / dLen) * side;
+            runPts.push({
+              ringIdx: i,
+              ix: targetX,
+              iz: hitZ - hOutZ * 0.02,
+              ox: targetX,
+              oz: hitZ + hOutZ * curbW,
+              deckY: THREE.MathUtils.lerp(prevRm.renderDeckY, rm.renderDeckY, tHit),
+              v: THREE.MathUtils.lerp(prevRm.v, rm.v, tHit),
+            });
+          }
+          endsAtJunction.start = false;
+          prevEndedAtBridge = false;
         }
         const outX = sp.dirX * side;
         const outZ = sp.dirZ * side;
@@ -4190,21 +4703,167 @@ export function createCurbedRoads(
     const embGeo = new THREE.BufferGeometry();
     embGeo.setAttribute('position', new THREE.Float32BufferAttribute(embPositions, 3));
     embGeo.setAttribute('uv', new THREE.Float32BufferAttribute(embUvs, 2));
-    embGeo.setAttribute('color', new THREE.Float32BufferAttribute(embColors, 3));
+    embGeo.setAttribute('aEmbCross', new THREE.Float32BufferAttribute(embCrossAttr, 1));
+    embGeo.setAttribute('aEmbDrop', new THREE.Float32BufferAttribute(embDropAttr, 1));
     embGeo.setIndex(embIndices);
     embGeo.computeVertexNormals();
     const embMat = new THREE.MeshStandardMaterial({
-      vertexColors: true,
-      map: textures.meadowMap,
+      color: 0xffffff,
       normalMap: textures.meadowNormal,
-      normalScale: new THREE.Vector2(0.75, 0.75),
-      roughness: 0.96,
+      normalScale: new THREE.Vector2(1.05, 1.05),
+      roughnessMap: textures.meadowRough,
+      aoMap: textures.meadowAo ?? textures.meadowRough,
+      aoMapIntensity: 0.85,
+      roughness: 1.0,
       metalness: 0.0,
     });
+    applyRoadEmbankmentShader(embMat, textures);
     const embMesh = new THREE.Mesh(embGeo, embMat);
     embMesh.receiveShadow = true;
     embMesh.userData.nonCollidable = true;
     group.add(embMesh);
+  }
+
+  // Instanced 3D crushed-granite roadside shoulder cobbles & edging stones
+  if (embShoulderStones.length > 0) {
+    const stoneGeo = new THREE.IcosahedronGeometry(1.0, 1);
+    const sp = stoneGeo.attributes.position;
+    for (let vi = 0; vi < sp.count; vi++) {
+      const vx = sp.getX(vi);
+      const vy = sp.getY(vi);
+      const vz = sp.getZ(vi);
+      const ch = 0.82 + 0.24 * Math.sin(vx * 5.2 + vy * 3.7) * Math.cos(vz * 4.9 - vx * 2.3);
+      sp.setXYZ(vi, vx * ch, vy * (vy < 0 ? 0.58 : 0.94) * ch, vz * ch);
+    }
+    stoneGeo.computeVertexNormals();
+    const stoneMat = new THREE.MeshStandardMaterial({
+      map: textures.rockMap,
+      normalMap: textures.rockNormal,
+      normalScale: new THREE.Vector2(0.82, 0.82),
+      color: 0xc8c2b8,
+      roughness: 0.92,
+      metalness: 0.02,
+    });
+    const stoneIm = new THREE.InstancedMesh(stoneGeo, stoneMat, embShoulderStones.length);
+    const dObj = new THREE.Object3D();
+    const cTmp = new THREE.Color();
+    for (let i = 0; i < embShoulderStones.length; i++) {
+      const st = embShoulderStones[i];
+      dObj.position.set(st.x, st.y, st.z);
+      dObj.rotation.set((st.tone - 1.5) * 0.14, st.yaw, ((st.tone + 1) % 3 - 1) * 0.12);
+      dObj.scale.set(st.sx, st.sy, st.sz);
+      dObj.updateMatrix();
+      stoneIm.setMatrixAt(i, dObj.matrix);
+      cTmp.setHex(
+        st.tone === 0 ? 0x9aa0a6 : st.tone === 1 ? 0xaba294 : st.tone === 2 ? 0x8d9586 : 0xb5aca0,
+      );
+      stoneIm.setColorAt(i, cTmp);
+    }
+    stoneIm.instanceMatrix.needsUpdate = true;
+    if (stoneIm.instanceColor) stoneIm.instanceColor.needsUpdate = true;
+    stoneIm.castShadow = true;
+    stoneIm.receiveShadow = true;
+    stoneIm.userData.nonCollidable = true;
+    stoneIm.computeBoundingSphere();
+    group.add(stoneIm);
+  }
+
+  // Instanced lush multi-blade curved 3D roadside grass tufts along the curb gravel-to-meadow seam
+  if (embGrassTufts.length > 0) {
+    const bPos: number[] = [];
+    const bCol: number[] = [];
+    const bIdx: number[] = [];
+    const bladeCount = 5;
+    let bv = 0;
+    for (let b = 0; b < bladeCount; b++) {
+      const ang = (b / bladeCount) * Math.PI * 2 + (b % 2) * 0.25;
+      const rad = 0.025 + (b % 2) * 0.022;
+      const h = 0.115 + (b % 3) * 0.032;
+      const lean = 0.065 + (b % 2) * 0.038;
+      const halfW = 0.017;
+      const cx = Math.cos(ang) * rad;
+      const cz = Math.sin(ang) * rad;
+      const px = -Math.sin(ang) * halfW;
+      const pz = Math.cos(ang) * halfW;
+      const tipX = cx + Math.cos(ang) * lean;
+      const tipZ = cz + Math.sin(ang) * lean;
+      bPos.push(
+        cx - px, 0.0, cz - pz,
+        cx + px, 0.0, cz + pz,
+        cx + Math.cos(ang) * lean * 0.42 - px * 0.58, h * 0.56, cz + Math.sin(ang) * lean * 0.42 - pz * 0.58,
+        cx + Math.cos(ang) * lean * 0.42 + px * 0.58, h * 0.56, cz + Math.sin(ang) * lean * 0.42 + pz * 0.58,
+        tipX, h, tipZ,
+      );
+      bCol.push(
+        0.24, 0.31, 0.16,
+        0.24, 0.31, 0.16,
+        0.38, 0.49, 0.23,
+        0.38, 0.49, 0.23,
+        0.54, 0.65, 0.31,
+      );
+      bIdx.push(bv, bv + 1, bv + 2, bv + 1, bv + 3, bv + 2, bv + 2, bv + 3, bv + 4);
+      bv += 5;
+    }
+    const tuftGeo = new THREE.BufferGeometry();
+    tuftGeo.setAttribute('position', new THREE.Float32BufferAttribute(bPos, 3));
+    tuftGeo.setAttribute('color', new THREE.Float32BufferAttribute(bCol, 3));
+    tuftGeo.setIndex(bIdx);
+    tuftGeo.computeVertexNormals();
+    const tuftMat = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.88,
+      metalness: 0.0,
+      side: THREE.DoubleSide,
+    });
+    const tuftIm = new THREE.InstancedMesh(tuftGeo, tuftMat, embGrassTufts.length);
+    const dObj = new THREE.Object3D();
+    const cTmp = new THREE.Color();
+    for (let i = 0; i < embGrassTufts.length; i++) {
+      const gf = embGrassTufts[i];
+      dObj.position.set(gf.x, gf.y, gf.z);
+      dObj.rotation.set(gf.tilt, gf.yaw, gf.tilt * 0.6);
+      dObj.scale.set(gf.s, gf.s * (0.85 + (gf.tint % 3) * 0.16), gf.s);
+      dObj.updateMatrix();
+      tuftIm.setMatrixAt(i, dObj.matrix);
+      cTmp.setHex(
+        gf.tint === 0 ? 0xffffff : gf.tint === 1 ? 0xd9e6c8 : gf.tint === 2 ? 0xe7edd0 : 0xc6d6b0,
+      );
+      tuftIm.setColorAt(i, cTmp);
+    }
+    tuftIm.instanceMatrix.needsUpdate = true;
+    if (tuftIm.instanceColor) tuftIm.instanceColor.needsUpdate = true;
+    tuftIm.receiveShadow = true;
+    tuftIm.userData.nonCollidable = true;
+    tuftIm.computeBoundingSphere();
+    group.add(tuftIm);
+  }
+
+  // Instanced delicate roadside wildflowers (ivory daisies & alpine buttercups)
+  if (embWildflowers.length > 0) {
+    const flGeo = new THREE.CylinderGeometry(0.036, 0.014, 0.016, 6);
+    const flMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.82,
+      metalness: 0.0,
+    });
+    const flIm = new THREE.InstancedMesh(flGeo, flMat, embWildflowers.length);
+    const dObj = new THREE.Object3D();
+    const cTmp = new THREE.Color();
+    for (let i = 0; i < embWildflowers.length; i++) {
+      const fl = embWildflowers[i];
+      dObj.position.set(fl.x, fl.y, fl.z);
+      dObj.rotation.set(0.18, fl.yaw, -0.14);
+      dObj.scale.setScalar(fl.s);
+      dObj.updateMatrix();
+      flIm.setMatrixAt(i, dObj.matrix);
+      cTmp.setHex(fl.isGold ? 0xf2c94c : 0xf4f1e6);
+      flIm.setColorAt(i, cTmp);
+    }
+    flIm.instanceMatrix.needsUpdate = true;
+    if (flIm.instanceColor) flIm.instanceColor.needsUpdate = true;
+    flIm.userData.nonCollidable = true;
+    flIm.computeBoundingSphere();
+    group.add(flIm);
   }
 
   if (curbPositions.length > 0) {

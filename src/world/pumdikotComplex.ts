@@ -332,10 +332,10 @@ export function createPumdikotComplex(
     const w = x1 - x0;
     const d = z1 - z0;
     const sub = new THREE.Mesh(
-      createUvScaledBox(w, 0.22, d, 1.2, 0.3),
+      createUvScaledBox(w, 0.96, d, 1.2, 0.3),
       heritageMats.blackBasaltMat,
     );
-    sub.position.set((x0 + x1) * 0.5, 0.11, (z0 + z1) * 0.5);
+    sub.position.set((x0 + x1) * 0.5, -0.26, (z0 + z1) * 0.5);
     sub.receiveShadow = true;
     sub.userData.nonCollidable = true;
     plazaGroup.add(sub);

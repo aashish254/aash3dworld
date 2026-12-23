@@ -329,9 +329,9 @@ export function createLumbiniBuddha(
     const sz = z1 - z0;
     const cx = (x0 + x1) * 0.5;
     const cz = (z0 + z1) * 0.5;
-    const geo = applyContinuousFloorBoxUvs(new THREE.BoxGeometry(sx, 0.16, sz), cx, cz, 0.16, 8.0);
+    const geo = applyContinuousFloorBoxUvs(new THREE.BoxGeometry(sx, 0.46, sz), cx, cz, 0.46, 8.0);
     const walk = new THREE.Mesh(geo, terracottaPaverMat);
-    walk.position.set(cx, 0.02, cz);
+    walk.position.set(cx, -0.13, cz);
     walk.receiveShadow = true;
     walk.userData.nonCollidable = true;
     group.add(walk);
@@ -372,12 +372,12 @@ export function createLumbiniBuddha(
     const landing = new THREE.Group();
     landing.position.set(edgeX, 0, edgeZ);
     landing.rotation.y = rotY;
-    const upperStep = new THREE.Mesh(new THREE.BoxGeometry(w, 0.18, 0.85), chunarStoneMat);
-    upperStep.position.set(0, 0.005, 0.425); // flush outside gate (z=0..0.85m, top = +0.095 -> world 0.345m)
+    const upperStep = new THREE.Mesh(new THREE.BoxGeometry(w, 0.46, 0.85), chunarStoneMat);
+    upperStep.position.set(0, -0.135, 0.425); // flush outside gate (z=0..0.85m, top = +0.095 -> world 0.345m)
     upperStep.receiveShadow = true;
     upperStep.userData.nonCollidable = true;
-    const lowerStep = new THREE.Mesh(new THREE.BoxGeometry(w + 0.44, 0.14, 0.80), chunarStoneMat);
-    lowerStep.position.set(0, -0.025, 1.25); // gentle step down onto lawn (0.85..1.65m, top = +0.045 -> world 0.295m)
+    const lowerStep = new THREE.Mesh(new THREE.BoxGeometry(w + 0.44, 0.42, 0.80), chunarStoneMat);
+    lowerStep.position.set(0, -0.165, 1.25); // gentle step down onto lawn (0.85..1.65m, top = +0.045 -> world 0.295m)
     lowerStep.receiveShadow = true;
     lowerStep.userData.nonCollidable = true;
     landing.add(upperStep, lowerStep);

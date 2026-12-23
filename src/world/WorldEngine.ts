@@ -382,6 +382,7 @@ export class WorldEngine {
 
   private sunLight!: THREE.DirectionalLight;
   private hemiLight!: THREE.HemisphereLight;
+  private rimLight!: THREE.DirectionalLight;
   private skyDomeMat!: THREE.ShaderMaterial;
   private skyDomeMesh!: THREE.Mesh;
   private starsPoints!: THREE.Points;
@@ -1043,15 +1044,15 @@ export class WorldEngine {
     this.sunLight.shadow.camera.bottom = -d;
     this.sunLight.shadow.camera.near = 4;
     this.sunLight.shadow.camera.far = 260;
-    this.sunLight.shadow.bias = -0.0004;
-    this.sunLight.shadow.normalBias = 0.022;
+    this.sunLight.shadow.bias = -0.00032;
+    this.sunLight.shadow.normalBias = 0.016;
     this.scene.add(this.sunLight);
     this.scene.add(this.sunLight.target);
 
-    // Subtle cool alpine sky bounce fill from north-west
-    const rimLight = new THREE.DirectionalLight(0x9ab8db, 0.44);
-    rimLight.position.set(-120, 65, -135);
-    this.scene.add(rimLight);
+    // Subtle cool alpine sky bounce fill from north-west (scaled dynamically across day/night for crisp relief)
+    this.rimLight = new THREE.DirectionalLight(0x9bc0e8, 0.28);
+    this.rimLight.position.set(-120, 65, -135);
+    this.scene.add(this.rimLight);
 
     this.skyDomeMat = new THREE.ShaderMaterial({
       side: THREE.BackSide,
@@ -1084,7 +1085,9 @@ export class WorldEngine {
           vec3 sky = mix(horizonColor, topColor, t);
           float sunDot = max(dot(dir, normalize(sunDir)), 0.0001);
           float halo = pow(sunDot, 12.0) * 0.22 + pow(sunDot, 160.0) * 0.55;
-          sky += sunColor * halo;
+          float horizonBand = exp(-max(h, 0.0) * 6.5);
+          float mieWarmth = pow(sunDot, 3.0) * horizonBand * 0.16;
+          sky += sunColor * (halo + mieWarmth);
           // High-altitude atmospheric cirrus wisps
           float wisp = sin(dir.x * 7.5 + dir.z * 3.8) * cos(dir.z * 6.2 - dir.x * 2.4);
           float cloudBand = smoothstep(0.08, 0.45, h) * (1.0 - smoothstep(0.45, 0.85, h));
@@ -5804,6 +5807,28 @@ export class WorldEngine {
       this.hemiLight.color.set(state.hemiSkyColor);
       this.hemiLight.groundColor.set(state.hemiGroundColor);
       this.hemiLight.intensity = state.hemiIntensity;
+    }
+
+    if (this.rimLight) {
+      const isNightPhase = state.phaseLabel === 'Night';
+      const isTwilight =
+        state.phaseLabel === 'Dawn' ||
+        state.phaseLabel === 'Golden Hour' ||
+        state.phaseLabel === 'Dusk';
+      const weatherMute =
+        this.weather === 'foggy' ? 0.65 : this.weather === 'rain' ? 0.72 : 1.0;
+      if (isNightPhase) {
+        this.rimLight.color.set(0x5c7eb0);
+        this.rimLight.intensity = 0.14 * weatherMute;
+      } else if (isTwilight) {
+        this.rimLight.color
+          .set(state.skyTopColor)
+          .lerp(_targetColor.set(state.skyHorizonColor), 0.45);
+        this.rimLight.intensity = 0.21 * weatherMute;
+      } else {
+        this.rimLight.color.set(0x9bc0e8);
+        this.rimLight.intensity = 0.28 * weatherMute;
+      }
     }
 
     this.skyDomeMat.uniforms.topColor.value.set(state.skyTopColor);

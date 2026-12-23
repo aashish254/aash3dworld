@@ -3362,17 +3362,19 @@ export function createSuspensionBridge(textures: ProceduralTextureSet): THREE.Gr
   const ripRapStoneMat = new THREE.MeshStandardMaterial({
     map: textures.rockMap ?? graniteMap,
     normalMap: textures.rockNormal ?? textures.cobbleNormal,
-    normalScale: new THREE.Vector2(1.05, 1.05),
-    color: 0xa2a8b0,
+    normalScale: new THREE.Vector2(1.15, 1.15),
+    roughnessMap: textures.rockRough ?? graniteRough,
+    color: 0xc5c9ce,
     roughness: 0.90,
     metalness: 0.04,
   });
   const ripRapMossMat = new THREE.MeshStandardMaterial({
     map: textures.rockMap ?? graniteMap,
     normalMap: textures.rockNormal ?? textures.cobbleNormal,
-    normalScale: new THREE.Vector2(1.05, 1.05),
-    color: 0x8f9986,
-    roughness: 0.92,
+    normalScale: new THREE.Vector2(1.15, 1.15),
+    roughnessMap: textures.rockRough ?? graniteRough,
+    color: 0xaab49e,
+    roughness: 0.93,
     metalness: 0.03,
   });
   const woodMat = new THREE.MeshStandardMaterial({
@@ -3820,36 +3822,107 @@ export function createSuspensionBridge(textures: ProceduralTextureSet): THREE.Gr
         }
       }
 
-      // Sculpted angular fractured Himalayan river-granite & mossy rip-rap boulders along abutment toe
-      for (let bi = 0; bi < 7; bi++) {
-        const bRadius = 0.22 + ((bi * 7 + (isWest ? 1 : 3)) % 4) * 0.06;
+      // Sculpted angular fractured Himalayan river-granite & mossy rip-rap boulders placed
+      // strictly OUTSIDE the splayed wing-wall polyline footprint (zero clipping into masonry!)
+      const p0Wing = new THREE.Vector2(shoulderX, shoulderZ);
+      const p1Wing = new THREE.Vector2(towerX + bankSign * 2.55, centerZ + side * 4.30);
+      const p2Wing = new THREE.Vector2(towerX + bankSign * 4.35, centerZ + side * 5.06);
+      const wingOuterZAt = (wx: number): number => {
+        const span0 = p1Wing.x - p0Wing.x;
+        const span1 = p2Wing.x - p1Wing.x;
+        if (bankSign > 0 ? wx <= p1Wing.x : wx >= p1Wing.x) {
+          const t = THREE.MathUtils.clamp((wx - p0Wing.x) / (span0 || 1), 0, 1);
+          return THREE.MathUtils.lerp(p0Wing.y, p1Wing.y, t);
+        }
+        const t = THREE.MathUtils.clamp((wx - p1Wing.x) / (span1 || 1), 0, 1);
+        return THREE.MathUtils.lerp(p1Wing.y, p2Wing.y, t);
+      };
+
+      const sedgeMat = new THREE.MeshStandardMaterial({
+        color: 0x526a36,
+        roughness: 0.88,
+        metalness: 0.0,
+        side: THREE.DoubleSide,
+      });
+
+      for (let bi = 0; bi < 8; bi++) {
+        const bRadius = 0.20 + ((bi * 7 + (isWest ? 1 : 3)) % 4) * 0.055;
         const boulderGeo = new THREE.IcosahedronGeometry(bRadius, 2);
         const bp = boulderGeo.attributes.position;
         for (let vi = 0; vi < bp.count; vi++) {
           const vx = bp.getX(vi);
           const vy = bp.getY(vi);
           const vz = bp.getZ(vi);
+          // Stratified river-granite fracture planes (crisp mineral facets instead of soft blobs)
+          const strata = Math.sin(vy * 14.5 + bi * 1.9) * 0.06;
           const ang =
             0.84 +
-            0.14 * Math.sin(vx * 8.5 + bi * 2.1) * Math.cos(vz * 7.8 - bi * 1.4) +
-            0.08 * Math.cos(vy * 9.2 + vx * 6.4);
-          bp.setXYZ(vi, vx * ang, vy * ang * (vy < 0 ? 0.72 : 0.92), vz * ang);
+            0.16 * Math.sin(vx * 9.4 + bi * 2.1) * Math.cos(vz * 8.6 - bi * 1.4) +
+            0.09 * Math.cos(vy * 10.2 + vx * 7.1) +
+            strata;
+          bp.setXYZ(vi, vx * ang, vy * ang * (vy < 0 ? 0.58 : 0.90), vz * ang);
         }
         boulderGeo.computeVertexNormals();
         const boulder = new THREE.Mesh(
           boulderGeo,
           bi % 2 === 0 ? ripRapStoneMat : ripRapMossMat,
         );
-        const bx = towerX + bankSign * (0.14 + bi * 0.42);
-        const bz = centerZ + side * (halfWidth + 1.05 + (bi % 3) * 0.34);
+        const bx = towerX + bankSign * (-0.15 + bi * 0.52);
+        const wallZ = wingOuterZAt(bx);
+        // Wall half-thickness (0.37m) + boulder scaled Z half-width + bank toe margin
+        const safeOutOffset = 0.44 + bRadius * 1.12 + (bi % 3) * 0.24;
+        const bz = wallZ + side * safeOutOffset;
         const bgY = groundHeightAt(bx, bz, { includeBridges: false });
-        boulder.position.set(bx, Math.max(bgY, -0.36) + bRadius * 0.22, bz);
-        boulder.scale.set(1.24, 0.72, 1.02);
-        boulder.rotation.set(bi * 0.45, (isWest ? 0.4 : 1.7) + bi * 1.25, bi * 0.28);
+        boulder.position.set(bx, Math.max(bgY, -0.34) + bRadius * 0.14, bz);
+        boulder.scale.set(1.22, 0.66, 1.04);
+        boulder.rotation.set(bi * 0.18, (isWest ? 0.45 : 1.85) + bi * 1.18, bi * 0.12);
         boulder.castShadow = true;
         boulder.receiveShadow = true;
         markNonCollidable(boulder);
         bridge.add(boulder);
+
+        // Smaller river-shingle companion cobbles nestled beside each rip-rap boulder
+        const cobR = bRadius * 0.42;
+        const cobGeo = new THREE.IcosahedronGeometry(cobR, 1);
+        const cp = cobGeo.attributes.position;
+        for (let vi = 0; vi < cp.count; vi++) {
+          const vx = cp.getX(vi);
+          const vy = cp.getY(vi);
+          const vz = cp.getZ(vi);
+          const f = 0.85 + 0.18 * Math.sin(vx * 22 + bi) * Math.cos(vz * 20 - vi);
+          cp.setXYZ(vi, vx * f, vy * (vy < 0 ? 0.52 : 0.88) * f, vz * f);
+        }
+        cobGeo.computeVertexNormals();
+        const cob = new THREE.Mesh(cobGeo, bi % 2 === 0 ? ripRapMossMat : ripRapStoneMat);
+        const cx = bx + bankSign * (bRadius * 0.72);
+        const cz = bz + side * (bRadius * 0.68);
+        const cgY = groundHeightAt(cx, cz, { includeBridges: false });
+        cob.position.set(cx, Math.max(cgY, -0.34) + cobR * 0.18, cz);
+        cob.rotation.set(0.15, bi * 1.9, -0.1);
+        cob.castShadow = true;
+        cob.receiveShadow = true;
+        markNonCollidable(cob);
+        bridge.add(cob);
+
+        // Riparian sedge tuft rooted at the outer edge of alternating boulders
+        if (bi % 2 === 1) {
+          const sx = bx - bankSign * (bRadius * 0.55);
+          const sz = bz + side * (bRadius * 0.78);
+          const sgY = groundHeightAt(sx, sz, { includeBridges: false });
+          if (sgY > -0.15) {
+            const clump = new THREE.Group();
+            clump.position.set(sx, sgY - 0.02, sz);
+            for (let bl = 0; bl < 5; bl++) {
+              const ba = (bl / 5) * Math.PI * 2 + bi * 0.6;
+              const blade = new THREE.Mesh(new THREE.ConeGeometry(0.024, 0.24 + (bl % 2) * 0.08, 3), sedgeMat);
+              blade.position.set(Math.cos(ba) * 0.04, 0.10, Math.sin(ba) * 0.04);
+              blade.rotation.set(Math.sin(ba) * 0.28, ba, -Math.cos(ba) * 0.28);
+              markNonCollidable(blade);
+              clump.add(blade);
+            }
+            bridge.add(clump);
+          }
+        }
       }
     }
 
@@ -3970,6 +4043,19 @@ export function createSuspensionBridge(textures: ProceduralTextureSet): THREE.Gr
       markNonCollidable(boot);
       bridge.add(boot);
     }
+
+    const reflectorAmberMat = new THREE.MeshStandardMaterial({
+      color: 0xf4b338,
+      emissive: 0x8a5600,
+      emissiveIntensity: 0.45,
+      roughness: 0.22,
+      metalness: 0.25,
+    });
+    const neopreneSealMat = new THREE.MeshStandardMaterial({
+      color: 0x16181b,
+      roughness: 0.94,
+      metalness: 0.05,
+    });
 
     if (isWest) {
       // Exact flush layout from x = 18.90 (road termination plane) to x = 20.68 (cobblestone plaza edge):
@@ -4093,6 +4179,28 @@ export function createSuspensionBridge(textures: ProceduralTextureSet): THREE.Gr
       }
 
       // Flanking dressed-granite stair cheek-stringers seamlessly tucking inside anchor piers (±2.54)
+
+      // Armored bolted galvanized-steel expansion angle-iron + neoprene seal flush at road seam (x = 18.90)
+      const sealStrip = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.036, 5.02), neopreneSealMat);
+      sealStrip.position.set(minX - 3.605, headerY - 0.008, centerZ);
+      markNonCollidable(sealStrip);
+      bridge.add(sealStrip);
+
+      const angleIron = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.034, 5.06), checkerSteelMat);
+      angleIron.position.set(minX - 3.555, headerY - 0.004, centerZ);
+      angleIron.receiveShadow = true;
+      markNonCollidable(angleIron);
+      bridge.add(angleIron);
+
+      const boltGeo = new THREE.CylinderGeometry(0.015, 0.015, 0.016, 6);
+      for (let bi = 0; bi < 16; bi++) {
+        const bz = centerZ - 2.38 + (bi / 15) * 4.76;
+        const bolt = new THREE.Mesh(boltGeo, gunmetalBoltMat);
+        bolt.position.set(minX - 3.555, headerY + 0.016, bz);
+        markNonCollidable(bolt);
+        bridge.add(bolt);
+      }
+
       for (const side of [-1, 1]) {
         const cheek = new THREE.Mesh(
           makeWorldBoxGeo(1.76, 0.62, 0.22, 1.15),
@@ -4111,6 +4219,189 @@ export function createSuspensionBridge(textures: ProceduralTextureSet): THREE.Gr
         markNonCollidable(cheek);
         markNonCollidable(cheekCap);
         bridge.add(cheek, cheekCap);
+
+        // Dressed-granite flared curb-return wing pier sealing the road-curb to abutment header gap (0.000m crack!)
+        const returnBase = new THREE.Mesh(
+          makeWorldBoxGeo(0.76, 0.68, 0.56, 1.15),
+          stoneMat,
+        );
+        returnBase.position.set(minX - 3.74, headerY - 0.20, centerZ + side * 2.86);
+        returnBase.castShadow = true;
+        returnBase.receiveShadow = true;
+
+        const returnCap = new THREE.Mesh(
+          makeWorldBoxGeo(0.84, 0.095, 0.64, 1.25),
+          graniteMat,
+        );
+        returnCap.position.set(minX - 3.74, headerY + 0.16, centerZ + side * 2.86);
+        returnCap.castShadow = true;
+        returnCap.receiveShadow = true;
+
+        // Chamfered granite bullnose curb-return wheel-guard haunch guiding traffic cleanly off the header
+        const haunch = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.15, 0.21, 0.34, 8),
+          graniteWarmMat,
+        );
+        haunch.position.set(minX - 3.98, headerY + 0.06, centerZ + side * 2.74);
+        haunch.rotation.y = Math.PI / 8;
+        haunch.castShadow = true;
+        haunch.receiveShadow = true;
+
+        const haunchCollar = new THREE.Mesh(
+          new THREE.TorusGeometry(0.155, 0.013, 8, 12),
+          ironMat,
+        );
+        haunchCollar.rotation.x = Math.PI / 2;
+        haunchCollar.position.set(minX - 3.98, headerY + 0.18, centerZ + side * 2.74);
+
+        const reflButton = new THREE.Mesh(
+          new THREE.BoxGeometry(0.036, 0.055, 0.072),
+          reflectorAmberMat,
+        );
+        reflButton.position.set(minX - 4.13, headerY + 0.10, centerZ + side * 2.82);
+
+        // Mortared cobble splash apron filling the shoulder pocket between curb return & deadman anchor masonry
+        const apronX = minX - 3.88;
+        const apronZ = centerZ + side * 3.50;
+        const apronGroundY = groundHeightAt(apronX, apronZ, { includeBridges: false });
+        const apronTopY = Math.max(apronGroundY + 0.06, headerY - 0.05);
+        const splashApron = new THREE.Mesh(
+          makeWorldBoxGeo(1.48, Math.max(0.32, apronTopY - (apronGroundY - 0.24)), 0.86, 1.35),
+          plazaCobbleMat,
+        );
+        splashApron.position.set(apronX, apronTopY - Math.max(0.32, apronTopY - (apronGroundY - 0.24)) * 0.5, apronZ);
+        splashApron.receiveShadow = true;
+
+        // Granite edging kerb framing the outer cobble splash apron
+        const apronEdge = new THREE.Mesh(
+          makeWorldBoxGeo(1.54, 0.22, 0.16, 1.2),
+          graniteDarkMat,
+        );
+        apronEdge.position.set(apronX, apronTopY - 0.05, centerZ + side * 3.97);
+        apronEdge.castShadow = true;
+        apronEdge.receiveShadow = true;
+
+        markNonCollidable(returnBase);
+        markNonCollidable(returnCap);
+        markNonCollidable(haunch);
+        markNonCollidable(haunchCollar);
+        markNonCollidable(reflButton);
+        markNonCollidable(splashApron);
+        markNonCollidable(apronEdge);
+        bridge.add(returnBase, returnCap, haunch, haunchCollar, reflButton, splashApron, apronEdge);
+      }
+    } else {
+      // Exact flush east-end road transition masonry matching west header detail at x = maxX + 1.88 (top deckY + 0.010)
+      const headerY = deckY + 0.010;
+      const headX = maxX + 1.88;
+
+      // Flush dressed granite threshold header apron edge band sealing the asphalt-to-plaza seam cleanly
+      const hBlocks = 8;
+      const hBlockW = 5.04 / hBlocks;
+      for (let hb = 0; hb < hBlocks; hb++) {
+        const hz = centerZ - 2.52 + (hb + 0.5) * hBlockW;
+        const hSlab = new THREE.Mesh(
+          makeWorldBoxGeo(0.10, 0.042, hBlockW - 0.014, 1.15),
+          hb % 2 === 0 ? graniteMat : graniteWarmMat,
+        );
+        hSlab.position.set(headX + 0.05, headerY - 0.018, hz);
+        hSlab.receiveShadow = true;
+        markNonCollidable(hSlab);
+        bridge.add(hSlab);
+      }
+
+      // Neoprene expansion seal strip + bolted galvanized-steel checker-plate angle-iron along east seam
+      const sealStrip = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.036, 5.04), neopreneSealMat);
+      sealStrip.position.set(headX + 0.025, headerY - 0.002, centerZ);
+      markNonCollidable(sealStrip);
+      bridge.add(sealStrip);
+
+      const angleIron = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.034, 5.06), checkerSteelMat);
+      angleIron.position.set(headX - 0.025, headerY + 0.004, centerZ);
+      angleIron.receiveShadow = true;
+      markNonCollidable(angleIron);
+      bridge.add(angleIron);
+
+      const boltGeo = new THREE.CylinderGeometry(0.015, 0.015, 0.016, 6);
+      for (let bi = 0; bi < 16; bi++) {
+        const bz = centerZ - 2.38 + (bi / 15) * 4.76;
+        const bolt = new THREE.Mesh(boltGeo, gunmetalBoltMat);
+        bolt.position.set(headX - 0.025, headerY + 0.024, bz);
+        markNonCollidable(bolt);
+        bridge.add(bolt);
+      }
+
+      for (const side of [-1, 1]) {
+        // Dressed-granite flared curb-return wing pier sealing east road-curb to abutment threshold gap
+        const returnBase = new THREE.Mesh(
+          makeWorldBoxGeo(0.76, 0.68, 0.56, 1.15),
+          stoneMat,
+        );
+        returnBase.position.set(headX + 0.16, headerY - 0.20, centerZ + side * 2.86);
+        returnBase.castShadow = true;
+        returnBase.receiveShadow = true;
+
+        const returnCap = new THREE.Mesh(
+          makeWorldBoxGeo(0.84, 0.095, 0.64, 1.25),
+          graniteMat,
+        );
+        returnCap.position.set(headX + 0.16, headerY + 0.16, centerZ + side * 2.86);
+        returnCap.castShadow = true;
+        returnCap.receiveShadow = true;
+
+        // Chamfered granite bullnose curb-return wheel-guard haunch guiding eastbound traffic cleanly
+        const haunch = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.15, 0.21, 0.34, 8),
+          graniteWarmMat,
+        );
+        haunch.position.set(headX + 0.40, headerY + 0.06, centerZ + side * 2.74);
+        haunch.rotation.y = Math.PI / 8;
+        haunch.castShadow = true;
+        haunch.receiveShadow = true;
+
+        const haunchCollar = new THREE.Mesh(
+          new THREE.TorusGeometry(0.155, 0.013, 8, 12),
+          ironMat,
+        );
+        haunchCollar.rotation.x = Math.PI / 2;
+        haunchCollar.position.set(headX + 0.40, headerY + 0.18, centerZ + side * 2.74);
+
+        const reflButton = new THREE.Mesh(
+          new THREE.BoxGeometry(0.036, 0.055, 0.072),
+          reflectorAmberMat,
+        );
+        reflButton.position.set(headX + 0.55, headerY + 0.10, centerZ + side * 2.82);
+
+        // Mortared cobble splash apron filling shoulder pocket between curb return & splayed wing wall
+        const apronX = headX + 0.30;
+        const apronZ = centerZ + side * 3.44;
+        const apronGroundY = groundHeightAt(apronX, apronZ, { includeBridges: false });
+        const apronTopY = Math.max(apronGroundY + 0.06, headerY - 0.05);
+        const apronH = Math.max(0.32, apronTopY - (apronGroundY - 0.24));
+        const splashApron = new THREE.Mesh(
+          makeWorldBoxGeo(1.36, apronH, 0.78, 1.35),
+          plazaCobbleMat,
+        );
+        splashApron.position.set(apronX, apronTopY - apronH * 0.5, apronZ);
+        splashApron.receiveShadow = true;
+
+        // Granite edging kerb framing the outer cobble splash apron cleanly inside the splayed wing wall
+        const apronEdge = new THREE.Mesh(
+          makeWorldBoxGeo(1.42, 0.22, 0.16, 1.2),
+          graniteDarkMat,
+        );
+        apronEdge.position.set(apronX, apronTopY - 0.05, centerZ + side * 3.86);
+        apronEdge.castShadow = true;
+        apronEdge.receiveShadow = true;
+
+        markNonCollidable(returnBase);
+        markNonCollidable(returnCap);
+        markNonCollidable(haunch);
+        markNonCollidable(haunchCollar);
+        markNonCollidable(reflButton);
+        markNonCollidable(splashApron);
+        markNonCollidable(apronEdge);
+        bridge.add(returnBase, returnCap, haunch, haunchCollar, reflButton, splashApron, apronEdge);
       }
     }
 

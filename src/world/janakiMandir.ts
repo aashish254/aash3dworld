@@ -531,22 +531,22 @@ export function createJanakiMandir(
   // 1. JANAKPUR CHOWK BRICK PLAZA & FULL ENCLOSED SACRED COMPOUND GROUNDS
   // =========================================================================
   const plazaY = -0.80;
-  // Base Chowk Brick Plaza & Perimeter Compound Walks (top = plazaY + 0.016, non-overlapping footprint)
-  const chowkFloor = new THREE.Mesh(new THREE.BoxGeometry(76.2, 0.10, 42.0), brickPlazaMat);
-  chowkFloor.position.set(0, plazaY - 0.034, 36.5);
+  // Base Chowk Brick Plaza & Perimeter Compound Walks (top = plazaY + 0.016, deeply seated into terrain)
+  const chowkFloor = new THREE.Mesh(new THREE.BoxGeometry(76.2, 0.60, 42.0), brickPlazaMat);
+  chowkFloor.position.set(0, plazaY - 0.284, 36.5);
   chowkFloor.receiveShadow = true;
-  const westSouthChowkFloor = new THREE.Mesh(new THREE.BoxGeometry(18.4, 0.10, 32.1), brickPlazaMat);
-  westSouthChowkFloor.position.set(-47.3, plazaY - 0.034, 41.45);
+  const westSouthChowkFloor = new THREE.Mesh(new THREE.BoxGeometry(18.4, 0.60, 32.1), brickPlazaMat);
+  westSouthChowkFloor.position.set(-47.3, plazaY - 0.284, 41.45);
   westSouthChowkFloor.receiveShadow = true;
   // North, East & West Perimeter Flagstone Compound Border Paths cleanly butted to chowkFloor (top = plazaY + 0.016)
-  const northCompoundWalk = new THREE.Mesh(new THREE.BoxGeometry(94.6, 0.10, 4.4), flagstoneMat);
-  northCompoundWalk.position.set(-9.2, plazaY - 0.034, -32.3);
+  const northCompoundWalk = new THREE.Mesh(new THREE.BoxGeometry(94.6, 0.60, 4.4), flagstoneMat);
+  northCompoundWalk.position.set(-9.2, plazaY - 0.284, -32.3);
   northCompoundWalk.receiveShadow = true;
-  const westCompoundWalk = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.10, 55.5), flagstoneMat);
-  westCompoundWalk.position.set(-54.6, plazaY - 0.034, -2.35);
+  const westCompoundWalk = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.60, 55.5), flagstoneMat);
+  westCompoundWalk.position.set(-54.6, plazaY - 0.284, -2.35);
   westCompoundWalk.receiveShadow = true;
-  const eastCompoundWalk = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.10, 45.6), flagstoneMat);
-  eastCompoundWalk.position.set(36.2, plazaY - 0.034, -7.3);
+  const eastCompoundWalk = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.60, 45.6), flagstoneMat);
+  eastCompoundWalk.position.set(36.2, plazaY - 0.284, -7.3);
   eastCompoundWalk.receiveShadow = true;
   // Continuous inner stone curbs along compound perimeter paths (uniform white marble, split cleanly at connecting walks)
   for (const [cx, cz, cw, cd] of [
@@ -558,8 +558,8 @@ export function createJanakiMandir(
     [34.19, -14.05, 0.22, 15.9],
     [34.19, 7.3, 0.22, 16.4],
   ] as Array<[number, number, number, number]>) {
-    const compoundCurb = new THREE.Mesh(new THREE.BoxGeometry(cw, 0.16, cd), whiteTrimMat);
-    compoundCurb.position.set(cx, plazaY - 0.02, cz);
+    const compoundCurb = new THREE.Mesh(new THREE.BoxGeometry(cw, 0.40, cd), whiteTrimMat);
+    compoundCurb.position.set(cx, plazaY - 0.14, cz);
     compoundCurb.receiveShadow = true;
     group.add(compoundCurb);
   }
@@ -699,13 +699,13 @@ export function createJanakiMandir(
     group.add(burj);
   }
 
-  const southThreshold = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.04, 1.2), passageStoneMat);
-  southThreshold.position.set(0, plazaY + 0.02, 57.5);
+  const southThreshold = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.48, 1.2), passageStoneMat);
+  southThreshold.position.set(0, plazaY - 0.20, 57.5);
   southThreshold.receiveShadow = true;
   group.add(southThreshold);
 
-  const eastThreshold = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.04, 5.6), passageStoneMat);
-  eastThreshold.position.set(38.1, plazaY + 0.02, 36.5);
+  const eastThreshold = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.48, 5.6), passageStoneMat);
+  eastThreshold.position.set(38.1, plazaY - 0.20, 36.5);
   eastThreshold.receiveShadow = true;
   group.add(eastThreshold);
 
