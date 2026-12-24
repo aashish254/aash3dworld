@@ -2325,15 +2325,17 @@ export function createCurbedRoads(
       ];
     }
 
-    // Square the curved road approach into the Jhulunge Pul west granite header (dead-center z=-24.0, 0° tangent)
+    // Square the curved road approach into the Jhulunge Pul west granite header (dead-straight east along z=-24.0 for >1.6m)
     if (origIdx === 3 && pts.length >= 4) {
       pts = [
         [0, 6],
         [9.4, -7.6],
         [12.8, -16.8],
-        [15.0, -21.6],
-        [17.0, -23.5],
-        [18.1, -24.0],
+        [14.6, -21.8],
+        [16.0, -23.7],
+        [17.2, -24.0],
+        [18.0, -24.0],
+        [BRIDGE_WEST_STEP_FRONT_X, -24.0],
         [BRIDGE_WEST_STEP_FRONT_X + 0.15, -24.0],
         [BRIDGE_BOUNDS.minX, -24.0],
       ];
@@ -3128,7 +3130,7 @@ export function createCurbedRoads(
       const ramp = THREE.MathUtils.smoothstep(
         p.x,
         BRIDGE_BOUNDS.minX - 8.2,
-        BRIDGE_WEST_STEP_FRONT_X - 0.18,
+        BRIDGE_WEST_STEP_FRONT_X - 0.55,
       );
       deckY = THREE.MathUtils.lerp(deckY, BRIDGE_WEST_LANDING_Y, ramp);
       crownLift *= 1 - ramp;
@@ -4166,15 +4168,22 @@ export function createCurbedRoads(
               const hitDirZ = psp.dirZ + (sp.dirZ - psp.dirZ) * tHit;
               const dLen = Math.hypot(hitDirX, hitDirZ) || 1;
               const hOutZ = (hitDirZ / dLen) * side;
-              runPts.push({
-                ringIdx: i,
-                ix: targetX,
-                iz: hitZ - hOutZ * 0.02,
-                ox: targetX,
-                oz: hitZ + hOutZ * curbW,
-                deckY: THREE.MathUtils.lerp(prevRm.renderDeckY, rm.renderDeckY, tHit),
-                v: THREE.MathUtils.lerp(prevRm.v, rm.v, tHit),
-              });
+              const lastPt = runPts[runPts.length - 1];
+              // Avoid emitting a backward-folded or duplicate zero-length cap shard
+              const movingTowardsTarget =
+                (targetX === BRIDGE_WEST_STEP_FRONT_X && lastPt.ix < targetX - 0.015) ||
+                (targetX === BRIDGE_EAST_HEAD_X && lastPt.ix > targetX + 0.015);
+              if (movingTowardsTarget) {
+                runPts.push({
+                  ringIdx: i,
+                  ix: targetX,
+                  iz: hitZ - hOutZ * 0.02,
+                  ox: targetX,
+                  oz: hitZ + hOutZ * curbW,
+                  deckY: THREE.MathUtils.lerp(prevRm.renderDeckY, rm.renderDeckY, tHit),
+                  v: THREE.MathUtils.lerp(prevRm.v, rm.v, tHit),
+                });
+              }
             }
             flush(false);
           }
@@ -4276,21 +4285,57 @@ export function createCurbedRoads(
       const sp1 = rm1.sample;
 
       const insideBridge0 =
-        sp0.centerX > BRIDGE_WEST_STEP_FRONT_X + 0.01 &&
-        sp0.centerX < BRIDGE_BOUNDS.maxX + 1.84 &&
+        sp0.centerX > BRIDGE_WEST_STEP_FRONT_X - 0.01 &&
+        sp0.centerX < BRIDGE_EAST_HEAD_X + 0.01 &&
         Math.abs(sp0.centerZ - BRIDGE_BOUNDS.centerZ) <= 4.5;
       const insideBridge1 =
-        sp1.centerX > BRIDGE_WEST_STEP_FRONT_X + 0.01 &&
-        sp1.centerX < BRIDGE_BOUNDS.maxX + 1.84 &&
+        sp1.centerX > BRIDGE_WEST_STEP_FRONT_X - 0.01 &&
+        sp1.centerX < BRIDGE_EAST_HEAD_X + 0.01 &&
         Math.abs(sp1.centerZ - BRIDGE_BOUNDS.centerZ) <= 4.5;
       if ((insideBridge0 && insideBridge1) || (sp0.inPond && sp1.inPond)) continue;
 
-      const qLeft = !rm0.skipLeft && !rm1.skipLeft ? 1.0 : 0.0;
-      const qRight = !rm0.skipRight && !rm1.skipRight ? 1.0 : 0.0;
-      const qCenter = rm0.centerMark > 0.5 && rm1.centerMark > 0.5 ? 1.0 : 0.0;
+      let effRm0 = rm0;
+      let effRm1 = rm1;
+      if (insideBridge0 !== insideBridge1) {
+        const outsideRm = insideBridge0 ? rm1 : rm0;
+        const insideRm = insideBridge0 ? rm0 : rm1;
+        const oSp = outsideRm.sample;
+        const iSp = insideRm.sample;
+        const targetX =
+          oSp.centerX < (BRIDGE_WEST_STEP_FRONT_X + BRIDGE_EAST_HEAD_X) * 0.5
+            ? BRIDGE_WEST_STEP_FRONT_X
+            : BRIDGE_EAST_HEAD_X;
+        const dx = iSp.centerX - oSp.centerX;
+        if (Math.abs(dx) < 1e-4) continue;
+        const tHit = THREE.MathUtils.clamp((targetX - oSp.centerX) / dx, 0, 1);
+        const hitZ = THREE.MathUtils.lerp(oSp.centerZ, iSp.centerZ, tHit);
+        const hitHalfW = THREE.MathUtils.lerp(oSp.halfW, iSp.halfW, tHit);
+        const hitDirZ = iSp.dirZ >= 0 ? 1 : -1;
+        const clippedRing: RingMeta = {
+          ...outsideRm,
+          renderDeckY: THREE.MathUtils.lerp(outsideRm.renderDeckY, insideRm.renderDeckY, tHit),
+          crownLift: 0,
+          v: THREE.MathUtils.lerp(outsideRm.v, insideRm.v, tHit),
+          sample: {
+            ...oSp,
+            centerX: targetX,
+            centerZ: hitZ,
+            dirX: 0,
+            dirZ: hitDirZ,
+            halfW: hitHalfW,
+            dist: THREE.MathUtils.lerp(oSp.dist, iSp.dist, tHit),
+          },
+        };
+        if (insideBridge0) effRm0 = clippedRing;
+        else effRm1 = clippedRing;
+      }
 
-      const v0 = pushRibbonRing(rm0, qLeft, qCenter, qRight);
-      const v1 = pushRibbonRing(rm1, qLeft, qCenter, qRight);
+      const qLeft = !effRm0.skipLeft && !effRm1.skipLeft ? 1.0 : 0.0;
+      const qRight = !effRm0.skipRight && !effRm1.skipRight ? 1.0 : 0.0;
+      const qCenter = effRm0.centerMark > 0.5 && effRm1.centerMark > 0.5 ? 1.0 : 0.0;
+
+      const v0 = pushRibbonRing(effRm0, qLeft, qCenter, qRight);
+      const v1 = pushRibbonRing(effRm1, qLeft, qCenter, qRight);
 
       for (let seg = 0; seg < crossOffsets.length - 1; seg++) {
         indices.push(v0 + seg, v0 + seg + 1, v1 + seg);

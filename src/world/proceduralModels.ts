@@ -4058,51 +4058,60 @@ export function createSuspensionBridge(textures: ProceduralTextureSet): THREE.Gr
     });
 
     if (isWest) {
-      // Exact flush layout from x = 18.90 (road termination plane) to x = 20.68 (cobblestone plaza edge):
-      // [18.90..19.06] cast-iron trench drain | [19.06..19.28] ochre tactile pavers | [19.28..20.68] 4 steps
+      // Exact flush zero-overlap layout from x = 18.88 (road seam) to x = 20.68 (cobblestone plaza edge):
+      // [18.88..18.90] neoprene seal | [18.90..18.97] bolted steel angle-iron | [18.97..19.12] trench drain
+      // [19.12..19.30] ochre tactile pavers | [19.30..20.68] 4 crisp exposed granite steps (0.84, 0.91, 0.98, 1.05)
       const headerY = deckY - 0.28; // 0.77 — exact match with BRIDGE_WEST_LANDING_Y
       const headerCore = new THREE.Mesh(
-        makeWorldBoxGeo(0.42, 1.15, 5.14, 1.25),
+        makeWorldBoxGeo(0.46, 1.15, 5.14, 1.25),
         graniteDarkMat,
       );
-      headerCore.position.set(minX - 3.41, headerY - 0.575, centerZ);
+      // Top sits strictly below all surface strips (headerY - 0.014 = 0.756) to prevent z-fighting
+      headerCore.position.set(minX - 3.40, headerY - 0.589, centerZ);
       headerCore.receiveShadow = true;
       bridge.add(headerCore);
 
-      // Flush granite kerb transition edge right at x = 18.90 sealing the asphalt joint cleanly
-      const hBlocks = 8;
-      const hBlockW = 5.04 / hBlocks;
-      for (let hb = 0; hb < hBlocks; hb++) {
-        const hz = centerZ - 2.52 + (hb + 0.5) * hBlockW;
-        const hSlab = new THREE.Mesh(
-          makeWorldBoxGeo(0.06, 0.04, hBlockW - 0.014, 1.15),
-          hb % 2 === 0 ? graniteMat : graniteWarmMat,
-        );
-        hSlab.position.set(minX - 3.59, headerY - 0.018, hz);
-        hSlab.receiveShadow = true;
-        markNonCollidable(hSlab);
-        bridge.add(hSlab);
+      // Flush recessed neoprene expansion seal strip at asphalt seam (x = 18.88 .. 18.90)
+      const sealStrip = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.020, 5.04), neopreneSealMat);
+      sealStrip.position.set(minX - 3.608, headerY - 0.008, centerZ);
+      markNonCollidable(sealStrip);
+      bridge.add(sealStrip);
+
+      // Armored bolted galvanized-steel checker-plate angle-iron (x = 18.90 .. 18.97)
+      const angleIron = new THREE.Mesh(new THREE.BoxGeometry(0.070, 0.022, 5.06), checkerSteelMat);
+      angleIron.position.set(minX - 3.565, headerY - 0.007, centerZ);
+      angleIron.receiveShadow = true;
+      markNonCollidable(angleIron);
+      bridge.add(angleIron);
+
+      const boltGeo = new THREE.CylinderGeometry(0.014, 0.014, 0.008, 6);
+      for (let bi = 0; bi < 16; bi++) {
+        const bz = centerZ - 2.38 + (bi / 15) * 4.76;
+        const bolt = new THREE.Mesh(boltGeo, gunmetalBoltMat);
+        bolt.position.set(minX - 3.565, headerY + 0.007, bz);
+        markNonCollidable(bolt);
+        bridge.add(bolt);
       }
 
-      // Full-width slotted cast-iron stormwater trench drain (x = 18.92 .. 19.08)
-      const drainX = minX - 3.50;
-      const drainFrame = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.028, 4.92), ironMat);
-      drainFrame.position.set(drainX, headerY - 0.010, centerZ);
-      const drainCavity = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.030, 4.82), drainCavityMat);
-      drainCavity.position.set(drainX, headerY - 0.008, centerZ);
+      // Unobstructed full-width slotted cast-iron stormwater trench drain (x = 18.97 .. 19.12)
+      const drainX = minX - 3.455;
+      const drainFrame = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.020, 4.92), ironMat);
+      drainFrame.position.set(drainX, headerY - 0.008, centerZ);
+      const drainCavity = new THREE.Mesh(new THREE.BoxGeometry(0.106, 0.022, 4.82), drainCavityMat);
+      drainCavity.position.set(drainX, headerY - 0.006, centerZ);
       markNonCollidable(drainFrame);
       markNonCollidable(drainCavity);
       bridge.add(drainFrame, drainCavity);
       for (let ti = 0; ti < 36; ti++) {
         const tz = centerZ - 2.34 + (ti / 35) * 4.68;
-        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.032, 0.032), gunmetalBoltMat);
-        bar.position.set(drainX, headerY - 0.006, tz);
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.106, 0.022, 0.030), gunmetalBoltMat);
+        bar.position.set(drainX, headerY - 0.004, tz);
         markNonCollidable(bar);
         bridge.add(bar);
       }
 
-      // Weathered ochre sandstone tactile warning paver strip (x = 19.06 .. 19.28)
-      const tactileGeo = new THREE.BoxGeometry(0.22, 0.026, 4.92);
+      // Weathered ochre sandstone tactile warning paver strip (x = 19.12 .. 19.30)
+      const tactileGeo = new THREE.BoxGeometry(0.18, 0.020, 4.92);
       const tuv = tactileGeo.attributes.uv;
       for (let f = 0; f < 6; f++) {
         const base = f * 4;
@@ -4116,38 +4125,41 @@ export function createSuspensionBridge(textures: ProceduralTextureSet): THREE.Gr
       }
       tuv.needsUpdate = true;
       const tactileStrip = new THREE.Mesh(tactileGeo, tactileMat);
-      tactileStrip.position.set(minX - 3.33, headerY - 0.005, centerZ);
+      tactileStrip.position.set(minX - 3.29, headerY - 0.006, centerZ);
       tactileStrip.receiveShadow = true;
       markNonCollidable(tactileStrip);
       bridge.add(tactileStrip);
 
-      // Deep solid concrete/granite sub-stair core so zero gaps appear from side/rear angles
+      // Low solid sub-stair foundation plinth (top = headerY - 0.020 = 0.750, strictly below lowest step 0.840!)
       const stairCore = new THREE.Mesh(
-        makeWorldBoxGeo(1.44, 1.35, 5.14, 1.3),
+        makeWorldBoxGeo(1.42, 1.08, 5.14, 1.3),
         graniteDarkMat,
       );
-      stairCore.position.set(minX - 2.52, deckY - 0.72, centerZ);
+      stairCore.position.set(minX - 2.51, headerY - 0.56, centerZ);
       stairCore.receiveShadow = true;
       stairCore.castShadow = true;
       bridge.add(stairCore);
 
-      // Grand 4-Riser Chiseled Himalayan Granite Staircase (x = 19.28 .. 20.68, clear width 5.04m)
+      // Grand 4-Riser Chiseled Himalayan Granite Staircase (x = 19.30 .. 20.68, clear width 5.04m)
       const stepCount = 4;
-      const stepRun = 0.35;
+      const stepRun = 0.345;
       const stepRise = 0.070;
       const stairWidth = 5.04;
       const blockCount = 8;
       const blockLen = stairWidth / blockCount;
 
       for (let st = 0; st < stepCount; st++) {
-        const sx = minX - 1.995 - st * stepRun; // st=0: 20.33..20.68 ... st=3: 19.28..19.63
+        const sx = minX - 1.9925 - st * stepRun; // st=0: 20.335..20.68 ... st=3: 19.30..19.645
         const topY = deckY - st * stepRise;
-        // Split-face recessed stone riser block
+        // Solid split-face stone riser extending all the way down to the sub-stair plinth (zero hollow gaps!)
+        const riserTop = topY - 0.022;
+        const riserBot = headerY - 0.04;
+        const riserH = Math.max(0.08, riserTop - riserBot);
         const riser = new THREE.Mesh(
-          makeWorldBoxGeo(stepRun - 0.025, stepRise + 0.06, stairWidth - 0.02, 1.1),
+          makeWorldBoxGeo(stepRun - 0.014, riserH, stairWidth - 0.02, 1.1),
           graniteDarkMat,
         );
-        riser.position.set(sx + 0.012, topY - (stepRise + 0.06) * 0.5 - 0.022, centerZ);
+        riser.position.set(sx + 0.008, riserBot + riserH * 0.5, centerZ);
         riser.receiveShadow = true;
         riser.castShadow = true;
         bridge.add(riser);
@@ -4156,10 +4168,10 @@ export function createSuspensionBridge(textures: ProceduralTextureSet): THREE.Gr
         for (let bi = 0; bi < blockCount; bi++) {
           const bz = centerZ - stairWidth * 0.5 + (bi + 0.5) * blockLen;
           const tread = new THREE.Mesh(
-            makeWorldBoxGeo(stepRun + 0.032, 0.048, blockLen - 0.014, 1.25),
+            makeWorldBoxGeo(stepRun + 0.028, 0.044, blockLen - 0.014, 1.25),
             (st * 3 + bi) % 2 === 0 ? graniteMat : graniteWarmMat,
           );
-          tread.position.set(sx - 0.010, topY - 0.020, bz);
+          tread.position.set(sx - 0.008, topY - 0.022, bz);
           tread.castShadow = true;
           tread.receiveShadow = true;
           markNonCollidable(tread);
@@ -4169,37 +4181,16 @@ export function createSuspensionBridge(textures: ProceduralTextureSet): THREE.Gr
         // Twin continuous recessed dark anti-slip carborundum grip strips along nosing edge
         for (const stripOff of [0.050, 0.088]) {
           const strip = new THREE.Mesh(
-            new THREE.BoxGeometry(0.016, 0.008, stairWidth - 0.14),
+            new THREE.BoxGeometry(0.016, 0.006, stairWidth - 0.14),
             antiSlipMat,
           );
-          strip.position.set(sx - stepRun * 0.5 + stripOff, topY + 0.005, centerZ);
+          strip.position.set(sx - stepRun * 0.5 + stripOff, topY + 0.003, centerZ);
           markNonCollidable(strip);
           bridge.add(strip);
         }
       }
 
       // Flanking dressed-granite stair cheek-stringers seamlessly tucking inside anchor piers (±2.54)
-
-      // Armored bolted galvanized-steel expansion angle-iron + neoprene seal flush at road seam (x = 18.90)
-      const sealStrip = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.036, 5.02), neopreneSealMat);
-      sealStrip.position.set(minX - 3.605, headerY - 0.008, centerZ);
-      markNonCollidable(sealStrip);
-      bridge.add(sealStrip);
-
-      const angleIron = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.034, 5.06), checkerSteelMat);
-      angleIron.position.set(minX - 3.555, headerY - 0.004, centerZ);
-      angleIron.receiveShadow = true;
-      markNonCollidable(angleIron);
-      bridge.add(angleIron);
-
-      const boltGeo = new THREE.CylinderGeometry(0.015, 0.015, 0.016, 6);
-      for (let bi = 0; bi < 16; bi++) {
-        const bz = centerZ - 2.38 + (bi / 15) * 4.76;
-        const bolt = new THREE.Mesh(boltGeo, gunmetalBoltMat);
-        bolt.position.set(minX - 3.555, headerY + 0.016, bz);
-        markNonCollidable(bolt);
-        bridge.add(bolt);
-      }
 
       for (const side of [-1, 1]) {
         const cheek = new THREE.Mesh(
